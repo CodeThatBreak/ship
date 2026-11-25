@@ -32,7 +32,7 @@ The typed accessor over app-level settings rows: `defaultModel()` (normalized mo
 
 ### Status service (`lib/status/statusService.ts`)
 
-The system snapshot behind `GET /api/status` (the status bar): active agents (flow id, task key/summary, current node, execution mode, MR state), running-run count, open MRs, and repo count — pure read SQL over `flows` ⨝ `tasks`, `runs`, and `repos`.
+The system snapshot behind `GET /api/status` (the status bar): running agent nodes on active flows (node id/label, owning flow id, execution mode), running-run count, open MRs, and repo count — read through Prisma over `flows`, `tasks`, `nodes`, `runs`, and `repos`.
 
 ### Model catalog service (`lib/modelCatalog/modelCatalogService.ts`)
 

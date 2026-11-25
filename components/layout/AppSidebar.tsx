@@ -66,7 +66,7 @@ export const AppSidebar = () => {
   );
 
   return (
-    <aside className="sticky top-0 flex h-screen w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
+    <aside className="flex h-full min-h-0 w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
         <Link
           href={APP_ROUTES.TASKS}
@@ -96,13 +96,6 @@ export const AppSidebar = () => {
           ))}
         </nav>
       </ScrollArea>
-
-      <div className="border-t border-sidebar-border px-4 py-3">
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
-          <span className="size-1.5 rounded-full bg-success/80" />
-          {APP_SHELL.WORKSPACE_LABEL}
-        </div>
-      </div>
     </aside>
   );
 };

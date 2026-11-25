@@ -6,10 +6,12 @@ const STATUS_REFETCH_MS = 5000;
 
 /** One line of the status bar's left side: what an agent is doing right now. */
 export type AgentStatus = {
+  nodeId: string;
   flowId: string;
   taskKey: string;
   summary: string;
-  node: string | null;
+  node: string;
+  label: string | null;
   mode: string;
   status: string;
   mrOpen: boolean;

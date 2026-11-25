@@ -6,10 +6,12 @@ import { db, type Database } from "../db/app";
 
 export type StatusSnapshot = {
   agents: {
+    nodeId: string;
     flowId: string;
     taskKey: string;
     summary: string;
-    node: string | null;
+    node: string;
+    label: string | null;
     mode: string;
     status: string;
     mrOpen: boolean;
@@ -31,70 +33,58 @@ export class StatusService {
   constructor(private readonly database: Database) {}
 
   async snapshot(): Promise<StatusSnapshot> {
-    // joins-as-separate-typed-queries: active flows, their tasks and each
-    // flow's first running node (the correlated subselect's ORDER BY/LIMIT 1)
+    // Active flows own the MR summary; only their running nodes own agent badges.
     const flows = await this.database.prisma.flow.findMany({
       where: { status: FLOW_STATUS.ACTIVE },
       orderBy: { updatedAt: "desc" },
-      select: { id: true, taskId: true, executionMode: true, status: true, mrUrl: true, mrIid: true },
+      select: {
+        id: true,
+        executionMode: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        task: { select: { key: true, summary: true } },
+        nodes: {
+          where: { status: FLOW_STATUS.RUNNING },
+          orderBy: [{ createdAt: "asc" }, { nodeKey: "asc" }],
+          select: { id: true, nodeKey: true, label: true },
+        },
+      },
     });
-    const tasks = await this.database.prisma.task.findMany({
-      where: { id: { in: flows.map((f) => f.taskId) } },
-      select: { id: true, key: true, summary: true },
-    });
-    const taskById = new Map(tasks.map((t) => [t.id, t]));
-    const runningNodes = await this.database.prisma.node.findMany({
-      where: { flowId: { in: flows.map((f) => f.id) }, status: FLOW_STATUS.RUNNING },
-      orderBy: [{ createdAt: "asc" }, { nodeKey: "asc" }],
-      select: { flowId: true, nodeKey: true },
-    });
-    const firstRunningNodeByFlow = new Map<string, string>();
-    for (const n of runningNodes) {
-      if (!firstRunningNodeByFlow.has(n.flowId)) firstRunningNodeByFlow.set(n.flowId, n.nodeKey);
-    }
 
-    const agents = flows.flatMap((f) => {
-      const task = taskById.get(f.taskId);
-      if (!task) return [];
-      return [{
-        flowId: f.id,
-        taskKey: task.key,
-        taskSummary: task.summary,
-        runningNode: firstRunningNodeByFlow.get(f.id) ?? null,
-        executionMode: f.executionMode,
-        status: f.status,
-        mrUrl: f.mrUrl,
-        mrIid: f.mrIid,
-      }];
-    });
+    const agents = flows.flatMap((flow) =>
+      flow.nodes.map((node) => ({
+        nodeId: node.id,
+        flowId: flow.id,
+        taskKey: flow.task.key,
+        summary: flow.task.summary,
+        node: node.nodeKey,
+        label: node.label,
+        mode: flow.executionMode,
+        status: flow.status,
+        mrOpen: Boolean(flow.mrUrl),
+      })),
+    );
 
     const runsRunning = await this.database.prisma.run.count({ where: { status: FLOW_STATUS.RUNNING } });
     const repoCount = await this.database.prisma.repo.count();
 
-    const openMrs = agents.flatMap((a) =>
-      a.mrUrl && a.executionMode !== RUN_MODE.DRY_RUN
+    const openMrs = flows.flatMap((flow) =>
+      flow.mrUrl && flow.executionMode !== RUN_MODE.DRY_RUN
         ? [
             {
-              flowId: a.flowId,
-              taskKey: a.taskKey,
-              summary: a.taskSummary,
-              mrUrl: a.mrUrl,
-              mrIid: a.mrIid,
+              flowId: flow.id,
+              taskKey: flow.task.key,
+              summary: flow.task.summary,
+              mrUrl: flow.mrUrl,
+              mrIid: flow.mrIid,
             },
           ]
         : [],
     );
 
     return {
-      agents: agents.map((a) => ({
-        flowId: a.flowId,
-        taskKey: a.taskKey,
-        summary: a.taskSummary,
-        node: a.runningNode,
-        mode: a.executionMode ?? RUN_MODE.CLOUD,
-        status: a.status,
-        mrOpen: Boolean(a.mrUrl),
-      })),
+      agents,
       agentsRunning: agents.length,
       runsRunning,
       openMrs,
