@@ -7,6 +7,8 @@ import { GraphStatusChips } from './GraphStatusChips';
 import WorkflowGraphSkeleton, { GRAPH_SKELETON_HEIGHT } from './WorkflowGraphSkeleton';
 import { layout, H, W } from './graphLayout';
 import { WorkflowNodeCard } from './NodeCard';
+import { GRAPH_SURFACE_STYLE } from './graphSurface';
+import { useGraphWidth } from './useGraphWidth';
 
 // icon resolution lives here (the template builder reuses the same set)
 export { ICONS } from './icons';
@@ -34,6 +36,10 @@ export default function WorkflowGraph({
   const graphQuery = useGraphDef(flowId ?? '');
   const graphDef = graphQuery.data;
   const keys = useMemo(() => nodes.map((n) => n.nodeKey), [nodes]);
+  const graphReady = !graphQuery.isPending && !graphQuery.isPlaceholderData;
+  const { ref: surfaceRef, width: surfaceWidth } = useGraphWidth<HTMLDivElement>(
+    keys.length > 0 && graphReady,
+  );
   const edges = useMemo(() => graphDef?.edges ?? [], [graphDef?.edges]);
   const layoutSignature = useMemo(
     () =>
@@ -43,8 +49,8 @@ export default function WorkflowGraph({
     [keys, edges],
   );
   const layoutGraph = useMemo(
-    () => (layoutSignature ? layout(keys, edges) : null),
-    [layoutSignature, keys, edges],
+    () => (layoutSignature ? layout(keys, edges, surfaceWidth || undefined) : null),
+    [layoutSignature, keys, edges, surfaceWidth],
   );
 
   if (!keys.length) return null;
@@ -52,24 +58,29 @@ export default function WorkflowGraph({
   // refetches off this path): the interim state is the fixed-height shimmer
   // band, instead of the edgeless node row that would jump when the dagre
   // layout resolves in (§2.8)
-  if (graphQuery.isPending) return <WorkflowGraphSkeleton />;
+  if (graphQuery.isPending || graphQuery.isPlaceholderData) return <WorkflowGraphSkeleton />;
 
   const g = layoutGraph;
   if (!g) return null;
-  const width = Math.max(...keys.map(k => g.node(k).x)) + W;
+  const intrinsicWidth = Math.max(...keys.map(k => g.node(k).x)) + W / 2 + 16;
+  const width = Math.max(intrinsicWidth, surfaceWidth);
   // the band never shrinks below the height the skeleton reserved while
   // pending — a smaller dagre layout (single-row graphs come out under the
   // fixed skeleton height) would otherwise collapse the band on resolve and
   // shift the content below it up (§2.8)
   const height = Math.max(
-    Math.max(...keys.map(k => g.node(k).y)) + H + 10,
+    Math.max(...keys.map(k => g.node(k).y)) + H / 2 + 12,
     GRAPH_SKELETON_HEIGHT,
   );
   const positions = new Map(keys.map(k => [k, { x: g.node(k).x, y: g.node(k).y } satisfies NodePosition]));
   const meta = graphDef?.meta ?? {};
 
   return (
-    <div className="relative mx-auto" style={{ width, height }}>
+    <div
+      ref={surfaceRef}
+      className="relative w-full rounded-xl"
+      style={{ minWidth: width, height, ...GRAPH_SURFACE_STYLE }}
+    >
       <GraphEdges
         nodes={nodes}
         edges={edges}

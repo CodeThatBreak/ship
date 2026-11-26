@@ -1,23 +1,27 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { GRAPH_SURFACE_STYLE } from "./graphSurface";
+import { H, W } from "./graphLayout";
 
-/** The graph band's height floor (px) — the skeleton reserves it while the
- *  graph-def request pends, and the resolved layout clamps to it as a
- *  minimum, so loading never collapses or grows the band for single-row
- *  graphs (the dagre height is otherwise content-driven). */
-export const GRAPH_SKELETON_HEIGHT = 176;
+/** Fixed height floor so resolving the DAG never shifts the workspace. */
+export const GRAPH_SKELETON_HEIGHT = 132;
 
-/**
- * The graph band's loading skeleton (§2.8): a single shimmer block at a fixed
- * height — the edges/meta request resolves straight into the laid-out graph,
- * so the interim state just holds the band's space.
- */
 export default function WorkflowGraphSkeleton() {
   return (
-    <div role="status" aria-label="Loading workflow graph">
-      <Skeleton
-        className="w-full rounded-lg"
-        style={{ height: GRAPH_SKELETON_HEIGHT }}
-      />
+    <div
+      role="status"
+      aria-label="Loading workflow graph"
+      className="relative w-full overflow-hidden rounded-xl"
+      style={{ height: GRAPH_SKELETON_HEIGHT, ...GRAPH_SURFACE_STYLE }}
+    >
+      <div className="absolute inset-0 flex items-center gap-10 px-5">
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton
+            key={index}
+            className="shrink-0 rounded-xl border border-border/70 bg-card/70"
+            style={{ width: W, height: H }}
+          />
+        ))}
+      </div>
     </div>
   );
 }

@@ -4,8 +4,9 @@ import { resolveCockpitSelectedKey, runningNodeKeysOf } from './utils/resolveCoc
 import { useQueryClient } from '@tanstack/react-query';
 import WorkflowGraph from '../workflowGraph/WorkflowGraph';
 import NodePanel from '../panels/components/node/NodePanel';
-import FlowHeader from '../components/FlowHeader';
+import FlowHeader from '../components/flowHeader/FlowHeader';
 import { Button } from '@/components/ui/button';
+import { FLOW_ACTION } from '@/constants/flow';
 import { queryKeys } from '@/constants/queryKeys';
 import type { FlowData, Node } from '@/types/flow';
 import { useFlowMutation } from '../mutations/useFlowMutation';
@@ -51,7 +52,6 @@ export default function FlowCockpit({
   // holds that key so polling doesn't yank the view back to whatever is running
   const [selected, setSelected] = useState('');
   const resolvedSelectedKey = resolveCockpitSelectedKey(selected, flow.nodes);
-  // every running node key — the graph highlights all of them
   const runningNodeKeys = useMemo(() => runningNodeKeysOf(flow.nodes), [flow.nodes]);
 
   const node = useMemo(
@@ -81,11 +81,15 @@ export default function FlowCockpit({
     }
     flowAction.reset();
   }, [flowAction]);
+  const stopRun = useCallback(() => {
+    void Promise.allSettled(
+      [...runningNodeKeys].map(nodeKey => actionAsync(FLOW_ACTION.CANCEL, { nodeKey }))
+    );
+  }, [actionAsync, runningNodeKeys]);
 
   return (
-    <main className="flex flex-col h-screen">
-      {/* header */}
-      <FlowHeader flow={flow} />
+    <main className="flex h-dvh flex-col overflow-hidden bg-background">
+      <FlowHeader flow={flow} onStopRun={stopRun} stopPending={flowAction.isPending} />
 
       {flowQuery.isError && (
         <div
@@ -101,12 +105,12 @@ export default function FlowCockpit({
         </div>
       )}
 
-      {/* workflow graph */}
-      <div className="border-b border-border bg-background px-3 py-2.5 overflow-x-auto">
+      {/* original DAG graph, restyled to stay compact and branch-aware */}
+      <div className="shrink-0 overflow-x-auto border-b border-border bg-background/60 px-3 py-2">
         <WorkflowGraph
           flowId={flow.id}
           nodes={flow.nodes}
-          selected={node?.nodeKey ?? ''}
+          selected={node ? node.nodeKey : ""}
           onSelect={setSelected}
           runningKeys={runningNodeKeys}
         />
@@ -114,7 +118,7 @@ export default function FlowCockpit({
 
       {/* the selected node's workspace: its panel + capability-driven chat rail */}
       <section className="flex-1 flex flex-col min-h-0">
-        {node && (
+        {node ? (
           <NodePanel
             key={node.nodeKey}
             flow={flow}
@@ -127,6 +131,10 @@ export default function FlowCockpit({
             retryAction={retryAction}
             events={events}
           />
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+            No steps in this flow yet.
+          </div>
         )}
       </section>
     </main>

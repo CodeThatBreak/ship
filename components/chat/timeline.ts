@@ -58,7 +58,6 @@ export function selectNodeMessages(
   nodeKey: string,
   thread: string | null = null
 ): ChatMessage[] {
-  console.log('selectNodeMessages', messages);
   return (messages ?? []).filter(
     m =>
       (!m.nodeKey || m.nodeKey === nodeKey) &&
