@@ -27,7 +27,7 @@ import type {
   ResolveEffectResult,
 } from "./types/resolveEffects";
 import { planResolveEffects } from "./utils/planResolveEffects";
-import { defaultSleep, withHostRetry } from "./utils/hostRetry";
+import { defaultSleep, withHostRetry, isAuthHostError } from "./utils/hostRetry";
 import { replyHash } from "./utils/replyHash";
 import { errorMessage } from "./utils/errorMessage";
 
@@ -39,7 +39,8 @@ import { errorMessage } from "./utils/errorMessage";
  * order, journals every landed effect into the ledger via
  * `persistProgress`, and never lets one failing effect stop the rest: a
  * permanently failing host effect emits an error event, counts, and the run
- * moves on with the thread left open.
+ * moves on with the thread left open. An AUTH failure (401/403, F-R18) sets
+ * the `authFailure` flag — the finisher turns it into a failed outcome.
  */
 export class ResolveEffects {
   constructor(
@@ -66,6 +67,7 @@ export class ResolveEffects {
       wontfix: 0,
       skipped: 0,
       hostFailures: 0,
+      authFailure: false,
     };
     counts.wontfix += input.response.decisions.filter(
       (d) => d.action === RESOLVE_COMMENT_ACTION.WONTFIX,
@@ -100,6 +102,7 @@ export class ResolveEffects {
           await persist();
         } catch (e) {
           counts.hostFailures += 1;
+          if (isAuthHostError(e)) counts.authFailure = true;
           await this.support.emit(
             input.flowId,
             input.nodeId,
@@ -131,6 +134,7 @@ export class ResolveEffects {
         await persist();
       } catch (e) {
         counts.hostFailures += 1;
+        if (isAuthHostError(e)) counts.authFailure = true;
         await this.support.emit(
           input.flowId,
           input.nodeId,

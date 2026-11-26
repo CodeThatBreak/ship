@@ -491,4 +491,43 @@ describe("ResolveEffects.apply — host effects with retry + ledger", () => {
     expect(result.resolved).toBe(1); // gl_m's thread still closed
     expect(await testGet<{ status: string }>(`SELECT status FROM comments WHERE id='gl_m'`)).toEqual({ status: "resolved" });
   });
+
+  it("401 reply failures set authFailure while the remaining effects still apply (F-R18)", async () => {
+    const host = new FakeHostService();
+    host.failOn("reply", () => new GitHostApiError("invalid token", "/notes", 401));
+    const effects = new ResolveEffects(support, hostOf(host), async () => {});
+    await seedComment("gl_n1");
+    await seedComment("gl_n2");
+
+    const result = await effects.apply(input({
+      response: response(
+        decision("gl_n1", RESOLVE_COMMENT_ACTION.FIXED, { reply: "first answer" }),
+        decision("gl_n2", RESOLVE_COMMENT_ACTION.FIXED, { reply: "second answer" }),
+      ),
+      open: await commentRows(),
+      pushState: PUSH_STATE.PUSHED,
+    }));
+
+    // the 401 is counted like any permanence, but flags auth; the OTHER reply still posted
+    expect(result.authFailure).toBe(true);
+    expect(result.hostFailures).toBe(1);
+    expect(result.replied).toBe(1);
+    expect((await eventsByType(flowId, "error")).some((e) => e.message.includes("could not post reply"))).toBe(true);
+  });
+
+  it("404 failures stay plain permanence without the auth flag (F-R17 pin)", async () => {
+    const host = new FakeHostService();
+    host.failOn("reply", () => new GitHostApiError("not found", "/notes", 404));
+    const effects = new ResolveEffects(support, hostOf(host), async () => {});
+    await seedComment("gl_p1");
+
+    const result = await effects.apply(input({
+      response: response(decision("gl_p1", RESOLVE_COMMENT_ACTION.WONTFIX, { reply: "won't change", resolve: false })),
+      open: await commentRows(),
+      pushState: PUSH_STATE.PUSHED,
+    }));
+
+    expect(result.hostFailures).toBe(1);
+    expect(result.authFailure).toBe(false);
+  });
 });

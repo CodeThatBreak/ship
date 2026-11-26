@@ -23,16 +23,13 @@ import "server-only";
  *    would re-apply every effect; the def's `recover` maps the throw to
  *    `{ kind: "manual" }`.
  *
- * Must never: start a run of its own (only the contract-retry and hook-fix
- * follow-up turns on the existing session), mutate node status or publish
- * outcomes (that stays with the def's `applyOutcome`), or trust the agent's
- * self-report for the push state — only host-verified facts count (§6A).
+ * Must never: start a run of its own (only the contract-retry and repair
+ * (hook/rebase) follow-up turns on the existing session), mutate node status
+ * or publish outcomes (that stays with the def's `applyOutcome`), or trust the
+ * agent's self-report for the push state — only host-verified facts count (§6A).
  */
 import { localGit } from "../../../../git/local";
-import {
-  gitRemoteContextFor,
-  type GitHostResolver,
-} from "../../../ports/gitHost";
+import { type GitHostResolver } from "../../../ports/gitHost";
 import type { AgentRunResult } from "../../../ports/agentPort";
 import {
   flowCtxHelper,
@@ -46,10 +43,12 @@ import { agentRunner, type AgentRunner } from "../../../harness/harnessExports";
 import { AgentOutputPipeline } from "../../shared/agentOutput/agentOutputPipeline";
 import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import { EVENT_KIND } from "../../../constants/vocabulary";
+import { NODE_RUN_STATUS } from "../../../../../constants/flow";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
 import type { mcpSourcesOf } from "../../../templates/nodeConfig";
 import type { NodeRow } from "../../../../db/rows";
-import { isHookRejection } from "../mergeRequest/utils/isHookRejection";
+import { BranchPusher } from "./branchPusher";
+import type { BranchPushParams, BranchPushResult } from "./types/branchPush";
 import { ResolveEffects } from "./resolveEffects";
 import { ResolveOutputContract } from "./resolveContract";
 import {
@@ -60,8 +59,11 @@ import {
 } from "./schema";
 import { PUSH_STATE, type PushState } from "./constants/pushState";
 import { EMPTY_LEDGER, RESOLVE_ARTIFACT_KIND, RECHECK_MS } from "./constants/runFacts";
-import { hookFixPrompt } from "./constants/hookFix";
-import { artifactContent, finishEvent } from "./utils/finishNotes";
+import {
+  AUTH_FAILURE_NOTE,
+  artifactContent,
+  finishEvent,
+} from "./utils/finishNotes";
 import type { CapturedState, FinishParams } from "./types/resolveFinish";
 import type { ResolveEffectLedger } from "./types/resolveEffects";
 
@@ -84,8 +86,12 @@ export class ResolveFinisher {
     this.contract = new ResolveOutputContract();
     this.effects = new ResolveEffects(support, gitHosts);
     this.outputPipeline = new AgentOutputPipeline(support);
+    this.pusher = new BranchPusher(support, runner, ctxHelper);
     this.retryBudget = retryBudget;
   }
+
+  /** the §6A engine push + repair turns (the `BranchPusher` collaborator) */
+  private readonly pusher: BranchPusher;
 
   /**
    * The finalize pipeline (§6): contract parse with one bounded feedback retry,
@@ -117,7 +123,11 @@ export class ResolveFinisher {
     // 3) the engine push (§6A, local mode): local-only commits go to the MR
     //    before any thread is closed — never resolve for a commit the reviewer
     //    cannot see. On recovery, pushBranch is a no-op when already pushed.
+    //    A repair-exhausted push (F-R6/R8) degrades into `terminalPush` — the
+    //    run's work is real, so everything downstream still runs and the
+    //    outcome below publishes FAILED carrying it (never a throw).
     let failedPush: string | null = null;
+    let terminalPush: string | null = null;
     if (pushState === PUSH_STATE.LOCAL_ONLY) {
       const push = await this.pushLocalBranch(ctx, {
         nodeId: p.node.id,
@@ -127,9 +137,13 @@ export class ResolveFinisher {
         model: p.model,
         settingSources: p.settingSources,
         label: p.label,
+        repair: true,
       });
       if (push.pushed) pushState = PUSH_STATE.PUSHED;
-      else failedPush = push.reason;
+      else {
+        failedPush = push.reason;
+        terminalPush = push.terminalReason;
+      }
     }
 
     const baseMeta = {
@@ -174,18 +188,39 @@ export class ResolveFinisher {
       pushed: pushState === PUSH_STATE.PUSHED,
       branchName: input.branchName ?? undefined,
     });
-    return {
-      status: "done" as const,
-      output,
-      artifact: {
-        kind: RESOLVE_ARTIFACT_KIND,
-        content,
-        meta: { ...baseMeta, hostFailures: counts.hostFailures, ledger: counts.ledger },
-      },
-      event: finishEvent(input, counts, pushState, failedPush),
-      eventData: { codeChanged, pushed: output.pushed, hostFailures: counts.hostFailures, pushState },
-      reply: response.summary,
+    // Terminal push failure (F-R6/R8) and/or permanent host-auth failure
+    // (F-R18): ONE failed outcome carrying the SAME validated output shape —
+    // persistProgress and effects.apply already ran above, so the agent's
+    // summary, decisions, artifact, and replies all survive the failure
+    // (the already-replied ledger keeps a retry from duplicating them).
+    const artifact = {
+      kind: RESOLVE_ARTIFACT_KIND,
+      content,
+      meta: { ...baseMeta, hostFailures: counts.hostFailures, ledger: counts.ledger },
     };
+    const eventData = { codeChanged, pushed: output.pushed, hostFailures: counts.hostFailures, pushState };
+    const event = finishEvent(input, counts, pushState, failedPush, terminalPush, counts.authFailure);
+    const failed =
+      terminalPush !== null || counts.authFailure
+        ? ({
+            status: NODE_RUN_STATUS.FAILED,
+            output,
+            artifact,
+            event,
+            eventData,
+            reply: terminalPush ?? (counts.authFailure ? AUTH_FAILURE_NOTE : response.summary),
+          } satisfies RunOutcome)
+        : null;
+    return (
+      failed ?? {
+        status: "done" as const,
+        output,
+        artifact,
+        event,
+        eventData,
+        reply: response.summary,
+      }
+    );
   }
 
   /**
@@ -239,83 +274,12 @@ export class ResolveFinisher {
   }
 
   /**
-   * Push the local branch to origin (§6A): origin remote first, token-authed
-   * HTTPS fallback, one bounded agent fix turn when a hook rejected the code,
-   * then ONE re-push. Infra failures degrade (no node failure — the agent's
-   * work is real); a second hook rejection fails the node loudly.
+   * Push the local branch to origin (§6A) — delegated to the `BranchPusher`
+   * collaborator (engine §12: the push + repair-turn concern lives in its own
+   * class; the finisher stays the §6 pipeline orchestrator).
    */
-  async pushLocalBranch(
-    ctx: FlowCtx,
-    p: { nodeId: string; repoUrl: string; mrBranch: string | null; worktree: string | null; model: string | null; settingSources: ReturnType<typeof mcpSourcesOf>; label: string },
-  ): Promise<{ pushed: boolean; reason: string | null }> {
-    const mrBranch = p.mrBranch;
-    if (!mrBranch) return { pushed: false, reason: null };
-    const lp = this.ctxHelper.localPath(ctx);
-    if (!lp) return { pushed: false, reason: null };
-    await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.LOG, `pushing branch ${mrBranch} to origin…`);
-    try {
-      const how = await localGit.pushBranch(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
-      await this.support.emit(
-        ctx.flow.id,
-        p.nodeId,
-        EVENT_KIND.LOG,
-        `branch ${mrBranch} pushed (via ${how === "https" ? "token-authed HTTPS" : "origin remote"})`,
-      );
-      return { pushed: true, reason: null };
-    } catch (e: unknown) {
-      const msg = e instanceof Error ? e.message : String(e);
-      if (!isHookRejection(msg)) {
-        // infra failure (network/VPN/auth): NOT a node failure — replies still
-        // post and the next debounce cycle retries the push (§6A)
-        const reason = `push of branch ${mrBranch} failed: ${msg.slice(0, 300)}`;
-        await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.ERROR, reason);
-        return { pushed: false, reason };
-      }
-      // hook rejection: the repo's gates spoke — one bounded agent fix turn
-      // with the hook output, then one re-push (createWithFixes precedent)
-      const hookDetail = msg.slice(0, 2000);
-      await this.support.emit(
-        ctx.flow.id,
-        p.nodeId,
-        EVENT_KIND.LOG,
-        `push rejected for branch ${mrBranch} by a repo hook — one agent fix turn, then one re-push`,
-      );
-      await this.runner.executeRun(
-        ctx,
-        p.nodeId,
-        async () =>
-          this.runner.startAgent(ctx, {
-            prompt: hookFixPrompt(hookDetail, mrBranch),
-            mode: "agent",
-            name: `${p.label} hook fix ${ctx.task.key}`,
-            followUpOn: await this.support.lastAgentId(p.nodeId),
-            cwd: p.worktree ?? undefined,
-            model: p.model,
-            settingSources: p.settingSources,
-          }),
-        `${p.label} hook fix`,
-      );
-      try {
-        const how = await localGit.pushBranch(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
-        await this.support.emit(
-          ctx.flow.id,
-          p.nodeId,
-          EVENT_KIND.LOG,
-          `branch ${mrBranch} pushed after the fix turn (via ${how === "https" ? "token-authed HTTPS" : "origin remote"})`,
-        );
-        return { pushed: true, reason: null };
-      } catch (e2: unknown) {
-        const msg2 = e2 instanceof Error ? e2.message : String(e2);
-        if (isHookRejection(msg2)) {
-          throw new Error(
-            `the repo's hooks rejected branch ${mrBranch} again after the fix turn — fix the code and retry the node: ${msg2.slice(0, 500)}`,
-          );
-        }
-        const reason = `push of branch ${mrBranch} failed: ${msg2.slice(0, 300)}`;
-        await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.ERROR, reason);
-        return { pushed: false, reason };
-      }
-    }
+  async pushLocalBranch(ctx: FlowCtx, p: BranchPushParams): Promise<BranchPushResult> {
+    return await this.pusher.pushLocalBranch(ctx, p);
   }
 
   /**

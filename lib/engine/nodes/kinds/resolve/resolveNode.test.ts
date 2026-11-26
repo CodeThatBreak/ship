@@ -2,10 +2,14 @@
  * ResolveNode behaviors beyond the chat seam (chatFirstTurn.test.ts owns
  * those): the §6 contract retry (ONE feedback follow-up on the same session,
  * then a failed node), §6A push-state verification (the `unknown` error path)
- * and the engine push (§6A: local_only flush at finalize, hook rejection ⇒
- * one fix turn then one re-push, infra failure degrades), cloud mode
- * verifying on MR-head movement alone, and restart recovery completing the
- * remaining ledgered effects (§6 layer 4).
+ * and the engine push (§6A: local_only flush at finalize, the push-failure
+ * taxonomy — hook ⇒ one fix turn, rebase ⇒ one rebase turn, denied/infra
+ * degrade; an exhausted repair publishes a work-preserving FAILED outcome and
+ * never throws (F-R6/R8); a denied push never spends a repair turn (F-R7);
+ * a failed pre-run flush never blocks the run (F-R10); a permanent host-auth
+ * failure on effects fails the outcome with the token/scope copy (F-R18)),
+ * cloud mode verifying on MR-head movement alone, and restart recovery
+ * completing the remaining ledgered effects (§6 layer 4).
  *
  * Runs against an isolated temp SQLite DB with real `NodeSupport` rows — the
  * node reads the artifact ledger back — and a stubbed `AgentRunner` riding
@@ -33,6 +37,7 @@ const { ResolveEffects } = await import("./resolveEffects");
 const { worktreeManager } = await import("../../../runtime/worktreeLifecycle");
 const { localGit } = await import("../../../../git/local");
 const { PUSH_STATE } = await import("./constants/pushState");
+const { GitHostApiError } = await import("../../../ports/gitHostErrors");
 import type { AgentRunner } from "../../../harness/harnessExports";
 import type { LocalBranchState } from "../../../../git/local";
 import type { FlowCtx, FlowContextHelper } from "../../shared/nodeSharedExports";
@@ -375,7 +380,8 @@ describe("ResolveNode — the engine push (§6A)", () => {
     expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "done" });
   });
 
-  it("a hook rejection gets ONE agent fix turn then one re-push; a second rejection fails the node", { timeout: 20_000 }, async () => {    localPathValue = "/repo/checkout";
+  it("F-R8: a hook rejection gets ONE fix turn; a surviving rejection publishes a work-preserving FAILED outcome, never a throw", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
     stubWorktree();
     stubLocalStates(
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
@@ -395,11 +401,8 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def, j } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(async () => {
-      await expect(def.run(ctx, runInput, {})).rejects.toThrow(
-        /hooks rejected branch feature\/x again after the fix turn/,
-      );
-    });
+    // no throw — the run's work survives its own failure
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
 
     // exactly one bounded fix turn carrying the hook output, then the re-push
     expect(j.startAgentInputs).toHaveLength(2);
@@ -407,7 +410,208 @@ describe("ResolveNode — the engine push (§6A)", () => {
     expect(fixPrompt).toContain("rejected by a repository hook");
     expect(fixPrompt).toContain("pre-receive hook declined");
     expect(pushSpy).toHaveBeenCalledTimes(2);
-    expect(host.resolveCalls).toEqual([]); // the run failed before any effect
+    // the agent's work is real: the reply posted and the output carried the run
+    expect(host.replyCalls).toHaveLength(1);
+    expect(host.resolveCalls).toEqual([]); // pushState stays local_only — no resolve authority
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 1, pushed: false, hostFailures: 0 });
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "failed" });
+    // today's loud hook copy rides the lifecycle event — not a generic error
+    expect(
+      (await eventsByType("lifecycle")).some((e) =>
+        e.message.includes("the repo's hooks rejected branch feature/x again after the fix turn"),
+      ),
+    ).toBe(true);
+  });
+
+  it("F-R5: a non-fast-forward push gets ONE rebase turn (fetch/rebase wording, no hook wording), then one re-push lands", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_b", unpushedAhead: 2 }),
+    );
+    const nonFf = new Error(
+      [
+        "To https://gitlab.example/g/p.git",
+        " ! [rejected]        feature/x -> feature/x (fetch first)",
+        "error: failed to push some refs to 'https://gitlab.example/g/p.git'",
+        "hint: Updates were rejected because the tip of your current branch is behind its remote counterpart",
+      ].join("\n"),
+    );
+    // the first push fails non-FF, the re-push succeeds
+    const pushSpy = vi.spyOn(localGit, "pushBranch").mockResolvedValue("origin");
+    pushSpy.mockImplementationOnce(async () => {
+      throw nonFf;
+    });
+    const host = new FakeResolveHost(["sha_before"]);
+    const { def, j } = make([JSON.stringify(contractResponse()), '{"summary": "rebased onto origin"}'], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // exactly ONE rebase turn — the misrouted hook instruction never runs
+    expect(j.startAgentInputs).toHaveLength(2);
+    expect(j.labels).toEqual(["resolve", "resolve rebase fix"]);
+    const rebasePrompt = String(j.startAgentInputs[1]?.prompt);
+    expect(rebasePrompt).toContain("git fetch origin");
+    expect(rebasePrompt).toContain("rebase this branch onto `origin/feature/x`");
+    expect(rebasePrompt).not.toMatch(/hook/i);
+    expect(pushSpy).toHaveBeenCalledTimes(2);
+    // the re-push landed: threads close, the node finishes done
+    expect(host.resolveCalls).toEqual(["d_gl_1"]);
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 1, replied: 1, pushed: true });
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "done" });
+  });
+
+  it("F-R6: the rebase lands but the re-push still fails — a FAILED outcome carrying the output, replies intact", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_b", unpushedAhead: 2 }),
+    );
+    const nonFf = () =>
+      new Error(
+        "error: failed to push some refs — hint: the remote moved ahead (non-fast-forward)",
+      );
+    vi.spyOn(localGit, "pushBranch").mockImplementation(async () => {
+      throw nonFf();
+    });
+    const host = new FakeResolveHost(["sha_before"]);
+    const { def, j } = make([JSON.stringify(contractResponse()), '{"summary": "rebased onto origin"}'], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {})); // no throw
+
+    // exactly 2 agent turns: the main run + the one bounded rebase turn
+    expect(j.startAgentInputs).toHaveLength(2);
+    expect(j.labels).toEqual(["resolve", "resolve rebase fix"]);
+    // the work is preserved: the reply posted, no resolve authority (local_only)
+    expect(host.replyCalls).toHaveLength(1);
+    expect(host.resolveCalls).toEqual([]);
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 1, pushed: false });
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "failed" });
+    // the F-R6 copy names the manual rebase fix
+    expect(
+      (await eventsByType("lifecycle")).some((e) =>
+        e.message.includes("remote moved ahead and the rebase did not land — rebase feature/x manually and retry"),
+      ),
+    ).toBe(true);
+  });
+
+  it("F-R7: a denied push never spends a repair turn — done outcome, replies post, the event names the permission", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_b", unpushedAhead: 2 }),
+    );
+    // real GitLab shape: the denial rides a pre-receive-declined wrapper line
+    const pushSpy = vi.spyOn(localGit, "pushBranch").mockRejectedValue(
+      new Error(
+        [
+          "remote: GitLab: You are not allowed to push code to this project",
+          " ! [remote rejected] feature/x -> feature/x (pre-receive hook declined)",
+          "error: failed to push some refs to 'https://gitlab.example/g/p.git'",
+        ].join("\n"),
+      ),
+    );
+    const host = new FakeResolveHost(["sha_before"]);
+    const { def, j } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // ZERO repair turns, ONE push attempt — denied is never retried by an agent
+    expect(j.startAgentInputs).toHaveLength(1);
+    expect(j.labels).toEqual(["resolve"]);
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    // the reply-only responder stance: replies post, threads stay open, run degrades done
+    expect(host.replyCalls).toHaveLength(1);
+    expect(host.resolveCalls).toEqual([]);
+    expect(await commentStatus("gl_1")).toEqual({ status: "open" });
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 1, pushed: false, hostFailures: 0 });
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "done" });
+    // the explicit event names the permission
+    expect(
+      (await eventsByType("error")).some((e) =>
+        e.message.includes("push of branch feature/x denied by the git host"),
+      ),
+    ).toBe(true);
+  });
+
+  it("F-R10: a failed pre-run flush never blocks the run — no repair turn spent, the agent still fires", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    // capture sees a synced branch; the pre-run check sees stranded commits
+    // (their push fails non-FF); the post-run verify sees the branch synced
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 2 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+    );
+    const nonFf = new Error("error: failed to push some refs — non-fast-forward, fetch first");
+    const pushSpy = vi.spyOn(localGit, "pushBranch").mockRejectedValue(nonFf);
+    const host = new FakeResolveHost(["sha_before"]);
+    const { def, j } = make(
+      [
+        JSON.stringify({
+          summary: "answered the question",
+          codeChanged: false,
+          decisions: [{ id: "gl_1", action: "answered", reply: "because X", resolve: false }],
+        }),
+      ],
+      host,
+    );
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {})); // no throw
+
+    // the flush pushed (and failed) once, spent NO repair turn; the run still
+    // reached its own agent and finished
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expect(j.startAgentInputs).toHaveLength(1);
+    expect(j.labels).toEqual(["resolve"]);
+    expect(host.replyCalls).toHaveLength(1);
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "done" });
+    // the classified emit names the situation without failing the node
+    expect(
+      (await eventsByType("log")).some((e) =>
+        e.message.includes("push of branch feature/x rejected: the remote moved ahead"),
+      ),
+    ).toBe(true);
+  });
+
+  it("F-R18: a 401 reply fails the outcome with the token/scope copy; the remaining effects still apply", { timeout: 20_000 }, async () => {
+    const resolveCalls: string[] = [];
+    const authHost = {
+      getChangeRequest: async () => ({ sha: "sha_before" }),
+      replyToComment: async () => {
+        throw new GitHostApiError("invalid token", "/notes", 401);
+      },
+      resolveComment: async (_r: string, _i: number, threadId: string) => {
+        resolveCalls.push(threadId);
+        return {};
+      },
+    };
+    const { def } = make([JSON.stringify(contractResponse())], authHost as unknown as FakeResolveHost);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // remaining effects continue past the auth failure: the threaded resolve ran
+    expect(resolveCalls).toEqual(["d_gl_1"]);
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 1, replied: 0, hostFailures: 1, pushed: false });
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "failed" });
+    // the event carries the explicit token/scope copy
+    expect(
+      (await eventsByType("lifecycle")).some((e) =>
+        e.message.includes("host authentication failed (401/403) — check the git host token and its scope; effects could not be applied"),
+      ),
+    ).toBe(true);
   });
 
   it("an infra push failure degrades, not fails: replies post, threads stay open, pushed=false", { timeout: 20_000 }, async () => {

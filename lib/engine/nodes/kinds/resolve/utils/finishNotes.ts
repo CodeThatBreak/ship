@@ -7,6 +7,7 @@ import "server-only";
  */
 import { TemplateRenderer } from "../../../shared/templateRenderer";
 import { PUSH_STATE, type PushState } from "../constants/pushState";
+import { PUSH_FAILURE_CLASSES, type PushFailureClass } from "../../mergeRequest/utils/classifyPushFailure";
 import type { ResolveAgentResponse, ResolveCommentDecision, ResolveInput } from "../schema";
 
 /** Artifact content: the agent's summary plus the rendered per-comment decision list. */
@@ -41,8 +42,47 @@ export const finishEvent = (
   counts: { resolved: number; replied: number; hostFailures: number },
   pushState: PushState,
   failedPush: string | null,
+  terminalPush: string | null = null,
+  authFailure = false,
 ): string =>
   `resolved ${counts.resolved} thread(s), replied ${counts.replied}` +
   `${input.branchName ? ` (${input.branchName})` : ""}` +
-  `${pushNote(pushState, failedPush)}` +
-  `${counts.hostFailures ? ` — ${counts.hostFailures} host effect(s) failed` : ""}`;
+  (terminalPush
+    ? ` — ${terminalPush}` // a terminal push story replaces the generic push note
+    : pushNote(pushState, failedPush)) +
+  `${counts.hostFailures ? ` — ${counts.hostFailures} host effect(s) failed` : ""}` +
+  (authFailure ? ` — ${AUTH_FAILURE_NOTE}` : "");
+
+/**
+ * Push-failure event copy emitted inside `pushLocalBranch` (the finisher owns
+ * when; this file owns the words — one visibility surface for the push story).
+ */
+
+/** Infra push failure (F-R9): the network/VPN/credential-env degrade copy. */
+export const pushFailedNote = (branch: string, detail: string): string =>
+  `push of branch ${branch} failed: ${detail.slice(0, 300)}`;
+
+/** Push denied by the host's rights (F-R7): no repair turn exists — name the permission. */
+export const pushDeniedNote = (branch: string): string =>
+  `push of branch ${branch} denied by the git host — the flow's credentials may not push to this branch; replies will post, threads stay open`;
+
+/**
+ * Repairable push rejection with `repair: false` (the pre-run flush, F-R10):
+ * classify + show, spend no repair turn — finalize owns repair.
+ */
+export const pushDeferredNote = (branch: string, failureClass: PushFailureClass): string =>
+  failureClass === PUSH_FAILURE_CLASSES.REBASE
+    ? `push of branch ${branch} rejected: the remote moved ahead — a rebase is needed; the run continues`
+    : `push of branch ${branch} rejected by a repo hook — the run continues`;
+
+/** Terminal re-push failure after the rebase repair turn (F-R6). */
+export const rebaseTerminalNote = (branch: string): string =>
+  `remote moved ahead and the rebase did not land — rebase ${branch} manually and retry`;
+
+/** Terminal re-push failure after the hook repair turn (F-R8) — today's loud copy. */
+export const hookTerminalNote = (branch: string, detail: string): string =>
+  `the repo's hooks rejected branch ${branch} again after the fix turn — fix the code and retry the node: ${detail.slice(0, 500)}`;
+
+/** Permanent host-auth failure on effects (F-R18): the token/scope copy. */
+export const AUTH_FAILURE_NOTE =
+  "host authentication failed (401/403) — check the git host token and its scope; effects could not be applied";

@@ -19,6 +19,14 @@ export const isRetryableHostError = (e: unknown): boolean => {
 };
 
 /**
+ * True for the permanent AUTH failures (401/403, F-R18): unfixable by retrying
+ * — the run's outcome must fail with the token/scope copy instead of looping.
+ * 404/locked stay plain permanence (F-R17).
+ */
+export const isAuthHostError = (e: unknown): boolean =>
+  e instanceof GitHostApiError && (e.httpStatus === 401 || e.httpStatus === 403);
+
+/**
  * ONE bounded retry wrapper per host call (G5): up to
  * {@link HOST_RETRY_EXTRA_ATTEMPTS} extra attempts with backoff
  * min(1s · 2ⁿ, 8s) — the host's `retryAfterMs` wins when it is present.

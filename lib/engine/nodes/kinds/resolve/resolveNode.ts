@@ -170,6 +170,9 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
           .localBranchState(lp, mrBranch, ctx.repo?.defaultBranch ?? "main")
           .catch(() => null);
         if (ahead && ahead.unpushedAhead > 0) {
+          // F-R10: the flush is best-effort — classified emit happens inside
+          // the finisher, but it never spends a repair turn and never throws;
+          // finalize owns repair (≤ one fix turn per cycle)
           await this.finisher.pushLocalBranch(ctx, {
             nodeId: node.id,
             repoUrl,
@@ -178,6 +181,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
             model: input.model,
             settingSources,
             label,
+            repair: false,
           });
         }
       }

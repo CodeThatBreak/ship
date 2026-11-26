@@ -30,6 +30,8 @@ export type ResolveEffectCounts = {
   skipped: number;
   /** host effects that failed after bounded retry */
   hostFailures: number;
+  /** at least one effect failed on host auth (401/403) — permanent, unfixable by retrying (F-R18) */
+  authFailure: boolean;
 };
 
 export type ResolveEffectResult = ResolveEffectCounts & { ledger: ResolveEffectLedger };
