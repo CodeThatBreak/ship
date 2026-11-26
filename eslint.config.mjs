@@ -151,6 +151,7 @@ const eslintConfig = [
       "nextEnv.d.ts",
       "tsconfig.tsbuildinfo",
       "workspaces/**",
+      ".agents/**",
       "data/**",
       "lib/eslintPolicyProbe.ts",
     ],
