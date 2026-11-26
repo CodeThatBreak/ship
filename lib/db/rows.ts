@@ -111,6 +111,8 @@ export const FlowRow = z.object({
   triggerPayload: jsonCol(z.record(z.string(), z.unknown())),
   /** git worktree dir for local runs; null = runs in the registered checkout */
   worktreeDir: z.string().nullable(),
+  /** branch currently checked out in the flow's persisted worktree binding */
+  worktreeBranch: z.string().nullable(),
   /** how the flow instance was created */
   kind: z.enum(FLOW_KINDS).nullable().default('sdlc'),
   createdAt: isoTs,

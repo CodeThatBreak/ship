@@ -8,6 +8,6 @@ export const FLOW_SELECT = {
   id: true, taskId: true, name: true, status: true, mrUrl: true, mrIid: true,
   mrBranch: true, repoUrl: true, gitlabProjectId: true,
   executionMode: true, repoId: true, templateId: true, templateGraph: true,
-  triggerPayload: true, worktreeDir: true, kind: true,
+  triggerPayload: true, worktreeDir: true, worktreeBranch: true, kind: true,
   createdAt: true, updatedAt: true,
 } as const;

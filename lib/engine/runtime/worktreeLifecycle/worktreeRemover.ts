@@ -23,8 +23,8 @@ import { realpathOrResolve } from "./utils/realpathOrResolve";
  * - the safety gate runs first: only dirs inside the DevFlow workspace root
  *   are ever touched, and never the workspace root itself, the hub, or the
  *   user's home.
- * - on success the record is deleted and `flows.worktreeDir` is cleared only
- *   when it still names this worktree (a restarted flow may have moved on).
+ * - on success the record is deleted and `flows.worktreeDir` / `worktreeBranch`
+ *   are cleared only when the dir still names this worktree.
  *
  * Must-never: never delete outside the workspace containment gate; never
  * treat a failed git removal as done (the record survives so the sweep
@@ -41,7 +41,7 @@ export class WorktreeRemover {
     opts: { deleteBranch?: boolean; reason?: string } = {}
   ): Promise<void> {
     const flow = await db.prisma.flow.findUnique({
-      where: { id: flowId }, select: { worktreeDir: true, mrBranch: true, repoId: true },
+      where: { id: flowId }, select: { worktreeDir: true, worktreeBranch: true, mrBranch: true, repoId: true },
     });
     if (!flow?.worktreeDir) return;
     const repo = flow.repoId ? await db.repoById(flow.repoId) : null;
@@ -49,7 +49,7 @@ export class WorktreeRemover {
       flowId,
       repoPath: repo?.localPath ?? null,
       wtPath: flow.worktreeDir,
-      branch: flow.mrBranch,
+      branch: flow.worktreeBranch ?? flow.mrBranch,
       deleteBranch: opts.deleteBranch ?? false,
       reason: opts.reason,
     });
@@ -120,7 +120,7 @@ export class WorktreeRemover {
           where: { id: target.flowId }, select: { worktreeDir: true } }))?.worktreeDir ?? null;
         if (stored && samePath(stored, target.wtPath)) {
           await db.prisma.flow.update({ where: { id: target.flowId },
-            data: { worktreeDir: null, updatedAt: new Date() } });
+            data: { worktreeDir: null, worktreeBranch: null, updatedAt: new Date() } });
         }
         const branchNote = target.branch ? ` (branch ${target.branch} kept)` : "";
         await db.emitEvent(target.flowId, null, "lifecycle",

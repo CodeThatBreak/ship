@@ -122,4 +122,15 @@ describe("LocalGit.localBranchState — unpushedAhead (§6A push state)", () => 
     expect(state.commitsBehind).toBe(1);
     expect(state.unpushedAhead).toBe(3);
   });
+
+  it("status-only probes skip the expensive diff payload", async () => {
+    const git = fakeGit(defaultHandlers);
+    const local = new LocalGit(git as unknown as GitRunner);
+    const state = await local.localBranchState("/repo", BRANCH, "main", { includeDiff: false });
+
+    expect(state.exists).toBe(true);
+    expect(state.raw).toBe("");
+    expect(state.stat).toBe("");
+    expect(git.run.mock.calls.some(([args]) => args.includes("diff"))).toBe(false);
+  });
 });

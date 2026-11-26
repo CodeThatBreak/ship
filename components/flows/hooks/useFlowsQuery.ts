@@ -7,6 +7,9 @@ import { flowSummaries, type FlowSummary } from "@/types/flows";
 /** Payload of GET /api/flows (loosely-typed engine rows). */
 type FlowsPayload = { flows?: unknown[] };
 
+/** Keep DB-backed flow/worktree metadata fresh while the list is open. */
+const FLOW_LIST_POLL_MS = 5000;
+
 /**
  * The workspace flow list. The page renders the first pageful server-side and
  * passes it as `initialData`, so the table paints with real rows; `staleTime`
@@ -22,5 +25,6 @@ export function useFlowsQuery(initialData: FlowSummary[]) {
     },
     initialData,
     staleTime: 0,
+    refetchInterval: FLOW_LIST_POLL_MS,
   });
 }

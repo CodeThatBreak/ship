@@ -13,6 +13,7 @@ export type FlowSummary = {
   taskSummary: string;
   mrUrl?: string;
   executionMode?: string;
+  worktreeBranch?: string | null;
 };
 
 /** Worktree git state for one local flow row (GET /api/flows/worktree-status). */
@@ -24,7 +25,6 @@ export type WorktreeStatus = {
   ahead?: number;
   behind?: number;
   pushed?: boolean;
-  stat?: string;
   mrBranch?: string | null;
   reason?: string;
 };
@@ -60,6 +60,7 @@ export function flowSummary(row: Record<string, unknown>): FlowSummary {
     taskSummary: task.summary,
     mrUrl: optStr(row.mrUrl),
     executionMode: optStr(row.executionMode),
+    worktreeBranch: optStr(row.worktreeBranch) ?? null,
   };
 }
 

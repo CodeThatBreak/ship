@@ -31,8 +31,8 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   const flows = useFlowsQuery(initialFlows);
   const [pendingDelete, setPendingDelete] = useState<FlowSummary | null>(null);
 
-  // Worktree status (dirty / ahead / behind) for local flows: refreshed every
-  // 5s — flow events land in the DB and the rows pick the git state up here.
+  // Branch identity is persisted on the flow row. This slower scan only adds
+  // live dirty/ahead/behind metrics and never controls branch visibility.
   const hasLocal = (flows.data ?? []).some(
     (f) => f.executionMode === EXECUTION_MODE_LOCAL,
   );
@@ -88,7 +88,18 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
     void flows.refetch();
   }, [flows]);
 
+  const retryWorktrees = useCallback(() => {
+    void worktrees.refetch();
+  }, [worktrees]);
+
+  const refreshAll = useCallback(() => {
+    void flows.refetch();
+    if (!hasLocal) return;
+    void worktrees.refetch();
+  }, [flows, hasLocal, worktrees]);
+
   const listError = flows.error?.message ?? null;
+  const worktreeError = worktrees.error?.message ?? null;
   const deleteError =
     pendingDelete && removeFlow.error ? removeFlow.error.message : null;
 
@@ -104,6 +115,17 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
           <span>{listError}</span>
           <AlertAction>
             <Button variant="outline" size="sm" onClick={retryList}>
+              Retry
+            </Button>
+          </AlertAction>
+        </Alert>
+      )}
+
+      {worktreeError && (
+        <Alert variant="destructive" className="mb-4">
+          <span>Couldn&apos;t load worktree details: {worktreeError}</span>
+          <AlertAction>
+            <Button variant="outline" size="sm" onClick={retryWorktrees}>
               Retry
             </Button>
           </AlertAction>
@@ -165,7 +187,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
       )}
 
       <div className="mt-6 flex justify-end">
-        <Button variant="ghost" size="sm" onClick={() => void flows.refetch()}>
+        <Button variant="ghost" size="sm" onClick={refreshAll}>
           Refresh
         </Button>
       </div>

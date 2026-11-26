@@ -620,11 +620,13 @@ export class Worktrees {
    * Whether a worktree has any uncommitted/untracked change. Public so
    * adapters (flow worktree status, UI) reuse the exact check removal
    * preflight uses — including "unverifiable status counts as dirty".
+   * `normal` still reports every untracked directory (enough for a boolean)
+   * without enumerating every file in large generated/untracked trees.
    */
   async isWorktreeDirty(wtPath: string): Promise<boolean> {
     try {
       const { stdout } = await this.git(
-        ["-C", wtPath, "status", "--porcelain", "-z", "--untracked-files=all", "--ignore-submodules=none"],
+        ["-C", wtPath, "status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=none"],
         { timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_BUFFER }
       );
       return stdout.trim().length > 0;

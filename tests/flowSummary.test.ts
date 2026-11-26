@@ -9,6 +9,7 @@ const listRow = {
   status: "running",
   mrUrl: "https://gitlab.example.com/a/b/-/merge_requests/1",
   executionMode: "local",
+  worktreeBranch: "bugfix/dev-1-abc123",
   task: { key: "DEV-1", summary: "Do the thing" },
 };
 
@@ -23,6 +24,7 @@ describe("flowSummary", () => {
       taskSummary: "Do the thing",
       mrUrl: "https://gitlab.example.com/a/b/-/merge_requests/1",
       executionMode: "local",
+      worktreeBranch: "bugfix/dev-1-abc123",
     });
   });
 

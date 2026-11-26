@@ -5,6 +5,7 @@ import {
   sanitizeWorktreeName,
   worktreeBranchName,
 } from "./worktrees";
+import type { GitRunner } from "./gitRunner";
 
 describe("worktrees helpers", () => {
   it("parses NUL-delimited porcelain output", () => {
@@ -33,6 +34,19 @@ describe("worktrees helpers", () => {
 
   it("returns empty lists for empty porcelain", () => {
     expect(parseWorktreeList("")).toEqual([]);
+  });
+});
+
+describe("Worktrees dirty probe", () => {
+  it("collapses untracked directories instead of enumerating every file", async () => {
+    const run = vi.fn(async () => ({ stdout: "", stderr: "" }));
+    const wt = new Worktrees({ run } as unknown as GitRunner);
+
+    await expect(wt.isWorktreeDirty("/wt")).resolves.toBe(false);
+    expect(run).toHaveBeenCalledWith(
+      expect.arrayContaining(["--untracked-files=normal"]),
+      expect.any(Object),
+    );
   });
 });
 

@@ -250,7 +250,12 @@ export class LocalGit {
    * branch was never pushed (unlike diffBranch, which needs origin/<branch>).
    * Used to recover build runs that were orphaned by a server restart.
    */
-  async localBranchState(localPath: string, branch: string, baseBranch = 'main'): Promise<LocalBranchState> {
+  async localBranchState(
+    localPath: string,
+    branch: string,
+    baseBranch = 'main',
+    opts: { includeDiff?: boolean } = {},
+  ): Promise<LocalBranchState> {
     await assertValidBranchName(branch);
     const none: LocalBranchState = {
       exists: false,
@@ -287,8 +292,12 @@ export class LocalGit {
     const headSha = await this.git([...base, 'rev-parse', '--verify', branch])
       .then(({ stdout }) => stdout.trim())
       .catch(() => '');
-    const { stdout: raw } = await this.git([...base, 'diff', `${baseRef}...${branch}`]);
-    const { stdout: stat } = await this.git([...base, 'diff', '--stat', `${baseRef}...${branch}`]);
+    const raw = opts.includeDiff === false
+      ? ''
+      : (await this.git([...base, 'diff', `${baseRef}...${branch}`])).stdout;
+    const stat = opts.includeDiff === false
+      ? ''
+      : (await this.git([...base, 'diff', '--stat', `${baseRef}...${branch}`])).stdout;
     const pushed = await this.git([...base, 'rev-parse', '--verify', '--quiet', `origin/${branch}`])
       .then(() => true)
       .catch(() => false);

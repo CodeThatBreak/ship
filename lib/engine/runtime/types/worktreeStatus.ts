@@ -4,6 +4,7 @@ import "server-only";
 export type FlowWorktreeRow = {
   id: string;
   worktreeDir: string;
+  worktreeBranch: string | null;
   mrBranch: string | null;
   repoId: string | null;
 };
@@ -18,6 +19,5 @@ export type WorktreeStatusEntry = {
   ahead?: number;
   behind?: number;
   pushed?: boolean;
-  stat?: string;
   mrBranch?: string | null;
 };

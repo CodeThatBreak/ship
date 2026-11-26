@@ -34,8 +34,8 @@ import { WorktreeSweeper } from "./worktreeSweeper";
  *   ensure per flow, concurrent callers share the work. Per-module-graph
  *   copies would race the same worktree path. Durable truth (bindings,
  *   removal records) lives in Postgres.
- * - non-null `dir` results are persisted on `flows.worktreeDir` in canonical
- *   (realpath) form before returning.
+ * - non-null `dir` results and their checked-out branch are persisted on
+ *   `flows.worktreeDir` / `flows.worktreeBranch` before returning.
  *
  * Must-never: never fall back to the registered checkout on creation failure
  * (agent runs mutating the developer's real checkout cross-contaminate
@@ -98,6 +98,7 @@ export class WorktreeManager {
           reason: "worktrees disabled for this repo",
         });
         flow.worktreeDir = null;
+        flow.worktreeBranch = null;
       }
       const dir = realpathOrResolve(hub);
       await db.emitEvent(flow.id, opts.nodeId ?? null, "lifecycle",
@@ -127,9 +128,18 @@ export class WorktreeManager {
       // paths itself (e.g. /var → /private/var on macOS), and sweep/removal
       // matching joins against `git worktree list` output
       const canonical = realpathOrResolve(dir);
-      if (!flow.worktreeDir || !samePath(flow.worktreeDir, canonical)) {
-        await db.prisma.flow.update({ where: { id: flow.id }, data: { worktreeDir: canonical, updatedAt: new Date() } });
+      const worktreeBranch = result.headBranch;
+      if (
+        !flow.worktreeDir
+        || !samePath(flow.worktreeDir, canonical)
+        || flow.worktreeBranch !== worktreeBranch
+      ) {
+        await db.prisma.flow.update({
+          where: { id: flow.id },
+          data: { worktreeDir: canonical, worktreeBranch, updatedAt: new Date() },
+        });
         flow.worktreeDir = canonical;
+        flow.worktreeBranch = worktreeBranch;
       }
       await db.emitEvent(flow.id, opts.nodeId ?? null, "lifecycle",
         result.reused

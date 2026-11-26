@@ -8,10 +8,8 @@ import { EXECUTION_MODE_LOCAL } from '../constants';
 import { EMPTY_CELL, StatusBadge, WorktreeBadge, FlowStatusDot } from '../flowStatus/flowStatusExports';
 
 /**
- * Column definitions for the flows list. Rebuilt when the polled worktree
- * statuses change (the Branch column reads the current record) — memoize the
- * call's result at the call site. The action column is appended separately
- * through DataTable's `getActions`.
+ * Column definitions for the flows list. Branch identity comes from the flow
+ * row; polled worktree status only enriches it with live git metrics.
  */
 export function flowColumns(
   worktrees: Record<string, WorktreeStatus>,
@@ -63,12 +61,12 @@ export function flowColumns(
       enableSorting: false,
       cell: ({ row }) => {
         const f = row.original;
+        if (f.executionMode !== EXECUTION_MODE_LOCAL) return EMPTY_CELL;
         const wt = worktrees[f.id];
-        return f.executionMode === EXECUTION_MODE_LOCAL && wt ? (
-          <WorktreeBadge status={wt} />
-        ) : (
-          EMPTY_CELL
-        );
+        if (wt?.registered) return <WorktreeBadge status={wt} branch={f.worktreeBranch} />;
+        if (f.worktreeBranch) return <WorktreeBadge branch={f.worktreeBranch} />;
+        if (wt) return <WorktreeBadge status={wt} />;
+        return EMPTY_CELL;
       },
     },
     {

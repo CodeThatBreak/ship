@@ -4,10 +4,9 @@ import { WorktreeStatusService } from "@/lib/engine/runtime/worktreeStatusServic
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-/** Shared worktree-status service (stateless, db-fenced — decision Q9, plain module const). */
-const worktreeStatusService = new WorktreeStatusService();
-
+/** Live dirty/ahead/behind metrics. Branch identity is read from the flow row,
+ *  so this slower probe can never hide a branch name in the flows table. */
 export const GET = async () => {
-  const statuses = await worktreeStatusService.statusesForActiveFlows();
+  const statuses = await new WorktreeStatusService().statusesForActiveFlows();
   return NextResponse.json({ statuses });
 };

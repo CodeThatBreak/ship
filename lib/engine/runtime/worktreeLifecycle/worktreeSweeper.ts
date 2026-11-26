@@ -70,7 +70,7 @@ export class WorktreeSweeper {
           handled.add(realpathOrResolve(wt.path));
           const flowId = path.basename(wt.path);
           const flow = await db.prisma.flow.findUnique({
-            where: { id: flowId }, select: { id: true, status: true, worktreeDir: true } });
+            where: { id: flowId }, select: { id: true, status: true, worktreeDir: true, worktreeBranch: true } });
           const branch = worktreeBranchName(wt);
           if (!flow) {
             await this.remover.removeWorktreeDir({
@@ -90,7 +90,11 @@ export class WorktreeSweeper {
           } else if (!flow.worktreeDir) {
             // crash between create and the column write — adopt the worktree
             await db.prisma.flow.update({ where: { id: flow.id },
-              data: { worktreeDir: wt.path, updatedAt: new Date() } });
+              data: { worktreeDir: wt.path, worktreeBranch: branch, updatedAt: new Date() } });
+          } else if (flow.worktreeBranch !== branch) {
+            // backfill older bindings and reconcile branch switches made outside DevFlow
+            await db.prisma.flow.update({ where: { id: flow.id },
+              data: { worktreeBranch: branch, updatedAt: new Date() } });
           }
         }
       } catch (e: unknown) {

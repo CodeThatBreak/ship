@@ -4,14 +4,15 @@ import { queryKeys } from "@/constants/queryKeys";
 import { fetchJson } from "@/hooks/fetchJson";
 import type { WorktreeStatus } from "@/types/flows";
 
-/** Poll cadence — flow events land in the DB and rows pick the git state up. */
-const WORKTREE_POLL_MS = 5000;
+/** Detailed git scans are I/O-heavy on large repos; branch names come from the
+ *  flow row, so these optional indicators can refresh less often. */
+const WORKTREE_POLL_MS = 60000;
 
 type WorktreeStatusPayload = { statuses?: Record<string, WorktreeStatus> };
 
 /**
  * Per-flow worktree status (dirty / ahead / behind) for local flows, polled
- * every few seconds while any local flow exists. `placeholderData` keeps the
+ * every minute while any local flow exists. `placeholderData` keeps the
  * previous statuses visible between polls (no flicker).
  */
 export function useWorktreeStatus(enabled: boolean) {

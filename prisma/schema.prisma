@@ -174,6 +174,7 @@ model Flow {
   templateGraph   Json?     @map("template_graph")
   triggerPayload  Json?     @map("trigger_payload")
   worktreeDir     String?   @map("worktree_dir")
+  worktreeBranch  String?   @map("worktree_branch")
   kind            FlowKind  @default(sdlc)
   createdAt       DateTime  @map("created_at") @db.Timestamptz
   updatedAt       DateTime  @map("updated_at") @db.Timestamptz
