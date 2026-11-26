@@ -12,7 +12,7 @@ export const ResolveInput = z.object({
   prompt: z.string().nullable().default(null),
   /** prompt is the user-edited body only — append internal instructions at run time */
   promptIsBody: z.boolean().default(false),
-  /** multi-branch: resolve comments on a specific branch's MR */
+  /** named branch fact: resolve comments on its MR */
   branchName: z.string().nullable().default(null),
   model: z.string().nullable().default(null),
 });

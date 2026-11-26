@@ -324,7 +324,6 @@ model PlanStep {
   title       String
   detail      String?
   files       Json?
-  branch      String?
   status      PlanStepStatus @default(pending)
   origin      String        @default("agent")
   completedBy String?       @map("completed_by")
@@ -354,7 +353,6 @@ model Branch {
   updatedAt DateTime     @map("updated_at") @db.Timestamptz
 
   flow      Flow         @relation(fields: [flowId], references: [id])
-  runs      Run[]
 
   @@unique([flowId, name])
   @@index([flowId, status], map: "idx_branches_flow")
@@ -370,7 +368,6 @@ model Run {
   nodeId          String    @map("node_id")
   agentRef        String    @map("agent_ref")
   runRef          String    @map("run_ref")
-  branchId        String?   @map("branch_id")
   status          RunStatus @default(running)
   // Invariant 2: the attempt token the run was started under + the run's own
   // lease (registerStartupRun/persistRun write both; the stream loop
@@ -396,7 +393,6 @@ model Run {
 
   flow            Flow      @relation(fields: [flowId], references: [id])
   node            Node      @relation(fields: [nodeId], references: [id])
-  branch          Branch?   @relation(fields: [branchId], references: [id])
 
   @@index([nodeId], map: "idx_runs_node")
   @@index([flowId], map: "idx_runs_flow")

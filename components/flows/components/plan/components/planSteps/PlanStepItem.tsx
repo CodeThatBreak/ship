@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * One read-only checklist row: the toggle control, struck-through text when
- * done, branch/origin markers, and the touched files.
+ * done, origin markers, and the touched files.
  */
 export function PlanStepItem({
   step,
@@ -65,11 +65,6 @@ export function PlanStepItem({
           </p>
         )}
         <span className="flex gap-1 mt-1 flex-wrap">
-          {step.branch && (
-            <Badge className="bg-violet-500/10 text-violet-400">
-              {step.branch}
-            </Badge>
-          )}
           {step.completedBy === PLAN_STEP_COMPLETED_BY.BUILD && isDone && (
             <Badge className="bg-success/10 text-success">
               <Check size={10} /> by build

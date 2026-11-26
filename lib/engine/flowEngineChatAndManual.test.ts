@@ -296,7 +296,6 @@ const planStep = (id: string, title: string) => ({
   title,
   detail: "d",
   files: ["f.ts"],
-  branch: null as string | null,
 });
 
 const validPlanPayload = {
@@ -327,7 +326,7 @@ const insertPlanArtifact = async (flowId: string, nodeId: string, version = 1): 
     "plan",
     version,
     "# Plan",
-    JSON.stringify({ steps: validPlanPayload.steps, branches: [] }),
+    JSON.stringify({ steps: validPlanPayload.steps }),
     db.now(),
   );
 };

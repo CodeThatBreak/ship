@@ -57,17 +57,17 @@ async function seed(index: number, opts: { planContent?: string; planMeta?: unkn
 }
 
 describe("BuildTriggerPlanner — triggerRuns", () => {
-  it("single-branch fast path: the approved plan content + the plan run's validated model", async () => {
+  it("materializes one build run with the approved plan and validated model", async () => {
     const planner = new BuildTriggerPlanner(nodeSupport);
     const s = await seed(53, { planContent: "# The plan", planOutput: { latestArtifact: "art_plan_53", version: 1, model: "model-x" } });
     const runs = await planner.triggerRuns(s.ctx);
     expect(runs).toHaveLength(1);
     expect(runs[0]?.input).toEqual({
-      plan: "# The plan", prompt: null, branchInfo: null, feedback: null, model: "model-x",
+      plan: "# The plan", prompt: null, branchName: null, feedback: null, model: "model-x",
     });
   });
 
-  it("a CORRUPT plan meta is a typed failure, not a silent single-branch fallback (step 05)", async () => {
+  it("a CORRUPT plan meta is a typed failure, not a silent fallback (step 05)", async () => {
     const planner = new BuildTriggerPlanner(nodeSupport);
     const s = await seed(55, { planContent: "# plan", planMeta: { steps: "bogus" } });
     await expect(planner.triggerRuns(s.ctx)).rejects.toThrow(/does not satisfy the plan contract/);

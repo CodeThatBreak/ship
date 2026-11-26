@@ -10,7 +10,7 @@ export const ReviewInput = z.object({
   prompt: z.string().nullable().default(null),
   /** prompt is the user-edited body only — append internal instructions at run time */
   promptIsBody: z.boolean().default(false),
-  /** multi-branch: review a specific branch's MR */
+  /** named branch fact: review its MR */
   branchName: z.string().nullable().default(null),
   model: z.string().nullable().default(null),
 });

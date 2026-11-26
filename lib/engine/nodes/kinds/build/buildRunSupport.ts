@@ -12,12 +12,11 @@ import { configString } from "../../../templates/nodeConfig";
 import { worktreeManager } from "../../../runtime/worktreeLifecycle";
 
 /**
- * The run machinery the build defs share (§T6): branch assignment, the local
- * worktree lifecycle, result-branch detection and the per-branch review diff
- * artifact. Composition, not inheritance — `BuildNode` (the whole-plan /
- * multi-branch build) owns its `run()` end-to-end over this helper and builds
- * it from its own injected services (§T1), so a test stub rides the same seam
- * into every method.
+ * The run machinery for the build def: branch assignment, the local worktree
+ * lifecycle, result-branch detection and the review diff artifact.
+ * Composition, not inheritance — `BuildNode` owns its `run()` end-to-end over
+ * this helper and builds it from its own injected services, so a test stub
+ * rides the same seam into every method.
  */
 export class BuildRunSupport {
   constructor(
@@ -29,21 +28,17 @@ export class BuildRunSupport {
 
   /**
    * Branch name from the `branch_pattern` knob (empty = built-in bugfix/feature
-   * naming). Tokens: {prefix} {slug} {ticket} {id} {suffix} — many repos enforce
+   * naming). Tokens: {prefix} {slug} {ticket} {id} — many repos enforce
    * branch-name patterns via pre-receive hooks.
    */
-  branchName(ctx: FlowCtx, config: Record<string, unknown>, suffix?: string): string {
+  branchName(ctx: FlowCtx, config: Record<string, unknown>): string {
     const pattern = configString(config, "branch_pattern");
-    return branchNamer.branchName(ctx, pattern, suffix);
+    return branchNamer.branchName(ctx, pattern);
   }
 
-  /**
-   * The branch a run was assigned before it started: the flow row's branch
-   * (the StepFlowManager pre-assigns each step child's branch on
-   * `flows.mr_branch`), else the built-in naming.
-   */
-  flowBranch(ctx: FlowCtx, suffix?: string): string {
-    return ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx, suffix);
+  /** The flow's existing branch, or the built-in name before the first build. */
+  flowBranch(ctx: FlowCtx): string {
+    return ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
   }
 
   // ── worktree lifecycle (local mode; `ensureFlowWorktree` is a no-op in cloud) ──

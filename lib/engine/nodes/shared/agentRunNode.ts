@@ -11,7 +11,6 @@ import { nodeSupport, engineParts } from "@/lib/composition/container";
 import { NodeDefinition } from "./nodeDefinition";
 import type { RunOutcome } from "./types/runOutcome";
 import type { ChatTurnOpts } from "./nodeRoles/types/nodeRoles";
-import type { ExecuteRunMeta } from "./types/executeRunMeta";
 import type { RunCostSummary } from "../../harness/types/runCostSummary";
 import { AGENT_TOKEN_ENV, AGENT_TOOL_SETS } from "../../agentTools/constants/agentTools";
 import type { ToolDescriptor } from "../../agentTools/types/tools";
@@ -164,7 +163,7 @@ export abstract class AgentRunNode<
       prompt: string;
       agent: Omit<AgentStartInput, "prompt">;
       label: string;
-      finalize: (result: AgentRunResult, _meta: ExecuteRunMeta) => Promise<RunOutcome>;
+      finalize: (result: AgentRunResult) => Promise<RunOutcome>;
     }
   ): Promise<RunOutcome> {
     const node = await this.node(ctx);
@@ -211,10 +210,10 @@ export abstract class AgentRunNode<
         env: this.startEnv(opts.agent.env, apiToken),
       });
     try {
-      const { result, runRowId, usage, transcript } = await this.runner.executeRun(ctx, node.id, start, opts.label, {
+      const { result, usage, transcript } = await this.runner.executeRun(ctx, node.id, start, opts.label, {
         attemptId: attemptId ?? undefined,
       });
-      const outcome = await opts.finalize(result, { runRowId });
+      const outcome = await opts.finalize(result);
       // Task 21: the run's token/cost usage rides the outcome as a side-channel —
       // `applyOutcome` persists it as a `usage` artifact inside the terminal
       // batch (Invariant F2). A run that reported no usage attaches nothing.

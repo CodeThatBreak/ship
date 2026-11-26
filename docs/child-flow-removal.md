@@ -1,6 +1,6 @@
 # Child-flow removal plan — fanout, split, and subflow
 
-Status: proposed. Owner: TBD. Last updated: 2026-11-23.
+Status: proposed. Owner: TBD. Last updated: 2026-11-26.
 
 ## Decisions (locked with the requester)
 
@@ -154,3 +154,14 @@ Exit: a fresh `prisma migrate dev` + `npm run check` + `npm run build` pass agai
 2. **Postgres enum recreation** — dropping enum values requires Prisma to rebuild `flow_kind`; review generated SQL, FKs, and defaults before applying.
 3. **Branch-refine collateral (resolved)** — this removal originally kept branch-scoped refine while stripping only its split publication. The branch/sub-plan surface was subsequently removed in full (schema, plan node, prompts, UI, demo script and docs); no branch-refine feature remains.
 4. **Pre-existing stale doc references** — AGENTS.md points at three missing docs; flag, do not silently fix.
+
+## Final follow-up cleanup (2026-11-26)
+
+The child-flow removal above is retained as the historical plan. A later cleanup removed the remaining dormant plan-decomposition and build multi-branch surface:
+
+- `PlanStep.branch`, branch-scoped checklist/refine UI, and per-plan sub-plan state are gone; `PlanResponse.steps` is the flat `{id?, title, detail, files}` checklist.
+- Built-in Build no longer has `BuildBranchInfo` / `branchInfo`, per-plan-branch trigger runs, cards/actions, `runs.branch_id` tagging, or a `{suffix}` branch token. Its path is one approved plan → one build run → one git branch → one flow-level MR.
+- `approve_build` has no branch selector and never enumerates `Branch` rows. Built-in reconcile requires `flow.mrIid`; an unrelated branch-fact MR does not satisfy it.
+- Generic `Branch` fact rows were preserved for declarative agents: `branch` / `diff` / `change_request` facts, named-branch `create_change_request`, MR target resolution, poller/pipeline/review/resolve `branchName` support, `{{branches.*}}` flow variables, and generic panel branch rows all remain active.
+
+This follow-up is a removal record, not a proposal to restore plan branches or to delete the generic fact vocabulary.

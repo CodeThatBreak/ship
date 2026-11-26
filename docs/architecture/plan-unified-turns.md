@@ -1,6 +1,6 @@
 # Plan unified turns
 
-All plan-mode agent turns go through one user-facing send — `POST /api/flows/:id/chat` — and one engine turn handler, `PlanNode.turn()`. There is no separate first-run route and no branch/thread routing: the plan is a single conversation about one plan document.
+All plan-mode agent turns go through one user-facing send — `POST /api/flows/:id/chat` — and one engine turn handler, `PlanNode.turn()`. There is no separate first-run route and no per-branch or thread routing: the plan is a single conversation about one plan document.
 
 ## Routing
 
@@ -26,7 +26,21 @@ PlanTurnOutput = {
 
 A reply-only turn changes nothing. A plan-bearing turn publishes a new artifact version and syncs the editable checklist from `PlanResponse.steps`.
 
-`PlanResponse` is a full plan document: `markdown` plus a non-empty `steps` array. The only plan-domain refinement is unique step ids (filled as `s1, s2, …` by `withStepIds`), so a violation rides the same schema-issues payload and bounded retry feedback as any other contract miss.
+`PlanResponse` is a full plan document with a flat, non-empty checklist:
+
+```ts
+PlanResponse = {
+  markdown: string;
+  steps: Array<{
+    id?: string;
+    title: string;
+    detail: string;
+    files: string[];
+  }>;
+}
+```
+
+There is no `PlanStep.branch`, branch-scoped checklist/refine state, or plan decomposition. The only plan-domain refinement is unique step ids (filled as `s1, s2, …` by `withStepIds`), so a violation rides the same schema-issues payload and bounded retry feedback as any other contract miss.
 
 ## Apply path
 
@@ -50,4 +64,4 @@ A single bounded feedback retry (`AgentOutputPipeline`) re-prompts the same agen
 
 ## UI
 
-`PlanNodeChat` renders a single chat rail; `usePlanComposer` supplies the prompt prefill from one bounded bulk read. `PlanView` shows version tabs, the plan document and the editable step checklist; diffs between versions come from `branchDiff.ts` helpers over the artifact meta's `steps`.
+`PlanNodeChat` renders a single chat rail; `usePlanComposer` supplies the prompt prefill from one bounded bulk read. `PlanView` shows version tabs, the plan document and the editable flat step checklist; diffs between versions come from the step-list helpers in `branchDiff.ts` over the artifact meta's `steps` (the filename is historical, not branch semantics).

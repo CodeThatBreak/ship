@@ -1,5 +1,5 @@
 /**
- * Flow poller: pipeline status is tracked per plan branch, not flow-wide.
+ * Flow poller: pipeline status is tracked per branch fact, not flow-wide.
  */
 import { testGet, testRun } from "@/tests/helpers/rawTestDb";
 import { describe, expect, it } from "vitest";

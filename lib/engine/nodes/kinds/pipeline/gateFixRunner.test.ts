@@ -20,7 +20,6 @@ const node = { id: "node_1", nodeKey: "pipeline" } as unknown as NodeRow;
 const makeRunner = (usage?: { model: string; inputTokens: number; outputTokens: number; costCents: number }) => ({
   executeRun: vi.fn().mockResolvedValue({
     result: { status: "finished", result: "fixed the pipeline" },
-    runRowId: "run_1",
     ...(usage ? { usage } : {}),
   }),
   startAgent: vi.fn(),

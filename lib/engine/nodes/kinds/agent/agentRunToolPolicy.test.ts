@@ -60,11 +60,9 @@ class StubRunner extends AgentRunner {
   ): Promise<ExecuteRunResult> {
     const { agentId, runId } = await start();
     await this.support.persistRun(ctx.flow.id, nodeId, agentId, runId);
-    const runRowId = (await testGet<{ id: string }>(`SELECT id FROM runs WHERE run_ref=$1`, runId))?.id;
-    if (!runRowId) throw new Error(`${label}: missing run row`);
     if (this.result.status !== "finished") throw new Error(`${label} ended with status ${this.result.status}`);
     // no usage captured — the stubbed runs attach none (Task 21's optional side-channel)
-    return { result: this.result, runRowId, usage: {} };
+    return { result: this.result, usage: {} };
   }
 }
 

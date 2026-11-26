@@ -12,6 +12,7 @@
  * (AGENTS.md §1 — never a demo/real database).
  */
 import { beforeAll, describe, expect, it } from "vitest";
+import { testGet, testRun } from "@/tests/helpers/rawTestDb";
 import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
 import { FlowHarness, until } from "../helpers/flowHarness";
 import { registerFakeAgentPort } from "../helpers/fakeAgentPort";
@@ -81,6 +82,14 @@ describe("SDLC happy path (fake ports)", () => {
     expect(await harness.nodeStatus(flowId, buildKey)).toBe("awaiting_approval");
     agent.drainQueue();
 
+    // Generic branch facts belong to declarative agents; they must not turn
+    // built-in build approval into a multi-target MR sequence.
+    await testRun(
+      `INSERT INTO branches (id, flow_id, name, status, created_at, updated_at)
+       VALUES ($1,$2,$3,'approved',now(),now()), ($4,$5,$6,'approved',now(),now())`,
+      "br_happy_a", flowId, "feat/agent-a", "br_happy_b", flowId, "feat/agent-b",
+    );
+
     // approve the build — MR creation runs on the fake host, and the
     // build→pipeline edge auto-starts the gate's wait loop (auto trigger)
     flowEngine.approveBuild(flowId);
@@ -88,6 +97,15 @@ describe("SDLC happy path (fake ports)", () => {
       () => gitHost.calls.some((c) => c.kind === "createChangeRequest"),
       "MR creation on the fake host",
     );
+    const creates = gitHost.calls.filter(
+      (c): c is Extract<import("@/tests/helpers/fakeGitHost").GitHostCall, { kind: "createChangeRequest" }> =>
+        c.kind === "createChangeRequest",
+    );
+    expect(creates).toHaveLength(1);
+    const flow = await testGet<{ mrBranch: string | null }>(
+      `SELECT mr_branch AS "mrBranch" FROM flows WHERE id=$1`, flowId,
+    );
+    expect(creates[0]?.input.sourceBranch).toBe(flow?.mrBranch);
 
     // the gate's wait loop is already running; turn the MR's head pipeline
     // green and the loop's next poll picks it up. The gate→review edge then

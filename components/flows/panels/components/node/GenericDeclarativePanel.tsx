@@ -115,9 +115,8 @@ export const GenericDeclarativePanel = () => {
           </dl>
         </Card>
       )}
-      {/* branch/change_request facts (task 09): the flow's branch rows through
-          the shared row (status badge, name, `MR !iid ↗`), the flow-level MR
-          as the change_request link — the same homes BuildView reads. */}
+      {/* branch/change_request facts: the flow's branch rows through
+          the shared row (status badge, name, `MR !iid ↗`). */}
       {branches.length > 0 && (
         <div className="mb-4">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">

@@ -3,14 +3,14 @@ node_key: gitlab
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-26
 ---
 
 # GitLab integration
 
 ## Summary
 
-The GitLab integration is the engine's only registered git host: it opens merge requests for built branches, watches pipelines and review comments, and authenticates local git pushes. Everything host-shaped goes through the **`GitHostService` port** (`lib/engine/ports/gitHost.ts`) and its `GitHostRegistry`, so engine code never imports GitLab modules directly. Credentials are per-instance rows in `gitlab_instances` with tokens sealed at rest; there is no env fallback. The merge-request step itself is a graph-level service (`MergeRequestService`), not a node — it runs between build approval and the pipeline gate.
+The GitLab integration is the engine's only registered git host: it opens merge requests for the built-in flow branch or a named declarative branch fact, watches pipelines and review comments, and authenticates local git pushes. Everything host-shaped goes through the **`GitHostService` port** (`lib/engine/ports/gitHost.ts`) and its `GitHostRegistry`, so engine code never imports GitLab modules directly. Credentials are per-instance rows in `gitlab_instances` with tokens sealed at rest; there is no env fallback. The merge-request step itself is a graph-level service (`MergeRequestService`), not a node — built-in build approval uses its flow-level path, while declarative `create_change_request` uses its named branch-fact path.
 
 ## Architecture
 
@@ -39,14 +39,19 @@ The GitLab integration is the engine's only registered git host: it opens merge 
 
 `lib/integrations/gitlab/repoUrl.ts` handles HTTPS, `ssh://`, and scp-style (`git@host:path`) URLs: `hostOfRepoUrl` (lowercased host, null when unparseable), `projectPathFromRepoUrl` (`group/sub/repo`, `.git` stripped), `encodedProjectPathFromRepoUrl` (URL-encoded for API paths), and `gitLabRepoCloudUrlSchema` — the Zod refinement used at the repo API boundary (path must include `group/repo` and a parseable host). `normalizeCloneUrl` (port) re-adds the `.git` suffix GitLab's redirect expects for HTTPS clones.
 
-### The merge-request node service
+### The merge-request service
 
-`MergeRequestService` (`lib/engine/nodes/kinds/mergeRequest/mergeRequestService.ts`) creates (or reuses) the change request for a built branch, then resets the pipeline gate and review nodes to `pending`. It is shared by single- and multi-branch flows:
+`MergeRequestService` (`lib/engine/nodes/kinds/mergeRequest/mergeRequestService.ts`) creates (or reuses) a change request, then optionally resets the pipeline gate and review nodes to `pending`. It has two distinct callers:
 
-1. Resolve the git branch — `branchStore.gitBranch` / `flowCtxHelper.buildBranch` per branch, or `flow.mr_branch` for single-branch flows.
+- **Built-in `approve_build`** — no branch argument; uses `flows.mr_branch`, creates one flow-level MR, and persists it on the flow row. It never enumerates `Branch` fact rows.
+- **Declarative `create_change_request`** — targets an established named branch fact (an explicit `branchName` override or the latest branch fact) and persists `mrIid` / `mrUrl` on that branch row. This is generic fact targeting, not plan decomposition.
+
+The service path is:
+
+1. Resolve the git branch — the named fact's persisted `gitBranch` (or fact name), or `flows.mr_branch` for the built-in flow-level path.
 2. Local exec mode: push the branch first (`localGit.pushBranch` with `gitRemoteContextFor`); push-hook rejections become `CommitError`, network/auth failures rethrow for manual retry.
-3. `gitHostRegistry.forRepo(repoUrl)` → reuse an open CR on the source branch, or `createChangeRequest` titled `TASK-KEY: summary` targeting the repo's default branch.
-4. Persist: `mr_url` / `mr_iid` / `gitlab_project_id` on the flow row (single-branch) or the branch row via `branchStore.upsert` (multi-branch); emit a `lifecycle` event; `resetGateReview` drops gate/review nodes back to `pending` (never touching `running`).
+3. `gitHostRegistry.forRepo(repoUrl)` → reuse an open CR on the source branch, or `createChangeRequest` titled `TASK-KEY: summary` (plus the fact name for a named target) targeting the repo's default branch.
+4. Persist `mr_url` / `mr_iid` / `gitlab_project_id` on the flow row, or `mrUrl` / `mrIid` on the named branch-fact row via `branchStore.upsert`; emit a `lifecycle` event. Built-in creation also calls `resetGateReview` to drop gate/review nodes back to `pending` (never touching `running`); declarative creation skips that reset because its template effect owns the follow-on.
 
 `createWithFixes` adds the service's own bounded fix loop: on `CommitError` it invokes the caller's `runFix` callback and retries, up to `maxAttempts`; infra errors throw immediately. The SDLC chain (`lib/engine/nodes/chains/sdlcChain.ts`) calls it after build approval with a commit-fix agent as `runFix`. Typed errors live in `errors.ts`: `CommitError` (agent-fixable push rejection), `isHookRejection` (the pre-push/pre-receive pattern set), `MrCreationFailed` + `toMrCreationFailure` (mapping approve-build failures).
 
@@ -98,8 +103,8 @@ Settings → Integrations → Git tab (`components/settings/integrations/GitTab.
 ## Data model
 
 - **`gitlab_instances`** — `id` (`gli_…`), `name`, `base_url` (trailing slashes stripped), `token` (sealed at rest; meta reads omit it, the UI only ever sees a masked form), `created_at`.
-- **Flow columns** — `repo_url`, `mr_url`, `mr_iid`, `mr_branch`, `gitlab_project_id` (written by `MergeRequestService`; the project id feeds the webhook/poller correlation).
-- **Multi-branch flows** — per-branch `mrUrl` / `mrIid` on branch rows via `branchStore.upsert`; the flow row's `gitlab_project_id` is still ensured.
+- **Flow columns** — `repo_url`, `mr_url`, `mr_iid`, `mr_branch`, `gitlab_project_id` (the built-in flow-level MR; the project id feeds webhook/poller correlation).
+- **Branch fact rows** — generic declarative-agent `branch` / `change_request` facts may carry per-fact `gitBranch`, `mrUrl`, and `mrIid` via `branchStore.upsert`; they are not per-plan build branches. Named-fact MR creation also ensures the flow's `gitlab_project_id`.
 - **Comments** — ingested `HostComment`s keep the GitLab discussion id as `threadId`; only resolvable, non-system notes count as open in the resolve loop.
 - **Config** — `GITLAB_WEBHOOK_SECRET`, `GITLAB_WEBHOOK_ALLOW_UNSIGNED` via `lib/config.ts` only.
 
@@ -124,7 +129,8 @@ Settings → Integrations → Git tab (`components/settings/integrations/GitTab.
 | Service singleton | `lib/integrations/gitlab/singleton.ts` |
 | Instance rows + token sealing | `lib/db/stores/gitlabInstanceStore.ts`, `lib/db/integrationSecretStore.ts` |
 | Registry wiring | `lib/db/wireGitHostBuiltins.ts` (called from `lib/db/database.ts`) |
-| MR creation service + errors | `lib/engine/nodes/kinds/mergeRequest/mergeRequestService.ts`, `errors.ts` |
+| MR creation service + errors | `lib/engine/nodes/kinds/mergeRequest/mergeRequestService/mergeRequestService.ts`, `lib/engine/nodes/kinds/mergeRequest/errors.ts` |
+| Declarative named-fact MR verb | `lib/engine/runtime/effects/verbs/createChangeRequest.ts` |
 | Chain caller (approve-build → MR) | `lib/engine/nodes/chains/sdlcChain.ts` |
 | Settings routes | `app/api/git-hosts/route.ts`, `app/api/host-instances/[host]/route.ts`, `app/api/host-instances/[host]/[id]/route.ts` |
 | Webhook route | `app/api/webhooks/gitlab/route.ts` |

@@ -92,7 +92,6 @@ export class FlowReadModel {
       title: s.title,
       detail: s.detail,
       files: s.files,
-      branch: s.branch,
       status: s.status,
       origin: s.origin,
       completedBy: s.completedBy,

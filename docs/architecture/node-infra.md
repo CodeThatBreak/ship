@@ -3,7 +3,7 @@ node_key: node-infra
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-26
 ---
 
 # Node infrastructure
@@ -63,10 +63,12 @@ The middle tier for defs whose runs go through the agent runner — membership i
 | `templateRenderer.ts` / `templateComposer.ts` | `{{...}}` interpolation and prompt assembly against the flow context map. |
 | `extractJson.ts` | JSON extraction from agent prose (fenced blocks, trailing objects). |
 | `payloadDigest.ts` | Stable digests for dedup/idempotency. |
-| `branchNamer.ts` | Branch name generation (`{prefix}/{slug}-{flowIdSuffix}` and `branch_pattern` tokens). |
-| `mrTargetResolver.ts` | MR target branch resolution for chained builds. |
+| `branchNamer.ts` | Branch name generation: built-in `{prefix}/{slug}-{id}`; `branch_pattern` tokens are exactly `{prefix}`, `{slug}`, `{ticket}`, `{id}` (`{id}` = final six flow-id characters). |
+| `mrTargetResolver.ts` | MR target resolution: a named branch fact when `branchName` is supplied; otherwise `flow.mrIid`, then the latest branch fact carrying an MR. |
 | `nodeRoles.ts` | Role interfaces chat/preview dispatch through; `CHAT_DECLINED` sentinel. |
 | `declarativeNode.ts` / `declarativeRunConfig.ts` | Base class and run config for template-defined kinds — see `declarative-nodes.md`. |
+
+`branches` rows back generic `branch` and `change_request` facts for declarative agents. A `branchName` targets one named fact; it does not select a branch decomposed from a built-in build plan. Branch facts also feed the `{{branches.*}}` flow variables and the generic panel's branch rows.
 
 ### Constants (`lib/engine/constants/`)
 

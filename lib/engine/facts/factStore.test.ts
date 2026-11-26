@@ -359,7 +359,7 @@ class FactTestRunner extends AgentRunner {
     const { agentId, runId } = await start();
     await this.support.persistRun(ctx.flow.id, nodeId, agentId, runId);
     if (result.status !== "finished") throw new Error(`${label} ended with status ${result.status}`);
-    return { result, runRowId: `runrow_${runId}` };
+    return { result };
   }
 }
 

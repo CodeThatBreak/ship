@@ -13,7 +13,6 @@ export const toRow = (r: {
   title: string;
   detail: string | null;
   files: Prisma.JsonValue;
-  branch: string | null;
   status: string;
   origin: string;
   completedBy: string | null;
@@ -28,7 +27,6 @@ export const toRow = (r: {
   title: r.title,
   detail: r.detail,
   files: JSON.stringify(r.files ?? []),
-  branch: r.branch,
   status: r.status,
   origin: r.origin,
   completedBy: r.completedBy,

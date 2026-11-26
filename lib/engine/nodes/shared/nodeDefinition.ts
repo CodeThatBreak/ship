@@ -221,8 +221,8 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * trigger without an explicit payload). Default: `{}` — the node's input
    * schema fills in defaults. Nodes whose auto-run needs flow state (e.g. the
    * build pulls the approved plan) override this; those internals stay in the
-   * node class, never in the engine. Nodes that start more than one run from a
-   * single trigger (the multi-branch build) override `triggerRuns` instead.
+   * node class, never in the engine. Nodes that need flow-dependent input
+   * materialization override `triggerRuns` instead.
    */
   triggerInput(_ctx: FlowCtx): unknown {
     void _ctx;
@@ -232,8 +232,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   /**
    * The runs the engine performs when this node is auto-started. Default:
    * one run with `triggerInput`. Each run's input is `parseInput`-validated
-   * by the engine; `before`/`after` hooks own the surrounding wiring (e.g.
-   * branch-row status transitions).
+   * by the engine.
    */
   async triggerRuns(ctx: FlowCtx): Promise<NodeTriggerRun[]> {
     return [{ input: this.triggerInput(ctx) }];

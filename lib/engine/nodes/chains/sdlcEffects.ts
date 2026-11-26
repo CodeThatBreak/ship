@@ -47,9 +47,6 @@ export const registerSdlcEffects = (
     },
   });
   registry.register(NODE_KEYS.BUILD, {
-    afterApproval: (ctx) => {
-      const branchName = typeof ctx.params?.branchName === "string" ? ctx.params.branchName : undefined;
-      return chain.mrCreateSequence(ctx.flowId, ctx.nodeKey, branchName);
-    },
+    afterApproval: (ctx) => chain.mrCreateSequence(ctx.flowId, ctx.nodeKey),
   });
 };

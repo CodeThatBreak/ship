@@ -3,7 +3,7 @@ node_key: resolve
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-20
+last_reviewed: 2026-11-26
 ---
 
 # Resolve node
@@ -110,7 +110,7 @@ Generic `NodeChat` → `ChatPanel`; sends go to `POST /api/flows/:id/chat` and r
 - `resolveEffects.ResolveEffects` — the apply half: the per-decision effect plan, bounded host retry, per-discussion dedupe, the artifact ledger, and the posted-reply self-ingestion guard.
 - `NodeSupport.openComments` / `resolveComments` / `recordAgentReply` / `agentReplies` — read open comment rows; batch-mark resolved rows (`resolved_by = 'agent'`); insert the posted reply locally; read same-thread agent replies for the already-replied markers.
 - `gitHostResolver` (injected) — `getChangeRequest` (MR head SHA), `resolveComment` (closes the MR discussion), `replyToComment` (posts into an existing discussion — the GitLab host implements it); `localGit` — branch state verification and the engine push.
-- `mrTargetResolver` — resolves `{ mrIid, mrBranch }`.
+- `mrTargetResolver` — resolves `{ mrIid, mrBranch }` from a named branch fact when `branchName` is supplied, otherwise from the flow-level MR or latest branch fact carrying an MR.
 - `worktreeManager` — ensures the flow worktree with the MR branch checked out (local mode).
 - `WaitStore` / `flowPoller` — arm, bounce, and fire the debounced wait.
 
@@ -174,11 +174,11 @@ No approval gate. A `done` run dispatches through the effect registry (`postTerm
 
 ### Input
 
-`ResolveInput` (`schema.ts`): `instructions` (developer instructions; the chat field), `prompt` + `promptIsBody` (verbatim override / edited body), `branchName` (per-branch MR), `model`.
+`ResolveInput` (`schema.ts`): `instructions` (developer instructions; the chat field), `prompt` + `promptIsBody` (verbatim override / edited body), `branchName` (optional named branch fact whose MR comments are resolved), `model`. The built-in chain leaves `branchName` null and resolves the flow-level MR; this field is not a multi-branch plan selector.
 
 ### Output / artifacts
 
-- `ResolveOutput`: `{ resolved: number, replied: number, wontfix: number, skipped: number, hostFailures: number, codeChanged: boolean, pushed: boolean, branchName? }`. `pushed` is the loop-edge condition value (`nodes.resolve.output.pushed = true` in the seeded template); `codeChanged` stays informational (the agent changed code somewhere, local or remote) for user templates that reference it.
+- `ResolveOutput`: `{ resolved: number, replied: number, wontfix: number, skipped: number, hostFailures: number, codeChanged: boolean, pushed: boolean, branchName? }`; `branchName` echoes the named branch fact when one was targeted. `pushed` is the loop-edge condition value (`nodes.resolve.output.pushed = true` in the seeded template); `codeChanged` stays informational (the agent changed code somewhere, local or remote) for user templates that reference it.
 - Artifact kind `resolve`, content = the agent's summary plus a rendered per-comment decision list, meta `{ summary, decisions, codeChanged, pushState, hostFailures, ledger }` — `ledger` (`{ replies: [{hash, noteId}], resolvedDiscussions }`) is the idempotency record restart recovery resumes from.
 
 ### Side effects

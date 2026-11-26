@@ -27,7 +27,6 @@ const row: PlanStepRow = {
   title: 'Live row',
   detail: 'hand edit',
   files: '["a.ts"]',
-  branch: null,
   status: 'pending',
   origin: 'agent',
   completedBy: null,

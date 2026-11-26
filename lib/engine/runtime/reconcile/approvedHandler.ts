@@ -22,10 +22,10 @@ import type { TransitionEvents } from "../transitions/transitionEvents";
  * Plan nodes and branch-choice nodes also rest in `approved` legitimately
  * while the flow continues; reverting those would break live flows.
  *
- * Must never: revert a node whose flow HAS an MR (branch or flow level),
- * revert while a live `mr_create` job exists (step 06 task 5 — the journal
- * owns the interrupted creation; the re-claim's adopt path lands the MR), or
- * treat a non-build approved node as MR-less stuck state.
+ * Must never: revert a node whose flow HAS an MR, revert while a live
+ * `mr_create` job exists (step 06 task 5 — the journal owns the interrupted
+ * creation; the re-claim's adopt path lands the MR), or treat a non-build
+ * approved node as MR-less stuck state.
  */
 export class ApprovedHandler {
   constructor(
@@ -36,7 +36,7 @@ export class ApprovedHandler {
   async handle(flow: FlowRow, node: { nodeKey: string }): Promise<void> {
     const isBuild = await this.isMrProducingNode(flow.id, node.nodeKey);
     if (!isBuild) return;
-    if (await this.flowHasMergeRequest(flow)) return;
+    if (flow.mrIid != null) return;
     // step 06 task 5: a live `mr_create` job owns this flow's MR creation —
     // the journal (its re-claim's adopt path), not this revert, finishes an
     // interrupted creation. Only a truly job-less approved build reverts.
@@ -54,15 +54,6 @@ export class ApprovedHandler {
     const spec = (await templateStore.graphForFlow(flowId))?.byKey.get(nodeKey);
     const def = spec?.defKey ? nodeRegistry.maybe(spec.defKey) : nodeRegistry.maybe(nodeKey);
     return def?.chainRole === NODE_KEYS.BUILD;
-  }
-
-  private async flowHasMergeRequest(flow: FlowRow): Promise<boolean> {
-    if (flow.mrIid != null) return true;
-    const branch = await db.prisma.branch.findFirst({
-      where: { flowId: flow.id, mrIid: { not: null } },
-      select: { id: true },
-    });
-    return branch !== null;
   }
 
   /** A live `mr_create` job: queued, or claimed with an unexpired lease

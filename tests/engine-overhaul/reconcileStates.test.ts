@@ -53,6 +53,25 @@ describe("reconciler resolves every non-terminal state", () => {
     expect(event?.message).toContain("reverted to awaiting approval");
   }, 15_000);
 
+  test("an unrelated branch-fact MR does not satisfy built-in build approval", async () => {
+    const flowId = await harness.seedSdlcFlow();
+    await harness.setNodeForFixture(flowId, "build", "approved");
+    await testRun(
+      `INSERT INTO branches (id, flow_id, name, status, mr_iid, created_at, updated_at)
+       VALUES ($1,$2,$3,'approved',$4,now(),now())`,
+      "br_unrelated", flowId, "feat/declarative-agent", 99,
+    );
+
+    await reconciler.reconcileFlow(flowId);
+
+    expect(await harness.nodeStatus(flowId, "build")).toBe("awaiting_approval");
+    const event = await testGet<{ message: string }>(
+      `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%no MR exists%'`,
+      flowId,
+    );
+    expect(event?.message).toContain("reverted to awaiting approval");
+  }, 15_000);
+
   // OVERHAUL: flipped green in step 03 (WaitingHandler → durable wait fire)
   test("expired waiting ⇒ the wait fires", async () => {
     const { importTemplateYaml } = await import("@/lib/engine/templates/templateYaml");

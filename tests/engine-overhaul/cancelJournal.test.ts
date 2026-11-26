@@ -29,7 +29,6 @@ const { db } = await import("@/lib/db/app");
 const { flowEngine } = await import("@/lib/engine/flowEngine");
 const { templateStore } = await import("@/lib/engine/templates/templateStore");
 const { NODE_KEYS } = await import("@/lib/engine/constants/nodeKeys");
-const { flowCtxHelper } = await import("@/lib/engine/nodes/shared/runContext");
 const { JobQueue } = await import("@/lib/engine/runtime/jobs/jobQueue");
 const { CancelHandler } = await import("@/lib/engine/runtime/jobs/cancelHandler");
 const { MrCreateHandler } = await import("@/lib/engine/runtime/jobs/mrCreateHandler");
@@ -138,8 +137,7 @@ describe("mr_create journal (step 06 task 5)", () => {
     const flowId = await harness.seedSdlcFlow();
     const buildKey = await flowEngine.keyOfRole(flowId, NODE_KEYS.BUILD);
     if (!buildKey) throw new Error("expected a build node");
-    const ctx = await flowEngine.ctx(flowId);
-    const gitBranch = flowCtxHelper.buildBranch(ctx, "b1");
+    const gitBranch = "b1";
     // the first attempt created the MR on the host, then the process crashed
     // BEFORE the persist transaction — the MR exists, the flow does not know
     const mrNumber = gitHost.addChangeRequest({ sourceBranch: gitBranch });
@@ -191,16 +189,16 @@ describe("mr_create journal (step 06 task 5)", () => {
     }).client;
     const realCreate = client.createChangeRequest;
     client.createChangeRequest = () =>
-      Promise.reject(new CommitError("push rejected for branch b1", "pre-receive hook declined"));
+      Promise.reject(new CommitError("push rejected for branch b2", "pre-receive hook declined"));
     try {
       agent.pushRun({ status: "finished", result: "fixed and pushed" }); // the one fix attempt
 
       const jobs = new JobQueue();
       const { id: jobId, deduplicated } = await jobs.enqueue({
         kind: JOB_KIND.MR_CREATE, flowId,
-        dedupKey: mrCreateDedupKey(flowId, "b1"),
+        dedupKey: mrCreateDedupKey(flowId, "b2"),
         payload: {
-          flowId, branchName: "b1", emitNodeKey: buildKey,
+          flowId, branchName: "b2", emitNodeKey: buildKey,
           gateKey: null, reviewKey: null, skipGateReviewReset: true, maxCommitFixAttempts: 1,
         },
       });
@@ -223,8 +221,8 @@ describe("mr_create journal (step 06 task 5)", () => {
       // the freed key lets a re-approve enqueue a FRESH intent
       const retry = await jobs.enqueue({
         kind: JOB_KIND.MR_CREATE, flowId,
-        dedupKey: mrCreateDedupKey(flowId, "b1"),
-        payload: { flowId, branchName: "b1", emitNodeKey: buildKey, maxCommitFixAttempts: 1 },
+        dedupKey: mrCreateDedupKey(flowId, "b2"),
+        payload: { flowId, branchName: "b2", emitNodeKey: buildKey, maxCommitFixAttempts: 1 },
       });
       expect(retry.deduplicated).toBe(false);
     } finally {

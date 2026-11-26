@@ -3,7 +3,7 @@ node_key: review
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-26
 ---
 
 # Review node
@@ -106,7 +106,7 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 ### Collaborators
 
 - `gitHostRegistry` — `getChanges` for the MR diff, `createComment` for posting notes.
-- `mrTargetResolver` — resolves `{ mrIid, mrBranch }` per branch or flow-level.
+- `mrTargetResolver` — resolves `{ mrIid, mrBranch }` from a named branch fact when `branchName` is supplied, otherwise from the flow-level MR or latest branch fact carrying an MR.
 - `prompts` (`PromptLibrary`) — assembles the `review` template with ticket context, instructions, and the diff.
 - `parseReviewComments` / `reviewCommentPostHash` / `readPostedCommentHashes` (`reviewComments.ts`) — output parsing and idempotency.
 - `AgentRunner` via `AgentRunNode.execute` — runs the agent with `startingRef: mrBranch`.
@@ -167,11 +167,11 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 
 ### Input
 
-`ReviewInput` (`schema.ts`): `instructions` (extra focus, also the chat field), `prompt` + `promptIsBody` (verbatim override / edited body), `branchName` (per-branch MR in multi-branch flows), `model`.
+`ReviewInput` (`schema.ts`): `instructions` (extra focus, also the chat field), `prompt` + `promptIsBody` (verbatim override / edited body), `branchName` (optional named branch fact whose MR is reviewed), `model`. The built-in chain leaves `branchName` null and reviews the flow-level MR; this field is not a multi-branch plan selector.
 
 ### Output / artifacts
 
-- `ReviewOutput`: `{ comments: number, branchName? }` — count of comments posted this run.
+- `ReviewOutput`: `{ comments: number, branchName? }` — count of comments posted this run; `branchName` echoes the targeted branch fact's name when one was supplied.
 - Artifact kind `review`, content = raw agent output, meta `{ posted, postedHashes, mrIid, branchName }`. `postedHashes` is the idempotency ledger read back on the next run.
 
 ### Side effects

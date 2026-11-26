@@ -8,7 +8,7 @@ import PipelineView from "@/components/flows/panels/views/components/PipelineVie
 import ResolveView from "@/components/flows/panels/views/components/ResolveView";
 import ReviewView from "@/components/flows/panels/views/components/ReviewView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
-import type { FlowData, Node } from "@/types/flow";
+import type { BranchRow, FlowData, Node } from "@/types/flow";
 
 const node: Node = {
   id: "node-1",
@@ -111,6 +111,28 @@ describe("built-in panel view tabs", () => {
     }
     expect((html.match(/role="tab"/g) ?? []).length).toBe(tabs.length);
     expect(html).toContain(initialContent);
+  });
+
+  it("keeps build approval single-target even when generic branch facts exist", () => {
+    const branches: BranchRow[] = [
+      {
+        id: "branch-1", flowId: "flow-1", name: "feat/one", title: "One", status: "approved",
+        mrUrl: undefined, mrIid: undefined, order: 0,
+      },
+      {
+        id: "branch-2", flowId: "flow-1", name: "feat/two", title: "Two", status: "approved",
+        mrUrl: undefined, mrIid: undefined, order: 1,
+      },
+    ];
+    const html = renderPanel(
+      BuildView,
+      contextFor({ type: "build", status: "awaiting_approval" }, { branches }),
+    );
+
+    expect(html).toContain("Accept &amp; create MR");
+    expect(html).not.toContain("Accept all");
+    expect(html).not.toContain("feat/one");
+    expect(html).not.toContain("feat/two");
   });
 
   it("keeps the build approval actions in the shell footer", () => {

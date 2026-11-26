@@ -63,7 +63,7 @@ export class ReadFlowStateTool implements AgentToolExecutor {
   private async openSteps(flowId: string) {
     return (await this.planSteps.list(flowId))
       .filter((s) => s.status !== "done")
-      .map((s) => ({ id: s.metaId ?? s.id, rowId: s.id, title: s.title, detail: s.detail, branch: s.branch, status: s.status }));
+      .map((s) => ({ id: s.metaId ?? s.id, rowId: s.id, title: s.title, detail: s.detail, status: s.status }));
   }
 
   /** The pipeline gate's live state: the node's published output plus the

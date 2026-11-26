@@ -8,7 +8,6 @@ export interface PlanStepPayload {
   title: string;
   detail?: string;
   files: string[];
-  branch: string | null;
 }
 
 export interface PlanUiState {

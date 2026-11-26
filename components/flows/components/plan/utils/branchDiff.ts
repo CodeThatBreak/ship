@@ -32,7 +32,7 @@ const byId = <T extends DiffStep>(arr: T[]): Map<string, T> => {
 };
 
 /** Id-based diff with a title fallback — merge preserves ids for unchanged steps, so ids mean identity. */
-export function diffBranchSteps<T extends DiffStep>(
+export function diffPlanSteps<T extends DiffStep>(
   oldSteps: T[],
   newSteps: T[],
 ): StepDiff<T> {
@@ -77,22 +77,15 @@ const filesOf = (files: unknown): string[] | undefined =>
     : undefined;
 
 /** The shared plan-meta step → step-record mapping. */
-const diffStepOf = (s: Record<string, unknown>): WholeStep => ({
+const diffStepOf = (s: Record<string, unknown>): DiffStep => ({
   id: typeof s.id === "string" ? s.id : "",
   title: typeof s.title === "string" ? s.title : "",
   detail: typeof s.detail === "string" ? s.detail : undefined,
   files: filesOf(s.files),
-  branch: typeof s.branch === "string" ? s.branch : undefined,
 });
 
-/** A whole-plan step row: the DiffStep plus its branch annotation. */
-export interface WholeStep extends DiffStep {
-  /** the branch the step belongs to; undefined for main-plan steps */
-  branch?: string;
-}
-
-/** Steps of the ENTIRE plan, keeping each step's `branch` annotation. */
-export function pickWholeSteps(meta: unknown): WholeStep[] {
+/** Steps of the entire plan. */
+export function pickWholeSteps(meta: unknown): DiffStep[] {
   const steps = isMeta(meta) ? meta.steps : undefined;
   if (!Array.isArray(steps)) return [];
   return steps
@@ -119,8 +112,8 @@ export interface WholePlanDiff {
   /** the version the refine was based on (latest − 1) */
   fromVersion: number;
   toVersion: number;
-  /** the step rows carry their `branch` annotation for row rendering */
-  diff: StepDiff<WholeStep>;
+  /** the step rows for the whole-plan diff */
+  diff: StepDiff<DiffStep>;
 }
 
 /**
@@ -141,7 +134,7 @@ export function computeWholePlanDiff(plans: Artifact[]): WholePlanDiff | null {
   const fromVersion = latest.version - 1;
   const prev = plans.find((a) => a.version === fromVersion);
   if (!prev || !prev.meta || !isMeta(prev.meta) || prev.meta.steps == null) return null;
-  const diff = diffBranchSteps(
+  const diff = diffPlanSteps(
     pickWholeSteps(prev.meta),
     pickWholeSteps(latest.meta),
   );

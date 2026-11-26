@@ -3,8 +3,8 @@
  * build def (§T6/§12), shared by `run` and `previewPrompt` (CR-004: the
  * preview cannot drift from the sent prompt). The full run-vs-preview parity
  * is asserted end-to-end in `buildPromptParity.test.ts`; this file covers
- * the assembler's own contract: worktree/local wording, the branch-scope
- * prefix, the fenced untrusted plan block, the checklist block advertising
+ * the assembler's own contract: worktree/local wording, the fenced untrusted
+ * plan block, the checklist block advertising
  * `claim_checklist_progress` (step 08), and the two override routes.
  */
 import { testRun } from "@/tests/helpers/rawTestDb";
@@ -51,7 +51,7 @@ async function seed(index: number, stepIds: string[]): Promise<{ flowId: string;
     `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, meta, status, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     artId, nodeId, flowId, "plan", 1, "# Plan", null, "draft", now(),
   );
-  await planSteps.syncFromPlan(flowId, artId, stepIds.map((id, i) => ({ id, title: `Step ${i + 1}`, branch: null })));
+  await planSteps.syncFromPlan(flowId, artId, stepIds.map((id, i) => ({ id, title: `Step ${i + 1}` })));
   const ctx = {
     flow: { id: flowId, taskId, name: `assembler ${index}`, status: "active", executionMode: "local", mrBranch: null, createdAt: now(), updatedAt: now() },
     task: { id: taskId, type: "generic", key: `TST-${index}`, summary: "test", fields: {}, status: "open", issueType: "story", priority: "P2" },
@@ -66,7 +66,6 @@ describe("BuildPromptAssembler — the one assembly path", () => {
     const s = await seed(71, ["s1"]);
     const { configBody, assembly } = await assembler().assemble(s.ctx, {}, {
       plan: "# The approved plan",
-      branchInfo: null,
       promptOverride: null,
       setupNote: null,
     });
@@ -79,23 +78,23 @@ describe("BuildPromptAssembler — the one assembly path", () => {
     expect(assembly.final).toContain("claim_checklist_progress");
   });
 
-  it("prefixes the branch scope and fences the plan as untrusted data", async () => {
-    const s = await seed(72, []);
+  it("fences the whole plan as untrusted data without branch scoping", async () => {
+    const s = await seed(72, ["s1", "s2"]);
     const { assembly } = await assembler().assemble(s.ctx, {}, {
       plan: "# Scoped plan",
-      branchInfo: { name: "br-x", title: "X", scope: "src/auth" },
       promptOverride: null,
       setupNote: null,
     });
-    expect(assembly.final).toContain("Branch scope: src/auth");
     expect(assembly.final).toContain("# Scoped plan");
+    expect(assembly.final).not.toContain("Branch scope:");
+    expect(assembly.final).toContain("[s1]");
+    expect(assembly.final).toContain("[s2]");
   });
 
   it("a missing plan renders the explicit placeholder, never an empty body", async () => {
     const s = await seed(73, []);
     const { assembly } = await assembler().assemble(s.ctx, {}, {
       plan: null,
-      branchInfo: null,
       promptOverride: null,
       setupNote: null,
     });
@@ -106,7 +105,6 @@ describe("BuildPromptAssembler — the one assembly path", () => {
     const s = await seed(74, []);
     const { configBody, assembly } = await assembler().assemble(s.ctx, {}, {
       plan: "# plan",
-      branchInfo: null,
       promptOverride: "My edited body",
       promptIsBody: true,
       setupNote: null,
@@ -120,7 +118,6 @@ describe("BuildPromptAssembler — the one assembly path", () => {
     const s = await seed(75, []);
     const { configBody, assembly } = await assembler().assemble(s.ctx, {}, {
       plan: "# plan",
-      branchInfo: null,
       promptOverride: "  extra guidance  ",
       promptIsBody: false,
       setupNote: null,

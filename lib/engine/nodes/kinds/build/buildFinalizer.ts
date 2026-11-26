@@ -8,10 +8,9 @@ import { nodeSupport } from "@/lib/composition/container";
 import { EVENT_KIND } from "../../../constants/vocabulary";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
 import { planSteps } from "../../../runtime/planStepStore";
-import { branchStore } from "./branchStore";
 import { BuildRunSupport } from "./buildRunSupport";
 import { parseBuildProgressReport } from "./utils/buildProgress";
-import { type BuildBranchInfo, BuildOutput } from "./schema";
+import { BuildOutput } from "./schema";
 
 /**
  * BuildFinalizer — the build kind's terminal: turns a finished build agent
@@ -21,9 +20,8 @@ import { type BuildBranchInfo, BuildOutput } from "./schema";
  * (step 08: progress acceptance is API claims ∪ fence parse — the API's
  * claims are already persisted on plan_steps; the fence adds whatever it
  * still carries, idempotently, and logs that the `claim_checklist_progress`
- * API was bypassed), records the branch row + tags the run row (per-branch
- * cost attribution), points the flow at the result branch, and saves the
- * per-branch review diff artifact.
+ * API was bypassed), points the flow at the result branch, and saves the
+ * review diff artifact.
  *
  * Invariants: a missing/unparseable `build-progress` report with plan steps
  * still pending is a typed `output_contract_violation` event + a FAILED
@@ -46,9 +44,7 @@ export class BuildFinalizer {
     ctx: FlowCtx,
     result: AgentRunResult,
     branch: string,
-    branchInfo: BuildBranchInfo | null,
     nodeId: string,
-    runRowId: string,
   ): Promise<RunOutcome> {
     // step 05: the build-progress report through the shared validation — a
     // missing/unparseable report with steps still pending is a FAILED node
@@ -84,18 +80,8 @@ export class BuildFinalizer {
     await this.support.setFlowBranch(ctx.flow.id, resultBranch);
     ctx.flow.mrBranch = resultBranch;
 
-    if (branchInfo) {
-      const branchRowId = await branchStore.upsert(ctx.flow.id, branchInfo.name, {
-        title: branchInfo.title,
-        status: "building",
-        gitBranch: resultBranch,
-      });
-      await branchStore.tagRun(runRowId, branchRowId);
-    }
-
     const art = await this.buildRun.diffArtifact(ctx, nodeId, resultBranch, {
       noDiffContent: "(diff unavailable — fetch from GitLab)",
-      extraMeta: { branchName: branchInfo?.name ?? undefined },
     });
 
     return {
@@ -103,7 +89,6 @@ export class BuildFinalizer {
       output: this.outputSchema.parse({
         branch: resultBranch,
         latestArtifact: art.id,
-        branchName: branchInfo?.name ?? undefined,
       }),
       event: `build pushed branch ${resultBranch}; diff ready for review`,
       eventData: { stat: art.stat },

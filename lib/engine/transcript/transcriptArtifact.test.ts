@@ -96,7 +96,6 @@ class TranscriptTestRunner extends AgentRunner {
     if (run.result.status !== "finished") throw new Error(`${label} ended with status ${run.result.status}`);
     return {
       result: run.result,
-      runRowId: `runrow_${runId}`,
       ...(run.transcript ? { transcript: run.transcript } : {}),
     };
   }

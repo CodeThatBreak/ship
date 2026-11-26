@@ -214,7 +214,6 @@ export const PlanStepRow = z.object({
   title: z.string(),
   detail: z.string().nullable(),
   files: jsonCol(z.array(z.string())),
-  branch: z.string().nullable(),
   status: z.enum(PLAN_STEP_STATUSES),
   origin: z.string(),
   /** completedBy: manual | build | merge | skipped | null */
@@ -249,7 +248,6 @@ export const RunRow = z.object({
   agentRef: z.string(),
   /** the runtime's run id */
   runRef: z.string(),
-  branchId: z.string().nullable(),
   status: z.enum(RUN_STATUSES),
   model: z.string().nullable(),
   inputTokens: z.number().nullable(),

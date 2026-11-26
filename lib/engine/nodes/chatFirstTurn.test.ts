@@ -128,7 +128,6 @@ const stubRunner = (j: Journal, responses: string[]): AgentRunner =>
           durationMs: 1,
           usage: null,
         },
-        runRowId: "run_row_test",
       }));
     },
   }) as unknown as AgentRunner;

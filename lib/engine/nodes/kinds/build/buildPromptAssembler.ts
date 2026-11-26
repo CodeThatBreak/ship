@@ -6,7 +6,6 @@ import { planSteps } from "../../../runtime/planStepStore";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
 import type { FlowContextHelper, FlowCtx } from "../../shared/nodeSharedExports";
 import { BuildRunSupport } from "./buildRunSupport";
-import type { BuildBranchInfo } from "./schema";
 
 /**
  * BuildPromptAssembler — the build kind's ONE prompt assembly path
@@ -42,14 +41,12 @@ export class BuildPromptAssembler {
     args: {
       /** the approved plan content; null renders the "(no plan yet)" placeholder */
       plan: string | null;
-      branchInfo: BuildBranchInfo | null;
       promptOverride: string | null;
       promptIsBody?: boolean;
       setupNote: string | null;
     },
   ): Promise<{ configBody: string | null; assembly: ReturnType<typeof prompts.assemblePrompt> }> {
-    const branchSuffix = args.branchInfo?.name;
-    const branch = this.buildRun.branchName(ctx, config, branchSuffix);
+    const branch = this.buildRun.branchName(ctx, config);
     const mode = this.ctxHelper.execMode(ctx);
 
     // the approved plan is authored by a previous agent run — untrusted data,
@@ -57,10 +54,6 @@ export class BuildPromptAssembler {
     const planBlock = args.plan
       ? untrustedData({ source: "approved plan", text: args.plan }).text
       : "(no plan yet)";
-    let scopedPlan = planBlock;
-    if (args.branchInfo?.scope) {
-      scopedPlan = `Branch scope: ${args.branchInfo.scope}\n\n${planBlock}`;
-    }
 
     const ticketType = this.ctxHelper.taskLabel(ctx);
     let instructions = mode === "local"
@@ -68,7 +61,7 @@ export class BuildPromptAssembler {
       : `Implement the following approved plan for a ${ticketType} ticket. Make the code changes, commit them, and push to a feature branch. Do NOT open a merge request yet.`;
     instructions += this.buildRun.setupAdvisory(args.setupNote);
 
-    const checklistRows = await planSteps.markdown(ctx.flow.id, args.branchInfo?.name ?? null);
+    const checklistRows = await planSteps.markdown(ctx.flow.id);
     const checklist = checklistRows
       ? [
           `## Plan checklist`,
@@ -96,7 +89,7 @@ export class BuildPromptAssembler {
           assembly: prompts.assemblePrompt(
             NODE_KEYS.BUILD,
             { ticket: this.ctxHelper.taskContext(ctx), branch, mode },
-            { instructions, plan: scopedPlan, checklist },
+            { instructions, plan: planBlock, checklist },
             { body: configBody },
           ),
         };
@@ -104,7 +97,7 @@ export class BuildPromptAssembler {
       const final = prompts.resolve(
         NODE_KEYS.BUILD,
         { ticket: this.ctxHelper.taskContext(ctx), branch, mode },
-        { instructions, plan: scopedPlan, checklist },
+        { instructions, plan: planBlock, checklist },
         configBody,
       );
       return {
@@ -120,7 +113,7 @@ export class BuildPromptAssembler {
     const assembly = prompts.assemblePrompt(
       NODE_KEYS.BUILD,
       { ticket: this.ctxHelper.taskContext(ctx), branch, mode },
-      { instructions, plan: scopedPlan, checklist },
+      { instructions, plan: planBlock, checklist },
     );
     return { configBody: null, assembly };
   }

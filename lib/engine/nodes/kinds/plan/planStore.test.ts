@@ -19,12 +19,11 @@ import type { PlanMeta, PlanStep } from './schema';
 import type { FlowCtx, NodeSupport } from '../../shared/nodeSharedExports';
 import type { NodeRow } from '../../../../db/rows';
 
-const step = (id: string, title: string, branch: string | null = null): PlanStep => ({
+const step = (id: string, title: string): PlanStep => ({
   id,
   title,
   detail: 'd',
   files: ['f.ts'],
-  branch,
 });
 
 /** A stub support: `latestArtifact` is `row`; every other method is never called. */

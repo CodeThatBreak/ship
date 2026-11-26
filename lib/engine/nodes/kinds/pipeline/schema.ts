@@ -4,7 +4,7 @@ import { z } from "zod";
 
 // ── input / output schemas ───────────────────────────────────────────────────
 export const PipelineInput = z.object({
-  /** multi-branch: watch the pipeline for a specific branch's MR */
+  /** named branch fact: watch its MR's pipeline */
   branchName: z.string().nullable().default(null),
   /** specific pipeline id to watch (defaults to the MR head pipeline) */
   pipelineId: z.number().int().positive().nullable().default(null),

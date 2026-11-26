@@ -70,8 +70,6 @@ class StubRunner extends AgentRunner {
     if (result == null) throw new Error(`${label}: no stubbed run result left`);
     const { agentId, runId } = await start();
     await this.support.persistRun(ctx.flow.id, nodeId, agentId, runId);
-    const runRowId = (await testGet<{ id: string }>(`SELECT id FROM runs WHERE run_ref=$1`, runId))?.id;
-    if (!runRowId) throw new Error(`${label}: missing run row`);
     await db.emitEvent(ctx.flow.id, nodeId, "lifecycle", `${label} started (cloud)`);
     if (result.status !== "finished") {
       throw new Error(`${label} ended with status ${result.status}`);
@@ -79,7 +77,7 @@ class StubRunner extends AgentRunner {
     await db.emitEvent(ctx.flow.id, nodeId, "lifecycle", `${label} finished`);
     // the real runner always returns the cost summary object (possibly empty —
     // Task 21's usage side-channel reads it off the result)
-    return { result, runRowId, usage: {} };
+    return { result, usage: {} };
   }
 }
 

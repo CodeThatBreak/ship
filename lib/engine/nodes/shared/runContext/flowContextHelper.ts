@@ -92,10 +92,10 @@ export class FlowContextHelper {
    * Branch naming shared by cloud + local builds.
    * Uses bugfix/<task>-<flowid6> (feature/ when the task is a story) — many
    * repos enforce branch-name patterns via pre-receive hooks, and a `cursor/...`
-   * name gets rejected on push. Optional suffix for multi-branch builds.
+   * name gets rejected on push.
    */
-  buildBranch(ctx: FlowCtx, suffix?: string): string {
-    return branchNamer.builtInBranch(ctx, suffix);
+  buildBranch(ctx: FlowCtx): string {
+    return branchNamer.builtInBranch(ctx);
   }
 
   /**

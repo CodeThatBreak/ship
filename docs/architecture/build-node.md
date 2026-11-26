@@ -3,14 +3,14 @@ node_key: build
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-26
 ---
 
 # Build node
 
 ## Summary
 
-The build node turns the approved plan into code: it runs a coding agent against the plan, pushes a feature branch (in a local git worktree or a cloud checkout), publishes a `diff` artifact, and gates on developer approval. Approval is a built-in chain action (`approve_build`) that creates the merge request — with a bounded commit-fix agent on push rejection — and hands off to the pipeline gate. Multi-branch plans build as sequential per-branch runs tracked in the `branches` table.
+The built-in build node turns the single approved plan into code: one build run on one git branch (in a local git worktree or a cloud checkout), a published `diff` artifact, and one flow-level merge request. Approval is the built-in chain action (`approve_build`), which creates that MR — with a bounded commit-fix agent on push rejection — and hands off to the pipeline gate. Plans are not decomposed into branches, and the build does not create or enumerate `Branch` fact rows; those rows remain generic state for declarative agents.
 
 ## Capabilities contract
 
@@ -18,7 +18,7 @@ The build node turns the approved plan into code: it runs a coding agent against
 |-------|--------|-------------------|
 | `refinable` | `true` | Chat rail is shown; a message reruns the build with the text as `feedback` (the `build_refine` prompt). |
 | `chatMode` | — | Generic `NodeChat` rail (refine / converse toggle). |
-| `promptNode` | — | Prompt preview reads `previewPrompt` via `GET /prompt?node=build` directly. |
+| `promptNode` | `build` | Prompt preview reads `previewPrompt` via `GET /prompt?node=build` directly. |
 | `panelTitle` | `Code changes` | Panel header title. |
 
 Engine-only (not serialized to UI):
@@ -34,14 +34,14 @@ Engine-only (not serialized to UI):
 - **Entry:** Plan approved (`approve_plan` advances into build); the approved plan artifact is the run input.
 - **Surface:** Panel running state (`Agent is implementing the plan…`) plus the event feed; the plan checklist turns green as the agent reports progress.
 - **Action:** None required; chat can steer (Phase 3).
-- **Outcome:** Branch pushed, `diff` artifact saved, node `awaiting_approval`. One build run materializes per plan approval; git branch rows still track the MR branch facts.
+- **Outcome:** Branch pushed, `diff` artifact saved, `flows.mr_branch` set, node `awaiting_approval`. Exactly one build run materializes from the approved plan; no plan-branch rows or per-branch runs are created.
 
 ### Phase 2 — Diff review and approval
 
-- **Entry:** Node (or a branch row) `awaiting_approval`.
-- **Surface:** `BuildView` — latest `diff` artifact, per-branch cards with status chips and MR links.
-- **Action:** `Accept & create MR` (single branch, per-branch, or `Accept all & create MRs`) → `approve_build` with optional `branch`.
-- **Outcome:** Node `approved`; the chain creates MRs (bounded commit-fix agent on hook rejection, `max_commit_fix_attempts`, default 2). Failure emits `mr_failed` and reverts to `awaiting_approval` — the button becomes a retry. Success advances to the pipeline gate.
+- **Entry:** Node `awaiting_approval`.
+- **Surface:** `BuildView` — latest `diff` artifact, plan-step progress, usage, and one footer approval action.
+- **Action:** `Accept & create MR` → `approve_build` with no branch selector or branch payload.
+- **Outcome:** Node `approved`; the chain creates one flow-level MR (bounded commit-fix agent on hook rejection, `max_commit_fix_attempts`, default 2). Failure emits `mr_failed` and reverts to `awaiting_approval` — the button becomes a retry. Success advances to the pipeline gate.
 
 ### Phase 3 — Chat refine
 
@@ -61,10 +61,10 @@ Engine-only (not serialized to UI):
 
 ### Panel (`BuildView`)
 
-- Reads `node.artifacts` (kind `diff`), `flow.branches`, `flow.planSteps` from the panel context; no own fetching beyond `ArtifactLoader`.
-- Single-branch: latest diff, footer approve button, `mr_failed` error alert derived from the event stream (`mrErrorFor`).
-- Multi-branch: per-branch cards (status chip, MR link, per-branch approve), `Accept all & create MRs` when every branch awaits.
-- Busy state: `approved` without `mr_url` renders a "Creating the merge request" spinner until the MR exists.
+- Reads `node.artifacts` (kind `diff`), `flow.planSteps`, the flow-level MR fields, and events from the panel context; no own fetching beyond `ArtifactLoader`.
+- `Code diff`: latest diff; `Steps`: checklist progress; `Usage`: run usage. The footer has one approve button and an `mr_failed` error/retry alert derived from the event stream (`mrErrorFor`).
+- There are no per-plan-branch cards, branch pickers, per-branch approve actions, or “accept all” action.
+- Busy state: `approved` without `mr_url` renders a "Creating the merge request" message until the MR exists.
 
 ### Chat rail
 
@@ -72,7 +72,7 @@ Generic `NodeChat`: refine sends rerun the node with the message as `feedback`; 
 
 ### Async states
 
-- Running: `PanelShell` `runningLabel`; MR creation: inline spinner alert.
+- Running: `PanelShell` `runningLabel`; MR creation: footer busy message.
 - Diff loading: `ArtifactLoader`; empty: `EmptyHint` ("No changes yet.").
 - Worktree badges (flows list): `useWorktreeStatus` polls `GET /api/flows/worktree-status` every 5 s with `keepPreviousData` (dirty / ahead / behind per local flow).
 
@@ -90,33 +90,36 @@ Generic `NodeChat`: refine sends rerun the node with the message as `feedback`; 
 
 ### Collaborators
 
-- `BuildRunSupport` — branch naming, worktree binding, result-branch detection, `diff` artifact writes.
-- `BranchStore` (`branchStore`) — `branches` table rows: status/MR updates, run tagging for per-branch cost.
+- `BuildTriggerPlanner` — validates the approved plan artifact and materializes exactly one build run, carrying the plan run's model into it.
+- `BuildPromptAssembler` — composes the whole-plan prompt, checklist context, and build-progress contract.
+- `BuildFinalizer` — applies checklist progress, records the result branch on the flow, writes the `diff` artifact, and returns `awaiting_approval`.
+- `BuildRunSupport` — branch naming, worktree binding, result-branch detection, and `diff` artifact writes.
+- `BranchStore` (`branchStore`) — generic branch-fact persistence and named-fact lookup for declarative agents and commit-fix targeting; it is not a plan-decomposition store.
 - `planSteps` — checklist reads (`markdown`) and `build-progress` application (`markDone`).
-- `prompts` (PromptLibrary), `branchNamer`, `worktreeManager`, `mcpSourcesOf` — prompt assembly, naming, local checkouts, ambient MCP config.
+- `prompts` (PromptLibrary), `branchNamer`, `worktreeManager`, `mcpSourcesOf` — prompt assembly, naming, local checkouts, and ambient MCP config.
 
 ### Run lifecycle (`run`)
 
-1. `triggerRuns(ctx)`: the latest `plan` artifact is required ("no plan to build — approve the plan first"). A corrupt plan meta is a typed failure; one build run is materialized with the plan run's validated model carried into it.
-2. `run(ctx, input, config)`: `feedback` present → `refine`. Otherwise compose the prompt (instructions + scoped plan + checklist block with the `build-progress` contract; the `prompt_body` knob folds in), bind the worktree, and `execute` the agent on the computed branch.
-3. `finalizeBuild`: apply `build-progress` to the checklist, resolve the pushed branch (worktree HEAD locally, agent-reported in cloud), set `flows.mr_branch`, upsert the branch row (`gitBranch`, `tagRun`), save the `diff` artifact, return `awaiting_approval`.
-4. Orphaned runs (restart mid-build) recover via `recover` / `recoverBranch`: rebuild the `diff` artifact from the branch and re-gate.
+1. `triggerRuns(ctx)`: the latest `plan` artifact is required ("no plan to build — approve the plan first"). A corrupt plan meta is a typed failure; exactly one build run is materialized with the plan run's validated model carried into it.
+2. `run(ctx, input, config)`: `feedback` present → `refine`. Otherwise compose the prompt (instructions + whole plan + checklist block with the `build-progress` contract; the `prompt_body` knob folds in), compute one branch, bind the worktree, and `execute` the agent on that branch.
+3. `BuildFinalizer.finalize`: apply `build-progress` to the checklist, resolve the pushed branch (worktree HEAD locally, agent-reported in cloud), set `flows.mr_branch`, save the `diff` artifact, and return `awaiting_approval`. It does not upsert a `Branch` row or tag the run with a branch id.
+4. Orphaned runs (restart mid-build) recover via `recover` / `recoverBranch`: rebuild the `diff` artifact from the flow's build branch and re-gate.
 
 ### Chat lifecycle (`chat` / `converse`)
 
-No override: the default `AgentRunNode.chat` reruns the node with the message mapped into `feedback` (`build_refine` prompt, `followUpOn` the recorded agent). With no prior agent, the refine degenerates into a full build of the latest plan plus a "Developer note".
+The first turn on a never-run node treats the message as the editable build prompt body against the approved plan. Later turns use the default `AgentRunNode.chat` path: rerun with the message mapped into `feedback` (`build_refine` prompt, `followUpOn` the recorded agent). With no prior agent, refine falls back to a full build of the latest plan plus a "Developer note". A named `branchName` is accepted only for an internal commit-fix run against an established branch fact; it is not a plan-branch choice.
 
 ### Approval and advance
 
-`approve_build` → `flowEngine.approveBuild` → `SdlcChain.approveBuild` — mark `approved`, create MRs via `mergeRequests.createWithFixes` (bounded commit-fix), then `advanceFrom(build)` onto the build → pipeline edge.
+`approve_build` → `flowEngine.approveBuild` → `SdlcChain.approveBuild` — mark `approved`, then dispatch the flow-level `mr_create` effect. `MergeRequestService.createWithFixes` creates or reuses one MR from `flows.mr_branch` (bounded commit-fix on push rejection), persists `mr_url` / `mr_iid` / `gitlab_project_id` on the flow, and the build → pipeline edge advances. `approve_build` has no branch selector and never enumerates `Branch` rows. Named branch-fact MR creation belongs to the declarative `create_change_request` verb, not built-in build approval.
 
 ### Branch naming
 
-Built-in `{prefix}/{slug}-{flowIdSuffix}` (`feature`/`bugfix` prefix from the ticket type); the `branch_pattern` knob accepts the tokens `{prefix} {slug} {ticket} {id} {suffix}`.
+Built-in `{prefix}/{slug}-{id}` (`feature`/`bugfix` prefix from the ticket type; `{id}` is the final six characters of the flow id). The `branch_pattern` knob accepts exactly `{prefix}`, `{slug}`, `{ticket}`, and `{id}`. There is no `{suffix}` token.
 
 ### Key files
 
-- `lib/engine/nodes/kinds/build/buildNode.ts`, `buildRunSupport.ts`, `branchStore.ts`, `schema.ts`
+- `lib/engine/nodes/kinds/build/buildNode.ts`, `buildTriggerPlanner.ts`, `buildPromptAssembler.ts`, `buildFinalizer.ts`, `buildRunSupport.ts`, `branchStore/branchStore.ts`, `schema.ts`
 - `lib/engine/nodes/chains/sdlcChain.ts` (`approveBuild`)
 
 ## API surface
@@ -129,13 +132,13 @@ Built-in `{prefix}/{slug}-{flowIdSuffix}` (`feature`/`bugfix` prefix from the ti
 | `POST /api/flows/:id/chat` | `NodeChat` | Refine / converse turns → `BuildNode.chat`. |
 | `GET /api/flows/:id/prompt?node=build` | Prompt preview (`useFlowPrompt`) | `previewPrompt` assembly (same path as `run`). |
 | `GET /api/flows/worktree-status` | `useWorktreeStatus` (flows list) | Per-flow worktree `dirty` / `ahead` / `behind` for local flows. |
-| `GET /api/flows/:id` | Flow snapshot | `branches` and `planSteps` checklist state. |
+| `GET /api/flows/:id` | Flow snapshot | Flow-level MR fields and `planSteps` checklist state; generic branch facts remain available to declarative panels. |
 
 ### Flow actions
 
 | Action | When | Engine |
 |--------|------|--------|
-| `approve_build` (optional `branch`) | Diff approved | MR-creation chain. |
+| `approve_build` | Diff approved | Flow-level MR-creation chain; no branch parameter. |
 | `retry` / `cancel` | Failed / stuck run | Standard node lifecycle. |
 
 ### Actions not used
@@ -147,17 +150,18 @@ Built-in `{prefix}/{slug}-{flowIdSuffix}` (`feature`/`bugfix` prefix from the ti
 
 ### Input
 
-`BuildInput`: `plan` (nullable; required unless `feedback`), `prompt`, `branchInfo` (`{name, title?, scope?}`), `feedback`, `model`. Multi-branch runs carry a `branchInfo` per branch.
+`BuildInput`: `plan` (nullable; required unless `feedback`), `prompt`, `promptIsBody`, `branchName` (nullable; internal named branch-fact target for commit-fix runs), `feedback`, `model`. Normal plan-approved builds leave `branchName` null. There is no `branchInfo` / `BuildBranchInfo` and no per-plan-branch input.
 
 ### Output / artifacts
 
-`BuildOutput`: `{branch, latestArtifact, branchName?}`. Artifacts: kind `diff`, meta `{branch, stat, branchName?, feedback?, recovered?}`.
+`BuildOutput`: `{branch, latestArtifact}`. Artifacts: kind `diff`, meta `{branch, stat, feedback?, recovered?}`.
 
 ### Side effects
 
-- `branches` rows per plan branch (status, `git_branch`, `mr_url`/`mr_iid`); `runs.branch_id` tagging.
+- `flows.mr_branch` set to the result branch; approval persists the one flow-level MR's `mr_url` / `mr_iid` / `gitlab_project_id`.
 - `plan_steps`: checklist rows synced from the published plan, updated by hand edits and by `build-progress`.
-- `flows.mr_branch` set to the result branch; local worktrees under the flow's workspace.
+- Local worktrees under the flow's workspace.
+- No built-in `branches` rows are created from plan steps, and there is no `runs.branch_id` tagging. Generic branch facts may exist independently for declarative agents.
 
 ## Agent contracts
 
@@ -167,13 +171,14 @@ Built-in `{prefix}/{slug}-{flowIdSuffix}` (`feature`/`bugfix` prefix from the ti
 
 ### Response shapes
 
-Whole build: free-form reply plus a terminal ` ```json build-progress ` block `{"completed": ["s1", …]}` — parsed into checklist `done` marks.
+Whole build: free-form reply plus completed step ids reported through the authenticated `claim_checklist_progress` tool, with the terminal ` ```json build-progress ` block `{"completed": ["s1", …]}` as the fallback. Parsed fence ids are merged into checklist `done` marks; a missing/unparseable report while steps remain pending fails the node.
 
 ### Retries and guards
 
 - Missing plan throws before any run; refine without an agent falls back to a full build with the feedback as a developer note.
 - Branch names validated (`rejectInvalidBranchNameShape`, `assertValidBranchName`).
 - Bounded fix loop: `max_commit_fix_attempts` (MR creation) — exhaustion fails visibly, never loops silently.
+- Reconcile requires `flow.mrIid` for an `approved` built-in build. An MR attached only to an unrelated branch-fact row does not satisfy that flow-level requirement.
 
 ## Out of scope
 
@@ -188,7 +193,7 @@ Whole build: free-form reply plus a terminal ` ```json build-progress ` block `{
 | Build def (run / refine / recover) | `lib/engine/nodes/kinds/build/buildNode.ts` |
 | Shared branch/worktree/diff machinery | `lib/engine/nodes/kinds/build/buildRunSupport.ts` |
 | Input/output + trigger payload schemas | `lib/engine/nodes/kinds/build/schema.ts` |
-| Branch rows | `lib/engine/nodes/kinds/build/branchStore.ts` |
+| Generic branch-fact rows (not plan branches) | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts` |
 | MR-creation chain on approval | `lib/engine/nodes/chains/sdlcChain.ts` |
 | Panel / chat rail | `components/flows/panels/views/components/BuildView.tsx`, `panels/components/node/NodeChat.tsx` |
 | Worktree status route + hook | `app/api/flows/worktree-status/route.ts`, `components/flows/hooks/useWorktreeStatus.ts` |

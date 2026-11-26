@@ -91,7 +91,6 @@ export type PlanStepRow = {
   title: string;
   detail?: string | null;
   files: string[];
-  branch?: string | null;
   status: string;
   origin: string;
   completedBy?: string | null;

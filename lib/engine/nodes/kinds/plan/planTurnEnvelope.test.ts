@@ -14,7 +14,7 @@ import type { PlanStore } from './planStore';
 
 const goodPlan = {
   markdown: '# Plan',
-  steps: [{ title: 'Do thing', detail: '', files: [], branch: null }],
+  steps: [{ title: 'Do thing', detail: '', files: [] }],
 };
 
 const invalidPlan = {

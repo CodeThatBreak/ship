@@ -88,7 +88,6 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
           `- "steps" is REQUIRED — a non-empty ordered array; each "id" must be a unique short string (s1, s2, …)`,
           `- each step "title" is a non-empty imperative sentence; "detail" is 1-2 sentences`,
           `- each step "files" lists the exact paths it touches; use [] when no files`,
-          `- every step "branch" must be null (plans are single-branch)`,
           `- do NOT add any fields not listed above`,
           `- you may reply without "plan" while clarifying — publish with "plan" when the checklist is ready`,
         ].join("\n"),

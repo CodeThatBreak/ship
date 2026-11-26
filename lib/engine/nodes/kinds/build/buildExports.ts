@@ -4,4 +4,4 @@ export { BuildNode } from "./buildNode";
 export { BuildRunSupport } from "./buildRunSupport";
 export { BranchStore } from "./branchStore/branchStore";
 export { branchStore } from "./branchStore";
-export { BuildBranchInfo, BuildInput, BuildOutput } from "./schema";
+export { BuildInput, BuildOutput } from "./schema";

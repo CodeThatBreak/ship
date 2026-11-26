@@ -21,7 +21,7 @@ const BUILD_TABS = [
 ] as const;
 
 /**
- * The build panel: the agent's diff per branch, the structured plan checklist
+ * The build panel: the agent's diff, the structured plan checklist
  * progress, and the accept-and-create-MR action. "approved" means the user
  * clicked and the background task is running: MR creation first, then the
  * pipeline gate — the build stage stays in this busy state until the MR
@@ -37,25 +37,17 @@ export default function BuildView() {
     <>
       <span className="text-xs text-muted-foreground">
         {model.canApprove
-          ? (model.singleErr ??
-            (model.hasBranches
-              ? 'Review each diff, then create the merge requests.'
-              : 'Review the diff, then create the merge request.'))
-          : model.creatingMr || model.creatingMrBranches.size > 0
+          ? (model.mrError ?? 'Review the diff, then create the merge request.')
+          : model.creatingMr
             ? 'Creating the merge request — the pipeline stage starts once the MR exists.'
-            : flow.mrUrl || model.hasBranches
+            : flow.mrUrl
               ? 'Merge request created.'
               : 'The diff appears here once the build finishes.'}
       </span>
       <div className="flex-1" />
-      {model.canApprove && !model.hasBranches && (
-        <Button onClick={model.approveAll}>
-          <GitMerge size={14} /> {model.singleErr ? 'Retry: accept & create MR' : 'Accept & create MR'}
-        </Button>
-      )}
-      {model.allAwaiting && (
-        <Button onClick={model.approveAll}>
-          <GitMerge size={14} /> Accept all & create MRs
+      {model.canApprove && (
+        <Button onClick={model.approve}>
+          <GitMerge size={14} /> {model.mrError ? 'Retry: accept & create MR' : 'Accept & create MR'}
         </Button>
       )}
     </>

@@ -18,6 +18,30 @@ describe("flowActionBodySchema", () => {
     expect(result.success).toBe(true);
   });
 
+  it("drops retired plan-step and build-approval branch selectors", () => {
+    const plan = flowActionBodySchema.parse({
+      action: FLOW_ACTION.UPDATE_PLAN_STEPS,
+      steps: [{ title: "Ship it", branch: "old/sub-plan" }],
+    });
+    if (plan.action !== FLOW_ACTION.UPDATE_PLAN_STEPS) throw new Error("expected plan-step action");
+    expect(plan.steps[0]).not.toHaveProperty("branch");
+
+    const build = flowActionBodySchema.parse({
+      action: FLOW_ACTION.APPROVE_BUILD,
+      branch: "old/sub-plan",
+    });
+    expect(build).not.toHaveProperty("branch");
+  });
+
+  it("preserves named branch facts on create_change_request", () => {
+    const result = flowActionBodySchema.parse({
+      action: FLOW_ACTION.CREATE_CHANGE_REQUEST,
+      nodeKey: "agent",
+      branch: "feat/active",
+    });
+    expect(result).toHaveProperty("branch", "feat/active");
+  });
+
   it("requires config for set_node_config", () => {
     const missing = flowActionBodySchema.safeParse({
       action: FLOW_ACTION.SET_NODE_CONFIG,

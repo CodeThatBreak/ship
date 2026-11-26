@@ -1,7 +1,7 @@
 /**
  * BuildFinalizer — the build kind's terminal carved out of the build def
- * (§T6/§12): build-progress application to the plan checklist, branch row +
- * run tag, flow branch pointer, and the per-branch review diff artifact.
+ * (§T6/§12): build-progress application to the plan checklist, flow branch
+ * pointer, and the review diff artifact.
  *
  * The invariants under test: a missing/unparseable `build-progress` report
  * with pending steps is a typed `output_contract_violation` + FAILED outcome
@@ -63,7 +63,7 @@ async function seed(index: number, opts: { stepIds?: string[] } = {}): Promise<{
     `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, meta, status, created_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     artId, nodeId, flowId, "plan", 1, "# Plan", null, "draft", now(),
   );
-  await planSteps.syncFromPlan(flowId, artId, (opts.stepIds ?? ["s1", "s2"]).map((id, i) => ({ id, title: `Step ${i + 1}`, branch: null })));
+  await planSteps.syncFromPlan(flowId, artId, (opts.stepIds ?? ["s1", "s2"]).map((id, i) => ({ id, title: `Step ${i + 1}` })));
   const ctx = {
     flow: { id: flowId, taskId, name: `finalizer ${index}`, status: "active", executionMode: "cloud", mrBranch: null, createdAt: now(), updatedAt: now() },
     task: { id: taskId, type: "generic", key: `TST-${index}`, summary: "test", fields: {}, status: "open", issueType: "story", priority: "P2" },
@@ -85,7 +85,7 @@ const fence = (ids: string[]): string =>
 describe("BuildFinalizer — the build-progress gate (step 05)", () => {
   it("no parseable report with pending steps: FAILED outcome + typed violation event, checklist untouched", async () => {
     const s = await seed(61);
-    const outcome = await finisherWith(null).finalize(s.ctx, pushedResult("no report here"), "bugfix/assigned", null, s.nodeId, "run_missing");
+    const outcome = await finisherWith(null).finalize(s.ctx, pushedResult("no report here"), "bugfix/assigned", s.nodeId);
     expect(outcome.status).toBe("failed");
     expect(outcome.eventData).toMatchObject({ pending: 2 });
     expect(outcome.reply).toContain("no parseable \"build-progress\" report");
@@ -101,13 +101,12 @@ describe("BuildFinalizer — the build-progress gate (step 05)", () => {
 
   it("the accepted prose fence marks claimed steps done and logs the API bypass (step 08)", async () => {
     const s = await seed(62);
-    const runRowId = await nodeSupport.persistRun(s.flowId, s.nodeId, "agt_f", "run_f");
     const diff = { files: [], stat: "1 file changed", raw: "diff --git a/x b/x" };
     const outcome = await finisherWith(diff).finalize(
-      s.ctx, pushedResult(fence(["s1"])), "bugfix/assigned", { name: "br-a", title: "Branch A", scope: "" }, s.nodeId, runRowId,
+      s.ctx, pushedResult(fence(["s1"])), "bugfix/assigned", s.nodeId,
     );
     expect(outcome.status).toBe("awaiting_approval");
-    expect(outcome.output).toMatchObject({ branch: "bugfix/pushed-branch", branchName: "br-a" });
+    expect(outcome.output).toMatchObject({ branch: "bugfix/pushed-branch" });
     const steps = await planSteps.list(s.flowId);
     expect(steps.find((st) => st.metaId === "s1")?.status).toBe("done");
     expect(steps.find((st) => st.metaId === "s2")?.status).toBe("pending");
@@ -116,19 +115,15 @@ describe("BuildFinalizer — the build-progress gate (step 05)", () => {
     );
     expect(logEvents).toHaveLength(1);
     expect(logEvents[0]?.data?.fenceCompleted).toBe(1);
-    // the branch row records the pushed ref and the run row is tagged for cost attribution
-    const rows = await branchStore.list(s.flowId);
-    expect(rows).toHaveLength(1);
-    expect(rows[0]).toMatchObject({ name: "br-a", status: "building", gitBranch: "bugfix/pushed-branch" });
-    const run = await testGet<{ branchId: string | null }>(`SELECT branch_id AS "branchId" FROM runs WHERE id=$1`, runRowId);
-    expect(run?.branchId).toBe(rows[0]?.id);
+    // the built-in build does not create plan-branch fact rows
+    expect(await branchStore.list(s.flowId)).toEqual([]);
     // the flow points at the pushed branch
     expect((await testGet<{ mrBranch: string | null }>(`SELECT mr_branch AS "mrBranch" FROM flows WHERE id=$1`, s.flowId))?.mrBranch).toBe("bugfix/pushed-branch");
   });
 
   it("no report with NOTHING pending: no bypass log, straight to awaiting_approval", async () => {
     const s = await seed(63, { stepIds: [] });
-    const outcome = await finisherWith(null).finalize(s.ctx, pushedResult("done, no fence"), "bugfix/assigned", null, s.nodeId, "run_missing");
+    const outcome = await finisherWith(null).finalize(s.ctx, pushedResult("done, no fence"), "bugfix/assigned", s.nodeId);
     expect(outcome.status).toBe("awaiting_approval");
     const logEvents = await testAll<{ message: string }>(
       `SELECT message FROM events WHERE node_id=$1 AND message LIKE '%bypassed%'`, s.nodeId,

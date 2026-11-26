@@ -32,6 +32,14 @@ describe("demo seed plan fixtures (turn-envelope authoring)", () => {
     expect(v2?.steps).toHaveLength(8);
   });
 
+  it("fixture steps carry no retired branch scoping", () => {
+    for (const fixture of [DEMO_FLOW_PLAN_V1, DEMO_FLOW_PLAN_V2]) {
+      for (const step of fixture.meta.steps) {
+        expect(step).not.toHaveProperty("branch");
+      }
+    }
+  });
+
   it("every fixture markdown + steps validates against the real PlanResponse contract", () => {
     // unique step ids are the only plan-domain refinement — the same
     // validation a live plan run gets

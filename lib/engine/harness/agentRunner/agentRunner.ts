@@ -31,7 +31,6 @@ import { RunSupersededError } from "../../errors/runSupersededError";
 import { EVENT_KIND, RUN_STATUS, SETTING_KEY } from "../../constants/vocabulary";
 import { NODE_LEASE_HEARTBEAT_MS } from "../../constants/leases";
 
-/** Agent result plus the persisted runs-row id (for post-run attribution such as branch_id). */
 /**
  * Starts and supervises agent runs on the flow's configured runtime (a vendor
  * `AgentPort` resolved from the port registry): model resolution, run-row
@@ -250,7 +249,6 @@ export class AgentRunner {
     const transcriptPayload = transcript.payload();
     return {
       result,
-      runRowId,
       usage: costSummary,
       ...(transcriptPayload ? { transcript: transcriptPayload } : {}),
     };

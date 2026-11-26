@@ -14,8 +14,8 @@ import { isHookRejection } from "../utils/isHookRejection";
 
 /**
  * Create (or reuse) the git-host change request (MR/PR) for a built branch,
- * then reset the pipeline + review nodes to pending. Shared by single- and
- * multi-branch flows.
+ * then reset the pipeline + review nodes to pending. The target is either
+ * the flow-level build branch or a named branch fact.
  *
  * This is an operation on the graph rather than a node itself — it sits
  * between build approval and the pipeline gate.
@@ -57,7 +57,7 @@ export class MergeRequestService {
   ): Promise<ChangeRequest> {
     const flow = ctx.flow;
     const gitBranch = branchName
-      ? ((await branchStore.gitBranch(flow.id, branchName)) ?? flowCtxHelper.buildBranch(ctx, branchName))
+      ? ((await branchStore.gitBranch(flow.id, branchName)) ?? branchName)
       : flow.mrBranch;
     if (!gitBranch) throw new Error("no build branch to create an MR from");
 

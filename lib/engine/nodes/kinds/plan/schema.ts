@@ -1,7 +1,6 @@
 import 'server-only';
 
 import { z } from 'zod';
-import { rejectInvalidBranchNameShape } from '../../../../git/branchName';
 import { PlanTurnKind } from './constants/planTurn';
 
 // ── step schema (shared by every plan response) ──────────────────────────────
@@ -12,19 +11,6 @@ export const PlanStep = z.object({
   title: z.string().min(1),
   detail: z.string().default(''),
   files: z.array(z.string()).default([]),
-  branch: z
-    .string()
-    .nullable()
-    .default(null)
-    .superRefine((b, ctx) => {
-      if (b == null) return;
-      try {
-        rejectInvalidBranchNameShape(b);
-      } catch (e: unknown) {
-        const msg = e instanceof Error ? e.message : String(e);
-        ctx.addIssue({ code: 'custom', message: msg });
-      }
-    }),
 });
 export type PlanStep = z.infer<typeof PlanStep>;
 

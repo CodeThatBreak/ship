@@ -97,7 +97,7 @@ class UsageTestRunner extends AgentRunner {
     const { agentId, runId } = await start();
     await this.support.persistRun(ctx.flow.id, nodeId, agentId, runId);
     if (run.result.status !== "finished") throw new Error(`${label} ended with status ${run.result.status}`);
-    return { result: run.result, runRowId: `runrow_${runId}`, ...(run.usage ? { usage: run.usage } : {}) };
+    return { result: run.result, ...(run.usage ? { usage: run.usage } : {}) };
   }
 }
 
@@ -170,7 +170,7 @@ describe("Agent run usage → a `usage` artifact (Task 21 — Invariant F2)", ()
             reply: "Planned.",
             plan: {
               markdown: "# Plan",
-              steps: [{ title: "Implement the fix", detail: "", files: [], branch: null }],
+              steps: [{ title: "Implement the fix", detail: "", files: [] }],
             },
           }),
         },

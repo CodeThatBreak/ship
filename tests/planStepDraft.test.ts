@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { emptyDraft, toDraft } from "@/components/flows/components/plan/utils/stepDraft";
+import { buildPayload, emptyDraft, toDraft } from "@/components/flows/components/plan/utils/stepDraft";
 
 describe("plan step drafts", () => {
   it("uses the persisted step id as the draft client id", () => {
@@ -21,5 +21,12 @@ describe("plan step drafts", () => {
     const b = emptyDraft();
     expect(a.clientId).toBeTruthy();
     expect(a.clientId).not.toBe(b.clientId);
+  });
+
+  it("serializes only the current plan-step fields", () => {
+    const draft = { ...emptyDraft(), title: " Ship it ", detail: " details ", files: "a.ts, b.ts" };
+    expect(buildPayload([draft])).toEqual([
+      { id: undefined, title: "Ship it", detail: "details", files: ["a.ts", "b.ts"] },
+    ]);
   });
 });

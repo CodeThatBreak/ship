@@ -5,7 +5,6 @@ export interface PlanStepInput {
   title: string;
   detail?: string;
   files?: string[];
-  branch?: string | null;
 }
 
 export interface PlanStepRow {
@@ -17,7 +16,6 @@ export interface PlanStepRow {
   title: string;
   detail: string | null;
   files: string | null; // JSON array (serialized on read for legacy consumers)
-  branch: string | null;
   status: string; // pending | done
   origin: string; // agent | user
   completedBy: string | null;

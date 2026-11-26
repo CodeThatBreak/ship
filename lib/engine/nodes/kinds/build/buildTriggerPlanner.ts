@@ -52,7 +52,7 @@ export class BuildTriggerPlanner {
     const planModel = parsedPlanOutput.success ? (parsedPlanOutput.data.model ?? undefined) : undefined;
 
     return [{
-      input: { plan: planContent, prompt: null, branchInfo: null, feedback: null, model: planModel ?? null },
+      input: { plan: planContent, prompt: null, branchName: null, feedback: null, model: planModel ?? null },
     }];
   }
 

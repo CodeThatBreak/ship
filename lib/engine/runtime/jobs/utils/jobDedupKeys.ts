@@ -28,7 +28,7 @@ export const cancelDedupKey = (flowId: string, nodeKey: string): string =>
 
 /**
  * An MR creation: one job per BRANCH target (`_` = the flow-level MR) — a
- * flow-level key would collapse a multi-branch approve into one create, so
+ * flow-level key would collapse separate named branch-fact creations, so
  * the key carries the branch. Freed on completion (a re-approve after a
  * failed creation must be able to enqueue a fresh intent; the adopt path
  * dedups the side effect, not the key).

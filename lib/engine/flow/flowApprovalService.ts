@@ -54,16 +54,14 @@ export class FlowApprovalService {
       data: { status: ARTIFACT_STATUS.APPROVED },
     });
 
-    // approvePlan originally inlined the plan→build handoff (plan-meta branch
-    // decomposition, sequential builds). It now lives in the build node's
-    // triggerRuns (a built-in internal) and is activated by the template edge
-    // evaluation here.
+    // The plan → build handoff is materialized by the build node's
+    // triggerRuns and activated by the template edge evaluation here.
     await this.releaseDownstream(flowId, planKey);
     return approved;
   }
 
-  async approveBuild(flowId: string, branchName?: string): Promise<TriggerResult> {
-    return this.host.chain.approveBuild(flowId, branchName);
+  async approveBuild(flowId: string): Promise<TriggerResult> {
+    return this.host.chain.approveBuild(flowId);
   }
 
   /**

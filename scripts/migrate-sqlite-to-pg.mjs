@@ -232,7 +232,7 @@ const TABLES = [
   })],
   ["run", "runs", (r) => ({
     id: r.id, flowId: r.flow_id, nodeId: r.node_id, agentRef: r.agent_ref, runRef: r.run_ref,
-    branchId: r.branch_id, status: r.status, model: r.model,
+    status: r.status, model: r.model,
     inputTokens: r.input_tokens, outputTokens: r.output_tokens,
     cacheReadTokens: r.cache_read_tokens, cacheWriteTokens: r.cache_write_tokens,
     durationMs: r.duration_ms, costCents: r.cost_cents,
@@ -253,7 +253,7 @@ const TABLES = [
   ["planStep", "plan_steps", (r) => ({
     id: r.id, flowId: r.flow_id, artifactId: r.artifact_id, metaId: r.meta_id,
     position: r.position, title: r.title, detail: r.detail,
-    files: json(r.files, `plan_step ${r.id}.files`), branch: r.branch, status: r.status,
+    files: json(r.files, `plan_step ${r.id}.files`), status: r.status,
     origin: r.origin, completedBy: r.completed_by,
     createdAt: ts(r.created_at, `plan_step ${r.id}`), updatedAt: ts(r.updated_at, `plan_step ${r.id}`),
   })],

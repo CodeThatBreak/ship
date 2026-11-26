@@ -3,7 +3,7 @@ node_key: pipeline
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-26
 ---
 
 # Pipeline node
@@ -106,14 +106,14 @@ Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landi
 ### Collaborators
 
 - `GitHostResolver` (`gitHostRegistry`) — `getChangeRequest`, `getPipeline`, `createCRPipeline` / `createPipeline`, `listPipelineJobs`, `playJob`, `getJobTrace`.
-- `mrTargetResolver` — resolves the watched MR (iid + branch), per-branch or flow-level.
+- `mrTargetResolver` — resolves the watched MR (iid + branch) from a named branch fact when `branchName` is supplied, otherwise from the flow-level MR or latest branch fact carrying an MR.
 - `prompts` (PromptLibrary) — the `pipeline_fix` template.
 - `classifyHeadPipeline` / `shouldDeferPipelineTrigger` (`pipelineHead.ts`) — head-pipeline lookup kinds (`ok` / `none` / `stale` / `error`) and trigger backoff.
 - `RunSupersededError` — a superseded fix run exits quietly.
 
 ### Run lifecycle (`run`)
 
-1. Resolve the MR via `mrTargetResolver` (`input.branchName` for multi-branch flows); fold the `fix_prompt_body` knob into `input.prompt` (`promptIsBody`).
+1. Resolve the MR via `mrTargetResolver` (`input.branchName` targets a named branch fact; null uses the flow-level MR / branch-fact fallback); fold the `fix_prompt_body` knob into `input.prompt` (`promptIsBody`).
 2. Poll loop until the deadline: re-read the MR **head** pipeline every cycle, switch the watched id when the head changes, and emit `pipeline` events only on `<id>:<status>` change. A stale-sha head is treated as no pipeline.
 3. Terminal handling: `success` → `done`; `failed` → fix run (budgeted); `canceled` / `skipped` → `failed`; `manual` / `blocked` → play manual jobs (bounded); no pipeline → one API trigger per episode (merge-request pipeline first, branch pipeline fallback), deferred during post-fix grace or lookup errors.
 4. Deadline → `failed` (retryable). Each cycle touches the node row so the reconciler reads the wait as alive; a mid-wait cancel/retry exits quietly.
@@ -161,11 +161,11 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 ### Input
 
-`PipelineInput`: `branchName` (multi-branch MR selection), `pipelineId` (explicit pipeline to watch; default = MR head), `guidance` (chat-supplied fix steering), `prompt` + `promptIsBody` (fix prompt override / edited body), `model`.
+`PipelineInput`: `branchName` (optional named branch fact whose MR pipeline is watched), `pipelineId` (explicit pipeline to watch; default = MR head), `guidance` (chat-supplied fix steering), `prompt` + `promptIsBody` (fix prompt override / edited body), `model`.
 
 ### Output / artifacts
 
-`PipelineOutput`: `{pipelineId, status, fixes, branchName?}`. Artifacts: kind `fix` per fix run, meta `{pipelineId, attempt}`, content = the agent's reply.
+`PipelineOutput`: `{pipelineId, status, fixes, branchName?}`; `branchName` echoes the named branch fact when one was targeted. Artifacts: kind `fix` per fix run, meta `{pipelineId, attempt}`, content = the agent's reply.
 
 ### Side effects
 
@@ -191,7 +191,7 @@ The fix agent's reply is stored verbatim as the `fix` artifact; there is no stru
 
 ## Future
 
-- Multi-branch polling flips are a known issue tracked in `docs/review-tasks/21-multi-branch-correctness.md` (per-branch prev-status scoping).
+- Flows with multiple generic branch facts can still exhibit pipeline polling status flips because previous-status tracking is not fully scoped per branch fact. This is independent of built-in Build, which has one flow-level MR.
 
 ## Out of scope
 

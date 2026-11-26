@@ -13,7 +13,7 @@ last_reviewed: 2026-11-26
 The pipeline gate today can only watch merge requests the flow itself created: MR resolution is a
 database-only lookup, watch and fix are inseparable, and every non-green terminal blocks the chain.
 This design makes the gate composable instead of procedural: naming any branch resolves its open MR
-from the git host and **adopts** it into the flow (write-through, persisted as an ordinary branch
+from the git host and **adopts** it into the flow (write-through, persisted as an ordinary branch-fact
 row), and a `max_fix_attempts: 0` budget turns the node into a non-blocking **watch mode** that
 records the pipeline's status in its output and propagates it to the next node.
 
@@ -48,8 +48,8 @@ Today's gaps, with their code anchors:
 | Adoption trigger                    | Any **explicitly named** `branchName` with no MR in the flow resolves via the git host                              | "Name a branch and it works" — no procedural prerequisites, no build-first ordering                                                                                                                                                 |
 | No config flag                      | No `adopt_external_branches` knob                                                                                   | A per-node opt-in recreates the "you must have used build first" constraint the design removes; structural containment (explicit name required) replaces it                                                                         |
 | Adoption placement                  | **Write-through inside** `MrTargetResolver` (upsert + one flow-level lifecycle event)                               | One behavior for every consumer — pipeline, review, resolve all inherit adoption; no per-node wiring                                                                                                                                |
-| Fallback chain                      | The no-branchName path (`flow.mrIid` → latest branch row with MR) stays **DB-only**                                 | Without a name there is nothing to look up; a foreign MR can never be attached implicitly                                                                                                                                           |
-| Adoption persistence                | `branchStore.upsert` with `status: "done"`                                                                          | Adopted rows become ordinary branch rows (poller, UI, chat coverage for free); `done` keeps them out of the `mr_create` target filter (`awaiting_approval` | `approved`), so `approve_build` never tries to push an external branch |
+| Fallback chain                      | The no-branchName path (`flow.mrIid` → latest branch-fact row with MR) stays **DB-only**                                 | Without a name there is nothing to look up; a foreign MR can never be attached implicitly                                                                                                                                           |
+| Adoption persistence                | `branchStore.upsert` with `status: "done"`                                                                          | Adopted rows become ordinary branch-fact rows (poller, generic panel, and chat coverage); built-in `approve_build` does not enumerate branch facts. Named-fact MR creation belongs to `create_change_request` |
 | Watch mode trigger                  | `max_fix_attempts: 0`                                                                                               | Zero fix budget means "never touch the branch"; the same value makes the node non-blocking — one knob, coherent stance of pure observation                                                                                          |
 | Propagation mechanics               | Watch terminals finish with `status: "done"`; the existing `afterSuccess` effect (`advanceFrom`) advances the chain | No new advance machinery; the honest pipeline status rides the output blob                                                                                                                                                          |
 | Fix mechanics for external branches | Unchanged (`startingRef: mrBranch`); local-mode instruction gains "fetch"                                           | Any origin branch is checkable-outable in the worktree/cloud checkout; only the wording changes                                                                                                                                     |
@@ -75,13 +75,13 @@ flowchart TB
 
   subgraph RESOLVE["MR target resolution — MrTargetResolver"]
     R0{"branchName given?"}
-    R1["Branch row: branches table<br/>flowId + name → mrIid"]
+    R1["Branch-fact row: branches table<br/>flowId + name → mrIid"]
     R2{"row carries an MR?"}
     R4["Git host: listChangeRequestsByBranch<br/>open MRs only · prefer default-branch target — new"]
     ADOPT["Write-through adoption — new<br/>branchStore.upsert: gitBranch · mrIid · mrUrl · status done<br/>one flow-level lifecycle event"]
     R5["flow.mrIid — flow-level MR"]
     R6{"present?"}
-    R7["Latest branch row with an MR<br/>adopted rows included"]
+    R7["Latest branch-fact row with an MR<br/>adopted rows included"]
     RERR["Typed error — no open MR on the git host"]
     R0 -->|yes| R1 --> R2
     R2 -->|yes| TGT
@@ -159,22 +159,22 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 
 | #   | Case                                                                                | Handling                                                                                                                                  | Status                   |
 | --- | ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| A1  | Branch row exists and carries `mrIid`                                               | DB row wins over the host — never re-adopts; `mrBranch` = persisted `gitBranch` or the derived build branch                               | current                  |
-| A2  | Branch row exists but `mrIid` is null (plan branch built, not approved; or pending) | Host lookup by the name; an open MR **adopts into the existing row** (mrIid, mrUrl, `gitBranch = cr.sourceBranch`, status `done`) + event | new                      |
-| A3  | No branch row at all (branch exists only on origin)                                 | Host lookup; open MR → **new branch row** (`name` = `gitBranch` = the external branch, status `done`) + event                             | new                      |
+| A1  | Branch-fact row exists and carries `mrIid`                                               | DB row wins over the host — never re-adopts; `mrBranch` = persisted `gitBranch` or the named fact                               | current                  |
+| A2  | Branch-fact row exists but `mrIid` is null (declarative branch fact without an MR, or pending) | Host lookup by the name; an open MR **adopts into the existing row** (mrIid, mrUrl, `gitBranch = cr.sourceBranch`, status `done`) + event | new                      |
+| A3  | No branch-fact row at all (branch exists only on origin)                                 | Host lookup; open MR → **new branch-fact row** (`name` = `gitBranch` = the external branch, status `done`) + event                             | new                      |
 | A4  | Host returns MRs but all are closed/merged                                          | Typed error: `no open MR on the git host for branch X` — no adoption, no sermon about the build node                                      | new                      |
 | A5  | Host returns multiple open MRs (different targets)                                  | Prefer the MR targeting the repo's default branch; otherwise the first; the adoption event names the chosen MR                            | new                      |
 | A6  | Host API call fails                                                                 | Typed error propagates (route maps to HTTP); no adoption, no silent retry                                                                 | new                      |
 | A7  | No host credentials for the repo                                                    | Typed error — same failure path as MR creation                                                                                            | current                  |
-| A8  | Named branch happens to be the flow-level MR's own branch (single-branch flow)      | Adopts that same MR into a branch row; the flow row is untouched; both resolutions point at one MR                                        | new                      |
-| A9  | Typo'd plan-branch name collides with a teammate's external branch                  | Adopts the same-named MR (by design — no flag); the always-emitted adoption event is the tripwire                                         | new (accepted trade-off) |
+| A8  | Named branch fact happens to be the built-in flow-level MR's own branch      | Adopts that same MR into a branch-fact row; the flow row is untouched; both resolutions point at one MR                                        | new                      |
+| A9  | Typo'd branch-fact name collides with a teammate's external branch                  | Adopts the same-named MR (by design — no flag); the always-emitted adoption event is the tripwire                                         | new (accepted trade-off) |
 
 ### B. MR resolution — no `branchName` (fallback chain, DB-only)
 
 | #   | Case                                                              | Handling                                                                   | Status                                 |
 | --- | ----------------------------------------------------------------- | -------------------------------------------------------------------------- | -------------------------------------- |
 | B1  | `flow.mrIid` present                                              | Flow-level MR — unchanged                                                  | current                                |
-| B2  | Absent; a branch row with `mrIid` exists (including adopted rows) | Most recently updated such row                                             | current (adopted rows extend coverage) |
+| B2  | Absent; a branch-fact row with `mrIid` exists (including adopted rows) | Most recently updated such row                                             | current (adopted rows extend coverage) |
 | B3  | Neither                                                           | Typed error — nothing to watch                                             | current                                |
 | B4  | _Any_ fallback path                                               | **Never contacts the host** — adoption requires an explicitly named branch | pinned by test (new)                   |
 
@@ -183,11 +183,11 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 | #   | Case                                                     | Handling                                                                                                                                                           | Status                   |
 | --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
 | C1  | First adoption                                           | Write-through in the resolver: `branchStore.upsert` + one **flow-level** lifecycle event (the resolver is node-agnostic, so the event carries no node scope)       | new                      |
-| C2  | Second resolve of the same branch                        | DB fast path (A1) — the event fires exactly once                                                                                                                   | new                      |
-| C3  | Adopted row meets `approve_build`                        | Excluded from `mr_create` targets — the filter is `awaiting_approval \| approved`, adopted rows are `done`; no local push is ever attempted for an external branch | new (pinned by test)     |
-| C4  | Adopted row and the poller                               | Ordinary branch row → `checkPipeline` coverage; a fresh failure re-triggers the gate                                                                               | new (existing machinery) |
+| C2  | Second resolve of the same branch fact                        | DB fast path (A1) — the event fires exactly once                                                                                                                   | new                      |
+| C3  | Adopted branch fact and `approve_build`                 | No interaction — built-in `approve_build` uses `flows.mr_branch` and never enumerates branch facts; named-fact MR creation uses `create_change_request`                     | current (containment)    |
+| C4  | Adopted branch fact and the poller                               | Ordinary branch-fact row → `checkPipeline` coverage; a fresh failure re-triggers the gate                                                                               | new (existing machinery) |
 | C5  | Flow whose only MR is adopted (no `flow.mrIid`)          | Chat works: the `chat` guard probes the resolver instead of `flow.mrIid`                                                                                           | new                      |
-| C6  | Review/resolve nodes with the same external `branchName` | Same resolver → same row (or adopt on demand); uniform, no per-node wiring                                                                                         | new                      |
+| C6  | Review/resolve nodes with the same external branch-fact `branchName` | Same resolver → same row (or adopt on demand); uniform, no per-node wiring                                                                                         | new                      |
 | C7  | Adoption during gate mode                                | The gate will watch **and fix** (push to the external branch, bounded by budget); push permissions remain a host-level concern                                     | new                      |
 
 ### D. Gate mode poll cycle (`max_fix_attempts ≥ 1`)
@@ -222,7 +222,7 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 
 | #   | Case                                | Handling                                                                               | Status      |
 | --- | ----------------------------------- | -------------------------------------------------------------------------------------- | ----------- |
-| F1  | Local mode, flow branch             | Agent checks out the branch in the flow's worktree, fixes, commits, pushes             | current     |
+| F1  | Local mode, built-in flow-level MR branch             | Agent checks out the branch in the flow's worktree, fixes, commits, pushes             | current     |
 | F2  | Local mode, adopted external branch | Same mechanics; instruction is "fetch and check out" so an origin-only branch resolves | wording new |
 | F3  | Cloud mode                          | `startingRef = mrBranch` — the cloud checkout resolves the branch from origin          | current     |
 | F4  | Cancel/retry mid fix-run            | `RunSupersededError` → fix exits quietly                                               | current     |
@@ -247,7 +247,7 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 | H1  | `pipeline` action with `branch` (panel / API)      | `triggerPipelineGate` passes `branchName` through to the run input                                                                                                       | new                            |
 | H2  | Watch mode in the builtin SDLC chain, red pipeline | Review proceeds on red CI — the author's explicit choice; event copy carries the nuance, never a green gate implying green CI                                            | new                            |
 | H3  | Custom templates                                   | Edge conditions can branch on `nodes.pipeline.output.status` / `watchOnly` (same mechanism as the resolve loop's `pushed` condition) — e.g. red → notify, green → review | new (composition)              |
-| H4  | Poller-triggered gate runs (no branchName)         | Fallback chain B — an adopted row is reachable via B2; the known multi-branch flip caveat applies unchanged                                                              | new effect; caveat flagged     |
+| H4  | Poller-triggered gate runs (no branchName)         | Fallback chain B — an adopted row is reachable via B2; the known multi-branch-fact polling flip caveat applies unchanged                                                              | new effect; caveat flagged     |
 | H5  | Chat first turn with no MR anywhere                | Hint reply — the gate runs after an MR exists (any resolution path)                                                                                                      | current (probe relaxed per C5) |
 
 ### I. Failure modes (loud, typed)
@@ -302,7 +302,8 @@ template edge conditions read `nodes.pipeline.output` (H3).
 
 - Resolver: A1 precedence over host; A2 row-hijack adoption; A3 new-row adoption; A4/A5 filtering
   and target preference; A6 loud failure; B4 fallback never adopts (pin); C2 single event.
-- Containment: C3 adopted rows are never `mr_create` targets (pin).
+- Containment: built-in `approve_build` never enumerates branch facts; declarative `create_change_request`
+  targets an explicitly named or latest established branch fact (pin).
 - Gate episodes (fake host): adoption → green → done; adoption → failed → fix push → new head →
   green; watch-mode failed/canceled/timeout episodes assert node `done`, output shape, and that the
   chain advanced; budget ≥ 1 still blocks on exhaustion (regression pin).
@@ -311,9 +312,9 @@ template edge conditions read `nodes.pipeline.output` (H3).
 
 ## Accepted trade-offs
 
-1. **A9 typo collisions adopt by design.** A mistyped plan-branch name can attach a teammate's
+1. **A9 typo collisions adopt by design.** A mistyped branch-fact name can attach a teammate's
 
-   same-named MR. Tripwires: the always-emitted adoption event, the visible branch card, and the
+   same-named MR. Tripwires: the always-emitted adoption event, the generic panel's branch-fact row, and the
    bounded fix budget. Accepted to keep the feature flag-free.
 
 2. **"Block on red, never auto-fix" is unexpressible.** Budget `0` now means non-blocking. If that
@@ -333,7 +334,7 @@ template edge conditions read `nodes.pipeline.output` (H3).
 - Chat branch picker (first turns run branchless; the Phase-3 action covers explicit targeting).
 - Review/resolve **UI** affordances for external branches (engine behavior already inherits via the
   shared resolver).
-- The known multi-branch polling flip (per-branch prev-status scoping) — unchanged by this design.
+- The known multi-branch-fact polling flip (per-branch-fact previous-status scoping) — unchanged by this design.
 - `input.pipelineId` cleanup (accepted-but-unused by the loop; the head re-read is the design).
 - Making MR state (`merged`/`closed`) a gate terminal.
 
@@ -343,7 +344,7 @@ template edge conditions read `nodes.pipeline.output` (H3).
 | ------------------------------------------- | --------------------------------------------------------------------- |
 | MR target resolution + adoption             | `lib/engine/nodes/shared/mrTargetResolver/mrTargetResolver.ts`        |
 | Resolver error vocabulary                   | `lib/engine/nodes/shared/mrTargetResolver/constants/resolveErrors.ts` |
-| Branch row persistence                      | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts`             |
+| Branch-fact row persistence               | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts`             |
 | Gate wait loop + watch terminals            | `lib/engine/nodes/kinds/pipeline/gateWaitLoop.ts`                     |
 | Gate input/output schemas                   | `lib/engine/nodes/kinds/pipeline/schema.ts`                           |
 | Fix runs                                    | `lib/engine/nodes/kinds/pipeline/gateFixRunner.ts`                    |

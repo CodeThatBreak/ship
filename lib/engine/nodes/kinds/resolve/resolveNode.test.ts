@@ -143,7 +143,6 @@ const stubRunner = (support: NodeSupport, j: Journal, responses: string[]): Agen
           durationMs: 1,
           usage: null,
         },
-        runRowId: `run_row_${j.labels.length}`,
       }));
     },
   }) as unknown as AgentRunner;
@@ -500,7 +499,7 @@ describe("ResolveNode — recover()", () => {
       support,
       {
         startAgent: async () => ({ agentId: "agent_1", runId: "run_1" }),
-        executeRun: async () => ({ result: finishedResult(""), runRowId: "run_row_recovery" }),
+        executeRun: async () => ({ result: finishedResult("") }),
       } as unknown as AgentRunner,
       ctxHelper,
       hostResolver(recoveredHost),

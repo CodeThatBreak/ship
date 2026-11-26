@@ -4,8 +4,7 @@ import { NODE_KEYS } from "../../constants/nodeKeys";
 import { NotFoundError } from "../../../errors";
 import { TRIGGER_SOURCE } from "../../runtime/triggers/constants/triggerSources";
 import { configNumber } from "../../templates/nodeConfig";
-import { branchStore } from "../kinds/build/buildExports";
-import { mergeRequests, type CommitError } from "../kinds/mergeRequest/mergeRequestExports";
+import type { CommitError } from "../kinds/mergeRequest/mergeRequestExports";
 import { JobQueue } from "../../runtime/jobs/jobQueue";
 import { MrCreateHandler } from "../../runtime/jobs/mrCreateHandler";
 import { JOB_KIND } from "../../runtime/jobs/constants/jobVocabulary";
@@ -44,7 +43,7 @@ export class SdlcChain {
    * dispatched through the effect registry on this won approve): the
    * CR-before-gate ordering is registry data, not call ordering.
    */
-  async approveBuild(flowId: string, branchName?: string): Promise<TriggerResult> {
+  async approveBuild(flowId: string): Promise<TriggerResult> {
     const buildKey = await this.host.keyOfRole(flowId, NODE_KEYS.BUILD);
     if (!buildKey) throw new Error("this flow template has no build node");
     const gate = await this.host.gateKey(flowId);
@@ -68,102 +67,63 @@ export class SdlcChain {
       status: NODE_STATUS.APPROVED,
       output: null,
       source: TRIGGER_SOURCE.UI,
-      params: { branchName },
     });
     return approved;
   }
 
   /**
    * The build `afterApproval` effect implementation (registered by
-   * `sdlcEffects`): CR creation with the bounded commit-fix agent on the
-   * build step. It sits between build approval and the CI gate, so the edges
-   * must not start the gate before a CR exists — the advance past the build
-   * happens here, only when every branch target's creation landed.
+   * `sdlcEffects`): create the flow-level CR with the bounded commit-fix agent
+   * on push rejection. The build → gate edge advances only after creation lands.
    */
-  async mrCreateSequence(flowId: string, buildKey: string, branchName?: string): Promise<void> {
+  async mrCreateSequence(flowId: string, buildKey: string): Promise<void> {
     this.host.bg(flowId, null, async () => {
       const gate = await this.host.gateKey(flowId);
       if (!gate) throw new Error("this flow template has no pipeline gate node");
       const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
       const maxAttempts = configNumber(
         await this.host.nodeConfigFor(flowId, buildKey), "max_commit_fix_attempts", 2);
-      // multi-branch: one CR per awaiting branch; single-branch: the flow-level MR
-      const branchTargets = branchName
-        ? [branchName]
-        : (await branchStore.list(flowId))
-              .filter((b) => b.status === "awaiting_approval" || b.status === "approved")
-              .map((b) => b.name);
-      const targets = branchTargets.length > 1
-          ? branchTargets.map((b) => b as string | null)
-          : [branchTargets[0] ?? null];
-      const multiBranch = targets.length > 1;
-      // step 06 task 5 (Invariant 7): the MR-creation sequence is journaled
-      // write-ahead — one `mr_create` job per branch target, claimed and
-      // dispatched inline through the same handler the worker sweep's
-      // re-claim runs. A crash between the approval and the persisted MR
-      // leaves the job for the sweep (the adopt path picks the MR up).
       const jobs = new JobQueue();
-      const outcomes: (ChangeRequest | null)[] = [];
-      for (const b of targets) {
-        outcomes.push(await this.dispatchJournaledMrCreate(
-          flowId, buildKey, gate, reviewKey, b, multiBranch, maxAttempts, jobs,
-        ));
-      }
-      // any deferred/failed target blocks the advance — a recorded failure
-      // handed the build back (the button reappears), a live intent still
-      // owns its creation; the retrying job's terminal fail reverts via the
-      // reconciler's approved-no-MR branch
-      if (outcomes.some((o) => o == null)) return;
-      if (multiBranch) {
-        await mergeRequests.resetGateReview(flowId, gate, reviewKey);
-      }
-      // CR created — the build → pipeline edge starts the gate (and the
-      // green gate flows on to review → debounced resolve via edges)
+      const outcome = await this.dispatchJournaledMrCreate(
+        flowId, buildKey, gate, reviewKey, maxAttempts, jobs,
+      );
+      if (outcome == null) return;
       await this.host.advanceFrom(flowId, buildKey);
     });
   }
 
   /**
-   * One branch target's journaled MR creation (step 06 task 5): enqueue the
-   * `mr_create` job write-ahead, claim it, dispatch the MrCreateHandler
-   * inline with this chain's commit-fix run wired in. Returns null when the
-   * target's creation is deferred to a live intent or ended in a recorded
-   * failure — the caller must not advance past the build.
+   * One flow-level MR creation journaled write-ahead. Returns null when a live
+   * intent owns creation or a recorded failure hands the build back.
    */
   private async dispatchJournaledMrCreate(
     flowId: string,
     buildKey: string,
     gate: string,
     reviewKey: string | null,
-    branch: string | null,
-    skipGateReviewReset: boolean,
     maxAttempts: number,
     jobs: JobQueue,
   ): Promise<ChangeRequest | null> {
     const { id: jobId, deduplicated } = await jobs.enqueue({
       kind: JOB_KIND.MR_CREATE,
       flowId,
-      dedupKey: mrCreateDedupKey(flowId, branch ?? undefined),
+      dedupKey: mrCreateDedupKey(flowId),
       payload: {
         flowId,
-        branchName: branch ?? undefined,
         emitNodeKey: buildKey,
         gateKey: gate,
         reviewKey,
-        skipGateReviewReset,
         maxCommitFixAttempts: maxAttempts,
       },
     });
-    if (deduplicated) return null; // a live intent owns this branch's MR
+    if (deduplicated) return null;
     const job = await jobs.claimById(jobId);
-    if (!job) return null; // the worker sweep owns the dispatch
+    if (!job) return null;
     try {
       return await new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
         this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, error),
       ).handle(job);
     } catch (e: unknown) {
-      // infra failure — requeue with backoff; the sweep's re-claim (or the
-      // developer's re-approve once the budget terminal-fails) owns the retry
       await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
       return null;
     }
@@ -189,13 +149,10 @@ export class SdlcChain {
     // declared effect claim: approved → running (fresh attempt token)
     await this.host.claimNode(flowId, buildKey, "commitFix");
     try {
-      const branchRow = branch ? (await branchStore.list(flowId)).find((r) => r.name === branch) : null;
       await this.host.runNode(flowId, buildKey, {
         plan: null,
         prompt: null,
-        branchInfo: branch
-          ? { name: branch, title: branchRow?.title ?? branch }
-          : null,
+        branchName: branch,
         model: null,
         feedback:
           `Pushing branch was rejected with the error below — most likely a pre-push/pre-receive hook ` +

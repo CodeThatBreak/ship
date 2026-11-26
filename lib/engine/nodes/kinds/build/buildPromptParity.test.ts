@@ -43,7 +43,7 @@ const seedLocalFlow = async (index: number, mrBranch: string | null): Promise<{ 
     `art_plan_${index}`, nodeId, flowId, "plan", 1, "# Plan\n\nDo the thing.", null, "draft", now(),
   );
   await planSteps.syncFromPlan(flowId, `art_plan_${index}`, [
-    { id: "s1", title: "Step one", branch: null },
+    { id: "s1", title: "Step one" },
   ]);
 
   const ctx = {
@@ -102,7 +102,7 @@ describe("BuildNode previewPrompt parity (CR-004)", () => {
     expect(final).toContain("already checked out on branch");
     expect(final).not.toContain("First create and check out");
 
-    const expectedBranch = new BuildRunSupport().branchName(ctx, {}, undefined);
+    const expectedBranch = new BuildRunSupport().branchName(ctx, {});
     expect(final).toContain(`"${expectedBranch}"`);
     expect(final).not.toContain("stale/wrong-branch");
     expect(final).toContain("Plan checklist");

@@ -39,10 +39,6 @@ const HEAD_PATH = {
     "lib/engine/nodes/kinds/plan/plan-split.ts",
   "lib/engine/nodes/kinds/plan/planAgentSessions.ts":
     "lib/engine/nodes/kinds/plan/plan-agent-sessions.ts",
-  "lib/engine/nodes/kinds/plan/branchRefinement.ts":
-    "lib/engine/nodes/kinds/plan/branch-refinement.ts",
-  "lib/engine/nodes/kinds/plan/branchRefinement.test.ts":
-    "lib/engine/nodes/kinds/plan/branch-refinement.test.ts",
   "lib/engine/nodes/kinds/plan/planSplitUnitsDemo.test.ts":
     "lib/engine/nodes/kinds/plan/plan-split-units-demo.test.ts",
   "lib/engine/nodes/kinds/plan/planTurnEnvelope.test.ts":

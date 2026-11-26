@@ -7,7 +7,6 @@ export const FROZEN_PHASE0_OFFENDERS = [
   "lib/db/app.ts",
   "lib/engine/flow-engine.ts",
   "lib/engine/nodes/kinds/merge-request/merge-request-service.ts",
-  "lib/engine/nodes/kinds/plan/branch-refinement.ts",
   "lib/engine/nodes/kinds/plan/plan-contract.ts",
   "lib/engine/runtime/flow-poller.ts",
   "lib/engine/runtime/hook-store.ts",

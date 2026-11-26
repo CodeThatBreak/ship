@@ -1,7 +1,7 @@
 "use client";
 import { useState } from "react";
 import { ArrowRightLeft, ChevronDown, ChevronRight } from "lucide-react";
-import type { WholePlanDiff, WholeStep } from "../utils/branchDiff";
+import type { WholePlanDiff } from "../utils/branchDiff";
 import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 
@@ -12,43 +12,31 @@ const ROW_TITLED = (n: number) => `${n} step${n > 1 ? "s" : ""} changed`;
 
 const summaryOf = (info: WholePlanDiff): string => {
   const { diff } = info;
-  const branches: string[] = [];
-  const addBranch = (b?: string) => {
-    if (b && !branches.includes(b)) branches.push(b);
-  };
-  for (const s of [...diff.added, ...diff.removed]) addBranch(s.branch);
-  for (const c of diff.changed) addBranch(c.after.branch ?? c.before.branch);
-
   const parts = [
     diff.changed.length ? ROW_TITLED(diff.changed.length) : null,
     diff.added.length ? `${diff.added.length} added` : null,
     diff.removed.length ? `${diff.removed.length} removed` : null,
   ].filter(Boolean);
-  const suffix =
-    branches.length > 0 ? ` (branch: ${branches.join(", ")})` : "";
-  return `${parts.join(", ")}${suffix}`;
+  return parts.join(", ");
 };
 
-/** The kind chip's color per row kind (palette-consistent with the branch card). */
 const ROW_KIND_CLASS: Record<DiffRowKind, string> = {
   added: "text-success",
   removed: "text-destructive",
   changed: "text-warning",
 };
 
-/** One old-vs-new row: the step id, the title transition, its branch tag, kind-colored. */
+/** One old-vs-new row: the step id, the title transition, and kind color. */
 function DiffRow({
   kind,
   id,
   oldTitle,
   newTitle,
-  branch,
 }: {
   kind: DiffRowKind;
   id: string;
   oldTitle: string;
   newTitle: string;
-  branch?: string;
 }) {
   const titles =
     kind === "added"
@@ -64,11 +52,6 @@ function DiffRow({
       <span className="truncate">
         <span className="font-mono text-[10.5px]">{id}</span>: {titles}
       </span>
-      {branch && (
-        <span className="font-mono text-[10px] shrink-0 text-muted-foreground/80">
-          branch: {branch}
-        </span>
-      )}
     </p>
   );
 }
@@ -76,13 +59,11 @@ function DiffRow({
 /**
  * The whole-plan refine diff banner (§6a): a collapsed one-line summary of
  * what the newest version changed against the previous one, expandable into
- * the old-vs-new step rows with their branch annotations. Pure
- * presentational — the data comes from `computeWholePlanDiff` (branch-diff.ts),
- * no fetching, no domain logic in the tree.
+ * the old-vs-new step rows. Pure presentational — the data comes from
+ * `computeWholePlanDiff`, no fetching, no domain logic in the tree.
  */
 export function DiffBanner({ info }: { info: WholePlanDiff }) {
   const [open, setOpen] = useState(false);
-  const rowBranch = (s: WholeStep) => s.branch;
   return (
     <Card className="px-3.5 py-2.5 gap-0">
       <button
@@ -112,7 +93,6 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
               id={c.id}
               oldTitle={c.before.title}
               newTitle={c.after.title}
-              branch={rowBranch(c.after) ?? rowBranch(c.before)}
             />
           ))}
           {info.diff.added.map((s) => (
@@ -122,7 +102,6 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
               id={s.id}
               oldTitle={s.title}
               newTitle={s.title}
-              branch={rowBranch(s)}
             />
           ))}
           {info.diff.removed.map((s) => (
@@ -132,7 +111,6 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
               id={s.id}
               oldTitle={s.title}
               newTitle={s.title}
-              branch={rowBranch(s)}
             />
           ))}
         </div>

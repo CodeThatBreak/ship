@@ -271,8 +271,8 @@ export class FlowEngine {
   // ── approvals (FlowApprovalService — flow/) ───────────────────────────────
 
   /** Approve the build output ("Approve & create MR"). */
-  async approveBuild(flowId: string, branchName?: string): Promise<TriggerResult> {
-    return this.approvals.approveBuild(flowId, branchName);
+  async approveBuild(flowId: string): Promise<TriggerResult> {
+    return this.approvals.approveBuild(flowId);
   }
 
   async emitLifecycle(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void> {

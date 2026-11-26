@@ -18,7 +18,7 @@ export interface EffectCtx {
   output: Record<string, unknown> | null;
   attemptId?: string | null;
   source: TriggerSource;
-  /** Opaque trigger params (e.g. the build approve's `branchName` override). */
+  /** Opaque trigger params (e.g. a declarative create_change_request branch override). */
   params?: Record<string, unknown>;
 }
 

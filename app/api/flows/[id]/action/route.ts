@@ -22,7 +22,7 @@ const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<Tri
       await flowEngine.planStepEdits.setPlanStepStatus(flowId, body.stepId, body.status);
       return undefined;
     case FLOW_ACTION.APPROVE_BUILD:
-      return flowEngine.approveBuild(flowId, body.branch);
+      return flowEngine.approveBuild(flowId);
     case FLOW_ACTION.PIPELINE:
       return flowEngine.chain.triggerPipelineGate(flowId, body.pipelineId, body.model);
     case FLOW_ACTION.RESOLVE:

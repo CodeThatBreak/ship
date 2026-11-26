@@ -69,8 +69,8 @@ const insertStep = async (args: {
   artifactId?: string | null;
 }) => {
   await testRun(
-    `INSERT INTO plan_steps (id, flow_id, artifact_id, meta_id, position, title, detail, files, branch, status, origin, created_at, updated_at)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13)`,
+    `INSERT INTO plan_steps (id, flow_id, artifact_id, meta_id, position, title, detail, files, status, origin, created_at, updated_at)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12)`,
     args.id,
     args.flowId,
     args.artifactId ?? null,
@@ -79,7 +79,6 @@ const insertStep = async (args: {
     args.title,
     null,
     "[]",
-    null,
     args.status ?? "pending",
     args.origin ?? "agent",
     now(),
@@ -125,8 +124,8 @@ describe("PlanStepStore.replace (Task 27)", () => {
     });
 
     await planSteps.syncFromPlan(flowId, "art_v2", [
-      { id: "s1", title: "Alpha from refine", detail: "", files: [], branch: null },
-      { id: "s2", title: "New step", detail: "", files: [], branch: null },
+      { id: "s1", title: "Alpha from refine", detail: "", files: [] },
+      { id: "s2", title: "New step", detail: "", files: [] },
     ]);
 
     const rows = await planSteps.list(flowId);
@@ -168,6 +167,19 @@ describe("parsePlanArtifactMeta (Task 27)", () => {
     const meta = parsePlanArtifactMeta({
       steps: [{ title: "One" }],
     });
-    expect(meta?.steps[0]).toMatchObject({ title: "One", detail: "", files: [], branch: null });
+    expect(meta?.steps[0]).toMatchObject({ title: "One", detail: "", files: [] });
+  });
+});
+
+describe("PlanStepStore.markdown", () => {
+  it("renders every pending step and excludes done steps", async () => {
+    const flowId = "flw_markdown_all";
+    await seedFlow(flowId);
+    await insertStep({ id: "step_pending_md", flowId, title: "Pending work", position: 0, metaId: "s1" });
+    await insertStep({ id: "step_done_md", flowId, title: "Finished work", position: 1, status: "done", metaId: "s2" });
+
+    const markdown = await planSteps.markdown(flowId);
+    expect(markdown).toContain("[s1] Pending work");
+    expect(markdown).not.toContain("Finished work");
   });
 });

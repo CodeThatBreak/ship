@@ -88,7 +88,6 @@ async function syncStepsFromPlan(flowId, artifactId, steps) {
             title: step.title,
             detail: step.detail ?? null,
             files: step.files ?? [],
-            branch: step.branch ?? null,
             updatedAt: ts,
           },
         });
@@ -106,7 +105,6 @@ async function syncStepsFromPlan(flowId, artifactId, steps) {
           title: step.title,
           detail: step.detail ?? null,
           files: step.files ?? [],
-          branch: step.branch ?? null,
           status: "pending",
           origin: "agent",
           createdAt: ts,
@@ -292,7 +290,6 @@ await prisma.planStep.create({
     title: "Update ops runbook with retry schedule & replay procedure",
     detail: "So on-call knows what 'dead' means and how to replay.",
     files: null,
-    branch: null,
     status: "pending",
     origin: "user",
     createdAt: minsAgo(10),

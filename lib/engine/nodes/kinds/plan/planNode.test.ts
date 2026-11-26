@@ -43,12 +43,11 @@ import type { NodeRow } from '../../../../db/rows';
 const messagesOf = (result: { success: boolean; error?: { issues: { message: string }[] } }) =>
   result.success ? [] : (result.error?.issues ?? []).map(i => i.message);
 
-const step = (id: string, title: string, branch: string | null = null): PlanStep => ({
+const step = (id: string, title: string): PlanStep => ({
   id,
   title,
   detail: 'd',
   files: ['f.ts'],
-  branch,
 });
 
 describe('PlanResponse — the one plan schema (plan rules as refinements)', () => {
@@ -59,6 +58,10 @@ describe('PlanResponse — the one plan schema (plan rules as refinements)', () 
 
   it('accepts a valid plan', () => {
     expect(PlanResponse.safeParse(valid).success).toBe(true);
+  });
+
+  it('does not advertise retired per-step branch scoping', () => {
+    expect(JSON.stringify(PLAN_RESPONSE_JSON_SCHEMA)).not.toContain('"branch"');
   });
 
   it('rejects duplicate step ids — the retry feedback message', () => {
@@ -73,8 +76,8 @@ describe('PlanResponse — the one plan schema (plan rules as refinements)', () 
 
   it('withStepIds fills missing ids in order (s1, s2, …)', () => {
     const filled = withStepIds([
-      { title: 'First', detail: '', files: [], branch: null },
-      { title: 'Second', detail: '', files: [], branch: null },
+      { title: 'First', detail: '', files: [] },
+      { title: 'Second', detail: '', files: [] },
     ]);
     expect(filled.map(s => s.id)).toEqual(['s1', 's2']);
   });
@@ -221,7 +224,6 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
             durationMs: 1,
             usage: null,
           },
-          runRowId: 'run_row_test',
         }));
       },
     } as unknown as AgentRunner;

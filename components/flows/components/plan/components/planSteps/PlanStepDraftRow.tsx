@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 
-/** One editable checklist draft row: title (required), detail, files, branch. */
+/** One editable checklist draft row: title (required), detail, files. */
 export function PlanStepDraftRow({
   draft,
   index,
@@ -48,20 +48,12 @@ export function PlanStepDraftRow({
         rows={2}
         className="py-1.5 text-xs"
       />
-      <div className="flex gap-1.5">
-        <Input
-          value={draft.files}
-          onChange={(e) => onPatch(index, { files: e.target.value })}
-          placeholder="Files, comma-separated (optional)"
-          className="py-1.5 text-xs font-mono"
-        />
-        <Input
-          value={draft.branch}
-          onChange={(e) => onPatch(index, { branch: e.target.value })}
-          placeholder="Branch (optional)"
-          className="py-1.5 text-xs font-mono max-w-[160px]"
-        />
-      </div>
+      <Input
+        value={draft.files}
+        onChange={(e) => onPatch(index, { files: e.target.value })}
+        placeholder="Files, comma-separated (optional)"
+        className="py-1.5 text-xs font-mono"
+      />
     </div>
   );
 }

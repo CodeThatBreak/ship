@@ -14,10 +14,9 @@ export interface ExecuteRunOptions {
   attemptId?: string;
 }
 
-/** Agent result plus the persisted runs-row id (for post-run attribution such as branch_id). */
+/** Agent result plus usage and transcript side-channels. */
 export interface ExecuteRunResult {
   result: AgentRunResult;
-  runRowId: string;
   /** the run's captured usage/cost summary (Task 21) — the outcome side-channel
    *  persists it as a `usage` artifact inside the terminal batch */
   usage?: RunCostSummary;

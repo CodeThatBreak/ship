@@ -2,8 +2,7 @@
  * Task 09 — branch/change_request fact rows in the generic panel. The shared
  * row renders any branch fact (status badge, name, `MR !iid ↗` link); the
  * generic declarative panel renders the flow's branch facts through it and
- * the change_request fact as the MR link; BuildView keeps its exact DOM after
- * swapping its inline row for the shared component (snapshot).
+ * the change_request fact as the MR link.
  */
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -12,7 +11,6 @@ import { describe, expect, it } from "vitest";
 
 import { BranchFactRow } from "@/components/shared/BranchFactRow";
 import { GenericDeclarativePanel } from "@/components/flows/panels/components/node/GenericDeclarativePanel";
-import BuildView from "@/components/flows/panels/views/components/BuildView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
 import type { BranchRow, FlowData, Node } from "@/types/flow";
 
@@ -168,15 +166,5 @@ describe("generic declarative panel — branch/change_request facts (task 09)", 
     expect(html).not.toContain("MR !");
     // the panel's own empty state still shows
     expect(html).toContain("No output yet");
-  });
-});
-
-describe("BuildView — unchanged after the shared-row swap (task 09)", () => {
-  it("matches the pre-refactor snapshot", () => {
-    const html = renderPanelBody(BuildView, contextFor({}, { status: "awaiting_approval" }));
-    expect(html).toMatchSnapshot();
-    // the rows still carry the build-specific affordances through the slots
-    expect(html).toContain("Accept &amp; create MR");
-    expect(html).toContain("MR !12");
   });
 });

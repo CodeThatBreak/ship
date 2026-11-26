@@ -23,15 +23,13 @@ import { AGENT_TOOL_SETS } from "../../../agentTools/constants/agentTools";
 import { BuildConsumes, BuildInput, BuildOutput } from "./schema";
 
 /**
- * The build def (the SDLC chain's code stage): triggerRuns materializes the
- * approved plan (whole / multi-branch sequential).
+ * The build def (the SDLC chain's code stage): one approved plan materializes
+ * as one build run.
  *
  * Composition (engine overhaul §12): the def is a thin orchestrator over its
- * collaborators — `BuildTriggerPlanner` (engine-trigger materialization:
- * approved-plan read, multi-branch decomposition), `BuildPromptAssembler`
- * (the ONE run/preview prompt assembly path) and `BuildFinalizer` (the build
- * terminal: checklist progress, branch row, diff artifact). The def itself
- * keeps the declarative metadata and the run/refine/chat/recover orchestration.
+ * collaborators — `BuildTriggerPlanner`, `BuildPromptAssembler` and
+ * `BuildFinalizer`. The def keeps declarative metadata and run/refine/chat/
+ * recover orchestration.
  */
 export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   readonly key = NODE_KEYS.BUILD;
@@ -54,8 +52,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   readonly order = 20;
   override readonly edges = [[NODE_KEYS.PIPELINE, "next"]] as const;
 
-  /** Composed run machinery shared with the step child (§T6) — built from
-   *  this def's own injected services so a test stub rides the same seam. */
+  /** Composed run machinery built from this def's injected services so a test stub rides the same seam. */
   protected readonly buildRun: BuildRunSupport;
   private readonly triggerPlanner: BuildTriggerPlanner;
   private readonly promptAssembler: BuildPromptAssembler;
@@ -97,15 +94,14 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   });
   override readonly configFields = [
     { key: "prompt_body", label: "Prompt body", type: "text", help: "User-editable prompt body for build runs." },
-    { key: "branch_pattern", label: "Branch pattern", type: "string", help: "Tokens: {prefix} {slug} {ticket} {id} {suffix}. Empty = built-in bugfix/feature pattern." },
+    { key: "branch_pattern", label: "Branch pattern", type: "string", help: "Tokens: {prefix} {slug} {ticket} {id}. Empty = built-in bugfix/feature pattern." },
     { key: "max_commit_fix_attempts", label: "Max commit-fix attempts", type: "number", help: "Commit-fix agent runs when the push is rejected while creating the MR." },
     ...mcpSourceConfigFields,
   ] as const satisfies readonly ConfigField[];
 
   /**
    * Engine-triggered runs (the plan → build edge activation when the plan is
-   * approved): the approved plan + branch decomposition + the plan run's
-   * model, as sequential multi-branch runs. {@link BuildTriggerPlanner}
+   * approved): the approved plan + the plan run's model. {@link BuildTriggerPlanner}
    * owns the materialization.
    */
   override async triggerRuns(ctx: FlowCtx): Promise<NodeTriggerRun[]> {
@@ -127,26 +123,24 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     }
 
     const mode = this.ctxHelper.execMode(ctx);
-    const branchSuffix = input.branchInfo?.name;
-    const branch = this.buildRun.branchName(ctx, config, branchSuffix);
-    const label = input.branchInfo ? `build (${input.branchInfo.name})` : "build";
+    const branch = this.buildRun.branchName(ctx, config);
+    const label = "build";
 
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, branch, node.id);
 
     const prompt = (await this.promptAssembler.assemble(ctx, config, {
       plan,
-      branchInfo: input.branchInfo,
       promptOverride: input.prompt,
       promptIsBody: input.promptIsBody ?? false,
       setupNote,
     })).assembly.final;
 
     return this.execute(ctx, {
-      input: { ...input, prompt, branch: input.branchInfo?.name ?? null },
+      input: { ...input, prompt },
       prompt,
       agent: {
         mode: "agent",
-        name: input.branchInfo ? `build ${ctx.task.key} (${input.branchInfo.name})` : `build ${ctx.task.key}`,
+        name: `build ${ctx.task.key}`,
         autoCreatePR: false,
         // worktree mode: the branch already exists (created with the worktree);
         // cloud mode: the agent branches off the default ref itself
@@ -156,7 +150,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
         settingSources: mcpSourcesOf(config),
       },
       label,
-      finalize: (result, meta) => this.finisher.finalize(ctx, result, branch, input.branchInfo, node.id, meta.runRowId),
+      finalize: (result) => this.finisher.finalize(ctx, result, branch, node.id),
     });
   }
 
@@ -181,14 +175,18 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
 
     let prompt = prompts.resolve("build_refine", {}, { feedback }, input.prompt);
     const config = await this.nodeConfig(ctx);
-    const gitBranch = input.branchInfo
-      ? ((await branchStore.gitBranch(ctx.flow.id, input.branchInfo.name))
-          ?? this.buildRun.branchName(ctx, config, input.branchInfo.name))
-      : this.buildRun.flowBranch(ctx);
+    let gitBranch = this.buildRun.flowBranch(ctx);
+    if (input.branchName) {
+      const persisted = await branchStore.gitBranch(ctx.flow.id, input.branchName);
+      if (!persisted) {
+        throw new Error(`branch fact "${input.branchName}" has no git branch — cannot run a commit fix on it`);
+      }
+      gitBranch = persisted;
+    }
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, gitBranch, node.id);
     prompt += this.buildRun.setupAdvisory(setupNote);
     const outcome = await this.execute(ctx, {
-      input: { feedback, prompt: input.prompt ?? null, model: input.model ?? null },
+      input: { feedback, prompt: input.prompt ?? null, model: input.model ?? null, branchName: input.branchName },
       prompt,
       agent: {
         mode: "agent",
@@ -201,10 +199,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       },
       label: "build refine",
       finalize: async (result) => {
-        const branch = input.branchInfo
-          ? ((await branchStore.gitBranch(ctx.flow.id, input.branchInfo.name))
-              ?? (await this.buildRun.refineBranch(ctx, result)))
-          : (await this.buildRun.refineBranch(ctx, result));
+        const branch = input.branchName ? gitBranch : (await this.buildRun.refineBranch(ctx, result));
         const art = await this.buildRun.diffArtifact(ctx, node.id, branch ?? "", {
           noDiffContent: result.result ?? "",
           extraMeta: { feedback },
@@ -255,7 +250,6 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     const configBody = configString(config, "prompt_body") ?? null;
     const { configBody: resolvedBody, assembly } = await this.promptAssembler.assemble(ctx, config, {
       plan: planRow?.content ?? null,
-      branchInfo: null,
       promptOverride: configBody,
       setupNote: null,
     });

@@ -3,13 +3,6 @@ import "server-only";
 import { z } from "zod";
 
 // ── input / output schemas ───────────────────────────────────────────────────
-export const BuildBranchInfo = z.object({
-  name: z.string(),
-  title: z.string().optional(),
-  scope: z.string().optional(),
-});
-export type BuildBranchInfo = z.infer<typeof BuildBranchInfo>;
-
 export const BuildInput = z
   .object({
     /** approved plan content (required for a fresh whole build; omit for a chat refine) */
@@ -18,8 +11,8 @@ export const BuildInput = z
     prompt: z.string().nullable().default(null),
     /** chat first turn: the message is the user-edited body only (the build template is body-only) */
     promptIsBody: z.boolean().default(false),
-    /** multi-branch: which branch of the plan to build */
-    branchInfo: BuildBranchInfo.nullable().default(null),
+    /** named branch fact targeted by a commit-fix run */
+    branchName: z.string().nullable().default(null),
     /** chat refine: developer feedback for a follow-up run */
     feedback: z.string().nullable().default(null),
     model: z.string().nullable().default(null),
@@ -32,7 +25,6 @@ export type BuildInput = z.infer<typeof BuildInput>;
 export const BuildOutput = z.object({
   branch: z.string(),
   latestArtifact: z.string(),
-  branchName: z.string().optional(),
 });
 export type BuildOutput = z.infer<typeof BuildOutput>;
 

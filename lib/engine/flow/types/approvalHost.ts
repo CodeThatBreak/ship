@@ -27,7 +27,7 @@ export interface ApprovalHost {
   /** the SDLC builtin chain (step 07: the facade no longer re-exports the
    *  chain's actions — callers drive the chain directly) */
   chain: {
-    approveBuild(flowId: string, branchName?: string): Promise<TriggerResult>;
+    approveBuild(flowId: string): Promise<TriggerResult>;
   };
   emitLifecycle(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void>;
   bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;

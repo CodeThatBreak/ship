@@ -107,9 +107,8 @@ export class StageRunner {
   }
 
   /**
-   * Run one trigger's node stage inline (sequential `triggerRuns` bundle —
-   * e.g. the multi-branch build), then advance past it when it reached a
-   * success terminal. Manual triggers are never started here; debounced
+   * Run one trigger's node stage inline (sequential `triggerRuns` bundle),
+   * then advance past it when it reached a success terminal. Manual triggers are never started here; debounced
    * targets arm their event-source wait.
    *
    * An auto/approval node whose `wait_for` is `webhook` or `timer` does not
@@ -185,9 +184,7 @@ export class StageRunner {
             ? [{ input: await this.inputs.inheritedInput(flowId, nodeKey, await this.host.ctx(flowId)) }]
             : await def.triggerRuns(await this.host.ctx(flowId));
       for (const run of runs) {
-        run.before?.();
         await this.host.runNode(flowId, nodeKey, run.input, opts.rawPayload);
-        run.after?.();
       }
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);

@@ -6,8 +6,8 @@ import { type BranchStatus } from "../../../../../db/constants/rowStatuses";
 import type { QueryExecutor } from "../../../../../db/database";
 
 /**
- * Store for per-flow branch rows: upserts, status/MR updates, and tagging the
- * latest run row with a branch for per-branch cost attribution.
+ * Store for per-flow branch facts: upserts, status/MR updates, and lookups
+ * used by change-request creation and MR target resolution.
  */
 export class BranchStore {
   /** Insert or update a branch row for a flow. Returns the row id. */
@@ -20,7 +20,6 @@ export class BranchStore {
       mrUrl?: string;
       mrIid?: number;
       gitBranch?: string;
-      order?: number;
     } = {},
     tx?: QueryExecutor,
   ): Promise<string> {
@@ -53,7 +52,6 @@ export class BranchStore {
         status: opts.status ?? "pending",
         mrUrl: opts.mrUrl ?? null,
         mrIid: opts.mrIid ?? null,
-        order: opts.order ?? 0,
         createdAt: new Date(),
         updatedAt: new Date(),
       },
@@ -61,10 +59,10 @@ export class BranchStore {
     return id;
   }
 
-  /** Persisted git ref for a plan branch row (null before the build finishes). */
-  async gitBranch(flowId: string, planBranchName: string): Promise<string | null> {
+  /** Persisted git ref for a branch fact (null before a run establishes it). */
+  async gitBranch(flowId: string, branchName: string): Promise<string | null> {
     const row = await db.prisma.branch.findFirst({
-      where: { flowId, name: planBranchName },
+      where: { flowId, name: branchName },
       select: { gitBranch: true },
     });
     return row?.gitBranch ?? null;
@@ -84,14 +82,6 @@ export class BranchStore {
     });
     if (!row || row.mrIid === null) return null;
     return { name: row.name, mrIid: row.mrIid, gitBranch: row.gitBranch };
-  }
-
-  /** Tag a specific run row with a branch_id (per-branch cost attribution). */
-  async tagRun(runRowId: string, branchRowId: string): Promise<void> {
-    await db.prisma.run.updateMany({
-      where: { id: runRowId },
-      data: { branchId: branchRowId, updatedAt: new Date() },
-    });
   }
 
   /** Get all branch rows for a flow, ordered. */

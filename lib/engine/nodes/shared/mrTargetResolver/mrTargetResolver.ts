@@ -1,15 +1,14 @@
 import "server-only";
 
 import { branchStore } from "../../kinds/build/branchStore";
-import { flowCtxHelper } from "../runContext";
 import type { FlowCtx } from "../runContext/types/flowContext";
 import type { NodeSupport } from "../nodeSupport";
 import { nodeSupport } from "@/lib/composition/container";
 
 /**
  * MR iid + git branch for pipeline, review, resolve and MR creation.
- * Sources: the named plan branch's MR when one is targeted; otherwise the
- * flow MR, then the most recent branch row with an MR (the change_request
+ * Sources: the named branch fact's MR when one is targeted; otherwise the
+ * flow MR, then the most recent branch fact with an MR (the change_request
  * fact fallback).
  */
 export class MrTargetResolver {
@@ -21,17 +20,17 @@ export class MrTargetResolver {
 
   async resolve(
     ctx: FlowCtx,
-    planBranchName?: string | null,
+    branchName?: string | null,
   ): Promise<{ mrIid: number; mrBranch: string | null }> {
-    if (planBranchName) {
-      const mrIid = await this.support.branchMrIid(ctx.flow.id, planBranchName);
+    if (branchName) {
+      const mrIid = await this.support.branchMrIid(ctx.flow.id, branchName);
       if (!mrIid) {
         throw new Error(
-          `no merge request for branch ${planBranchName} — create it first`,
+          `no merge request for branch ${branchName} — create it first`,
         );
       }
-      const persisted = await this.gitBranchOf(ctx.flow.id, planBranchName);
-      const mrBranch = persisted ?? flowCtxHelper.buildBranch(ctx, planBranchName);
+      const persisted = await this.gitBranchOf(ctx.flow.id, branchName);
+      const mrBranch = persisted ?? branchName;
       return { mrIid, mrBranch };
     }
     if (ctx.flow.mrIid) {
@@ -43,7 +42,7 @@ export class MrTargetResolver {
         "no merge request yet — approve the build to create one first",
       );
     }
-    const mrBranch = latest.gitBranch ?? flowCtxHelper.buildBranch(ctx, latest.name);
+    const mrBranch = latest.gitBranch ?? latest.name;
     return { mrIid: latest.mrIid, mrBranch };
   }
 }

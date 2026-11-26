@@ -1,5 +1,5 @@
 /**
- * Multi-branch correctness: MR target resolution and comment scoping.
+ * Branch-fact correctness: MR target resolution and comment scoping.
  */
 import { testRun } from "@/tests/helpers/rawTestDb";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -57,6 +57,18 @@ describe("MrTargetResolver", () => {
     expect(target.mrBranch).toBe("custom/pattern-backend");
   });
 
+  it("uses the branch fact name when no persisted git ref exists", async () => {
+    await branchStore.upsert("flw_1", "frontend", { mrIid: 43 });
+    const resolver = new MrTargetResolver(new NodeSupport(engineParts.transitions));
+    const ctx = {
+      flow: { id: "flw_1", taskId: "task_1", mrIid: null, mrBranch: null },
+      task: { key: "TST-1", issueType: "story" },
+    } as never;
+    const target = await resolver.resolve(ctx, "frontend");
+    expect(target.mrIid).toBe(43);
+    expect(target.mrBranch).toBe("frontend");
+  });
+
   it("falls back to the most recent branch-row MR when the flow has no MR yet", async () => {
     await testRun(
       `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
@@ -69,7 +81,6 @@ describe("MrTargetResolver", () => {
     await branchStore.upsert("flw_4", "backend", {
       title: "Backend",
       mrIid: 42,
-      gitBranch: "custom/pattern-backend",
     });
     const resolver = new MrTargetResolver(new NodeSupport(engineParts.transitions));
     const ctx = {
@@ -79,7 +90,7 @@ describe("MrTargetResolver", () => {
     // no throw — the change_request fact fallback resolves the branch's MR
     const target = await resolver.resolve(ctx);
     expect(target.mrIid).toBe(42);
-    expect(target.mrBranch).toBe("custom/pattern-backend");
+    expect(target.mrBranch).toBe("backend");
   });
 
   it("still throws when neither the flow nor any branch row carries an MR", async () => {

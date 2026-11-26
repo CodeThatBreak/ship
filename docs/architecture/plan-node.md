@@ -3,14 +3,14 @@ node_key: plan
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-24
+last_reviewed: 2026-11-26
 ---
 
 # Plan node
 
 ## Summary
 
-The plan node produces an **implementation plan**: a versioned markdown document and a checklist (`plan_steps`). It is the flow’s primary planning step and the only node that uses **`chatMode: 'plan'`**: the chat composer is the single input surface, prefilled with the plan template before v1.
+The plan node produces an **implementation plan**: a versioned markdown document and a flat, ordered checklist (`plan_steps`). It is the flow’s primary planning step and the only node that uses **`chatMode: 'plan'`**: the chat composer is the single input surface, prefilled with the plan template before v1. A step has the shape `{id?, title, detail, files}`; plans do not carry branches or decompose work into per-branch sub-plans.
 
 **All agent turns** (first plan and whole-plan changes) go through **`POST /api/flows/:id/chat`**. The engine’s **`PlanNode.turn()`** routes by artifact presence only. Output uses one envelope: **`PlanTurnOutput`** (`reply` + optional `plan`).
 
@@ -47,10 +47,11 @@ Routing is **only** artifact presence. Same composer and same HTTP route for bot
 - **Send:** **`POST /chat`** on the single conversation.
 - **Outcome:** Reply-only → no new version. **`plan`** → new artifact version, **`refinedFrom.source: 'chat'`**, checklist sync, approval re-gates as today.
 
-### Checklist editing (unchanged)
+### Checklist editing
 
-- **`PlanView`** — versions, master plan, **`PlanSteps`** editor.
+- **`PlanView`** — versions, master plan, **`PlanSteps`** editor over the flat `PlanResponse.steps` list.
 - Actions: **`update_plan_steps`**, **`set_plan_step`**, version tab selection (local UI).
+- No `PlanStep.branch`, branch-scoped checklist, or branch-scoped refine surface exists.
 
 ### Approve
 
@@ -145,12 +146,13 @@ Collaborators: **`PlanStore`**, **`PlanContextBlocks`**, **`PlanPromptBuilder`**
 ## Data model (high level)
 
 - **Artifacts:** kind `plan`; meta includes `steps`, **`refinedFrom`**, `feedback`.
+- **Plan response:** `markdown` plus a non-empty `steps` array; each `PlanStep` is `{id?, title, detail, files}`. Missing ids are filled as `s1, s2, …`; `detail` and `files` default to `""` and `[]`.
 - **Output JSON:** `latestArtifact`, `version`, optional `steps`, `model`.
-- **`plan_steps`** synced on each published plan meta.
+- **`plan_steps`** synced on each published plan meta; rows are checklist items, not branch records.
 
 ## Provenance and review UI
 
-- **`WholeDiffBanner`**: version diffs from `branchDiff.ts` helpers over the artifact meta's `steps`.
+- **`WholeDiffBanner`**: version diffs from the step-list helpers in `branchDiff.ts` over the artifact meta's flat `steps` (the helper filename is historical; it does not imply branch-scoped plans).
 - **`refinedFrom.source`**: `start` | `chat`.
 
 ## Related docs

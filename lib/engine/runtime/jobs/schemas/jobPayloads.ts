@@ -65,8 +65,7 @@ export const mrCreatePayloadSchema = z.object({
   emitNodeKey: z.string().min(1).optional(),
   gateKey: z.string().min(1).nullable().optional(),
   reviewKey: z.string().min(1).nullable().optional(),
-  /** multi-branch: the chain resets gate+review once after ALL targets —
-   *  single-branch: `create` resets them itself */
+  /** named branch fact: defer gate/review reset to the caller that owns all targets */
   skipGateReviewReset: z.boolean().optional(),
   maxCommitFixAttempts: z.number().int().positive().optional(),
 });

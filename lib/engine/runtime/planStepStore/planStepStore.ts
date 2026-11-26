@@ -7,7 +7,7 @@ import { NODE_KEYS } from "../../constants/nodeKeys";
 import type { PlanStepDelegate, PlanStepInput, PlanStepRow } from "./types/planStep";
 import { toRow } from "./utils/toPlanStepRow";
 
-/** SQL store for plan steps (§12 `runtime/stores/`): the plan node's checklist — rows, ordering, per-branch scoping — and the Markdown projection injected into the build prompt. Owns plan-step reads/writes only; never node status or flow rows. */
+/** SQL store for plan steps (§12 `runtime/stores/`): the plan node's checklist — rows, ordering, and the Markdown projection injected into the build prompt. Owns plan-step reads/writes only; never node status or flow rows. */
 export class PlanStepStore {
   async list(flowId: string, tx?: QueryExecutor): Promise<PlanStepRow[]> {
     const rows = await (tx ?? db.prisma).planStep.findMany({
@@ -18,10 +18,8 @@ export class PlanStepStore {
   }
 
   /** Pending steps as a Markdown checklist — injected into the build prompt. */
-  async markdown(flowId: string, branch?: string | null): Promise<string> {
-    const rows = (await this.list(flowId)).filter(
-      (s) => s.status === "pending" && (branch == null || !s.branch || s.branch === branch)
-    );
+  async markdown(flowId: string): Promise<string> {
+    const rows = (await this.list(flowId)).filter((s) => s.status === "pending");
     if (!rows.length) return "";
     return rows
       .map((s) => `- [${s.metaId ?? s.id}] ${s.title}${s.detail ? ` — ${s.detail}` : ""}`)
@@ -67,7 +65,6 @@ export class PlanStepStore {
               title: step.title,
               detail: step.detail ?? null,
               files: step.files ?? [],
-              branch: step.branch ?? null,
               updatedAt: ts,
             },
           });
@@ -89,7 +86,6 @@ export class PlanStepStore {
             title: step.title,
             detail: step.detail ?? null,
             files: step.files ?? [],
-            branch: step.branch ?? null,
             status: "pending",
             origin: "agent",
             createdAt: ts,
@@ -139,7 +135,6 @@ export class PlanStepStore {
               title: s.title,
               detail: s.detail ?? null,
               files: s.files ?? [],
-              branch: s.branch ?? null,
               updatedAt: ts,
             },
           });
@@ -156,7 +151,6 @@ export class PlanStepStore {
               title: s.title,
               detail: s.detail ?? null,
               files: s.files ?? [],
-              branch: s.branch ?? null,
               status: "pending",
               origin: "user",
               createdAt: ts,
@@ -172,53 +166,6 @@ export class PlanStepStore {
       }
     });
     return this.list(flowId);
-  }
-
-  /**
-   * Scoped checklist sync for a branch refine: replace this branch's agent
-   * rows in place — rows of other branches are never touched. Manual (user)
-   * rows of the branch are removed because the refine's `currentSteps` input
-   * (built from live rows) echoed them, so user intent flows back in, not out.
-   * Steps whose meta_id survives keep their done state, like syncFromPlan.
-   */
-  async replaceBranch(flowId: string, artifactId: string, branchName: string, steps: PlanStepInput[]): Promise<number> {
-    const ts = new Date();
-    const existing = (await this.list(flowId)).filter((s) => s.branch === branchName);
-    if (!existing.length && !steps.length) return 0;
-    const stateByMetaId = new Map(
-      existing
-        .filter((s): s is PlanStepRow & { metaId: string } => s.metaId != null)
-        .map((s) => [s.metaId, s]),
-    );
-    const firstPos = existing.length ? existing[0].position : 0;
-    await db.transaction(async (tx) => {
-      const stepTx: PlanStepDelegate = tx.planStep;
-      await stepTx.deleteMany({ where: { flowId, branch: branchName } });
-      for (const [i, s] of steps.entries()) {
-        const prev = s.id ? stateByMetaId.get(s.id) : undefined;
-        const status = prev?.status === "done" ? "done" : "pending";
-        const completedBy = status === "done" ? prev?.completedBy ?? "manual" : null;
-        await stepTx.create({
-          data: {
-            id: db.uid("step_"),
-            flowId,
-            artifactId,
-            metaId: s.id ?? null,
-            position: firstPos + i,
-            title: s.title,
-            detail: s.detail ?? null,
-            files: s.files ?? [],
-            branch: branchName,
-            status,
-            origin: "agent",
-            completedBy,
-            createdAt: ts,
-            updatedAt: ts,
-          },
-        });
-      }
-    });
-    return steps.length;
   }
 
   async setStatus(

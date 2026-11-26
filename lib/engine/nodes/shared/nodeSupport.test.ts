@@ -62,9 +62,9 @@ describe("NodeSupport — plan artifact ordering (CR-270)", () => {
     const flowId = "flw_art_order";
     const nodeId = await seedPlanNode(flowId);
 
-    await support.saveArtifact(nodeId, flowId, "plan", "# Plan v1", { steps: [], branches: [] });
-    await support.saveArtifact(nodeId, flowId, "plan", "# Plan v2", { steps: [], branches: [] });
-    await support.saveArtifact(nodeId, flowId, "plan", "# Plan v3", { steps: [], branches: [] });
+    await support.saveArtifact(nodeId, flowId, "plan", "# Plan v1", { steps: [] });
+    await support.saveArtifact(nodeId, flowId, "plan", "# Plan v2", { steps: [] });
+    await support.saveArtifact(nodeId, flowId, "plan", "# Plan v3", { steps: [] });
 
     const latest = await support.latestArtifact(flowId, "plan", { nodeType: "plan" });
     expect(latest?.version).toBe(3);

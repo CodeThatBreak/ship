@@ -104,10 +104,10 @@ describe('PlanOutputContract.parse — the three standard failures', () => {
 
   it('a valid plan parses through the whole contract', () => {
     expect(
-      parse(JSON.stringify({ markdown: '# P', steps: [{ title: 'T', detail: '', files: [], branch: null }] }))
+      parse(JSON.stringify({ markdown: '# P', steps: [{ title: 'T', detail: '', files: [] }] }))
     ).toEqual({
       markdown: '# P',
-      steps: [{ title: 'T', detail: '', files: [], branch: null }],
+      steps: [{ title: 'T', detail: '', files: [] }],
     });
   });
 });
@@ -124,7 +124,7 @@ describe('PlanOutputContract.applyTurnResult (whole publish)', () => {
         reply: 'done',
         plan: {
           markdown: '# P',
-          steps: [{ id: 's1', title: 'T', detail: '', files: [], branch: null }],
+          steps: [{ id: 's1', title: 'T', detail: '', files: [] }],
         },
       })
     );

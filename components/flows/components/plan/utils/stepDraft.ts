@@ -9,7 +9,6 @@ export interface PlanStepDraft {
   title: string;
   detail: string;
   files: string;
-  branch: string;
 }
 
 const toDraft = (s: PlanStepRow): PlanStepDraft => ({
@@ -18,7 +17,6 @@ const toDraft = (s: PlanStepRow): PlanStepDraft => ({
   title: s.title,
   detail: s.detail ?? "",
   files: (s.files ?? []).join(", "),
-  branch: s.branch ?? "",
 });
 
 const newDraftClientId = (): string => {
@@ -34,7 +32,6 @@ const emptyDraft = (): PlanStepDraft => ({
   title: "",
   detail: "",
   files: "",
-  branch: "",
 });
 
 const parseFiles = (s: string): string[] =>
@@ -49,13 +46,11 @@ export function buildPayload(drafts: PlanStepDraft[]): PlanStepPayload[] {
     .filter((d) => d.title.trim())
     .map((d) => ({
       // Phase 3B: the plan-step row id rides the payload so a harmless
-      // title/detail/files edit keeps the row (and a pending step child's
-      // linkage) instead of reading as remove + re-add.
+      // title/detail/files edit keeps the row instead of reading as remove + re-add.
       id: d.id,
       title: d.title.trim(),
       detail: d.detail.trim() || undefined,
       files: parseFiles(d.files),
-      branch: d.branch.trim() || null,
     }));
 }
 

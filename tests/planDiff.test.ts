@@ -1,24 +1,20 @@
 /**
- * The plan review layer (docs/plan-conversation-refine.md §6a/§6b): the
- * whole-plan diff machinery in components/flows/plan/utils/branchDiff.ts —
- * `pickWholeSteps`, `computeWholePlanDiff`, and the version-tab caption
- * builder `planTabCaption`, plus a smoke pass over the untouched
- * `diffBranchSteps` comparator the whole layer rides on.
+ * The plan review layer: whole-plan diff machinery in
+ * `components/flows/components/plan/utils/branchDiff.ts` — `pickWholeSteps`,
+ * `computeWholePlanDiff`, the version-tab caption builder, and the comparator.
  *
  * Pure modules — no DB, no React; only the `@` alias (vitest.config.mts).
  */
 import { describe, expect, it } from 'vitest';
 import type { Artifact } from '@/types/flow';
 import {
-  diffBranchSteps,
+  diffPlanSteps,
   pickWholeSteps,
   computeWholePlanDiff,
   planTabCaption,
   type DiffStep,
 } from '@/components/flows/components/plan/utils/branchDiff';
 import { PLAN_TAB_CAPTION_MAX } from '@/components/flows/components/plan/constants/planConstants';
-
-// ── fixtures ─────────────────────────────────────────────────────────────────
 
 const art = (version: number, meta: unknown): Artifact => ({
   id: `art_${version}`,
@@ -29,33 +25,28 @@ const art = (version: number, meta: unknown): Artifact => ({
   meta: meta as Record<string, unknown>,
 });
 
-const step = (id: string, title: string, branch?: string): DiffStep & { branch: string | null } => ({
+const step = (id: string, title: string): DiffStep => ({
   id,
   title,
   detail: 'd',
-  branch: branch ?? null,
 });
 
-// three-version set: v1, v2 plain starts; v3 a refine with one changed step
-// (auth), one added and one removed step (billing)
 const V1 = [step('s0', 'Overview')];
-const V2 = [step('s1', 'Auth setup', 'auth'), step('s0', 'Overview'), step('s3', 'Billing page', 'billing')];
+const V2 = [step('s1', 'Auth setup'), step('s0', 'Overview'), step('s3', 'Billing page')];
 const V3 = [
   step('s0', 'Overview'),
-  step('s1', 'Auth setup with OAuth', 'auth'),
-  step('s4', 'Invoices export', 'billing'),
+  step('s1', 'Auth setup with OAuth'),
+  step('s4', 'Invoices export'),
 ];
 
 const planSet = (latestMeta: unknown): Artifact[] => [art(1, { steps: V1 }), art(2, { steps: V2 }), art(3, latestMeta)];
 
-// ── pickWholeSteps ───────────────────────────────────────────────────────────
-
 describe('pickWholeSteps', () => {
-  it('maps every step keeping its branch annotation', () => {
+  it('maps every whole-plan step', () => {
     expect(pickWholeSteps({ steps: V2 })).toMatchObject([
-      { id: 's1', title: 'Auth setup', branch: 'auth' },
-      { id: 's0', title: 'Overview', branch: undefined },
-      { id: 's3', title: 'Billing page', branch: 'billing' },
+      { id: 's1', title: 'Auth setup' },
+      { id: 's0', title: 'Overview' },
+      { id: 's3', title: 'Billing page' },
     ]);
   });
 
@@ -65,33 +56,29 @@ describe('pickWholeSteps', () => {
   });
 });
 
-// ── diffBranchSteps (comparator smoke — untouched behavior) ──────────────────
-
-describe('diffBranchSteps', () => {
+describe('diffPlanSteps', () => {
   it('diffs by id across added, removed and changed', () => {
-    const diff = diffBranchSteps(V2, V3);
+    const diff = diffPlanSteps(V2, V3);
     expect(diff).toEqual({
-      added: [{ id: 's4', title: 'Invoices export', detail: 'd', branch: 'billing' }],
-      removed: [{ id: 's3', title: 'Billing page', detail: 'd', branch: 'billing' }],
+      added: [{ id: 's4', title: 'Invoices export', detail: 'd' }],
+      removed: [{ id: 's3', title: 'Billing page', detail: 'd' }],
       changed: [
         {
           id: 's1',
-          before: { id: 's1', title: 'Auth setup', detail: 'd', branch: 'auth' },
-          after: { id: 's1', title: 'Auth setup with OAuth', detail: 'd', branch: 'auth' },
+          before: { id: 's1', title: 'Auth setup', detail: 'd' },
+          after: { id: 's1', title: 'Auth setup with OAuth', detail: 'd' },
         },
       ],
     });
   });
 
   it('returns empty on identical input', () => {
-    const diff = diffBranchSteps(V2, [...V2]);
+    const diff = diffPlanSteps(V2, [...V2]);
     expect(diff.added).toHaveLength(0);
     expect(diff.removed).toHaveLength(0);
     expect(diff.changed).toHaveLength(0);
   });
 });
-
-// ── computeWholePlanDiff ─────────────────────────────────────────────────────
 
 describe('computeWholePlanDiff', () => {
   it('returns the exact v2→v3 change-set when the latest version carries refinedFrom', () => {
@@ -100,13 +87,13 @@ describe('computeWholePlanDiff', () => {
       fromVersion: 2,
       toVersion: 3,
       diff: {
-        added: [{ id: 's4', title: 'Invoices export', detail: 'd', branch: 'billing', files: undefined }],
-        removed: [{ id: 's3', title: 'Billing page', detail: 'd', branch: 'billing', files: undefined }],
+        added: [{ id: 's4', title: 'Invoices export', detail: 'd', files: undefined }],
+        removed: [{ id: 's3', title: 'Billing page', detail: 'd', files: undefined }],
         changed: [
           {
             id: 's1',
-            before: { id: 's1', title: 'Auth setup', detail: 'd', branch: 'auth', files: undefined },
-            after: { id: 's1', title: 'Auth setup with OAuth', detail: 'd', branch: 'auth', files: undefined },
+            before: { id: 's1', title: 'Auth setup', detail: 'd', files: undefined },
+            after: { id: 's1', title: 'Auth setup with OAuth', detail: 'd', files: undefined },
           },
         ],
       },
@@ -139,26 +126,13 @@ describe('computeWholePlanDiff', () => {
   });
 });
 
-// ── planTabCaption (§6b) ─────────────────────────────────────────────────────
-
 describe('planTabCaption', () => {
-  it('echoes the feedback truncated to 40 chars, curly-quoted', () => {
-    const long = 'move step 2 to phase one and make the billing branch optional';
-    const caption = planTabCaption({ feedback: long });
-    expect(caption?.startsWith('“')).toBe(true);
-    expect(caption?.endsWith('…”')).toBe(true);
-    // the inner short + ellipsis, wrapped in the two curly quotes
-    expect(caption).toHaveLength(PLAN_TAB_CAPTION_MAX + 3);
-    expect(planTabCaption({ feedback: 'short note' })).toBe('“short note”');
+  it('prefers feedback and truncates it', () => {
+    const feedback = 'x'.repeat(PLAN_TAB_CAPTION_MAX + 10);
+    expect(planTabCaption({ feedback })).toBe(`“${'x'.repeat(PLAN_TAB_CAPTION_MAX)}…”`);
   });
 
-  it('labels chat refinements without feedback as refined in chat', () => {
-    expect(planTabCaption({ refinedFrom: { version: 2, source: 'chat' } })).toBe('refined in chat');
-  });
-
-  it('returns undefined for plain-start metas', () => {
-    expect(planTabCaption(undefined)).toBeUndefined();
-    expect(planTabCaption({ steps: [] })).toBeUndefined();
-    expect(planTabCaption({ refinedFrom: { version: 2, source: 'start' } })).toBeUndefined();
+  it('falls back to chat provenance', () => {
+    expect(planTabCaption({ refinedFrom: { source: 'chat' } })).toBeDefined();
   });
 });

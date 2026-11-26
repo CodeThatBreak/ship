@@ -54,7 +54,7 @@ export class FlowPlanStepService {
     const updated = await planSteps.replace(
       flowId,
       latestPlan?.id ?? null,
-      input.map(s => ({ title: s.title.trim(), detail: s.detail, files: s.files, branch: s.branch })),
+      input.map(s => ({ title: s.title.trim(), detail: s.detail, files: s.files })),
       { matchedRows: matched }
     );
     await this.host.emitLifecycle(flowId, null, `plan checklist edited (${updated.length} steps)`, {

@@ -47,7 +47,6 @@ Add a durable outbox table, a retry scheduler, and an admin replay endpoint.
         detail:
           "Migration 014: id, payload, status, attempts, next_attempt_at, last_error, created/updated.",
         files: ["db/migrations/014_webhook_events.sql"],
-        branch: null,
       },
       {
         id: "s2",
@@ -55,14 +54,12 @@ Add a durable outbox table, a retry scheduler, and an admin replay endpoint.
         detail:
           "persist() before delivery; transitions pending→delivered|retrying|dead with attempt counting.",
         files: ["lib/webhooks/outbox.ts"],
-        branch: null,
       },
       {
         id: "s3",
         title: "Exponential backoff schedule",
         detail: "1m/5m/30m/2h/6h with ±20% jitter; pure function, unit-testable.",
         files: ["lib/webhooks/backoff.ts"],
-        branch: null,
       },
       {
         id: "s4",
@@ -70,7 +67,6 @@ Add a durable outbox table, a retry scheduler, and an admin replay endpoint.
         detail:
           "POST the payload, record attempt before delivery, classify 2xx vs retryable vs dead.",
         files: ["lib/webhooks/deliver.ts"],
-        branch: null,
       },
       {
         id: "s5",
@@ -78,21 +74,18 @@ Add a durable outbox table, a retry scheduler, and an admin replay endpoint.
         detail:
           "Poll due events (status, next_attempt_at), deliver, reschedule or dead-letter. Crash-safe.",
         files: ["workers/webhook-retry.ts"],
-        branch: null,
       },
       {
         id: "s6",
         title: "Publish path via outbox",
         detail: "app/api/webhooks/route.ts writes to the outbox instead of firing directly.",
         files: ["app/api/webhooks/route.ts"],
-        branch: null,
       },
       {
         id: "s7",
         title: "Admin replay endpoint",
         detail: "POST /admin/webhooks/:id/replay resets a dead event to pending.",
         files: ["app/api/admin/webhooks/[id]/replay/route.ts"],
-        branch: null,
       },
     ],
   },
@@ -143,7 +136,6 @@ delivery → worker → admin replay, with the test suite as a first-class step.
         detail:
           "Migration 014: id, payload, status, attempts, next_attempt_at, last_error, created/updated.",
         files: ["db/migrations/014_webhook_events.sql"],
-        branch: null,
       },
       {
         id: "s2",
@@ -151,14 +143,12 @@ delivery → worker → admin replay, with the test suite as a first-class step.
         detail:
           "persist() before delivery; transitions pending→delivered|retrying|dead with attempt counting.",
         files: ["lib/webhooks/outbox.ts"],
-        branch: null,
       },
       {
         id: "s3",
         title: "Exponential backoff schedule",
         detail: "1m/5m/30m/2h/6h with ±20% jitter; pure function, unit-testable.",
         files: ["lib/webhooks/backoff.ts"],
-        branch: null,
       },
       {
         id: "s4",
@@ -166,7 +156,6 @@ delivery → worker → admin replay, with the test suite as a first-class step.
         detail:
           "POST the payload, record attempt before delivery, classify 2xx vs retryable vs dead.",
         files: ["lib/webhooks/deliver.ts"],
-        branch: null,
       },
       {
         id: "s5",
@@ -174,7 +163,6 @@ delivery → worker → admin replay, with the test suite as a first-class step.
         detail:
           "Poll due events (status, next_attempt_at), deliver, reschedule or dead-letter. Crash-safe.",
         files: ["workers/webhook-retry.ts"],
-        branch: null,
       },
       {
         id: "s9",
@@ -182,14 +170,12 @@ delivery → worker → admin replay, with the test suite as a first-class step.
         detail:
           "app/api/webhooks/route.ts persists to the outbox and returns 202; the worker does delivery.",
         files: ["app/api/webhooks/route.ts"],
-        branch: null,
       },
       {
         id: "s7",
         title: "Admin replay endpoint",
         detail: "POST /admin/webhooks/:id/replay resets a dead event to pending; rejects non-dead.",
         files: ["app/api/admin/webhooks/[id]/replay/route.ts"],
-        branch: null,
       },
       {
         id: "s8",
@@ -197,7 +183,6 @@ delivery → worker → admin replay, with the test suite as a first-class step.
         detail:
           "Unit + integration coverage for every acceptance criterion, incl. kill-worker-mid-retry.",
         files: ["lib/webhooks/__tests__/"],
-        branch: null,
       },
     ],
   },

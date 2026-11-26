@@ -8,7 +8,6 @@ const planStepSchema = z.object({
   title: z.string().min(1),
   detail: z.string().optional(),
   files: z.array(z.string()).optional(),
-  branch: z.string().nullable().optional(),
 });
 
 export const flowActionBodySchema = z.discriminatedUnion("action", [
@@ -26,7 +25,6 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
   }),
   z.object({
     action: z.literal(FLOW_ACTION.APPROVE_BUILD),
-    branch: z.string().optional(),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.PIPELINE),
