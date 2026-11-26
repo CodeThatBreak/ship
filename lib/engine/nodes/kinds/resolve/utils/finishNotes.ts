@@ -44,6 +44,7 @@ export const finishEvent = (
   failedPush: string | null,
   terminalPush: string | null = null,
   authFailure = false,
+  mergedMidRun = false,
 ): string =>
   `resolved ${counts.resolved} thread(s), replied ${counts.replied}` +
   `${input.branchName ? ` (${input.branchName})` : ""}` +
@@ -51,7 +52,8 @@ export const finishEvent = (
     ? ` — ${terminalPush}` // a terminal push story replaces the generic push note
     : pushNote(pushState, failedPush)) +
   `${counts.hostFailures ? ` — ${counts.hostFailures} host effect(s) failed` : ""}` +
-  (authFailure ? ` — ${AUTH_FAILURE_NOTE}` : "");
+  (authFailure ? ` — ${AUTH_FAILURE_NOTE}` : "") +
+  (mergedMidRun ? ` — ${MR_MERGED_MIDRUN_NOTE}` : "");
 
 /**
  * Push-failure event copy emitted inside `pushLocalBranch` (the finisher owns
@@ -86,3 +88,30 @@ export const hookTerminalNote = (branch: string, detail: string): string =>
 /** Permanent host-auth failure on effects (F-R18): the token/scope copy. */
 export const AUTH_FAILURE_NOTE =
   "host authentication failed (401/403) — check the git host token and its scope; effects could not be applied";
+
+// ── the MR-state gate + concurrent-push attribution (F-R11/R13/R14) ────────
+
+/** F-R13: the MR merged/closed before the run — the skip event's copy. */
+export const MR_MERGED_BEFORE_EVENT = "MR merged/closed — nothing to resolve";
+
+/** F-R13: the MR merged/closed before the run — the panel reply. */
+export const MR_MERGED_BEFORE_REPLY = "The MR is merged/closed — nothing to resolve.";
+
+/** F-R14: the ONE planner warning when the MR closed mid-run (not per-thread). */
+export const MR_MERGED_MIDRUN_WARNING =
+  "the MR is merged/closed — thread closes are skipped; replies still post";
+
+/** F-R14: the finishEvent segment appended when the MR merged/closed mid-run. */
+export const MR_MERGED_MIDRUN_NOTE = "MR merged/closed mid-run; closes skipped";
+
+/**
+ * F-R11: the MR head moved during the run but the movement is not this run's
+ * commits (no own flush push, the local head not contained in the fetched
+ * `origin/<branch>`) — the attribution event's copy.
+ */
+export const CONCURRENT_PUSH_NOTE =
+  "the MR head moved during the run but the movement is not this run's commits — a concurrent push on the branch; threads stay open";
+
+/** F-R12: a deleted `origin/<branch>` — the push-skip copy (never re-create the ref). */
+export const remoteBranchGoneNote = (branch: string): string =>
+  `the remote branch ${branch} is gone from origin — the push is skipped so a ref the MR no longer tracks is not re-created; threads stay open`;

@@ -275,9 +275,11 @@ export class FlowPoller {
         { status: pipe.status, id: pipe.id, branchName: branchName ?? undefined, nodeKey: gateKey ?? undefined });
     }
 
-    if (pipe.status === "failed") {
+    if (pipe.status === "failed" && gateKey) {
       // the pipeline gate owns fixes — trigger it; the gateway claim (step 06)
-      // is the duplicate fence against the webhook path's identical trigger
+      // is the duplicate fence against the webhook path's identical trigger.
+      // E-R1: a gateless flow keeps the useful status event above but gets NO
+      // trigger — the chain's gateless throw would otherwise spam `poll:` errors.
       await flowEngine.chain.triggerPipelineGate(f.id, pipe.id, undefined, TRIGGER_SOURCE.POLLER);
     }
   }

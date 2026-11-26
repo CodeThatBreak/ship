@@ -15,8 +15,10 @@ import "server-only";
  * work-preserving FAILED outcome.
  *
  * Must never: start a run of its own (only the bounded repair follow-up turn
- * on the existing session), mutate node status, or retry a push more than
- * once per cycle — repair stays bounded (≤ one fix turn per cycle).
+ * on the existing session), mutate node status, retry a push more than
+ * once per cycle (repair stays bounded, ≤ one fix turn per cycle), or
+ * re-create a deleted `origin/<branch>` (F-R12: both plain pushes probe the
+ * remote first and skip with an explicit event when the branch is gone).
  */
 import { localGit } from "../../../../git/local";
 import { gitRemoteContextFor } from "../../../ports/gitHost";
@@ -36,6 +38,7 @@ import {
   pushDeniedNote,
   pushFailedNote,
   rebaseTerminalNote,
+  remoteBranchGoneNote,
 } from "./utils/finishNotes";
 import type { BranchPushParams, BranchPushResult } from "./types/branchPush";
 
@@ -59,6 +62,10 @@ export class BranchPusher {
     if (!mrBranch) return { pushed: false, reason: null, terminalReason: null };
     const lp = this.ctxHelper.localPath(ctx);
     if (!lp) return { pushed: false, reason: null, terminalReason: null };
+    // F-R12: the fetch-probe guards BOTH plain pushes (the first one and the
+    // post-repair re-push) — a deleted origin/<branch> is never re-created
+    const gone = await this.skipWhenRemoteBranchGone(ctx, p, mrBranch, lp);
+    if (gone) return gone;
     await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.LOG, `pushing branch ${mrBranch} to origin…`);
     try {
       const how = await localGit.pushBranch(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
@@ -109,6 +116,10 @@ export class BranchPusher {
           : `push rejected for branch ${mrBranch} by a repo hook — one agent fix turn, then one re-push`,
       );
       await this.runRepairTurn(ctx, p, failureClass, msg.slice(0, 2000));
+      // F-R12: the re-push is probed the same way — a remote branch deleted
+      // while the repair ran is a degrade, never a re-created ref
+      const goneAfterRepair = await this.skipWhenRemoteBranchGone(ctx, p, mrBranch, lp);
+      if (goneAfterRepair) return goneAfterRepair;
       try {
         const how = await localGit.pushBranch(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
         await this.support.emit(
@@ -140,6 +151,25 @@ export class BranchPusher {
         return { pushed: false, reason, terminalReason: null };
       }
     }
+  }
+
+  /**
+   * F-R12: the fetch-probe guard for the plain pushes. A missing
+   * `origin/<branch>` skips the push with the explicit event and a degrade
+   * (`pushed: false`, no terminal — replies post, threads stay open, the
+   * ref the MR no longer tracks is never re-created).
+   */
+  private async skipWhenRemoteBranchGone(
+    ctx: FlowCtx,
+    p: BranchPushParams,
+    mrBranch: string,
+    lp: string,
+  ): Promise<BranchPushResult | null> {
+    const exists = await localGit.remoteBranchExists(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
+    if (exists) return null;
+    const reason = remoteBranchGoneNote(mrBranch);
+    await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.LOG, reason);
+    return { pushed: false, reason, terminalReason: null };
   }
 
   /**

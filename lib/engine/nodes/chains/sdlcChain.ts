@@ -206,9 +206,16 @@ export class SdlcChain {
    * The claim (manualResolve from-set + chain guard) covers both old guards
    * — the `nodeRunning` silent return and the `chainBusy` throw are gone
    * (step 06): a busy chain or an in-flight resolve loses the claim and
-   * emits the skip event.
+   * emits the skip event. `branch` (C-R1, the panel/API attach lever for a
+   * cold standalone flow) feeds the run input's `branchName` — poller and
+   * chat callers pass none and resolve as before.
    */
-  async triggerResolve(flowId: string, model?: string, source: TriggerSource = TRIGGER_SOURCE.UI): Promise<TriggerResult> {
+  async triggerResolve(
+    flowId: string,
+    model?: string,
+    source: TriggerSource = TRIGGER_SOURCE.UI,
+    branch?: string,
+  ): Promise<TriggerResult> {
     const resolveKey = await this.host.keyOfRole(flowId, NODE_KEYS.RESOLVE);
     if (!resolveKey) throw new NotFoundError("node", "resolve");
     const result = await this.host.claimTrigger({
@@ -221,7 +228,7 @@ export class SdlcChain {
     if (!result.started) return result;
     this.host.bg(flowId, resolveKey, async () => {
       await this.host.runNode(flowId, resolveKey, {
-        instructions: null, branchName: null, model: model ?? null,
+        instructions: null, branchName: branch ?? null, model: model ?? null,
       });
       await this.host.postTerminal(flowId, resolveKey);
     });

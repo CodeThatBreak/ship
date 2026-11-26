@@ -94,7 +94,9 @@ export class CommentIngestor {
         await db.emitEvent(f.id, null, "pipeline", `pipeline ${event.pipeline.status}`,
           { status: event.pipeline.status, id: event.pipeline.id, nodeKey: gateKey ?? undefined });
       }
-      if (event.pipeline.status === "failed") {
+      // E-R2: same gateless containment as the poller — the status event above
+      // stays useful, the trigger is skipped when the template has no gate node
+      if (event.pipeline.status === "failed" && gateKey) {
         await this.host.chain.triggerPipelineGate(f.id, event.pipeline.id, undefined, TRIGGER_SOURCE.WEBHOOK);
       }
     } catch (e: unknown) {

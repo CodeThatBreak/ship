@@ -30,6 +30,9 @@ import { configString, mcpSourcesOf, mcpSourceConfigFields } from "../../../temp
 import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import { worktreeManager } from "../../../runtime/worktreeLifecycle";
 import { EVENT_KIND } from "../../../constants/vocabulary";
+import { isMrClosed } from "./constants/mrStates";
+import { RESOLVE_CHAT_HINT } from "./constants/chatHint";
+import { MR_MERGED_BEFORE_EVENT, MR_MERGED_BEFORE_REPLY } from "./utils/finishNotes";
 import { ResolveConsumes, ResolveInput, ResolveOutput, RESOLVE_RESPONSE_JSON_SCHEMA } from "./schema";
 import { ResolveOutputContract } from "./resolveContract";
 import { ResolveFinisher } from "./resolveFinisher";
@@ -153,8 +156,21 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     // compared after the run to verify code movement and push state (§6A)
     const before = await this.finisher.captureState(ctx, repoUrl, mrIid, mrBranch);
 
+    // F-R13: the MR merged/closed before the run — done, zero counts, the
+    // explicit skip event; NO worktree, NO flush, NO agent turn (the CR is
+    // already read at capture, so the gate is free)
+    if (isMrClosed(before.mrState)) {
+      return await this.applyOutcome(ctx, {
+        status: "done",
+        output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
+        event: MR_MERGED_BEFORE_EVENT,
+        reply: MR_MERGED_BEFORE_REPLY,
+      });
+    }
+
     let worktree: string | null = null;
     let setupNote: string | null = null;
+    let flushedPush = false;
     if (mode === "local" && mrBranch) {
       // comment fixes run in the flow's worktree (same tree the build used;
       // ensure is a no-op/reuse when it already exists with mrBranch checked out)
@@ -173,7 +189,9 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
           // F-R10: the flush is best-effort — classified emit happens inside
           // the finisher, but it never spends a repair turn and never throws;
           // finalize owns repair (≤ one fix turn per cycle)
-          await this.finisher.pushLocalBranch(ctx, {
+          // F-R11: the flush's result is the run's own-push fact — its MR-head
+          // movement lands inside this run's verified delta
+          const flush = await this.finisher.pushLocalBranch(ctx, {
             nodeId: node.id,
             repoUrl,
             mrBranch,
@@ -183,6 +201,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
             label,
             repair: false,
           });
+          flushedPush = flush.pushed;
         }
       }
     }
@@ -242,6 +261,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
           label,
           model: input.model,
           settingSources,
+          flushedPush,
           restart: false,
         }),
     });
@@ -255,10 +275,18 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
   /**
    * The first turn on a never-run node runs the resolve with the message as
    * the prompt body (the shape the retired prompt modal produced); turns
-   * after a run are the `instructions` refine.
+   * after a run are the `instructions` refine. C-R2: the first turn probes
+   * the resolver BEFORE running — an unresolvable MR target answers with the
+   * levers hint instead of the resolver's throw (no claim, no run; the
+   * unnamed fallback is DB-only, so the probe never contacts the host).
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     if (this.isFirstTurn(await this.node(ctx))) {
+      try {
+        await mrTargetResolver.resolve(ctx, null);
+      } catch {
+        return RESOLVE_CHAT_HINT;
+      }
       const outcome = await this.run(
         ctx,
         ResolveInput.parse({ prompt: content, promptIsBody: true, model: model ?? null }),

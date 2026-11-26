@@ -101,6 +101,7 @@ describe("planResolveEffects — pure decision matrix", () => {
       ),
       open: [row("gl_1", shared), row("gl_2", shared)],
       pushState: PUSH_STATE.PUSHED,
+      mrClosed: false,
     });
     // every reply precedes the (deduped) resolve of the thread
     expect(plan.effects.map((e) => e.kind)).toEqual(["reply", "reply", "resolve"]);
@@ -113,6 +114,7 @@ describe("planResolveEffects — pure decision matrix", () => {
       response: response(fixed("gl_1"), fixed("gl_2")),
       open: [row("gl_1", shared), row("gl_2", shared)],
       pushState: PUSH_STATE.PUSHED,
+      mrClosed: false,
     });
     expect(plan.effects).toEqual([{ kind: "resolve", threadId: shared, rowIds: ["gl_1", "gl_2"] }]);
   });
@@ -133,6 +135,7 @@ describe("planResolveEffects — pure decision matrix", () => {
         row("gl_3", null),
       ],
       pushState: PUSH_STATE.PUSHED,
+      mrClosed: false,
     });
     expect(plan.effects).toEqual([
       { kind: "localClose", rowIds: ["gl_1"], commentId: "gl_1" },
@@ -146,14 +149,14 @@ describe("planResolveEffects — pure decision matrix", () => {
     const open = [row("gl_1")];
 
     for (const pushState of [PUSH_STATE.LOCAL_ONLY, PUSH_STATE.UNKNOWN]) {
-      const plan = planResolveEffects({ response: response(fixed("gl_1", "it moved")), open, pushState });
+      const plan = planResolveEffects({ response: response(fixed("gl_1", "it moved")), open, pushState, mrClosed: false });
       // the reply still posts; the thread never closes, and nothing degrades
       expect(plan.effects).toEqual([{ kind: "reply", threadId: "d_gl_1", body: "**AI Resolve**\n\nit moved", commentId: "gl_1" }]);
       expect(plan.degradedSkips).toEqual([]);
       expect(plan.warnings.join("\n")).toMatch(/stays open/);
     }
 
-    const noReply = planResolveEffects({ response: response(fixed("gl_1")), open, pushState: PUSH_STATE.NONE });
+    const noReply = planResolveEffects({ response: response(fixed("gl_1")), open, pushState: PUSH_STATE.NONE, mrClosed: false });
     expect(noReply.effects).toEqual([]);
     expect(noReply.degradedSkips).toHaveLength(1);
     expect(noReply.warnings.join("\n")).toMatch(/declared fixed without a reply/);
@@ -163,6 +166,7 @@ describe("planResolveEffects — pure decision matrix", () => {
       response: response(fixed("gl_1", "already landed in abc123")),
       open,
       pushState: PUSH_STATE.NONE,
+      mrClosed: false,
     });
     expect(noneWithReply.effects).toEqual([
       { kind: "reply", threadId: "d_gl_1", body: "**AI Resolve**\n\nalready landed in abc123", commentId: "gl_1" },
@@ -175,6 +179,7 @@ describe("planResolveEffects — pure decision matrix", () => {
       response: response(decision("gl_1", RESOLVE_COMMENT_ACTION.ANSWERED, { reply: "because X", resolve: false })),
       open,
       pushState: PUSH_STATE.PUSHED,
+      mrClosed: false,
     });
     expect(answered.effects).toEqual([{ kind: "reply", threadId: "d_gl_1", body: "**AI Resolve**\n\nbecause X", commentId: "gl_1" }]);
 
@@ -182,8 +187,45 @@ describe("planResolveEffects — pure decision matrix", () => {
       response: response(decision("gl_1", RESOLVE_COMMENT_ACTION.SKIPPED, { resolve: false, note: "out of scope" })),
       open,
       pushState: PUSH_STATE.PUSHED,
+      mrClosed: false,
     });
     expect(skipped.effects).toEqual([]);
+  });
+});
+
+// ── the F-R14 merged-mid-run gate (pure planner) ─────────────────────────────
+
+describe("planResolveEffects — the F-R14 merged-mid-run gate", () => {
+  const fixed = (id: string, reply?: string) =>
+    decision(id, RESOLVE_COMMENT_ACTION.FIXED, reply ? { reply } : {});
+
+  it("mrClosed plans replies but never closures, with ONE warning for the whole degrade", () => {
+    const shared = "d_multi";
+    const plan = planResolveEffects({
+      response: response(fixed("gl_1", "renamed it"), fixed("gl_2", "same thread")),
+      open: [row("gl_1", shared), row("gl_2", shared)],
+      pushState: PUSH_STATE.PUSHED,
+      mrClosed: true,
+    });
+    // replies still post; the host resolve is never planned
+    expect(plan.effects).toEqual([
+      { kind: "reply", threadId: shared, body: "**AI Resolve**\n\nrenamed it", commentId: "gl_1" },
+      { kind: "reply", threadId: shared, body: "**AI Resolve**\n\nsame thread", commentId: "gl_2" },
+    ]);
+    expect(plan.warnings).toEqual(["the MR is merged/closed — thread closes are skipped; replies still post"]);
+  });
+
+  it("mrClosed degrades every closure decision into the skipped count, regardless of push authority", () => {
+    const plan = planResolveEffects({
+      response: response(fixed("gl_1", "did it"), decision("gl_2", RESOLVE_COMMENT_ACTION.ANSWERED, { reply: "because X", resolve: false })),
+      open: [row("gl_1"), row("gl_2", null)],
+      pushState: PUSH_STATE.PUSHED,
+      mrClosed: true,
+    });
+    // the fixed decision would have closed under full authority — it degrades instead
+    expect(plan.degradedSkips).toHaveLength(1);
+    expect(plan.degradedSkips[0]?.id).toBe("gl_1");
+    expect(plan.warnings.filter((w) => w.includes("thread closes are skipped; replies still post"))).toHaveLength(1);
   });
 });
 
@@ -278,6 +320,7 @@ describe("ResolveEffects.apply — host effects with retry + ledger", () => {
     repoUrl,
     executionMode: null,
     mrIid: 42,
+    mrClosed: false,
     ledger: EMPTY_LEDGER,
     persistProgress: async () => {},
     ...over,

@@ -6,6 +6,7 @@ import { AI_RESOLVE_PREFIX } from "../constants/aiResolvePrefix";
 import { PUSH_STATE, type PushState } from "../constants/pushState";
 import type { ResolveAgentResponse, ResolveCommentDecision } from "../schema";
 import type { ResolvePlan, ResolvePlannedEffect } from "../types/resolveEffects";
+import { MR_MERGED_MIDRUN_WARNING } from "./finishNotes";
 import { commentResolvable } from "./commentResolvable";
 
 /**
@@ -31,12 +32,15 @@ export const resolveAuthority = (
  * G8) the same decision closes locally and the host is never called. Replies
  * always precede their thread's resolve. Unauthorised decisions emit a warning
  * naming why the thread stays open; `none` + no reply additionally counts at
- * apply time as skipped.
+ * apply time as skipped. An MR merged/closed mid-run (`mrClosed`, F-R14)
+ * never plans closures — replies still plan, the closures degrade to skipped
+ * counts, and ONE warning explains the degrade once.
  */
 export const planResolveEffects = (input: {
   response: ResolveAgentResponse;
   open: readonly CommentRow[];
   pushState: PushState;
+  mrClosed: boolean;
 }): ResolvePlan => {
   const rows = new Map(input.open.map((r) => [r.id, r]));
   // two-phase slatting: every reply always precedes the resolve of its thread
@@ -47,6 +51,7 @@ export const planResolveEffects = (input: {
   const degradedSkips: ResolveCommentDecision[] = [];
   const warnings: string[] = [];
   const slatted = new Set<string>(); // per-thread effects already slatted (G9 dedupe)
+  let mrClosedWarned = false; // F-R14: the degrade warning is emitted once, not per-thread
 
   for (const decision of input.response.decisions) {
     const row = rows.get(decision.id);
@@ -79,6 +84,18 @@ export const planResolveEffects = (input: {
     }
 
     if (!decision.resolve) continue; // answered/wontfix default: the reviewer closes the thread
+
+    // F-R14: the MR merged/closed mid-run — the host may reject closes and the
+    // threads are already gone; replies still plan (above), closures never do,
+    // and ONE warning explains the degrade instead of a per-thread sermon
+    if (input.mrClosed) {
+      if (!mrClosedWarned) {
+        mrClosedWarned = true;
+        warnings.push(MR_MERGED_MIDRUN_WARNING);
+      }
+      degradedSkips.push(decision);
+      continue;
+    }
 
     if (!resolveAuthority(decision, input.pushState)) {
       if (input.pushState === PUSH_STATE.NONE) {

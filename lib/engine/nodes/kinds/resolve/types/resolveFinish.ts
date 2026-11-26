@@ -9,9 +9,11 @@ import "server-only";
 import type { NodeRow, CommentRow } from "../../../../../db/rows";
 import type { mcpSourcesOf } from "../../../../templates/nodeConfig";
 
-/** MR head + local branch fingerprint before a run (null when unusable). */
+/** MR head + raw CR state + local branch fingerprint before a run (null when unusable). */
 export interface CapturedState {
   mrSha: string | null;
+  /** the raw host CR state at capture — the F-R13 merged/closed gate input */
+  mrState: string | null;
   localRef: string | null;
 }
 
@@ -29,6 +31,8 @@ export interface FinishParams {
   label: string;
   model: string | null;
   settingSources: ReturnType<typeof mcpSourcesOf>;
+  /** F-R11: THIS run's pre-run flush push landed — its MR-head movement is the run's own verified delta; false on restart recovery */
+  flushedPush: boolean;
   /** restart recovery mode: no baseline verify, ledger picked up from the artifact */
   restart: boolean;
 }

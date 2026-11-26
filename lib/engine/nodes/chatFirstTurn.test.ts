@@ -30,6 +30,7 @@ const { PipelineNode } = await import("./kinds/pipeline/pipelineNode");
 const { BuildNode } = await import("./kinds/build/buildNode");
 const { PlanNode } = await import("./kinds/plan/planNode");
 const { gitHostRegistry } = await import("../ports/gitHost");
+const { RESOLVE_CHAT_HINT } = await import("./kinds/resolve/constants/chatHint");
 type FlowCtx = import("./shared/nodeSharedExports").FlowCtx;
 type FlowContextHelper = import("./shared/nodeSharedExports").FlowContextHelper;
 type NodeSupport = import("./shared/nodeSupport").NodeSupport;
@@ -354,6 +355,20 @@ describe("ResolveNode chat", () => {
     });
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
     expect(turn.prompt).toContain("Developer instructions: Also improve naming");
+  });
+
+  it("C-R2: an unresolvable first turn answers with the levers hint — no claim, no run", async () => {
+    const j = newJournal();
+    const def = new ResolveNode(
+      stubSupport(j, nodeRow({ nodeKey: "resolve", type: "resolve" })),
+      stubRunner(j, [contractResponse()]),
+      ctxHelper,
+    );
+    // no flow MR and no branch fact with one — the resolver probe throws
+    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null } }, "resolve it");
+    expect(reply).toBe(RESOLVE_CHAT_HINT);
+    expect(j.startAgentInputs).toHaveLength(0);
+    expect(j.labels).toEqual([]);
   });
 });
 

@@ -29,7 +29,7 @@ import "server-only";
  * agent's self-report for the push state — only host-verified facts count (§6A).
  */
 import { localGit } from "../../../../git/local";
-import { type GitHostResolver } from "../../../ports/gitHost";
+import { gitRemoteContextFor, type GitHostResolver } from "../../../ports/gitHost";
 import type { AgentRunResult } from "../../../ports/agentPort";
 import {
   flowCtxHelper,
@@ -58,9 +58,11 @@ import {
   type ResolveAgentResponse,
 } from "./schema";
 import { PUSH_STATE, type PushState } from "./constants/pushState";
+import { isMrClosed } from "./constants/mrStates";
 import { EMPTY_LEDGER, RESOLVE_ARTIFACT_KIND, RECHECK_MS } from "./constants/runFacts";
 import {
   AUTH_FAILURE_NOTE,
+  CONCURRENT_PUSH_NOTE,
   artifactContent,
   finishEvent,
 } from "./utils/finishNotes";
@@ -111,6 +113,7 @@ export class ResolveFinisher {
     const recorded = p.restart ? await this.readRecoveryState(ctx) : null;
     let pushState: PushState;
     let codeChanged: boolean;
+    let mrClosed = false;
     if (recorded?.pushState) {
       pushState = recorded.pushState;
       codeChanged = recorded.codeChanged ?? pushState === PUSH_STATE.PUSHED;
@@ -118,6 +121,10 @@ export class ResolveFinisher {
       const verified = await this.verifyPushState(ctx, p, p.before);
       pushState = verified.pushState;
       codeChanged = verified.codeChanged;
+      // F-R14: the MR merged/closed mid-run — it was open at capture (the F-R13
+      // gate already short-circuits a closed-before run), the verify read says
+      // closed: replies still post, the closures degrade to skipped
+      mrClosed = isMrClosed(verified.mrState) && !isMrClosed(p.before?.mrState ?? null);
     }
 
     // 3) the engine push (§6A, local mode): local-only commits go to the MR
@@ -174,6 +181,7 @@ export class ResolveFinisher {
       response,
       open: p.open,
       pushState,
+      mrClosed,
       ledger,
       persistProgress,
     });
@@ -199,7 +207,7 @@ export class ResolveFinisher {
       meta: { ...baseMeta, hostFailures: counts.hostFailures, ledger: counts.ledger },
     };
     const eventData = { codeChanged, pushed: output.pushed, hostFailures: counts.hostFailures, pushState };
-    const event = finishEvent(input, counts, pushState, failedPush, terminalPush, counts.authFailure);
+    const event = finishEvent(input, counts, pushState, failedPush, terminalPush, counts.authFailure, mrClosed);
     const failed =
       terminalPush !== null || counts.authFailure
         ? ({
@@ -251,26 +259,31 @@ export class ResolveFinisher {
       label: recorded.branchName ? `resolve (${recorded.branchName})` : "resolve",
       model: recorded.model,
       settingSources,
+      // restart recovery has no baseline verify and no flush of its own —
+      // the F-R11 attribution inputs do not exist for a replayed run
+      flushedPush: false,
       restart: true,
     });
   }
 
-  /** MR head SHA + local branch fingerprint before a run (null when unusable). */
+  /** MR head SHA + raw CR state + local branch fingerprint before a run (null when unusable). */
   async captureState(
     ctx: FlowCtx,
     repoUrl: string,
     mrIid: number | null,
     mrBranch: string | null,
   ): Promise<CapturedState> {
-    const mrSha = mrIid
-      ? ((await (await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode)).getChangeRequest(repoUrl, mrIid).catch(() => null))?.sha ?? null)
+    // the CR's `state` rides the SAME read as the head SHA — the F-R13
+    // merged/closed gate is free (no extra host I/O)
+    const cr = mrIid
+      ? await (await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode)).getChangeRequest(repoUrl, mrIid).catch(() => null)
       : null;
     const lp = this.ctxHelper.localPath(ctx);
     const localState =
       lp && mrBranch
         ? await localGit.localBranchState(lp, mrBranch, ctx.repo?.defaultBranch ?? "main").catch(() => null)
         : null;
-    return { mrSha, localRef: localState?.stat ?? null };
+    return { mrSha: cr?.sha ?? null, mrState: cr?.state ?? null, localRef: localState?.stat ?? null };
   }
 
   /**
@@ -327,28 +340,55 @@ export class ResolveFinisher {
    * Verify the fix's push state (§6A): the MR head SHA moved (with one bounded
    * recheck), else local commits the remote branch lacks = `local_only`, else
    * `none`. `unknown` when the MR cannot be read at all — loud error event,
-   * never closes a thread on unverifiable facts.
+   * never closes a thread on unverifiable facts. Also returns the read's raw
+   * CR `state` (the F-R14 merged-mid-run input).
    */
   private async verifyPushState(
     ctx: FlowCtx,
     p: FinishParams,
     before: CapturedState | null,
-  ): Promise<{ pushState: PushState; codeChanged: boolean }> {
+  ): Promise<{ pushState: PushState; codeChanged: boolean; mrState: string | null }> {
     // 1) MR-head reads: a moved SHA wins immediately. The recheck only follows
     //    a baseline — recovery has none, so one read suffices.
     const reads = before?.mrSha ? [0, RECHECK_MS] : [0];
     let afterSha: string | null = null;
+    let mrState: string | null = null;
     let readError: string | null = null;
+    let headMoved = false;
     for (const delay of reads) {
       if (delay) await new Promise((r) => setTimeout(r, delay));
       try {
-        afterSha = (await (await this.gitHosts.forRepo(p.repoUrl, ctx.flow.executionMode)).getChangeRequest(p.repoUrl, p.mrIid))?.sha ?? null;
+        const cr = await (await this.gitHosts.forRepo(p.repoUrl, ctx.flow.executionMode)).getChangeRequest(p.repoUrl, p.mrIid);
+        afterSha = cr?.sha ?? null;
+        mrState = cr?.state ?? null;
         if (before?.mrSha && afterSha && afterSha !== before.mrSha) {
-          return { pushState: PUSH_STATE.PUSHED, codeChanged: true };
+          headMoved = true;
+          break;
         }
       } catch (e: unknown) {
         readError = e instanceof Error ? e.message : String(e);
       }
+    }
+
+    // 1b) F-R11 attribution (local mode): head movement alone is never
+    //     credited — it is this run's own push (the pre-run flush), else the
+    //     local head must be contained in the FETCHED origin/<branch>. Cloud
+    //     stays movement-only (the documented limitation: no local checkout
+    //     to verify containment against).
+    if (headMoved) {
+      if (p.flushedPush || this.ctxHelper.execMode(ctx) !== "local") {
+        return { pushState: PUSH_STATE.PUSHED, codeChanged: true, mrState };
+      }
+      const lp = this.ctxHelper.localPath(ctx);
+      const contained =
+        lp && p.mrBranch
+          ? await localGit.localHeadInRemoteBranch(lp, p.mrBranch, p.repoUrl, gitRemoteContextFor).catch(() => false)
+          : false;
+      if (contained) return { pushState: PUSH_STATE.PUSHED, codeChanged: true, mrState };
+      // the movement is not this run's commits — a teammate's concurrent
+      // push; the threads stay open under a NONE that says so
+      await this.support.emit(ctx.flow.id, p.node.id, EVENT_KIND.ERROR, CONCURRENT_PUSH_NOTE);
+      return { pushState: PUSH_STATE.NONE, codeChanged: false, mrState };
     }
 
     // 2) local branch state — commits the remote branch lacks = local_only
@@ -360,7 +400,7 @@ export class ResolveFinisher {
     const codeChanged =
       after?.stat != null && before?.localRef != null && after.stat !== before.localRef;
     if (after && after.unpushedAhead > 0) {
-      return { pushState: PUSH_STATE.LOCAL_ONLY, codeChanged };
+      return { pushState: PUSH_STATE.LOCAL_ONLY, codeChanged, mrState };
     }
 
     if (afterSha == null) {
@@ -372,9 +412,9 @@ export class ResolveFinisher {
         EVENT_KIND.ERROR,
         `could not verify the MR head on the host${readError ? `: ${readError.slice(0, 300)}` : ""} — threads stay open until the state is verified`,
       );
-      return { pushState: PUSH_STATE.UNKNOWN, codeChanged };
+      return { pushState: PUSH_STATE.UNKNOWN, codeChanged, mrState };
     }
-    return { pushState: PUSH_STATE.NONE, codeChanged };
+    return { pushState: PUSH_STATE.NONE, codeChanged, mrState };
   }
 
   /** The crashed run's persisted ledger + verified push state (restart recovery).

@@ -13,6 +13,7 @@ import { EVENT_KIND } from "../../../constants/vocabulary";
 import { BranchPusher } from "./branchPusher";
 import type { BranchPushParams } from "./types/branchPush";
 import { PUSH_FAILURE_CLASSES } from "../mergeRequest/utils/classifyPushFailure";
+import { remoteBranchGoneNote } from "./utils/finishNotes";
 
 import type { FlowContextHelper, FlowCtx } from "../../shared/nodeSharedExports";
 import type { AgentRunner } from "../../../harness/harnessExports";
@@ -24,6 +25,8 @@ const makePusher = (): {
   pusher: BranchPusher;
   emitted: Emitted[];
   repairs: { prompts: string[]; labels: string[] };
+  /** the F-R12 remote-branch probe (passes by default; a test re-stubs it) */
+  probe: ReturnType<typeof vi.spyOn>;
 } => {
   const emitted: Emitted[] = [];
   const support = {
@@ -44,7 +47,8 @@ const makePusher = (): {
     },
   } as unknown as AgentRunner;
   const ctxHelper = { localPath: () => "/repo/checkout" } as unknown as FlowContextHelper;
-  return { pusher: new BranchPusher(support, runner, ctxHelper), emitted, repairs };
+  const probe = vi.spyOn(localGit, "remoteBranchExists").mockResolvedValue(true);
+  return { pusher: new BranchPusher(support, runner, ctxHelper), emitted, repairs, probe };
 };
 
 const ctx = { flow: { id: "flw_bp", executionMode: "local" }, task: { key: "T-BP" } } as unknown as FlowCtx;
@@ -163,5 +167,43 @@ describe("BranchPusher.pushLocalBranch", () => {
     // the rebase repair ran (not the hook one) — the misclassification pin at the service level
     expect(result.pushed).toBe(true);
     expect(pushSpy).toHaveBeenCalledTimes(2);
+  });
+
+  it("F-R12: a deleted remote branch skips the push entirely — the ref is never re-created", async () => {
+    const { pusher, emitted, probe } = makePusher();
+    probe.mockResolvedValue(false);
+    const pushSpy = vi.spyOn(localGit, "pushBranch");
+
+    const result = await pusher.pushLocalBranch(ctx, params());
+
+    // NO push call — a plain push would silently re-create the deleted ref
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(result).toEqual({
+      pushed: false,
+      reason: remoteBranchGoneNote("feature/x"),
+      terminalReason: null,
+    });
+    expect(
+      emitted.some((e) =>
+        e.kind === EVENT_KIND.LOG &&
+        e.message.includes("the remote branch feature/x is gone from origin — the push is skipped so a ref the MR no longer tracks is not re-created; threads stay open"),
+      ),
+    ).toBe(true);
+  });
+
+  it("F-R12: the probe also guards the post-repair re-push — the deleted remote becomes a degrade, not a terminal", async () => {
+    const { pusher, repairs, probe } = makePusher();
+    // the first push is allowed (hook rejects it); the re-push probe finds the branch gone
+    probe.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    vi.spyOn(localGit, "pushBranch").mockRejectedValue(new Error(HOOK));
+
+    const result = await pusher.pushLocalBranch(ctx, params());
+
+    // the fix turn ran, then the re-push was skipped — a degrade (replies post),
+    // never the F-R8 exhausted-repair terminal
+    expect(repairs.labels).toEqual(["resolve hook fix"]);
+    expect(result.pushed).toBe(false);
+    expect(result.terminalReason).toBeNull();
+    expect(result.reason).toContain("is gone from origin");
   });
 });

@@ -6,7 +6,7 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { localBranchBaseCandidates } from './baseRef';
 import { AuthedUrlResolutionError } from './gitErrors';
-import { GitRunner, GIT_FETCH_TIMEOUT_MS, gitRunner } from './gitRunner';
+import { GitRunner, GIT_FETCH_TIMEOUT_MS, gitRunner, type GitRunOpts } from './gitRunner';
 import { stripCredentialsFromRemoteUrl } from './stripRemoteCredentials';
 import { workspacePaths } from './workspacePaths';
 import { assertValidBranchName, rejectInvalidBranchNameShape } from './branchName';
@@ -310,6 +310,67 @@ export class LocalGit {
         )
       : commitsAhead;
     return { exists: true, commitsAhead, commitsBehind, unpushedAhead, base: baseRef, headSha, stat, raw, pushed };
+  }
+
+  // ── remote-branch probes (resolve §6A attribution — F-R11/F-R12) ────────
+
+  /**
+   * Bounded remote-context opts for the probes: the git-auth env + redaction
+   * when a repoUrl resolves, plain local-remote-config opts otherwise (an
+   * empty repoUrl still probes — the fetch fails and the caller skips).
+   */
+  private async probeOpts(repoUrl: string, resolveRemote?: GitRemoteContextResolver): Promise<GitRunOpts> {
+    const opts: GitRunOpts = { timeout: GIT_FETCH_TIMEOUT_MS };
+    if (!repoUrl) return opts;
+    const remote = await this.resolveRemote(repoUrl, resolveRemote).catch(() => null);
+    if (remote) {
+      opts.env = remote.env;
+      opts.redactSecrets = remote.redactSecrets;
+    }
+    return opts;
+  }
+
+  /**
+   * Fetch-probe: does `origin/<branch>` still exist on the remote (F-R12)?
+   * Fetches the branch (bounded, env/redaction — a failed fetch answers
+   * false), then verifies the fetched ref locally. Read-only: a missing
+   * remote branch answers false instead of being re-created by a push.
+   */
+  async remoteBranchExists(
+    localPath: string,
+    branch: string,
+    repoUrl: string,
+    resolveRemote?: GitRemoteContextResolver
+  ): Promise<boolean> {
+    await assertValidBranchName(branch);
+    const opts = await this.probeOpts(repoUrl, resolveRemote);
+    const fetched = await this.git(['-C', localPath, 'fetch', 'origin', '--end-of-options', branch], opts)
+      .then(() => true)
+      .catch(() => false);
+    if (!fetched) return false;
+    return await this.git(['-C', localPath, 'rev-parse', '--verify', '--quiet', `origin/${branch}`])
+      .then(() => true)
+      .catch(() => false);
+  }
+
+  /**
+   * Containment read (F-R11): is the local branch's head an ancestor of the
+   * FETCHED `origin/<branch>`? The fetch first (bounded, env/redaction,
+   * failure tolerated), then `merge-base --is-ancestor` — false when either
+   * step fails (the caller treats a false like "not contained").
+   */
+  async localHeadInRemoteBranch(
+    localPath: string,
+    branch: string,
+    repoUrl: string,
+    resolveRemote?: GitRemoteContextResolver
+  ): Promise<boolean> {
+    await assertValidBranchName(branch);
+    const opts = await this.probeOpts(repoUrl, resolveRemote);
+    await this.git(['-C', localPath, 'fetch', 'origin', '--end-of-options', branch], opts).catch(() => undefined);
+    return await this.git(['-C', localPath, 'merge-base', '--is-ancestor', branch, `origin/${branch}`])
+      .then(() => true)
+      .catch(() => false);
   }
 
   // ── diff-attribution reads (Task 08) ─────────────────────────────────────

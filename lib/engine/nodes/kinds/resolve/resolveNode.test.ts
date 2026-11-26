@@ -186,24 +186,28 @@ const runInput = {
 /**
  * Head-SHA reads are FIFO — the first call consumes the first value and every
  * later read repeats the last one, so "same SHA across the reads" and "the
- * head moved" both encode in one line. `readError` makes every read throw
- * (the G6 error path; captureState swallows it, verifyPushState surfaces it).
- * Reply/resolve calls are journaled.
+ * head moved" both encode in one line. The raw CR `state` follows the same
+ * FIFO shape (default "opened") so the F-R13/R14 MR-state gate encodes too.
+ * `readError` makes every read throw (the G6 error path; captureState
+ * swallows it, verifyPushState surfaces it). Reply/resolve calls are journaled.
  */
 class FakeResolveHost {
   readonly shas: string[];
+  readonly states: string[];
   readError: Error | null = null;
   readonly replyCalls: { threadId: string; body: string }[] = [];
   readonly resolveCalls: string[] = [];
 
-  constructor(shas: string[]) {
+  constructor(shas: string[], states: string[] = []) {
     this.shas = [...shas];
+    this.states = [...states];
   }
 
-  async getChangeRequest(): Promise<{ sha: string }> {
+  async getChangeRequest(): Promise<{ sha: string; state: string }> {
     if (this.readError) throw this.readError;
     const sha = this.shas.length > 1 ? (this.shas.shift() ?? "sha_0") : (this.shas[0] ?? "sha_0");
-    return { sha };
+    const state = this.states.length > 1 ? (this.states.shift() ?? "opened") : (this.states[0] ?? "opened");
+    return { sha, state };
   }
 
   async replyToComment(_r: string, _i: number, threadId: string, body: string) {
@@ -250,6 +254,11 @@ const stubLocalStates = (...states: LocalBranchState[]): void => {
     states.length > 1 ? states[Math.min(call++, states.length - 1)] : states[0],
   );
 };
+
+/** The F-R12 remote-branch probe passes (origin/<branch> exists) unless a
+ *  test stubs the returned spy otherwise. */
+const stubRemoteBranchProbe = (exists = true) =>
+  vi.spyOn(localGit, "remoteBranchExists").mockResolvedValue(exists);
 
 /**
  * Run the resolve flow with REAL timers: Postgres made the path to the
@@ -353,12 +362,165 @@ describe("ResolveNode — cloud mode (§6A)", () => {
   });
 });
 
+// ── F-R13/R14: the MR-state gate ─────────────────────────────────────────────
+
+describe("ResolveNode — the MR-state gate (F-R13/R14)", () => {
+  it("F-R13: an MR merged before the run finishes done with zero counts and NO agent turn", async () => {
+    const host = new FakeResolveHost(["sha_0"], ["merged"]);
+    const { def, j } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // no agent run, no repair turn, no host effects — nothing to resolve
+    expect(j.startAgentInputs).toEqual([]);
+    expect(j.labels).toEqual([]);
+    expect(host.replyCalls).toEqual([]);
+    expect(host.resolveCalls).toEqual([]);
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 0, wontfix: 0, skipped: 0, pushed: false });
+    expect((await eventsByType("lifecycle")).some((e) => e.message.includes("MR merged/closed — nothing to resolve"))).toBe(true);
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({ status: "done" });
+  });
+
+  it("F-R13: an MR closed before the run skips the agent the same way", async () => {
+    const host = new FakeResolveHost(["sha_0"], ["closed"]);
+    const { def, j } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    expect(j.startAgentInputs).toEqual([]);
+    expect((await eventsByType("lifecycle")).some((e) => e.message.includes("MR merged/closed — nothing to resolve"))).toBe(true);
+  });
+
+  it("F-R14: an MR merged mid-run posts replies, skips the closes, and carries the counts + event", { timeout: 20_000 }, async () => {
+    // the capture read sees the OPEN state; the verify read sees merged (head moved)
+    const host = new FakeResolveHost(["sha_before", "sha_after"], ["opened", "merged"]);
+    const { def } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // the reply posted; the threaded close never ran; the closure counts as skipped
+    expect(host.replyCalls).toHaveLength(1);
+    expect(host.resolveCalls).toEqual([]);
+    expect(await commentStatus("gl_1")).toEqual({ status: "open" });
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 1, skipped: 1 });
+    expect((await eventsByType("lifecycle")).some((e) => e.message.includes("MR merged/closed mid-run; closes skipped"))).toBe(true);
+    // ONE planner warning explains the degrade — not a per-thread sermon
+    expect((await eventsByType("log")).filter((e) => e.message.includes("thread closes are skipped; replies still post"))).toHaveLength(1);
+  });
+});
+
+// ── F-R11: concurrent-push attribution (local mode) ─────────────────────────
+
+describe("ResolveNode — concurrent-push attribution (F-R11)", () => {
+  const fixedNoReply = JSON.stringify({
+    summary: "renamed the variable",
+    codeChanged: true,
+    decisions: [{ id: "gl_1", action: "fixed", resolve: true }],
+  });
+
+  it("head moved + this run's flush pushed ⇒ pushed (the flush is the verified pusher)", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    stubRemoteBranchProbe();
+    // capture sees a synced branch; the pre-run check sees stranded commits
+    // (the flush pushes them); the verify read sees the moved MR head
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 2 }),
+    );
+    const pushSpy = vi.spyOn(localGit, "pushBranch").mockResolvedValue("origin");
+    const containSpy = vi.spyOn(localGit, "localHeadInRemoteBranch");
+    const host = new FakeResolveHost(["sha_before", "sha_after"], ["opened"]);
+    const { def } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // the flush is the credited pusher — no containment probe needed
+    expect(pushSpy).toHaveBeenCalledTimes(1);
+    expect(containSpy).not.toHaveBeenCalled();
+    expect(host.resolveCalls).toEqual(["d_gl_1"]);
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 1, replied: 1, pushed: true, codeChanged: true });
+  });
+
+  it("head moved + no own push + the local head IS contained in fetched origin/<branch> ⇒ pushed", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    stubRemoteBranchProbe();
+    // capture + the pre-run check see a synced branch (no flush this cycle)
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+    );
+    const pushSpy = vi.spyOn(localGit, "pushBranch");
+    const containSpy = vi.spyOn(localGit, "localHeadInRemoteBranch").mockResolvedValue(true);
+    const host = new FakeResolveHost(["sha_before", "sha_after"], ["opened"]);
+    const { def } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // the movement is verified ours via containment — the fix closes its thread
+    expect(containSpy).toHaveBeenCalledTimes(1);
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(host.resolveCalls).toEqual(["d_gl_1"]);
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 1, replied: 1, pushed: true, codeChanged: true });
+  });
+
+  it("head moved + no own push + NOT contained ⇒ none, threads stay open, the explicit event", { timeout: 20_000 }, async () => {
+    localPathValue = "/repo/checkout";
+    stubWorktree();
+    stubRemoteBranchProbe();
+    stubLocalStates(
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+      fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
+    );
+    const pushSpy = vi.spyOn(localGit, "pushBranch");
+    const containSpy = vi.spyOn(localGit, "localHeadInRemoteBranch").mockResolvedValue(false);
+    const host = new FakeResolveHost(["sha_before", "sha_after"], ["opened"]);
+    const { def } = make([fixedNoReply], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // a teammate's concurrent push is never credited as this run's fix:
+    // the thread stays open, nothing was pushed by the engine
+    expect(containSpy).toHaveBeenCalledTimes(1);
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(host.resolveCalls).toEqual([]);
+    expect(await commentStatus("gl_1")).toEqual({ status: "open" });
+    expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 0, pushed: false, codeChanged: false, skipped: 1 });
+    expect(
+      (await eventsByType("error")).some((e) =>
+        e.message.includes("the MR head moved during the run but the movement is not this run's commits — a concurrent push on the branch; threads stay open"),
+      ),
+    ).toBe(true);
+  });
+
+  it("(documented limitation) cloud stays movement-only — a moved head is pushed with no containment probe", { timeout: 20_000 }, async () => {
+    const containSpy = vi.spyOn(localGit, "localHeadInRemoteBranch");
+    const host = new FakeResolveHost(["sha_before", "sha_after"], ["opened"]);
+    const { def } = make([JSON.stringify(contractResponse())], host);
+    await seedComment("gl_1");
+
+    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+
+    // cloud mode has no local checkout to verify against — head movement wins
+    expect(containSpy).not.toHaveBeenCalled();
+    expect(await nodeOutputRecord()).toMatchObject({ pushed: true, resolved: 1 });
+  });
+});
+
 // ── §6A: the engine push in local mode ──────────────────────────────────────
 
 describe("ResolveNode — the engine push (§6A)", () => {
   it("local_only commits are pushed in finalize; threads close once the fix is on the MR", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     // capture + the pre-run check see a synced branch; the post-run verify
     // sees the agent's new local commits the remote branch lacks
     stubLocalStates(
@@ -383,6 +545,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
   it("F-R8: a hook rejection gets ONE fix turn; a surviving rejection publishes a work-preserving FAILED outcome, never a throw", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     stubLocalStates(
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
@@ -426,6 +589,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
   it("F-R5: a non-fast-forward push gets ONE rebase turn (fetch/rebase wording, no hook wording), then one re-push lands", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     stubLocalStates(
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
@@ -467,6 +631,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
   it("F-R6: the rebase lands but the re-push still fails — a FAILED outcome carrying the output, replies intact", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     stubLocalStates(
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
@@ -504,6 +669,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
   it("F-R7: a denied push never spends a repair turn — done outcome, replies post, the event names the permission", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     stubLocalStates(
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
@@ -546,6 +712,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
   it("F-R10: a failed pre-run flush never blocks the run — no repair turn spent, the agent still fires", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     // capture sees a synced branch; the pre-run check sees stranded commits
     // (their push fails non-FF); the post-run verify sees the branch synced
     stubLocalStates(
@@ -617,6 +784,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
   it("an infra push failure degrades, not fails: replies post, threads stay open, pushed=false", { timeout: 20_000 }, async () => {
     localPathValue = "/repo/checkout";
     stubWorktree();
+    stubRemoteBranchProbe();
     stubLocalStates(
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
       fullBranchState({ stat: "stat_a", unpushedAhead: 0 }),
@@ -686,6 +854,7 @@ describe("ResolveNode — recover()", () => {
       response,
       open: await support.openComments("flw_rn", 7),
       pushState: PUSH_STATE.PUSHED,
+      mrClosed: false,
       ledger: emptyLedger,
       persistProgress: async (ledger: ResolveEffectLedger) => {
         await support.saveArtifact("node_rn", "flw_rn", "resolve", "summary", {

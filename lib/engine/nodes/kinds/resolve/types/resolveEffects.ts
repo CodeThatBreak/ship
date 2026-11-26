@@ -66,6 +66,8 @@ export type ResolveEffectInput = {
   open: readonly CommentRow[];
   /** engine-verified push state of the fix (§6A) */
   pushState: PushState;
+  /** F-R14: the MR merged/closed mid-run — the planner never plans closures (replies still post) */
+  mrClosed: boolean;
   /** the previous application's ledger, read from the artifact meta */
   ledger: ResolveEffectLedger;
   /** called after every landed effect — persists the ledger into the artifact meta */
