@@ -11,7 +11,8 @@ import { useNodePanel } from "../../context";
 import { GenericArtifact } from "../../artifacts/components/GenericArtifact";
 import { PipelineStatusBody } from "../../artifacts/components/PipelineStatusBody";
 import { PIPELINE_TAB, type PipelineTab } from "../constants/tabs";
-import { PanelTabs } from "./tabs/PanelTabs";
+import { ControlledTabs } from "@/components/shared/ControlledTabs";
+import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
 import { UsageArtifact } from "./tabs/UsageArtifact";
 
 const PIPELINE_TABS = [
@@ -64,11 +65,14 @@ export default function PipelineView() {
       runningLabel="Waiting for a green pipeline — failures are fixed automatically…"
       footer={footer}
     >
-      <PanelTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+      <ControlledTabs
+        items={PIPELINE_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
         ariaLabel="Pipeline views"
-        tabs={PIPELINE_TABS}
+        variant="line"
+        className="gap-0"
+        listClassName={PANEL_TABS_LIST_CLASS}
       >
         <TabsContent value={PIPELINE_TAB.RUNS} className="px-5 pt-4 pb-4">
           <PipelineStatusBody
@@ -81,7 +85,7 @@ export default function PipelineView() {
         <TabsContent value={PIPELINE_TAB.USAGE} className="px-5 pt-4 pb-4">
           <UsageArtifact node={node} />
         </TabsContent>
-      </PanelTabs>
+      </ControlledTabs>
     </PanelShell>
   );
 }

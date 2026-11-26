@@ -13,7 +13,8 @@ import { useSettingsQuery } from '@/components/settings/hooks/useSettingsQuery';
 import { API_ERROR_CODE, SKIPPED_DUPLICATE_TRIGGER_COPY } from '@/constants/api';
 import { useChatComposer, type SendMutationFn } from '../hooks/useChatComposer';
 import { useChatFeed } from '../hooks/useChatFeed';
-import { TabStrip } from '@/components/shared/TabStrip';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { TabsContent } from '@/components/ui/tabs';
 import ChatFeed from './ChatFeed';
 import ChatComposerForm from '../components/chatComposerForm/ChatComposerForm';
 import { ChatAction } from '../types/action';
@@ -26,7 +27,7 @@ import { ACTION_TYPES } from '../constants/action';
  * without it the standard draft/send mechanics apply, unchanged. The
  * `tabs` seam (its sibling) splits the feed into the feature's conversation
  * threads — each tab carrying its own empty-state copy — rendered as the
- * generic shared TabStrip.
+ * generic shared ControlledTabs surface.
  */
 export default function ChatPanel({
   flowId,
@@ -110,19 +111,18 @@ export default function ChatPanel({
   sendMutationFn?: SendMutationFn;
 }) {
   const activeThread = useMemo(() => {
-    if (!activeThreadId || !threads) return null;
+    if (!threads || threads.length === 0) return null;
 
-    return threads.find(t => t.id === activeThreadId);
+    return threads.find(t => t.id === activeThreadId) ?? threads.find(t => t.main) ?? threads[0] ?? null;
   }, [threads, activeThreadId]);
 
   // the feed's thread filter (`messages.thread`): the marked-main tab is the
   // unthreaded main conversation — that's ChatTab's contract ("absent (null)
   // = single-transcript behavior", the run/event trail included); every other
-  // tab's id IS the thread key that isolates its refinement conversation. An
-  // active id with NO matching tab (the branch-less plan rail renders no tab
-  // strip at all) must fall back to the main conversation — filtering under a
-  // phantom thread id would hide both the messages and the run/event trail.
-  const feedThread = activeThread ? ((activeThread.main ? null : activeThreadId) ?? null) : null;
+  // tab's id IS the thread key that isolates its refinement conversation. A
+  // stale active id falls back to the main tab, then the first supplied tab,
+  // so the controlled strip always has a valid selection.
+  const feedThread = activeThread ? (activeThread.main ? null : activeThread.id) : null;
 
   const {
     sendMessageMutation,
@@ -195,6 +195,19 @@ export default function ChatPanel({
   // already running, so the send's skip surfaces muted, not destructive
   const sendSkipped = errorCodeOf(sendMutationError) === API_ERROR_CODE.SKIPPED_DUPLICATE_TRIGGER;
 
+  const chatFeed = (
+    <ChatFeed
+      rows={rows}
+      loading={messagesLoading}
+      errorText={messagesError?.message}
+      onRetry={refetchMessage}
+      awaitingReply={awaitingReply}
+      nodeLabel={nodeLabel}
+      emptyTitle={activeThread?.emptyTitle}
+      emptyDescription={activeThread?.emptyDescription}
+    />
+  );
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* panel heading — a configured panel title replaces the generic agent label */}
@@ -206,27 +219,24 @@ export default function ChatPanel({
         </span>
       </div>
 
-      <TabStrip
-        items={threads ?? []}
-        active={activeThreadId}
-        onSelect={onThreadChange}
-        label="Conversation tabs"
-        className="pr-4.5"
-      />
-
-      {/* the transcript owns the space between the heading and the pinned footer */}
-      <div className="flex min-h-0 flex-1 flex-col">
-        <ChatFeed
-          rows={rows}
-          loading={messagesLoading}
-          errorText={messagesError?.message}
-          onRetry={refetchMessage}
-          awaitingReply={awaitingReply}
-          nodeLabel={nodeLabel}
-          emptyTitle={activeThread?.emptyTitle}
-          emptyDescription={activeThread?.emptyDescription}
-        />
-      </div>
+      {threads && threads.length > 0 && activeThread ? (
+        <ControlledTabs
+          items={threads.map(thread => ({ value: thread.id, label: thread.label }))}
+          value={activeThread.id}
+          onValueChange={onThreadChange}
+          ariaLabel="Conversation tabs"
+          className="flex min-h-0 flex-1 flex-col gap-0"
+          listClassName="mx-1 mr-4.5 mb-2"
+        >
+          {threads.map(thread => (
+            <TabsContent key={thread.id} value={thread.id} className="flex min-h-0 flex-1 flex-col">
+              {thread.id === activeThread.id ? chatFeed : null}
+            </TabsContent>
+          ))}
+        </ControlledTabs>
+      ) : (
+        <div className="flex min-h-0 flex-1 flex-col">{chatFeed}</div>
+      )}
 
       {/* send feedback and the harness warning sit directly above the composer */}
       {sendSkipped ? (

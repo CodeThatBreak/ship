@@ -8,12 +8,20 @@ import { useSettingsPageError } from "../hooks/useSettingsPageError";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ControlledTabs } from "@/components/shared/ControlledTabs";
+import { TabsContent } from "@/components/ui/tabs";
+import { INTEGRATIONS_TAB, type IntegrationsTab } from "./constants/tabs";
+
+const INTEGRATIONS_TABS = [
+  { value: INTEGRATIONS_TAB.GIT, label: "Git", icon: GitBranch },
+  { value: INTEGRATIONS_TAB.TASK, label: "Task", icon: ListTree },
+  { value: INTEGRATIONS_TAB.HARNESS, label: "Harness", icon: Cpu },
+] as const;
 
 /** Settings → Integrations client island — each tab owns its instance queries. */
 export const IntegrationsSettingsPage = () => {
   const { actionError, reportError, clearError } = useSettingsPageError();
-  const [tab, setTab] = useState("git");
+  const [tab, setTab] = useState<IntegrationsTab>(INTEGRATIONS_TAB.GIT);
   const [connectOpen, setConnectOpen] = useState(false);
 
   const onError = (message: string | null) => {
@@ -40,32 +48,29 @@ export const IntegrationsSettingsPage = () => {
         </Alert>
       )}
 
-      <Tabs
+      <ControlledTabs
+        items={INTEGRATIONS_TABS}
         value={tab}
-        onValueChange={(v) => setTab(v ?? "git")}
+        onValueChange={setTab}
+        ariaLabel="Integration types"
         className="flex-1"
-      >
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <TabsList>
-            <TabsTrigger value="git"><GitBranch /> Git</TabsTrigger>
-            <TabsTrigger value="task"><ListTree /> Task</TabsTrigger>
-            <TabsTrigger value="harness"><Cpu /> Harness</TabsTrigger>
-          </TabsList>
+        listContainerClassName="flex items-center justify-between gap-3 mb-2"
+        actions={
           <Button size="sm" variant="outline" onClick={() => setConnectOpen(true)}>
             <Link2 size={13} /> Connect
           </Button>
-        </div>
-
-        <TabsContent value="git" className="flex flex-1 flex-col">
+        }
+      >
+        <TabsContent value={INTEGRATIONS_TAB.GIT} className="flex flex-1 flex-col">
           <GitTab open={connectOpen} onOpenChange={setConnectOpen} onError={onError} />
         </TabsContent>
-        <TabsContent value="task" className="flex flex-1 flex-col">
+        <TabsContent value={INTEGRATIONS_TAB.TASK} className="flex flex-1 flex-col">
           <TaskTab open={connectOpen} onOpenChange={setConnectOpen} onError={onError} />
         </TabsContent>
-        <TabsContent value="harness" className="flex flex-1 flex-col">
+        <TabsContent value={INTEGRATIONS_TAB.HARNESS} className="flex flex-1 flex-col">
           <HarnessTab open={connectOpen} onOpenChange={setConnectOpen} onError={onError} />
         </TabsContent>
-      </Tabs>
+      </ControlledTabs>
     </div>
   );
 };

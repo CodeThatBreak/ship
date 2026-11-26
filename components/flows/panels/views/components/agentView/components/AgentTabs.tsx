@@ -2,7 +2,8 @@
 
 import { Sparkles } from 'lucide-react';
 import { EmptyHint } from '@/components/shared/EmptyHint';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { TabsContent } from '@/components/ui/tabs';
 import type { Node } from '@/types/flow';
 import { AGENT_VIEW_TAB } from '../constants/tabs';
 import { PANEL_TABS_LIST_CLASS } from '../../../../constants/tabs';
@@ -27,28 +28,28 @@ export default function AgentTabs({
 }) {
   const emptyOutput = model.showEmptyOutput ? <EmptyHint icon={Sparkles}>No output yet.</EmptyHint> : null;
   const OutputIcon = tabIcon(AGENT_VIEW_TAB.OUTPUT);
+  const tabs = [
+    { value: AGENT_VIEW_TAB.OUTPUT, label: 'Output', icon: OutputIcon },
+    ...model.otherKinds.map(kind => ({
+      value: kind,
+      label: kindTabLabel(kind),
+      icon: tabIcon(kind),
+    })),
+  ];
 
   if (!model.hasTabs) return emptyOutput;
 
   return (
-    <Tabs value={model.activeTab} onValueChange={model.onTabChange} className="gap-0">
-      {model.tabValues.length > 1 && (
-        <TabsList variant="line" aria-label="Agent views" className={PANEL_TABS_LIST_CLASS}>
-          <TabsTrigger value={AGENT_VIEW_TAB.OUTPUT}>
-            <OutputIcon />
-            Output
-          </TabsTrigger>
-          {model.otherKinds.map(kind => {
-            const KindIcon = tabIcon(kind);
-            return (
-              <TabsTrigger key={kind} value={kind}>
-                <KindIcon />
-                {kindTabLabel(kind)}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-      )}
+    <ControlledTabs
+      items={tabs}
+      value={model.activeTab}
+      onValueChange={model.onTabChange}
+      ariaLabel="Agent views"
+      variant="line"
+      className="gap-0"
+      listClassName={PANEL_TABS_LIST_CLASS}
+      hideList={tabs.length <= 1}
+    >
       <TabsContent value={AGENT_VIEW_TAB.OUTPUT} className="px-5 pt-4 pb-4">
         {model.current ? (
           <AgentOutput
@@ -72,6 +73,6 @@ export default function AgentTabs({
           />
         </TabsContent>
       ))}
-    </Tabs>
+    </ControlledTabs>
   );
 }

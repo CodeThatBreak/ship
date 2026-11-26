@@ -12,23 +12,34 @@ import {
 import type { EditorNode, NodeContract } from "../../../types";
 import { promptEditorKeys } from '../../../configFieldLogic';
 
-export const TAB_LABELS: Record<string, string> = {
-  trigger: "Trigger",
-  inputs: "Inputs",
-  prompt: "Prompt",
-  config: "Config",
-  contract: "Inputs & outputs",
-  output: "Start fields",
+export const CONFIGURATOR_TAB = {
+  TRIGGER: "trigger",
+  INPUTS: "inputs",
+  PROMPT: "prompt",
+  CONFIG: "config",
+  CONTRACT: "contract",
+  OUTPUT: "output",
+} as const;
+
+export type ConfiguratorTab = (typeof CONFIGURATOR_TAB)[keyof typeof CONFIGURATOR_TAB];
+
+export const TAB_LABELS: Record<ConfiguratorTab, string> = {
+  [CONFIGURATOR_TAB.TRIGGER]: "Trigger",
+  [CONFIGURATOR_TAB.INPUTS]: "Inputs",
+  [CONFIGURATOR_TAB.PROMPT]: "Prompt",
+  [CONFIGURATOR_TAB.CONFIG]: "Config",
+  [CONFIGURATOR_TAB.CONTRACT]: "Inputs & outputs",
+  [CONFIGURATOR_TAB.OUTPUT]: "Start fields",
 };
 
 /** Icon paired with each tab label in the configurator's tab strip. */
-export const TAB_ICONS: Record<string, LucideIcon> = {
-  trigger: Zap,
-  inputs: ArrowLeftRight,
-  prompt: MessageSquareText,
-  config: SlidersHorizontal,
-  contract: ListChecks,
-  output: ClipboardList,
+export const TAB_ICONS: Record<ConfiguratorTab, LucideIcon> = {
+  [CONFIGURATOR_TAB.TRIGGER]: Zap,
+  [CONFIGURATOR_TAB.INPUTS]: ArrowLeftRight,
+  [CONFIGURATOR_TAB.PROMPT]: MessageSquareText,
+  [CONFIGURATOR_TAB.CONFIG]: SlidersHorizontal,
+  [CONFIGURATOR_TAB.CONTRACT]: ListChecks,
+  [CONFIGURATOR_TAB.OUTPUT]: ClipboardList,
 };
 
 import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from "@/constants/nodeKind";
@@ -40,15 +51,15 @@ const isStartNode = (node: EditorNode): boolean =>
 const pickInitialTab = (
   node: EditorNode,
   contract: NodeContract | null,
-): "trigger" | "inputs" | "prompt" | "config" | "output" | "contract" => {
-  if (isStartNode(node)) return "trigger";
+): ConfiguratorTab => {
+  if (isStartNode(node)) return CONFIGURATOR_TAB.TRIGGER;
   const emptyConfig = Object.keys(node.config ?? {}).length === 0;
   const hasPrompt = (contract?.config?.fields ?? []).some((f) =>
     promptEditorKeys.has(f.key),
   );
-  if (emptyConfig && hasPrompt) return "prompt";
-  if (emptyConfig) return "config";
-  return "trigger";
+  if (emptyConfig && hasPrompt) return CONFIGURATOR_TAB.PROMPT;
+  if (emptyConfig) return CONFIGURATOR_TAB.CONFIG;
+  return CONFIGURATOR_TAB.TRIGGER;
 };
 
 /** What the initial-pick reset is keyed on: which node is configured and
@@ -86,11 +97,22 @@ export const useConfiguratorTabs = ({
     promptEditorKeys.has(f.key),
   );
   const start = isStartNode(node);
-  const tabs = start
-    ? (["trigger", "output"] as const)
+  const tabs: readonly ConfiguratorTab[] = start
+    ? [CONFIGURATOR_TAB.TRIGGER, CONFIGURATOR_TAB.OUTPUT]
     : hasPromptFields
-      ? (["trigger", "inputs", "prompt", "config", "contract"] as const)
-      : (["trigger", "inputs", "config", "contract"] as const);
+      ? [
+          CONFIGURATOR_TAB.TRIGGER,
+          CONFIGURATOR_TAB.INPUTS,
+          CONFIGURATOR_TAB.PROMPT,
+          CONFIGURATOR_TAB.CONFIG,
+          CONFIGURATOR_TAB.CONTRACT,
+        ]
+      : [
+          CONFIGURATOR_TAB.TRIGGER,
+          CONFIGURATOR_TAB.INPUTS,
+          CONFIGURATOR_TAB.CONFIG,
+          CONFIGURATOR_TAB.CONTRACT,
+        ];
 
   return { tab, setTab, tabs };
 };

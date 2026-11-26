@@ -14,7 +14,8 @@ import { buildThreads } from "../../review/utils/buildThreads";
 import { ThreadList } from "../../review/components/ThreadList";
 import { ThreadListSkeleton } from "../../review/components/ThreadListSkeleton";
 import { REVIEW_TAB, type ReviewTab } from "../constants/tabs";
-import { PanelTabs } from "./tabs/PanelTabs";
+import { ControlledTabs } from "@/components/shared/ControlledTabs";
+import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
 import { UsageArtifact } from "./tabs/UsageArtifact";
 
 const REVIEW_TABS = [
@@ -64,11 +65,14 @@ export default function ReviewView() {
       runningLabel="Agent is reviewing the merge request…"
       footer={footer}
     >
-      <PanelTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+      <ControlledTabs
+        items={REVIEW_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
         ariaLabel="Review views"
-        tabs={REVIEW_TABS}
+        variant="line"
+        className="gap-0"
+        listClassName={PANEL_TABS_LIST_CLASS}
       >
         <TabsContent value={REVIEW_TAB.COMMENTS} className="px-5 pt-4 pb-4">
           {!flow.mrIid && <p className="text-muted-foreground">Review runs after the merge request is created.</p>}
@@ -96,7 +100,7 @@ export default function ReviewView() {
         <TabsContent value={REVIEW_TAB.USAGE} className="px-5 pt-4 pb-4">
           <UsageArtifact node={node} />
         </TabsContent>
-      </PanelTabs>
+      </ControlledTabs>
     </PanelShell>
   );
 }

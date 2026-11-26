@@ -4,6 +4,7 @@ import { cn } from "@/lib/utils";
 import { FLOW_STATUS } from "@/constants/flow";
 import { defaultVersionLabel } from "../utils/versionLabel";
 
+/** Version selector styled as a compact button group, not an ARIA tablist. */
 export const VersionTabs = ({
   arts,
   sel,
@@ -20,7 +21,7 @@ export const VersionTabs = ({
   /** Overrides the default `v1` label — the agent panel calls its versions runs. */
   versionLabel?: (version: number) => string;
 }) => (
-  <div className={cn("flex gap-1.5 flex-wrap", className)}>
+  <div role="group" aria-label="Artifact versions" className={cn("flex gap-1.5 flex-wrap", className)}>
     {arts.map((a) => {
       const caption = captions?.get(a.id);
       return (
@@ -28,6 +29,7 @@ export const VersionTabs = ({
           key={a.id}
           size="sm"
           variant={sel === a.id ? "default" : "outline"}
+          aria-pressed={sel === a.id}
           className={cn(
             "whitespace-nowrap",
             caption && "h-auto flex-col items-center gap-0 px-2.5 py-1",

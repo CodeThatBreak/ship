@@ -2,12 +2,13 @@
 import { useCallback, useMemo } from 'react';
 import { AlertTriangle, RefreshCw, Unplug } from 'lucide-react';
 import { Button } from '../../../ui/button';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
 import { ScrollArea } from '../../../ui/scroll-area';
-import { Tabs, TabsList, TabsTrigger } from '../../../ui/tabs';
+import { TabsContent } from '../../../ui/tabs';
 import type { EditorNode, EditorNodePatch } from '../../types';
 import { NEXT_EDGE_KIND, useUpstreamGroups, type IncomingLink } from './hooks/useUpstreamGroups';
 import { useNodeContractView } from './hooks/useNodeContractView';
-import { TAB_ICONS, TAB_LABELS, useConfiguratorTabs } from './hooks/useConfiguratorTabs';
+import { CONFIGURATOR_TAB, TAB_ICONS, TAB_LABELS, useConfiguratorTabs } from './hooks/useConfiguratorTabs';
 import { buildVarGroups } from '../../variables';
 import { InputsTab } from './components/InputsTab';
 import { PromptTab } from './components/PromptTab';
@@ -118,6 +119,12 @@ export function NodeConfiguratorBody({
   const hasUpstream = groups.some(g => g.edge.kind === NEXT_EDGE_KIND);
 
   const { tab, setTab, tabs } = useConfiguratorTabs({ node, contract });
+  const tabItems = tabs.map(value => ({
+    value,
+    label: TAB_LABELS[value],
+    icon: TAB_ICONS[value],
+    iconClassName: 'size-3.5',
+  }));
 
   return (
     <div className="flex flex-col min-h-0 flex-1">
@@ -159,36 +166,22 @@ export function NodeConfiguratorBody({
         </div>
       )}
       {/* tabs */}
-      <Tabs
+      <ControlledTabs
+        items={tabItems}
         value={tab}
-        onValueChange={value => setTab(value as typeof tab)}
+        onValueChange={setTab}
+        ariaLabel="Node configuration sections"
+        variant="line"
         className="flex flex-col min-h-0 flex-1 gap-0"
+        listClassName="w-full h-full justify-start rounded-none border-b border-border px-0 bg-transparent"
+        triggerClassName="rounded-none px-3 py-2 text-[12.5px] font-medium data-active:border-info"
       >
-        <TabsList
-          variant="line"
-          aria-label="Node configuration sections"
-          className="w-full h-full justify-start rounded-none border-b border-border px-0 bg-transparent"
-        >
-          {tabs.map(t => {
-            const Icon = TAB_ICONS[t];
-            return (
-              <TabsTrigger
-                key={t}
-                value={t}
-                className="rounded-none px-3 py-2 text-[12.5px] font-medium data-active:border-info"
-              >
-                <Icon className="size-3.5" />
-                {TAB_LABELS[t] ?? t}
-              </TabsTrigger>
-            );
-          })}
-        </TabsList>
-
         <ScrollArea className="flex-1">
           <fieldset disabled={readOnly} className="min-w-0 border-0 p-0 m-0 px-5 pt-4 pb-4 disabled:opacity-100">
-            {tab === 'trigger' ? (
+            <TabsContent value={CONFIGURATOR_TAB.TRIGGER}>
               <TriggerTab node={node} onChange={emitChange} />
-            ) : tab === 'inputs' ? (
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.INPUTS}>
               <InputsTab
                 key={node.key}
                 node={node}
@@ -198,7 +191,8 @@ export function NodeConfiguratorBody({
                 templateId={templateId}
                 onChange={emitChange}
               />
-            ) : tab === 'prompt' ? (
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.PROMPT}>
               <PromptTab
                 node={node}
                 contract={contract}
@@ -207,7 +201,8 @@ export function NodeConfiguratorBody({
                 onChange={emitChange}
                 registerPendingFlush={registerPendingFlush}
               />
-            ) : tab === 'config' ? (
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.CONFIG}>
               <ConfigTab
                 node={node}
                 onChange={emitChange}
@@ -217,14 +212,16 @@ export function NodeConfiguratorBody({
                 invalidRefs={invalidRefs}
                 templateId={templateId}
               />
-            ) : tab === 'output' ? (
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.OUTPUT}>
               <StartContractEditor key={node.key} node={node} onChange={emitChange} taskFields={taskFields} />
-            ) : (
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.CONTRACT}>
               <ContractView contract={contract} node={node} groups={groups} />
-            )}
+            </TabsContent>
           </fieldset>
         </ScrollArea>
-      </Tabs>
+      </ControlledTabs>
     </div>
   );
 }

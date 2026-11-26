@@ -10,7 +10,8 @@ import { BUILD_TAB, type BuildTab } from '../constants/tabs';
 import { useBuildView } from './build/hooks/useBuildView';
 import { BuildDiffContent } from './build/components/BuildDiffContent';
 import { BuildStepsContent } from './build/components/BuildStepsContent';
-import { PanelTabs } from './tabs/PanelTabs';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { PANEL_TABS_LIST_CLASS } from '../../constants/tabs';
 import { UsageArtifact } from './tabs/UsageArtifact';
 
 const BUILD_TABS = [
@@ -69,11 +70,14 @@ export default function BuildView() {
       runningLabel="Agent is implementing the plan…"
       footer={footer}
     >
-      <PanelTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+      <ControlledTabs
+        items={BUILD_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
         ariaLabel="Build views"
-        tabs={BUILD_TABS}
+        variant="line"
+        className="gap-0"
+        listClassName={PANEL_TABS_LIST_CLASS}
       >
         <TabsContent value={BUILD_TAB.DIFF} className="px-5 pt-4 pb-4">
           <BuildDiffContent flow={flow} action={action} model={model} />
@@ -84,7 +88,7 @@ export default function BuildView() {
         <TabsContent value={BUILD_TAB.USAGE} className="px-5 pt-4 pb-4">
           <UsageArtifact node={node} />
         </TabsContent>
-      </PanelTabs>
+      </ControlledTabs>
     </PanelShell>
   );
 }

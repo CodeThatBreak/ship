@@ -10,7 +10,8 @@ import { GenericArtifact } from "../../artifacts/components/GenericArtifact";
 import { useNodePanel } from "../../context";
 import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
 import { RESOLVE_TAB, type ResolveTab } from "../constants/tabs";
-import { PanelTabs } from "./tabs/PanelTabs";
+import { ControlledTabs } from "@/components/shared/ControlledTabs";
+import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
 import { UsageArtifact } from "./tabs/UsageArtifact";
 
 const RESOLVE_TABS = [
@@ -56,11 +57,14 @@ export default function ResolveView() {
       runningLabel="Agent is fixing open comments…"
       footer={footer}
     >
-      <PanelTabs
-        activeTab={activeTab}
-        onTabChange={setActiveTab}
+      <ControlledTabs
+        items={RESOLVE_TABS}
+        value={activeTab}
+        onValueChange={setActiveTab}
         ariaLabel="Resolve views"
-        tabs={RESOLVE_TABS}
+        variant="line"
+        className="gap-0"
+        listClassName={PANEL_TABS_LIST_CLASS}
       >
         <TabsContent value={RESOLVE_TAB.RESULT} className="px-5 pt-4 pb-4">
           {clock && (
@@ -76,7 +80,7 @@ export default function ResolveView() {
         <TabsContent value={RESOLVE_TAB.USAGE} className="px-5 pt-4 pb-4">
           <UsageArtifact node={node} />
         </TabsContent>
-      </PanelTabs>
+      </ControlledTabs>
     </PanelShell>
   );
 }
