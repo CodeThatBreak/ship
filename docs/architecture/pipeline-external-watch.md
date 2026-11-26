@@ -294,7 +294,7 @@ template edge conditions read `nodes.pipeline.output` (H3).
 
 | Phase           | Content                                                                                                                                                                                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1 — Resolver    | Write-through adoption in `MrTargetResolver` (host lookup, open-state filter, default-target preference, upsert, event); error constants; `resolve` return gains the adopted CR                                                                               |
+| 1 — Resolver    | Write-through adoption in `MrTargetResolver` (host lookup, open-state filter, default-target preference, upsert, event); error constants; `resolve` return gains the adopted CR — **implemented by [`resolve-external-branch.md`](./resolve-external-branch.md) Phase 0**; this doc's gate rows build on it |
 | 2 — Gate wiring | Chat-guard relax; "fetch and check out" instruction; `max_fix_attempts` min 0 + watch terminals (`done` + `watchOnly` output + honest event copy); `branch` on the `pipeline` action through `triggerPipelineGate`; `pipeline-node.md` updated in the same PR |
 | 3 — UI          | Branch input + "Watch branch" in the `PipelineView` footer; loading/error/empty per AGENTS §2.8                                                                                                                                                               |
 
