@@ -24,7 +24,7 @@ function ScrollArea({
       </ScrollAreaPrimitive.Viewport>
       <ScrollBar />
       <ScrollBar orientation="horizontal" />
-      <ScrollAreaPrimitive.Corner className="size-2.5" />
+      <ScrollAreaPrimitive.Corner className="z-20 size-2.5" />
     </ScrollAreaPrimitive.Root>
   )
 }
@@ -39,7 +39,7 @@ function ScrollBar({
       data-slot="scroll-area-scrollbar"
       orientation={orientation}
       className={cn(
-        "flex touch-none p-0.5 opacity-0 transition-opacity duration-150 select-none data-hovering:opacity-100 data-scrolling:opacity-100",
+        "z-20 flex touch-none p-0.5 opacity-0 transition-opacity duration-150 select-none data-hovering:opacity-100 data-scrolling:opacity-100",
         orientation === "vertical" && "w-2.5 border-l border-l-transparent pr-0.5",
         orientation === "horizontal" && "h-2.5 flex-col border-t border-t-transparent pb-0.5",
         className,

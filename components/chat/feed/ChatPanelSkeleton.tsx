@@ -22,9 +22,9 @@ export default function ChatPanelSkeleton({ showTabs = false }: { showTabs?: boo
       {/* conversation tabs — only surfaces that supply threads render these */}
       {showTabs && (
         <div className="shrink-0 flex items-center gap-1.5 pl-1 pr-4.5 pb-2">
-          <Skeleton className="h-6 w-20 rounded-full" />
-          <Skeleton className="h-6 w-16 rounded-full" />
-          <Skeleton className="h-6 w-24 rounded-full" />
+          <Skeleton className="h-9 w-20 rounded-full" />
+          <Skeleton className="h-9 w-16 rounded-full" />
+          <Skeleton className="h-9 w-24 rounded-full" />
         </div>
       )}
 

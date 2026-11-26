@@ -104,6 +104,8 @@ describe("built-in panel view tabs", () => {
     const html = renderPanel(Panel, context);
 
     expect(html).toContain(`aria-label="${name} views"`);
+    expect(html).toContain("sticky top-0");
+    expect(html).toContain("z-10");
     for (const tab of tabs) {
       expect(html).toContain(`>${tab}<`);
     }

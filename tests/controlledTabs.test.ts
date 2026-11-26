@@ -34,6 +34,9 @@ describe("ControlledTabs", () => {
     expect(html).toContain('role="tablist"');
     expect(html).toContain('aria-label="Example sections"');
     expect(html).toContain('data-variant="line"');
+    expect(html).toContain("sticky top-0");
+    expect(html).toContain("z-10");
+    expect(html).toContain("bg-background");
     expect((html.match(/role="tab"/g) ?? []).length).toBe(2);
     expect(html).toContain('role="tabpanel"');
     expect(html).toContain("First panel");
