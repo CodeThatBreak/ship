@@ -1,10 +1,5 @@
 "use client";
-/**
- * The field label, extracted from ConfigFieldRow.tsx: prompt fields carry an
- * info icon — hovering it shows the reference cheat-sheet (the help text
- * lives in the tooltip, not the page) — so those render as a heading; plain
- * fields render as a real label bound to their control through `htmlFor`.
- */
+/** A field label with optional help, bound to its control when one is present. */
 import { Info } from "lucide-react";
 import { FieldLabel, FieldTitle } from '../../../../../../ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../../../ui/tooltip';
@@ -17,25 +12,35 @@ export function FieldHeading({
   field: { key: string; label: string; help?: string };
   htmlFor?: string;
 }) {
-  if (promptEditorKeys.has(field.key)) {
-    return (
-      <div className="flex items-center gap-1.5">
-        <FieldTitle>{field.label}</FieldTitle>
+  const isPrompt = promptEditorKeys.has(field.key);
+  const help = field.help ??
+    (isPrompt ? "Type @ to insert an upstream variable — refs resolve at run time." : undefined);
+  const label = isPrompt ? (
+    <FieldTitle>{field.label}</FieldTitle>
+  ) : (
+    <FieldLabel htmlFor={htmlFor}>{field.label}</FieldLabel>
+  );
+  return (
+    <div className="flex min-w-0 items-center gap-1.5">
+      {label}
+      {help && (
         <Tooltip>
           <TooltipTrigger
             render={
-              <span className="inline-flex cursor-help text-muted-foreground hover:text-foreground transition-colors">
-                <Info size={12} />
-              </span>
+              <button
+                type="button"
+                aria-label={`About ${field.label}`}
+                className="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground transition-colors"
+              />
             }
-          />
+          >
+            <Info size={12} />
+          </TooltipTrigger>
           <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
-            {field.help ??
-              "Type @ to insert an upstream variable — refs resolve at run time."}
+            {help}
           </TooltipContent>
         </Tooltip>
-      </div>
-    );
-  }
-  return <FieldLabel htmlFor={htmlFor}>{field.label}</FieldLabel>;
+      )}
+    </div>
+  );
 }

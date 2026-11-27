@@ -8,12 +8,15 @@
  */
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
+import { NODE_KIND } from "@/constants/nodeKind";
 import { Button } from '../../../../ui/button';
-import { Skeleton } from '../../../../ui/skeleton';
-import { cn } from "@/lib/utils";
 import { settingsQueryOptions } from '../../../../settings/queries';
 import type { EditorNode, NodeContract } from '../../../types';
+import { groupConfigFields } from '../../../configFieldGroups';
+import { CONFIG_FIELD_GROUP } from '../../../constants/configFieldGroups';
 import { ConfigFieldRow } from './fields/components/ConfigFieldRow';
+import { ConfigFieldSection } from './fields/components/ConfigFieldSection';
+import { ConfigFieldsSkeleton } from './fields/components/ConfigFieldsSkeleton';
 import {
   companionTextOf,
   freeTextFields,
@@ -50,7 +53,7 @@ export function ConfigTab({
   // offered as {{secrets.NAME}} chips under the fields where secrets resolve.
   // Task 15: declarative knobs whose options ARE the secret names (the agent
   // kind's `secret_refs`) read the same list.
-  const isHttp = node.kind === "http";
+  const isHttp = node.kind === NODE_KIND.HTTP;
   const needsSecretNames =
     isHttp || (contract?.config?.fields ?? []).some((f) => secretRefFields.has(f.key));
   const secretsQuery = useQuery({
@@ -72,6 +75,19 @@ export function ConfigTab({
       </Button>
     </p>
   ) : null;
+  const hasNoSecrets =
+    needsSecretNames &&
+    secretsQuery.isSuccess &&
+    secretNames !== null &&
+    secretNames.length === 0;
+  const noSecretsNotice = hasNoSecrets ? (
+    <p className="text-[11px] text-muted-foreground m-0">
+      No secrets configured. Add them under Settings to use secret references.
+    </p>
+  ) : null;
+  const secretsNoticeGroupId = isHttp
+    ? CONFIG_FIELD_GROUP.REQUEST
+    : CONFIG_FIELD_GROUP.TOOLS;
 
   // no upstream yet (unconnected node or an entry): the inherit hint
   const inheritHint = !hasUpstream ? (
@@ -85,7 +101,7 @@ export function ConfigTab({
   // catalog definition for this template instance
   if (!node.isBuiltin) {
     return (
-      <div className="grid gap-3">
+      <div className="grid gap-5">
         {inheritHint}
         {secretsError}
         <DeclarativeConfigFields
@@ -98,6 +114,9 @@ export function ConfigTab({
           invalidRefs={invalidRefs}
           templateId={templateId}
           hideFields={promptEditorKeys}
+          bleedSections
+          secretsNotice={noSecretsNotice}
+          secretsNoticeGroupId={secretsNoticeGroupId}
           onConfigChange={(config) => onChange({ config })}
         />
       </div>
@@ -110,47 +129,49 @@ export function ConfigTab({
   const defaults = (contract?.config?.defaults ?? {}) as Record<string, unknown>;
   // the prompt fields moved to the dedicated Prompt tab
   const nonPromptFields = fields.filter((f) => !promptEditorKeys.has(f.key));
+  const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? "";
+  const groups = groupConfigFields(configKind, nonPromptFields);
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-5">
       {inheritHint}
       {secretsError}
-      {nonPromptFields.length === 0 && !contract && <ConfigFieldsSkeleton />}
+      {nonPromptFields.length === 0 && !contract && <ConfigFieldsSkeleton bleed />}
       {nonPromptFields.length === 0 && contract && (
         <p className="text-muted-foreground text-[13px]">
           {fields.length > 0
-            ? "Everything configurable here lives on the Prompt tab."
-            : "This node has no configurability."}
+            ? "Configurable prompt fields are under Prompt."
+            : "This node has no settings."}
         </p>
       )}
-      {nonPromptFields.map((f) => (
-        <ConfigFieldRow
-          key={`${node.key}:${f.key}`}
-          field={f}
-          value={node.config?.[f.key]}
-          defaultValue={defaults[f.key]}
-          companionText={companionTextOf(node.config, f.key)}
-          varGroups={freeTextFields.has(f.key) ? varGroups : undefined}
-          invalidRefs={invalidRefs}
-          templateId={templateId}
-          onChange={(v, extra) =>
-            onChange({ config: writeConfig(node.config, f.key, v, extra) })
-          }
-        />
-      ))}
-    </div>
-  );
-}
-
-/** The Config tab's loading skeleton: the ConfigFieldRow field shape. */
-function ConfigFieldsSkeleton() {
-  return (
-    <div className="grid gap-3" aria-hidden>
-      {Array.from({ length: 3 }, (_, i) => (
-        <div key={i} className="grid gap-1.5">
-          <Skeleton className="h-3.5 w-32" />
-          <Skeleton className={cn("w-full rounded-lg", i === 2 ? "h-9" : "h-[102px]")} />
+      {groups.length > 0 && (
+        <div className="grid">
+          {groups.map((group, index) => (
+            <ConfigFieldSection
+              key={`${node.key}:${group.id}`}
+              title={group.title}
+              defaultOpen={index === 0}
+              bleed
+            >
+              {group.fields.map((f) => (
+                <ConfigFieldRow
+                  key={`${node.key}:${f.key}`}
+                  field={f}
+                  value={node.config?.[f.key]}
+                  defaultValue={defaults[f.key]}
+                  companionText={companionTextOf(node.config, f.key)}
+                  varGroups={freeTextFields.has(f.key) ? varGroups : undefined}
+                  invalidRefs={invalidRefs}
+                  templateId={templateId}
+                  onChange={(v, extra) =>
+                    onChange({ config: writeConfig(node.config, f.key, v, extra) })
+                  }
+                />
+              ))}
+              {group.id === secretsNoticeGroupId && noSecretsNotice}
+            </ConfigFieldSection>
+          ))}
         </div>
-      ))}
+      )}
     </div>
   );
 }

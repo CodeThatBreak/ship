@@ -56,47 +56,40 @@ export function InputsTab({
 
   return (
     <div className="grid gap-3">
-      <div className="flex items-center gap-1.5">
-        <p className="text-[12.5px] font-medium m-0">Inputs</p>
+      <div className="flex items-start gap-1.5">
+        <p className="flex-1 text-[12px] leading-relaxed text-muted-foreground m-0">
+          Map a field to override what this node receives.
+        </p>
         <Tooltip>
           <TooltipTrigger
             render={
-              <span className="inline-flex cursor-help text-muted-foreground hover:text-foreground transition-colors">
-                <Info size={12} />
-              </span>
+              <button
+                type="button"
+                aria-label="How input mapping works"
+                className="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground transition-colors"
+              />
             }
-          />
+          >
+            <Info size={12} />
+          </TooltipTrigger>
           <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
             <span className="grid gap-1.5">
               <span>
-                Inherited rows come from the connected parents&apos; outputs —
-                addressed as <code className="font-mono">{`{{input.<field>}}`}</code> in
-                prompts. Re-mapping one writes an override that shadows the
-                inherited value.
+                Inherited rows come from connected nodes. Re-mapping one shadows the inherited value.
               </span>
               <span>
-                Mapped rows are raw JSONata over the flow context (
-                <code className="font-mono">nodes.&lt;key&gt;.output.*</code>,{" "}
-                <code className="font-mono">task.*</code>,{" "}
-                <code className="font-mono">trigger.payload.*</code>,{" "}
-                <code className="font-mono">flow.*</code> /{" "}
-                <code className="font-mono">repo.*</code>) — evaluated when the
-                node runs, overlaying the inherited merge.
+                Custom mappings are JSONata expressions over task, trigger, flow, repo, and upstream node data.
               </span>
             </span>
           </TooltipContent>
         </Tooltip>
       </div>
-      <p className="text-[11px] text-muted-foreground m-0">
-        Inherited rows come from the connected parents&apos; outputs; map a field
-        to pull it from anywhere in the flow context instead.
-      </p>
 
-      {upstream.length === 0 && rows.length === 0 && !editing && (
-        <p className="text-[12px] text-muted-foreground m-0">
-          No upstream node — connect one on the canvas; whatever it publishes
-          becomes this node&apos;s input. You can still map fields from the
-          task context or the trigger payload.
+      {rows.length === 0 && !editing && (
+        <p className="text-[12px] leading-relaxed text-muted-foreground m-0">
+          {upstream.length === 0
+            ? "No upstream node connected. You can still map fields from the task or trigger payload."
+            : "No overrides yet. This node inherits all fields published by connected nodes."}
         </p>
       )}
 

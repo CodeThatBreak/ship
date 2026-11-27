@@ -6,11 +6,11 @@
  */
 import { Input } from '../../../../ui/input';
 import { Field, FieldDescription, FieldLabel } from '../../../../ui/field';
-import { CodeBlock, CodeBlockActions, CodeBlockContent, CodeBlockCopyButton, CodeBlockHeader, CodeBlockTitle } from '../../../../ui/code-block';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../../ui/select';
 import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
 import type { EditorNode } from '../../../types';
 import { SelectOption } from './fields/components/SelectOption';
+import { WebhookRequestExample } from './WebhookRequestExample';
 import {
   contractFieldsOf,
   contextFieldKeyOf,
@@ -28,9 +28,9 @@ export function TriggerTab({
   const source = WAIT_FOR_SOURCES.find((w) => w.value === t.wait_for);
   const contractFields = contractFieldsOf(node.config);
   return (
-    <div className="grid gap-3">
+    <div className="grid gap-5">
       <Field>
-        <FieldLabel htmlFor="node-trigger-type">Trigger type</FieldLabel>
+        <FieldLabel htmlFor="node-trigger-type">Start this node</FieldLabel>
         <Select
           value={t.type}
           onValueChange={(v) => {
@@ -81,7 +81,7 @@ export function TriggerTab({
       {t.type === "debounced" && (
         <Field>
           <FieldLabel htmlFor="node-trigger-quiet-period">
-            Quiet period (minutes)
+            Wait for inactivity (minutes)
           </FieldLabel>
           <Input
             id="node-trigger-quiet-period"
@@ -101,7 +101,7 @@ export function TriggerTab({
       {t.type === "auto" && (
         <Field>
           <FieldLabel htmlFor="node-trigger-wait-for">
-            Wait for event
+            Resume when
           </FieldLabel>
           <Select
             value={t.wait_for ?? null}
@@ -152,7 +152,7 @@ export function TriggerTab({
       {t.wait_for === "timer" && (
         <Field>
           <FieldLabel htmlFor="node-trigger-timer">
-            Timer (minutes)
+            Delay (minutes)
           </FieldLabel>
           <Input
             id="node-trigger-timer"
@@ -166,60 +166,10 @@ export function TriggerTab({
             }
           />
           <FieldDescription>
-            Once the node is ready, it waits this many minutes and then starts
-            automatically.
+            Starts automatically after this delay.
           </FieldDescription>
         </Field>
       )}
-    </div>
-  );
-}
-
-/**
- * The inbound delivery that resumes a `wait_for: webhook` node (§6): the hook
- * is provisioned per flow instance, so the example carries `{hook_id}` /
- * `{secret}` placeholders and a body shaped from the run context fields — the
- * delivery becomes the node's `{{trigger.payload}}`.
- */
-function WebhookRequestExample({
-  fields,
-}: {
-  fields: { key: string; type: string }[];
-}) {
-  const sampleValue = (type: string): unknown =>
-    type === "number"
-      ? 0
-      : type === "boolean"
-        ? true
-        : type === "object"
-          ? {}
-          : type === "array"
-            ? []
-            : "…";
-  const body = fields.length
-    ? JSON.stringify(
-        Object.fromEntries(fields.map((f) => [f.key, sampleValue(f.type)])),
-        null,
-        2,
-      )
-    : "{}";
-  const curl = `curl -X POST /api/hooks/{hook_id} \\
-  -H "webhook-id: demo-delivery-1" \\
-  -H "webhook-timestamp: $(date +%s)" \\
-  -H "x-devflow-secret: {secret}" \\
-  -H "content-type: application/json" \\
-  -d '${body}'`;
-  return (
-    <div className="grid gap-1">
-      <CodeBlock size="sm">
-        <CodeBlockHeader>
-          <CodeBlockTitle>Request example — resumes this node</CodeBlockTitle>
-          <CodeBlockActions>
-            <CodeBlockCopyButton value={curl} />
-          </CodeBlockActions>
-        </CodeBlockHeader>
-        <CodeBlockContent>{curl}</CodeBlockContent>
-      </CodeBlock>
     </div>
   );
 }

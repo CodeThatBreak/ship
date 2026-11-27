@@ -33,9 +33,9 @@ export function LockedBlock({
         aria-expanded={open}
       >
         <ChevronDown size={13} className={cn("text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
-        <span className="text-[11px] font-medium uppercase tracking-[0.5px] text-muted-foreground">{title}</span>
+        <span className="text-[11.5px] font-medium text-muted-foreground">{title}</span>
         {badge && <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">{badge}</span>}
-        <span className="text-[11px] text-muted-foreground">{text.length.toLocaleString()} chars</span>
+        <span className="ml-auto text-[11px] text-muted-foreground">{text.length.toLocaleString()} chars</span>
       </button>
       {open && (
         <div className="grid gap-1">

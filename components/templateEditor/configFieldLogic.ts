@@ -4,7 +4,6 @@
  * bespoke editor, and the pure read/write helpers over the config object.
  * Pure module — the UI lives in `components/`, data hooks in `hooks/`.
  */
-import { NODE_KIND } from "@/constants/nodeKind";
 import {
   asJsonataGroups,
   conditionVarGroups,
@@ -63,25 +62,6 @@ export const secretRefOptions = (
     ? secretNames.map((name) => ({ value: name, label: name }))
     : undefined;
 
-/** The agent-kind knobs that live behind the single "Advanced" collapsible on
- *  the declarative Config tab. The core knobs (mode, prompt, model, base_ref,
- *  effects, output and output_schema — the latter right under output once json
- *  is selected) stay flat; everything the author reaches for less often —
- *  tools/retries, secrets and MCP sources — is grouped. Other declarative
- *  kinds keep their flat form. */
-export const advancedConfigFieldKeys = new Set([
-  "retry_budget",
-  "agent_tools",
-  "secret_refs",
-  "mcp_sources",
-]);
-
-/** True only for the agent kind's advanced knobs — used to partition the
- *  declarative Config form's fields into core (flat) and Advanced (collapsed). */
-export function isAdvancedConfigField(kind: string, key: string): boolean {
-  return kind === NODE_KIND.AGENT && advancedConfigFieldKeys.has(key);
-}
-
 /**
  * The node's vocabulary as the condition/expression editors' groups (Phase 5):
  * brace-stripped, minus "My inputs" (the flow context map has no `input`
@@ -134,13 +114,12 @@ export function appendConfigRef(current: string, ref: string): string {
   return current ? (current.endsWith(" ") ? current : `${current} `) + ref : ref;
 }
 
-/** The placeholder hint for a knob's catalog/class default — the human
- *  "(default)" / "(default: …)" text under plain inputs and selects. */
+/** The placeholder hint for a knob's catalog/class default. */
 export function describeDefault(v: unknown): string {
-  if (v == null || v === "") return "(default)";
+  if (v == null || v === "") return "Use default";
   if (typeof v === "string")
     return v.length > 60
-      ? `(default: ${v.slice(0, 60)}…)`
-      : `(default: ${v})`;
-  return `(default: ${JSON.stringify(v)})`;
+      ? `Default: ${v.slice(0, 60)}…`
+      : `Default: ${v}`;
+  return `Default: ${JSON.stringify(v)}`;
 }

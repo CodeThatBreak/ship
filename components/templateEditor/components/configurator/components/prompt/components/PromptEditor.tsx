@@ -78,8 +78,8 @@ export function PromptEditor({
           className="rounded-b-lg border border-t-0 border-border bg-muted/40 px-3 py-2 select-none"
           aria-label="Engine rules — locked, appended on every run"
         >
-          <p className="flex items-center gap-1 text-[10px] font-medium uppercase tracking-wide text-muted-foreground m-0 mb-1">
-            <Lock size={10} /> Engine rules · locked
+          <p className="flex items-center gap-1 text-[10.5px] font-medium text-muted-foreground m-0 mb-1.5">
+            <Lock size={10} /> Engine rules (locked)
           </p>
           {lockedLines.map((line, i) => (
             <div key={i} className="flex items-start gap-1.5">

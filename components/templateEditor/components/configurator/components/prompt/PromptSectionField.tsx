@@ -18,7 +18,6 @@
 import { useState } from "react";
 import { Info, Lock } from "lucide-react";
 import { FieldTitle } from '../../../../../ui/field';
-import { Badge } from '../../../../../ui/badge';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../../ui/tooltip';
 import { PromptEditor } from "./components/PromptEditor";
 import { LockedBlock } from '../fields/components/LockedBlock';
@@ -85,16 +84,19 @@ export function PromptSectionField({
         <Tooltip>
           <TooltipTrigger
             render={
-              <span className="inline-flex cursor-help text-muted-foreground hover:text-foreground transition-colors">
-                <Info size={12} />
-              </span>
+              <button
+                type="button"
+                aria-label={`About ${field.label}`}
+                className="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground transition-colors"
+              />
             }
-          />
+          >
+            <Info size={12} />
+          </TooltipTrigger>
           <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
             {field.help ?? "Type @ to insert an upstream variable — refs resolve at run time."}
           </TooltipContent>
         </Tooltip>
-        {section && <Badge variant="outline" className="text-[10px]">{section.label}</Badge>}
       </div>
 
       {/* ── part 1: your prompt (built-in body prefilled, engine rules locked) ─ */}

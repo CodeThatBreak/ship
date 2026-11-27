@@ -6,7 +6,7 @@
  *    "(default)" option — the effective value always resolves to one of the
  *    options (the catalog default shows as its own choice)
  *  - icon: the effective value is always one of the options (no empty item)
- *  - plain: a sentinel item resets to the default.
+ *  - plain: a sentinel item resets to the default ("Use default").
  */
 import {
   Select,

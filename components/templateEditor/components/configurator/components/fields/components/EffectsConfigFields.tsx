@@ -44,11 +44,11 @@ export function EffectsConfigFields({
         return (
           <Field key={section.key}>
             <FieldLabel>{section.label}</FieldLabel>
-            <div className="grid gap-1.5 rounded-lg border border-border p-2">
+            <div className="grid gap-1">
               {section.verbs.map((verb) => (
                 <label
                   key={verb.value}
-                  className="flex items-center justify-between gap-2 text-[12.5px] cursor-pointer"
+                  className="flex items-center justify-between gap-3 rounded-md py-1.5 text-[12.5px] cursor-pointer hover:bg-muted/40"
                 >
                   <span className="leading-tight">{verb.label}</span>
                   <Switch

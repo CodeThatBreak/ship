@@ -87,7 +87,9 @@ export function EditRow({
               className="w-full rounded-lg border-border bg-card font-mono text-[12px]"
               aria-label="Mapping source"
             >
-              <SelectValue placeholder="Pick a source…" />
+              <SelectValue placeholder="Pick a source…">
+                {custom ? "Custom expression" : undefined}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               {upstream.map((src) => (

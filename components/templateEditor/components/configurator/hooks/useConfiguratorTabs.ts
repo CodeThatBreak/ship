@@ -1,16 +1,8 @@
 "use client";
 import { useState } from "react";
-import {
-  ArrowLeftRight,
-  ClipboardList,
-  ListChecks,
-  MessageSquareText,
-  SlidersHorizontal,
-  Zap,
-  type LucideIcon,
-} from "lucide-react";
 import type { EditorNode, NodeContract } from "../../../types";
-import { promptEditorKeys } from '../../../configFieldLogic';
+import { promptEditorKeys } from "../../../configFieldLogic";
+import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from "@/constants/nodeKind";
 
 export const CONFIGURATOR_TAB = {
   TRIGGER: "trigger",
@@ -24,42 +16,53 @@ export const CONFIGURATOR_TAB = {
 export type ConfiguratorTab = (typeof CONFIGURATOR_TAB)[keyof typeof CONFIGURATOR_TAB];
 
 export const TAB_LABELS: Record<ConfiguratorTab, string> = {
-  [CONFIGURATOR_TAB.TRIGGER]: "Trigger",
+  [CONFIGURATOR_TAB.TRIGGER]: "Run",
   [CONFIGURATOR_TAB.INPUTS]: "Inputs",
   [CONFIGURATOR_TAB.PROMPT]: "Prompt",
-  [CONFIGURATOR_TAB.CONFIG]: "Config",
-  [CONFIGURATOR_TAB.CONTRACT]: "Inputs & outputs",
+  [CONFIGURATOR_TAB.CONFIG]: "Settings",
+  [CONFIGURATOR_TAB.CONTRACT]: "Data contract",
   [CONFIGURATOR_TAB.OUTPUT]: "Start fields",
 };
-
-/** Icon paired with each tab label in the configurator's tab strip. */
-export const TAB_ICONS: Record<ConfiguratorTab, LucideIcon> = {
-  [CONFIGURATOR_TAB.TRIGGER]: Zap,
-  [CONFIGURATOR_TAB.INPUTS]: ArrowLeftRight,
-  [CONFIGURATOR_TAB.PROMPT]: MessageSquareText,
-  [CONFIGURATOR_TAB.CONFIG]: SlidersHorizontal,
-  [CONFIGURATOR_TAB.CONTRACT]: ListChecks,
-  [CONFIGURATOR_TAB.OUTPUT]: ClipboardList,
-};
-
-import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from "@/constants/nodeKind";
 
 const isStartNode = (node: EditorNode): boolean =>
   node.nodeTemplateId === BUILTIN_TEMPLATE_ID.START ||
   (node.isBuiltin && (node.catalogName ?? "").toLowerCase() === CATALOG_KEY.START);
 
-const pickInitialTab = (
+const hasPromptFields = (contract: NodeContract | null): boolean =>
+  (contract?.config?.fields ?? []).some((field) => promptEditorKeys.has(field.key));
+
+/** Open on the work a node is usually selected to edit, not its trigger. */
+export const pickInitialConfiguratorTab = (
   node: EditorNode,
   contract: NodeContract | null,
 ): ConfiguratorTab => {
   if (isStartNode(node)) return CONFIGURATOR_TAB.TRIGGER;
-  const emptyConfig = Object.keys(node.config ?? {}).length === 0;
-  const hasPrompt = (contract?.config?.fields ?? []).some((f) =>
-    promptEditorKeys.has(f.key),
-  );
-  if (emptyConfig && hasPrompt) return CONFIGURATOR_TAB.PROMPT;
-  if (emptyConfig) return CONFIGURATOR_TAB.CONFIG;
-  return CONFIGURATOR_TAB.TRIGGER;
+  if (hasPromptFields(contract)) return CONFIGURATOR_TAB.PROMPT;
+  return CONFIGURATOR_TAB.CONFIG;
+};
+
+export const configuratorTabsFor = (
+  node: EditorNode,
+  contract: NodeContract | null,
+): readonly ConfiguratorTab[] => {
+  if (isStartNode(node)) {
+    return [CONFIGURATOR_TAB.TRIGGER, CONFIGURATOR_TAB.OUTPUT];
+  }
+  if (hasPromptFields(contract)) {
+    return [
+      CONFIGURATOR_TAB.PROMPT,
+      CONFIGURATOR_TAB.CONFIG,
+      CONFIGURATOR_TAB.INPUTS,
+      CONFIGURATOR_TAB.TRIGGER,
+      CONFIGURATOR_TAB.CONTRACT,
+    ];
+  }
+  return [
+    CONFIGURATOR_TAB.CONFIG,
+    CONFIGURATOR_TAB.INPUTS,
+    CONFIGURATOR_TAB.TRIGGER,
+    CONFIGURATOR_TAB.CONTRACT,
+  ];
 };
 
 /** What the initial-pick reset is keyed on: which node is configured and
@@ -81,38 +84,15 @@ export const useConfiguratorTabs = ({
   const [settledSignature, setSettledSignature] = useState(() =>
     pickSignature(node, contract),
   );
-  const [tab, setTab] = useState(() => pickInitialTab(node, contract));
+  const [tab, setTab] = useState(() => pickInitialConfiguratorTab(node, contract));
 
-  // re-pick ONLY when a different node opens, or once its contract first
-  // settles (the pick needs the contract's prompt fields). Adjusted during
-  // render (the documented derive-state pattern) so the reset can't fire on
-  // every field patch, where `node`/`contract` are rebuilt each time.
+  // Re-pick only when a different node opens, or once its contract first
+  // settles. Adjusting during render keeps the reset out of an effect.
   const signature = pickSignature(node, contract);
   if (signature !== settledSignature) {
     setSettledSignature(signature);
-    setTab(pickInitialTab(node, contract));
+    setTab(pickInitialConfiguratorTab(node, contract));
   }
 
-  const hasPromptFields = (contract?.config?.fields ?? []).some((f) =>
-    promptEditorKeys.has(f.key),
-  );
-  const start = isStartNode(node);
-  const tabs: readonly ConfiguratorTab[] = start
-    ? [CONFIGURATOR_TAB.TRIGGER, CONFIGURATOR_TAB.OUTPUT]
-    : hasPromptFields
-      ? [
-          CONFIGURATOR_TAB.TRIGGER,
-          CONFIGURATOR_TAB.INPUTS,
-          CONFIGURATOR_TAB.PROMPT,
-          CONFIGURATOR_TAB.CONFIG,
-          CONFIGURATOR_TAB.CONTRACT,
-        ]
-      : [
-          CONFIGURATOR_TAB.TRIGGER,
-          CONFIGURATOR_TAB.INPUTS,
-          CONFIGURATOR_TAB.CONFIG,
-          CONFIGURATOR_TAB.CONTRACT,
-        ];
-
-  return { tab, setTab, tabs };
+  return { tab, setTab, tabs: configuratorTabsFor(node, contract) };
 };

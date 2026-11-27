@@ -1,12 +1,9 @@
 "use client";
-/**
- * The multi-select config knob (the MCP sources field), extracted from
- * ConfigFieldRow.tsx: a checkbox group over the field's options, writing the
- * picked values as a string array — clearing every box drops the override so
- * the catalog/class default applies.
- */
+/** A compact multi-select group with optional help for each choice. */
+import { Info } from "lucide-react";
 import { Checkbox } from '../../../../../../ui/checkbox';
 import { Field } from '../../../../../../ui/field';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../../../ui/tooltip';
 import { FieldHeading } from "./FieldHeading";
 
 export function MultiCheckboxField({
@@ -21,33 +18,46 @@ export function MultiCheckboxField({
   return (
     <Field>
       <FieldHeading field={field} />
-      <div className="grid gap-1.5 rounded-lg border border-border p-2">
-        {(field.options ?? []).map((o) => {
-          const checked = selected.includes(o.value);
+      <div className="grid gap-1">
+        {(field.options ?? []).map((option) => {
+          const checked = selected.includes(option.value);
           return (
-            <label
-              key={o.value}
-              className="flex items-start gap-2 text-[12.5px] cursor-pointer"
+            <div
+              key={option.value}
+              className="flex items-start gap-2 rounded-md py-1.5 hover:bg-muted/40"
             >
-              <Checkbox
-                checked={checked}
-                onCheckedChange={(v) => {
-                  const next =
-                    v === true
-                      ? [...selected, o.value]
-                      : selected.filter((s) => s !== o.value);
-                  onChange(next.length ? next : undefined);
-                }}
-              />
-              <span className="leading-tight">
-                {o.label}
-                {o.description && (
-                  <span className="block text-[11px] text-muted-foreground">
-                    {o.description}
-                  </span>
-                )}
-              </span>
-            </label>
+              <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2 text-[12.5px]">
+                <Checkbox
+                  checked={checked}
+                  onCheckedChange={(value) => {
+                    const next =
+                      value === true
+                        ? [...selected, option.value]
+                        : selected.filter((item) => item !== option.value);
+                    onChange(next.length ? next : undefined);
+                  }}
+                />
+                <span className="leading-tight">{option.label}</span>
+              </label>
+              {option.description && (
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <button
+                        type="button"
+                        aria-label={`About ${option.label}`}
+                        className="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground transition-colors"
+                      />
+                    }
+                  >
+                    <Info size={12} />
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
+                    {option.description}
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
           );
         })}
       </div>

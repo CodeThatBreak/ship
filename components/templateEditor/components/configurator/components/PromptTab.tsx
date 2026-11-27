@@ -9,7 +9,7 @@
  * declarative kinds edit their free-standing prompt (no split yet).
  */
 import { useEffect } from "react";
-import { Spinner } from '../../../../ui/spinner';
+import { Skeleton } from '../../../../ui/skeleton';
 import type { NodeContract } from '../../../types';
 import { promptEditorKeys, writeConfig } from '../../../configFieldLogic';
 import { PromptSectionField, type PromptTemplateSection } from './prompt/PromptSectionField';
@@ -55,9 +55,10 @@ export function PromptTab({
 
   if (!contract) {
     return (
-      <p className="text-muted-foreground text-[13px]">
-        <Spinner /> Loading prompt…
-      </p>
+      <div className="grid gap-2" aria-hidden>
+        <Skeleton className="h-4 w-20" />
+        <Skeleton className="h-48 w-full rounded-lg" />
+      </div>
     );
   }
   const defaults = (contract.config?.defaults ?? {}) as Record<string, unknown>;
