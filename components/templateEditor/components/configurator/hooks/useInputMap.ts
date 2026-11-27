@@ -6,6 +6,7 @@
  * (Cancel is a plain close, Remove drops an override).
  */
 import { useCallback, useMemo, useState } from "react";
+import { INPUT_FIELD_NAME_PATTERN } from "@/constants/inputFields";
 import type { EditorNode } from "../../../types";
 import { mergeUpstreamFields, resolveMapExpr, type UpstreamVarSource } from "../../../variables";
 
@@ -16,9 +17,9 @@ export interface SourceField {
   type?: string;
 }
 
-/** A field name the persisted inputMap can carry: lowercase slug. */
-export function slugOk(s: string): boolean {
-  return /^[a-z][a-z0-9_]*$/.test(s);
+/** Whether a persisted inputMap target is a valid input field identifier. */
+export function inputFieldNameOk(s: string): boolean {
+  return INPUT_FIELD_NAME_PATTERN.test(s);
 }
 
 /** The string-valued subset of the node's inputMap (the engine ignores
@@ -93,7 +94,7 @@ export function useInputMap({
     (name: string, expr: string) => {
       const n = name.trim();
       const e = expr.trim();
-      if (!n || !slugOk(n) || !e) return;
+      if (!n || !inputFieldNameOk(n) || !e) return;
       const m: Record<string, string> = { ...map };
       const origin = editing?.originName;
       if (origin && origin !== n) delete m[origin];

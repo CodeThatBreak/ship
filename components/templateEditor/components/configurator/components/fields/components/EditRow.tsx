@@ -19,7 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../../../../ui/select';
-import { slugOk, type InputMapEdit, type SourceField } from '../../../hooks/useInputMap';
+import { inputFieldNameOk, type InputMapEdit, type SourceField } from '../../../hooks/useInputMap';
 import {
   FLOW_REPO_FIELDS,
   asJsonataGroups,
@@ -58,7 +58,7 @@ export function EditRow({
   const known = resolveMapExpr(expr, { upstream, taskFields, triggerFields });
   const custom = known == null;
   const trimmedName = name.trim();
-  const nameBad = trimmedName !== "" && !slugOk(trimmedName);
+  const nameBad = trimmedName !== "" && !inputFieldNameOk(trimmedName);
   const addable = trimmedName !== "" && !nameBad && expr.trim() !== "";
   return (
     <div className="grid gap-1.5 px-3 py-2 bg-muted/30 first:rounded-t-lg last:rounded-b-lg">
@@ -74,7 +74,7 @@ export function EditRow({
           />
           {nameBad && (
             <p className="text-[10.5px] text-warning m-0">
-              lowercase letters, digits and _ — starts with a letter
+              letters, digits and underscores — starts with a letter or _
             </p>
           )}
         </div>

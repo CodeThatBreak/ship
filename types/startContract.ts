@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INPUT_FIELD_NAME_PATTERN } from "@/constants/inputFields";
 
 /**
  * The Start node's contract (§5): the declared fields a flow starts with.
@@ -34,7 +35,7 @@ export const StartContractFieldSchema = z.object({
   key: z
     .string()
     .min(1, "a field needs a name")
-    .regex(/^[A-Za-z_][A-Za-z0-9_]*$/, "field names use letters, digits and underscores"),
+    .regex(INPUT_FIELD_NAME_PATTERN, "field names use letters, digits and underscores"),
   label: z.string().optional(),
   type: z.enum(START_FIELD_TYPES).default("string"),
   required: z.boolean().default(false),
