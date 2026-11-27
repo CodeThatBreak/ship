@@ -8,6 +8,7 @@ import { GitCommandError } from "./gitErrors";
 import {
   GitRunner,
   GIT_COMMAND_TIMEOUT_MS,
+  GIT_FETCH_TIMEOUT_MS,
   GIT_WORKTREE_ADD_TIMEOUT_MS,
   MAX_GIT_BUFFER,
   gitRunner,
@@ -193,7 +194,12 @@ export interface WorktreeCreateResult {
   branch: string;
   /** branch actually checked out after create/switch */
   headBranch: string;
-  /** the base ref the branch was created from (null when reused) */
+  /**
+   * The base ref the branch was created from (null when reused). On the
+   * origin-only fallback this is `origin/<branch>` — the worktree tracks the
+   * remote branch (adopted external lineage), not a branch fabricated off a
+   * resolved base.
+   */
   base: string | null;
   /** true when the dir already held a registered worktree (reused, not created) */
   reused: boolean;
@@ -305,8 +311,16 @@ export class Worktrees {
    * (the same chain localBranchState uses) — the worktree bases off the freshest
    * available snapshot of the repo's default branch.
    *
+   * Origin-only external branches (no `refs/heads/<branch>`) are ADOPTED, not
+   * fabricated: a bounded best-effort fetch, then — when `refs/remotes/origin/
+   * <branch>` exists — `worktree add --track -b <branch> <dir> origin/<branch>`,
+   * a local branch with the external branch's name carrying its commits
+   * (resolve D-R1). A failed fetch just misses the probe and keeps today's
+   * create-new behavior.
+   *
    * Side effects (best-effort, warn-only, per Orca): `branch.<branch>.base`
-   * provenance config + `push.autoSetupRemote=true` so the first plain push
+   * provenance config (create-new path only — an adopted branch has no
+   * fabricated lineage) + `push.autoSetupRemote=true` so the first plain push
    * from a fresh worktree branch just works.
    */
   async createWorktree(input: CreateWorktreeInput): Promise<WorktreeCreateResult> {
@@ -337,11 +351,25 @@ export class Worktrees {
       // branch already exists (e.g. a crashed run left it with commits) — check it out
       await this.gitWorktreeAdd(repoPath, [dir, "--end-of-options", branch], input.addTimeoutMs);
     } else {
-      base = await this.resolveBaseRef(repoPath, input.base);
-      // --no-track: don't inherit the base's upstream (status would misreport
-      // "behind by N" pre-push; the first push sets tracking via autoSetupRemote)
-      await this.gitWorktreeAdd(repoPath, ["--no-track", "-b", branch, dir, base], input.addTimeoutMs);
-      await this.setBranchBaseConfig(repoPath, branch, base);
+      // origin-only external branch (resolve D-R1): before fabricating a fresh
+      // branch off base — silent wrong work, the worst failure class — fetch
+      // and probe the remote ref; present → a local branch with the external
+      // branch's NAME, tracking origin, carrying its commits
+      await this.fetchBranchBestEffort(repoPath, branch);
+      if (await this.refExists(repoPath, `refs/remotes/origin/${branch}`)) {
+        base = `origin/${branch}`;
+        await this.gitWorktreeAdd(
+          repoPath,
+          ["--track", "-b", branch, dir, base],
+          input.addTimeoutMs,
+        );
+      } else {
+        base = await this.resolveBaseRef(repoPath, input.base);
+        // --no-track: don't inherit the base's upstream (status would misreport
+        // "behind by N" pre-push; the first push sets tracking via autoSetupRemote)
+        await this.gitWorktreeAdd(repoPath, ["--no-track", "-b", branch, dir, base], input.addTimeoutMs);
+        await this.setBranchBaseConfig(repoPath, branch, base);
+      }
     }
     await this.setPushAutoSetupRemote(repoPath);
 
@@ -490,6 +518,18 @@ export class Worktrees {
     return resolveWorktreeBaseRef((ref) => this.refExists(repoPath, ref), base);
   }
 
+  /**
+   * Best-effort fetch of one branch from origin (resolve D-R1/D-R2): bounded
+   * like the file's other git calls; failure is tolerated — the remote-ref
+   * probe below just misses. The user's hub remote and their credentials —
+   * the same trust model as the first origin push attempt.
+   */
+  private async fetchBranchBestEffort(runDir: string, branch: string): Promise<void> {
+    await this.git(["-C", runDir, "fetch", "origin", "--end-of-options", branch], {
+      timeout: GIT_FETCH_TIMEOUT_MS,
+    }).catch(() => {});
+  }
+
   private async refExists(repoPath: string, ref: string): Promise<boolean> {
     try {
       await this.git(["-C", repoPath, "rev-parse", "--verify", "--quiet", ref]);
@@ -522,6 +562,18 @@ export class Worktrees {
     try {
       if (await this.refExists(dir, `refs/heads/${branch}`)) {
         await this.git(["-C", dir, "checkout", "--end-of-options", branch], { timeout: GIT_TIMEOUT_MS });
+        return { headBranch: branch, switched: true };
+      }
+      // origin-only external branch (resolve D-R2): the same fallback as the
+      // create path — fetch (the worktree shares the hub's object database and
+      // remote config), probe the remote ref, then track it instead of
+      // fabricating a fresh branch off base
+      await this.fetchBranchBestEffort(dir, branch);
+      if (await this.refExists(dir, `refs/remotes/origin/${branch}`)) {
+        await this.git(
+          ["-C", dir, "checkout", "--track", "-b", branch, "--end-of-options", `origin/${branch}`],
+          { timeout: GIT_TIMEOUT_MS },
+        );
         return { headBranch: branch, switched: true };
       }
       const baseRef = await this.resolveBaseRef(dir, base);
