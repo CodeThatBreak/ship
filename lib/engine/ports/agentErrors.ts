@@ -49,3 +49,20 @@ export class AgentRunWorkspaceError extends ValidationError {
     super("Local agent runs require a workspace path (cwd or workspace)");
   }
 }
+
+/**
+ * The local agent run was pinned to a branch (`AgentStartSpec.startingRef`)
+ * that could not be checked out in the workspace — the run would silently
+ * start on whatever ref the workspace already had on (the wrong-work failure
+ * class), so it is refused instead.
+ */
+export class AgentBranchCheckoutError extends UpstreamError {
+  constructor(
+    readonly branch: string,
+    readonly workspace: string,
+    readonly lastCause: unknown,
+  ) {
+    const detail = lastCause instanceof Error ? lastCause.message : String(lastCause);
+    super(`could not check out branch "${branch}" in ${workspace} — refused to start on the wrong ref — ${detail}`);
+  }
+}

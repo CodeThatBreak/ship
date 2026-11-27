@@ -15,7 +15,7 @@ import { SETTINGS_KEYS } from "@/constants/settings";
 import { settingBoolean, settingNumber } from "../../schemas/settingValues";
 import { GIT_FETCH_TIMEOUT_MS, runGit } from "../../git/boundedExec";
 import { assertValidBranchName } from "../../git/branchName";
-import { AgentRunTimeoutError } from "../../engine/ports/agentErrors";
+import { AgentBranchCheckoutError, AgentRunTimeoutError } from "../../engine/ports/agentErrors";
 import { LocalAgentHost } from "./host/localAgentHost";
 import type { LocalAgentHostRunInput } from "./host/types/localAgentHostTypes";
 
@@ -24,7 +24,7 @@ export interface LocalAgentInput {
   workspace: string; // local repo path
   mode?: "agent" | "plan";
   model?: string;
-  branch?: string; // best-effort checkout before starting
+  branch?: string; // checkout before starting — a failed checkout fails the run
   sessionId?: string; // resume a previous local agent (follow-ups)
   cwd?: string; // worktree override (defaults to workspace)
   /** ambient setting layers supplying MCP servers (Cursor local.settingSources) */
@@ -130,7 +130,19 @@ export class LocalAgentService {
     return cursorAgent.listCatalog();
   }
 
-  /** Best-effort: make sure the workspace is on the requested branch. */
+  /**
+   * Make sure the workspace is on the requested branch — or, when the branch
+   * itself cannot be checked out, detached at its origin ref. Ordered fallbacks
+   * (each strictly widens the previous):
+   *  1. plain checkout — the branch exists locally or DWIM-creates off origin;
+   *  2. `checkout -b` off origin/<branch> — covers DWIM being off;
+   *  3. detached at origin/<branch> — covers the branch being checked out in
+   *     another worktree (git's same-branch guard): a fresh `-b` can never fix
+   *     that, the branch already exists, so the run starts at the same commit
+   *     without stealing the ref.
+   * Throws when every checkout fails — starting the run on whatever ref the
+   * workspace already had on is silent wrong work, the worst failure class.
+   */
   private async ensureBranch(workspace: string, branch: string): Promise<void> {
     await assertValidBranchName(branch);
     const prefix = ["-C", workspace];
@@ -139,9 +151,21 @@ export class LocalAgentService {
     }).catch(() => {});
     const { stdout: cur } = await runGit([...prefix, "rev-parse", "--abbrev-ref", "HEAD"]);
     if (cur.trim() === branch) return;
-    await runGit([...prefix, "checkout", "--end-of-options", branch]).catch(async () => {
-      await runGit([...prefix, "checkout", "-b", branch, "--end-of-options", `origin/${branch}`]);
-    });
+    const attempts: readonly string[][] = [
+      ["checkout", "--end-of-options", branch],
+      ["checkout", "-b", branch, "--end-of-options", `origin/${branch}`],
+      ["checkout", "--detach", "--end-of-options", `origin/${branch}`],
+    ];
+    let lastError: unknown = null;
+    for (const args of attempts) {
+      try {
+        await runGit([...prefix, ...args]);
+        return;
+      } catch (e: unknown) {
+        lastError = e;
+      }
+    }
+    throw new AgentBranchCheckoutError(branch, workspace, lastError);
   }
 
   /**
@@ -171,7 +195,10 @@ export class LocalAgentService {
     }
     const opts = await this.defaults();
     if (input.branch && input.mode !== "plan") {
-      await this.ensureBranch(input.workspace, input.branch).catch(() => {});
+      // A failed checkout fails the run BEFORE the agent starts — running on
+      // the workspace's existing ref after an explicit branch request is the
+      // silent-wrong-work failure the AgentBranchCheckoutError exists for.
+      await this.ensureBranch(input.workspace, input.branch);
     }
 
     const run: LocalAgentHostRunInput = {
