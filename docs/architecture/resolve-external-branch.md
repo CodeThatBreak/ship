@@ -207,7 +207,7 @@ B1–B4 / C1–C7 rows, carried here so the plan is buildable standalone):
 
 | # | Case | Handling | Status |
 | --- | --- | --- | --- |
-| B1 | Flow created from a resolve-only (or gateless) template, debounced comments trigger | Entry-position node arms at flow start → `waiting` with `wait_until` stamped; no upstream needed | new |
+| B1 | Flow created from a resolve-only (or gateless) template, debounced comments trigger | Entry-position node arms at flow start → `waiting` with `wait_until` stamped; no upstream needed | delivered (start-walk path). Outstanding half: UI-created flows pass no `autoStart` and chainless templates have no auto start node, so `flowFactory.create` never calls the walk — tracked as the shared entry-position auto-start condition in [`pipeline-external-watch.md`](./pipeline-external-watch.md) Phase 2 (closes this and gate J1 together) |
 | B2 | Armed, zero open comments (or no MR attached yet) | Sweep defers each quiet window — holds indefinitely; the first comment after attach starts the first real window | new |
 | B3 | Cold flow invisibility (nothing attached) | Comment ingestion is MR-scoped: an unattached flow is not polled — the first attach comes from the `resolve` action with `branch`, a `RUN_NODE` input, or the template inputMap | pinned by test (new) |
 | B4 | Quiet elapsed, comments open, chain idle | Sweep fires (`resumeWait` claim) → normal resolve run | current (arming is new) |
