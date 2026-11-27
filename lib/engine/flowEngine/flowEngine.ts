@@ -94,7 +94,7 @@ export class FlowEngine {
     this.factory = new FlowFactory(this, parts.nodeStore);
     this.comments = new CommentIngestor(this, this.waits);
     this.chain = createSdlcChain(this);
-    registerRuntimeEffects(this.effects, this, this.chain);
+    registerRuntimeEffects(this.effects, this, this.chain, this.waits);
     this.approvals = new FlowApprovalService(this);
     this.chats = new FlowChatService(this);
     this.retries = new FlowRetryService(this);
@@ -371,7 +371,7 @@ export class FlowEngine {
 
   // ── flow start ────────────────────────────────────────────────────────────
 
-  /** Start a flow's automatic nodes (webhook/schedule-started flows, §6): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; approval runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler. */
+  /** Start a flow's automatic nodes (webhook/schedule-started flows, §6): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; approval runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them). */
   async start(flowId: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) throw new Error('this flow has no template graph');
@@ -381,6 +381,7 @@ export class FlowEngine {
         if (!(await this.joinSatisfied(flowId, g, spec.key))) continue;
         await this.startNodeStage(flowId, spec.key);
       }
+      await this.waits.armEntryCommentWaits(flowId);
     });
   }
 

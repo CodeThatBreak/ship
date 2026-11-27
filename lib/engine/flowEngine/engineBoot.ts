@@ -4,6 +4,7 @@ import type { EffectRegistry } from "../runtime/effects/effectRegistry";
 import type { ChainHost } from "../nodes/chains/types/chainHost";
 import type { SdlcChain } from "../nodes/chains/sdlcChain";
 import type { DeclarativeEffectsHost } from "../nodes/declarativeEffects";
+import type { WaitStore } from "../runtime/waits/waitStore";
 import { registerSdlcEffects } from "../nodes/chains/sdlcEffects";
 import { registerDeclarativeEffects } from "../nodes/declarativeEffects";
 import { verbRegistry } from "../runtime/effects/verbs/verbWiring";
@@ -25,7 +26,8 @@ export const registerRuntimeEffects = (
   effects: EffectRegistry,
   host: ChainHost & DeclarativeEffectsHost,
   chain: SdlcChain,
+  waits: Pick<WaitStore, "rearmAfterCycle">,
 ): void => {
-  registerSdlcEffects(effects, host, chain);
+  registerSdlcEffects(effects, host, chain, waits);
   registerDeclarativeEffects(effects, verbRegistry, host);
 };

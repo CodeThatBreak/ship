@@ -6,6 +6,7 @@ import { TRIGGER_SOURCE } from "../triggers/constants/triggerSources";
 import { registerSdlcEffects } from "../../nodes/chains/sdlcEffects";
 import type { ChainHost } from "../../nodes/chains/types/chainHost";
 import type { SdlcChain } from "../../nodes/chains/sdlcChain";
+import type { WaitStore } from "../../runtime/waits/waitStore";
 import { NODE_KEYS } from "../../constants/nodeKeys";
 import type { EffectCtx, NodeEffects } from "./types/nodeEffects";
 import { VerbRegistry } from "./verbRegistry";
@@ -90,7 +91,7 @@ describe("EffectRegistry (step 07 — Invariant 8)", () => {
 describe("EffectRegistry built-in snapshot (the F1 guard)", () => {
   it("registers exactly the built-ins' def keys plus the runtime-owned wildcards — never a literal declarative def key", () => {
     const registry = new EffectRegistry();
-    registerSdlcEffects(registry, inert<ChainHost>(), inert<SdlcChain>());
+    registerSdlcEffects(registry, inert<ChainHost>(), inert<SdlcChain>(), inert<Pick<WaitStore, "rearmAfterCycle">>());
     // task 10: the declarative wildcard effects — relevance comes from the
     // node's config, so the registration is wildcard-only (Invariant F1: no
     // literal declarative def key ever enters this registry)

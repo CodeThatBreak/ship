@@ -118,6 +118,49 @@ export class WaitStore {
   }
 
   /**
+   * Flow-start arming (the standing listener, resolve-external-branch.md
+   * B1/B10): every ENTRY-position debounced-comments node — no incoming
+   * `next` edge, so no upstream completion will ever arm it — holds its
+   * quiet window when the flow starts, with the per-node `quiet_minutes`
+   * winning over the default. A node already moved past `pending`
+   * (running/waiting/done) is never touched; loop edges into the node do
+   * NOT disqualify — only a `next` edge means "has an upstream".
+   */
+  async armEntryCommentWaits(flowId: string): Promise<void> {
+    const g = await templateStore.graphForFlow(flowId);
+    if (!g) return;
+    for (const spec of g.nodes) {
+      if (spec.trigger.type !== "debounced" || spec.trigger.waitFor !== "comments") continue;
+      if (g.edges.some((e) => e.kind === "next" && e.to === spec.key)) continue;
+      if ((await this.host.nodeStatus(flowId, spec.key)) !== "pending") continue;
+      await this.armNodeWait(flowId, spec.key, "comments", await this.debounceMinutesForNode(flowId, spec.key, spec));
+    }
+  }
+
+  /**
+   * Re-arm after a cycle (resolve-external-branch.md B5/B7 — the listener
+   * must survive its own success): a debounced-comments node that still
+   * holds `done` re-arms its quiet window through the declared `rearmWait`
+   * transition — the fresh `wait_until` rides the same statement as the
+   * status write. A loop-reset node is `pending` (LoopJoin owns it) and a
+   * failed node holds for manual retry — neither re-arms. App-clock
+   * stamping matches `armNodeWait` (only the sweep compares, and it
+   * compares on DB time).
+   */
+  async rearmAfterCycle(flowId: string, nodeKey: string): Promise<void> {
+    if ((await this.host.nodeStatus(flowId, nodeKey)) !== "done") return;
+    const spec = (await templateStore.graphForFlow(flowId))?.byKey.get(nodeKey);
+    if (spec?.trigger.type !== "debounced" || spec.trigger.waitFor !== "comments") return;
+    const minutes = await this.debounceMinutesForNode(flowId, nodeKey, spec);
+    await this.host.setNodeStatus(flowId, nodeKey, "rearmWait", {
+      patch: { wait_until: new Date(Date.now() + minutes * 60_000) },
+      detail:
+        `re-armed for new comments (quiet period ${minutes} min — new comments restart it; ` +
+        "the poller fires it when the gate is clear)",
+    });
+  }
+
+  /**
    * Restart the comment quiet period: every waiting debounced node's
    * `wait_until` moves to `now() + debounce minutes` (DB-server time). Each
    * new open comment calls this — the resolve only fires once the flow has
