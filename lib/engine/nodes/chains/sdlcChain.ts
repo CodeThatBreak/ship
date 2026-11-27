@@ -174,13 +174,17 @@ export class SdlcChain {
    * The claim (manualStage from-set + the chain in-flight guard in the same
    * conditional UPDATE) is the duplicate fence: the loser emits the typed
    * `skipped_duplicate_trigger` event and the caller's route answers 409 —
-   * the old silent `chainBusy` return is gone (step 06).
+   * the old silent `chainBusy` return is gone (step 06). `branch` (H1, the
+   * panel/API attach lever for a cold standalone flow, mirroring the resolve
+   * action's C-R1) feeds the run input's `branchName` — poller, webhook and
+   * chat callers pass none and resolve as before.
    */
   async triggerPipelineGate(
     flowId: string,
     pipelineId?: number,
     model?: string,
     source: TriggerSource = TRIGGER_SOURCE.UI,
+    branch?: string,
   ): Promise<TriggerResult> {
     const gate = await this.host.gateKey(flowId);
     if (!gate) throw new Error("this flow template has no pipeline gate node");
@@ -194,7 +198,7 @@ export class SdlcChain {
     if (!result.started) return result;
     this.host.bg(flowId, gate, async () => {
       await this.host.runNode(flowId, gate, {
-        branchName: null, pipelineId: pipelineId ?? null, guidance: null, model: model ?? null,
+        branchName: branch ?? null, pipelineId: pipelineId ?? null, guidance: null, model: model ?? null,
       });
       await this.host.postTerminal(flowId, gate);
     });

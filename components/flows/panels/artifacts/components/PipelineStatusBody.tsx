@@ -18,12 +18,15 @@ import { PipelineFixRunList } from "./PipelineFixRunList";
  *  `pipeline` def. Presentational (AGENTS §2.2): data in, JSX out.
  */
 export interface PipelineStatusBodyProps {
-  /** the gate completed — the moved green banner shows (the built-in panel
-   *  keys it off the node's terminal status, the artifact snapshot off
-   *  `status === success`) */
+  /** the watched pipeline's recorded status is `success` — the moved green
+   *  banner shows. Green keys off the recorded `status`, never the node's
+   *  terminal: a watch-only or MR-released gate ends `done` without green
+   *  CI (H2 — the built-in panel and the artifact snapshot use the same
+   *  `status === success` key) */
   green: boolean;
   /** the watched pipeline's status — the snapshot badge. The built-in panel
-   *  passes none: its failure surface is the shell's banner + footer. */
+   *  passes it too: the honest done-not-green surface (a `done` node whose
+   *  recorded pipeline is red shows the failed badge, not the banner). */
   status?: string;
   /** the last pipeline the gate watched — null when none was ever seen */
   pipelineId: number | null;

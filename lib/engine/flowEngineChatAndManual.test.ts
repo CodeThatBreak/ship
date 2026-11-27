@@ -177,18 +177,24 @@ const recordedInput = async (flowId: string, key: string): Promise<Record<string
   return parsed as Record<string, unknown>;
 };
 
-/** One isolated flow on a two-agent-template: topic_agent → paragraph_agent.
- *  No start node (skipLint) and a manual flow trigger — nothing auto-runs. */
+/** One isolated flow on a two-agent-template: prep → topic_agent →
+ *  paragraph_agent. No start node (skipLint) and a manual flow trigger — the
+ *  manual prep entry keeps the walk quiet at creation (J1) while the agents
+ *  stay auto for the chat/manual drive. */
 async function seedAgentFlow(index: number): Promise<string> {
   const templateId = await templateStore.create(
     {
       name: `chat-manual fixture ${index}`,
       trigger: { type: "manual", task_type: "jira" },
       nodes: [
+        { key: "prep", nodeTemplateId: topicRow.id, trigger: { type: "manual" } },
         { key: "topic_agent", nodeTemplateId: topicRow.id, trigger: { type: "auto" } },
         { key: "paragraph_agent", nodeTemplateId: paragraphRow.id, trigger: { type: "auto" } },
       ],
-      edges: [{ from: "topic_agent", to: "paragraph_agent", kind: "next" }],
+      edges: [
+        { from: "prep", to: "topic_agent", kind: "next" },
+        { from: "topic_agent", to: "paragraph_agent", kind: "next" },
+      ],
     },
     { skipLint: true },
   );

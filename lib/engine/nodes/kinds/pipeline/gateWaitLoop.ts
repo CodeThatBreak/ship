@@ -6,9 +6,8 @@ import type { NodeSupport } from "../../shared/nodeSupport";
 import type { FlowCtx, RunOutcome } from "../../shared/nodeSharedExports";
 import { configBool, configNumber } from "../../../templates/nodeConfig";
 import {
-  classifyHeadPipeline,
+  fetchHeadPipeline,
   shouldDeferPipelineTrigger,
-  type HeadPipelineLookup,
 } from "./pipelineHead";
 import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import {
@@ -19,6 +18,9 @@ import {
   WAIT_TIMEOUT_MS_DEFAULT,
 } from "./constants/waiting";
 import { GateProgressSchema, type PipelineOutput } from "./schema";
+import { mrStateRelease } from "./utils/mrStateRelease";
+import { emitFixHeadNotMoved } from "./utils/fixPushVisibility";
+import { watchTerminal } from "./utils/watchTerminal";
 import type { GateProgress } from "./types/gateProgress";
 import type { GateWaitArgs, GateWaitTiming } from "./types/gateWait";
 import type { GateFixRunner } from "./gateFixRunner";
@@ -38,6 +40,20 @@ import type { GateProgressStore } from "./gateProgressStore";
  * manual jobs via the API (bounded); an already-green head finishes
  * immediately (a retry after a timeout self-heals); the deadline is part of
  * the durable progress — a resume keeps the original window.
+ *
+ * Watch mode (`max_fix_attempts: 0`, pipeline-external-watch.md §E): a zero
+ * budget is a stance, not an exhaustion — every terminal publishes `done`
+ * (the honest pipeline status rides the output blob with `watchOnly: true`)
+ * and the chain advances through the existing `afterSuccess` effect; no fix
+ * run ever starts ({@link GateFixRunner} and the fixedIds/grace machinery
+ * stay disengaged). A budget ≥ 1 keeps the blocking exhaustion terminal.
+ *
+ * MR state (pipeline-external-watch.md §G4, symmetric with resolve's
+ * delivered F-R13/R14 gate): the head lookup carries the CR's `state`
+ * ({@link classifyHeadPipeline}) — a merged/closed MR releases the gate as a
+ * terminal `done` with the last-seen status + `mrState` output, checked
+ * BEFORE the supersede/fix/auto-trigger machinery ({@link mrStateRelease}) —
+ * never engine-triggered, never deadlined; the MR state wins (trade-off #4).
  */
 export class GateWaitLoop {
   constructor(
@@ -59,6 +75,7 @@ export class GateWaitLoop {
     const pollMs = this.timing.pollMs ?? configNumber(config, "poll_interval_sec", POLL_MS_DEFAULT / 1000) * 1000;
     const timeoutMin = this.timing.timeoutMin ?? configNumber(config, "gate_timeout_min", WAIT_TIMEOUT_MS_DEFAULT / 60_000);
     const maxFixAttempts = configNumber(config, "max_fix_attempts", MAX_FIX_ATTEMPTS_DEFAULT);
+    const watchMode = maxFixAttempts === 0; // watch mode (pipeline-external-watch.md §E): budget 0 = record and continue
     const { mrIid, mrBranch } = await this.resolveMr(ctx, input.branchName);
 
     // the deadline belongs to the durable progress: a fresh run arms it once;
@@ -75,10 +92,16 @@ export class GateWaitLoop {
       const statusNow = await this.support.nodeStatus(node.id);
       if (statusNow !== "running") throw new Error("pipeline wait cancelled");
 
-      // Always re-read the MR head: the watched pipeline can be superseded by a
-      // push, a retry, or a pipeline started from the GitLab UI — the head is
-      // the only status worth reporting.
-      const headLookup = await this.headPipeline(ctx, mrIid);
+      // Always re-read the MR head: a push, retry, or UI-started pipeline
+      // supersedes the watched id — the head is the only status worth
+      // reporting ({@link fetchHeadPipeline}: the classifier + its CR-state
+      // carry live in `pipelineHead`).
+      const headLookup = await fetchHeadPipeline(
+        this.gitHosts,
+        ctx.flow.repoUrl ?? "",
+        ctx.flow.executionMode,
+        mrIid,
+      );
       if (headLookup.kind === "error" && !headLookupWarned) {
         headLookupWarned = true;
         await this.support.emitLifecycle(
@@ -89,12 +112,28 @@ export class GateWaitLoop {
       }
       if (headLookup.kind !== "error") headLookupWarned = false;
 
+      // G4 (pipeline-external-watch.md): the CR the head lookup already
+      // fetched carries `state` — a merged/closed MR releases the gate as a
+      // terminal `done` BEFORE the supersede/fix/auto-trigger machinery (a
+      // merged MR is never engine-triggered, never deadlined); the output
+      // carries the LAST-SEEN status, not the head pipeline ({@link mrStateRelease}).
+      if (headLookup.kind !== "error") {
+        const release = mrStateRelease(
+          headLookup.mrState,
+          mrIid,
+          progress.lastSeen,
+          progress.fixes,
+          watchMode,
+          input.branchName,
+        );
+        if (release) return await finish(release);
+      }
+
       const head = headLookup.kind === "ok" ? headLookup.pipe : null;
-      const inFixGrace =
-        progress.fixWaitStart != null && Date.now() - progress.fixWaitStart < FIX_PIPELINE_GRACE_MS;
+      const inFixGrace = progress.fixWaitStart != null && Date.now() - progress.fixWaitStart < FIX_PIPELINE_GRACE_MS;
+      await emitFixHeadNotMoved(this.support, ctx, node, progress, head); // F9: the fix push may not have landed (one-shot per attempt)
       if (progress.fixWaitStart != null && !inFixGrace) progress.fixWaitStart = null;
       if (head && progress.fixWaitStart != null) progress.fixWaitStart = null;
-
       let pipe = progress.watchedId
         ? await (await this.gitHosts.forRepo(ctx.flow.repoUrl ?? "", ctx.flow.executionMode))
               .getPipeline(ctx.flow.repoUrl ?? "", progress.watchedId)
@@ -151,6 +190,7 @@ export class GateWaitLoop {
               status: pipe.status,
               fixes: progress.fixes,
               branchName: input.branchName ?? undefined,
+              ...(watchMode ? { watchOnly: true } : {}),
             } satisfies PipelineOutput,
             event: `pipeline #${pipe.id} green${progress.fixes ? ` after ${progress.fixes} fix run(s)` : ""} — ready for review`,
             reply: `Pipeline #${pipe.id} succeeded${progress.fixes ? ` after ${progress.fixes} fix run(s)` : ""}.`,
@@ -158,6 +198,11 @@ export class GateWaitLoop {
         }
 
         if (pipe.status === "failed") {
+          if (watchMode) {
+            // E2: a red head is recorded, never fixed — the chain continues (§E)
+            const msg = `pipeline #${pipe.id} failed — watch-only gate recorded the status and continuing`;
+            return await finish(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
+          }
           if (progress.fixes >= maxFixAttempts) {
             const msg = `pipeline #${pipe.id} still failing after ${maxFixAttempts} fix run(s) — fix manually or retry`;
             return await finish({
@@ -193,6 +238,11 @@ export class GateWaitLoop {
         }
 
         if (pipe.status === "canceled" || pipe.status === "skipped") {
+          if (watchMode) {
+            // E3: canceled/skipped is recorded the same way — done, watchOnly (§E)
+            const msg = `pipeline #${pipe.id} was ${pipe.status} — watch-only gate recorded the status and continuing`;
+            return await finish(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
+          }
           const msg = `pipeline #${pipe.id} was ${pipe.status} — retry the pipeline node after starting a new pipeline`;
           return await finish({
             status: "failed",
@@ -249,13 +299,19 @@ export class GateWaitLoop {
         // step 05: the timeout terminal is FULLY POPULATED from the durable
         // progress — no pipeline ever seen publishes the explicit
         // `pipelineId: null / status "unknown"` shape, never a bare `{}`
-        const seen = progress.lastSeen?.split(":");
+        const [seenId, seenStatus = "unknown"] = progress.lastSeen?.split(":") ?? [];
+        const watched = seenId == null ? null : Number(seenId);
+        if (watchMode) {
+          // E4: the watch-mode deadline publishes rather than blocks (§E)
+          const msg = `timed out waiting for the pipeline on ${mrBranch ?? "the MR"} — watch-only gate recorded the status and continuing`;
+          return await finish(watchTerminal(watched, seenStatus, msg, input.branchName, true));
+        }
         const msg = `timed out waiting for the pipeline on ${mrBranch ?? "the MR"} — retry the pipeline node`;
         return await finish({
           status: "failed",
           output: {
-            pipelineId: seen ? Number(seen[0]) : null,
-            status: seen ? (seen[1] ?? "unknown") : "unknown",
+            pipelineId: watched,
+            status: seenStatus,
             fixes: progress.fixes,
             branchName: input.branchName ?? undefined,
             timedOut: true,
@@ -296,36 +352,6 @@ export class GateWaitLoop {
     branchName?: string | null,
   ): Promise<{ mrIid: number; mrBranch: string | null }> {
     return mrTargetResolver.resolve(ctx, branchName);
-  }
-
-  /**
-   * The MR's current head pipeline, validated against the MR's head sha.
-   * This is the single source of truth for "what should the gate be watching":
-   * a pipeline for an older sha is stale (a push superseded it) and treated as
-   * "no pipeline" so a fresh one gets triggered.
-   */
-  private async headPipeline(ctx: FlowCtx, mrIid: number): Promise<HeadPipelineLookup> {
-    const repoUrl = ctx.flow.repoUrl ?? "";
-    const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
-    let crFailed = false;
-    let cr: Awaited<ReturnType<typeof host.getChangeRequest>> | null = null;
-    try {
-      cr = await host.getChangeRequest(repoUrl, mrIid);
-    } catch {
-      crFailed = true;
-    }
-    const hp = cr?.headPipeline;
-    if (crFailed || !hp) {
-      return classifyHeadPipeline(cr, crFailed, null, false);
-    }
-    let pipeFailed = false;
-    let pipe: Awaited<ReturnType<typeof host.getPipeline>> | null = null;
-    try {
-      pipe = await host.getPipeline(repoUrl, hp.id);
-    } catch {
-      pipeFailed = true;
-    }
-    return classifyHeadPipeline(cr, false, pipe, pipeFailed);
   }
 
   /**

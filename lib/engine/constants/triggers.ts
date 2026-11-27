@@ -26,3 +26,13 @@ export type NodeTriggerType = (typeof NODE_TRIGGER_TYPE)[keyof typeof NODE_TRIGG
  * (the CI gate) and "comments" are the built-in gate + comment waits; webhook +
  * timer resume via the generic hook route / poller timers (Phase 4B). */
 export const WAIT_FOR_SOURCES = ["pipeline", "comments", "webhook", "timer"] as const;
+/** The same wait_for vocabulary keyed for comparisons — new code reads
+ *  `WAIT_FOR.COMMENTS`, never the literal. `waitStore.ts` predates this and
+ *  still carries the literals (rewrite it separately). */
+export const WAIT_FOR = {
+  PIPELINE: "pipeline",
+  COMMENTS: "comments",
+  WEBHOOK: "webhook",
+  TIMER: "timer",
+} as const;
+export type WaitForSource = (typeof WAIT_FOR)[keyof typeof WAIT_FOR];

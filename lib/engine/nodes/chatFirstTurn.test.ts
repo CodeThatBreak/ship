@@ -30,7 +30,10 @@ const { PipelineNode } = await import("./kinds/pipeline/pipelineNode");
 const { BuildNode } = await import("./kinds/build/buildNode");
 const { PlanNode } = await import("./kinds/plan/planNode");
 const { gitHostRegistry } = await import("../ports/gitHost");
+const { db } = await import("../../db/app");
+const { branchStore } = await import("./kinds/build/branchStore");
 const { RESOLVE_CHAT_HINT } = await import("./kinds/resolve/constants/chatHint");
+const { PIPELINE_CHAT_HINT } = await import("./kinds/pipeline/constants/chatHint");
 type FlowCtx = import("./shared/nodeSharedExports").FlowCtx;
 type FlowContextHelper = import("./shared/nodeSharedExports").FlowContextHelper;
 type NodeSupport = import("./shared/nodeSupport").NodeSupport;
@@ -433,7 +436,44 @@ describe("PipelineNode chat", () => {
     expect(turn.prompt).toContain("Developer guidance: Speed up the flaky test");
   });
 
-  it("a gate with no merge request answers instead of throwing", async () => {
+  it("C5/J5: an adopted-only flow (branch-fact MR, no flow MR) runs the first turn", async () => {
+    // the flow's only MR lives in a branch-fact row — the resolver's unnamed
+    // fallback (B2) reaches it, so the C5 probe must NOT refuse. The branch
+    // row's FK needs its task + flow rows, so they are seeded here too.
+    const flowId = "flw_adopted_c5";
+    await db.prisma.task.create({
+      data: {
+        id: "task_adopted_c5", type: "generic", key: "T-ADOPT-C5", summary: "adopted only",
+        status: "open", issueType: "story", priority: "P2",
+      },
+    });
+    await db.prisma.flow.create({
+      data: {
+        id: flowId, taskId: "task_adopted_c5", name: "adopted only", status: "active",
+        executionMode: "cloud", repoUrl: ctx.flow.repoUrl, createdAt: new Date(), updatedAt: new Date(),
+      },
+    });
+    await branchStore.upsert(flowId, "feat/adopted-c5", {
+      mrIid: 51,
+      gitBranch: "feat/adopted-c5",
+      status: "done",
+    });
+    const { def, j } = make(nodeRow({ nodeKey: "pipeline", type: "pipeline" }));
+    const reply = await def.chat(
+      {
+        ...ctx,
+        flow: { ...ctx.flow, id: flowId, taskId: "task_adopted_c5", mrIid: null, mrBranch: null },
+      },
+      "Sketch a fix for the failing test job.",
+    );
+    expect(j.labels[0]).toContain("pipeline fix");
+    const turn = j.startAgentInputs[0] as unknown as { prompt: string };
+    expect(turn.prompt).toContain("Sketch a fix for the failing test job.");
+    expect(recordedInputs(j).some((r) => r.promptIsBody === true)).toBe(true);
+    expect(reply).toContain("succeeded");
+  });
+
+  it("H5: a first turn with no MR anywhere answers the levers hint — no claim, no run", async () => {
     const j = newJournal();
     const def = new PipelineNode(
       stubSupport(j, nodeRow({ nodeKey: "pipeline", type: "pipeline" })),
@@ -441,9 +481,13 @@ describe("PipelineNode chat", () => {
       ctxHelper,
       { forRepo: async () => ({}) } as unknown as GitHostResolver,
     );
-    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null } }, "run now");
-    expect(reply).toContain("No merge request yet");
+    // no flow MR and no branch fact with one — the resolver probe throws
+    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null, mrBranch: null } }, "run now");
+    expect(reply).toBe(PIPELINE_CHAT_HINT);
     expect(j.startAgentInputs).toHaveLength(0);
+    expect(j.labels).toEqual([]);
+    // no gate claim or status write happened
+    expect(j.nodePatches).toEqual([]);
   });
 });
 

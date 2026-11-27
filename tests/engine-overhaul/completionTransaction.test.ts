@@ -119,6 +119,9 @@ const seedTriageFlow = (): Promise<string> => harness.seedInlineFlow(
   [{
     key: "triage",
     def: "nt_st_triage",
+    // manual trigger: the fixture parks the triage node for applyOutcome —
+    // an auto entry node would have started the walk at creation (J1)
+    trigger: { type: "manual" },
     config: { mode: "plan", output: "json", prompt: "triage" },
   }],
   [],

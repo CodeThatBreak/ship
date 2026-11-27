@@ -63,8 +63,12 @@ describe("agent output silent defaults become loud failures", () => {
   }, 15_000);
 
   test("decision case-mismatched label ⇒ failed (today case-insensitively salvaged)", async () => {
+    // the pick node stays auto (runStage drives it) but gets a manual
+    // upstream so it is not entry-position — J1 would start the walk at
+    // creation and race the scripted run
     const flowId = await harness.seedInlineFlow(
       [
+        { key: "prep", def: "nt_st_write_doc", trigger: { type: "manual" }, config: { runtime: "shell", script: "echo '{}'" } },
         {
           key: "pick",
           def: "nt_st_ship_decision",
@@ -79,6 +83,7 @@ describe("agent output silent defaults become loud failures", () => {
         { key: "ship_path", def: "nt_st_write_doc", config: { runtime: "shell", script: "echo '{}'" } },
       ],
       [
+        { from: "prep", to: "pick" },
         { from: "pick", to: "fix_path", label: "Fix" },
         { from: "pick", to: "ship_path", label: "Ship" },
       ],
@@ -96,6 +101,7 @@ describe("agent output silent defaults become loud failures", () => {
   test("agent markdown empty ⇒ failed (today fabricated as \"(empty response)\")", async () => {
     const flowId = await harness.seedInlineFlow(
       [
+        { key: "prep", def: "nt_st_write_doc", trigger: { type: "manual" }, config: { runtime: "shell", script: "echo '{}'" } },
         {
           key: "scribe",
           def: "nt_st_summarize",
@@ -103,7 +109,7 @@ describe("agent output silent defaults become loud failures", () => {
           config: { mode: "plan", output: "markdown", prompt: "write" },
         },
       ],
-      [],
+      [{ from: "prep", to: "scribe" }],
     );
 
     agent.drainQueue();

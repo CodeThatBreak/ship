@@ -43,6 +43,7 @@ import {
 } from "./constants/nodeKinds";
 import { serializeNodeTemplate } from "./utils/serializeNodeTemplate";
 import type { DraftNodeTemplateInput } from "./types/templateStore";
+import type { GraphStructureNode } from "../graphStructure";
 import type {
   TemplateEdgeInput,
   TemplateGraph,
@@ -921,7 +922,7 @@ export class TemplateStore {
     for (const id of new Set(input.nodes.map((n) => n.nodeTemplateId))) {
       ntRows.set(id, await this.nodeTemplate(id, tx));
     }
-    const resolveNodeTemplate = (node: TemplateNodeInput) => {
+    const resolveNodeTemplate = (node: GraphStructureNode) => {
       const row = ntRows.get(node.nodeTemplateId);
       if (!row) return null;
       let decisionChoices: string[] | undefined;

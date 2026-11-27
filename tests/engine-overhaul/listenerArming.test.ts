@@ -109,9 +109,13 @@ describe("the standing listener arms at flow start (B1) and sweeps (B2/B4/B11)",
   });
 
   it("B11: a busy gateless chain defers the sweep fire", async () => {
+    // the plan sibling is manual: the fixture parks it `running` to make the
+    // chain busy — an auto entry plan would have started the walk at
+    // creation (J1) and raced this fixture (its own run could fail before
+    // the sweep, un-busying the chain)
     const flowId = await harness.seedInlineFlow(
       [
-        { key: "plan", def: "nt_plan", trigger: { type: "auto" } },
+        { key: "plan", def: "nt_plan", trigger: { type: "manual" } },
         { key: "resolve", def: "nt_resolve", trigger: { type: "debounced", minutes: 5, wait_for: "comments" } },
       ],
       [],

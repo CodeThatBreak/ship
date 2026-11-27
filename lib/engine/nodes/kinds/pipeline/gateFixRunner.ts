@@ -14,6 +14,7 @@ import { nodeSupport } from "@/lib/composition/container";
 import { EVENT_KIND, ARTIFACT_KIND } from "../../../constants/vocabulary";
 import { hasRunUsage, runUsagePayload } from "../../../usage/runUsagePayload";
 import { FIX_PROMPT_KEY } from "./constants/waiting";
+import { fixCheckoutInstruction } from "./utils/fixInstructions";
 import { assembleFixLogs } from "./utils/fixLogs";
 import type { PipelineInput } from "./schema";
 
@@ -67,8 +68,7 @@ export class GateFixRunner {
     }
 
     const mode = this.ctxHelper.execMode(ctx);
-    const instructions =
-      mode === "local" ? `Start by checking out branch ${mrBranch}.` : "";
+    const instructions = mode === "local" ? fixCheckoutInstruction(mrBranch) : "";
     const guidance = input.guidance
       ? `Developer guidance: ${input.guidance}`
       : "";

@@ -28,9 +28,11 @@ beforeAll(resetTestDatabase);
 
 describe("consumes validation at stage start", () => {
   test("missing inputMap target ⇒ failed with a typed event naming the field and the producer", async () => {
+    // manual upstream: the fixture pins the summarize node's silence — an
+    // auto entry node would have started the walk at creation (J1)
     const flowId = await harness.seedInlineFlow(
       [
-        { key: "summarize", def: "nt_st_summarize" },
+        { key: "summarize", def: "nt_st_summarize", trigger: { type: "manual" } },
         {
           key: "write_doc",
           def: "nt_st_write_doc",
@@ -55,7 +57,7 @@ describe("consumes validation at stage start", () => {
   test("a satisfied inputMap target does not refuse the stage (the failure is the node's own)", async () => {
     const flowId = await harness.seedInlineFlow(
       [
-        { key: "summarize", def: "nt_st_summarize" },
+        { key: "summarize", def: "nt_st_summarize", trigger: { type: "manual" } },
         {
           key: "write_doc",
           def: "nt_st_write_doc",

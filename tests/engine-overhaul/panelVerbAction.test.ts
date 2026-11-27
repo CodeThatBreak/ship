@@ -66,8 +66,14 @@ const seedDeclarativeFlow = async (config: Record<string, unknown>): Promise<{ f
     },
   });
   const flowId = await harness.seedInlineFlow(
-    [{ key: "changelog", def: row.id, trigger: { type: "auto" } }],
-    [],
+    [
+      // the changelog node stays auto (startNodeStage drives it) but gets a
+      // manual upstream so it is not entry-position — J1 would start the walk
+      // at creation and consume the scripted run before the test drives it
+      { key: "plan", def: "nt_plan", trigger: { type: "manual" } },
+      { key: "changelog", def: row.id, trigger: { type: "auto" } },
+    ],
+    [{ from: "plan", to: "changelog" }],
   );
   return { flowId, nodeKey: "changelog" };
 };

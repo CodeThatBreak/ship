@@ -1,5 +1,6 @@
 import "server-only";
 
+import { pipelineFixTemplate } from "../nodes/kinds/pipeline/promptTemplate";
 import { resolveTemplate } from "../nodes/kinds/resolve/promptTemplate";
 import { AgentOutputError } from "../nodes/shared/agent/outputError/outputErrorExports";
 import {
@@ -18,16 +19,18 @@ import { REVIEW_COMMENTS_JSON_SCHEMA } from "../nodes/kinds/review/schema";
  *
  * `data` blocks carry live run data (diffs, logs, comments, context packs).
  *
- * Node-owned templates (`resolve` today) live in the node's own folder —
- * `lib/engine/nodes/kinds/<node>/promptTemplate.ts` (AGENTS §2.3) — and are
- * registered here instead of defined inline, so each node's prompt stays
- * next to its code: `promptDefaults` is the registry, not the author.
+ * Node-owned templates (`resolve`, `pipeline_fix`) live in the node's own
+ * folder — `lib/engine/nodes/kinds/<node>/promptTemplate.ts` (AGENTS §2.3) —
+ * and are registered here instead of defined inline, so each node's prompt
+ * stays next to its code: `promptDefaults` is the registry, not the author.
  *
  * The blocks compose back to the exact strings that were hardcoded in the
  * pre-Phase-2 `nodes.ts` and carried verbatim through earlier phases:
  * `composeTemplate` joins body + blocks with blank lines. The pipeline_fix
- * composition is byte-identical to that string; review and resolve assemble
- * the body first (previously buried mid-template and DUPLICATED —
+ * composition is that string plus the fix-push vocabulary (F7/F8,
+ * pipeline-external-watch.md) — its template now lives with the pipeline
+ * node; review and resolve assemble the body first (previously buried
+ * mid-template and DUPLICATED —
  * `internalSuffix`'s prefix-strip failed for them because the body placeholder
  * is not the template's first line). The plan-family and review output
  * contracts are NOT hand-authored: their contract blocks are the schema-
@@ -157,25 +160,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     variables: ["feedback"],
     mode: "agent",
   },
-  pipeline_fix: {
-    label: "Pipeline fix",
-    description:
-      "Sent to the agent to diagnose and fix CI/CD pipeline failures on the MR branch.",
-    userTemplate: `{{guidance}}`,
-    internalBlocks: [
-      {
-        kind: "rules",
-        text: [
-          `The CI/CD pipeline #{{pipelineId}} failed on branch {{branch}}.`,
-          `Fix the failures by committing and pushing fixes to the SAME branch ({{branch}}).`,
-          `{{instructions}}`,
-        ].join("\n"),
-      },
-      { kind: "data", text: `Failed job logs:\n{{logs}}` },
-    ],
-    variables: ["branch", "logs", "instructions", "guidance", "pipelineId"],
-    mode: "agent",
-  },
+  pipeline_fix: pipelineFixTemplate,
   review: {
     label: "AI review",
     description:

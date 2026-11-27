@@ -2,6 +2,8 @@ import "server-only";
 
 import { z } from "zod";
 
+import { MERGED_MR_STATES } from "../resolve/constants/mrStates";
+
 // ── input / output schemas ───────────────────────────────────────────────────
 export const PipelineInput = z.object({
   /** named branch fact: watch its MR's pipeline */
@@ -28,6 +30,13 @@ export const PipelineOutput = z.object({
   branchName: z.string().optional(),
   /** set on the deadline-timeout terminal */
   timedOut: z.boolean().optional(),
+  /** any run with `max_fix_attempts: 0` — watch mode (pipeline-external-watch.md) */
+  watchOnly: z.boolean().optional(),
+  /** the G4 MR-state release: the raw host state the gate released on —
+   *  `"merged"` or `"closed"` (pipeline-external-watch.md); absent on every
+   *  other path. The vocabulary is the delivered resolve MR-state gate's
+   *  (`MERGED_MR_STATES` — one vocabulary, no duplication). */
+  mrState: z.enum(MERGED_MR_STATES).optional(),
 });
 export type PipelineOutput = z.infer<typeof PipelineOutput>;
 

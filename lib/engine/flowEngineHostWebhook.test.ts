@@ -35,7 +35,7 @@ describe("FlowEngine.handleHostEvent", () => {
 
   it("E-R2: a failed pipeline on a gateless flow emits the status event and never attempts the gate trigger", async () => {
     const harness = new FlowHarness({ db, flowEngine, templateStore });
-    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve" }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve", trigger: { type: "manual" } }], []);
     // point the flow at the webhook's MR (the findFlowByMR lookup)
     await testRun(`UPDATE flows SET gitlab_project_id=77, mr_iid=5 WHERE id=$1`, flowId);
 

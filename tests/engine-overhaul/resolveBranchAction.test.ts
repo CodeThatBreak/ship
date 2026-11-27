@@ -44,7 +44,9 @@ const callAction = (flowId: string, body: unknown): Promise<Response> =>
 
 describe("the resolve action's branch lever (C-R1)", () => {
   it("resolve + branch: the route claims the resolve and the run input carries branchName", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve" }], []);
+    // manual trigger: the cold flow's resolve runs only when the user
+    // attaches it (an auto entry resolve would have started at creation, J1)
+    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve", trigger: { type: "manual" } }], []);
     const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
     const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
 
@@ -64,7 +66,7 @@ describe("the resolve action's branch lever (C-R1)", () => {
   });
 
   it("resolve without branch keeps the run input's branchName null (poller/chat parity)", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve" }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve", trigger: { type: "manual" } }], []);
     const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
     vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
 

@@ -102,7 +102,16 @@ describe("publish_review_comments verb (task 19 — design §4.2 use case 7)", (
     const templateId = await seedVerbTemplate({
       effects: { afterSuccess: [EFFECT_VERB.PUBLISH_REVIEW_COMMENTS] },
     });
-    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId }], []);
+    // the review node stays auto (startNodeStage drives it) but gets a manual
+    // upstream so it is not entry-position — J1 would start the walk at
+    // creation and consume the scripted run before the test drives it
+    const flowId = await harness.seedInlineFlow(
+      [
+        { key: "plan", def: "nt_plan", trigger: { type: "manual" } },
+        { key: "review", def: templateId },
+      ],
+      [{ from: "plan", to: "review" }],
+    );
     await seedChangeRequestFact(flowId, "feat/review", 21);
     git.addChangeRequest({ number: 21 });
 
@@ -160,7 +169,7 @@ describe("publish_review_comments verb (task 19 — design §4.2 use case 7)", (
 
   it("the summary style posts one note per pending comment and never double-posts", async () => {
     const templateId = await seedVerbTemplate({ comment_style: "summary" });
-    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId, trigger: { type: "manual" } }], []);
     await seedChangeRequestFact(flowId, "feat/summary", 22);
     git.addChangeRequest({ number: 22 });
 
@@ -189,7 +198,7 @@ describe("publish_review_comments verb (task 19 — design §4.2 use case 7)", (
 
   it("without a change_request fact the verb fails loudly — no host call", async () => {
     const templateId = await seedVerbTemplate({});
-    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId, trigger: { type: "manual" } }], []);
     await harness.setNodeOutputForFixture(flowId, "review", FLOW_STATUS.DONE, { comments: [{ body: "note" }] });
     const before = git.calls.length;
 
@@ -208,7 +217,7 @@ describe("publish_review_comments verb (task 19 — design §4.2 use case 7)", (
 
   it("an output with no parseable review comments refuses loudly — no host call", async () => {
     const templateId = await seedVerbTemplate({});
-    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId, trigger: { type: "manual" } }], []);
     await seedChangeRequestFact(flowId, "feat/empty", 23);
     const before = git.calls.length;
 
@@ -227,7 +236,7 @@ describe("publish_review_comments verb (task 19 — design §4.2 use case 7)", (
 
   it("max_comments caps the posted comments (the config knob the built-in reads)", async () => {
     const templateId = await seedVerbTemplate({ max_comments: 1 });
-    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "review", def: templateId, trigger: { type: "manual" } }], []);
     await seedChangeRequestFact(flowId, "feat/cap", 24);
     git.addChangeRequest({ number: 24 });
     await harness.setNodeOutputForFixture(flowId, "review", FLOW_STATUS.DONE, {

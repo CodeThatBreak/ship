@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { LintProblem } from "@/types/templateLint";
+import { NODE_TRIGGER_TYPE, WAIT_FOR } from "../constants/triggers";
 import {
   edgeDedupeKey,
   TEMPLATE_NODE_KEY_PATTERN,
@@ -10,6 +11,11 @@ export interface GraphStructureNode {
   key: string;
   nodeTemplateId: string;
   config?: Record<string, unknown>;
+  /** The node's raw trigger payload ({type, minutes?, wait_for?}) — optional
+   *  because not every caller needs the trigger rules; both save and /validate
+   *  call sites pass it (pipeline-external-watch.md H7: the debounced +
+   *  pipeline misconfiguration blocks here, at authoring time). */
+  trigger?: unknown;
 }
 
 export interface GraphStructureEdge {
@@ -31,6 +37,28 @@ export interface GraphStructureNodeTemplate {
 
 const NEXT_CYCLE_MESSAGE =
   "the next-edge graph has a cycle — use a loop edge for re-entry";
+
+const DEBOUNCED_PIPELINE_MESSAGE =
+  "a debounced node can only wait for comments — put the pipeline wait on an auto node's wait_for";
+
+/** H7 (pipeline-external-watch.md): `debounced` + `wait_for: pipeline` is a
+ *  misconfiguration — the debounced arm path only handles the comments source,
+ *  so the node would hold `pending` forever. Blocked at authoring time (the
+ *  raw trigger keeps the snake_case `wait_for` key the client + seeder write;
+ *  the camelCase spelling is accepted for parity with the TS vocabulary). */
+const lintDebouncedWaitFor = (node: GraphStructureNode, key: string, problems: LintProblem[]): void => {
+  if (node.trigger == null || typeof node.trigger !== "object" || Array.isArray(node.trigger)) return;
+  const rec = node.trigger as Record<string, unknown>;
+  if (rec.type !== NODE_TRIGGER_TYPE.DEBOUNCED) return;
+  const waitFor = typeof rec.wait_for === "string" ? rec.wait_for : rec.waitFor;
+  if (waitFor === WAIT_FOR.PIPELINE) {
+    problems.push({
+      where: `node "${key}"`,
+      message: DEBOUNCED_PIPELINE_MESSAGE,
+      nodeKey: key,
+    });
+  }
+};
 
 /** Pure structural template graph rules shared by save, /validate and import. */
 export const lintGraphStructure = (
@@ -86,6 +114,7 @@ export const lintGraphStructure = (
         nodeKey: key,
       });
     }
+    lintDebouncedWaitFor(n, key, problems);
     if (key) {
       keys.add(key);
       if (nt) kindByKey.set(key, nt.kind);

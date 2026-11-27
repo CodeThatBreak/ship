@@ -7,6 +7,7 @@ import { prompts } from "../../../prompts/promptLibrary";
 import { AgentRunNode, nodeRoles, nodeSupport, type FlowCtx, type NodePromptPreview, type PromptPreviewParams, type RunOutcome } from "../../shared/nodeSharedExports";
 import { flowCtxHelper } from "../../shared/runContext";
 import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
+import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import type { NodeSupport } from "../../shared/nodeSupport";
 import type { AgentRunner } from "../../../harness/harnessExports";
 import type { NodeCapabilities } from "../../shared/capabilities";
@@ -21,6 +22,8 @@ import { GateFixRunner } from "./gateFixRunner";
 import { GateProgressStore } from "./gateProgressStore";
 import { GateWaitLoop } from "./gateWaitLoop";
 import { FIX_PROMPT_KEY, MAX_FIX_ATTEMPTS_DEFAULT, POLL_MS_DEFAULT, WAIT_TIMEOUT_MS_DEFAULT } from "./constants/waiting";
+import { PIPELINE_CHAT_HINT } from "./constants/chatHint";
+import { fixCheckoutInstruction } from "./utils/fixInstructions";
 
 /**
  * PipelineNode — the CI gate between code changes and review (the thin def
@@ -63,7 +66,7 @@ export class PipelineNode extends AgentRunNode<
   override readonly configSchema = z.object({
     /** user-editable body for fix runs (app-settings pipeline_fix template fallback) */
     fix_prompt_body: z.string().optional(),
-    max_fix_attempts: z.number().int().min(1).default(MAX_FIX_ATTEMPTS_DEFAULT),
+    max_fix_attempts: z.number().int().min(0).default(MAX_FIX_ATTEMPTS_DEFAULT),
     poll_interval_sec: z
       .number()
       .min(1)
@@ -88,7 +91,7 @@ export class PipelineNode extends AgentRunNode<
       key: "max_fix_attempts",
       label: "Max fix attempts",
       type: "number",
-      help: "Fix-agent runs per failing pipeline before manual intervention.",
+      help: "Fix-agent runs per failing pipeline; 0 = watch mode (record status and continue, never fix, never block).",
     },
     {
       key: "poll_interval_sec",
@@ -153,7 +156,7 @@ export class PipelineNode extends AgentRunNode<
       {},
       {
         guidance: params.instructions ? `Developer guidance: ${params.instructions}` : "",
-        instructions: mode === "local" ? `Start by checking out branch ${branch}.` : "",
+        instructions: mode === "local" ? fixCheckoutInstruction(branch) : "",
       },
       { body: configBody },
     );
@@ -189,14 +192,25 @@ export class PipelineNode extends AgentRunNode<
     });
   }
 
+  /**
+   * The first turn on a never-run gate runs the gate with the message as the
+   * fix-run prompt body (promptIsBody — the documented override the modal and
+   * the action route recorded); turns after a run are the guidance refine.
+   * C5: the first turn probes the resolver BEFORE running — an unresolvable
+   * MR target answers with the levers hint instead of the resolver's throw
+   * (no claim, no run; the unnamed fallback is DB-only, so the probe never
+   * contacts the host). Later turns probe nothing — the run resolves through
+   * the previous input's branchName or the fallback, and an unresolvable
+   * target surfaces the resolver's typed error like resolve's does.
+   */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (!ctx.flow.mrIid)
-      return "No merge request yet — the pipeline gate runs automatically after the build is approved and the MR is created.";
     const node = await this.node(ctx);
-    // The first turn on a never-run gate treats the message as the fix-run
-    // prompt body (promptIsBody — the documented override the modal and the
-    // action route recorded); turns after a run stay guidance.
     if (this.isFirstTurn(node)) {
+      try {
+        await mrTargetResolver.resolve(ctx, null);
+      } catch {
+        return PIPELINE_CHAT_HINT;
+      }
       const outcome = await this.run(
         ctx,
         this.inputSchema.parse({

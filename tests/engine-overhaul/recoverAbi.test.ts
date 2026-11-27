@@ -52,6 +52,7 @@ describe("recover() never throws out of the reconciler", () => {
         {
           key: "triage",
           def: "nt_st_triage",
+          trigger: { type: "manual" },
           config: {
             mode: "plan",
             output: "json",
@@ -82,6 +83,7 @@ describe("recover() never throws out of the reconciler", () => {
         {
           key: "pick",
           def: "nt_st_ship_decision",
+          trigger: { type: "manual" },
           config: {
             source: "agent",
             question: "pick one",

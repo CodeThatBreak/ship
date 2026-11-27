@@ -65,3 +65,38 @@ describe("lintGraphStructure", () => {
     expect(problems.some((p) => p.message.includes("duplicate edge"))).toBe(true);
   });
 });
+
+describe("lintGraphStructure — the debounced wait_for rule (H7)", () => {
+  const withTrigger = (trigger: Record<string, unknown>): GraphStructureNode => ({
+    key: "pipeline",
+    nodeTemplateId: "nt_agent",
+    trigger,
+  });
+
+  it("rejects debounced + wait_for pipeline (H7 — the combination dead-pends at runtime)", () => {
+    const problems = lintGraphStructure(
+      [withTrigger({ type: "debounced", wait_for: "pipeline" })],
+      [],
+      resolve,
+    );
+    expect(problems.some((p) => /debounced node can only wait for comments/.test(p.message))).toBe(true);
+  });
+
+  it("accepts debounced + wait_for comments (the standing listener shape)", () => {
+    const problems = lintGraphStructure(
+      [withTrigger({ type: "debounced", wait_for: "comments" })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts auto + wait_for pipeline (the built-in gate shape — only the debounced combination blocks)", () => {
+    const problems = lintGraphStructure(
+      [withTrigger({ type: "auto", wait_for: "pipeline" })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+});

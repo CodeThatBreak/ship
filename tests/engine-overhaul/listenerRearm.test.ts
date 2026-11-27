@@ -162,7 +162,10 @@ describe("the listener re-arms after a cycle (B5/B7/B8) and skips when the loop 
       (r) => r.key === "loopReentry" && r.nodeKey === "resolve",
     )).toBe(false);
     expect(flowEngine.transitions.records(flowId).some((r) => r.key === "rearmWait")).toBe(true);
-    expect(await harness.nodeStatus(flowId, "gate")).toBe("pending");
+    // J1: the gate is an entry-position auto timer-wait node — the walk armed
+    // its wait at flow creation (B6's `waiting` comes from the loop reset,
+    // this one from creation; the transitions records above tell them apart)
+    expect(await harness.nodeStatus(flowId, "gate")).toBe("waiting");
   });
 
   it("B8: a failed resolve never re-arms — it holds for manual retry", async () => {

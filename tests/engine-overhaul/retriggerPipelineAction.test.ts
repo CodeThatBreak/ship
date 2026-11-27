@@ -52,7 +52,9 @@ beforeAll(async () => {
  *  recorded shape (the no-pipeline-id refusal case). */
 const seedFailedGate = async (output?: Record<string, unknown>): Promise<{ flowId: string; nodeKey: string; pipelineId: number }> => {
   const pipelineId = git.addPipeline("failed");
-  const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline" }], []);
+  // manual trigger: the fixture parks a cold flow's gate at its failed
+  // terminal — an auto entry gate would have started the walk at creation (J1)
+  const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
   await harness.setNodeOutputForFixture(flowId, "pipeline", FLOW_STATUS.FAILED, output ?? {
     pipelineId,
     status: "failed",
@@ -143,7 +145,7 @@ describe("Retrigger pipeline panel action (task 17 — design §4.2 use case 6)"
   });
 
   it("the built-in door refuses a non-pipeline node before any claim", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "build", def: "nt_build" }], []);
+    const flowId = await harness.seedInlineFlow([{ key: "build", def: "nt_build", trigger: { type: "manual" } }], []);
     await harness.setNodeOutputForFixture(flowId, "build", FLOW_STATUS.FAILED, { pipelineId: 3 });
     const before = retryCalls().length;
 

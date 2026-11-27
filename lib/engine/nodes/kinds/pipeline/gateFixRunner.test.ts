@@ -9,6 +9,7 @@ import { PipelineInput } from "./schema";
 
 await import("../../registry");
 const { GateFixRunner } = await import("./gateFixRunner");
+const { prompts } = await import("../../../prompts/promptLibrary");
 
 const ctx = {
   flow: { id: "flow_1", repoUrl: "https://git.example.com/repo.git", executionMode: "cloud" },
@@ -113,5 +114,86 @@ describe("GateFixRunner usage artifacts", () => {
     await gate.fix(fixArgs);
 
     expect(saved.map((artifact) => artifact.kind)).toEqual(["fix"]);
+  });
+});
+
+describe("GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)", () => {
+  /** The default-template run (no verbatim override) — the prompts.resolve path. */
+  const templateArgs = {
+    ...fixArgs,
+    input: PipelineInput.parse({ prompt: null, guidance: null }),
+  };
+
+  /** Spy on the one assembly path and restore it after the test. */
+  const spyResolve = () => {
+    const spy = vi.spyOn(prompts, "resolve");
+    return { spy, restore: () => spy.mockRestore() };
+  };
+
+  it("a local-mode fix run instructs fetching origin before checking the branch out (F2)", async () => {
+    const { support } = makeSupport();
+    const { spy, restore } = spyResolve();
+    const gate = new GateFixRunner(
+      support,
+      makeRunner(),
+      { execMode: () => "local" } as unknown as FlowContextHelper,
+      makeGitHosts(),
+    );
+
+    try {
+      await gate.fix(templateArgs);
+
+      const [, , extra] = spy.mock.calls[0] ?? [];
+      expect(extra?.instructions).toBe(
+        "Start by fetching origin and checking out branch fix/pipeline.",
+      );
+    } finally {
+      restore();
+    }
+  });
+
+  it("a cloud-mode fix run carries no checkout instruction (F3)", async () => {
+    const { support } = makeSupport();
+    const { spy, restore } = spyResolve();
+    const gate = new GateFixRunner(
+      support,
+      makeRunner(),
+      { execMode: () => "cloud" } as unknown as FlowContextHelper,
+      makeGitHosts(),
+    );
+
+    try {
+      await gate.fix(templateArgs);
+
+      const [, , extra] = spy.mock.calls[0] ?? [];
+      expect(extra?.instructions).toBe("");
+    } finally {
+      restore();
+    }
+  });
+
+  it("the assembled fix prompt carries the push-failure vocabulary (F7 rebase / F8 denied)", async () => {
+    const { support } = makeSupport();
+    const { spy, restore } = spyResolve();
+    const gate = new GateFixRunner(
+      support,
+      makeRunner(),
+      { execMode: () => "cloud" } as unknown as FlowContextHelper,
+      makeGitHosts(),
+    );
+
+    try {
+      await gate.fix(templateArgs);
+
+      const final = spy.mock.results[0]?.value as string;
+      // F7: the remote-ahead repair is the agent's own, inside its run
+      expect(final).toContain("rebase branch fix/pipeline onto its remote once");
+      expect(final).toContain("resolve any conflicts, commit and push again");
+      // F8: a denied push is reported as the run's failure, never silent
+      expect(final).toContain("end the run unsuccessful naming the rejection reason");
+      expect(final).toContain("never claim success when nothing landed");
+    } finally {
+      restore();
+    }
   });
 });

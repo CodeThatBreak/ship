@@ -6,6 +6,7 @@ import { Task } from "../../db/rows";
 import { NotFoundError, ValidationError } from "../../errors";
 import { NODE_STATUS } from "../constants/nodeStatus";
 import { nodeRegistry } from "../nodes/registry";
+import { hasAutoEntryPosition } from "./flowFactory/utils/entryPositionStart";
 import { worktreeManager } from "./worktreeLifecycle";
 import { deleteFlowChildRows } from "./flowFactory/utils/flowChildDeletes";
 import { parseRow } from "@/lib/db/ormRowHelpers";
@@ -58,6 +59,15 @@ export class FlowFactory {
     return this.host.cancelNode(flowId, nodeKey);
   }
 
+  /**
+   * Create a flow from a template: the flow row, the node snapshots and the
+   * graph snapshot in one transaction, then the start decision — an
+   * `autoStart` delivery (webhook/schedule) always runs the walk; otherwise
+   * the walk runs only when an ENTRY-position node (no incoming `next`
+   * edges) is auto or debounced-comments (pipeline-external-watch.md J1; the
+   * resolve listener's UI-create half, resolve-external-branch.md B1) —
+   * all-manual entry templates wait for the user.
+   */
   async create(taskId: string, repoUrl: string, name?: string, opts: CreateFlowOptions = {}, tx?: Prisma.TransactionClient): Promise<string> {
     const taskRow = await db.prisma.task.findUnique({ where: { id: taskId } });
     if (!taskRow) throw new NotFoundError("task", taskId);
@@ -98,10 +108,13 @@ export class FlowFactory {
     }, tx);
     if (opts.autoStart) {
       void this.host.start(id);
-    } else {
-      const entryKey = nodeRegistry.entryKey();
-      const entry = entryKey ? graph.nodes.find((n) => n.defKey === entryKey) : undefined;
-      if (entry?.trigger.type === "auto") void this.host.start(id);
+    } else if (hasAutoEntryPosition(graph)) {
+      // entry-position auto-start (pipeline-external-watch.md J1; the
+      // resolve listener's UI-create half, resolve-external-branch.md B1):
+      // a template whose entry nodes are auto or debounced-comments starts
+      // the walk at creation — webhook/schedule deliveries keep the
+      // explicit `autoStart` short-circuit above
+      void this.host.start(id);
     }
     return id;
   }

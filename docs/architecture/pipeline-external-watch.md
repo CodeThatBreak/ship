@@ -2,7 +2,7 @@
 
 node_key: pipeline
 kind: builtin
-status: draft
+status: current
 owner: engine+flows
 last_reviewed: 2026-11-27
 ---
@@ -24,21 +24,61 @@ build/review/resolve upstream required — the same composable shape the resolve
 for its standing listener. Every failure in the cycle (fix-push rejections, merged/closed MRs,
 unreadable heads) is either handled with one bounded action or surfaced with explicit copy.
 
-**Draft — partially delivered.** The shared resolver seam (adoption, typed errors, the DB-only
-fallback pin) landed with [`resolve-external-branch.md`](./resolve-external-branch.md) Phase 0,
-and the gateless-flow poll guard plus the origin-only worktree fix landed with that plan's
-Phase 1/3 — those rows are marked **delivered**. The gate rows below (watch mode, chat-guard
-relax, branch lever, standalone starts, MR-state terminal, fix-push visibility) remain planned.
-On full landing, this doc flips to `current` and [`pipeline-node.md`](./pipeline-node.md) is
-updated in the same PR (resolution order, config knobs, watch terminals). Case rows are marked
-**current** (behavior that exists today), **delivered** (shipped via the resolve plan), or **new**
-(introduced by this design).
+**Implemented.** Phase 2 — the gate wiring — landed on top of the resolve plan's delivered
+Phase 0 (adoption, typed errors, the DB-only fallback pin) and its Phase 1/3 (the gateless-flow
+poll guard, the origin-only worktree fix); [`pipeline-node.md`](./pipeline-node.md) is updated in
+the same PR (resolution order, config knobs, watch terminals, the MR-state release, chat guard,
+fix-push vocabulary). The case matrix keeps its design-time status column — **current** (behavior
+that existed before this design), **delivered** (shipped via the resolve plan), or **new**
+(introduced by this design) — as the record of what changed. The landed gate rows:
+
+- **Watch mode** (`max_fix_attempts: 0`): the config min relaxes 1→0
+  (`lib/engine/nodes/kinds/pipeline/pipelineNode.ts`); every terminal publishes `done` with the
+  honest pipeline status, `fixes: 0`, `watchOnly: true` — success (E1), failed (E2, event copy
+  `pipeline #N failed — watch-only gate recorded the status and continuing`), canceled/skipped
+  (E3), deadline (E4, `timedOut: true`, status last-seen or `"unknown"`); a budget ≥ 1 keeps the
+  blocking exhaustion terminal. Terminal shaping lives in
+  `lib/engine/nodes/kinds/pipeline/utils/watchTerminal.ts`.
+- **G4 MR-state terminal**: `classifyHeadPipeline`/`fetchHeadPipeline`
+  (`lib/engine/nodes/kinds/pipeline/pipelineHead.ts`) carry the fetched CR's raw `state` on
+  `ok`/`none`/`stale`; a merged/closed MR releases the gate each cycle as terminal `done` BEFORE
+  the supersede/fix/auto-trigger machinery — the output carries the LAST-SEEN status (never the
+  current head pipeline, trade-off #4) plus `mrState` (`"merged"`/`"closed"`, the schema derives
+  `z.enum` from resolve's `MERGED_MR_STATES`). Release shaping in
+  `lib/engine/nodes/kinds/pipeline/utils/mrStateRelease.ts`; the vocabulary is reused from
+  `lib/engine/nodes/kinds/resolve/constants/mrStates.ts`.
+- **F7–F9 fix-push visibility**: the `pipeline_fix` template is authored in
+  `lib/engine/nodes/kinds/pipeline/promptTemplate.ts` (registered in `promptDefaults` — AGENTS
+  §3.2's node-owned rule) with the push vocabulary (rebase-once when the remote is ahead; a DENIED
+  push is reported as the run's failure). F2: the local-mode instruction is now "Start by fetching
+  origin and checking out branch X." — one shared helper `utils/fixInstructions.ts` used by both
+  `gateFixRunner` and `previewPrompt`. F9: `utils/fixPushVisibility.ts` — when the grace ends
+  while the still-head pipeline is one already in `fixedIds` (head sha unchanged → the push never
+  landed), the loop emits `fix run N did not move the MR head — its push may have failed`, one-shot
+  per attempt.
+- **C5 chat-guard relax**: `PipelineNode.chat`'s first turn now probes
+  `mrTargetResolver.resolve(ctx, null)` (DB-only) instead of the `!ctx.flow.mrIid` wall;
+  unresolvable → `PIPELINE_CHAT_HINT` (`lib/engine/nodes/kinds/pipeline/constants/chatHint.ts`:
+  "No merge request to watch yet — name a branch with an open MR, or run a build to create one
+  first."). Later turns unchanged. An adopted-only flow's first turn now runs (J5).
+- **H1**: the `pipeline` flow action gains `branch` (`lib/schemas/flowActionBody.ts`, mirroring
+  the resolve action) → route → `triggerPipelineGate(flowId, pipelineId?, model?, source?, branch?)`
+  → the run input's `branchName`.
+- **J1 entry-position auto-start**: `flowFactory.create` (non-`autoStart` path) starts the walk
+  when any entry-position node (no incoming `next` edges; loop edges don't disqualify) is `auto`
+  or debounced-comments — helper
+  `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts`. Closes resolve B1's UI-create half
+  too. New `WAIT_FOR` closed-set constant in `lib/engine/constants/triggers.ts`.
+- **H7 lint**: `debounced` + `wait_for: pipeline` is blocked at template save/validate — rule in
+  `lib/engine/templates/graphStructure.ts` (`GraphStructureNode` gained an optional `trigger`
+  field), message: "a debounced node can only wait for comments — put the pipeline wait on an auto
+  node's wait_for".
 
 ## Motivation
 
-Today's gaps, with their code anchors. Gaps 1 and 3 are **closed** (delivered with the resolve
-plan's Phase 0 — the resolver write-through and typed errors); gaps 5–8 are new in this revision;
-the rest remain open:
+Today's gaps, with their code anchors — all closed: gaps 1 and 3 with the resolve plan's Phase 0
+(the resolver write-through and typed errors), the F2 origin-only worktree fix with its Phase 3,
+and the rest with this design's Phase 2:
 
 1. **Named-branch resolution is DB-only.** `MrTargetResolver.resolve` reads only the `branches`
 
@@ -355,8 +395,8 @@ template edge conditions read `nodes.pipeline.output` (H3).
 | Phase           | Content                                                                                                                                                                                                                                                       |
 | --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | 1 — Resolver    | Write-through adoption in `MrTargetResolver` (host lookup, open-state filter, default-target preference, upsert, event); error constants; `resolve` return gains the adopted CR — **delivered — implemented by [`resolve-external-branch.md`](./resolve-external-branch.md) Phase 0**; this doc's gate rows build on it |
-| 2 — Gate wiring | Chat-guard relax (C5); "fetch and check out" instruction; `max_fix_attempts` min 0 + watch terminals (`done` + `watchOnly` output + honest event copy); `branch` on the `pipeline` action through `triggerPipelineGate` (H1); **entry-position auto-start** — the factory start condition (J1; also closes the resolve listener's UI-create half); **MR-state terminal** (`mrState` output + the pre-auto-trigger state check, G4); **fix-prompt push vocabulary + the grace-expiry event** (F7–F9); **`debounced` + `wait_for: pipeline` lint** (H7); `pipeline-node.md` updated in the same PR |
-| 3 — UI          | Branch input + "Watch branch" in the `PipelineView` footer; loading/error/empty per AGENTS §2.8                                                                                                                                                               |
+| 2 — Gate wiring | **delivered** — chat-guard relax (C5); "fetch and check out" instruction; `max_fix_attempts` min 0 + watch terminals (`done` + `watchOnly` output + honest event copy); `branch` on the `pipeline` action through `triggerPipelineGate` (H1); **entry-position auto-start** — the factory start condition (J1; also closes the resolve listener's UI-create half); **MR-state terminal** (`mrState` output + the pre-auto-trigger state check, G4); **fix-prompt push vocabulary + the grace-expiry event** (F7–F9); **`debounced` + `wait_for: pipeline` lint** (H7); `pipeline-node.md` updated in the same PR |
+| 3 — UI          | Branch input + "Watch branch" in the `PipelineView` footer; loading/error/empty per AGENTS §2.8 — **delivered** (`PipelineFooter` + `pipelineCheckPayload`; the green banner keys off the recorded status, H2)                                                                                                          |
 
 ## Testing matrix
 
@@ -421,16 +461,19 @@ template edge conditions read `nodes.pipeline.output` (H3).
 | MR target resolution + adoption             | `lib/engine/nodes/shared/mrTargetResolver/mrTargetResolver.ts`        |
 | Resolver error vocabulary                   | `lib/engine/nodes/shared/mrTargetResolver/constants/resolveErrors.ts` |
 | Branch-fact row persistence               | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts`             |
-| Gate wait loop + watch terminals            | `lib/engine/nodes/kinds/pipeline/gateWaitLoop.ts`                     |
-| Head classification (gains `mrState`)       | `lib/engine/nodes/kinds/pipeline/pipelineHead.ts`                     |
+| Gate wait loop + watch terminals            | `lib/engine/nodes/kinds/pipeline/gateWaitLoop.ts`, `lib/engine/nodes/kinds/pipeline/utils/watchTerminal.ts` |
+| Head classification (carries the CR `state`) | `lib/engine/nodes/kinds/pipeline/pipelineHead.ts`                     |
+| MR-state release terminal (G4)              | `lib/engine/nodes/kinds/pipeline/utils/mrStateRelease.ts`, vocabulary from `lib/engine/nodes/kinds/resolve/constants/mrStates.ts` |
 | Gate input/output schemas                   | `lib/engine/nodes/kinds/pipeline/schema.ts`                           |
-| Fix runs + push-rejection guidance           | `lib/engine/nodes/kinds/pipeline/gateFixRunner.ts`                   |
+| Fix runs + push-rejection guidance           | `lib/engine/nodes/kinds/pipeline/gateFixRunner.ts`, `lib/engine/nodes/kinds/pipeline/utils/fixInstructions.ts` (F2), `lib/engine/nodes/kinds/pipeline/utils/fixPushVisibility.ts` (F9) |
+| Fix prompt template (node-owned, push vocabulary) | `lib/engine/nodes/kinds/pipeline/promptTemplate.ts` (registered in `promptDefaults.ts`) |
+| Chat first-turn guard (C5)                  | `lib/engine/nodes/kinds/pipeline/pipelineNode.ts` (`chat`), `lib/engine/nodes/kinds/pipeline/constants/chatHint.ts` |
 | Shared push-failure vocabulary              | `lib/engine/nodes/kinds/mergeRequest/utils/classifyPushFailure.ts` (delivered, resolve Phase 1 Pass A) |
-| Flow creation auto-start condition          | `lib/engine/runtime/flowFactory.ts` (`create`) — shared with the resolve listener |
+| Flow creation auto-start condition          | `lib/engine/runtime/flowFactory.ts` (`create`), `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts` (`hasAutoEntryPosition`), `lib/engine/constants/triggers.ts` (`WAIT_FOR`) — shared with the resolve listener |
 | Structure lint (debounced + pipeline block) | `lib/engine/templates/graphStructure.ts`                              |
 | Gate chain trigger (+ `branch` passthrough) | `lib/engine/nodes/chains/sdlcChain.ts`                                |
 | `pipeline` action schema                    | `lib/schemas/flowActionBody.ts`, `app/api/flows/[id]/action/route.ts` |
 | Host lookup by source branch                | `lib/engine/ports/gitHost.ts` (`listChangeRequestsByBranch`)          |
 | Poller coverage + gate existence guard       | `lib/engine/runtime/flowPoller.ts` (`checkPipeline`), `lib/engine/runtime/commentIngestor.ts` — guard delivered |
 | Delivered sibling plan (listener shape)      | [`resolve-external-branch.md`](./resolve-external-branch.md)          |
-| Current gate behavior (baseline)            | [`pipeline-node.md`](./pipeline-node.md)                              |
+| Current gate behavior (refreshed)            | [`pipeline-node.md`](./pipeline-node.md)                              |

@@ -30,6 +30,7 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
     action: z.literal(FLOW_ACTION.PIPELINE),
     model: z.string().optional(),
     pipelineId: z.coerce.number().optional(),
+    branch: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.RESOLVE),

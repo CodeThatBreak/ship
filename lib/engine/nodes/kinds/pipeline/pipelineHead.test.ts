@@ -28,28 +28,50 @@ describe("classifyHeadPipeline", () => {
     expect(classifyHeadPipeline(null, true, null, false)).toEqual({ kind: "error" });
   });
 
-  it("returns none when the MR has no head pipeline", () => {
-    expect(classifyHeadPipeline(cr("abc"), false, null, false)).toEqual({ kind: "none" });
+  it("returns none when the MR has no head pipeline — the CR state rides along", () => {
+    expect(classifyHeadPipeline(cr("abc"), false, null, false)).toEqual({
+      kind: "none",
+      mrState: "opened",
+    });
   });
 
-  it("returns error when the pipeline fetch failed", () => {
+  it("returns error when the pipeline fetch failed — no mrState on error", () => {
     expect(classifyHeadPipeline(cr("abc", 9), false, null, true)).toEqual({ kind: "error" });
   });
 
-  it("returns stale when pipeline sha does not match the MR head", () => {
-    expect(classifyHeadPipeline(cr("new", 9), false, pipe(9, "old"), false)).toEqual({ kind: "stale" });
+  it("returns stale when pipeline sha does not match the MR head — the CR state rides along", () => {
+    expect(classifyHeadPipeline(cr("new", 9), false, pipe(9, "old"), false)).toEqual({
+      kind: "stale",
+      mrState: "opened",
+    });
   });
 
-  it("returns ok when pipeline matches MR head", () => {
+  it("returns ok when pipeline matches MR head — the CR state rides along", () => {
     const p = pipe(9, "same");
-    expect(classifyHeadPipeline(cr("same", 9), false, p, false)).toEqual({ kind: "ok", pipe: p });
+    expect(classifyHeadPipeline(cr("same", 9), false, p, false)).toEqual({
+      kind: "ok",
+      pipe: p,
+      mrState: "opened",
+    });
+  });
+
+  it("carries a merged MR's raw state on the ok lookup (the G4 release input)", () => {
+    const merged = { ...cr("same", 9), state: "merged" };
+    expect(classifyHeadPipeline(merged, false, pipe(9, "same"), false)).toMatchObject({
+      kind: "ok",
+      mrState: "merged",
+    });
+  });
+
+  it("carries no mrState when no CR was fetched (defensive null-CR call)", () => {
+    expect(classifyHeadPipeline(null, false, null, false)).toEqual({ kind: "none", mrState: null });
   });
 });
 
 describe("shouldDeferPipelineTrigger", () => {
   it("defers on API error and during post-fix grace", () => {
     expect(shouldDeferPipelineTrigger({ kind: "error" }, false)).toBe(true);
-    expect(shouldDeferPipelineTrigger({ kind: "none" }, true)).toBe(true);
-    expect(shouldDeferPipelineTrigger({ kind: "none" }, false)).toBe(false);
+    expect(shouldDeferPipelineTrigger({ kind: "none", mrState: null }, true)).toBe(true);
+    expect(shouldDeferPipelineTrigger({ kind: "none", mrState: null }, false)).toBe(false);
   });
 });

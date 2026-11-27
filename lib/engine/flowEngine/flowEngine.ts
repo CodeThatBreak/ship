@@ -371,7 +371,7 @@ export class FlowEngine {
 
   // ── flow start ────────────────────────────────────────────────────────────
 
-  /** Start a flow's automatic nodes (webhook/schedule-started flows, §6): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; approval runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them). */
+  /** Start a flow's automatic nodes (auto-started flows — webhook/schedule deliveries and entry-position auto-start at creation, pipeline-external-watch.md J1): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; approval runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them). */
   async start(flowId: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) throw new Error('this flow has no template graph');

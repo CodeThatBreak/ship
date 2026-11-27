@@ -42,6 +42,22 @@ describe("flowActionBodySchema", () => {
     expect(result).toHaveProperty("branch", "feat/active");
   });
 
+  it("preserves the branch lever on the pipeline action (H1)", () => {
+    const result = flowActionBodySchema.parse({
+      action: FLOW_ACTION.PIPELINE,
+      branch: "feat/external",
+    });
+    expect(result).toHaveProperty("branch", "feat/external");
+  });
+
+  it("rejects an empty branch on the pipeline action (same shape as resolve's)", () => {
+    const result = flowActionBodySchema.safeParse({
+      action: FLOW_ACTION.PIPELINE,
+      branch: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
   it("requires config for set_node_config", () => {
     const missing = flowActionBodySchema.safeParse({
       action: FLOW_ACTION.SET_NODE_CONFIG,

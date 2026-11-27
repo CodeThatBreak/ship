@@ -5,6 +5,9 @@
 export const PIPELINE_STATUS = {
   SUCCESS: "success",
   FAILED: "failed",
+  /** the watch-mode deadline terminal's value when no status was ever seen
+   *  (E4: last seen or "unknown") */
+  UNKNOWN: "unknown",
 } as const;
 
 export type PipelineStatus = (typeof PIPELINE_STATUS)[keyof typeof PIPELINE_STATUS];

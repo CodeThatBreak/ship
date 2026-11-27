@@ -24,7 +24,7 @@ const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<Tri
     case FLOW_ACTION.APPROVE_BUILD:
       return flowEngine.approveBuild(flowId);
     case FLOW_ACTION.PIPELINE:
-      return flowEngine.chain.triggerPipelineGate(flowId, body.pipelineId, body.model);
+      return flowEngine.chain.triggerPipelineGate(flowId, body.pipelineId, body.model, undefined, body.branch);
     case FLOW_ACTION.RESOLVE:
       return flowEngine.chain.triggerResolve(flowId, body.model, undefined, body.branch);
     case FLOW_ACTION.REVIEW:
