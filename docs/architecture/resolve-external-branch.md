@@ -1,18 +1,19 @@
 ---
 node_key: resolve
 kind: builtin
-status: draft
+status: current
 owner: engine+flows
-last_reviewed: 2026-11-26
+last_reviewed: 2026-11-27
 ---
 
 # Resolve node — standalone listener flows, external-branch adoption, and isolation fixes
 
 ## Summary
 
-The resolve node today only works as the SDLC chain's tail. Isolated from the chain it can run —
-but only manually, only against an MR the chain (or a hand-seeded row) already created, and every
-run path fails loudly on build-flavored errors before any agent work starts. This design makes
+Before this design, the resolve node only worked as the SDLC chain's tail. Isolated from the chain it
+could run — but only manually, only against an MR the chain (or a hand-seeded row) had already
+created, and every run path failed loudly on build-flavored errors before any agent work started.
+This design makes
 resolve composable instead of procedural: a shared write-through MR adoption in the resolver
 (Phase 0 below; co-designed with [`pipeline-external-watch.md`](./pipeline-external-watch.md))
 gives every named branch — including one that exists **only on origin** — a first-class MR
@@ -22,10 +23,11 @@ modes become typed and honest. Every failure in the cycle — pushes, host effec
 concurrent movement — is classified once and either handled with one bounded repair or surfaced
 with explicit copy; no failure path discards the run's work.
 
-**Draft — not yet implemented.** On landing, this doc flips to `current` and
-[`resolve-node.md`](./resolve-node.md) is updated in the same PR (listener phases, action surface,
-adoption rows). Case rows below are marked **current** (behavior that exists today) or **new**
-(introduced by this design).
+**Implemented** (Phases 0–3 landed on `development`; Phase 4's `ResolveView` branch input
+landed with this flip). [`resolve-node.md`](./resolve-node.md) is updated in the same PR
+(listener phases, action surface, adoption rows). The case matrix keeps its design-time
+status column — **current** (behavior that existed before this design) vs **new** (introduced
+by it) — as the record of what changed.
 
 **Scope:** the external-branch adoption seam — the shared write-through in `MrTargetResolver` — is
 co-designed with [`pipeline-external-watch.md`](./pipeline-external-watch.md) and **implemented
