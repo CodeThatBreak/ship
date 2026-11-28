@@ -1,11 +1,14 @@
+// @vitest-environment jsdom
+
+import "@/tests/setupDom";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import StartView from "@/components/flows/panels/views/components/StartView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
-import { FLOW_STATUS } from "@/constants/flow";
+import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
 import type { FlowData, Node } from "@/types/flow";
 
 const node: Node = {
@@ -43,25 +46,26 @@ const flow: FlowData = {
   nodes: [node],
 };
 
-const context: NodePanelContextValue = {
-  flow,
-  node,
-  action: () => undefined,
-  actionAsync: async () => undefined,
-  actionPending: false,
-  actionError: null,
-  resetAction: () => undefined,
-  retryAction: () => undefined,
-  events: [],
-  model: "",
-  modelChoice: null,
-  setModelChoice: () => undefined,
-};
-
 describe("StartView prefill", () => {
-  it("prefers node input, then stored flow values, while preserving false and zero", () => {
+  it("starts directly with node input, then stored flow values, preserving false and zero", async () => {
+    const actionAsync = vi.fn().mockResolvedValue(undefined);
+    const context: NodePanelContextValue = {
+      flow,
+      node,
+      action: () => undefined,
+      actionAsync,
+      actionPending: false,
+      actionError: null,
+      resetAction: () => undefined,
+      retryAction: () => undefined,
+      events: [],
+      model: "",
+      modelChoice: null,
+      setModelChoice: () => undefined,
+    };
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const html = renderToStaticMarkup(
+
+    render(
       createElement(
         QueryClientProvider,
         { client: queryClient },
@@ -69,13 +73,19 @@ describe("StartView prefill", () => {
       ),
     );
 
-    expect(html).toContain('aria-label="Hello"');
-    expect(html).toContain('value="node hello"');
-    expect(html).toContain('aria-label="Stored"');
-    expect(html).toContain('value="flow stored"');
-    expect(html).toContain('aria-label="Count"');
-    expect(html).toContain('value="0"');
-    expect(html).toContain('aria-label="Enabled"');
-    expect(html).toContain('aria-checked="false"');
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Start flow" }));
+
+    await waitFor(() =>
+      expect(actionAsync).toHaveBeenCalledWith(FLOW_ACTION.RUN_NODE, {
+        nodeKey: "start",
+        input: {
+          hello: "node hello",
+          stored: "flow stored",
+          count: 0,
+          enabled: false,
+        },
+      }),
+    );
   });
 });

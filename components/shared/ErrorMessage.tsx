@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { CircleAlert, type LucideIcon } from 'lucide-react';
 import { Alert, AlertAction, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
+import { cn } from '@/lib/utils';
 
 export type ErrorMessageAction = {
   label: string;
@@ -25,7 +26,7 @@ export function ErrorMessage({
   className,
 }: ErrorMessageProps) {
   return (
-    <Alert className="bg-destructive/10 text-destructive border-none">
+    <Alert className={cn('bg-destructive/10 text-destructive border-none', className)}>
       <Icon />
       <AlertTitle>{title}</AlertTitle>
       <AlertDescription>{message}</AlertDescription>

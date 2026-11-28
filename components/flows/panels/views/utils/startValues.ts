@@ -15,9 +15,3 @@ export function prefillStartValues(
   delete nodeInput.model;
   return prefillStartContractValues(fields, { ...flowStartValues, ...nodeInput });
 }
-
-/** The read-only rendering of a published start value. */
-export function fmtStartValue(v: unknown): string {
-  if (typeof v === "string") return `"${v}"`;
-  return JSON.stringify(v);
-}
