@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { z } from "zod";
 import { NODE_STATUS, type EngineNodeStatus } from "../constants/nodeStatus";
 import { InputContractError } from "../errors/inputContractError";
 import { OutputContractError } from "../errors/outputContractError";
@@ -50,9 +51,18 @@ export class ContractPipeline {
     this.validateInputMapTargets(node.key, materialized, opts.inputMap ?? {});
   }
 
-  /** Stage-end check: the raw output against the node's `outputSchema`. */
-  validateOutput(node: NodeDefinition, output: unknown): void {
-    const result = node.outputSchema.safeParse(output);
+  /** Stage-end check: the raw output against the node's `outputSchema` — or,
+   *  when the run compiled its contract from the EFFECTIVE merged config
+   *  (declarative kinds whose instance config overrides the catalog def), the
+   *  run-scoped contract the run itself validated against. One contract per
+   *  run, every layer — the def-level schema stays the fallback for kinds
+   *  whose contract is not config-derived. */
+  validateOutput(
+    node: NodeDefinition,
+    output: unknown,
+    outputSchema?: z.ZodType<Record<string, unknown>>,
+  ): void {
+    const result = (outputSchema ?? node.outputSchema).safeParse(output);
     if (!result.success) {
       throw new OutputContractError({
         nodeKey: node.key,
@@ -67,10 +77,18 @@ export class ContractPipeline {
    * contract; `failed` / `skipped` writes carry no payload data (`{}` or the
    * pre-failure shape) and are exempt — the contract violation itself is what
    * made the node failed, and its detail travels in the typed event.
+   * `outputSchema` is the run-scoped contract (see {@link validateOutput}):
+   *  the authority must re-check the SAME contract the run checked, never the
+   *  def-level catalog schema a config-overridden run left behind.
    */
-  validateTerminalOutput(node: NodeDefinition, toStatus: EngineNodeStatus, output: unknown): void {
+  validateTerminalOutput(
+    node: NodeDefinition,
+    toStatus: EngineNodeStatus,
+    output: unknown,
+    outputSchema?: z.ZodType<Record<string, unknown>>,
+  ): void {
     if (toStatus === NODE_STATUS.FAILED || toStatus === NODE_STATUS.SKIPPED) return;
-    this.validateOutput(node, output);
+    this.validateOutput(node, output, outputSchema);
   }
 
   /** The def's own `consumes` declaration (built-ins). Empty default = no declared needs. */

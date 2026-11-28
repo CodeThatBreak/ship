@@ -21,14 +21,24 @@ export const AgentRunInput = z.looseObject({
  * unvalidated):
  *
  * - `output: markdown` → exactly `{markdown: string}` (the artifact contract).
- * - `output: json` with a declared `output_schema` → the template-authored
- *   JSON Schema converted to Zod at config load (the declarative def cache
- *   holds instances, so the conversion happens once per node instance).
+ * - `output: json` with a declared `output_schema` → the authored JSON Schema
+ *   converted to Zod.
  * - `output: json` without a schema → a JSON object of any shape — still a
  *   real contract (the response must BE an object), not a free pass.
  *
  * Unsupported/invalid JSON Schema is a loud load-time error on the template
  * (the step-04 risk rule) — never a silent pass-through.
+ *
+ * RUN-SCOPED, config-sourced: callers compile this from the EFFECTIVE merged
+ * run config (catalog def ← app settings ← the flow instance's `nodes.config`
+ * snapshot) — the def's constructor-time catalog contract is a def-addressed
+ * fallback, never a run's validator. An instance-level `output`/`output_schema`
+ * override re-contracts the run, so the SAME compiled contract must build the
+ * prompt directive, validate the first response, shape the retry feedback,
+ * and ride `applyOutcome`/the transition authority's terminal check. It is
+ * compiled per run and NEVER written back onto the cached def — the
+ * declarative def cache holds instances SHARED across flows, so mutating the
+ * def would leak one flow's instance contract into every other flow.
  */
 export const agentOutputContract = (def: AgentDef, label: string): z.ZodType<Record<string, unknown>> => {
   if (def.output !== AGENT_OUTPUT_FORMAT.JSON) {

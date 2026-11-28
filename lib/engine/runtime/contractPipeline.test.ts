@@ -143,3 +143,40 @@ describe("validateTerminalOutput — status-aware terminal writes", () => {
     expect(() => contracts.validateTerminalOutput(def, NODE_STATUS.SKIPPED, {})).not.toThrow();
   });
 });
+
+describe("validateOutput — the run-scoped contract override", () => {
+  // the config-source incident this seam fixes: the def's catalog contract is
+  // markdown, the flow instance's nodes.config re-contracted the run to a
+  // typed json output
+  const catalogDef = new StubDef("agent_node", z.object({ markdown: z.string() }));
+  const runScoped = z.object({ mainBroken: z.boolean(), findings: z.array(z.string()) });
+
+  it("a config-overridden run validates against its OWN compiled contract, never the def's catalog schema", () => {
+    // the def-level catalog schema would reject the instance-contract shape…
+    expect(() => contracts.validateOutput(catalogDef, { mainBroken: true, findings: [] })).toThrow(OutputContractError);
+    // …and the run-scoped contract accepts it
+    expect(() => contracts.validateOutput(catalogDef, { mainBroken: true, findings: [] }, runScoped)).not.toThrow();
+    // the stale catalog shape the old bug validated is now rejected
+    expect(() => contracts.validateOutput(catalogDef, { markdown: "the answer inside a string" }, runScoped)).toThrow(OutputContractError);
+  });
+
+  it("validateTerminalOutput forwards the override while failed/skipped stay exempt", () => {
+    expect(() =>
+      contracts.validateTerminalOutput(catalogDef, NODE_STATUS.DONE, { markdown: "x" }, runScoped),
+    ).toThrow(OutputContractError);
+    expect(() =>
+      contracts.validateTerminalOutput(catalogDef, NODE_STATUS.DONE, { mainBroken: true, findings: [] }, runScoped),
+    ).not.toThrow();
+    expect(() =>
+      contracts.validateTerminalOutput(catalogDef, NODE_STATUS.FAILED, {}, runScoped),
+    ).not.toThrow();
+    expect(() =>
+      contracts.validateTerminalOutput(catalogDef, NODE_STATUS.SKIPPED, {}, runScoped),
+    ).not.toThrow();
+  });
+
+  it("the def-level schema stays the fallback when no run-scoped contract rides the run", () => {
+    expect(() => contracts.validateOutput(catalogDef, { markdown: "x" })).not.toThrow();
+    expect(() => contracts.validateOutput(catalogDef, { mainBroken: true })).toThrow(OutputContractError);
+  });
+});

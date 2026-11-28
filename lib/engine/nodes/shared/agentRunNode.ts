@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { z } from "zod";
 import { config } from "../../../config";
 import type { AgentRunResult } from "../../ports/agentPort";
 import { agentRunner, type AgentRunner, type AgentStartInput } from "../../harness/harnessExports";
@@ -155,6 +156,11 @@ export abstract class AgentRunNode<
    * execute through the runner, then apply the outcome (artifact, output,
    * status, event). Returns the outcome so run() can hand it back to the
    * orchestrator.
+   *
+   * `opts.outputSchema` is the run-scoped output contract a config-overridden
+   * declarative kind compiled from its effective merged config: forwarded to
+   * `applyOutcome` so the persistence parse and the authority's terminal
+   * check validate the SAME contract the prompt directive and shaping did.
    */
   protected async execute(
     ctx: FlowCtx,
@@ -163,6 +169,7 @@ export abstract class AgentRunNode<
       prompt: string;
       agent: Omit<AgentStartInput, "prompt">;
       label: string;
+      outputSchema?: z.ZodType<O>;
       finalize: (result: AgentRunResult) => Promise<RunOutcome>;
     }
   ): Promise<RunOutcome> {
@@ -227,6 +234,7 @@ export abstract class AgentRunNode<
       return this.applyOutcome(ctx, withTranscript, {
         fenceSuperseded: Boolean(attemptId),
         attemptId,
+        outputSchema: opts.outputSchema,
       });
     } catch (e) {
       if (e instanceof RunSupersededError) {

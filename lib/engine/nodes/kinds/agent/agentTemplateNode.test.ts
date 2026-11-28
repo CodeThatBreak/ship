@@ -861,3 +861,188 @@ describe("AgentTemplateNode — secret_refs (Task 15)", () => {
     expect(persisted).not.toContain("sk-test-123");
   });
 });
+
+// ── The run-scoped output contract: the instance config overrides the catalog ──
+//
+// The config-source incident this block pins: the catalog template said
+// `output: markdown`, the flow instance's nodes.config snapshot re-contracted
+// the run to a typed json output. The constructor's def-level contract
+// (the catalog shape) must NEVER govern a run — the contract is compiled from
+// the effective merged config and rides prompt, validation, retry, persistence
+// and recovery together.
+
+/** The flow instance's json contract (the per-flow `nodes.config` override):
+ *  `mainBroken` + `findings` at the output root — the shape the downstream
+ *  condition `nodes.agent_node.output.mainBroken = true` addresses. */
+const INSTANCE_JSON_CONFIG = {
+  output: "json",
+  output_schema: {
+    type: "object",
+    properties: {
+      mainBroken: { type: "boolean" },
+      findings: { type: "array", items: { type: "string" } },
+    },
+    required: ["mainBroken", "findings"],
+  },
+};
+
+/** A def whose CATALOG config is the markdown default — the run config passed
+ *  to `run()` carries the instance json override (the effective merge). */
+function catalogMarkdownNode(
+  index: number,
+  runner: InstanceType<typeof AgentRunner>,
+): InstanceType<typeof AgentTemplateNode> {
+  return new AgentTemplateNode(
+    { id: `nt_${index}`, name: LABEL, description: null, config: {} },
+    `agent_${index}`,
+    { runner },
+  );
+}
+
+describe("AgentTemplateNode — the run-scoped output contract (instance config override)", () => {
+  it("the prompt advertises the INSTANCE schema and the run publishes it at the output root", async () => {
+    const seeded = await seedAgentNode(101);
+    const runner = new StubRunner({ status: "finished", result: '{"mainBroken":true,"findings":["flaky e2e suite"]}' });
+    const node = catalogMarkdownNode(101, runner);
+
+    const outcome = await node.run(seeded.ctx, { prompt: "Investigate the main branch" }, INSTANCE_JSON_CONFIG);
+
+    // the run completed against the INSTANCE contract (the catalog {markdown}
+    // schema would have failed this response at persistence)
+    expect(outcome.status).toBe("done");
+    expect(outcome.output).toEqual({ mainBroken: true, findings: ["flaky e2e suite"] });
+
+    // the recorded prompt's contract directive serializes the INSTANCE
+    // schema — never the stale catalog markdown contract
+    const recorded = (await testGet<{ input: Record<string, unknown> | null }>(`SELECT input FROM nodes WHERE id=$1`, seeded.nodeId))?.input;
+    if (recorded == null) throw new Error("the node run recorded no input");
+    const recordedPrompt = recorded.prompt as string;
+    expect(recordedPrompt).toContain("It must satisfy this JSON Schema");
+    expect(recordedPrompt).toContain('"mainBroken"');
+    expect(recordedPrompt).toContain('"findings"');
+    expect(recordedPrompt).not.toContain('"markdown"');
+
+    // the persisted output carries mainBroken at the ROOT — the downstream
+    // condition nodes.agent_node.output.mainBroken resolves
+    const row = must(
+      await testGet<{ output: Record<string, unknown> | null }>(`SELECT output FROM nodes WHERE id=$1`, seeded.nodeId),
+      `node row ${seeded.nodeId}`,
+    );
+    expect(row.output).toEqual({ mainBroken: true, findings: ["flaky e2e suite"] });
+  });
+
+  it("a response in the STALE catalog shape is rejected, retried with the instance contract, then succeeds", async () => {
+    const seeded = await seedAgentNode(102);
+    const runner = new StubRunner(
+      // what the old bug validated and published: the whole answer inside a
+      // markdown string — exactly the shape the catalog contract accepted
+      { status: "finished", result: '{"markdown":"main is broken — see my notes"}' },
+      { status: "finished", result: '{"mainBroken":true,"findings":["deploy job"]}' },
+    );
+    const node = catalogMarkdownNode(102, runner);
+
+    const outcome = await node.run(seeded.ctx, { prompt: "Investigate the main branch" }, INSTANCE_JSON_CONFIG);
+
+    expect(outcome.status).toBe("done");
+    expect(outcome.output).toEqual({ mainBroken: true, findings: ["deploy job"] });
+    // one feedback turn, re-stating the INSTANCE contract bytes
+    expect(runner.starts).toHaveLength(2);
+    const feedback = runner.starts[1]?.prompt;
+    if (feedback == null) throw new Error("the retry never started an agent");
+    expect(feedback).toContain("violated the output contract");
+    expect(feedback).toContain('"mainBroken"');
+    expect(feedback).toContain('"output_error"');
+    expect(runner.starts[1]?.followUpOn).toBe("agt_test");
+  });
+
+  it("a stale-shape response that never corrects fails loudly — the wrong contract no longer validates", async () => {
+    const seeded = await seedAgentNode(103);
+    const runner = new StubRunner(
+      { status: "finished", result: '{"markdown":"still inside a string"}' },
+      { status: "finished", result: '{"markdown":"and again"}' },
+    );
+    const node = catalogMarkdownNode(103, runner);
+
+    const outcome = await node.run(seeded.ctx, { prompt: "Investigate the main branch" }, INSTANCE_JSON_CONFIG);
+
+    expect(outcome.status).toBe("failed");
+    expect(runner.starts).toHaveLength(2);
+    const rows = await appliedRows(seeded.flowId, "agent_103");
+    expect(rows.node.status).toBe("failed");
+    expect(rows.artifact?.kind).toBe("failed_output");
+  });
+
+  it("previewPrompt rides the instance contract from the node's config snapshot", async () => {
+    const seeded = await seedAgentNode(104);
+    // the per-flow config snapshot (nodes.config) holds the instance override
+    await testRun(
+      `UPDATE nodes SET config=$1 WHERE id=$2`,
+      JSON.stringify({ prompt: "Investigate the main branch.", ...INSTANCE_JSON_CONFIG }),
+      seeded.nodeId,
+    );
+    const node = catalogMarkdownNode(104, new StubRunner({ status: "finished", result: FINISHED_TEXT }));
+    const nodeRow = await nodeSupport.nodeByKey(seeded.flowId, "agent_104");
+
+    const preview = await node.previewPrompt(seeded.ctx, nodeRow, {});
+
+    if (preview == null) throw new Error("the preview returned null with a configured prompt");
+    const contractBlock = preview.assembly.blocks.find((b) => b.kind === "contract");
+    if (contractBlock == null) throw new Error("the preview carries no contract block for a json output");
+    expect(contractBlock.text).toContain("It must satisfy this JSON Schema");
+    expect(contractBlock.text).toContain('"mainBroken"');
+    expect(preview.assembly.final).toContain('"mainBroken"');
+    expect(preview.assembly.final).not.toContain('"markdown"');
+  });
+
+  it("recover() re-validates the recorded output against the instance contract, not the catalog shape", async () => {
+    const seeded = await seedAgentNode(105);
+    await testRun(
+      `UPDATE nodes SET config=$1 WHERE id=$2`,
+      JSON.stringify(INSTANCE_JSON_CONFIG),
+      seeded.nodeId,
+    );
+    const node = catalogMarkdownNode(105, new StubRunner({ status: "finished", result: FINISHED_TEXT }));
+    const nodeRow = must(await testGet<NodeRow>(`SELECT * FROM nodes WHERE id=$1`, seeded.nodeId), `node ${seeded.nodeId}`);
+
+    const recovered = await node.recover(
+      seeded.ctx,
+      nodeRow,
+      { status: "finished", result: '{"mainBroken":false,"findings":[]}' },
+      "server restarted",
+    );
+
+    // the instance-contract shape recovers (the catalog {markdown} schema
+    // would have declined it for manual retry)
+    expect(recovered).toEqual({ kind: "recovered" });
+    const row = must(
+      await testGet<{ status: string; output: Record<string, unknown> | null }>(
+        `SELECT status, output FROM nodes WHERE id=$1`, seeded.nodeId,
+      ),
+      `node row ${seeded.nodeId}`,
+    );
+    expect(row.status).toBe("done");
+    expect(row.output).toEqual({ mainBroken: false, findings: [] });
+  });
+
+  it("recover() declines a stale-shape recorded output the instance contract rejects", async () => {
+    const seeded = await seedAgentNode(106);
+    await testRun(
+      `UPDATE nodes SET config=$1 WHERE id=$2`,
+      JSON.stringify(INSTANCE_JSON_CONFIG),
+      seeded.nodeId,
+    );
+    const node = catalogMarkdownNode(106, new StubRunner({ status: "finished", result: FINISHED_TEXT }));
+    const nodeRow = must(await testGet<NodeRow>(`SELECT * FROM nodes WHERE id=$1`, seeded.nodeId), `node ${seeded.nodeId}`);
+
+    // the recorded response wrapped everything in a markdown string — the
+    // instance contract rejects it, so recovery declines for manual retry
+    const recovered = await node.recover(
+      seeded.ctx,
+      nodeRow,
+      { status: "finished", result: '{"markdown":"the answer is in here"}' },
+      "server restarted",
+    );
+
+    expect(recovered).toMatchObject({ kind: "manual" });
+  });
+});

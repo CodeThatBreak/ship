@@ -58,6 +58,9 @@ export type { AgentDef };
  * Invariants upheld: every agent response is published only through the
  * output contract (`applyOutput` — never an unvalidated pass-through), and
  * every prompt surface rides the same contract directives (composeAgentPrompt).
+ * The contract is RUN-SCOPED: compiled from the EFFECTIVE merged run config
+ * (see `agentOutputContract`) — one compiled contract per run, every layer:
+ * prompt, validation, retry, persistence, terminal check.
  * Must never start an agent outside `execute()`'s lifecycle, never persist
  * node/artifact rows outside `applyOutcome`, and never publish a json output
  * that skipped schema validation.
@@ -103,8 +106,8 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     this.capabilities = { refinable: true, promptNode: this.key, startLabel: AGENT_START_LABEL };
     this.inputSchema = AgentRunInput;
     this.outputPipeline = new AgentOutputPipeline(this.support);
-    // the real output contract (step 04): the declarative def cache holds
-    // instances, so the JSON-Schema → Zod conversion happens once per instance
+    // the DEF-level (catalog) contract — a def-addressed fallback only; runs
+    // compile their own from the effective merged config (agentOutputContract)
     this.outputSchema = agentOutputContract(this.def, this.label);
   }
 
@@ -170,19 +173,22 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     const config = await nodeRoles.previewConfig(this, node);
     const cfg = this.runConfig(config);
     if (!(typeof cfg.prompt === "string" && cfg.prompt.trim())) return null;
+    // the preview rides the same effective-config contract compile `run()`
+    // uses, so the preview bytes cannot drift from the run
+    const contract = agentOutputContract(cfg, this.label);
     const { body } = await renderAgentPrompt(ctx, {}, cfg, this.label);
     const blocks: RenderedBlock[] = [];
     if (cfg.output === AGENT_OUTPUT_FORMAT.JSON) {
       // the same directive bytes composeAgentPrompt appends at run time
       blocks.push({
         kind: "contract",
-        text: agentContractDirective(cfg, this.outputSchema),
+        text: agentContractDirective(cfg, contract),
       });
     }
     return {
       templateKey: this.declarativeKind,
       configBody: cfg.prompt,
-      assembly: { body, blocks, final: composeAgentPrompt(body, cfg, this.outputSchema) },
+      assembly: { body, blocks, final: composeAgentPrompt(body, cfg, contract) },
     };
   }
 
@@ -199,7 +205,11 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * - **Model resolution** — input `model` overrides config, and either may
    *   be a `{{...}}` ref, rendered against the flow context at run time.
    * - **Output contract** — `output: json` rides the standard contract
-   *   directive and is schema-validated in `applyOutput`; a missing or
+   *   directive and is schema-validated in `applyOutput`; the contract is
+   *   RUN-SCOPED, compiled from this effective merged config (never the
+   *   catalog def), so an instance-level `output`/`output_schema` override
+   *   governs the prompt directive, validation, retry feedback AND the
+   *   persistence/terminal checks — one contract, every layer. A missing or
    *   schema-violating response gets ONE bounded feedback retry on the same
    *   agent session before the node fails loudly. `output: markdown`
    *   publishes `{{nodes.<key>.output.markdown}}` and saves the text as an
@@ -224,12 +234,16 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    */
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);
+    // the RUN-scoped contract, compiled from the EFFECTIVE merged config —
+    // an instance-level `output`/`output_schema` override re-contracts the
+    // run end to end (never the constructor's catalog schema)
+    const contract = agentOutputContract(cfg, this.label);
     const { model, secrets, prompt, startingRef, baseSha, input } = await prepareAgentStart(
       ctx,
       rawInput,
       cfg,
       this.label,
-      this.outputSchema,
+      contract,
       this.ctxHelper,
     );
 
@@ -245,7 +259,9 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
         env: secrets.env,
       },
       label: this.label.toLowerCase(),
-      finalize: async result => this.finalizeOutput(ctx, result, cfg, model, baseSha, secrets.env),
+      // persistence + the authority's terminal check ride the same contract
+      outputSchema: contract,
+      finalize: async result => this.finalizeOutput(ctx, result, cfg, contract, model, baseSha, secrets.env),
     });
   }
 
@@ -267,12 +283,14 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     }
     const cfg = this.runConfig(await this.nodeConfig(ctx));
     const node = await this.node(ctx);
+    // the follow-up rides the same effective-config contract compile as a run
+    const contract = agentOutputContract(cfg, this.label);
 
     const secrets = await resolveSecretContext(cfg.secret_refs, this.label);
     const prompt = composeAgentPrompt(
       await renderAgentFeedback(ctx, content, { resolveSecret: secrets.resolver }),
       cfg,
-      this.outputSchema,
+      contract,
     );
 
     const priorInput =
@@ -298,22 +316,27 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
         env: secrets.env,
       },
       label: `${this.label.toLowerCase()} follow-up`,
-      finalize: async result => this.finalizeOutput(ctx, result, cfg, model ?? cfg.model ?? null, baseSha, secrets.env),
+      outputSchema: contract,
+      finalize: async result => this.finalizeOutput(ctx, result, cfg, contract, model ?? cfg.model ?? null, baseSha, secrets.env),
     }).then(o => o.reply);
   }
 
   /** Restart recovery: re-apply the same output contract through the shared
    * persistence path (applyOutcome) — a recovered finish persists the same
-   * node/artifact rows as a normal finish, with the note on the event. A
-   * contract-violating recorded result is `manual` with the violation as the
-   * reason (never a throw — the fixed recovery ABI). */
+   * node/artifact rows as a normal finish, with the note on the event. The
+   * contract is the RUN-scoped one (the node's effective merged config — what
+   * the agent was asked for, never the catalog def). A contract-violating
+   * recorded result is `manual` with the violation as the reason (never a
+   * throw — the fixed recovery ABI). */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
     if (result.status !== 'finished') {
       return { kind: 'manual', reason: `the agent run ended with ${result.status}` };
     }
     try {
-      const outcome = await this.applyOutput(ctx, result.result ?? '', this.runConfig(await this.nodeConfig(ctx)));
-      await this.applyOutcome(ctx, outcome, { note });
+      const cfg = this.runConfig(await this.nodeConfig(ctx));
+      const contract = agentOutputContract(cfg, this.label);
+      const outcome = await this.applyOutput(ctx, result.result ?? '', cfg, contract);
+      await this.applyOutcome(ctx, outcome, { note, outputSchema: contract });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return { kind: 'manual', reason: `re-applying the recorded output failed: ${e instanceof Error ? e.message : String(e)}` };
@@ -335,6 +358,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     ctx: FlowCtx,
     result: AgentRunResult,
     cfg: AgentDef,
+    contract: z.ZodType<Record<string, unknown>>,
     model: string | null,
     baseSha: string | null,
     env: Record<string, string> = {}
@@ -347,7 +371,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     // carries the agent-vs-branch attribution.
     const facts = await agentFactIntents(result, cfg, (branch) => this.makeDiff(ctx, branch, { baseSha }), agentFactOptions(ctx, this.ctxHelper, baseSha));
     if (cfg.output !== AGENT_OUTPUT_FORMAT.JSON) {
-      return this.applyOutput(ctx, result.result ?? '', cfg, facts ?? undefined);
+      return this.applyOutput(ctx, result.result ?? '', cfg, contract, facts ?? undefined);
     }
     const node = await this.node(ctx);
     const budget = retryBudgetOf(cfg, this.retryBudget);
@@ -358,10 +382,10 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
         label: this.label,
         text: result.result ?? '',
         budget,
-        validate: (t) => this.applyOutput(ctx, t, cfg, facts ?? undefined),
-        // the retry prompt re-states the full contract (one JSON object, the
-        // schema, the error-envelope escape hatch) on top of the shared feedback
-        retryPrompt: (failure) => composeAgentPrompt(retryFeedbackBody(failure), cfg, this.outputSchema),
+        validate: (t) => this.applyOutput(ctx, t, cfg, contract, facts ?? undefined),
+        // the retry prompt re-states the full RUN-scoped contract — the same
+        // compiled bytes the first prompt's directive carried
+        retryPrompt: (failure) => composeAgentPrompt(retryFeedbackBody(failure), cfg, contract),
         executeRetry: async (prompt) => {
           const { result: retry } = await this.runner.executeRun(
             ctx,
@@ -401,10 +425,18 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * markdown output is validated directly (an empty response is a typed
    * failure — never a fabricated empty-response placeholder); json output
    * rides the ONE agent-output pipeline (step 05) via `finalizeOutput`.
-   * The approval hold is computed per attempt from the flow graph.
+   * `contract` is the caller's RUN-scoped schema (the effective merged
+   * config compiled once per run). The approval hold is computed per attempt
+   * from the flow graph.
    */
-  private async applyOutput(ctx: FlowCtx, text: string, cfg: AgentDef, facts?: RunOutcomeFacts): Promise<RunOutcome> {
-    return shapeAgentOutcome(text, cfg, this.outputSchema, this.label, await this.holdsForApproval(ctx), facts);
+  private async applyOutput(
+    ctx: FlowCtx,
+    text: string,
+    cfg: AgentDef,
+    contract: z.ZodType<Record<string, unknown>>,
+    facts?: RunOutcomeFacts,
+  ): Promise<RunOutcome> {
+    return shapeAgentOutcome(text, cfg, contract, this.label, await this.holdsForApproval(ctx), facts);
   }
 }
 

@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { z } from "zod";
 import { db } from "../../../db/app";
 import type { Database, QueryExecutor } from "../../../db/database";
 import { ConflictError } from "../../../errors";
@@ -245,6 +246,12 @@ export class TransitionAuthority {
    * typed event), then write status + output + agent cursor in ONE
    * conditional `UPDATE` — attempt-fenced when the run holds a token,
    * from-set fenced otherwise.
+   *
+   * `outputSchema` is the run-scoped contract a config-overridden run
+   * compiled from its effective merged config: the authority must re-check
+   * the SAME contract the run validated against (prompt, shaping, and
+   * persistence all rode it) — the def-resolved catalog schema is the
+   * fallback for kinds whose contract is not config-derived.
    */
   async publishOutcome(params: {
     flowId: string;
@@ -253,13 +260,14 @@ export class TransitionAuthority {
     attemptId?: string | null;
     outcome: NodeOutcome;
     tx?: QueryExecutor;
+    outputSchema?: z.ZodType<Record<string, unknown>>;
   }): Promise<void> {
     const to = resolveToStatus("outcome", params.outcome.status);
     const row = TRANSITION_TABLE.outcome;
     if (this.contracts && this.defs) {
       const def = await this.defs.defOf(params.flowId, params.nodeKey);
       if (def) {
-        this.contracts.validateTerminalOutput(def, to, params.outcome.output);
+        this.contracts.validateTerminalOutput(def, to, params.outcome.output, params.outputSchema);
       }
     }
     const agentId = params.outcome.agentId ?? null;

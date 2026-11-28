@@ -321,8 +321,20 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * The terminal write itself is the transition authority's
    * `publishOutcome`: status + validated output in ONE attempt-fenced
    * statement (step 02, Invariant 1 — never a raw status write).
+   *
+   * `opts.outputSchema` is the RUN-SCOPED contract a config-overridden run
+   * compiled from its effective merged config (the def-level `outputSchema`
+   * is derived from the catalog template and stays the fallback): the
+   * persistence parse AND the authority's terminal check must ride the SAME
+   * contract the run's prompt directive and shaping validated against —
+   * validating the catalog schema here is how a config-overridden run
+   * published the wrong shape.
    */
-  protected async applyOutcome(ctx: FlowCtx, outcome: RunOutcome, opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null }): Promise<RunOutcome> {
+  protected async applyOutcome(
+    ctx: FlowCtx,
+    outcome: RunOutcome,
+    opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null; outputSchema?: z.ZodType<O> },
+  ): Promise<RunOutcome> {
     const node = await this.node(ctx);
     const attemptId = opts?.attemptId ?? node.attemptId;
     if (opts?.fenceSuperseded && attemptId) {
@@ -341,7 +353,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
       validatedOutput = outcome.output as O;
     } else {
       try {
-        validatedOutput = this.outputSchema.parse(outcome.output);
+        validatedOutput = (opts?.outputSchema ?? this.outputSchema).parse(outcome.output);
       } catch (e: unknown) {
         if (e instanceof z.ZodError) {
           // Invariant 5: nothing is published unvalidated — a contract-violating
@@ -377,6 +389,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
           output: validatedOutput,
           agentId: await this.support.lastAgentId(node.id, tx),
         },
+        outputSchema: opts?.outputSchema,
         tx,
       });
       await this.support.emitLifecycle(ctx.flow.id, node.id,

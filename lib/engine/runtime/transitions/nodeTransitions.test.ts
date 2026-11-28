@@ -5,12 +5,18 @@ import { assignTestDatabase, resetTestDatabase } from "../../../../tests/helpers
 assignTestDatabase();
 
 const { db } = await import("../../../db/app");
+const { z } = await import("zod");
+const { NodeDefinition } = await import("../../nodes/shared/nodeDefinition");
 const { NodeAttemptRegistry } = await import("../nodeAttemptRegistry");
 const { TransitionAuthority } = await import("./nodeTransitions");
 const { TransitionEvents } = await import("./transitionEvents");
+const { ContractPipeline } = await import("../contractPipeline");
+const { OutputContractError } = await import("../../errors/outputContractError");
 const { RunSupersededError } = await import("../../errors/runSupersededError");
 const { ConflictError } = await import("../../../errors");
 const { NODE_STATUS } = await import("../../constants/nodeStatus");
+import type { z as ZodNamespace } from "zod";
+import type { RecoveryResult } from "../../nodes/shared/types/recovery";
 
 /**
  * The transition authority's write contract (Invariant 1): claims stamp
@@ -155,4 +161,69 @@ describe("TransitionAuthority", () => {
     await authority.failFromRunning(flowId, "gate");
   });
 
+  it("publishOutcome re-checks the run-scoped contract the run compiled, not the def's catalog schema", async () => {
+    const flowId = "flw_ta_runscoped";
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, "agent_node", NODE_STATUS.PENDING);
+    // the def-resolved contract is the CATALOG shape (output: markdown); the
+    // flow instance's nodes.config re-contracted the run to {mainBroken, findings}
+    const catalogDef = new StubOutcomeDef("agent_node", z.object({ markdown: z.string() }));
+    const runScoped = z.object({ mainBroken: z.boolean(), findings: z.array(z.string()) });
+    const scopedAuthority = new TransitionAuthority(
+      new NodeAttemptRegistry(), new TransitionEvents(), new ContractPipeline(),
+    );
+    scopedAuthority.bindOutcomeContracts({ defOf: async () => catalogDef });
+    const { attemptId } = await scopedAuthority.claim(flowId, "agent_node", "runFromPending");
+    const output = { mainBroken: true, findings: ["deploy job"] };
+
+    // the def-level catalog schema rejects the instance-contract shape — the
+    // publish must refuse (the pre-write check, so the row stays untouched)
+    await expect(scopedAuthority.publishOutcome({
+      flowId, nodeKey: "agent_node", nodeId, attemptId,
+      outcome: { status: NODE_STATUS.DONE, output },
+    })).rejects.toThrow(OutputContractError);
+    expect(
+      await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, nodeId),
+    ).toMatchObject({ status: NODE_STATUS.RUNNING });
+
+    // the run-scoped contract — the SAME contract the run's prompt directive
+    // and shaping validated against — is what the authority re-checks
+    await scopedAuthority.publishOutcome({
+      flowId, nodeKey: "agent_node", nodeId, attemptId,
+      outcome: { status: NODE_STATUS.DONE, output },
+      outputSchema: runScoped,
+    });
+    const row = await testGet<{ status: string; output: Record<string, unknown> | null }>(
+      `SELECT status, output FROM nodes WHERE id=$1`, nodeId,
+    );
+    expect(row).toMatchObject({ status: NODE_STATUS.DONE });
+    expect((row?.output as { mainBroken?: boolean }).mainBroken).toBe(true);
+  });
+
 });
+
+/** A minimal def for the authority's contract seam: only what
+ * `validateTerminalOutput` reads (key + outputSchema) — the catalog-derived
+ * contract a declarative def carries. */
+class StubOutcomeDef extends NodeDefinition<Record<string, unknown>, Record<string, unknown>> {
+  readonly key: string;
+  readonly label = "Stub";
+  readonly promptKeys = [] as const;
+  readonly order = 1;
+  readonly inputSchema = z.looseObject({}) as ZodNamespace.ZodType<Record<string, unknown>>;
+  readonly outputSchema: ZodNamespace.ZodType<Record<string, unknown>>;
+
+  constructor(key: string, outputSchema: ZodNamespace.ZodType<Record<string, unknown>>) {
+    super();
+    this.key = key;
+    this.outputSchema = outputSchema;
+  }
+
+  async run(): Promise<never> {
+    throw new Error("stub def never runs");
+  }
+
+  async recover(): Promise<RecoveryResult> {
+    return { kind: "manual", reason: "stub never recovers" };
+  }
+}

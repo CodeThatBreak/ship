@@ -1,5 +1,6 @@
 import "server-only";
 
+import type { z } from "zod";
 import { Prisma } from "@prisma/client";
 import { db } from "../../../db/app";
 import type { QueryExecutor } from "../../../db/database";
@@ -173,7 +174,9 @@ export class NodeSupport {
    * THE terminal door for a finished run — thin delegate to
    * `TransitionAuthority.publishOutcome` (status + validated output in one
    * attempt-fenced statement). Node kinds never publish a terminal any other
-   * way.
+   * way. `outputSchema` is the run-scoped contract a config-overridden run
+   * compiled from its effective merged config — forwarded so the authority's
+   * check re-validates the same contract the run did.
    */
   publishOutcome(params: {
     flowId: string;
@@ -181,6 +184,7 @@ export class NodeSupport {
     nodeId: string;
     attemptId?: string | null;
     outcome: NodeOutcome; tx?: QueryExecutor;
+    outputSchema?: z.ZodType<Record<string, unknown>>;
   }): Promise<void> {
     return this.transitions.publishOutcome(params);
   }
