@@ -64,6 +64,8 @@ export type Node = {
   config?: Record<string, unknown> | null;
   /** the node's serializable UI capabilities (refine/chat/panel title, §3.2) */
   capabilities?: NodeUiCapabilities | null;
+  /** trigger snapshot from the flow's template graph */
+  trigger?: { type: string; minutes?: number; waitFor?: string };
   joinMode?: string | null;
   /** the node's contract input (the run's effective payload) */
   input?: Record<string, unknown> | null;

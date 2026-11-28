@@ -1,4 +1,5 @@
 "use client";
+import { cva } from "class-variance-authority";
 import { Clock, Square } from "lucide-react";
 import type { FlowData, Node } from "@/types/flow";
 import {
@@ -21,6 +22,21 @@ import { useNodePanel } from "../../context";
 import { isAgenticNode } from "../../utils/isAgenticNode";
 import { panelTitle } from "../../utils/panelTitle";
 
+export type PanelContentVariant = "default" | "fullBleed" | "centered";
+
+const contentVariants = cva("", {
+  variants: {
+    contentVariant: {
+      default: "px-5 py-4",
+      fullBleed: null,
+      centered: "flex h-full min-h-0 flex-col px-5 py-4",
+    },
+  },
+  defaultVariants: {
+    contentVariant: "default",
+  },
+});
+
 /**
  * Shared panel layout matching the Plan panel: a sticky header (title, status,
  * cost, actions), a scrollable body, and a fixed footer for the node's
@@ -28,7 +44,7 @@ import { panelTitle } from "../../utils/panelTitle";
  * feels like one consistent surface.
  */
 export function PanelShell({
-  node, headerEnd, runningLabel = "Agent is working…", footer, children, flow, hideFailed, hideCost, fullBleedContent,
+  node, headerEnd, runningLabel = "Agent is working…", footer, children, flow, hideFailed, hideCost, contentVariant = "default",
 }: {
   node: Node;
   /** when given, the waiting-state banner shows the node's hook endpoint (Phase 4B) */
@@ -38,12 +54,12 @@ export function PanelShell({
   runningLabel?: string;
   footer?: React.ReactNode;
   children: React.ReactNode;
-  /** start nodes surface their own failed alert (the form doubles as the fix) */
+  /** start nodes surface their own centered failed state */
   hideFailed?: boolean;
   /** nodes whose usage/cost is already shown in a tab hide the header cost tooltip */
   hideCost?: boolean;
-  /** let edge-to-edge tab strips own the body's horizontal padding */
-  fullBleedContent?: boolean;
+  /** body layout: padded, edge-to-edge, or a centered child state */
+  contentVariant?: PanelContentVariant;
 }) {
   const {
     action,
@@ -116,6 +132,8 @@ export function PanelShell({
     </>
   );
 
+  const contentClassName = contentVariants({ contentVariant }) || undefined;
+
   return (
     <div className="flex flex-col h-full min-h-0">
       {/* sticky header */}
@@ -132,8 +150,8 @@ export function PanelShell({
 
       {/* scrollable content */}
       <ScrollArea className="flex-1">
-        <div className={fullBleedContent ? undefined : "px-5 py-4"}>
-          {fullBleedContent && hasNotices ? (
+        <div className={contentClassName}>
+          {contentVariant === "fullBleed" && hasNotices ? (
             <div className="px-5 py-4">{notices}</div>
           ) : (
             notices

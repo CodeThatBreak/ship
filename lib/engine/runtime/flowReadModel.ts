@@ -97,7 +97,8 @@ export class FlowReadModel {
       completedBy: s.completedBy,
     }));
 
-    const order = (await templateStore.graphForFlow(id))?.nodes.map((n) => n.key) ?? nodeRegistry.order();
+    const graph = await templateStore.graphForFlow(id);
+    const order = graph?.nodes.map((n) => n.key) ?? nodeRegistry.order();
     const ntRows = await db.prisma.nodeTemplate.findMany({
       select: { id: true, key: true, name: true, kind: true, icon: true, isBuiltin: true },
     });
@@ -173,6 +174,7 @@ export class FlowReadModel {
           icon: nt?.icon ?? null,
           config: n.config,
           capabilities: uiCapabilities(def?.capabilities),
+          trigger: graph?.byKey.get(n.nodeKey)?.trigger,
           joinMode: n.joinMode,
           input: n.input,
           output: n.output,

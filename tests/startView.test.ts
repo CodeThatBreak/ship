@@ -6,7 +6,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
 
-import StartView from "@/components/flows/panels/views/components/StartView";
+import StartView from "@/components/flows/panels/views/components/startView/StartView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
 import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
 import type { FlowData, Node } from "@/types/flow";
@@ -74,7 +74,7 @@ describe("StartView prefill", () => {
     );
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Start flow" }));
+    fireEvent.click(screen.getByRole("button", { name: "Start with values" }));
 
     await waitFor(() =>
       expect(actionAsync).toHaveBeenCalledWith(FLOW_ACTION.RUN_NODE, {

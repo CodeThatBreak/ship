@@ -58,7 +58,7 @@ export default function BuildView() {
       node={node}
       flow={flow}
       hideCost
-      fullBleedContent
+      contentVariant="fullBleed"
       runningLabel="Agent is implementing the plan…"
       footer={footer}
     >

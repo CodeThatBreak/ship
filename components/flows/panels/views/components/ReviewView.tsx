@@ -61,7 +61,7 @@ export default function ReviewView() {
     <PanelShell
       node={node}
       hideCost
-      fullBleedContent
+      contentVariant="fullBleed"
       runningLabel="Agent is reviewing the merge request…"
       footer={footer}
     >

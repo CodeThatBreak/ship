@@ -29,6 +29,16 @@ export const FLOW_STATUS = {
 
 export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
 
+/** Client-safe mirror of the engine's per-node trigger vocabulary. */
+export const NODE_TRIGGER_TYPE = {
+  AUTO: "auto",
+  MANUAL: "manual",
+  APPROVAL: "approval",
+  DEBOUNCED: "debounced",
+} as const;
+
+export type NodeTriggerType = (typeof NODE_TRIGGER_TYPE)[keyof typeof NODE_TRIGGER_TYPE];
+
 /**
  * The final statuses a finished node run can persist (the engine's
  * `RunOutcome.status`, §T5/F11). Derived from `FLOW_STATUS` — the values have

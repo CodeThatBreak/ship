@@ -12,7 +12,7 @@ import { isAgenticNode } from './utils/isAgenticNode';
 import PipelineView from './views/components/PipelineView';
 import ResolveView from './views/components/ResolveView';
 import ReviewView from './views/components/ReviewView';
-import StartView from './views/components/StartView';
+import StartView from './views/components/startView/StartView';
 
 /**
  * The node workspace factory (§3.1's registry, resolved explicitly): a

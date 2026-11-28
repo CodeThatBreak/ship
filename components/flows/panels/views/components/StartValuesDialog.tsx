@@ -19,7 +19,22 @@ import type {
   StartContractValidationFailure,
 } from "@/modules/startContract/types";
 
-/** The focused start form, mounted only when a value needs attention. */
+export type StartValuesDialogProps = {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  fields: StartContractField[];
+  values: Record<string, unknown>;
+  onChange: (key: string, value: unknown) => void;
+  validationError: StartContractValidationFailure | null;
+  submissionError: string | null;
+  submitting: boolean;
+  startLabel: string;
+  title: string;
+  description: string;
+  onSubmit: () => void;
+};
+
+/** The focused start form, opened explicitly or when validation needs attention. */
 export function StartValuesDialog({
   open,
   onOpenChange,
@@ -31,22 +46,9 @@ export function StartValuesDialog({
   submitting,
   startLabel,
   title,
+  description,
   onSubmit,
-}: {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  fields: StartContractField[];
-  values: Record<string, unknown>;
-  onChange: (key: string, value: unknown) => void;
-  validationError: StartContractValidationFailure | null;
-  submissionError: string | null;
-  submitting: boolean;
-  startLabel: string;
-  title: string;
-  onSubmit: () => void;
-}) {
-  const requiredFields = fields.filter((field) => field.required);
-  const optionalFields = fields.filter((field) => !field.required);
+}: StartValuesDialogProps) {
   const formError =
     submissionError ??
     (validationError?.fieldKey ? null : (validationError?.error ?? null));
@@ -64,12 +66,9 @@ export function StartValuesDialog({
             onSubmit();
           }}
         >
-          <DialogHeader className="pr-12 pt-5 pb-3 px-5">
+          <DialogHeader className="border-b border-border pr-12 pt-5 pb-3 px-5">
             <DialogTitle>{title}</DialogTitle>
-            <DialogDescription>
-              Required values are checked before the flow starts. Defaults and saved values are
-              already filled in.
-            </DialogDescription>
+            <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
 
           <ScrollArea className="min-h-0">
@@ -81,43 +80,19 @@ export function StartValuesDialog({
                 </Alert>
               )}
 
-              {requiredFields.length > 0 && (
-                <section className="grid gap-3">
-                  <h3 className="text-xs font-medium text-muted-foreground m-0">Required</h3>
-                  {requiredFields.map((field) => (
-                    <StartFieldInput
-                      key={field.key}
-                      field={field}
-                      value={values[field.key]}
-                      onChange={onChange}
-                      error={
-                        validationError?.fieldKey === field.key
-                          ? validationError.error
-                          : undefined
-                      }
-                    />
-                  ))}
-                </section>
-              )}
-
-              {optionalFields.length > 0 && (
-                <section className="grid gap-3 border-t border-border pt-4">
-                  <h3 className="text-xs font-medium text-muted-foreground m-0">Optional</h3>
-                  {optionalFields.map((field) => (
-                    <StartFieldInput
-                      key={field.key}
-                      field={field}
-                      value={values[field.key]}
-                      onChange={onChange}
-                      error={
-                        validationError?.fieldKey === field.key
-                          ? validationError.error
-                          : undefined
-                      }
-                    />
-                  ))}
-                </section>
-              )}
+              {fields.map((field) => (
+                <StartFieldInput
+                  key={field.key}
+                  field={field}
+                  value={values[field.key]}
+                  onChange={onChange}
+                  error={
+                    validationError?.fieldKey === field.key
+                      ? validationError.error
+                      : undefined
+                  }
+                />
+              ))}
             </div>
           </ScrollArea>
 

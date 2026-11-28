@@ -33,8 +33,8 @@ Engine-only:
 ### Phase 1 — Pending (manual / approval trigger)
 
 - **Entry:** Flow created from a template whose start trigger is manual or approval, with a declared contract.
-- **Surface:** `StartView` — one form field per contract entry, prefilled with authored defaults.
-- **Action:** `Start flow` → `run_node` with the form values as `input`.
+- **Surface:** `StartView` — a centered node-action state with an icon, heading, description, and actions. `Edit values` opens the focused form; missing or invalid values open it from the primary CTA. There is no panel footer.
+- **Action:** manual Starts use `Start flow` without a contract, `Start with values` when saved values are valid, or `Provide values & start` / `Review values & start` when attention is needed. Approval Starts use `Approve & start` or the corresponding provide/review approval label. Every submit dispatches `run_node` with the form values as `input`.
 - **Outcome:** Values validated against the contract; the node publishes them and finishes `done`; outgoing edges activate the rest of the template. A contract violation fails the node loudly with the validation message.
 
 ### Phase 2 — Auto / webhook / schedule trigger
@@ -46,7 +46,7 @@ Engine-only:
 
 ### Phase 3 — Done
 
-- **Surface:** `StartView` lists the published variables — the contract keys and their values, which downstream nodes address through the flow context.
+- **Surface:** `StartView` lists the published variables — the contract keys and their values, which downstream nodes address through the flow context. When no values were published, it uses the same centered icon/heading/description treatment with a terminal success message.
 - **Outcome:** Terminal; nothing further to do.
 
 ## UI architecture
@@ -59,18 +59,27 @@ Engine-only:
 
 - Parses the contract from `node.config` via `parseStartContract` in the client-safe `modules/startContract/` domain module. The engine imports the same concrete schema/util modules directly; client code never imports `lib/engine`.
 - The task picker's Build modal captures the same contract values before flow creation. They persist as the flow start payload, feed automatic Starts, and prefill this panel for manual/approval Starts.
-- Local `useState` for form values, prefilled from authored defaults; submit dispatches `FLOW_ACTION.RUN_NODE` through the panel context's `action`.
+- `useStartValuesDialog` owns the reducer state machine, validation, submission, and dialog behavior; submit dispatches `FLOW_ACTION.RUN_NODE` through the panel context's `actionAsync`. `useStartView` is the composition root — it derives the single `StartViewPhase` status key (`getStartViewPhase`), assembles copy (`startActionCopy`) and CTA actions (`buildStartViewActions`), and maps each phase to a content variant — while `StartViewContent` owns presentation branching on that one phase key. The flow read model includes each node's trigger snapshot so the panel can distinguish manual from approval Starts.
 - Contract authoring lives in the template editor: `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx`.
 
 ### Async states
 
-- Pending: the form with a `Start flow` button (disabled while submitting).
-- Failed: error banner with the contract violation; the form remains for correction and re-trigger.
-- Done: the published-values list.
+- Pending: the centered mode-aware primary CTA plus `Edit values` whenever the contract declares fields (both disabled while submitting).
+- Failed: a centered error state with `Start again` and `Edit values`; submitting either keeps the same validation and retry path.
+- Done: the published-values list, with no footer or further action.
 
 ### Key files
 
-- `components/flows/panels/views/components/StartView.tsx`
+- `components/flows/panels/views/components/startView/StartView.tsx`
+- `components/flows/panels/views/components/startView/components/StartViewContent.tsx`
+- `components/flows/panels/views/components/startView/hooks/useStartView.ts`
+- `components/flows/panels/views/components/startView/hooks/useStartValuesDialog.ts`
+- `components/flows/panels/views/components/startView/constants/startViewPhases.ts`
+- `components/flows/panels/views/components/startView/utils/startViewPhase.ts`
+- `components/flows/panels/views/components/startView/utils/startViewActions.ts`
+- `components/flows/panels/views/components/startView/reducer/startViewReducer.ts`
+- `modules/nodeStatus/components/NodeActionState.tsx`
+- `modules/nodeStatus/components/NodeActionButton.tsx`
 - `components/flows/panels/panelFactory.tsx`
 - `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx`
 - `modules/startContract/types.ts`
@@ -145,6 +154,6 @@ None — no artifacts, no agent runs, no worktrees.
 | Node class | `lib/engine/nodes/kinds/start/startNode.ts` |
 | Contract schema/validation | `modules/startContract/schemas.ts`, `modules/startContract/utils.ts` |
 | Contract field renderer | `modules/startContract/components/StartFieldInput.tsx` |
-| Panel | `components/flows/panels/views/components/StartView.tsx` |
+| Panel | `components/flows/panels/views/components/startView/StartView.tsx` |
 | Contract editor | `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx` |
 | Flow context variables | `lib/engine/context/flowVariables.ts` |

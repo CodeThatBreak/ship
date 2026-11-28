@@ -69,7 +69,7 @@ export default function ResolveView() {
       node={node}
       flow={flow}
       hideCost
-      fullBleedContent
+      contentVariant="fullBleed"
       runningLabel="Agent is fixing open comments…"
       footer={footer}
     >

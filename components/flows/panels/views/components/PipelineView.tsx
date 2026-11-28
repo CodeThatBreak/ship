@@ -76,7 +76,7 @@ export default function PipelineView() {
       node={node}
       flow={flow}
       hideCost
-      fullBleedContent
+      contentVariant="fullBleed"
       runningLabel="Waiting for a green pipeline — failures are fixed automatically…"
       footer={footer}
     >

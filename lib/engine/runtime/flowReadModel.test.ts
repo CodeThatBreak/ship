@@ -62,6 +62,7 @@ describe("FlowReadModel.get", () => {
     const planNode = snapshot?.nodes.find((n) => n.nodeKey === "plan");
     expect(planNode?.artifacts[0]?.id).toBe("art_1");
     expect(planNode?.artifacts[0]).not.toHaveProperty("content");
+    expect(planNode?.trigger?.type).toBe("manual");
 
     /** A Prisma `findMany` whose `where` carries an `IN` filter = one batched query. */
     const batchedInWhere = (args: unknown): boolean => {
