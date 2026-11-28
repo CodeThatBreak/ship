@@ -43,7 +43,7 @@ export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
       "{{task.description}}",
       "",
       "Instructions:",
-      "1. <what this agent should do — {{input.*}} carries the previous node's output>",
+      "1. <what this agent should do — the previous node's output arrives as the run input; reference its fields as {{input.<field>}}>",
       "",
       "Return your result as markdown.",
     ].join("\n"),
