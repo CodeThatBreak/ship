@@ -17,8 +17,9 @@ AGENTS.md §2.8 (every async UI has loading, error and empty states) and §2.9.
   and `actionError` are exposed. **Errors already surface through `PanelShell`**
   (`components/flows/panels/components/shell/PanelShell.tsx` reads `actionError` via
   `errorMessageOf`) — the view does NOT need its own error banner.
-- Input precedent: `components/flows/panels/views/components/StartFieldInput.tsx` uses
-  `Input` from `@/components/ui/input` with `aria-label`/placeholder.
+- Input precedent: `modules/startContract/components/StartFieldInput.tsx` adapts
+  domain metadata to the shared `FormFieldRenderer` (`components/ui/formFields/`),
+  which owns label/control/description/error accessibility.
 - Pending-button precedent: `PipelineView`/`ReviewView` footers hide/disable while running;
   `NodeChat` uses `actionPending` from the context.
 - UI test convention: static-markup only (`renderToStaticMarkup` + a stubbed

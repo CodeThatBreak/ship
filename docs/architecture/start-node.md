@@ -57,7 +57,7 @@ Engine-only:
 
 ### Panel (`StartView`)
 
-- Parses the contract from `node.config` via `parseStartContract` (shared client-safe module `types/startContract.ts` — the engine's `lib/engine/nodes/kinds/start/contract.ts` is a thin re-export so client code never imports `lib/engine`).
+- Parses the contract from `node.config` via `parseStartContract` in the client-safe `modules/startContract/` domain module. The engine imports the same concrete schema/util modules directly; client code never imports `lib/engine`.
 - The task picker's Build modal captures the same contract values before flow creation. They persist as the flow start payload, feed automatic Starts, and prefill this panel for manual/approval Starts.
 - Local `useState` for form values, prefilled from authored defaults; submit dispatches `FLOW_ACTION.RUN_NODE` through the panel context's `action`.
 - Contract authoring lives in the template editor: `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx`.
@@ -73,7 +73,10 @@ Engine-only:
 - `components/flows/panels/views/components/StartView.tsx`
 - `components/flows/panels/panelFactory.tsx`
 - `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx`
-- `types/startContract.ts`
+- `modules/startContract/types.ts`
+- `modules/startContract/schemas.ts`
+- `modules/startContract/utils.ts`
+- `modules/startContract/components/StartFieldInput.tsx`
 
 ## Backend architecture
 
@@ -92,7 +95,8 @@ Engine-only:
 ### Key files
 
 - `lib/engine/nodes/kinds/start/startNode.ts`
-- `lib/engine/nodes/kinds/start/contract.ts` (engine seam → `types/startContract.ts`)
+- `modules/startContract/schemas.ts`
+- `modules/startContract/utils.ts`
 
 ## API surface
 
@@ -139,7 +143,8 @@ None — no artifacts, no agent runs, no worktrees.
 | Concern | Location |
 |---------|----------|
 | Node class | `lib/engine/nodes/kinds/start/startNode.ts` |
-| Contract schema/validation | `types/startContract.ts` |
+| Contract schema/validation | `modules/startContract/schemas.ts`, `modules/startContract/utils.ts` |
+| Contract field renderer | `modules/startContract/components/StartFieldInput.tsx` |
 | Panel | `components/flows/panels/views/components/StartView.tsx` |
 | Contract editor | `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx` |
 | Flow context variables | `lib/engine/context/flowVariables.ts` |

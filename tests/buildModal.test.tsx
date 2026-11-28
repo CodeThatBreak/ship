@@ -10,8 +10,14 @@ import { BuildModal } from "@/components/tasks/BuildModal";
 import { RUN_MODE } from "@/constants/execution";
 import type { LiveTask, RepoSummary, TemplateOption } from "@/types/tasks";
 
+const startBuild = vi.hoisted(() => vi.fn());
+
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn() }),
+}));
+
+vi.mock("@/components/tasks/hooks/useStartBuild", () => ({
+  useStartBuild: () => ({ mutate: startBuild, isPending: false, error: null }),
 }));
 
 vi.mock("@/components/shared/Modal", () => {
@@ -101,6 +107,7 @@ describe("BuildModal Start values", () => {
   });
 
   it("dispatches selections and shows reducer-backed inline validation errors", async () => {
+    startBuild.mockClear();
     const user = userEvent.setup();
     renderBuildModal(repos);
 
@@ -113,6 +120,7 @@ describe("BuildModal Start values", () => {
     const helloInput = screen.getByRole("textbox", { name: "Hello" });
     expect(helloInput).toBeInvalid();
     expect(helloInput).toHaveAccessibleDescription(/required/);
-    expect(screen.getByRole("alert")).toHaveTextContent(/required/);
+    expect(screen.getByText('missing required value "hello"')).toBeInTheDocument();
+    expect(startBuild).not.toHaveBeenCalled();
   });
 });

@@ -87,12 +87,7 @@ export function BuildModal({ task, repos, templates, defaultMode, defaultTemplat
 
         <Separator />
 
-        {start.error && (
-          <ErrorMessage
-            title="Unable to start build"
-            message={start.error.message}
-          />
-        )}
+        {start.error && <ErrorMessage title="Failed to start the build" message={start.error.message} />}
 
         <BuildModalSelections
           repos={repos}
