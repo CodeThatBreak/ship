@@ -8,6 +8,8 @@ import { db } from "../lib/db/app";
 import { SDLC_TEMPLATE_ID, templateStore } from "../lib/engine/templates/templateStore";
 import { taskRegistry } from "../lib/engine/tasks/registry";
 import { settingsService } from "../lib/settings/settingsService";
+import { BUILTIN_TEMPLATE_ID } from "@/constants/nodeKind";
+import { parseStartContract } from "../types/startContract";
 import type {
   ExecutionMode,
   RepoSummary,
@@ -39,8 +41,20 @@ export async function loadTasksBoot(): Promise<TasksBoot> {
 
   const defaultMode: ExecutionMode = await settingsService.defaultExecutionMode();
 
-  const templates: TemplateOption[] = (await templateStore.list())
-    .map((t) => ({ id: t.id, name: t.name }))
+  const templateRows = await templateStore.list();
+  const startNodes = await db.prisma.flowTemplateNode.findMany({
+    where: { nodeTemplateId: BUILTIN_TEMPLATE_ID.START },
+    select: { templateId: true, config: true },
+  });
+  const startFieldsByTemplate = new Map(
+    startNodes.map((node) => [node.templateId, parseStartContract(node.config)]),
+  );
+  const templates: TemplateOption[] = templateRows
+    .map((template) => ({
+      id: template.id,
+      name: template.name,
+      startFields: startFieldsByTemplate.get(template.id) ?? [],
+    }))
     .reverse();
   const defaultTemplateId =
     templates.find((t) => t.id === SDLC_TEMPLATE_ID)?.id ??

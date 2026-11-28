@@ -1,5 +1,5 @@
-@import "tailwindcss";
-@import "shadcn/tailwind.css";
+@import 'tailwindcss';
+@import 'shadcn/tailwind.css';
 
 /* Emit the utility classes Streamdown uses in its own bundle
    (spacing, borders, typography) so markdown renders correctly. */
@@ -7,10 +7,16 @@
 
 /* Side drawer (Sheet) slide animation — Base-UI popup mounts fresh on open */
 @keyframes df-sheet-in-right {
-  from { transform: translateX(24px); opacity: 0; }
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
 }
 @keyframes df-sheet-in-left {
-  from { transform: translateX(-24px); opacity: 0; }
+  from {
+    transform: translateX(-24px);
+    opacity: 0;
+  }
 }
 
 /* PromptEditor — inline highlight of the {{...}} variable refs, color-coded
@@ -51,8 +57,8 @@
      inputs, autofill highlights) in Chromium's dark scheme, not light */
   color-scheme: dark;
   --radius: 0.625rem;
-  --font: "Inter", -apple-system, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
-  --mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, monospace;
+  --font: 'Inter', -apple-system, 'SF Pro Text', 'Segoe UI', Roboto, sans-serif;
+  --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, monospace;
   --background: oklch(0.141 0.005 285.823);
   --foreground: oklch(0.985 0 0);
   --card: oklch(0.21 0.006 285.885);
@@ -137,7 +143,6 @@
   --font-mono: var(--mono);
 }
 
-
 * {
   box-sizing: border-box;
 }
@@ -155,6 +160,18 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-h1, h2, h3, h4 {
+/* JSON artifact viewer — the library's absolute overlay otherwise shrink-wraps
+   to a narrow column. Pin it to the viewer width and allow a taller preview. */
+.devflow-json-viewer [role='dialog'][aria-label^='Full value of'] {
+  left: 0.75rem !important;
+  width: min(42rem, calc(100% - 1.5rem));
+  max-width: none;
+  max-height: min(20rem);
+}
+
+h1,
+h2,
+h3,
+h4 {
   letter-spacing: -0.01em;
 }

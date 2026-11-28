@@ -58,6 +58,7 @@ Engine-only:
 ### Panel (`StartView`)
 
 - Parses the contract from `node.config` via `parseStartContract` (shared client-safe module `types/startContract.ts` — the engine's `lib/engine/nodes/kinds/start/contract.ts` is a thin re-export so client code never imports `lib/engine`).
+- The task picker's Build modal captures the same contract values before flow creation. They persist as the flow start payload, feed automatic Starts, and prefill this panel for manual/approval Starts.
 - Local `useState` for form values, prefilled from authored defaults; submit dispatches `FLOW_ACTION.RUN_NODE` through the panel context's `action`.
 - Contract authoring lives in the template editor: `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx`.
 

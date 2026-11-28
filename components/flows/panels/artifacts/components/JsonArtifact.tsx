@@ -1,8 +1,18 @@
 "use client";
-import { PlainArtifact } from "./PlainArtifact";
+import { JsonViewer } from "@usefy/json-viewer";
+import { JSON_VIEWER_STYLES } from "../constants/jsonViewerStyles";
 import type { ArtifactPayload } from "../types/artifactPayload";
 
-/** The JSON artifact body — preformatted text, like the unknown-kind fallback. */
+/** Interactive, theme-aware JSON preview with search and virtualized navigation. */
 export const JsonArtifact = ({ artifact }: { artifact: ArtifactPayload }) => (
-  <PlainArtifact content={artifact.content} />
+  <JsonViewer
+    json={artifact.content}
+    theme="dark"
+    height="min(32rem, 55vh)"
+    defaultExpandDepth={2}
+    pathFormat="pointer"
+    aria-label="JSON artifact"
+    className="devflow-json-viewer"
+    style={JSON_VIEWER_STYLES}
+  />
 );

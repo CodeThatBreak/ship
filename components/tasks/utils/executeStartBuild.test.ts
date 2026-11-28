@@ -63,4 +63,37 @@ describe("executeStartBuild (CR-153)", () => {
       executeStartBuild({ task, repo, executionMode: RUN_MODE.CLOUD, templateId: "tpl-1" }),
     ).rejects.toThrow("store failed");
   });
+
+  it("sends validated start values in the create-flow request", async () => {
+    const fetchMock = vi.fn<typeof fetch>(async (input) => {
+      const url = String(input);
+      if (url.endsWith("/api/tasks/materialize")) {
+        return new Response(JSON.stringify({ id: "task-db-1" }), { status: 200 });
+      }
+      if (url.includes("/api/tasks/task-db-1")) {
+        return new Response(JSON.stringify({}), { status: 200 });
+      }
+      if (url.endsWith("/api/flows")) {
+        return new Response(JSON.stringify({ id: "flow-1" }), { status: 200 });
+      }
+      return new Response("", { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const startValues = { hello: "world", enabled: false, count: 0 };
+
+    await expect(
+      executeStartBuild({
+        task,
+        repo,
+        executionMode: RUN_MODE.CLOUD,
+        templateId: "tpl-1",
+        startValues,
+      }),
+    ).resolves.toBe("flow-1");
+
+    const flowCall = fetchMock.mock.calls.find(([url]) => String(url).endsWith("/api/flows"));
+    if (!flowCall) throw new Error("expected a create-flow request");
+    const body = JSON.parse(String(flowCall[1]?.body)) as Record<string, unknown>;
+    expect(body.startValues).toEqual(startValues);
+  });
 });

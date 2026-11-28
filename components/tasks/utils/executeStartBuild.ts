@@ -12,6 +12,7 @@ export type StartBuildArgs = {
   repo: RepoSummary;
   executionMode: ExecutionMode;
   templateId: string;
+  startValues?: Record<string, unknown>;
 };
 
 /**
@@ -19,7 +20,7 @@ export type StartBuildArgs = {
  * any step failure so callers never proceed after a failed repo pin.
  */
 export const executeStartBuild = async (args: StartBuildArgs): Promise<string> => {
-  const { task, repo, executionMode, templateId } = args;
+  const { task, repo, executionMode, templateId, startValues } = args;
   if (executionMode === RUN_MODE.LOCAL && !repo.localPath) {
     throw new Error(
       `"${repo.name}" has no local path — set one on the Settings page or run in cloud mode.`,
@@ -43,6 +44,7 @@ export const executeStartBuild = async (args: StartBuildArgs): Promise<string> =
       repoId: repo.id,
       executionMode,
       templateId,
+      startValues,
     }),
   );
   if (!flow.id) throw new Error(flow.error ?? "Failed to start the flow.");

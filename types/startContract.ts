@@ -27,7 +27,7 @@ export interface StartContractField {
   label?: string;
   type: StartFieldType;
   required: boolean;
-  /** value used when the trigger provides nothing (auto / schedule fires) */
+  /** Prefills manual/approval forms and supplies automatic starts when no value is provided. */
   default?: unknown;
 }
 
@@ -41,6 +41,27 @@ export const StartContractFieldSchema = z.object({
   required: z.boolean().default(false),
   default: z.unknown().optional(),
 });
+
+/** Prefer recorded values, then authored defaults, then an empty form value. */
+export function prefillStartContractValues(
+  fields: StartContractField[],
+  recorded?: Record<string, unknown> | null,
+): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const field of fields) {
+    const value = recorded?.[field.key];
+    out[field.key] = hasStartValue(value)
+      ? value
+      : hasStartValue(field.default)
+        ? field.default
+        : "";
+  }
+  return out;
+}
+
+function hasStartValue(value: unknown): boolean {
+  return value !== undefined && value !== null && value !== "";
+}
 
 /** The contract lives on the start node instance's config under `contract`. */
 export const StartContractConfigSchema = z.object({

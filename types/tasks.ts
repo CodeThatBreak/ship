@@ -16,9 +16,14 @@ export type TaskProviderInfo = {
 };
 
 export type { RepoSummary } from "@/types/repos";
+import type { StartContractField } from "@/types/startContract";
 
 /** One flow template as offered in the build modal's template picker. */
-export type TemplateOption = { id: string; name: string };
+export type TemplateOption = {
+  id: string;
+  name: string;
+  startFields: StartContractField[];
+};
 
 /** Payload of GET /api/tasks/live (the runtime task feed + cache meta). */
 export type LiveTasksPayload = {

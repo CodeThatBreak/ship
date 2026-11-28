@@ -21,8 +21,13 @@ import type {
   RepoSummary,
   TemplateOption,
 } from "@/types/tasks";
+import {
+  prefillStartContractValues,
+  validateAgainstContract,
+} from "@/types/startContract";
 import { RUN_MODE } from "@/constants/execution";
 import { useStartBuild } from "./hooks/useStartBuild";
+import { StartValuesForm } from "./components/StartValuesForm";
 import { StatusBadge } from "./StatusBadge";
 import { TypeChip } from "./TypeChip";
 
@@ -49,13 +54,43 @@ export function BuildModal({ task, repos, templates, defaultMode, defaultTemplat
   const [repoId, setRepoId] = useState("");
   const [executionMode, setExecutionMode] = useState<ExecutionMode>(defaultMode);
   const [templateId, setTemplateId] = useState(defaultTemplateId);
+  const [startValuesByTemplate, setStartValuesByTemplate] = useState<Record<string, Record<string, unknown>>>({});
+  const [startError, setStartError] = useState<string | null>(null);
   const router = useRouter();
 
   const selectedRepo = repos.find((r) => r.id === repoId);
+  const selectedTemplate = templates.find((template) => template.id === templateId);
+  const startFields = selectedTemplate ? selectedTemplate.startFields : [];
+  const startValues = startValuesByTemplate[templateId] ?? prefillStartContractValues(startFields);
   const start = useStartBuild((flowId) => {
     onClose();
     router.push(`/flows/${flowId}`);
   });
+
+  const setStartValue = (key: string, value: unknown) => {
+    setStartValuesByTemplate((current) => {
+      const values = current[templateId] ?? prefillStartContractValues(startFields);
+      return { ...current, [templateId]: { ...values, [key]: value } };
+    });
+    setStartError(null);
+  };
+
+  const startBuild = () => {
+    if (!selectedRepo || start.isPending) return;
+    const validation = validateAgainstContract(startFields, startValues);
+    if (!validation.ok) {
+      setStartError(validation.error);
+      return;
+    }
+    setStartError(null);
+    start.mutate({
+      task,
+      repo: selectedRepo,
+      executionMode,
+      templateId,
+      startValues: validation.values,
+    });
+  };
 
   return (
     <Modal
@@ -69,15 +104,7 @@ export function BuildModal({ task, repos, templates, defaultMode, defaultTemplat
             Cancel
           </Button>
           <Button
-            onClick={() =>
-              selectedRepo &&
-              start.mutate({
-                task,
-                repo: selectedRepo,
-                executionMode,
-                templateId,
-              })
-            }
+            onClick={startBuild}
             disabled={!selectedRepo || start.isPending}
           >
             {start.isPending ? (
@@ -122,7 +149,14 @@ export function BuildModal({ task, repos, templates, defaultMode, defaultTemplat
 
         <Field>
           <FieldLabel htmlFor="flow-template">Flow template</FieldLabel>
-          <Select value={templateId} onValueChange={(v) => v && setTemplateId(v)}>
+          <Select
+            value={templateId}
+            onValueChange={(value) => {
+              if (!value) return;
+              setTemplateId(value);
+              setStartError(null);
+            }}
+          >
             <SelectTrigger id="flow-template" className="w-full">
               <SelectValue placeholder="Select template…" />
             </SelectTrigger>
@@ -177,6 +211,20 @@ export function BuildModal({ task, repos, templates, defaultMode, defaultTemplat
             </SelectContent>
           </Select>
         </Field>
+
+        {startError && (
+          <Alert variant="destructive">
+            <span>{startError}</span>
+          </Alert>
+        )}
+
+        {startFields.length > 0 && (
+          <StartValuesForm
+            fields={startFields}
+            values={startValues}
+            onChange={setStartValue}
+          />
+        )}
       </div>
     </Modal>
   );

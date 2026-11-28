@@ -134,6 +134,7 @@ export class FlowReadModel {
       mrBranch: flow.mrBranch ?? undefined,
       repoUrl: flow.repoUrl ?? undefined,
       executionMode: flow.executionMode ?? undefined,
+      startValues: flow.triggerPayload ?? undefined,
       cost: flowCost,
       usage: usage ?? undefined,
       branches: branches.map((b) => ({

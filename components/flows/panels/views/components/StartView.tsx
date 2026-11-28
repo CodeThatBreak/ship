@@ -26,7 +26,9 @@ import { fmtStartValue, prefillStartValues } from '../utils/startValues';
 export default function StartView() {
   const { flow, node, action } = useNodePanel();
   const fields = useMemo(() => parseStartContract(node.config ?? {}), [node.config]);
-  const [values, setValues] = useState<Record<string, unknown>>(() => prefillStartValues(node, fields));
+  const [values, setValues] = useState<Record<string, unknown>>(() =>
+    prefillStartValues(node, fields, flow.startValues),
+  );
   const [submitting, setSubmitting] = useState(false);
   const pending = node.status === FLOW_STATUS.PENDING;
   const failed = node.status === FLOW_STATUS.FAILED;
@@ -81,7 +83,7 @@ export default function StartView() {
         </p>
       )}
       {fields.map((f) => (
-        <StartFieldInput key={f.key} field={f} value={values[f.key]} onChange={(v) => setValue(f.key, v)} />
+        <StartFieldInput key={f.key} field={f} value={values[f.key]} onChange={setValue} />
       ))}
       {done && (
         <section className="grid gap-2">

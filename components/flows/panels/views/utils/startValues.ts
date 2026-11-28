@@ -1,17 +1,21 @@
 import type { Node } from "@/types/flow";
-import type { StartContractField } from "@/types/startContract";
+import {
+  prefillStartContractValues,
+  type StartContractField,
+} from "@/types/startContract";
 
-/** Trigger form prefill: the last run's values win, then the authored defaults. */
-export function prefillStartValues(node: Node, fields: StartContractField[]): Record<string, unknown> {
-  const recorded = (node.input && typeof node.input === "object" ? { ...(node.input as Record<string, unknown>) } : {});
-  delete recorded.prompt;
-  delete recorded.model;
-  const out: Record<string, unknown> = {};
-  for (const f of fields) {
-    const r = recorded[f.key];
-    out[f.key] = r !== undefined && r !== null ? r : (f.default !== undefined && f.default !== null ? f.default : "");
-  }
-  return out;
+/** Trigger form prefill: node input wins, then flow start values, then defaults. */
+export function prefillStartValues(
+  node: Node,
+  fields: StartContractField[],
+  flowStartValues?: Record<string, unknown>,
+): Record<string, unknown> {
+  const nodeInput = node.input && typeof node.input === "object"
+    ? { ...(node.input as Record<string, unknown>) }
+    : {};
+  delete nodeInput.prompt;
+  delete nodeInput.model;
+  return prefillStartContractValues(fields, { ...flowStartValues, ...nodeInput });
 }
 
 /** The read-only rendering of a published start value. */

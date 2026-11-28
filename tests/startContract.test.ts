@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parseStartContract,
+  prefillStartContractValues,
   validateAgainstContract,
   type StartContractField,
 } from "@/types/startContract";
@@ -18,6 +19,42 @@ describe("parseStartContract", () => {
         contract: [{ key: "repo_id", type: "string", required: true }],
       }),
     ).toEqual([{ key: "repo_id", type: "string", required: true, label: undefined, default: undefined }]);
+  });
+});
+
+describe("prefillStartContractValues", () => {
+  const fields: StartContractField[] = [
+    { key: "hello", type: "string", required: true, default: "default hello" },
+    { key: "count", type: "number", required: false, default: 7 },
+    { key: "enabled", type: "boolean", required: false, default: true },
+    { key: "empty", type: "string", required: false },
+  ];
+
+  it("prefers non-empty recorded values and preserves false and zero", () => {
+    expect(
+      prefillStartContractValues(fields, {
+        hello: "recorded hello",
+        count: 0,
+        enabled: false,
+        empty: "",
+      }),
+    ).toEqual({ hello: "recorded hello", count: 0, enabled: false, empty: "" });
+  });
+
+  it("falls back to authored defaults, including false and zero", () => {
+    const defaults: StartContractField[] = [
+      { key: "count", type: "number", required: false, default: 0 },
+      { key: "enabled", type: "boolean", required: false, default: false },
+      { key: "hello", type: "string", required: true, default: "default hello" },
+      { key: "empty", type: "string", required: false },
+    ];
+
+    expect(prefillStartContractValues(defaults, { hello: null, count: undefined })).toEqual({
+      count: 0,
+      enabled: false,
+      hello: "default hello",
+      empty: "",
+    });
   });
 });
 

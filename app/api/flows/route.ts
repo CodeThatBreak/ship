@@ -16,6 +16,7 @@ const CreateFlowBody = z
     executionMode: z.enum([RUN_MODE.CLOUD, RUN_MODE.LOCAL, RUN_MODE.DRY_RUN]).optional(),
     name: z.string().optional(),
     templateId: z.string().optional(),
+    startValues: z.record(z.string(), z.unknown()).optional(),
   })
   .refine((body) => Boolean(body.repoUrl?.trim() || body.repoId?.trim()), {
     message: "repoUrl or repoId required",
@@ -32,6 +33,7 @@ export const POST = async (req: Request) => {
       executionMode: body.executionMode,
       repoId: body.repoId,
       templateId: body.templateId,
+      triggerPayload: body.startValues,
     });
     return NextResponse.json({ id });
   } catch (e: unknown) {

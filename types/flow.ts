@@ -104,6 +104,8 @@ export type FlowData = {
   mrBranch?: string;
   repoUrl?: string;
   executionMode?: string;
+  /** Values captured when the flow was created; the Start form reuses them. */
+  startValues?: Record<string, unknown>;
   cost?: { totalCents: number; tokens: number; runCount: number };
   /** Task 21 (use case 8d): the flow's `usage` artifacts rolled up across
    *  runs — null when no run established one */
