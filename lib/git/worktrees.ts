@@ -449,7 +449,9 @@ export class Worktrees {
     }
     if (!gitRemoved) {
       try {
-        fs.rmSync(wtPath, { recursive: true, force: true });
+        // async rm: a full checkout is a huge recursive delete — the sync form
+        // would block the event loop for its entire duration
+        await fs.promises.rm(wtPath, { recursive: true, force: true });
       } catch (e: unknown) {
         throw new Error(`could not remove worktree dir ${wtPath}: ${e instanceof Error ? e.message : e}`);
       }

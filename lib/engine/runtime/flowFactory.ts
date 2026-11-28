@@ -11,6 +11,7 @@ import { worktreeManager } from "./worktreeLifecycle";
 import { deleteFlowChildRows } from "./flowFactory/utils/flowChildDeletes";
 import { parseRow } from "@/lib/db/ormRowHelpers";
 import type { NodeStore } from "./nodeStore";
+import type { RemovalTarget } from "./worktreeLifecycle/types/removalTarget";
 import { parseStartContract, validateAgainstContract } from "../nodes/kinds/start/contract";
 import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from "../templates/templateStore";
 import type { FlowFactoryHost } from "./flowEngineHost";
@@ -29,7 +30,7 @@ export class FlowFactory {
     private readonly nodeStore: NodeStore,
   ) {}
 
-  /** Delete a flow tree: cancel active nodes, drop worktrees, delete the child tables in FK-safe order. */
+  /** Delete a flow tree: cancel active nodes, journal + background-drop the worktrees, delete the child tables in FK-safe order. */
   async deleteFlow(id: string): Promise<void> {
     const flow = await db.prisma.flow.findUnique({ where: { id }, select: { id: true } });
     if (!flow) throw new NotFoundError('flow', id);
@@ -43,16 +44,27 @@ export class FlowFactory {
         await this.cancelNodeOf(fid, n.nodeKey);
       }
     }
+    // journal the worktree removals BEFORE the rows die: the binding lives on
+    // the flow row, and the durable record is what the background removal (and
+    // the startup sweep, on a crash) executes against
+    const removalTargets: RemovalTarget[] = [];
+    for (const fid of ids) {
+      const target = await worktreeManager.journalFlowWorktreeRemoval(fid, { reason: 'flow deleted' });
+      if (target) removalTargets.push(target);
+    }
     // durable waits die with the rows: cancelNode moved every running/waiting
     // node out of `waiting` (clearing wait_until), and the child-table delete
     // below removes the node rows entirely
-    await Promise.allSettled(ids.map(fid => worktreeManager.removeFlowWorktree(fid, { reason: 'flow deleted' })));
     await db.transaction(async (tx) => {
       for (const fid of ids) {
         await deleteFlowChildRows(tx, fid);
       }
       await tx.flow.deleteMany({ where: { id: { in: ids } } });
     });
+    // post-commit, detached: git deleting a full checkout can take minutes —
+    // the response does not wait for it; the journaled records keep it
+    // crash-safe (the startup sweep resumes any survivor)
+    worktreeManager.runJournaledRemovals(removalTargets);
   }
 
   private cancelNodeOf(flowId: string, nodeKey: string): Promise<void> {

@@ -6,6 +6,7 @@ import { db, type Repo } from "../../../db/app";
 import { samePath, worktrees } from "../../../git/worktrees";
 import { workspacePaths } from "../../../git/workspacePaths";
 import type { FlowCtx } from "../../nodes/shared/runContext/types/flowContext";
+import type { RemovalTarget } from "./types/removalTarget";
 import type { WorktreeBinding } from "./types/worktreeBinding";
 import { realpathOrResolve } from "./utils/realpathOrResolve";
 import { WorktreeActivity } from "./worktreeActivity";
@@ -258,6 +259,37 @@ export class WorktreeManager {
     opts: { deleteBranch?: boolean; reason?: string } = {}
   ): Promise<void> {
     await this.remover.removeFlowWorktree(flowId, opts);
+  }
+
+  /**
+   * The JOURNAL half of a removal (flow deletion): persist the crash-safe
+   * `worktree_removals` record WITHOUT running any git — the flow's binding
+   * dies with its rows, so the record must exist before them. Null when the
+   * flow has no worktree (or the safety gate refused — nothing recorded).
+   */
+  async journalFlowWorktreeRemoval(
+    flowId: string,
+    opts: { deleteBranch?: boolean; reason?: string } = {}
+  ): Promise<RemovalTarget | null> {
+    return this.remover.journalFlowWorktreeRemoval(flowId, opts);
+  }
+
+  /**
+   * The detached EXECUTE half (flow deletion, post-commit): git deleting a
+   * full checkout — node_modules, build artifacts — can take minutes, so the
+   * caller answers first and the removal runs in the background. The journaled
+   * records keep it crash-safe: a failure warns and leaves the record for the
+   * startup sweep to replay. Fire-and-forget by contract.
+   */
+  runJournaledRemovals(targets: readonly RemovalTarget[]): void {
+    for (const target of targets) {
+      void this.remover.removeWorktreeDir(target).catch((e: unknown) => {
+        console.warn(
+          `worktree-lifecycle: deferred removal of ${target.wtPath} failed: ` +
+          `${e instanceof Error ? e.message : e}`
+        );
+      });
+    }
   }
 
   /**

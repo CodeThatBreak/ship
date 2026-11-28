@@ -120,3 +120,61 @@ describe('WorktreeManager worktree branch persistence', () => {
     }));
   });
 });
+
+describe('WorktreeManager journaling + detached removal (flow deletion)', () => {
+  it('journalFlowWorktreeRemoval delegates to the remover', async () => {
+    const journalFlowWorktreeRemoval = vi.fn(async () => null);
+    const mgr = new WorktreeManager(
+      activity, depSetup,
+      { journalFlowWorktreeRemoval } as unknown as WorktreeRemover,
+      sweeper,
+    );
+
+    await mgr.journalFlowWorktreeRemoval('flow-1', { reason: 'flow deleted' });
+
+    expect(journalFlowWorktreeRemoval).toHaveBeenCalledWith('flow-1', { reason: 'flow deleted' });
+  });
+
+  it('runJournaledRemovals starts each target and returns void — the caller never waits', async () => {
+    const removeWorktreeDir = vi.fn(async () => true);
+    const mgr = new WorktreeManager(
+      activity, depSetup,
+      { removeWorktreeDir } as unknown as WorktreeRemover,
+      sweeper,
+    );
+    const target = {
+      flowId: 'flow-1', repoPath: null, wtPath: '/worktrees/flow-1', branch: null, recordId: 'wtrem_1',
+    };
+
+    const returned = mgr.runJournaledRemovals([target]);
+
+    expect(returned).toBeUndefined(); // fire-and-forget: nothing to await
+    expect(removeWorktreeDir).toHaveBeenCalledWith(target); // started immediately
+
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(removeWorktreeDir).toHaveBeenCalledTimes(1); // exactly once, still detached
+  });
+
+  it('runJournaledRemovals swallows a rejected removal (the record stays for the sweep)', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const removeWorktreeDir = vi.fn(async () => {
+      throw new Error('boom');
+    });
+    const mgr = new WorktreeManager(
+      activity, depSetup,
+      { removeWorktreeDir } as unknown as WorktreeRemover,
+      sweeper,
+    );
+    try {
+      mgr.runJournaledRemovals([
+        { flowId: 'flow-1', repoPath: null, wtPath: '/worktrees/flow-1', branch: null, recordId: 'wtrem_1' },
+      ]);
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(warn).toHaveBeenCalledWith(
+        expect.stringContaining('deferred removal of /worktrees/flow-1 failed: boom'),
+      );
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});

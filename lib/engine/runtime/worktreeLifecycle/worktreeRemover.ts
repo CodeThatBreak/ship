@@ -22,14 +22,17 @@ import { realpathOrResolve } from "./utils/realpathOrResolve";
  *   the startup sweep (the sweeper replays `worktree_removals` rows).
  * - the safety gate runs first: only dirs inside the DevFlow workspace root
  *   are ever touched, and never the workspace root itself, the hub, or the
- *   user's home.
+ *   user's home. Flow deletion journals the record first (the binding lives
+ *   on the flow row) and runs the removal DETACHED after its rows die — the
+ *   DELETE response never waits for git.
  * - on success the record is deleted and `flows.worktreeDir` / `worktreeBranch`
- *   are cleared only when the dir still names this worktree.
+ *   are cleared only when the dir still names this worktree. A dir that is
+ *   already gone counts as success (replays converge, records never linger).
  *
  * Must-never: never delete outside the workspace containment gate; never
- * treat a failed git removal as done (the record survives so the sweep
- * resumes); never remove the branch unless the caller opted in (unmerged
- * commits are the work product).
+ * treat a failed git removal as done while the dir survives (the record
+ * survives so the sweep resumes); never remove the branch unless the caller
+ * opted in (unmerged commits are the work product).
  */
 export class WorktreeRemover {
   /**
@@ -40,38 +43,57 @@ export class WorktreeRemover {
     flowId: string,
     opts: { deleteBranch?: boolean; reason?: string } = {}
   ): Promise<void> {
+    const target = await this.journalFlowWorktreeRemoval(flowId, opts);
+    if (!target) return;
+    await this.removeWorktreeDir(target);
+  }
+
+  /**
+   * The JOURNAL half of a removal, without any git (flow deletion): read the
+   * flow's binding, pass the safety gate, persist the crash-safe record. The
+   * caller runs the returned target in the background once its rows are gone
+   * — the flow's worktree binding dies with the flow row, so the record must
+   * exist before them. Null when the flow has no worktree or the gate refuses
+   * (nothing recorded). A process death before the caller runs it is healed
+   * by the startup sweep's replay.
+   */
+  async journalFlowWorktreeRemoval(
+    flowId: string,
+    opts: { deleteBranch?: boolean; reason?: string } = {}
+  ): Promise<RemovalTarget | null> {
     const flow = await db.prisma.flow.findUnique({
       where: { id: flowId }, select: { worktreeDir: true, worktreeBranch: true, mrBranch: true, repoId: true },
     });
-    if (!flow?.worktreeDir) return;
+    if (!flow?.worktreeDir) return null;
     const repo = flow.repoId ? await db.repoById(flow.repoId) : null;
-    await this.removeWorktreeDir({
+    const target: RemovalTarget = {
       flowId,
       repoPath: repo?.localPath ?? null,
       wtPath: flow.worktreeDir,
       branch: flow.worktreeBranch ?? flow.mrBranch,
       deleteBranch: opts.deleteBranch ?? false,
       reason: opts.reason,
+    };
+    if (!this.gateAllows(target)) return null;
+    const recordId = db.uid("wtrem_");
+    await db.prisma.worktreeRemoval.createMany({
+      data: [{
+        id: recordId, flowId: target.flowId, repoPath: target.repoPath, path: target.wtPath, branch: target.branch,
+        deleteBranch: target.deleteBranch ?? false, reason: target.reason ?? null, createdAt: new Date(),
+      }],
+      skipDuplicates: true,
     });
+    return { ...target, recordId };
   }
 
   /**
-   * Remove one worktree dir with the full safety gate: workspace containment,
-   * dangerous-path refusal, crash-safe record, git removal (fs fallback), then
-   * the flows.worktreeDir clear + record cleanup on success.
+   * The EXECUTE half: remove one worktree dir with the full safety gate —
+   * workspace containment, dangerous-path refusal, crash-safe record, git
+   * removal (async fs fallback), then the flows.worktreeDir clear + record
+   * cleanup on success.
    */
   async removeWorktreeDir(target: RemovalTarget): Promise<boolean> {
-    const wsDir = realpathOrResolve(workspacePaths.worktreesRoot());
-    // Safety net — only ever touch dirs inside the DevFlow workspace root, and
-    // never the workspace root itself, the hub, or the user's home.
-    if (!containsPath(wsDir, target.wtPath) || samePath(wsDir, target.wtPath)) {
-      console.warn(`worktree-lifecycle: refusing removal outside the workspace dir: ${target.wtPath}`);
-      return false;
-    }
-    if (target.repoPath && isDangerousWorktreeRemovalPath(target.wtPath, target.repoPath, os.homedir())) {
-      console.warn(`worktree-lifecycle: refusing dangerous removal path: ${target.wtPath}`);
-      return false;
-    }
+    if (!this.gateAllows(target)) return false;
 
     const recordId = target.recordId ?? db.uid("wtrem_");
     if (!target.recordId) {
@@ -98,13 +120,23 @@ export class WorktreeRemover {
         });
         done = true;
       } catch (e: unknown) {
-        // record survives — the next sweep resumes the interrupted removal
-        console.warn(`worktree-lifecycle: removal of ${target.wtPath} deferred: ${e instanceof Error ? e.message : e}`);
+        if (!fs.existsSync(target.wtPath)) {
+          // the dir is what matters (the pure layer's own rule): a target that
+          // is already gone — a replay after a crash between the git removal
+          // and this record cleanup — converges instead of failing the
+          // preflight on every sweep
+          done = true;
+        } else {
+          // record survives — the next sweep resumes the interrupted removal
+          console.warn(`worktree-lifecycle: removal of ${target.wtPath} deferred: ${e instanceof Error ? e.message : e}`);
+        }
       }
     } else {
       // hub gone: the worktree can no longer talk to an object database — plain delete
       try {
-        fs.rmSync(target.wtPath, { recursive: true, force: true });
+        // async rm: a full checkout is a huge recursive delete — the sync form
+        // would block the event loop for its entire duration
+        await fs.promises.rm(target.wtPath, { recursive: true, force: true });
         done = true;
       } catch (e: unknown) {
         console.warn(`worktree-lifecycle: could not delete orphaned dir ${target.wtPath}: ${e instanceof Error ? e.message : e}`);
@@ -128,5 +160,23 @@ export class WorktreeRemover {
       }
     }
     return done;
+  }
+
+  /**
+   * The safety gate, shared by journaling and execution: only dirs inside the
+   * DevFlow workspace root are ever touched, and never the workspace root
+   * itself, the hub, or the user's home. Refusal warns and records nothing.
+   */
+  private gateAllows(target: RemovalTarget): boolean {
+    const wsDir = realpathOrResolve(workspacePaths.worktreesRoot());
+    if (!containsPath(wsDir, target.wtPath) || samePath(wsDir, target.wtPath)) {
+      console.warn(`worktree-lifecycle: refusing removal outside the workspace dir: ${target.wtPath}`);
+      return false;
+    }
+    if (target.repoPath && isDangerousWorktreeRemovalPath(target.wtPath, target.repoPath, os.homedir())) {
+      console.warn(`worktree-lifecycle: refusing dangerous removal path: ${target.wtPath}`);
+      return false;
+    }
+    return true;
   }
 }
