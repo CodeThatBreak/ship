@@ -3,8 +3,8 @@ import {
   parseStartContract,
   prefillStartContractValues,
   validateAgainstContract,
-  type StartContractField,
-} from "@/types/startContract";
+} from "@/modules/startContract/utils";
+import type { StartContractField } from "@/modules/startContract/types";
 
 describe("parseStartContract", () => {
   it("returns an empty list when config is missing or invalid", () => {
@@ -75,6 +75,16 @@ describe("validateAgainstContract", () => {
       ok: true,
       values: { count: 42, enabled: true, meta: { ok: 1 } },
     });
+  });
+
+  it("identifies a missing required field for inline form errors", () => {
+    const result = validateAgainstContract(fields, { count: "" });
+    expect(result).toMatchObject({ ok: false, fieldKey: "count" });
+  });
+
+  it("identifies a field with an invalid type for inline form errors", () => {
+    const result = validateAgainstContract(fields, { count: "1", meta: "not-json" });
+    expect(result).toMatchObject({ ok: false, fieldKey: "meta" });
   });
 
   it("rejects unknown payload keys", () => {

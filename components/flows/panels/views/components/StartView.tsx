@@ -1,7 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
 import { AlertTriangle, Braces, Play } from "lucide-react";
-import { parseStartContract } from "@/types/startContract";
+import { parseStartContract } from "@/modules/startContract/utils";
 import { Alert } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { PanelShell } from '../../shared';
@@ -11,7 +11,7 @@ import {
   FLOW_STATUS,
   isTerminalFlowStatus,
 } from "@/constants/flow";
-import { StartFieldInput } from './StartFieldInput';
+import { StartFieldInput } from '@/modules/startContract/components/StartFieldInput';
 import { fmtStartValue, prefillStartValues } from '../utils/startValues';
 
 /**

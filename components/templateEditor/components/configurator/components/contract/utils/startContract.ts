@@ -5,7 +5,7 @@
  * from the editor so the Trigger tab can read the contract fields without
  * rendering the editor.
  */
-import type { StartContractField } from "@/types/startContract";
+import type { StartContractField } from "@/modules/startContract/types";
 import { WAIT_FOR_SOURCES } from '../../../../../constants';
 import type { InputFieldRow } from '../../../../../tsSchemaLite';
 

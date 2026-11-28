@@ -202,12 +202,13 @@ const eslintConfig = [
     },
   },
 
-  // components/ui/ is shadcn primitives only: no domain code, feature hooks
-  // or constants leak into it. ui primitives may import each other (shadcn
-  // composition, button → separator etc.) — only non-ui components/** paths
-  // are restricted for them.
+  // components/ui/ is shadcn primitives only, except the explicitly supported
+  // formFields design-system modules. ui primitives may import each other
+  // (shadcn composition, button → separator etc.) — only non-ui components/**
+  // paths are restricted for them.
   {
     files: ["components/ui/**/*.{ts,tsx}"],
+    ignores: ["components/ui/formFields/**"],
     rules: {
       "no-restricted-imports": [
         "error",
@@ -255,6 +256,7 @@ const eslintConfig = [
       "components/**/*.{ts,tsx}",
       "hooks/**/*.{ts,tsx}",
       "constants/**/*.ts",
+      "modules/**/*.{ts,tsx}",
     ],
     ignores: ["components/ui/**", "app/api/**"],
     rules: {

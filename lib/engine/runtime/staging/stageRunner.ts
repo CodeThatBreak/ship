@@ -4,7 +4,7 @@ import { NODE_STATUS } from "../../constants/nodeStatus";
 import { EVENT_KIND } from "../../constants/vocabulary";
 import { isNodeTerminalSuccess } from "../transitions/constants/statusSets";
 import { InputContractError } from "../../errors/inputContractError";
-import { parseStartContract } from "../../nodes/kinds/start/contract";
+import { parseStartContract } from "@/modules/startContract/utils";
 import { nodeRegistry } from "../../nodes/registry";
 import { buildFlowContext, type FlowContextMap } from "../../context/flowVariables";
 import { evalInputMapOver } from "./utils/evalInputMap";

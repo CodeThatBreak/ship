@@ -6,11 +6,11 @@ import type { RecoveryResult } from "../../shared/types/recovery";
 import type { NodeCapabilities } from "../../shared/capabilities";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
 import { StartPayload } from "./schema";
+import { StartContractConfigSchema } from "@/modules/startContract/schemas";
 import {
   parseStartContract,
-  StartContractConfigSchema,
   validateAgainstContract,
-} from "./contract";
+} from "@/modules/startContract/utils";
 
 /**
  * The Start node — a template's entry point. It carries the branch trigger

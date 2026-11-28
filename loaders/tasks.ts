@@ -9,7 +9,7 @@ import { SDLC_TEMPLATE_ID, templateStore } from "../lib/engine/templates/templat
 import { taskRegistry } from "../lib/engine/tasks/registry";
 import { settingsService } from "../lib/settings/settingsService";
 import { BUILTIN_TEMPLATE_ID } from "@/constants/nodeKind";
-import { parseStartContract } from "../types/startContract";
+import { parseStartContract } from "../modules/startContract/utils";
 import type {
   ExecutionMode,
   RepoSummary,

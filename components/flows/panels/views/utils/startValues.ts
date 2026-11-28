@@ -1,8 +1,6 @@
 import type { Node } from "@/types/flow";
-import {
-  prefillStartContractValues,
-  type StartContractField,
-} from "@/types/startContract";
+import { prefillStartContractValues } from "@/modules/startContract/utils";
+import type { StartContractField } from "@/modules/startContract/types";
 
 /** Trigger form prefill: node input wins, then flow start values, then defaults. */
 export function prefillStartValues(

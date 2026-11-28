@@ -10,7 +10,7 @@ import { instantiateDeclarative, type DeclarativeRow } from "@/lib/engine/nodes/
 import {
   parseStartContract,
   startContractJsonSchema,
-} from "@/lib/engine/nodes/kinds/start/contract";
+} from "@/modules/startContract/utils";
 
 export const contractParamsSchema = z.object({
   def: z.string().optional(),

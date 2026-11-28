@@ -12,7 +12,7 @@ import { deleteFlowChildRows } from "./flowFactory/utils/flowChildDeletes";
 import { parseRow } from "@/lib/db/ormRowHelpers";
 import type { NodeStore } from "./nodeStore";
 import type { RemovalTarget } from "./worktreeLifecycle/types/removalTarget";
-import { parseStartContract, validateAgainstContract } from "../nodes/kinds/start/contract";
+import { parseStartContract, validateAgainstContract } from "@/modules/startContract/utils";
 import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from "../templates/templateStore";
 import type { FlowFactoryHost } from "./flowEngineHost";
 import { resolveRunMode } from "../utils/runMode";

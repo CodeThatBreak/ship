@@ -51,7 +51,7 @@ export type ResolvedLiveTaskFilters = {
 /**
  * One field a task type contributes to the `{{task.*}}` variable universe.
  *
- * Mirrors the start-contract field style (`nodes/kinds/start/contract.ts`): `key` is
+ * Mirrors the start-contract field style (`modules/startContract/types.ts`): `key` is
  * the template-facing name, `type` is the JSON type the value evaluates to.
  * The list a provider declares becomes the lint vocabulary for `{{task.*}}`
  * refs (Phase 3 context-lint).

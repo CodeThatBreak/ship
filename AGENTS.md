@@ -99,15 +99,17 @@ components/
     utils/                # feature-local pure helpers
     constants/            # named files, e.g. constants/planConstants.ts
     types/                # named files, e.g. types/planTypes.ts
-  ui/                     # shadcn primitives ONLY (kebab-case filenames — do not rename)
+  ui/                     # shadcn primitives + reusable formFields; do not rename primitives
   shared/                 # generic custom components (see 2.4)
 hooks/                    # shared cross-feature hooks (camelCase)
 constants/                # shared app-wide constants (camelCase files)
 types/                    # shared app-wide types (camelCase files)
+modules/                  # domain modules with concrete types, schemas, utils, and components
 lib/                      # backend and shared utilities (see section 3)
 ```
 
 - Feature folders are uniform: `components/` for subcomponents, `hooks/` for hooks (`hooks/useThing.ts`), `utils/` for pure helpers, `constants/` and `types/` for domain values with **named module files** (not `index.ts` aggregators).
+- Domain modules live in `modules/<domain>/` with separate concrete `types.ts`, `schemas.ts`, `utils.ts`, and `components/` files. Do not create catch-all module barrels.
 - Feature-local helpers stay in the feature folder until a second consumer exists.
 - **No barrel imports.** Do not import from `index.ts`, from a directory path that resolves to a barrel, or from `@/components/<feature>` without a concrete file. Import the defining module (e.g. `@/components/shared/Modal`, `@/lib/settings/settingsService`). Feature-internal code uses relative paths to the same concrete files.
 - Cross-feature imports go directly to the owning module file, not through a re-export hub.
@@ -247,6 +249,13 @@ When your task touches a file, fix violations of this section in the lines you t
 | Conditional hooks or hooks after early returns              | Reorder                                       |
 | `??` / `?.` fallbacks hiding missing data                   | Early guard clause, fail loudly (see 2.9)     |
 | Barrel or `index.ts` re-export imports                      | Import the concrete defining module           |
+| Hand-rolled labeled input, help text, or inline-error layout | Use the matching `components/ui/formFields` component |
+
+### 2.11 Reusable Form Fields
+
+- Standard form controls live in `components/ui/formFields/`. Import the concrete field module (`TextField`, `NumberField`, `BooleanField`, `ObjectField`, `ArrayField`, `SelectField`, `FormField`, or `FormFieldRenderer`); do not add a barrel.
+- When touching a form, replace hand-rolled label/control/description/error markup with the matching shared field. Keep domain-specific badges, keys, and validation in the feature adapter.
+- Add new renderer-backed input types as field modules, extend the shared types/a11y helper and `constants/formFieldTypes.ts` (exposed through `formFields/constants/fieldTypes.ts`), then add a case in `FormFieldRenderer`. Feature adapters select `fieldType` instead of maintaining their own switch or renderer map; standalone controls such as `SelectField` can be used directly.
 
 ---
 

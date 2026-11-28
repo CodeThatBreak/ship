@@ -16,7 +16,7 @@ export type TaskProviderInfo = {
 };
 
 export type { RepoSummary } from "@/types/repos";
-import type { StartContractField } from "@/types/startContract";
+import type { StartContractField } from "@/modules/startContract/types";
 
 /** One flow template as offered in the build modal's template picker. */
 export type TemplateOption = {

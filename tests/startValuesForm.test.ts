@@ -3,10 +3,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
 import { StartValuesForm } from "@/components/tasks/components/StartValuesForm";
-import {
-  prefillStartContractValues,
-  type StartContractField,
-} from "@/types/startContract";
+import { prefillStartContractValues } from "@/modules/startContract/utils";
+import type { StartContractField } from "@/modules/startContract/types";
 
 const fields: StartContractField[] = [
   { key: "hello", label: "Hello", type: "string", required: true, default: "hello there" },

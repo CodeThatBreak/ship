@@ -1,6 +1,6 @@
 import "server-only";
 
-import { lintStartContract } from "../nodes/kinds/start/contract";
+import { lintStartContract } from "@/modules/startContract/utils";
 import { nodeRegistry } from "../nodes/registry";
 import { lintNodeTrigger } from "./lintNodeTrigger";
 import { outputFieldsFor } from "./outputFields";

@@ -1,6 +1,6 @@
 /** Option catalogs and copy for the template editor. */
 
-import type { StartFieldType } from "@/types/startContract";
+import type { StartFieldType } from "@/modules/startContract/types";
 
 /** Node trigger types — rendered as heading + gray description in the picker. */
 export const TRIGGER_TYPES: Record<string, { label: string; description: string }> = {

@@ -4,7 +4,7 @@ import { db } from "@/lib/db/app";
 import { buildFlowContext, type FlowContextMap } from "@/lib/engine/context/flowVariables";
 import { flowEngine } from "@/lib/engine/flowEngine";
 import { nodeRegistry } from "@/lib/engine/nodes/registry";
-import { parseStartContract } from "@/lib/engine/nodes/kinds/start/contract";
+import { parseStartContract } from "@/modules/startContract/utils";
 import { taskRegistry } from "@/lib/engine/tasks/registry";
 import { outputFieldsFor } from "@/lib/engine/templates/outputFields";
 import { templateStore } from "@/lib/engine/templates/templateStore";

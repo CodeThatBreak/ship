@@ -18,7 +18,7 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["lib/**/*.test.ts", "tests/**/*.test.ts"],
+    include: ["lib/**/*.test.ts", "tests/**/*.test.{ts,tsx}"],
     globalSetup: [fileURLToPath(new URL("./tests/globalSetup.ts", import.meta.url))],
     // DB-touching tests share the dockerized test database — serial files keep
     // per-file truncation + template seeding race-free (`fileParallelism:

@@ -1,6 +1,6 @@
 import "server-only";
 
-import { parseStartContract } from "../nodes/kinds/start/contract";
+import { parseStartContract } from "@/modules/startContract/utils";
 
 /** The output contract (addressable fields) a definition publishes. Shared
  *  with the graph API so the canvas can show the same variables. */

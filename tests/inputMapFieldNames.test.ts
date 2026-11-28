@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { inputFieldNameOk } from "@/components/templateEditor/components/configurator/hooks/useInputMap";
-import { StartContractFieldSchema } from "@/types/startContract";
+import { StartContractFieldSchema } from "@/modules/startContract/schemas";
 
 const startContractAccepts = (key: string): boolean =>
   StartContractFieldSchema.safeParse({

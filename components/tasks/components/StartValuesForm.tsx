@@ -1,18 +1,20 @@
-"use client";
+'use client';
 
-import { Braces } from "lucide-react";
-import { StartFieldInput } from "@/components/flows/panels/views/components/StartFieldInput";
-import type { StartContractField } from "@/types/startContract";
+import { Braces } from 'lucide-react';
+import { StartFieldInput } from '@/modules/startContract/components/StartFieldInput';
+import type { StartContractField, StartContractValidationFailure } from '@/modules/startContract/types';
 
 /** The selected template's Start contract, captured before the flow is created. */
 export function StartValuesForm({
   fields,
   values,
   onChange,
+  error,
 }: {
   fields: StartContractField[];
   values: Record<string, unknown>;
   onChange: (key: string, value: unknown) => void;
+  error?: StartContractValidationFailure | null;
 }) {
   return (
     <section aria-labelledby="start-values-heading" className="grid gap-3.5 border-t border-border pt-4">
@@ -25,15 +27,21 @@ export function StartValuesForm({
         </p>
       </div>
       <div className="grid gap-3.5">
-        {fields.map((field) => (
+        {fields.map(field => (
           <StartFieldInput
             key={field.key}
             field={field}
             value={values[field.key]}
             onChange={onChange}
+            error={error?.fieldKey === field.key ? error.error : undefined}
           />
         ))}
       </div>
+      {error && !error.fieldKey && (
+        <p role="alert" className="m-0 text-sm text-destructive">
+          {error.error}
+        </p>
+      )}
     </section>
   );
 }
