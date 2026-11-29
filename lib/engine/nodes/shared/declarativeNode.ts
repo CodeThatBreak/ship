@@ -29,6 +29,7 @@ export abstract class DeclarativeNode<
   readonly label: string;
   readonly def: Def;
   description?: string;
+  override readonly supportsApprovalTrigger = true;
 
   protected readonly declarativeKind: DeclarativeTemplateKind;
 
@@ -75,6 +76,7 @@ export abstract class DeclarativeAgentNode<
   readonly label: string;
   readonly def: Def;
   description?: string;
+  override readonly supportsApprovalTrigger = true;
 
   protected readonly declarativeKind: DeclarativeTemplateKind;
 

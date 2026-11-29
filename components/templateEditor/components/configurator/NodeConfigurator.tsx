@@ -140,7 +140,11 @@ export function NodeConfiguratorBody({
             )}
           >
             <TabsContent value={CONFIGURATOR_TAB.TRIGGER}>
-              <TriggerTab node={node} onChange={emitChange} />
+              <TriggerTab
+                node={node}
+                onChange={emitChange}
+                supportsApprovalTrigger={contract?.supportsApprovalTrigger ?? false}
+              />
             </TabsContent>
             <TabsContent value={CONFIGURATOR_TAB.INPUTS}>
               <InputsTab

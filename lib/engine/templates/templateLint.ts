@@ -6,6 +6,8 @@ import { NodeTemplateRow } from "../../db/rows";
 import { buildNodeContracts, inheritedInputFields, makeAddressesOutput } from "./lintContracts";
 import { lintDecisionJsonata, lintEdgeConditions, lintHttpJsonata, lintInputMapJsonata, lintNeedsSatisfiability } from "./lintExpressions";
 import { lintRef } from "./lintRefs";
+import { lintPipelineConfig } from "./lintPipelineConfig";
+import { NODE_KEYS } from "../constants/nodeKeys";
 import { templateRefs } from "./utils/templateRefs";
 import { shallowMerge } from "./utils/shallowMerge";
 import type { LintProblem } from "@/types/templateLint";
@@ -75,6 +77,9 @@ export const lintTemplate = async (
     lintInputMapJsonata(n, problems);
 
     if (nt) {
+      if (nt.isBuiltin && nt.key === NODE_KEYS.PIPELINE) {
+        lintPipelineConfig(n.key, n.config, nt.config, problems);
+      }
       const inheritedFields = inheritedInputFields(edges, n, contractOfKey);
 
       // {{...}} template refs in declarative definitions

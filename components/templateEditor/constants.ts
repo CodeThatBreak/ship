@@ -10,6 +10,12 @@ export const TRIGGER_TYPES: Record<string, { label: string; description: string 
   debounced: { label: "Debounced", description: "Runs after a quiet period following events" },
 };
 
+/** Approval is hidden until the node contract confirms it has a real hold. */
+export const availableTriggerTypes = (supportsApprovalTrigger: boolean) =>
+  Object.entries(TRIGGER_TYPES).filter(
+    ([value]) => value !== "approval" || supportsApprovalTrigger,
+  );
+
 export interface WaitForSource {
   value: string;
   label: string;

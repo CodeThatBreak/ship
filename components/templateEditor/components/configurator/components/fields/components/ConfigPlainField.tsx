@@ -37,7 +37,7 @@ export function ConfigPlainField({
   insertRef: (ref: string) => void;
   onChange: (v: unknown) => void;
 }) {
-  const CONFIG_CONTROL_ID = `config-${field.key}`;
+  const configControlId = `config-${field.key}`;
   const picker = varGroups?.length ? (
     <VariablesPicker groups={varGroups} onInsert={insertRef} />
   ) : null;
@@ -49,12 +49,12 @@ export function ConfigPlainField({
         effective={effective}
         defaultValue={defaultValue}
         defaultLabel={describeDefault(defaultValue)}
-        id={CONFIG_CONTROL_ID}
+        id={configControlId}
         onChange={onChange}
       />
     ) : field.type === "text" ? (
       <Textarea
-        id={CONFIG_CONTROL_ID}
+        id={configControlId}
         value={
           typeof effective === "string"
             ? effective
@@ -69,7 +69,7 @@ export function ConfigPlainField({
       />
     ) : field.type === "string" ? (
       <Input
-        id={CONFIG_CONTROL_ID}
+        id={configControlId}
         value={typeof effective === "string" ? effective : ""}
         onChange={(e) =>
           onChange(
@@ -83,19 +83,22 @@ export function ConfigPlainField({
       />
     ) : (
       <Input
-        id={CONFIG_CONTROL_ID}
+        id={configControlId}
         type="number"
         value={typeof effective === "number" ? effective : ""}
         onChange={(e) =>
           onChange(e.target.value === "" ? undefined : Number(e.target.value))
         }
         placeholder={describeDefault(defaultValue)}
+        min={field.min}
+        max={field.max}
+        step={field.step}
       />
     );
   return (
     <Field>
       <div className="flex items-center justify-between gap-2">
-        <FieldHeading field={field} htmlFor={CONFIG_CONTROL_ID} />
+        <FieldHeading field={field} htmlFor={configControlId} />
         {picker}
       </div>
       {control}

@@ -46,8 +46,7 @@ describe("groupConfigFields", () => {
     ]);
 
     expect(groups.map((group) => [group.id, group.fields.map((field) => field.key)])).toEqual([
-      [CONFIG_FIELD_GROUP.CI_BEHAVIOR, ["poll_interval_sec", "gate_timeout_min"]],
-      [CONFIG_FIELD_GROUP.RETRIES, ["max_fix_attempts"]],
+      [CONFIG_FIELD_GROUP.CI_BEHAVIOR, ["max_fix_attempts", "poll_interval_sec", "gate_timeout_min"]],
     ]);
   });
 

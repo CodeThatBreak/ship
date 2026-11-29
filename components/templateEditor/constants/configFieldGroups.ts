@@ -108,13 +108,13 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<
     {
       id: CONFIG_FIELD_GROUP.CI_BEHAVIOR,
       keys: [
+        "max_fix_attempts",
         "poll_interval_sec",
         "play_manual_jobs",
         "auto_trigger_pipeline",
         "gate_timeout_min",
       ],
     },
-    { id: CONFIG_FIELD_GROUP.RETRIES, keys: ["max_fix_attempts"] },
   ],
   [BUILTIN_CONFIG_KIND.REVIEW]: [
     {

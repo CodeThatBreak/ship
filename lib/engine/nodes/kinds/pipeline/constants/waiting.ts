@@ -1,13 +1,20 @@
 import "server-only";
+import {
+  PIPELINE_CONFIG_DEFAULTS,
+  PIPELINE_CONFIG_KEY,
+} from "@/modules/pipelineConfig/constants/pipelineConfig";
 
 /** Poll interval while waiting for a pipeline to reach a terminal state (ms). */
-export const POLL_MS_DEFAULT = 20_000;
+export const POLL_MS_DEFAULT =
+  PIPELINE_CONFIG_DEFAULTS[PIPELINE_CONFIG_KEY.POLL_INTERVAL_SEC] * 1000;
 
 /** Give up waiting (node → failed, retryable) after this long (ms). */
-export const WAIT_TIMEOUT_MS_DEFAULT = 80 * 60_000;
+export const WAIT_TIMEOUT_MS_DEFAULT =
+  PIPELINE_CONFIG_DEFAULTS[PIPELINE_CONFIG_KEY.GATE_TIMEOUT_MIN] * 60_000;
 
 /** Max agent fix attempts before failing the node for manual intervention. */
-export const MAX_FIX_ATTEMPTS_DEFAULT = 3;
+export const MAX_FIX_ATTEMPTS_DEFAULT =
+  PIPELINE_CONFIG_DEFAULTS[PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS];
 
 /** Max times we press "play" on manual jobs for one pipeline. */
 export const MAX_MANUAL_PLAYS = 20;

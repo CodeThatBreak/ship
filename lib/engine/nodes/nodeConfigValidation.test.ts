@@ -17,6 +17,17 @@ describe("parseRunConfig — built-in nodes", () => {
       }),
     ).toThrow(/poll_interval_sec/);
   });
+
+  it.each([
+    { poll_interval_sec: 1.5 },
+    { gate_timeout_min: 2.5 },
+    { max_fix_attempts: 0.5 },
+  ])("rejects fractional pipeline timing and budget values %j", async (config) => {
+    const pipeline = await nodeRegistry.resolve("pipeline");
+    expect(() =>
+      pipeline.parseRunConfig({ ...pipeline.defaultConfig(), ...config }),
+    ).toThrow(/invalid config/);
+  });
 });
 
 describe("declarative run config", () => {

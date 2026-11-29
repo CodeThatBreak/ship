@@ -20,6 +20,7 @@ import { PanelErrorAlert } from "./PanelErrorAlert";
 import { WaitBanner } from "./WaitBanner";
 import { useNodePanel } from "../../context";
 import { isAgenticNode } from "../../utils/isAgenticNode";
+import { latestNodeFailureEvent } from "../../utils/nodeFailure";
 import { panelTitle } from "../../utils/panelTitle";
 
 export type PanelContentVariant = "default" | "fullBleed" | "centered";
@@ -44,7 +45,17 @@ const contentVariants = cva("", {
  * feels like one consistent surface.
  */
 export function PanelShell({
-  node, headerEnd, runningLabel = "Agent is working…", footer, children, flow, hideFailed, hideCost, contentVariant = "default",
+  node,
+  headerEnd,
+  runningLabel = "Agent is working…",
+  runningActionLabel = "Stop agent",
+  forceRunningState = false,
+  footer,
+  children,
+  flow,
+  hideFailed,
+  hideCost,
+  contentVariant = "default",
 }: {
   node: Node;
   /** when given, the waiting-state banner shows the node's hook endpoint (Phase 4B) */
@@ -52,6 +63,10 @@ export function PanelShell({
   headerEnd?: React.ReactNode;
   /** headline shown while the node is running (PlanView-style centered state) */
   runningLabel?: string;
+  /** verb label for the shell's cancel action */
+  runningActionLabel?: string;
+  /** refinable gates can still need their own running/cancel surface */
+  forceRunningState?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;
   /** start nodes surface their own centered failed state */
@@ -68,9 +83,17 @@ export function PanelShell({
     retryAction,
     resetAction,
     flow: contextFlow,
+    events,
   } = useNodePanel();
   const cockpitFlow = flow ?? contextFlow;
+  const showRunningState = forceRunningState || !isAgenticNode(node);
   const actionMessage = errorMessageOf(actionError);
+  const failureEvent = node.status === FLOW_STATUS.FAILED
+    ? latestNodeFailureEvent(events, node)
+    : null;
+  const failureMessage = failureEvent && failureEvent.message
+    ? failureEvent.message
+    : "Check the activity feed for details.";
   // a skipped duplicate trigger (step 06) is not a failure — the node is
   // already running, so it surfaces as friendly notice without a Retry
   const actionSkipped =
@@ -80,7 +103,7 @@ export function PanelShell({
     Boolean(actionMessage) ||
     (!hideFailed && node.status === FLOW_STATUS.FAILED) ||
     node.status === FLOW_STATUS.WAITING ||
-    (node.status === FLOW_STATUS.RUNNING && !isAgenticNode(node));
+    (node.status === FLOW_STATUS.RUNNING && showRunningState);
 
   const notices = (
     <>
@@ -104,7 +127,7 @@ export function PanelShell({
       {!hideFailed && node.status === FLOW_STATUS.FAILED && (
         <PanelErrorAlert
           title="This step failed"
-          description="Check the activity feed for details."
+          description={failureMessage}
           retryPending={actionPending}
           onRetry={() => action(FLOW_ACTION.RETRY, { nodeKey: node.nodeKey })}
         />
@@ -113,7 +136,7 @@ export function PanelShell({
       {/* Agentic nodes already surface their running state in the chat rail
           (and swap the composer's send button for a stop button), so the
           centered "agent is working" block would be a duplicate here. */}
-      {node.status === FLOW_STATUS.RUNNING && !isAgenticNode(node) && (
+      {node.status === FLOW_STATUS.RUNNING && showRunningState && (
         <div className="flex flex-col items-center justify-center text-center px-5 py-8 gap-2">
           <Spinner className="size-[22px] border-[3px]" />
           <p className="text-muted-foreground text-sm font-medium m-0">{runningLabel}</p>
@@ -125,7 +148,7 @@ export function PanelShell({
             disabled={actionPending}
             onClick={() => action(FLOW_ACTION.CANCEL, { nodeKey: node.nodeKey })}
           >
-            <Square size={12} /> Stop agent
+            <Square size={12} /> {runningActionLabel}
           </Button>
         </div>
       )}

@@ -3,7 +3,7 @@ node_key: pipeline
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-27
+last_reviewed: 2026-11-29
 ---
 
 # Pipeline node
@@ -76,26 +76,34 @@ Engine-only (not serialized to UI):
 - Panel: `node.type === 'pipeline'` → `PipelineView`.
 - Chat: `capabilities.refinable` → generic `NodeChat`.
 
-### Panel (`PipelineView`)
+### Panel (`pipelineView/PipelineView`)
 
-- Header: `Edit prompt` opens `PromptModal` (`nodeKey="pipeline"`); `Run with this prompt` dispatches the `pipeline` action with `{prompt, promptIsBody, model}`.
-- Body: green-pipeline success alert from `node.output`; `GenericArtifact` list of `fix` artifacts (empty state `No pipeline fix runs yet.`).
-- Footer: gated on MR presence — without an MR it explains the gate runs after build approval; otherwise `Check pipeline` / `Re-check pipeline`.
+- Composition: the default export is a thin shell/content/dialog composition; `usePipelineView` owns tab, dialog, and action state.
+- Pending: a focused `Ready to check CI` state. `Check pipeline` opens `PipelineInputDialog`, whose field descriptors currently render branch and fix guidance; new run inputs can be added without rebuilding the dialog. The modal preserves the last explicit `node.input.branchName` / `output.branchName` target and requires a branch when multiple MRs make the unnamed fallback ambiguous.
+- Running: the shell owns the running/cancel surface. Last-published output is not shown as the current episode.
+- Terminal: `Runs` / `Usage` tabs. `Runs` uses the shared `PipelineStatusBody` plus versioned `fix` artifacts; `Usage` uses the shared `UsageArtifact`.
+- Footer: action-only re-check and failed-pipeline retrigger. `Configure` lives in the panel header for pending/failed nodes. Every dispatch is guarded by pending state.
+- Config: `PipelineConfigDialog` is a typed form for the shared pipeline config schema. It edits only this flow's snapshot through `SET_NODE_CONFIG`; the engine accepts changes only while the node is `pending` or `failed`.
 
 ### Chat rail
 
-Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landing in the overridden `PipelineNode.chat` (a gate rerun, not a lightweight follow-up).
+Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landing in the overridden `PipelineNode.chat` (a gate rerun, not a lightweight follow-up). Composer-as-Prompt supplies the first fix-run body; there is no pipeline `PromptModal` in the current panel.
 
 ### Async states
 
-- Running: `PanelShell` `runningLabel` (`Waiting for a green pipeline — failures are fixed automatically…`).
-- Prompt modal: `PromptModalSkeleton` while the prompt loads, explicit error + retry on failure.
-- No MR yet: static hint instead of actions (explicit empty state).
+- Running: `PanelShell` force-renders a mode-aware label and `Stop gate` even though pipeline has a chat rail.
+- Config/run dialogs: local validation, inline field errors, disabled controls while submitting, and server errors kept open.
+- Failures: `PanelShell` derives the latest node-scoped event and renders it through the shared `ErrorMessage` with Retry, instead of a generic activity-feed hint.
+- Artifacts: `GenericArtifact` / `ArtifactLoader` own loading, error, and empty states.
+- No MR yet: the ready state keeps the branch entry point available instead of hiding all actions.
 
 ### Key files
 
-- `components/flows/panels/views/components/PipelineView.tsx`
-- `components/chat/promptModal/PromptModal.tsx` (+ `hooks/useFlowChat.ts` prompt fetching)
+- `components/flows/panels/views/components/pipelineView/PipelineView.tsx`
+- `components/flows/panels/views/components/pipelineView/hooks/usePipelineView.ts`
+- `components/flows/panels/views/components/pipelineView/components/configDialog/PipelineConfigDialog.tsx`
+- `components/flows/panels/views/components/pipelineView/components/inputDialog/PipelineInputDialog.tsx`
+- `modules/pipelineConfig/schemas.ts`, `modules/pipelineConfig/constants/pipelineConfig.ts`
 - `components/flows/panels/components/node/NodeChat.tsx`, `components/flows/panels/panelFactory.tsx`
 
 ## Backend architecture
@@ -114,7 +122,7 @@ Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landi
 
 ### Run lifecycle (`run`)
 
-1. Resolve the MR via `mrTargetResolver` (`input.branchName`: the branch-fact DB row wins; without an MR on the row — or with no row — an open MR is adopted from the git host, write-through; null uses the flow-level MR / branch-fact fallback, DB-only); fold the `fix_prompt_body` knob into `input.prompt` (`promptIsBody`).
+1. Resolve the MR via `mrTargetResolver` (`input.branchName`: the branch-fact DB row wins; without an MR on the row — or with no row — an open MR is adopted from the git host, write-through; null uses the flow-level MR / branch-fact fallback, DB-only); fold the `fix_prompt_body` knob into `input.prompt` (`promptIsBody`). `markRunning` records the input and clears the previous episode's published output before the first poll.
 2. Poll loop until the deadline: re-read the MR **head** pipeline every cycle, switch the watched id when the head changes, and emit `pipeline` events only on `<id>:<status>` change. A stale-sha head is treated as no pipeline.
 3. Terminal handling: a merged/closed MR (the `state` the head lookup carries) releases the gate as `done` with the last-seen status and `mrState` **before** anything else — no engine-triggered pipeline, no deadline. Then: `success` → `done`; `failed` → fix run (budgeted); `canceled` / `skipped` → `failed`; `manual` / `blocked` → play manual jobs (bounded); no pipeline → one API trigger per episode (merge-request pipeline first, branch pipeline fallback), deferred during post-fix grace or lookup errors. In watch mode (`max_fix_attempts: 0`) every terminal publishes `done` with `watchOnly: true`, `fixes: 0`, and the honest status; a budget ≥ 1 keeps the blocking exhaustion terminal.
 4. Deadline → `failed` (retryable); in watch mode the deadline publishes `done` with `timedOut: true` and the last-seen (or `unknown`) status. Each cycle touches the node row so the reconciler reads the wait as alive; a mid-wait cancel/retry exits quietly.
@@ -126,7 +134,7 @@ Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landi
 
 ### Approval and advance
 
-No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline → review edge (started by `SdlcChain` after MR creation, or by `triggerPipelineGate` for manual/poller/webhook triggers, which claims `pending`/`failed` and no-ops while the chain is busy).
+No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline → review edge (started by `SdlcChain` after MR creation, or by `triggerPipelineGate` for manual/poller/webhook triggers, which claims `pending`/`failed` and no-ops while the chain is busy). `supportsApprovalTrigger` is false for pipeline, review, and resolve; template lint and the trigger editor reject `trigger: approval` for those kinds.
 
 ### Key files
 
@@ -140,16 +148,18 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 | Route | Caller | Purpose |
 |-------|--------|---------|
-| `POST /api/flows/:id/action` | `PipelineView` footer / prompt modal | `pipeline` action → `flowEngine.triggerPipelineGate`. |
+| `POST /api/flows/:id/action` | Pipeline run/config dialogs and footer | `pipeline`, `retrigger_pipeline`, or `set_node_config`. |
 | `POST /api/flows/:id/chat` | `NodeChat` | Guidance turns → `PipelineNode.chat`. |
-| `GET /api/flows/:id/prompt?node=pipeline` | `PromptModal` (`useFlowPrompt`) | `previewPrompt`: fix body + rules assembly. |
+| `GET /api/flows/:id/prompt?node=pipeline` | Composer prompt prefill | `previewPrompt`: fix body + rules assembly. |
 | `POST /api/webhooks/gitlab` | Git host | Pipeline/comment events can re-trigger the gate (via `commentIngestor`). |
 
 ### Flow actions
 
 | Action | When | Engine |
 |--------|------|--------|
-| `pipeline` (`pipelineId?`, `branch?`, `prompt?`, `promptIsBody?`, `model?`) | Manual (re-)check | `triggerPipelineGate` → `runNode` + `advanceFrom`; `branch` feeds the run input's `branchName` (the attach lever for a cold standalone flow, mirroring the resolve action). |
+| `pipeline` (`pipelineId?`, `branch?`, `guidance?`, `model?`) | Manual (re-)check | `triggerPipelineGate` → `runNode` + `advanceFrom`; `branch` feeds `branchName` and `guidance` steers automatic fix runs. |
+| `retrigger_pipeline` | Failed gate with a recorded failed pipeline | Panel verb retries that pipeline on the git host; the gate still needs a re-check/retry to observe the result. |
+| `set_node_config` | Pending or failed gate | Validates and merges this flow's config snapshot; the template is unchanged. |
 | `retry` | Failed gate | Standard node retry (re-runs `run`, re-reads the head). |
 | `cancel` | Stuck wait | Stops the loop at the next poll cycle. |
 
@@ -162,7 +172,7 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 ### Input
 
-`PipelineInput`: `branchName` (optional named branch fact whose MR pipeline is watched), `pipelineId` (explicit pipeline to watch; default = MR head), `guidance` (chat-supplied fix steering), `prompt` + `promptIsBody` (fix prompt override / edited body), `model`.
+`PipelineInput`: `branchName` (optional named branch fact whose MR pipeline is watched), `pipelineId` (explicit pipeline to watch; default = MR head), `guidance` (run-dialog or chat-supplied fix steering), `prompt` + `promptIsBody` (fix prompt override / edited body), `model`.
 
 ### Output / artifacts
 
@@ -172,7 +182,7 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 - `pipeline` events on status change; lifecycle events for triggers, manual-job plays, fix runs, supersession, watch-mode recordings, and fix-push visibility.
 - Fix runs push commits to the MR branch; the agent run is recorded through the standard runner (cost/activity).
-- Config knobs: `fix_prompt_body`, `max_fix_attempts` (3; `0` = watch mode — record the status and continue, never fix, never block), `poll_interval_sec` (20), `play_manual_jobs` (true), `auto_trigger_pipeline` (true), `gate_timeout_min` (80).
+- Config knobs: `fix_prompt_body`, `max_fix_attempts` (3; `0` = watch mode — record the status and continue, never fix, never block), `poll_interval_sec` (20), `play_manual_jobs` (true), `auto_trigger_pipeline` (true), `gate_timeout_min` (80). `modules/pipelineConfig/schemas.ts` is the shared client/server schema; numeric timing/budget values are whole numbers, the template editor receives the same min/step constraints, and normal template lint/save validates the effective pipeline config.
 
 ## Agent contracts
 
@@ -187,6 +197,7 @@ The fix agent's reply is stored verbatim as the `fix` artifact; there is no stru
 ### Retries and guards
 
 - Fix budget `max_fix_attempts` per gate run (minimum 0 — `0` selects watch mode); a pipeline id already fixed is never re-fixed (supersession guard).
+- Config is validated at stage start and before chat reruns; recovery returns `manual` with a reason when the stored config is invalid.
 - Logs are capped (3 failed jobs, last 8000 chars of each trace); a failed fix-agent run is not retried inside the loop — the next poll cycle decides.
 - Fix-push visibility: if the post-fix grace ends while the MR head is still a pipeline already in `fixedIds` (head sha unchanged — the push never landed), the loop emits `fix run N did not move the MR head — its push may have failed`, one-shot per attempt.
 - Host-API lookup failures classify as `error`: the gate keeps waiting without triggering duplicates (`shouldDeferPipelineTrigger`).
@@ -215,4 +226,4 @@ The fix agent's reply is stored verbatim as the `fix` artifact; there is no stru
 | Entry-position auto-start at creation | `lib/engine/runtime/flowFactory.ts` (`create`), `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts` |
 | Poller / webhook gate triggers | `lib/engine/runtime/flowPoller.ts`, `lib/engine/runtime/commentIngestor.ts` |
 | Git host port | `lib/engine/ports/gitHost.ts` |
-| Panel / prompt modal / chat rail | `components/flows/panels/views/components/PipelineView.tsx`, `components/chat/promptModal/PromptModal.tsx`, `components/flows/panels/components/node/NodeChat.tsx` |
+| Panel / config / chat rail | `components/flows/panels/views/components/pipelineView/PipelineView.tsx`, `modules/pipelineConfig/schemas.ts`, `components/flows/panels/components/node/NodeChat.tsx` |

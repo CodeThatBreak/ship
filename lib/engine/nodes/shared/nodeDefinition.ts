@@ -86,6 +86,9 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    */
   readonly builtinApproval: boolean = false;
 
+  /** Whether `trigger: approval` has a real hold/approval behavior for this kind. */
+  readonly supportsApprovalTrigger: boolean = false;
+
   /**
    * The role this def's kind occupies in the SDLC builtin chain (plan → build
    * → review → resolve) — the catalog handle engine lookups route through

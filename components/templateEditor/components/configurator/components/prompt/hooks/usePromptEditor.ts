@@ -57,12 +57,14 @@ export const usePromptEditor = ({
   className,
   invalidRefs,
   suggestionExtension,
+  ariaLabel,
 }: {
   value: string;
   onChange: (text: string) => void;
   className?: string;
   invalidRefs?: Record<string, string>;
   suggestionExtension: CoreExtension;
+  ariaLabel?: string;
 }): Editor | null => {
   const invalidRef = useRef(invalidRefs);
   invalidRef.current = invalidRefs;
@@ -92,6 +94,9 @@ export const usePromptEditor = ({
     immediatelyRender: false,
     editorProps: {
       attributes: {
+        role: "textbox",
+        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
+        "aria-multiline": "true",
         class: cn(
           "min-h-[120px] max-h-[320px] overflow-y-auto w-full rounded-lg border border-border bg-card px-3 py-2",
           "text-[12.5px] leading-relaxed outline-none focus:border-info/60",

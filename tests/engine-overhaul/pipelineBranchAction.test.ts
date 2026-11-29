@@ -71,6 +71,23 @@ describe("the pipeline action's branch lever (H1)", () => {
     expect(postTerminal).toHaveBeenCalledTimes(1);
   });
 
+  it("pipeline + guidance passes developer direction into the gate input", async () => {
+    const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
+    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
+    vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+
+    const res = await callAction(flowId, {
+      action: FLOW_ACTION.PIPELINE,
+      guidance: "Fix the flaky integration test first.",
+    });
+    expect(res.status).toBe(200);
+
+    await vi.waitFor(() => expect(runNode).toHaveBeenCalledTimes(1));
+    expect(runNode.mock.calls[0]?.[2]).toMatchObject({
+      guidance: "Fix the flaky integration test first.",
+    });
+  });
+
   it("pipeline without branch keeps the run input's branchName null (poller/webhook/chat parity)", async () => {
     const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
     const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");

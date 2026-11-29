@@ -17,7 +17,7 @@ import {
 import { ARTIFACT_META } from "@/components/flows/panels/artifacts/constants/artifactMeta";
 import type { ArtifactPayload } from "@/components/flows/panels/artifacts/types/artifactPayload";
 import { GenericDeclarativePanel } from "@/components/flows/panels/components/node/GenericDeclarativePanel";
-import PipelineView from "@/components/flows/panels/views/components/PipelineView";
+import PipelineView from "@/components/flows/panels/views/components/pipelineView/PipelineView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
 import { resolveNodePanel } from "@/components/flows/panels/panelFactory";
 import { FLOW_STATUS } from "@/constants/flow";
@@ -580,7 +580,7 @@ describe("generic declarative panel — in-flow reconfiguration (task 05)", () =
   });
 });
 
-describe("built-in PipelineView — unchanged after the PipelineStatusBody swap (task 18)", () => {
+describe("built-in PipelineView — revamped status and actions", () => {
   const gateNode: Node = {
     ...node,
     nodeKey: "ci",
@@ -621,7 +621,7 @@ describe("built-in PipelineView — unchanged after the PipelineStatusBody swap 
     );
   };
 
-  it("matches the pre-refactor snapshot on a failed gate with a recorded pipeline", () => {
+  it("renders the failed gate with its recorded pipeline and actions", () => {
     const html = renderView({});
     expect(html).toMatchSnapshot();
     // the footer keeps both affordances, the body keeps its empty state
@@ -630,10 +630,10 @@ describe("built-in PipelineView — unchanged after the PipelineStatusBody swap 
     expect(html).toContain("No pipeline fix runs yet.");
   });
 
-  it("matches the pre-refactor snapshot on a green gate", () => {
+  it("renders the green gate with its result and re-check action", () => {
     const html = renderView({ status: FLOW_STATUS.DONE, output: { pipelineId: 7, status: "success", fixes: 2 } });
     expect(html).toMatchSnapshot();
-    // the moved green banner renders through the shared body, byte-identical
+    // the shared status body still owns the green result banner
     expect(html).toContain("Pipeline #7 is green after 2 fix runs.");
   });
 });

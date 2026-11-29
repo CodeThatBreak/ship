@@ -5,10 +5,7 @@ import { gitHostRegistry, type GitHostResolver, type HostJob } from "../../../po
 import type { NodeSupport } from "../../shared/nodeSupport";
 import type { FlowCtx, RunOutcome } from "../../shared/nodeSharedExports";
 import { configBool, configNumber } from "../../../templates/nodeConfig";
-import {
-  fetchHeadPipeline,
-  shouldDeferPipelineTrigger,
-} from "./pipelineHead";
+import { fetchHeadPipeline, invalidateWatchedIdForHead, shouldDeferPipelineTrigger } from "./pipelineHead";
 import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import {
   FIX_PIPELINE_GRACE_MS,
@@ -130,6 +127,7 @@ export class GateWaitLoop {
       }
 
       const head = headLookup.kind === "ok" ? headLookup.pipe : null;
+      if (invalidateWatchedIdForHead(headLookup, progress)) await this.persist(ctx, node, progress);
       const inFixGrace = progress.fixWaitStart != null && Date.now() - progress.fixWaitStart < FIX_PIPELINE_GRACE_MS;
       await emitFixHeadNotMoved(this.support, ctx, node, progress, head); // F9: the fix push may not have landed (one-shot per attempt)
       if (progress.fixWaitStart != null && !inFixGrace) progress.fixWaitStart = null;

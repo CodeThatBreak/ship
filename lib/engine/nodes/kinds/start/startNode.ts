@@ -38,6 +38,7 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
   readonly order = 5;
   override readonly edges = [] as const;
   override readonly isEntry = true;
+  override readonly supportsApprovalTrigger = true;
   override readonly capabilities: NodeCapabilities = { panelTitle: "Flow start" };
   /** nothing to recover — it just completes */
   override readonly retryable = false;

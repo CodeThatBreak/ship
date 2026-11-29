@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ChangeRequest, Pipeline } from "../../../ports/gitHost";
-import { classifyHeadPipeline, shouldDeferPipelineTrigger } from "./pipelineHead";
+import { classifyHeadPipeline, invalidateWatchedIdForHead, shouldDeferPipelineTrigger } from "./pipelineHead";
 
 const cr = (sha: string, headId?: number): ChangeRequest => ({
   id: "1",
@@ -65,6 +65,26 @@ describe("classifyHeadPipeline", () => {
 
   it("carries no mrState when no CR was fetched (defensive null-CR call)", () => {
     expect(classifyHeadPipeline(null, false, null, false)).toEqual({ kind: "none", mrState: null });
+  });
+});
+
+describe("invalidateWatchedIdForHead", () => {
+  it.each(["none", "stale", "error"] as const)("clears a watched id for a %s head", (kind) => {
+    const progress = { watchedId: 7 };
+    const lookup = kind === "error" ? { kind } : { kind, mrState: "opened" };
+    expect(invalidateWatchedIdForHead(lookup, progress)).toBe(true);
+    expect(progress.watchedId).toBeNull();
+  });
+
+  it("keeps a current head and avoids persisting an already-empty id", () => {
+    const current = { watchedId: 7 };
+    const empty = { watchedId: null };
+    expect(invalidateWatchedIdForHead(
+      { kind: "ok", pipe: pipe(7, "sha"), mrState: "opened" },
+      current,
+    )).toBe(false);
+    expect(current.watchedId).toBe(7);
+    expect(invalidateWatchedIdForHead({ kind: "none", mrState: "opened" }, empty)).toBe(false);
   });
 });
 

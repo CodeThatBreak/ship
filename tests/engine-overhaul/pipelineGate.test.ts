@@ -21,7 +21,7 @@
  * (AGENTS.md §1 — never a demo/real DB).
  */
 import { testAll, testGet, testRun } from "@/tests/helpers/rawTestDb";
-import { beforeAll, describe, expect, test } from "vitest";
+import { beforeAll, describe, expect, test, vi } from "vitest";
 import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
 import { FlowHarness, until } from "../helpers/flowHarness";
 import { registerFakeAgentPort } from "../helpers/fakeAgentPort";
@@ -63,6 +63,104 @@ const claimGate = async (flowId: string): Promise<import("@/lib/db/rows").NodeRo
 };
 
 describe("pipeline gate terminal output is schema-valid", () => {
+  test("a new gate episode clears the previous published output before waiting", async () => {
+    const flowId = await harness.seedSdlcFlow();
+    await testRun(
+      `UPDATE nodes SET output=$1::jsonb WHERE flow_id=$2 AND node_key='pipeline'`,
+      JSON.stringify({ pipelineId: 7, status: "success", fixes: 0 }),
+      flowId,
+    );
+    const graph = await harness.graphForFlow(flowId);
+    const spec = graph?.byKey.get("pipeline");
+    if (!spec) throw new Error("expected a pipeline node");
+    const def = await nodeRegistry.resolve(spec.defKey, "pipeline");
+    const ctx = await flowEngine.ctx(flowId);
+    const { GateWaitLoop } = await import("@/lib/engine/nodes/kinds/pipeline/gateWaitLoop");
+    const wait = vi.spyOn(GateWaitLoop.prototype, "run").mockRejectedValueOnce(
+      new Error("stop before the first poll"),
+    );
+
+    try {
+      await expect(def.run(ctx, GATE_INPUT, {})).rejects.toThrow("stop before the first poll");
+      expect(await harness.nodeOutput(flowId, "pipeline")).toBeNull();
+    } finally {
+      wait.mockRestore();
+    }
+  }, 15_000);
+
+  test("a stale MR head cannot complete the gate with the previously watched green pipeline", async () => {
+    const mrNumber = gitHost.addChangeRequest({ sourceBranch: "devflow/ovh-stale-head", sha: "sha_old" });
+    const headId = gitHost.setHeadPipeline(mrNumber, "success");
+    const mr = gitHost.changeRequests.get(mrNumber);
+    if (!mr) throw new Error("expected fake merge request");
+    mr.sha = "sha_new";
+
+    const flowId = await harness.seedSdlcFlow();
+    await testRun(`UPDATE flows SET mr_iid=$1, mr_branch=$2 WHERE id=$3`, mrNumber, "devflow/ovh-stale-head", flowId);
+    const node = await claimGate(flowId);
+    const progress = {
+      watchedId: headId,
+      lastSeen: `${headId}:success`,
+      fixedIds: [],
+      triggerAttempted: true,
+      fixWaitStart: null,
+      manualPlays: {},
+      fixes: 0,
+      deadlineAt: Date.now() - 1_000,
+    };
+    await testRun(
+      `INSERT INTO artifacts (id,node_id,flow_id,kind,version,content,meta,status,created_at)
+       VALUES ('art_gate_stale_head',$1,$2,'gate_progress',1,$3,$4::jsonb,'draft',$5)`,
+      node.id, flowId, JSON.stringify(progress), JSON.stringify(progress), db.now(),
+    );
+    const graph = await harness.graphForFlow(flowId);
+    const spec = graph?.byKey.get("pipeline");
+    if (!spec) throw new Error("expected a pipeline node");
+    const def = await nodeRegistry.resolve(spec.defKey, "pipeline");
+    const ctx = await flowEngine.ctx(flowId);
+
+    const recovery = await def.recover(ctx, node, { status: "finished", result: "" }, "server restarted mid-wait");
+    expect(recovery).toEqual({ kind: "recovered" });
+    expect(await harness.nodeStatus(flowId, "pipeline")).toBe("failed");
+    expect(await harness.nodeOutput(flowId, "pipeline")).toMatchObject({ timedOut: true });
+  }, 15_000);
+
+  test("recovery reports invalid config as manual instead of starting an unvalidated wait", async () => {
+    const flowId = await harness.seedSdlcFlow();
+    const node = await claimGate(flowId);
+    const progress = {
+      watchedId: null,
+      lastSeen: null,
+      fixedIds: [],
+      triggerAttempted: false,
+      fixWaitStart: null,
+      manualPlays: {},
+      fixes: 0,
+      deadlineAt: Date.now() + 60_000,
+    };
+    await testRun(
+      `INSERT INTO artifacts (id,node_id,flow_id,kind,version,content,meta,status,created_at)
+       VALUES ('art_gate_invalid_config',$1,$2,'gate_progress',1,$3,$4::jsonb,'draft',$5)`,
+      node.id, flowId, JSON.stringify(progress), JSON.stringify(progress), db.now(),
+    );
+    await testRun(
+      `UPDATE nodes SET config=$1::jsonb WHERE flow_id=$2 AND node_key='pipeline'`,
+      JSON.stringify({ poll_interval_sec: 0 }),
+      flowId,
+    );
+    const graph = await harness.graphForFlow(flowId);
+    const spec = graph?.byKey.get("pipeline");
+    if (!spec) throw new Error("expected a pipeline node");
+    const def = await nodeRegistry.resolve(spec.defKey, "pipeline");
+    const ctx = await flowEngine.ctx(flowId);
+
+    const recovery = await def.recover(ctx, node, { status: "finished", result: "" }, "server restarted mid-wait");
+    expect(recovery.kind).toBe("manual");
+    if (recovery.kind !== "manual") throw new Error("expected manual recovery");
+    expect(recovery.reason).toContain("pipeline config is invalid");
+    expect(recovery.reason).toContain("poll_interval_sec");
+  }, 15_000);
+
   test("deadline timeout with no head pipeline blocks on a non-zero budget — a schema-valid PipelineOutput", async () => {
     const flowId = await harness.seedSdlcFlow();
     // an MR number no test's fake host MR uses — the head lookup fails (no
@@ -92,18 +190,18 @@ describe("pipeline gate terminal output is schema-valid", () => {
   }, 15_000);
 
   test("restart mid-wait resumes the gate from durable progress — the fix budget is not re-spent", async () => {
+    const mrNumber = gitHost.addChangeRequest({ sourceBranch: "devflow/ovh-gate-resume" });
+    const headId = gitHost.setHeadPipeline(mrNumber, "failed");
     const flowId = await harness.seedSdlcFlow();
-    await testRun(`UPDATE flows SET mr_iid=$1, mr_branch=$2 WHERE id=$3`, 1, "devflow/ovh-gate-resume", flowId);
+    await testRun(`UPDATE flows SET mr_iid=$1, mr_branch=$2 WHERE id=$3`, mrNumber, "devflow/ovh-gate-resume", flowId);
     const node = await claimGate(flowId);
 
-    // the fake host holds a FAILING pipeline the crashed run already spent its
-    // fix budget on (fixes = 3 = the default max_fix_attempts)
-    gitHost.pipelines.set(7, { id: 7, status: "failed", sha: "sha_7" } as never);
-
+    // the fake host holds a FAILING head pipeline the crashed run already spent
+    // its fix budget on (fixes = 3 = the default max_fix_attempts)
     // the durable progress a crashed wait persisted (Zod-validated on read)
     const progress = {
-      watchedId: 7,
-      lastSeen: "7:failed",
+      watchedId: headId,
+      lastSeen: `${headId}:failed`,
       fixedIds: [7],
       triggerAttempted: false,
       fixWaitStart: null,
@@ -140,14 +238,15 @@ describe("pipeline gate terminal output is schema-valid", () => {
   }, 15_000);
 
   test("restart mid-wait with a green watched pipeline resumes straight to done", async () => {
+    const mrNumber = gitHost.addChangeRequest({ sourceBranch: "devflow/ovh-gate-green" });
+    const headId = gitHost.setHeadPipeline(mrNumber, "success");
     const flowId = await harness.seedSdlcFlow();
-    await testRun(`UPDATE flows SET mr_iid=$1, mr_branch=$2 WHERE id=$3`, 1, "devflow/ovh-gate-green", flowId);
+    await testRun(`UPDATE flows SET mr_iid=$1, mr_branch=$2 WHERE id=$3`, mrNumber, "devflow/ovh-gate-green", flowId);
     const node = await claimGate(flowId);
 
-    gitHost.pipelines.set(9, { id: 9, status: "success", sha: "sha_9" } as never);
     const progress = {
-      watchedId: 9,
-      lastSeen: "9:running",
+      watchedId: headId,
+      lastSeen: `${headId}:running`,
       fixedIds: [],
       triggerAttempted: false,
       fixWaitStart: null,
@@ -171,7 +270,7 @@ describe("pipeline gate terminal output is schema-valid", () => {
     expect(recovery).toEqual({ kind: "recovered" });
     expect(await harness.nodeStatus(flowId, "pipeline")).toBe("done");
     const out = await harness.nodeOutput(flowId, "pipeline");
-    expect(out).toMatchObject({ pipelineId: 9, status: "success" });
+    expect(out).toMatchObject({ pipelineId: headId, status: "success" });
   }, 15_000);
 });
 

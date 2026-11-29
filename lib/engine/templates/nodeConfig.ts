@@ -63,6 +63,10 @@ export interface ConfigField {
   /** for select fields: a lucide icon name per option value (icon variant —
    *  no empty "(default)" option; the form renders icons next to the labels) */
   optionIcons?: Record<string, string>;
+  /** numeric input constraints mirrored from the runtime schema */
+  min?: number;
+  max?: number;
+  step?: number;
 }
 
 /**

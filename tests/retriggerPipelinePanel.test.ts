@@ -12,7 +12,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import PipelineView from "@/components/flows/panels/views/components/PipelineView";
+import PipelineView from "@/components/flows/panels/views/components/pipelineView/PipelineView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
 import { FLOW_STATUS } from "@/constants/flow";
 import type { FlowData, Node } from "@/types/flow";
@@ -85,7 +85,7 @@ describe("CI-gate panel — Retrigger pipeline affordance (task 17)", () => {
   });
 
   it("offers no Retrigger pipeline when the gate never recorded a pipeline id", () => {
-    const html = renderPanel(contextFor({ output: { status: "failed", fixes: 0 } }));
+    const html = renderPanel(contextFor({ output: { pipelineId: null, status: "failed", fixes: 0 } }));
     expect(html).not.toContain("Retrigger pipeline");
   });
 

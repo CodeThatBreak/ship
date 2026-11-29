@@ -46,6 +46,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   /** Engine-dispatch metadata (§T3): build approval is a built-in flow action
    *  (the CR-creation chain), and the build kind occupies the chain's build role. */
   override readonly builtinApproval = true;
+  override readonly supportsApprovalTrigger = true;
   override readonly chainRole = NODE_KEYS.BUILD;
   readonly promptKeys: readonly string[] = [NODE_KEYS.BUILD, "build_refine"];
   override readonly promptSections: readonly string[] = [NODE_KEYS.BUILD];

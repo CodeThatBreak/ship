@@ -33,6 +33,7 @@ export function PromptEditor({
   className,
   invalidRefs,
   lockedText,
+  ariaLabel,
 }: {
   value: string;
   /** the grouped variable vocabulary (variables.ts) */
@@ -45,6 +46,7 @@ export function PromptEditor({
    *  read-only rows of the same input; not part of the doc, so they can't
    *  be deleted or stored (built-ins only) */
   lockedText?: string;
+  ariaLabel?: string;
 }) {
   const {
     extension,
@@ -62,6 +64,7 @@ export function PromptEditor({
     className,
     invalidRefs,
     suggestionExtension: extension,
+    ariaLabel,
   });
 
   const lockedLines = (lockedText ?? "")

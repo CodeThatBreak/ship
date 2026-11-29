@@ -20,6 +20,9 @@ export interface ConfigFieldDef {
   options?: { value: string; label: string; description?: string }[];
   optionIcons?: Record<string, string>;
   nullable?: boolean;
+  min?: number;
+  max?: number;
+  step?: number;
 }
 
 /** config fields authored with the rich prompt editor ("@" variable popover)

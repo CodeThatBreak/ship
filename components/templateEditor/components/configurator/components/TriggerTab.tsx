@@ -7,7 +7,7 @@
 import { Input } from '../../../../ui/input';
 import { Field, FieldDescription, FieldLabel } from '../../../../ui/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../../ui/select';
-import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
+import { availableTriggerTypes, TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
 import type { EditorNode } from '../../../types';
 import { SelectOption } from './fields/components/SelectOption';
 import { WebhookRequestExample } from './WebhookRequestExample';
@@ -20,9 +20,11 @@ import {
 export function TriggerTab({
   node,
   onChange,
+  supportsApprovalTrigger,
 }: {
   node: EditorNode;
   onChange: (p: Partial<EditorNode>) => void;
+  supportsApprovalTrigger: boolean;
 }) {
   const t = node.trigger;
   const source = WAIT_FOR_SOURCES.find((w) => w.value === t.wait_for);
@@ -70,13 +72,18 @@ export function TriggerTab({
             <SelectValue>{TRIGGER_TYPES[t.type]?.label ?? t.type}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {Object.entries(TRIGGER_TYPES).map(([v, opt]) => (
+            {availableTriggerTypes(supportsApprovalTrigger).map(([v, opt]) => (
               <SelectItem key={v} value={v}>
                 <SelectOption label={opt.label} description={opt.description} />
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
+        {t.type === "approval" && !supportsApprovalTrigger && (
+          <FieldDescription>
+            This node does not support approval triggers. Choose Auto or Manual.
+          </FieldDescription>
+        )}
       </Field>
       {t.type === "debounced" && (
         <Field>

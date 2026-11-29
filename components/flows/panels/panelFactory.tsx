@@ -9,7 +9,7 @@ import DeclarativeView from './views/components/DeclarativeView';
 import { GenericDeclarativePanel } from './components/node/GenericDeclarativePanel';
 import NodeChat from './components/node/NodeChat';
 import { isAgenticNode } from './utils/isAgenticNode';
-import PipelineView from './views/components/PipelineView';
+import PipelineView from './views/components/pipelineView/PipelineView';
 import ResolveView from './views/components/ResolveView';
 import ReviewView from './views/components/ReviewView';
 import StartView from './views/components/startView/StartView';

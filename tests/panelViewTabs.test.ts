@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
 import BuildView from "@/components/flows/panels/views/components/BuildView";
-import PipelineView from "@/components/flows/panels/views/components/PipelineView";
+import PipelineView from "@/components/flows/panels/views/components/pipelineView/PipelineView";
 import ResolveView from "@/components/flows/panels/views/components/ResolveView";
 import ReviewView from "@/components/flows/panels/views/components/ReviewView";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
@@ -72,7 +72,7 @@ const cases: {
   {
     name: "Pipeline",
     Panel: PipelineView,
-    context: contextFor({ type: "pipeline", status: "done", output: { pipelineId: 7, status: "success" } }),
+    context: contextFor({ type: "pipeline", status: "done", output: { pipelineId: 7, status: "success", fixes: 0 } }),
     tabs: ["Runs", "Usage"],
     initialContent: "No pipeline fix runs yet.",
   },

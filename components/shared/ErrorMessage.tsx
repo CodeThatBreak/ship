@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 export type ErrorMessageAction = {
   label: string;
   onClick: () => void;
+  disabled?: boolean;
 };
 
 export type ErrorMessageProps = {
@@ -32,7 +33,7 @@ export function ErrorMessage({
       <AlertDescription>{message}</AlertDescription>
       {action && (
         <AlertAction className="static col-start-2 mt-2 sm:absolute sm:right-3 sm:top-3 sm:mt-0">
-          <Button variant="destructive" size="sm" className="border border-destructive/30" onClick={action.onClick}>
+          <Button variant="destructive" size="sm" className="border border-destructive/30" onClick={action.onClick} disabled={action.disabled}>
             {action.label}
           </Button>
         </AlertAction>

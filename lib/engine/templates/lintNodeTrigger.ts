@@ -9,6 +9,7 @@ export const lintNodeTrigger = (
   raw: unknown,
   problems: LintProblem[],
   nodeKey: string,
+  supportsApprovalTrigger = true,
 ): void => {
   if (raw == null) return;
   if (typeof raw !== "object" || Array.isArray(raw)) {
@@ -24,6 +25,13 @@ export const lintNodeTrigger = (
         nodeKey,
       });
     }
+  }
+  if (rec.type === "approval" && !supportsApprovalTrigger) {
+    problems.push({
+      where,
+      message: "approval trigger is not supported by this node — use auto or manual",
+      nodeKey,
+    });
   }
   if (rec.waitFor != null) {
     if (typeof rec.waitFor !== "string" || !(WAIT_FOR_SOURCES as readonly string[]).includes(rec.waitFor)) {

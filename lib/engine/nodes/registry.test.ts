@@ -45,6 +45,15 @@ describe("NodeDefinition engine-dispatch metadata (T3)", () => {
     expect(nodeRegistry.get(NODE_KEYS.PIPELINE).builtinApproval).toBe(false);
   });
 
+  it("only start, plan, and build support approval triggers among built-ins", () => {
+    expect(nodeRegistry.get(NODE_KEYS.START).supportsApprovalTrigger).toBe(true);
+    expect(nodeRegistry.get(NODE_KEYS.PLAN).supportsApprovalTrigger).toBe(true);
+    expect(nodeRegistry.get(NODE_KEYS.BUILD).supportsApprovalTrigger).toBe(true);
+    expect(nodeRegistry.get(NODE_KEYS.REVIEW).supportsApprovalTrigger).toBe(false);
+    expect(nodeRegistry.get(NODE_KEYS.RESOLVE).supportsApprovalTrigger).toBe(false);
+    expect(nodeRegistry.get(NODE_KEYS.PIPELINE).supportsApprovalTrigger).toBe(false);
+  });
+
   it("the pipeline kind is the single wait source the CI gate waits on", () => {
     const sources = nodeRegistry.all().filter((d) => d.waitForKind);
     expect(sources.map((d) => d.key)).toEqual([NODE_KEYS.PIPELINE]);

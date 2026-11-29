@@ -31,6 +31,7 @@ export function useNodeContractView(node: EditorNode) {
       kind: node.kind ?? "",
       input: null,
       output: null,
+      supportsApprovalTrigger: !node.isBuiltin,
       config: { fields: [], defaults: {} },
     };
   }, [contractQuery.data, contractQuery.isPending, contractQuery.isError, node]);

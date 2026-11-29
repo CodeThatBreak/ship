@@ -86,6 +86,8 @@ export interface NodeContract {
   output: unknown;
   /** decision nodes: the branch labels out-edges must carry (§4.3) */
   choices?: { label: string; description?: string; condition?: string }[];
+  /** Whether this kind implements a real approval-trigger hold. */
+  supportsApprovalTrigger: boolean;
   /**
    * Built-ins only: the def's prompt templates as unrendered three-part
    * sections (body / locked rules / locked output contract) — the Prompt
@@ -111,6 +113,10 @@ export interface NodeContract {
       optionIcons?: Record<string, string>;
       /** string fields: clearing writes an explicit null override */
       nullable?: boolean;
+      /** numeric input constraints mirrored from the runtime schema */
+      min?: number;
+      max?: number;
+      step?: number;
     }[];
     defaults?: Record<string, unknown>;
   };

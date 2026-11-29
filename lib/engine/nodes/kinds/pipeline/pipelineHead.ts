@@ -36,6 +36,17 @@ export const classifyHeadPipeline = (
   return { kind: "ok", pipe, mrState: cr.state };
 };
 
+/** A head that cannot be verified as current invalidates the watched id. */
+export const invalidateWatchedIdForHead = (
+  headLookup: HeadPipelineLookup,
+  progress: { watchedId: number | null },
+): boolean => {
+  if (headLookup.kind === "ok") return false;
+  if (progress.watchedId === null) return false;
+  progress.watchedId = null;
+  return true;
+};
+
 /** True when the gate should not auto-trigger a pipeline (grace or API backoff). */
 export const shouldDeferPipelineTrigger = (
   head: HeadPipelineLookup,

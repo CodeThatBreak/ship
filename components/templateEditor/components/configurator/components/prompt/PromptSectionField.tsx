@@ -105,6 +105,7 @@ export function PromptSectionField({
         groups={varGroups ?? []}
         invalidRefs={invalidRefs}
         lockedText={section?.engineRules}
+        ariaLabel={field.label}
         onChange={(text) => onBodyChange(text || undefined)}
       />
 

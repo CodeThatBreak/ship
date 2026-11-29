@@ -1,22 +1,11 @@
-/**
- * Phase 3 (UI) — the CI-gate panel's branch entry point and honest status
- * surfaces (pipeline-external-watch.md: the Phase-3 row, H1 cold-flow
- * attach, H2 "events carry the nuance, never a green gate implying green
- * CI"). The footer input mirrors the resolve panel's delivered entry point;
- * the engine-side `branch` passthrough is pinned by the Phase-2 tests, the
- * payload shape here (`pipelineCheckPayload` — the one line the footer's
- * Enter/button handlers both fire). Rendered states only, per the repo's
- * static-markup UI-test convention: the typed-branch state renders through
- * the extracted `PipelineFooter` (the container owns the input's local
- * state).
- */
+/** Pipeline run inputs live in a modal; the footer stays action-only. */
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it } from "vitest";
 
-import PipelineView from "@/components/flows/panels/views/components/PipelineView";
-import { PipelineFooter, type PipelineFooterProps } from "@/components/flows/panels/views/components/PipelineFooter";
+import PipelineView from "@/components/flows/panels/views/components/pipelineView/PipelineView";
+import { PipelineFooter, type PipelineFooterProps } from "@/components/flows/panels/views/components/pipelineView/components/PipelineFooter";
 import { pipelineCheckPayload } from "@/components/flows/panels/views/utils/pipelineCheckPayload";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
 import { FLOW_STATUS } from "@/constants/flow";
@@ -80,13 +69,8 @@ const renderPanel = (context: NodePanelContextValue): string => {
 const footerProps = (overrides: Partial<PipelineFooterProps> = {}): PipelineFooterProps => ({
   done: false,
   hasMr: true,
-  pipelineId: 7,
-  fixes: 0,
-  watchOnly: false,
-  branch: "",
-  onBranchChange: () => undefined,
-  action: () => undefined,
-  model: "",
+  output: { pipelineId: 7, status: "failed", fixes: 0 },
+  onOpenInput: () => undefined,
   pending: false,
   ...overrides,
 });
@@ -94,31 +78,30 @@ const footerProps = (overrides: Partial<PipelineFooterProps> = {}): PipelineFoot
 const renderFooter = (overrides: Partial<PipelineFooterProps> = {}): string =>
   renderToStaticMarkup(createElement(PipelineFooter, footerProps(overrides)));
 
-describe("CI-gate panel — branch input (phase 3 UI)", () => {
-  it("renders the optional branch input beside the check affordance", () => {
+describe("CI-gate panel — modal run inputs", () => {
+  it("keeps the footer action-only", () => {
     const html = renderPanel(contextFor({}));
 
-    expect(html).toContain('aria-label="Branch with an open MR"');
-    expect(html).toContain('placeholder="Branch with an open MR (optional)"');
+    expect(html).not.toContain('aria-label="Branch with an open MR"');
     expect(html).toContain("Check pipeline");
   });
 
-  it("keeps the input and button available with no MR — the cold-flow attach lever (H1)", () => {
-    const html = renderPanel(contextFor({}, { mrUrl: undefined }));
+  it("keeps the cold-flow attach action available with no MR", () => {
+    const html = renderPanel(
+      contextFor({ status: FLOW_STATUS.PENDING, output: null }, { mrUrl: undefined }),
+    );
 
-    expect(html).toContain("No MR yet — type a branch with an open MR to watch it");
-    expect(html).toContain('aria-label="Branch with an open MR"');
+    expect(html).toContain("Choose a branch with an open MR in the run dialog to attach this gate.");
     expect(html).toContain("Check pipeline");
   });
 
-  it("shows the watch-only recorded status on a done-not-green gate — no green banner (H2)", () => {
+  it("shows the watch-only recorded status on a done-not-green gate — no green banner", () => {
     const html = renderPanel(
       contextFor({ status: FLOW_STATUS.DONE, output: { pipelineId: 7, status: "failed", fixes: 0, watchOnly: true } }),
     );
 
     expect(html).not.toContain("is green");
-    expect(html).toContain("Pipeline #7 failed — watch-only gate recorded the status and continued.");
-    // the honest badge renders through the shared body
+    expect(html).toContain("Pipeline #7 failed — watch-only mode recorded the status and continued.");
     expect(html).toContain("Pipeline #7 · failed");
   });
 
@@ -128,7 +111,7 @@ describe("CI-gate panel — branch input (phase 3 UI)", () => {
     );
 
     expect(html).not.toContain("is green");
-    expect(html).toContain("Pipeline #7 failed — the MR merged, the gate released.");
+    expect(html).toContain("Pipeline #7 failed — the MR merged, so the gate continued.");
   });
 
   it("still renders the green banner on a done + success gate", () => {
@@ -140,33 +123,30 @@ describe("CI-gate panel — branch input (phase 3 UI)", () => {
   });
 });
 
-describe("pipeline footer — Watch branch affordance (phase 3 UI)", () => {
-  it("labels the button Watch branch once a branch is typed", () => {
-    const html = renderFooter({ branch: "  feat/external  " });
-
-    expect(html).toContain("Watch branch");
-    expect(html).not.toContain("Check pipeline");
-  });
-
-  it("keeps Check pipeline / Re-check pipeline without a branch", () => {
+describe("pipeline footer actions", () => {
+  it("keeps Check pipeline / Re-check pipeline labels", () => {
     expect(renderFooter({})).toContain("Check pipeline");
     expect(renderFooter({ done: true })).toContain("Re-check pipeline");
-    expect(renderFooter({})).not.toContain("Watch branch");
   });
 
-  it("sends the trimmed branch in the payload — an empty input sends no branch (H1)", () => {
-    // pinned deliberately: the empty-branch payload carries `branch:
-    // undefined` (the resolve payload's shape — the route reads undefined as
-    // no branch, so the DB-only fallback chain runs)
-    expect(pipelineCheckPayload("model-x", "  feat/external  ")).toEqual({ model: "model-x", branch: "feat/external" });
-    expect(pipelineCheckPayload("", "  ")).toEqual({ model: undefined, branch: undefined });
+  it("sends trimmed branch and guidance in the payload", () => {
+    expect(pipelineCheckPayload("model-x", {
+      branch: "  feat/external  ",
+      guidance: "  Fix CI  ",
+    })).toEqual({
+      model: "model-x",
+      branch: "feat/external",
+      guidance: "Fix CI",
+    });
+    expect(pipelineCheckPayload("", { branch: "  ", guidance: "" })).toEqual({
+      model: undefined,
+      branch: undefined,
+      guidance: undefined,
+    });
   });
 
   it("disables the buttons while the action is pending", () => {
     const html = renderFooter({ pending: true });
-
-    // attribute-precise: `disabled` also appears inside Tailwind CSS text,
-    // so match the native attribute itself
     expect(html).toMatch(/<button[^>]*\sdisabled[=\s>]/);
   });
 });

@@ -82,6 +82,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
    *  action (refine), the plan kind occupies the chain's plan role, and the
    *  "plan" artifact is the first-class resource the editor/approvals consume. */
   override readonly builtinApproval = true;
+  override readonly supportsApprovalTrigger = true;
   override readonly chainRole = NODE_KEYS.PLAN;
   override readonly resourceArtifacts = [NODE_KEYS.PLAN] as const;
 

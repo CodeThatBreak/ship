@@ -1,6 +1,5 @@
 import "server-only";
 
-import { z } from "zod";
 import type { NodeRow } from "../../../../db/rows";
 import { gitHostRegistry, type GitHostResolver } from "../../../ports/gitHost";
 import { prompts } from "../../../prompts/promptLibrary";
@@ -12,8 +11,9 @@ import type { NodeSupport } from "../../shared/nodeSupport";
 import type { AgentRunner } from "../../../harness/harnessExports";
 import type { NodeCapabilities } from "../../shared/capabilities";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { ConfigField } from "../../../templates/nodeConfig";
 import { configString } from "../../../templates/nodeConfig";
+import { PIPELINE_CONFIG_FIELDS } from "@/modules/pipelineConfig/constants/pipelineConfig";
+import { PipelineConfigSchema } from "@/modules/pipelineConfig/schemas";
 import { PipelineConsumes, PipelineInput, PipelineOutput } from "./schema";
 import type { AgentRunResult } from "../../../ports/agentPort";
 import type { RecoveryResult } from "../../shared/types/recovery";
@@ -21,7 +21,7 @@ import type { GateProgress } from "./types/gateProgress";
 import { GateFixRunner } from "./gateFixRunner";
 import { GateProgressStore } from "./gateProgressStore";
 import { GateWaitLoop } from "./gateWaitLoop";
-import { FIX_PROMPT_KEY, MAX_FIX_ATTEMPTS_DEFAULT, POLL_MS_DEFAULT, WAIT_TIMEOUT_MS_DEFAULT } from "./constants/waiting";
+import { FIX_PROMPT_KEY } from "./constants/waiting";
 import { PIPELINE_CHAT_HINT } from "./constants/chatHint";
 import { fixCheckoutInstruction } from "./utils/fixInstructions";
 
@@ -62,62 +62,9 @@ export class PipelineNode extends AgentRunNode<
   readonly outputSchema = PipelineOutput;
   override readonly consumes = PipelineConsumes;
 
-  /** Typed config knobs (defaults = today's behavior). */
-  override readonly configSchema = z.object({
-    /** user-editable body for fix runs (app-settings pipeline_fix template fallback) */
-    fix_prompt_body: z.string().optional(),
-    max_fix_attempts: z.number().int().min(0).default(MAX_FIX_ATTEMPTS_DEFAULT),
-    poll_interval_sec: z
-      .number()
-      .min(1)
-      .default(POLL_MS_DEFAULT / 1000),
-    /** play a manual/blocked pipeline's manual jobs via the API */
-    play_manual_jobs: z.boolean().default(true),
-    /** trigger a pipeline via the API when none exists on the MR head */
-    auto_trigger_pipeline: z.boolean().default(true),
-    gate_timeout_min: z
-      .number()
-      .min(1)
-      .default(WAIT_TIMEOUT_MS_DEFAULT / 60_000),
-  });
-  override readonly configFields = [
-    {
-      key: "fix_prompt_body",
-      label: "Fix-run prompt body",
-      type: "text",
-      help: "User-editable body for CI fix runs; internal contracts re-appended automatically.",
-    },
-    {
-      key: "max_fix_attempts",
-      label: "Max fix attempts",
-      type: "number",
-      help: "Fix-agent runs per failing pipeline; 0 = watch mode (record status and continue, never fix, never block).",
-    },
-    {
-      key: "poll_interval_sec",
-      label: "Poll interval (s)",
-      type: "number",
-      help: "How often the gate re-reads the pipeline.",
-    },
-    {
-      key: "play_manual_jobs",
-      label: "Play manual jobs",
-      type: "boolean",
-      help: "Press 'play' on manual jobs via the git host API.",
-    },
-    {
-      key: "auto_trigger_pipeline",
-      label: "Auto-trigger pipeline",
-      type: "boolean",
-      help: "Trigger one via the API when none exists on the MR head.",
-    },
-    {
-      key: "gate_timeout_min",
-      label: "Gate timeout (min)",
-      type: "number",
-      help: "Give up waiting (retryable failure) after this long.",
-    },
-  ] as const satisfies readonly ConfigField[];
+  /** Typed config knobs shared with the template editor and run panel. */
+  override readonly configSchema = PipelineConfigSchema;
+  override readonly configFields = PIPELINE_CONFIG_FIELDS;
 
   private readonly waitLoop: GateWaitLoop;
   private readonly progressStore: GateProgressStore;
@@ -163,6 +110,18 @@ export class PipelineNode extends AgentRunNode<
     return { templateKey: FIX_PROMPT_KEY, configBody, assembly: asm };
   }
 
+  /** A new gate episode must not present the previous run's output as current. */
+  protected override async markRunning(
+    ctx: FlowCtx,
+    input: Record<string, unknown>,
+  ): Promise<void> {
+    const node = await this.node(ctx);
+    await this.support.setNode(node.id, {
+      input: JSON.stringify(input),
+      output: null,
+    });
+  }
+
   async run(
     ctx: FlowCtx,
     input: PipelineInput,
@@ -194,8 +153,8 @@ export class PipelineNode extends AgentRunNode<
 
   /**
    * The first turn on a never-run gate runs the gate with the message as the
-   * fix-run prompt body (promptIsBody — the documented override the modal and
-   * the action route recorded); turns after a run are the guidance refine.
+   * fix-run prompt body (Composer-as-Prompt); turns after a run are the
+   * guidance refine.
    * C5: the first turn probes the resolver BEFORE running — an unresolvable
    * MR target answers with the levers hint instead of the resolver's throw
    * (no claim, no run; the unnamed fallback is DB-only, so the probe never
@@ -205,6 +164,7 @@ export class PipelineNode extends AgentRunNode<
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     const node = await this.node(ctx);
+    const config = this.parseRunConfig(await this.nodeConfig(ctx));
     if (this.isFirstTurn(node)) {
       try {
         await mrTargetResolver.resolve(ctx, null);
@@ -218,7 +178,7 @@ export class PipelineNode extends AgentRunNode<
           promptIsBody: true,
           model: model ?? null,
         }),
-        await this.nodeConfig(ctx),
+        config,
       );
       return outcome.reply;
     }
@@ -232,7 +192,7 @@ export class PipelineNode extends AgentRunNode<
         promptIsBody: false,
         model: model ?? null,
       }),
-      await this.nodeConfig(ctx),
+      config,
     );
     return outcome.reply;
   }
@@ -263,7 +223,15 @@ export class PipelineNode extends AgentRunNode<
       return { kind: "manual", reason: `the persisted gate progress is unparseable: ${e instanceof Error ? e.message : String(e)}` };
     }
     const input = this.inputSchema.parse(node.input ?? {});
-    const config = await this.nodeConfig(ctx);
+    let config: Record<string, unknown>;
+    try {
+      config = this.parseRunConfig(await this.nodeConfig(ctx));
+    } catch (error) {
+      return {
+        kind: "manual",
+        reason: `pipeline config is invalid — ${error instanceof Error ? error.message : String(error)}`,
+      };
+    }
     const label = input.branchName ? `pipeline (${input.branchName})` : "pipeline";
     await this.waitLoop.run({
       ctx,
