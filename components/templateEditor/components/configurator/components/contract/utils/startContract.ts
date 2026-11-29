@@ -6,8 +6,9 @@
  * rendering the editor.
  */
 import type { StartContractField } from "@/modules/startContract/types";
+import { FORM_FIELD_TYPES } from "@/constants/formFieldTypes";
 import { WAIT_FOR_SOURCES } from '../../../../../constants';
-import type { InputFieldRow } from '../../../../../tsSchemaLite';
+import { parseInputContract, type ContractParse, type InputFieldRow } from '../../../../../tsSchemaLite';
 
 /** Re-exported so configurator pieces never import the engine module directly
  *  (the documented client-bundle conflict — see docs/architecture/client-bundle-boundaries.md). */
@@ -16,7 +17,14 @@ export type { StartContractField };
 /** The start contract fields on the instance config (missing/invalid → none). */
 export function contractFieldsOf(config: Record<string, unknown> | undefined): StartContractField[] {
   return Array.isArray(config?.contract) ? (config.contract as StartContractField[]) : [];
-}/** The contract rows → the TS-lite authoring text (`key[?]: type;` members). */
+}
+
+/** Parse TS-lite authoring text, treating an empty box as an empty contract. */
+export function parseStartContractSource(source: string): ContractParse {
+  return source.trim() ? parseInputContract(source) : { inputs: [] };
+}
+
+/** The contract rows → the TS-lite authoring text (`key[?]: type;` members). */
 export function startFieldsToTs(fields: StartContractField[]): string {
   return fields
     .map((f) => {
@@ -57,6 +65,39 @@ export function buildStartContract(
     });
   }
   return out;
+}
+
+export function isStructuredStartContractType(
+  type: StartContractField['type'],
+): boolean {
+  return type === FORM_FIELD_TYPES.OBJECT || type === FORM_FIELD_TYPES.ARRAY;
+}
+
+/** Convert an authored default input into the contract field's runtime value. */
+export function parseStartContractDefaultValue(
+  rawValue: string,
+  type: StartContractField['type'],
+): unknown {
+  if (rawValue.trim() === '') return undefined;
+  if (type === FORM_FIELD_TYPES.NUMBER) {
+    const numericValue = Number(rawValue);
+    return Number.isNaN(numericValue) ? rawValue : numericValue;
+  }
+  if (isStructuredStartContractType(type)) {
+    try {
+      return JSON.parse(rawValue);
+    } catch {
+      return rawValue;
+    }
+  }
+  return rawValue;
+}
+
+/** Render a runtime default value in the compact authoring input. */
+export function formatStartContractDefaultValue(field: StartContractField): string {
+  const value = field.default;
+  if (value === undefined || value === null || value === '') return '';
+  return typeof value === 'string' ? value : JSON.stringify(value);
 }
 
 /** The run-context field the waited event publishes (MR / pipeline), if any. */

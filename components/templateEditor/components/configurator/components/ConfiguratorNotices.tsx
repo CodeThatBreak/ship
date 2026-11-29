@@ -1,7 +1,7 @@
 "use client";
 /** Compact connection, validation, and contract-loading notices for the node drawer. */
-import { AlertTriangle, ChevronRight, RefreshCw, Unplug } from "lucide-react";
-import { Button } from "../../../../ui/button";
+import { AlertTriangle, ChevronRight, Unplug } from "lucide-react";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 
 export function ConfiguratorNotices({
   locked,
@@ -46,15 +46,12 @@ export function ConfiguratorNotices({
         </details>
       )}
       {contractError && (
-        <div className="mb-3 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/[0.04] px-3 py-2">
-          <AlertTriangle size={13} className="mt-0.5 shrink-0 text-destructive" />
-          <p className="flex-1 text-[12px] leading-relaxed text-destructive m-0">
-            This node&apos;s contract couldn&apos;t load. Retry to edit its settings and outputs.
-          </p>
-          <Button variant="outline" size="xs" className="shrink-0" onClick={onRetryContract}>
-            <RefreshCw size={12} /> Retry
-          </Button>
-        </div>
+        <ErrorMessage
+          className="mb-3"
+          title="Contract couldn't load"
+          message="This node's contract couldn't load. Retry to edit its settings and outputs."
+          action={{ label: "Retry", onClick: onRetryContract }}
+        />
       )}
     </>
   );

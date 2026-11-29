@@ -19,6 +19,15 @@ export type TextFieldProps = FormFieldBaseProps & {
   inputClassName?: string;
 };
 
+export type TextAreaFieldProps = FormFieldBaseProps & {
+  value: string;
+  onChange: (value: string) => void;
+  onBlur?: (value: string) => void;
+  placeholder?: string;
+  rows?: number;
+  inputClassName?: string;
+};
+
 export type SelectFieldOption = {
   value: string;
   label: ReactNode;

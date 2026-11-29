@@ -11,6 +11,7 @@ import { FormFieldRenderer } from "@/components/ui/formFields/FormFieldRenderer"
 import { NumberField } from "@/components/ui/formFields/NumberField";
 import { ObjectField } from "@/components/ui/formFields/ObjectField";
 import { SelectField } from "@/components/ui/formFields/SelectField";
+import { TextAreaField } from "@/components/ui/formFields/TextAreaField";
 import { TextField } from "@/components/ui/formFields/TextField";
 
 const baseProps = {
@@ -81,6 +82,44 @@ describe("form fields", () => {
     });
 
     expect(onChange).toHaveBeenCalledWith("Hello");
+  });
+
+  it("shares label, description, and inline-error accessibility for textarea fields", () => {
+    render(
+      <TextAreaField
+        {...baseProps}
+        rows={6}
+        description="A longer description"
+        error="Description is required"
+      />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: "Title" });
+    expect(textarea.tagName).toBe("TEXTAREA");
+    expect(textarea).toHaveAttribute("rows", "6");
+    expect(textarea).toBeInvalid();
+    expect(textarea).toHaveAttribute(
+      "aria-describedby",
+      "title-description title-error",
+    );
+    expect(textarea).toHaveAccessibleDescription(
+      "A longer description Description is required",
+    );
+  });
+
+  it("emits textarea changes and blur values through the shared field API", () => {
+    const onChange = vi.fn();
+    const onBlur = vi.fn();
+    render(
+      <TextAreaField {...baseProps} value="Hello" onChange={onChange} onBlur={onBlur} />,
+    );
+
+    const textarea = screen.getByRole("textbox", { name: "Title" });
+    fireEvent.change(textarea, { target: { value: "Goodbye" } });
+    fireEvent.blur(textarea);
+
+    expect(onChange).toHaveBeenCalledWith("Goodbye");
+    expect(onBlur).toHaveBeenCalledWith("Hello");
   });
 
   it("renders a number input with numeric constraints", () => {

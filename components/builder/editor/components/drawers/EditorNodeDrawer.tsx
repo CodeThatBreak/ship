@@ -4,8 +4,10 @@
  * NodeConfiguratorBody, and the destructive action kept out of the editing flow.
  */
 import { Trash2, X } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
+import { cn } from '@/lib/utils';
 import {
   Sheet,
   SheetBody,
@@ -21,12 +23,13 @@ import {
   type IncomingLink,
 } from '@/components/templateEditor/components/configurator/NodeConfigurator';
 import {
-  describeTrigger,
   nodeLabel,
   type EditorNode,
   type TaskProviderInfo,
   type EditorNodePatch,
 } from '@/components/templateEditor/types';
+import { TRIGGER_TYPES } from '@/components/templateEditor/constants';
+import { START_NODE_TEMPLATE_ID } from '@/components/templateEditor/draft';
 import { iconForIconName } from '@/components/templateEditor/icons';
 import { EDITOR_NODE_KIND } from '../../constants/editorGraph';
 import { NODE_TYPE_LABELS } from '../../constants/editorLabels';
@@ -77,6 +80,7 @@ export function EditorNodeDrawer({
   registerPendingFlush,
 }: EditorNodeDrawerProps) {
   const NodeIcon = iconForIconName(node?.icon, node?.kind, node?.catalogName);
+  const isStartNode = node?.nodeTemplateId === START_NODE_TEMPLATE_ID;
   return (
     <Sheet
       open={open}
@@ -89,21 +93,31 @@ export function EditorNodeDrawer({
           className="w-full sm:w-[640px] sm:max-w-[calc(100vw-18rem)]"
           showCloseButton={false}
         >
-          <SheetHeader className="pr-12 pb-4">
+          <SheetHeader className="px-5 pt-5 pb-5">
             <SheetTitle className="sr-only">Node settings</SheetTitle>
             <SheetDescription className="sr-only">
               Configure how and when this node runs.
             </SheetDescription>
-            <div className="flex min-w-0 items-center gap-2">
-              <span className="inline-grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-muted/40 text-muted-foreground">
-                <NodeIcon className="size-4" />
+            <div className="flex min-w-0 items-center gap-3">
+              <span
+                className={cn(
+                  'inline-grid size-11 shrink-0 place-items-center rounded-xl',
+                  isStartNode
+                    ? 'bg-success/15 text-success'
+                    : 'border border-border bg-muted/40 text-muted-foreground',
+                )}
+              >
+                <NodeIcon className="size-5" />
               </span>
               {readonly ? (
-                <span className="truncate text-[15px] font-semibold">{nodeLabel(node)}</span>
+                <span className="min-w-0 flex-1 truncate text-[18px] font-semibold">
+                  {nodeLabel(node)}
+                </span>
               ) : (
-                <InputGroup className="h-9 min-w-0 flex-1 border-transparent bg-transparent shadow-none hover:border-border focus-within:border-ring">
+                <InputGroup className="h-11 min-w-0 flex-1 rounded-xl border-input bg-background shadow-none hover:border-input focus-within:border-ring">
                   <InputGroupInput
                     aria-label="Display name"
+                    className="h-full px-3 text-[18px] font-semibold md:text-[18px]"
                     value={node.overrideLabel ?? ''}
                     placeholder={node.catalogName ?? node.key}
                     onChange={(event) =>
@@ -117,7 +131,7 @@ export function EditorNodeDrawer({
                   <Button
                     variant="ghost"
                     size="icon-sm"
-                    className="absolute top-4 right-4 text-muted-foreground"
+                    className="shrink-0 text-muted-foreground"
                   />
                 }
               >
@@ -125,10 +139,11 @@ export function EditorNodeDrawer({
                 <span className="sr-only">Close node settings</span>
               </SheetClose>
             </div>
-            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-10 text-[11.5px] text-muted-foreground">
-              <span>{nodeTypeLabel(node)}</span>
-              <span aria-hidden="true">·</span>
-              <span className="capitalize">{describeTrigger(node.trigger)}</span>
+            <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 pl-14 text-[11.5px] text-muted-foreground">
+              <Badge variant="secondary" className="h-5 rounded-md px-2 text-[11px]">
+                {nodeTypeLabel(node)}
+              </Badge>
+              <span>{TRIGGER_TYPES[node.trigger.type]?.label ?? node.trigger.type}</span>
               {readonly && <span>Read-only</span>}
               {node.joinMode === EDITOR_NODE_KIND.ANY_JOIN && (
                 <span className="text-warning">Any-join</span>
