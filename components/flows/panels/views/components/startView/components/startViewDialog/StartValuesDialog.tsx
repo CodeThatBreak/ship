@@ -13,57 +13,65 @@ import {
 } from "@/components/ui/dialog";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Spinner } from "@/components/ui/spinner";
+import type { UseFormStateResult } from "@/hooks/useFormState";
 import { StartFieldInput } from "@/modules/startContract/components/StartFieldInput";
 import type {
   StartContractField,
   StartContractValidationFailure,
 } from "@/modules/startContract/types";
 
+type StartValuesForm = UseFormStateResult<
+  Record<string, unknown>,
+  StartContractValidationFailure
+>;
+
 export type StartValuesDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   fields: StartContractField[];
-  values: Record<string, unknown>;
-  onChange: (key: string, value: unknown) => void;
-  validationError: StartContractValidationFailure | null;
-  submissionError: string | null;
-  submitting: boolean;
-  startLabel: string;
-  title: string;
-  description: string;
-  onSubmit: () => void;
+  form: StartValuesForm;
+  failed: boolean;
+  approvalStart: boolean;
+  missingRequiredCount: number;
 };
+
+function getStartLabel(failed: boolean, approvalStart: boolean): string {
+  if (failed) return "Start again";
+  if (approvalStart) return "Approve & start";
+  return "Start with values";
+}
 
 /** The focused start form, opened explicitly or when validation needs attention. */
 export function StartValuesDialog({
   open,
   onOpenChange,
   fields,
-  values,
-  onChange,
-  validationError,
-  submissionError,
-  submitting,
-  startLabel,
-  title,
-  description,
-  onSubmit,
+  form,
+  failed,
+  approvalStart,
+  missingRequiredCount,
 }: StartValuesDialogProps) {
   const formError =
-    submissionError ??
-    (validationError?.fieldKey ? null : (validationError?.error ?? null));
+    form.submissionError ??
+    (form.validationError?.fieldKey
+      ? null
+      : (form.validationError?.error ?? null));
+  const title = missingRequiredCount > 0 ? "Provide start values" : "Review start values";
+  const description = approvalStart
+    ? "Review or edit the values published when you approve this start. Required values are checked before approval."
+    : "Review or edit the values published when the flow starts. Required values are checked before starting.";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[560px]"
-        showCloseButton={!submitting}
+        showCloseButton={!form.isSubmitting}
       >
         <form
           className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
           onSubmit={(event) => {
             event.preventDefault();
-            onSubmit();
+            void form.submit();
           }}
         >
           <DialogHeader className="border-b border-border pr-12 pt-5 pb-3 px-5">
@@ -84,11 +92,11 @@ export function StartValuesDialog({
                 <StartFieldInput
                   key={field.key}
                   field={field}
-                  value={values[field.key]}
-                  onChange={onChange}
+                  value={form.values[field.key]}
+                  onChange={form.setValue}
                   error={
-                    validationError?.fieldKey === field.key
-                      ? validationError.error
+                    form.validationError?.fieldKey === field.key
+                      ? form.validationError.error
                       : undefined
                   }
                 />
@@ -100,14 +108,14 @@ export function StartValuesDialog({
             <Button
               type="button"
               variant="outline"
-              disabled={submitting}
+              disabled={form.isSubmitting}
               onClick={() => onOpenChange(false)}
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={submitting}>
-              {submitting ? <Spinner className="size-3.5" /> : <Play size={14} />}
-              {startLabel}
+            <Button type="submit" disabled={form.isSubmitting}>
+              {form.isSubmitting ? <Spinner className="size-3.5" /> : <Play size={14} />}
+              {getStartLabel(failed, approvalStart)}
             </Button>
           </DialogFooter>
         </form>

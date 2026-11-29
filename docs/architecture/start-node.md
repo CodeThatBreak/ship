@@ -59,7 +59,7 @@ Engine-only:
 
 - Parses the contract from `node.config` via `parseStartContract` in the client-safe `modules/startContract/` domain module. The engine imports the same concrete schema/util modules directly; client code never imports `lib/engine`.
 - The task picker's Build modal captures the same contract values before flow creation. They persist as the flow start payload, feed automatic Starts, and prefill this panel for manual/approval Starts.
-- `useStartValuesDialog` owns the reducer state machine, validation, submission, and dialog behavior; submit dispatches `FLOW_ACTION.RUN_NODE` through the panel context's `actionAsync`. `useStartView` is the composition root — it derives the single `StartViewPhase` status key (`getStartViewPhase`), assembles copy (`startActionCopy`) and CTA actions (`buildStartViewActions`), and maps each phase to a content variant — while `StartViewContent` owns presentation branching on that one phase key. The flow read model includes each node's trigger snapshot so the panel can distinguish manual from approval Starts.
+- `components/startViewDialog/` owns the Start values dialog. `StartViewPanel` calls `useStartValuesDialog` directly; that hook composes the reusable `useFormState` infrastructure with Start contract parsing, validation, submission, and dialog behavior. Submit dispatches `FLOW_ACTION.RUN_NODE` through the panel context's `actionAsync`. The panel derives the single `StartViewPhase` status key (`getStartViewPhase`), assembles CTA actions (`buildStartViewActions`), and maps each phase to a content variant. `StartValuesDialog` and `StartViewContent` own presentation and receive explicit props. The flow read model includes each node's trigger snapshot so the panel can distinguish manual from approval Starts.
 - Contract authoring lives in the template editor: `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx`.
 
 ### Async states
@@ -72,12 +72,14 @@ Engine-only:
 
 - `components/flows/panels/views/components/startView/StartView.tsx`
 - `components/flows/panels/views/components/startView/components/StartViewContent.tsx`
-- `components/flows/panels/views/components/startView/hooks/useStartView.ts`
-- `components/flows/panels/views/components/startView/hooks/useStartValuesDialog.ts`
+- `components/flows/panels/views/components/startView/components/startViewDialog/StartValuesDialog.tsx`
+- `components/flows/panels/views/components/startView/components/startViewDialog/hooks/useStartValuesDialog.ts`
 - `components/flows/panels/views/components/startView/constants/startViewPhases.ts`
 - `components/flows/panels/views/components/startView/utils/startViewPhase.ts`
-- `components/flows/panels/views/components/startView/utils/startViewActions.ts`
-- `components/flows/panels/views/components/startView/reducer/startViewReducer.ts`
+- `components/flows/panels/views/components/startView/utils/getStartActions.ts`
+- `components/flows/panels/views/components/startView/utils/getMissingRequiredFields.ts`
+- `hooks/useFormState.ts`
+- `hooks/useToggleVisibility.ts`
 - `modules/nodeStatus/components/NodeActionState.tsx`
 - `modules/nodeStatus/components/NodeActionButton.tsx`
 - `components/flows/panels/panelFactory.tsx`
