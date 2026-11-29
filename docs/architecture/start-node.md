@@ -40,8 +40,8 @@ Engine-only:
 ### Phase 2 — Auto / webhook / schedule trigger
 
 - **Entry:** Auto flows (the node runs itself on flow start with authored defaults), a webhook delivery, or a schedule fire (`startFromTemplate`).
-- **Surface:** None — the panel simply shows the published values afterwards.
-- **Action:** None. A webhook payload that violates the contract is rejected outright at the route boundary.
+- **Surface:** No pending CTA — automatic and debounced Starts do not expose manual start/edit actions. The panel shows the published values afterwards.
+- **Action:** None while pending. A failed Start can be retried from the form. A webhook payload that violates the contract is rejected outright at the route boundary.
 - **Outcome:** Same as Phase 1 — validated values published, node `done`.
 
 ### Phase 3 — Done
@@ -64,8 +64,8 @@ Engine-only:
 
 ### Async states
 
-- Pending: the centered mode-aware primary CTA plus `Edit values` whenever the contract declares fields (both disabled while submitting).
-- Failed: a centered error state with `Start again` and `Edit values`; submitting either keeps the same validation and retry path.
+- Pending manual/approval: the centered mode-aware primary CTA plus `Edit values` whenever the contract declares fields (both disabled while submitting). Pending auto/debounced Starts render no CTA.
+- Failed: a centered error state with `Start again` and `Edit values`; submitting either keeps the same validation and retry path. Fields are disabled while a submission is in flight.
 - Done: the published-values list, with no footer or further action.
 
 ### Key files

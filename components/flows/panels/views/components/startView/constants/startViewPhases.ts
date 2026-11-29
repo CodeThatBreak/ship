@@ -8,7 +8,7 @@ import type { PanelContentVariant } from "@/components/flows/panels/components/s
  * nothing for them.
  */
 export const START_VIEW_PHASE = {
-  /** pending — ready to start or needs input; the mode-aware CTA state */
+  /** manual/approval pending — ready to start or needs input; the mode-aware CTA state */
   AWAITING: "awaiting",
   /** the previous start failed — the retry state */
   FAILED: "failed",
@@ -16,7 +16,7 @@ export const START_VIEW_PHASE = {
   PUBLISHED: "published",
   /** terminal with nothing published — the terminal success state */
   COMPLETED: "completed",
-  /** running / waiting / skipped — PanelShell owns the state surface */
+  /** auto/debounced pending, running / waiting / skipped — no Start CTA */
   INACTIVE: "inactive",
 } as const;
 

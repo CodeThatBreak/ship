@@ -70,6 +70,92 @@ describe('useFormState', () => {
     expect(result.current.submissionError).toBeNull();
   });
 
+  it('submits the latest value when setValue and submit are called together', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const { result } = renderHook(() =>
+      useFormState<Values, ValidationError>({
+        initialValues: { name: '' },
+        validate,
+        onSubmit,
+      }),
+    );
+
+    await act(async () => {
+      result.current.setValue('name', 'Apollo');
+      await result.current.submit();
+    });
+
+    expect(onSubmit).toHaveBeenCalledWith({ name: 'Apollo' });
+  });
+
+  it('resets values and errors when resetKey changes', async () => {
+    const onSubmit = vi.fn().mockResolvedValue(undefined);
+    const initialProps: { resetKey: string; initialValues: Values } = {
+      resetKey: 'first',
+      initialValues: { name: '' },
+    };
+    const { result, rerender } = renderHook(
+      ({ resetKey, initialValues }: typeof initialProps) =>
+        useFormState<Values, ValidationError>({
+          initialValues,
+          resetKey,
+          validate,
+          onSubmit,
+        }),
+      { initialProps },
+    );
+
+    await act(async () => {
+      await result.current.submit();
+    });
+    expect(result.current.validationError).not.toBeNull();
+
+    rerender({ resetKey: 'second', initialValues: { name: 'Reset' } });
+
+    expect(result.current.values).toEqual({ name: 'Reset' });
+    expect(result.current.validationError).toBeNull();
+    expect(result.current.submissionError).toBeNull();
+  });
+
+  it('defers a reset until an in-flight submission finishes', async () => {
+    let resolveSubmission: ((value: unknown) => void) | undefined;
+    const onSubmit = vi.fn(
+      () => new Promise((resolve) => {
+        resolveSubmission = resolve;
+      }),
+    );
+    const initialProps: { resetKey: string; initialValues: Values } = {
+      resetKey: 'first',
+      initialValues: { name: 'Apollo' },
+    };
+    const { result, rerender } = renderHook(
+      ({ resetKey, initialValues }: typeof initialProps) =>
+        useFormState<Values, ValidationError>({
+          initialValues,
+          resetKey,
+          validate,
+          onSubmit,
+        }),
+      { initialProps },
+    );
+
+    act(() => {
+      void result.current.submit();
+    });
+    expect(result.current.isSubmitting).toBe(true);
+
+    rerender({ resetKey: 'second', initialValues: { name: 'Reset' } });
+    expect(result.current.values).toEqual({ name: 'Apollo' });
+
+    await act(async () => {
+      if (!resolveSubmission) throw new Error('Submission promise was not created');
+      resolveSubmission(undefined);
+    });
+
+    expect(result.current.values).toEqual({ name: 'Reset' });
+    expect(result.current.isSubmitting).toBe(false);
+  });
+
   it('exposes current validation without requiring submission', () => {
     const onSubmit = vi.fn().mockResolvedValue(undefined);
     const { result } = renderHook(() =>

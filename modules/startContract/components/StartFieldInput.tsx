@@ -10,11 +10,13 @@ export function StartFieldInput({
   value,
   onChange,
   error,
+  disabled,
 }: {
   field: StartContractField;
   value: unknown;
   onChange: (key: string, value: unknown) => void;
   error?: string;
+  disabled?: boolean;
 }) {
   const label = field.label || field.key;
 
@@ -28,6 +30,7 @@ export function StartFieldInput({
       onChange={(nextValue) => onChange(field.key, nextValue)}
       required={field.required}
       error={error}
+      disabled={disabled}
       labelSuffix={
         <>
           {field.label && (

@@ -23,7 +23,7 @@ export function prefillStartContractValues(
   return out;
 }
 
-function hasStartValue(value: unknown): boolean {
+export function hasStartValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== "";
 }
 
@@ -84,8 +84,8 @@ export function validateAgainstContract(
   for (const field of fields) {
     let value = provided[field.key];
     delete provided[field.key];
-    if (value === undefined || value === null || value === "") value = field.default;
-    if (value === undefined || value === null || value === "") {
+    if (!hasStartValue(value)) value = field.default;
+    if (!hasStartValue(value)) {
       if (field.required) {
         return {
           ok: false,

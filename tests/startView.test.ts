@@ -16,6 +16,7 @@ const node: Node = {
   nodeKey: "start",
   type: "start",
   status: FLOW_STATUS.PENDING,
+  trigger: { type: "manual" },
   config: {
     contract: [
       { key: "hello", label: "Hello", type: "string", required: true, default: "default hello" },

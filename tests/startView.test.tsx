@@ -76,6 +76,34 @@ function renderStart(node: Node, actionAsync = vi.fn().mockResolvedValue({})) {
 }
 
 describe("StartView", () => {
+  it.each(["auto", "debounced"] as const)(
+    "does not offer manual actions for a pending %s start",
+    (type) => {
+      renderStart(makeNode({ trigger: { type } }));
+
+      expect(screen.queryByRole("button", { name: /start|edit values/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: "Ready to start" })).not.toBeInTheDocument();
+    },
+  );
+
+  it("keeps retry available for a failed auto start", async () => {
+    const user = userEvent.setup();
+    const actionAsync = renderStart(
+      makeNode({
+        status: FLOW_STATUS.FAILED,
+        trigger: { type: "auto" },
+        config: { contract: [] },
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Start again" }));
+
+    expect(actionAsync).toHaveBeenCalledWith(FLOW_ACTION.RUN_NODE, {
+      nodeKey: "start",
+      input: undefined,
+    });
+  });
+
   it("opens the form only after Start finds a missing required value", async () => {
     const user = userEvent.setup();
     const actionAsync = renderStart(makeNode());
@@ -128,6 +156,34 @@ describe("StartView", () => {
       nodeKey: "start",
       input: { branchName: "feature/default" },
     });
+  });
+
+  it("does not count a cleared required default as missing", async () => {
+    const user = userEvent.setup();
+    renderStart(
+      makeNode({
+        config: {
+          contract: [
+            {
+              key: "branchName",
+              label: "Branch name",
+              type: "string",
+              required: true,
+              default: "feature/default",
+            },
+          ],
+        },
+      }),
+    );
+
+    await user.click(screen.getByRole("button", { name: "Edit values" }));
+    const dialog = await screen.findByRole("dialog");
+    await user.clear(within(dialog).getByRole("textbox", { name: "Branch name" }));
+
+    expect(
+      within(dialog).getByRole("heading", { name: "Review start values" }),
+    ).toBeInTheDocument();
+    expect(within(dialog).queryByText("Provide start values")).not.toBeInTheDocument();
   });
 
   it("lets valid saved values be edited before starting", async () => {
@@ -191,6 +247,10 @@ describe("StartView", () => {
       makeNode({ trigger: { type: "approval" }, config: { contract: [] } }),
     );
 
+    expect(
+      screen.getByText("No start values are required. Approve to start the flow."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit values" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Approve & start" }));
 
     expect(actionAsync).toHaveBeenCalledWith(FLOW_ACTION.RUN_NODE, {
@@ -232,6 +292,32 @@ describe("StartView", () => {
 
     expect(await within(dialog).findByRole("alert")).toHaveTextContent("Start contract violated");
     expect(screen.getByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("disables fields while a submission is pending", async () => {
+    const user = userEvent.setup();
+    let resolveSubmission: ((value: unknown) => void) | undefined;
+    const actionAsync = vi.fn(
+      () => new Promise((resolve) => {
+        resolveSubmission = resolve;
+      }),
+    );
+    renderStart(makeNode(), actionAsync);
+
+    await user.click(screen.getByRole("button", { name: "Provide values & start" }));
+    const dialog = await screen.findByRole("dialog");
+    const input = within(dialog).getByRole("textbox", { name: "Project name" });
+    await user.type(input, "Apollo");
+    await user.click(within(dialog).getByRole("button", { name: "Start with values" }));
+
+    expect(input).toBeDisabled();
+    const form = input.closest("form");
+    if (!form) throw new Error("Start input is not inside a form");
+    expect(form).toHaveAttribute("aria-busy", "true");
+    if (!resolveSubmission) throw new Error("Submission promise was not created");
+    resolveSubmission({});
+
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it("renders a centered error state with retry and edit actions", async () => {
@@ -277,6 +363,10 @@ describe("StartView", () => {
     const user = userEvent.setup();
     const actionAsync = renderStart(makeNode({ config: { contract: [] } }));
 
+    expect(
+      screen.getByText("No start values are required. Start the flow when you are ready."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Edit values" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Start flow" }));
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();

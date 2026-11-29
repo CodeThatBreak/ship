@@ -6,10 +6,17 @@ import { PanelShell } from '@/components/flows/panels/components/shell/PanelShel
 import { StartViewContent } from './components/StartViewContent';
 import { StartValuesDialog } from './components/startViewDialog/StartValuesDialog';
 import { useStartValuesDialog } from './components/startViewDialog/hooks/useStartValuesDialog';
-import { START_VIEW_CTA_ACTION } from './constants/startViewCta';
+import {
+  START_VIEW_CTA_ACTION,
+  type StartViewCtaAction,
+} from './constants/startViewCta';
 import { START_VIEW_CONTENT_VARIANT, START_VIEW_PHASE } from './constants/startViewPhases';
 import { buildStartViewActions } from './utils/getStartActions';
 import { getStartViewPhase } from './utils/startViewPhase';
+
+function assertNeverAction(action: never): never {
+  throw new Error(`Unhandled Start view action: ${String(action)}`);
+}
 
 /** Thin composition for the Start node's shell, state content, and values dialog. */
 export default function StartViewPanel() {
@@ -28,7 +35,11 @@ export default function StartViewPanel() {
   } = useStartValuesDialog();
 
   const output = node.output ?? {};
-  const phase = getStartViewPhase(node.status, Object.keys(output).length > 0);
+  const phase = getStartViewPhase(
+    node.status,
+    Object.keys(output).length > 0,
+    node.trigger?.type,
+  );
   const approvalStart = node.trigger?.type === NODE_TRIGGER_TYPE.APPROVAL;
 
   const actions = buildStartViewActions({
@@ -41,14 +52,16 @@ export default function StartViewPanel() {
   });
 
   const handleStartViewAction = useCallback(
-    (actionId: string) => {
+    (actionId: StartViewCtaAction) => {
       switch (actionId) {
         case START_VIEW_CTA_ACTION.START:
           start();
-          break;
+          return;
         case START_VIEW_CTA_ACTION.EDIT_VALUES:
           open();
-          break;
+          return;
+        default:
+          return assertNeverAction(actionId);
       }
     },
     [start, open]

@@ -41,6 +41,12 @@ function getStartLabel(failed: boolean, approvalStart: boolean): string {
   return "Start with values";
 }
 
+function getFormError(form: StartValuesForm): string | null {
+  if (form.submissionError) return form.submissionError;
+  if (!form.validationError || form.validationError.fieldKey) return null;
+  return form.validationError.error;
+}
+
 /** The focused start form, opened explicitly or when validation needs attention. */
 export function StartValuesDialog({
   open,
@@ -51,11 +57,7 @@ export function StartValuesDialog({
   approvalStart,
   missingRequiredCount,
 }: StartValuesDialogProps) {
-  const formError =
-    form.submissionError ??
-    (form.validationError?.fieldKey
-      ? null
-      : (form.validationError?.error ?? null));
+  const formError = getFormError(form);
   const title = missingRequiredCount > 0 ? "Provide start values" : "Review start values";
   const description = approvalStart
     ? "Review or edit the values published when you approve this start. Required values are checked before approval."
@@ -69,6 +71,7 @@ export function StartValuesDialog({
       >
         <form
           className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
+          aria-busy={form.isSubmitting}
           onSubmit={(event) => {
             event.preventDefault();
             void form.submit();
@@ -94,6 +97,7 @@ export function StartValuesDialog({
                   field={field}
                   value={form.values[field.key]}
                   onChange={form.setValue}
+                  disabled={form.isSubmitting}
                   error={
                     form.validationError?.fieldKey === field.key
                       ? form.validationError.error
