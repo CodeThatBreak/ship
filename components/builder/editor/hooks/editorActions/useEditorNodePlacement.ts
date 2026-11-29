@@ -1,14 +1,19 @@
 "use client";
 import { useCallback } from "react";
 import { boilerplateFor, NODE_KIND_DESCRIPTIONS } from "@/components/templateEditor/boilerplate";
-import { KIND_ICONS, nextDraftName, START_NODE_TEMPLATE_ID, uniqueKey } from "@/components/templateEditor/draft";
+import {
+  KIND_ICONS,
+  defaultNodeTrigger,
+  nextDraftName,
+  START_NODE_TEMPLATE_ID,
+  uniqueKey,
+} from "@/components/templateEditor/draft";
 import { CATALOG_KEY } from "@/constants/nodeKind";
 import {
   DEFAULT_NEW_NODE_NAME,
   DEFAULT_NODE_ICON,
   DRAFT_ID_PREFIX,
   EDITOR_NODE_KIND,
-  TRIGGER_TYPE,
 } from "../../constants/editorGraph";
 import { EDITOR_MESSAGES } from "../../constants/editorMessages";
 import { placeNewNodeIntoLayout } from "./placeNewNodeIntoLayout";
@@ -43,7 +48,7 @@ export const useEditorNodePlacement = ({
             nodeTemplateId: opts.nodeTemplateId,
             label: key,
             overrideLabel: null,
-            trigger: { type: TRIGGER_TYPE.AUTO },
+            trigger: defaultNodeTrigger(opts.nodeTemplateId),
             joinMode: EDITOR_NODE_KIND.ALL_JOIN,
             config: opts.config ?? {},
             inputMap: {},

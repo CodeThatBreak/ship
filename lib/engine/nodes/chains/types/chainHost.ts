@@ -17,6 +17,9 @@ export interface ChainHost {
   claimNode(flowId: string, nodeKey: string, key: TransitionKey): Promise<string>;
   nodeStatus(flowId: string, nodeKey: string): Promise<string | null>;
   nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>>;
+  /** the node's central approval gate (the same policy `applyOutcome`
+   *  consults) — the enqueue-time snapshot the MR-create journal carries */
+  requiresApproval(flowId: string, nodeKey: string): Promise<boolean>;
   emitLifecycle(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void>;
   emitMrFailed(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void>;
   /** the instance key of the flow's node holding a chain role (§T3 —

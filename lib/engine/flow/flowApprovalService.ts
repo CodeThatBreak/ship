@@ -1,24 +1,23 @@
 import "server-only";
 
 import { db } from "../../db/app";
-import { ConflictError, ValidationError } from "../../errors";
-import { ARTIFACT_STATUS } from "../constants/vocabulary";
-import { NODE_KEYS } from "../constants/nodeKeys";
+import { ConflictError } from "../../errors";
 import { NODE_STATUS } from "../constants/nodeStatus";
 import { TRIGGER_SOURCE } from "../runtime/triggers/constants/triggerSources";
 import { EFFECT_LIFECYCLE } from "../runtime/effects/constants/effectLifecycles";
 import { NodeRow } from "../../db/rows";
 import { parseRow } from "@/lib/db/ormRowHelpers";
+import { triggerAutoStarts } from "../runtime/flowFactory/utils/entryPositionStart";
 import type { FlowCtx } from "../nodes/shared/nodeSharedExports";
 import type { ApprovalHost } from "./types/approvalHost";
 import type { TriggerResult } from "../runtime/triggers/types/triggerGateway";
 
 /**
  * FlowApprovalService — the user-approval paths carved out of the FlowEngine
- * facade (step 02): plan approval, the SDLC build approval, the generic node
- * approval, and the decision branch choice. Every status write goes through the transition authority's
- * declared table via the host's keyed wrapper; releasing downstream nodes is
- * the shared attribution + advance block all four paths funnel through.
+ * facade (step 02): the generic node approval and the decision branch choice.
+ * Every status write goes through the transition authority's declared table
+ * via the host's keyed wrapper; releasing downstream nodes is the shared
+ * attribution + advance block both paths funnel through.
  *
  * Must never: write node status outside the declared transitions, or carry
  * chain sequencing beyond what the template edges express (the chain lives in
@@ -27,51 +26,14 @@ import type { TriggerResult } from "../runtime/triggers/types/triggerGateway";
 export class FlowApprovalService {
   constructor(private readonly host: ApprovalHost) {}
 
-  async approvePlan(flowId: string): Promise<TriggerResult> {
-    const planKey = await this.host.keyOfRole(flowId, NODE_KEYS.PLAN);
-    if (!planKey) throw new Error('this flow template has no plan node');
-    // the plan artifact must exist before anything is written — a missing
-    // plan is a loud error, not an approval
-    const plan = await this.host.latestResourceArtifact<{ id: string; content: string; meta: string | null }>(
-      flowId,
-      NODE_KEYS.PLAN
-    );
-    if (!plan) throw new Error('no plan to approve');
-    // the approve transition's from-set IS the fence (step 06): a node not
-    // awaiting approval loses here with the typed skip event — the old
-    // status pre-read + ConflictError pair is gone. The transition lands
-    // before the artifact bookkeeping so a stale panel click never flips
-    // artifact states.
-    const approved = await this.host.transitionTrigger({
-      flowId,
-      nodeKey: planKey,
-      source: TRIGGER_SOURCE.UI,
-      key: 'approve',
-    });
-    if (!approved.started) return approved;
-    await db.prisma.artifact.updateMany({
-      where: { id: plan.id },
-      data: { status: ARTIFACT_STATUS.APPROVED },
-    });
-
-    // The plan → build handoff is materialized by the build node's
-    // triggerRuns and activated by the template edge evaluation here.
-    await this.releaseDownstream(flowId, planKey);
-    return approved;
-  }
-
-  async approveBuild(flowId: string): Promise<TriggerResult> {
-    return this.host.chain.approveBuild(flowId);
-  }
-
   /**
-   * Approve an `awaiting_approval` node generically (approval-triggered
-   * declarative nodes; e.g. an agent output held for review). Outgoing
-   * template edges activate on approval — the same contract as plan/build.
+   * Approve an `awaiting_approval` node — the ONE approval action for every
+   * kind (node-trigger-approval-split plan §3.2; plan finalization and the
+   * build's MR-create sequence are registered `afterApproval` effects the
+   * dispatch consults here). Outgoing template edges activate on approval —
+   * the same contract for every kind.
    */
   async approveNode(flowId: string, nodeKey: string): Promise<TriggerResult> {
-    const def = await this.host.defOf(flowId, nodeKey);
-    if (def.builtinApproval) throw new ValidationError(`${nodeKey} approval belongs to its built-in flow actions`);
     // the approve transition's from-set IS the fence (step 06): a node not
     // awaiting approval loses here with the typed skip event
     const approved = await this.host.transitionTrigger({
@@ -90,7 +52,7 @@ export class FlowApprovalService {
       await this.host.runEffect(EFFECT_LIFECYCLE.AFTER_APPROVAL, {
         flowId,
         nodeKey,
-        defKey: def.key,
+        defKey: (await this.host.defOf(flowId, nodeKey)).key,
         status: NODE_STATUS.APPROVED,
         output: null,
         source: TRIGGER_SOURCE.UI,
@@ -141,9 +103,10 @@ export class FlowApprovalService {
 
   /**
    * Release the approved node's outgoing template edges. The run attribution
-   * picks the first downstream node the engine will actually start (auto /
-   * approval trigger) — errors in the release fail that node, not the
-   * approval that already landed.
+   * picks the first downstream node the engine will actually start (auto, or
+   * a debounced-comments listener — the same predicate `entryPositionStart`
+   * applies) — errors in the release fail that node, not the approval that
+   * already landed.
    */
   private async releaseDownstream(flowId: string, nodeKey: string): Promise<void> {
     const g = await this.host.graph(flowId);
@@ -152,8 +115,8 @@ export class FlowApprovalService {
       targets
         .map(e => e.to)
         .find(k => {
-          const tt = g?.byKey.get(k)?.trigger.type ?? 'auto';
-          return tt === 'auto' || tt === 'approval';
+          const t = g?.byKey.get(k)?.trigger;
+          return t ? triggerAutoStarts(t) : true;
         }) ?? nodeKey;
     this.host.bg(flowId, attribution, async () => {
       await this.host.advanceFrom(flowId, nodeKey);

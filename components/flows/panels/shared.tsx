@@ -8,5 +8,6 @@
 export { PanelShell } from "./components/shell/PanelShell";
 export { panelTitle } from "./utils/panelTitle";
 export { CostChip } from "./components/shell/CostChip";
+export { ManualRunButton, isManualStart } from "./components/shared/ManualRunButton";
 export { GenericArtifact, VersionTabs, ArtifactLoader } from "./artifacts/artifactExports";
 export type { ArtifactPayload } from "./artifacts/artifactExports";

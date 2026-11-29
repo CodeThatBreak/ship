@@ -29,18 +29,24 @@ type AnyNodeDef = NodeDefinition<unknown, Record<string, unknown>>;
  */
 export class NodeRegistry {
   private readonly registry = new Map<string, AnyNodeDef>();
-
-  constructor() {
-    this.registerBuiltins();
-  }
+  private builtinsRegistered = false;
 
   register(def: AnyNodeDef): void {
+    this.ensureBuiltins();
     if (this.registry.has(def.key)) throw new Error(`duplicate node key: ${def.key}`);
     this.registry.set(def.key, def);
   }
 
-  /** The built-in workflow. */
-  private registerBuiltins(): void {
+  /**
+   * The built-ins register on FIRST ACCESS, not at construction — the kinds'
+   * module tree is cyclic with this one (a def imports `promptLibrary`,
+   * which imports the registry), so eager construction at module-init time
+   * dead-zones on whichever module the import graph happens to reach first.
+   * First access is always after every module body has evaluated.
+   */
+  private ensureBuiltins(): void {
+    if (this.builtinsRegistered) return;
+    this.builtinsRegistered = true;
     this.register(new StartNode());
     this.register(new PlanNode());
     this.register(new BuildNode());
@@ -51,6 +57,7 @@ export class NodeRegistry {
 
   /** Get a node definition by key, or throw. */
   get(key: string): AnyNodeDef {
+    this.ensureBuiltins();
     const def = this.registry.get(key);
     if (!def) throw new Error(`unknown node key: ${key}`);
     return def;
@@ -58,6 +65,7 @@ export class NodeRegistry {
 
   /** Get a node definition by key, or undefined. */
   maybe(key: string): AnyNodeDef | undefined {
+    this.ensureBuiltins();
     return this.registry.get(key);
   }
 
@@ -67,6 +75,7 @@ export class NodeRegistry {
    * `inst` is the template instance key (node_key) for declarative defs.
    */
   async resolve(key: string, inst?: string): Promise<AnyNodeDef> {
+    this.ensureBuiltins();
     const builtin = this.registry.get(key);
     if (builtin) return builtin;
     const def = await wiredDeclarativeResolver()?.(key, inst);
@@ -75,16 +84,19 @@ export class NodeRegistry {
   }
 
   has(key: string): boolean {
+    this.ensureBuiltins();
     return this.registry.has(key);
   }
 
   /** All node definitions in graph order (ascending `order`). */
   all(): AnyNodeDef[] {
+    this.ensureBuiltins();
     return [...this.registry.values()].sort((a, b) => a.order - b.order);
   }
 
   /** Node keys in graph order — used for display + node-row creation. */
   order(): string[] {
+    this.ensureBuiltins();
     return this.all().map((d) => d.key);
   }
 
@@ -93,6 +105,7 @@ export class NodeRegistry {
    * Used by the workflow graph UI.
    */
   edges(): [string, string, "next" | "loop"][] {
+    this.ensureBuiltins();
     const out: [string, string, "next" | "loop"][] = [];
     for (const def of this.registry.values()) {
       for (const [target, kind] of def.edges) {
@@ -104,6 +117,7 @@ export class NodeRegistry {
 
   /** Node metadata for the UI: key → { label }. */
   meta(): Record<string, { label: string }> {
+    this.ensureBuiltins();
     const out: Record<string, { label: string }> = {};
     for (const def of this.registry.values()) {
       out[def.key] = { label: def.label };
@@ -113,6 +127,7 @@ export class NodeRegistry {
 
   /** The registry key of the node kind that opens a flow (the entry/start kind). */
   entryKey(): string | null {
+    this.ensureBuiltins();
     return this.all().find((d) => d.isEntry)?.key ?? null;
   }
 }

@@ -1,7 +1,6 @@
 import "server-only";
 
 import type { FlowContextHelper } from "./runContext/flowContextHelper";
-import type { FlowCtx } from "./runContext/types/flowContext";
 import { flowCtxHelper } from "./runContext";
 import type { NodeSupport } from "./nodeSupport";
 import { nodeSupport } from "@/lib/composition/container";
@@ -14,7 +13,6 @@ import {
   type DeclarativeTemplateKind,
 } from "./declarativeRunConfig";
 import type { DeclarativeTemplateRow } from "./types/declarativeTemplateRow";
-import { declarativeHoldsForApproval } from "./utils/declarativeHoldsForApproval";
 
 /**
  * Shared identity + config validation for declarative `node_templates` rows
@@ -29,7 +27,6 @@ export abstract class DeclarativeNode<
   readonly label: string;
   readonly def: Def;
   description?: string;
-  override readonly supportsApprovalTrigger = true;
 
   protected readonly declarativeKind: DeclarativeTemplateKind;
 
@@ -60,10 +57,6 @@ export abstract class DeclarativeNode<
   protected runConfig(config: Record<string, unknown>): Def {
     return this.parseRunConfig(config) as unknown as Def;
   }
-
-  protected async holdsForApproval(ctx: FlowCtx): Promise<boolean> {
-    return declarativeHoldsForApproval(ctx, this.key);
-  }
 }
 
 /** Declarative kinds whose runs go through the agent runner tier. */
@@ -76,7 +69,6 @@ export abstract class DeclarativeAgentNode<
   readonly label: string;
   readonly def: Def;
   description?: string;
-  override readonly supportsApprovalTrigger = true;
 
   protected readonly declarativeKind: DeclarativeTemplateKind;
 
@@ -109,9 +101,5 @@ export abstract class DeclarativeAgentNode<
 
   protected runConfig(config: Record<string, unknown>): Def {
     return this.parseRunConfig(config) as unknown as Def;
-  }
-
-  protected async holdsForApproval(ctx: FlowCtx): Promise<boolean> {
-    return declarativeHoldsForApproval(ctx, this.key);
   }
 }

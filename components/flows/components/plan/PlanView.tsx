@@ -41,7 +41,7 @@ export default function PlanView() {
   const awaiting = node.status === FLOW_STATUS.AWAITING_APPROVAL;
   const showApprove = awaiting && isCurrent;
 
-  const onApprove = () => onAction({ type: ACTION_TYPES.APPROVE, payload: {} });
+  const onApprove = () => onAction({ type: ACTION_TYPES.APPROVE, payload: { nodeKey: node.nodeKey } });
 
   const onTabSelection = (id: string) => onAction({ type: ACTION_TYPES.SELECT_VERSION, payload: { id } });
 

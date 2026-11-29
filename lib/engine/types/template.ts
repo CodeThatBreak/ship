@@ -57,7 +57,10 @@ export interface TemplateNodeSpec {
   joinMode: "all" | "any";
   /** config knob overrides from the template */
   config: Record<string, unknown>;
-  /** event-wait wiring on this node ({type: auto|manual|approval|debounced, minutes?, wait_for?}) */
+  /** event-wait wiring on this node — the stored/editor vocabulary
+   *  ({type: auto|manual|approval|debounced, minutes?, wait_for?,
+   *  wait_for_approval?}); `templates/nodeTrigger.ts` parses it into the
+   *  canonical runtime shape ({type, waitForApproval, waitFor?, minutes?}) */
   trigger: TemplateNodeTrigger;
   /** per-field JSONata expressions (Phase 3 — carried but unevaluated in Phase 1) */
   inputMap: Record<string, unknown>;

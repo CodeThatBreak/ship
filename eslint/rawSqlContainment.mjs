@@ -17,10 +17,10 @@ export const RAW_SQL_CONTAINMENT = [
   // one atomic statement) — no Prisma equivalent for claim-and-stamp-lease
   // in a single statement.
   "lib/engine/runtime/jobs/jobQueue.ts",
-  // Lease stamps (`stampNodeLease`/`stampRunLease`): `lease_until = now() +
-  // make_interval(secs => $n)` — interval arithmetic on the DB-server clock
-  // (liveness invariant, engine overhaul step 03).
-  "lib/engine/nodes/shared/nodeSupport.ts",
+  // Lease stamps (`stampNodeLease`/`stampRunLease` in `utils/leaseRows`):
+  // `lease_until = now() + make_interval(secs => $n)` — interval arithmetic on
+  // the DB-server clock (liveness invariant, engine overhaul step 03).
+  "lib/engine/nodes/shared/nodeSupport/utils/leaseRows.ts",
   // Attempt-fenced CAS (Invariants 7/11): one named method per transition
   // kind, each a conditional UPDATE … WHERE attempt_id = current [AND NOT
   // EXISTS …] RETURNING — the transition authority's single-writer primitive.
@@ -33,12 +33,13 @@ export const RAW_SQL_CONTAINMENT = [
   // `latestRunLeaseState`: `lease_until > now()` compared on the DB clock in
   // the SELECT projection — a cross-server-clock race decision.
   "lib/engine/runtime/reconcile/recoveryDriver.ts",
-  // `reconcileNodeStates`: leaseExpired/waitDue flags computed from
-  // `lease_until`/`wait_until` against `now()` on the DB clock in one SELECT.
+  // `reconcileNodeStates`: leaseExpired/waitDue/recentlySettled flags computed
+  // from `lease_until`/`wait_until`/`updated_at` against `now()` on the DB
+  // clock in one SELECT.
   "lib/engine/runtime/reconcile/reconciler.ts",
   // `hasLiveMrCreateJob`: live-lease probe (`lease_until > now()`) inside the
   // job-status filter — DB-clock comparison.
-  "lib/engine/runtime/reconcile/approvedHandler.ts",
+  "lib/engine/runtime/reconcile/utils/liveMrCreateJob.ts",
   // Warm-up lease heartbeat (`stampNodeLease`: `make_interval` on DB time,
   // guarded by flow_id so a stale node id cannot stamp a foreign flow's row).
   "lib/engine/runtime/worktreeLifecycle/worktreeActivity.ts",

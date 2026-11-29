@@ -1,13 +1,10 @@
 import "server-only";
 
-import { db } from "../../../db/app";
 import type { FlowRow } from "../../../db/rows";
-import { NODE_KEYS } from "../../constants/nodeKeys";
-import { nodeRegistry } from "../../nodes/registry";
-import { templateStore } from "../../templates/templateStore";
-import { JOB_KIND } from "../jobs/constants/jobVocabulary";
 import type { TransitionAuthority } from "../transitions/nodeTransitions";
 import type { TransitionEvents } from "../transitions/transitionEvents";
+import { hasLiveMrCreateJob } from "./utils/liveMrCreateJob";
+import { isMrProducingNode } from "./utils/mrProducingNode";
 
 /**
  * ApprovedHandler — the `approved` (build) row of the reconcile matrix
@@ -34,13 +31,12 @@ export class ApprovedHandler {
   ) {}
 
   async handle(flow: FlowRow, node: { nodeKey: string }): Promise<void> {
-    const isBuild = await this.isMrProducingNode(flow.id, node.nodeKey);
-    if (!isBuild) return;
+    if (!(await isMrProducingNode(flow.id, node.nodeKey))) return;
     if (flow.mrIid != null) return;
     // step 06 task 5: a live `mr_create` job owns this flow's MR creation —
     // the journal (its re-claim's adopt path), not this revert, finishes an
     // interrupted creation. Only a truly job-less approved build reverts.
-    if (await this.hasLiveMrCreateJob(flow.id)) return;
+    if (await hasLiveMrCreateJob(flow.id)) return;
     const applied = await this.transitions.apply(flow.id, node.nodeKey, "mrHandback");
     if (!applied) return;
     await this.events.error(
@@ -48,29 +44,5 @@ export class ApprovedHandler {
       node.nodeKey,
       `${node.nodeKey} was approved but no MR exists (creation was interrupted) — reverted to awaiting approval; approve again to create the MR`,
     );
-  }
-
-  private async isMrProducingNode(flowId: string, nodeKey: string): Promise<boolean> {
-    const spec = (await templateStore.graphForFlow(flowId))?.byKey.get(nodeKey);
-    const def = spec?.defKey ? nodeRegistry.maybe(spec.defKey) : nodeRegistry.maybe(nodeKey);
-    return def?.chainRole === NODE_KEYS.BUILD;
-  }
-
-  /** A live `mr_create` job: queued, or claimed with an unexpired lease
-   *  (a claimed job whose lease lapsed is the sweep's to re-claim).
-   *
-   *  Contained raw (target-architecture §8, Invariant 7 — the jobs clock
-   *  rule): lease liveness compares against DB-server time
-   *  (`lease_until > now()`), which Prisma's query API cannot express. */
-  private async hasLiveMrCreateJob(flowId: string): Promise<boolean> {
-    return Boolean((
-      await db.prisma.$queryRawUnsafe<{ ok: number }[]>(
-        `SELECT 1 AS ok FROM jobs WHERE flow_id=$1 AND kind=$2
-         AND (status='queued' OR (status='claimed' AND lease_until > now()))
-       LIMIT 1`,
-        flowId,
-        JOB_KIND.MR_CREATE,
-      )
-    )[0]);
   }
 }

@@ -94,25 +94,43 @@ export const PLAN_TURN_OUTPUT_JSON_SCHEMA: unknown = z.toJSONSchema(PlanTurnOutp
 
 // ── input / output schemas ───────────────────────────────────────────────────
 
-export const PlanInput = z.object({
-  /** verbatim prompt override (bypasses the template) — recorded on turn runs for retry fidelity */
-  prompt: z.string().nullable().default(null),
-  /** prompt is the user-editable body only — append internal instructions at run time */
-  promptIsBody: z.boolean().default(false),
-  /** per-run model override */
-  model: z.string().nullable().default(null),
-  /** unified turn kind for recovery replay (`applyTurnResult`). */
-  planTurnKind: z.enum(PlanTurnKind).nullable().default(null),
-  /** user message for unified-turn recovery replay. */
-  turnUserMessage: z.string().nullable().default(null),
-  /** node status before a turn run started (reply-only recovery). */
-  previousStatus: z.string().nullable().default(null),
-  /**
-   * Ids of the context blocks to assemble into {{context}} (see the block
-   * registry in plan-node). Unknown ids are dropped server-side.
-   */
-  contextBlocks: z.array(z.string()).default([]),
-});
+export const PlanInput = z
+  .object({
+    /** verbatim prompt override (bypasses the template) — recorded on turn runs for retry fidelity */
+    prompt: z.string().nullable().default(null),
+    /** prompt is the user-editable body only — append internal instructions at run time */
+    promptIsBody: z.boolean().default(false),
+    /** per-run model override */
+    model: z.string().nullable().default(null),
+    /** unified turn kind for recovery replay (`applyTurnResult`). */
+    planTurnKind: z.enum(PlanTurnKind).nullable().default(null),
+    /** user message for unified-turn recovery replay. */
+    turnUserMessage: z.string().nullable().default(null),
+    /** node status before a turn run started (reply-only recovery). */
+    previousStatus: z.string().nullable().default(null),
+    /**
+     * Ids of the context blocks to assemble into {{context}} (see the block
+     * registry in plan-node). Unknown ids are dropped server-side.
+     */
+    contextBlocks: z.array(z.string()).default([]),
+    /**
+     * Marks the trigger-materialized auto-start run (the PlanTriggerPlanner's
+     * input — node-trigger-approval-split plan §9). Only a run carrying it
+     * passes `run()`: the chat rail dispatches through `turn()` and the
+     * manual Run boundary refuses the plan kind outright, so a non-auto
+     * input at `run()` means a caller bypassed both doors.
+     */
+    autoStart: z.boolean().default(false),
+  })
+  .superRefine((val, ctx) => {
+    if (val.autoStart && (val.prompt == null || !val.prompt.trim())) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['prompt'],
+        message: 'an auto-start plan run requires the materialized prompt — never a silent empty one',
+      });
+    }
+  });
 export type PlanInput = z.infer<typeof PlanInput>;
 
 export const PlanOutput = z.object({

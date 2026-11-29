@@ -53,7 +53,10 @@ export class TransitionEvents {
     await this.emit(flowId, nodeKey, EVENT_KIND.ERROR, message, data);
   }
 
-  /** An MR-creation failure (the "Approve & create MR" retry hint). */
+  /** An MR-creation failure. The message's retry hint follows the job's
+   *  enqueue-time gate snapshot: gate on → "Approve & create MR" again
+   *  (the `mrHandback` hold); gate off → the build is `failed` with Retry
+   *  (`mrFail` — no approval prompt). */
   async mrFailed(
     flowId: string,
     nodeKey: string | null,

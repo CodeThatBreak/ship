@@ -169,6 +169,8 @@ const stubSupport = (j: Journal, node: NodeRow, opts: { openComments?: unknown[]
     agentReplies: () => [],
     resolveComments: () => {},
     recordAgentReply: () => {},
+    // the central approval gate (applyOutcome consults it; the stub never holds)
+    requiresApproval: () => Promise.resolve(false),
   }) as unknown as NodeSupport;
 
 /** The run input blobs execute()/markRunning recorded, parsed. */

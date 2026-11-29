@@ -7,7 +7,7 @@ import { invalidateFlowDetail, invalidateFlowPrompts } from "@/hooks/invalidateF
 type FlowActionBody = { action: string } & Record<string, unknown>;
 
 /**
- * The flow's action route (run_node, approve_plan, checklist updates, …) as one mutation.
+ * The flow's action route (run_node, approve_node, checklist updates, …) as one mutation.
  * Returns the mutation object so panels can show pending/error and retry.
  */
 export const useFlowMutation = ({ flowId }: { flowId: string }) => {

@@ -1118,6 +1118,10 @@ export class TemplateStore {
     if (typeof rec.wait_for === "string" && (WAIT_FOR_SOURCES as readonly string[]).includes(rec.wait_for)) {
       out.wait_for = rec.wait_for;
     }
+    // the approval gate keeps its stored snake_case key (canonical contract,
+    // node-trigger-approval-split plan §2) — no writer sends it until the
+    // Phase 5 editor toggle; carried so it survives template saves
+    if (typeof rec.wait_for_approval === "boolean") out.wait_for_approval = rec.wait_for_approval;
     return out;
   }
 

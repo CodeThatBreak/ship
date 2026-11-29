@@ -105,7 +105,10 @@ describe("EffectRegistry built-in snapshot (the F1 guard)", () => {
       { defKey: EFFECT_KEY_ANY, lifecycle: "afterApproval" },
       { defKey: EFFECT_KEY_ANY, lifecycle: "afterSuccess" },
       { defKey: NODE_KEYS.BUILD, lifecycle: "afterApproval" },
+      { defKey: NODE_KEYS.BUILD, lifecycle: "afterSuccess" },
       { defKey: NODE_KEYS.PIPELINE, lifecycle: "afterSuccess" },
+      { defKey: NODE_KEYS.PLAN, lifecycle: "afterApproval" },
+      { defKey: NODE_KEYS.PLAN, lifecycle: "afterSuccess" },
       { defKey: NODE_KEYS.RESOLVE, lifecycle: "loopReentry" },
       { defKey: NODE_KEYS.REVIEW, lifecycle: "afterSuccess" },
     ]);

@@ -13,16 +13,12 @@ export const runtime = "nodejs";
 
 const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<TriggerResult | undefined> => {
   switch (body.action) {
-    case FLOW_ACTION.APPROVE_PLAN:
-      return flowEngine.approvals.approvePlan(flowId);
     case FLOW_ACTION.UPDATE_PLAN_STEPS:
       await flowEngine.planStepEdits.updatePlanSteps(flowId, body.steps);
       return undefined;
     case FLOW_ACTION.SET_PLAN_STEP:
       await flowEngine.planStepEdits.setPlanStepStatus(flowId, body.stepId, body.status);
       return undefined;
-    case FLOW_ACTION.APPROVE_BUILD:
-      return flowEngine.approveBuild(flowId);
     case FLOW_ACTION.PIPELINE:
       return flowEngine.chain.triggerPipelineGate(flowId, body.pipelineId, body.model, undefined, body.branch, body.guidance);
     case FLOW_ACTION.RESOLVE:

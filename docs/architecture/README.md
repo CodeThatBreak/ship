@@ -39,7 +39,7 @@ Table mapping **`NodeCapabilities` / `NodeUiCapabilities`** fields this node set
 | Field | Value | UI / engine effect |
 |-------|--------|-------------------|
 
-Also list **chain role** flags when applicable (`builtinApproval`, `chainRole`, `resourceArtifacts`, etc.).
+Also list **engine-dispatch metadata** flags when applicable (`chainRole`, `resourceArtifacts`, `waitForKind`, etc.). The approval gate is **generic** — every node kind carries the independent `wait_for_approval` trigger flag and holds at `awaiting_approval` via the central outcome policy; document the node's seeded default gate in a bullet when it is on.
 
 ### 4. User-visible phases
 

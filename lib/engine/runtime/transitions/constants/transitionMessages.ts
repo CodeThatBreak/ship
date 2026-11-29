@@ -15,6 +15,5 @@ export const TRANSITION_MESSAGES: Partial<Record<TransitionKey, string>> = {
   skipBranch: "{nodeKey} skipped — no active branch leads to it",
   loopReentry: "{nodeKey} re-enters via the loop edge — reset to pending",
   approve: "{nodeKey} approved",
-  buildApprove: "{nodeKey} approved",
   cancel: "{nodeKey} stopped by user — retry when ready",
 };

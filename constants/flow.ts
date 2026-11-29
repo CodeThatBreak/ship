@@ -29,11 +29,13 @@ export const FLOW_STATUS = {
 
 export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
 
-/** Client-safe mirror of the engine's per-node trigger vocabulary. */
+/** Client-safe mirror of the engine's per-node trigger vocabulary. The legacy
+ *  `approval` start mode was removed by the node-trigger-approval split —
+ *  approval is the independent `wait_for_approval` gate on the stored/editor
+ *  shape (canonical parser: lib/engine/templates/nodeTrigger.ts). */
 export const NODE_TRIGGER_TYPE = {
   AUTO: "auto",
   MANUAL: "manual",
-  APPROVAL: "approval",
   DEBOUNCED: "debounced",
 } as const;
 
@@ -58,10 +60,8 @@ export type NodeRunStatus = (typeof NODE_RUN_STATUS)[keyof typeof NODE_RUN_STATU
  * action route's dispatch (`app/api/flows/[id]/action/route.ts`).
  */
 export const FLOW_ACTION = {
-  APPROVE_PLAN: "approve_plan",
   UPDATE_PLAN_STEPS: "update_plan_steps",
   SET_PLAN_STEP: "set_plan_step",
-  APPROVE_BUILD: "approve_build",
   PIPELINE: "pipeline",
   RESOLVE: "resolve",
   REVIEW: "review",

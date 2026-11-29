@@ -3,7 +3,7 @@ node_key: resolve
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-27
+last_reviewed: 2026-11-30
 ---
 
 # Resolve node — standalone listener flows, external-branch adoption, and isolation fixes
@@ -190,7 +190,7 @@ B1–B4 / C1–C7 rows, carried here so the plan is buildable standalone):
   adopted rows included): a foreign MR can never be attached implicitly (B4 — pinned by test).
 - **Typed, neutral errors:** `no open MR on the git host for branch X` (none open), host API
   failure / no credentials propagate typed, no silent retry (A6/A7 → F-R1/F-R3).
-- **Containment:** built-in `approve_build` never enumerates branch facts; named-fact MR creation
+- **Containment:** the built-in build's flow-level MR path never enumerates branch facts; named-fact MR creation
   stays with `create_change_request` (C3).
 
 ### A. External-branch adoption through resolve

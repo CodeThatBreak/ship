@@ -158,7 +158,7 @@ describe("mr_create journal (step 06 task 5)", () => {
     await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, jobId);
     const processed = await jobs.sweepDue({
       [JOB_KIND.MR_CREATE]: (job) => new MrCreateHandler(flowEngine, jobs, (t, attempt, error) =>
-        flowEngine.chain.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, error),
+        flowEngine.chain.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error),
       ).handle(job),
     });
     expect(processed).toBe(1);
@@ -225,6 +225,91 @@ describe("mr_create journal (step 06 task 5)", () => {
         payload: { flowId, branchName: "b2", emitNodeKey: buildKey, maxCommitFixAttempts: 1 },
       });
       expect(retry.deduplicated).toBe(false);
+    } finally {
+      client.createChangeRequest = realCreate;
+    }
+  }, 15_000);
+
+  test("a PRE-CUTOVER payload without approvalRequired behaves gate-on: mr-failed event + handback", async () => {
+    const flowId = await harness.seedSdlcFlow();
+    const buildKey = await flowEngine.keyOfRole(flowId, NODE_KEYS.BUILD);
+    if (!buildKey) throw new Error("expected a build node");
+    await harness.setNodeForFixture(flowId, buildKey, "approved"); // mrHandback's from-set
+    // script the host: every create is a hook rejection (a CommitError)
+    const client = (gitHost as unknown as {
+      client: { createChangeRequest: () => Promise<never> };
+    }).client;
+    const realCreate = client.createChangeRequest;
+    client.createChangeRequest = () =>
+      Promise.reject(new CommitError("push rejected for branch b3", "pre-receive hook declined"));
+    try {
+      agent.pushRun({ status: "finished", result: "fixed and pushed" }); // the one fix attempt
+
+      const jobs = new JobQueue();
+      // the payload carries NO approvalRequired — a job persisted before the
+      // cutover (node-trigger-approval-split plan §4.3): the handler's
+      // `?? true` default keeps the old gate-on terminal
+      const { id: jobId } = await jobs.enqueue({
+        kind: JOB_KIND.MR_CREATE, flowId,
+        dedupKey: mrCreateDedupKey(flowId, "b3"),
+        payload: {
+          flowId, branchName: "b3", emitNodeKey: buildKey,
+          gateKey: null, reviewKey: null, skipGateReviewReset: true, maxCommitFixAttempts: 1,
+        },
+      });
+      const job = await jobs.claimById(jobId);
+      if (!job) throw new Error("expected the mr_create job to be claimable");
+      const handler = new MrCreateHandler(flowEngine, jobs, async () => {});
+      await expect(handler.handle(job)).resolves.toBeNull();
+
+      expect(await harness.nodeStatus(flowId, buildKey)).toBe("awaiting_approval"); // the gate-on handback
+      const mrFailed = await harness.events(flowId, { type: "mr_failed" });
+      expect(mrFailed[0]?.message).toContain('click "Approve & create MR" again');
+      const row = await jobRowOf(jobId);
+      expect(row.status).toBe("done");
+      expect(row.dedupKey).toBeNull();
+    } finally {
+      client.createChangeRequest = realCreate;
+    }
+  }, 15_000);
+
+  test("a gate-off payload (approvalRequired false) ends failed — the Retry terminal, no approval wording", async () => {
+    const flowId = await harness.seedSdlcFlow();
+    const buildKey = await flowEngine.keyOfRole(flowId, NODE_KEYS.BUILD);
+    if (!buildKey) throw new Error("expected a build node");
+    await harness.setNodeForFixture(flowId, buildKey, "done"); // mrFail's from-set
+    const client = (gitHost as unknown as {
+      client: { createChangeRequest: () => Promise<never> };
+    }).client;
+    const realCreate = client.createChangeRequest;
+    client.createChangeRequest = () =>
+      Promise.reject(new CommitError("push rejected for branch b4", "pre-receive hook declined"));
+    try {
+      const jobs = new JobQueue();
+      const { id: jobId } = await jobs.enqueue({
+        kind: JOB_KIND.MR_CREATE, flowId,
+        dedupKey: mrCreateDedupKey(flowId, "b4"),
+        payload: {
+          flowId, branchName: "b4", emitNodeKey: buildKey,
+          gateKey: null, reviewKey: null, skipGateReviewReset: true, maxCommitFixAttempts: 1,
+          approvalRequired: false,
+        },
+      });
+      const job = await jobs.claimById(jobId);
+      if (!job) throw new Error("expected the mr_create job to be claimable");
+      // a no-op runFix keeps the test on the handler's terminal path
+      const handler = new MrCreateHandler(flowEngine, jobs, async () => {});
+      await expect(handler.handle(job)).resolves.toBeNull();
+
+      expect(await harness.nodeStatus(flowId, buildKey)).toBe("failed"); // mrFail landed
+      const mrFailed = await harness.events(flowId, { type: "mr_failed" });
+      expect(mrFailed.length).toBe(1);
+      expect(mrFailed[0]?.message).toContain("MR creation failed");
+      expect(mrFailed[0]?.message).toContain("retry");
+      expect(mrFailed[0]?.message).not.toContain("Approve");
+      const row = await jobRowOf(jobId);
+      expect(row.status).toBe("done");
+      expect(row.dedupKey).toBeNull();
     } finally {
       client.createChangeRequest = realCreate;
     }

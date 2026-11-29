@@ -3,7 +3,7 @@ node_key: templates
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-20
+last_reviewed: 2026-11-30
 ---
 
 # Flow and node templates
@@ -23,7 +23,7 @@ Templates are the design-time definition of a flow: a `flow_templates` row plus 
 - **Runtime role lookups** — `waitNodeKey(flowId, eventSource)` finds the node instance whose trigger declares `wait_for` (the role-based replacement for hardcoded `node_key='pipeline'` lookups); `chainNodeKeys(flowId)` derives the post-MR chain (the pipeline wait-node plus everything downstream reachable via automatic `next` edges) from the graph instead of constants.
 - **CRUD** — `create` / `duplicate` / `update` / `delete`, plus `saveWithDrafts` (editor saves carrying unsaved `draft:` node templates in one transaction) and `updatePositions` (drag re-layout: display metadata only, no graph rewrite, no running-flow guard). Node/edge arrays replace wholesale; `nodes` and `edges` must be sent together.
 - **Edit guards** — built-in templates are read-only (`assertEditable` — duplicate to change); structural edits are refused while flows are active (`assertNotRunning`); delete is blocked while any flow references the template.
-- **Trigger normalization** — flow triggers (`manual` / `webhook` / `schedule`, plus `filter`, `repo_id`, `task_type` defaulting to the first registered task provider) and node triggers (`auto` / `manual` / `approval` / `debounced`, `minutes`, `wait_for`). `syncTriggers` keeps the always-provisioned inbound hook and the `schedule_next_at` timer in step with saves.
+- **Trigger normalization** — flow triggers (`manual` / `webhook` / `schedule`, plus `filter`, `repo_id`, `task_type` defaulting to the first registered task provider) and node triggers — the canonical contract is start mode `auto` / `manual` / `debounced` plus the independent `wait_for_approval` approval gate and the `wait_for` / `minutes` event knobs (`lib/engine/templates/nodeTrigger.ts` parses and normalizes both spellings at runtime; the removed legacy `type: "approval"` start mode fails validation loudly). `syncTriggers` keeps the always-provisioned inbound hook and the `schedule_next_at` timer in step with saves.
 
 ### The node catalog
 
@@ -36,7 +36,7 @@ Prisma migration (deterministic ids, `ON CONFLICT DO NOTHING`) — every
 `prisma migrate deploy` (dev, test, prod) leaves the database with:
 
 - **Catalog built-ins** — `nt_start`, `nt_plan`, `nt_build`, `nt_pipeline`, `nt_review`, `nt_resolve` (kind `builtin`).
-- **`tpl_sdlc_loop`** (`SDLC_TEMPLATE_ID`) — the SDLC loop: `plan` (manual) → `build` (approval) → `pipeline` (`auto`, `wait_for: pipeline`) → `review` (`auto`) → `resolve` (`debounced`, 10 min, `wait_for: comments`), with a `loop` edge `resolve → pipeline` conditioned on the JSONata expression `nodes.resolve.output.pushed = true` — the cycle re-enters the CI gate only when the resolve's fix is verified on the remote MR head.
+- **`tpl_sdlc_loop`** (`SDLC_TEMPLATE_ID`) — the SDLC loop: `plan` (`manual` + approval gate on) → `build` (`auto` + approval gate on) → `pipeline` (`auto`, `wait_for: pipeline`) → `review` (`auto`) → `resolve` (`debounced`, 10 min, `wait_for: comments`), with a `loop` edge `resolve → pipeline` conditioned on the JSONata expression `nodes.resolve.output.pushed = true` — the cycle re-enters the CI gate only when the resolve's fix is verified on the remote MR head. Plan and Build carry `wait_for_approval: true` so fresh instances preserve the historical review-then-continue behavior; the toggle is per instance in the editor (node-trigger-approval-split plan §6.3).
 - **Starter templates** — `tpl_docs_generation` (agent → script with input mapping), `tpl_release_notify` (agent → manual decision → http), `tpl_sentry_triage` (webhook-triggered agent → agent-proposes/approval-disposes decision → agent + http), `tpl_a11y_fixer` (Jira task: a11y agent → pipeline → review → resolve with CI re-entry loop), plus their declarative catalog rows (`docs_summary`, `triage_agent`, `a11y_fix`, …) as editable examples.
 
 ### Static lint
@@ -44,7 +44,7 @@ Prisma migration (deterministic ids, `ON CONFLICT DO NOTHING`) — every
 Two layers run before any save or import (and live via `lintDraft` for the editor):
 
 - **`lintGraphStructure`** (`graphStructure.ts`) — pure structural rules: node key format/uniqueness, built-in instances must use their catalog key, edges reference known nodes, no self-edges or duplicates, branch labels only on decision out-edges (and each must match a declared choice), decision branches gate on labels rather than conditions, and no cycles among `next` edges (re-entry is a `loop` edge's job).
-- **`lintTemplate`** (`templateLint.ts`) — semantic checks against output contracts (`outputFieldsFor` derives addressable fields per kind: agent `output_schema` keys or `markdown`, decision `chosen`/`rationale` + pass fields, the start node's declared contract):
+- **`lintTemplate`** (`templateLint.ts`) — semantic checks against output contracts (`outputFieldsFor` derives addressable fields per kind: agent `output_schema` keys or `markdown`, decision `chosen`/`rationale` + pass fields, the start node's declared contract); the trigger contract is validated in the same pass (`lintNodeTrigger` → the canonical `parseNodeTrigger`), so unknown start modes, bad `minutes` / `wait_for` / `wait_for_approval` values, and the rejected debounced + approval combination reject the save with the parser's own message:
  - Every `{{ref}}` in prompts/URLs/bodies/questions resolves: roots are `task.*` (checked against the template's `trigger.task_type` provider `contextFields`), `repo.*`, `flow.*`, `trigger.payload.*`, `nodes.<key>.output.*` (checked against the referenced node's contract), `input.*` (the upstream parents' merged contracts plus `input_map` field names), and `secrets.*` (http nodes only — values never persist).
  - JSONata compiles in `input_map`, decision `pass` maps and expression-sourced choice conditions, http `response_map`, and edge conditions.
  - **Edge/loop-condition output keys** (engine overhaul step 04) — every `nodes.<key>.output.<field>` referenced by an edge or loop condition must exist in the producing node's published output contract (`lib/jsonata/nodeOutputRefs.ts` walks the compiled JSONata AST; unknown node or field rejects the save — the seeded `resolve → pipeline` loop condition is a checked reference, not a floating string).

@@ -32,11 +32,17 @@ describe("SDLC effect registry snapshot (step 07)", () => {
       { defKey: EFFECT_KEY_ANY, lifecycle: "afterApproval" },
       { defKey: EFFECT_KEY_ANY, lifecycle: "afterSuccess" },
     ]);
-    // the SDLC chain's declared sequencing — the CR-before-gate afterApproval,
+    // the SDLC chain's declared sequencing — the plan finalizer (artifact
+    // acceptance + edge advance, both success doors), the CR-before-gate
+    // afterApproval AND afterSuccess (the automatic publish — gate off),
     // gate green → review, review done → resolve-if-open, resolve → re-gate
+    // (entries are sorted by defKey)
     expect(entries.filter((e) => e.defKey !== EFFECT_KEY_ANY)).toEqual([
       { defKey: NODE_KEYS.BUILD, lifecycle: "afterApproval" },
+      { defKey: NODE_KEYS.BUILD, lifecycle: "afterSuccess" },
       { defKey: NODE_KEYS.PIPELINE, lifecycle: "afterSuccess" },
+      { defKey: NODE_KEYS.PLAN, lifecycle: "afterApproval" },
+      { defKey: NODE_KEYS.PLAN, lifecycle: "afterSuccess" },
       { defKey: NODE_KEYS.RESOLVE, lifecycle: "loopReentry" },
       { defKey: NODE_KEYS.REVIEW, lifecycle: "afterSuccess" },
     ]);

@@ -48,7 +48,7 @@ describe("plan chat → approve → build → gate (fake ports)", () => {
     );
     agent.drainQueue();
 
-    await flowEngine.approvals.approvePlan(flowId);
+    await flowEngine.approvals.approveNode(flowId, NODE_KEYS.PLAN);
     expect(await harness.nodeStatus(flowId, NODE_KEYS.PLAN)).toBe("approved");
 
     agent.pushRun({ status: "finished", result: 'built and pushed\n\n```json build-progress\n{"completed":["s1","s2"]}\n```' });
@@ -60,7 +60,7 @@ describe("plan chat → approve → build → gate (fake ports)", () => {
     expect(await harness.nodeStatus(flowId, NODE_KEYS.BUILD)).toBe("awaiting_approval");
     agent.drainQueue();
 
-    flowEngine.approveBuild(flowId);
+    await flowEngine.approvals.approveNode(flowId, NODE_KEYS.BUILD);
     await until(
       () => gitHost.calls.some((c) => c.kind === "createChangeRequest"),
       "MR creation on the fake host",

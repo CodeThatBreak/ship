@@ -1,7 +1,8 @@
 'use client';
 
 import { useCallback } from 'react';
-import { AlertTriangle, CheckCircle2, Play, ShieldCheck } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Play } from 'lucide-react';
+import { NodeActionButton } from '@/modules/nodeStatus/components/NodeActionButton';
 import { NodeActionState } from '@/modules/nodeStatus/components/NodeActionState';
 import { StartPublishedVariables } from '../../StartPublishedVariables';
 import {
@@ -14,7 +15,8 @@ import type { StartViewContentProps } from '../types/startViewComponents';
 function assertStartViewCtaAction(actionId: string): StartViewCtaAction {
   if (
     actionId === START_VIEW_CTA_ACTION.START ||
-    actionId === START_VIEW_CTA_ACTION.EDIT_VALUES
+    actionId === START_VIEW_CTA_ACTION.EDIT_VALUES ||
+    actionId === START_VIEW_CTA_ACTION.APPROVE
   ) {
     return actionId;
   }
@@ -27,25 +29,19 @@ function assertNeverPhase(phase: never): never {
 
 type AwaitingCopyInput = Pick<
   StartViewContentProps,
-  'approvalStart' | 'needsInput' | 'missingRequiredCount' | 'fieldCount'
+  'needsInput' | 'missingRequiredCount' | 'fieldCount'
 >;
 
 function getAwaitingCopy({
-  approvalStart,
   needsInput,
   missingRequiredCount,
   fieldCount,
 }: AwaitingCopyInput): { heading: string; description: string } {
   if (fieldCount === 0) {
-    return approvalStart
-      ? {
-          heading: 'Ready for approval',
-          description: 'No start values are required. Approve to start the flow.',
-        }
-      : {
-          heading: 'Ready to start',
-          description: 'No start values are required. Start the flow when you are ready.',
-        };
+    return {
+      heading: 'Ready to start',
+      description: 'No start values are required. Start the flow when you are ready.',
+    };
   }
 
   if (needsInput) {
@@ -62,12 +58,6 @@ function getAwaitingCopy({
   }
 
   const readiness = fieldCount === 1 ? 'value is' : 'values are';
-  if (approvalStart) {
-    return {
-      heading: 'Ready for approval',
-      description: `${fieldCount} start ${readiness} ready. Approve to start the flow, or edit the values first.`,
-    };
-  }
   return {
     heading: 'Ready to start',
     description: `${fieldCount} start ${readiness} ready. Start now, or edit the values first.`,
@@ -76,7 +66,6 @@ function getAwaitingCopy({
 
 export function StartViewContent({
   phase,
-  approvalStart,
   needsInput,
   missingRequiredCount,
   fieldCount,
@@ -93,20 +82,33 @@ export function StartViewContent({
   switch (phase) {
     case START_VIEW_PHASE.AWAITING: {
       const { heading, description } = getAwaitingCopy({
-        approvalStart,
         needsInput,
         missingRequiredCount,
         fieldCount,
       });
       return (
         <NodeActionState
-          icon={approvalStart ? ShieldCheck : Play}
+          icon={Play}
           tone="default"
           heading={heading}
           description={description}
           actions={actions}
           onAction={handleAction}
         />
+      );
+    }
+    case START_VIEW_PHASE.AWAITING_APPROVAL: {
+      // the Start ran — its published values are visible and hold for the
+      // generic approval (plan §5: review the published values, then approve)
+      return (
+        <div className="grid gap-4">
+          <StartPublishedVariables output={output} nodeKey={nodeKey} />
+          <div className="flex justify-end gap-2">
+            {actions.map((action) => (
+              <NodeActionButton key={action.id} action={action} onAction={handleAction} />
+            ))}
+          </div>
+        </div>
       );
     }
     case START_VIEW_PHASE.FAILED:

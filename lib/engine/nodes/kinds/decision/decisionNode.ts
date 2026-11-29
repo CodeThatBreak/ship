@@ -32,7 +32,7 @@ import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from "../
  *    invalid or ambiguous answer fails the node; the engine never silently
  *    picks a branch.
  *
- * Oversight is the trigger type: with `trigger: approval` the (agent- or
+ * Oversight is the approval gate: with `wait_for_approval` the (agent- or
  * expression-produced) pick is held at `awaiting_approval`, where the decision
  * card pre-selects it — one click to confirm (`approve_node`), or pick another
  * choose another branch (`choose_node`). Chat is declined (§T4: no `refinable`
@@ -298,16 +298,16 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<DecisionDef, Reco
   // ── internals ─────────────────────────────────────────────────────────────
 
   /**
-   * A pick becomes node output; held at `awaiting_approval` when the
-   * template instance's trigger is `approval` (agent proposes, user disposes)
-   * — the same contract the agent node uses.
+   * A pick becomes node output, finished `done` — the central approval gate
+   * (NodeDefinition.applyOutcome) holds it when the flow's gate is on
+   * (agent proposes, user disposes).
    */
   private async applyPick(ctx: FlowCtx, chosen: string[], rationale: string, passed: Record<string, unknown> = {}): Promise<RunOutcome> {
-    const hold = await this.holdsForApproval(ctx);
+    void ctx;
     return {
-      status: hold ? "awaiting_approval" : "done",
+      status: "done",
       output: { ...passed, chosen, rationale },
-      event: `${this.label} chose ${chosen.join(" + ")}${hold ? " — awaiting confirmation" : ""}`,
+      event: `${this.label} chose ${chosen.join(" + ")}`,
       eventData: { chosen, rationale },
       reply: `**${chosen.join(" + ")}**${rationale ? ` — ${rationale}` : ""}`,
     };

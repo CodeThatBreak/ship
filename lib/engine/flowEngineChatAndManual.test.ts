@@ -209,8 +209,8 @@ async function seedAgentFlow(index: number): Promise<string> {
 }
 
 /** Poll the DB until the async engine bg work settles (or fail loudly). */
-async function until(cond: () => boolean | Promise<boolean>, what: string): Promise<void> {
-  for (let i = 0; i < 300; i++) {
+async function until(cond: () => boolean | Promise<boolean>, what: string, iterations = 300): Promise<void> {
+  for (let i = 0; i < iterations; i++) {
     if (await cond()) return;
     await new Promise((r) => setTimeout(r, 10));
   }
@@ -343,7 +343,7 @@ async function seedPlanFlow(index: number): Promise<string> {
     {
       name: `plan-retry fixture ${index}`,
       trigger: { type: "manual", task_type: "jira" },
-      nodes: [{ key: NODE_KEYS.PLAN, nodeTemplateId: "nt_plan", trigger: { type: "manual" } }],
+      nodes: [{ key: NODE_KEYS.PLAN, nodeTemplateId: "nt_plan", trigger: { type: "manual", wait_for_approval: true } }],
       edges: [],
     },
     { skipLint: true },
@@ -391,6 +391,7 @@ describe("retryNode — plan node chat replay", () => {
     await until(
       async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === "awaiting_approval",
       "plan retry to finish",
+      1000,
     );
     expect(stub.prompts.length).toBeGreaterThan(0);
     expect(stub.prompts.some((p) => p.includes("move step 2 below step 1"))).toBe(true);

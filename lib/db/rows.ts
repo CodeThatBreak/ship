@@ -364,12 +364,18 @@ export const FlowTemplateRow = z.object({
 export type FlowTemplateRow = z.infer<typeof FlowTemplateRow>;
 
 export interface TemplateNodeTrigger {
-  /** auto | manual | approval | debounced */
+  /** auto | manual | debounced (the legacy `approval` start mode was
+   *  migrated to `{type: "auto", wait_for_approval: true}` — see the canonical
+   *  parser, templates/nodeTrigger.ts) */
   type: string;
   /** debounced quiet-period minutes */
   minutes?: number;
   /** event source the node waits on before it can run: pipeline | comments | webhook | timer */
   waitFor?: string;
+  /** approval gate on the stored/editor shape — the snake_case spelling of
+   *  the canonical runtime `waitForApproval` (node-trigger-approval-split
+   *  plan §2); the canonical parser (`templates/nodeTrigger.ts`) normalizes it */
+  wait_for_approval?: boolean;
 }
 
 export const FlowTemplateNodeRow = z.object({

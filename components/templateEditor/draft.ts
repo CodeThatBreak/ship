@@ -5,6 +5,7 @@
  * Client-safe (pure types and functions).
  */
 import type { EditorNode, EditorEdge, DraftNodeDef } from "./types";
+import { NODE_TRIGGER_TYPE } from "@/constants/flow";
 import { normalizeTemplateNodeKeySlug } from "@/constants/templateGraph";
 
 /** A node's canvas position (graph coordinates). */
@@ -33,6 +34,25 @@ import { BUILTIN_TEMPLATE_ID } from "@/constants/nodeKind";
 
 /** The catalog id of the one Start node instance — the flow's entry. */
 export const START_NODE_TEMPLATE_ID = BUILTIN_TEMPLATE_ID.START;
+
+/**
+ * Fresh-instance trigger defaults (node-trigger-approval-split plan §6.3):
+ * Plan and Build default the approval gate ON — they held for approval
+ * unconditionally before the split, so a fresh instance preserves that.
+ * Every other kind defaults OFF. Pure defaulting: the engine has no
+ * intrinsic approval rules.
+ */
+export const APPROVAL_DEFAULT_NODE_TEMPLATE_IDS: readonly string[] = [
+  BUILTIN_TEMPLATE_ID.PLAN,
+  BUILTIN_TEMPLATE_ID.BUILD,
+];
+
+/** The trigger seeded onto a freshly placed node instance. */
+export function defaultNodeTrigger(nodeTemplateId: string): EditorNode["trigger"] {
+  return APPROVAL_DEFAULT_NODE_TEMPLATE_IDS.includes(nodeTemplateId)
+    ? { type: NODE_TRIGGER_TYPE.AUTO, wait_for_approval: true }
+    : { type: NODE_TRIGGER_TYPE.AUTO };
+}
 
 /** Display names for the palette's New-node tiles (also the saved row names). */
 export const KIND_LABELS: Record<string, string> = {

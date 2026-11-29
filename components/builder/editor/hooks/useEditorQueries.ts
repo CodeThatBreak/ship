@@ -58,15 +58,25 @@ export function useRepoChoices(): UseQueryResult<EditorRepoChoice[], Error> {
 
 // ── the detail payload → editing draft ──────────────────────────────────────
 
-/** A row trigger record narrowed onto the editor's trigger shape. */
+/** A row trigger record narrowed onto the editor's draft trigger shape. The
+ *  API payload carries the row mapper's camelCase `waitFor`; the draft keeps
+ *  the ONE snake_case spelling the save path writes (`wait_for`) — accepting
+ *  both spellings here closes the load/save drift. */
 function mapTrigger(
   v: Record<string, unknown> | null,
 ): EditorNode["trigger"] {
   const t = v && typeof v === "object" ? v : null;
+  const waitFor =
+    typeof t?.wait_for === "string"
+      ? t.wait_for
+      : typeof t?.waitFor === "string"
+        ? t.waitFor
+        : undefined;
   return {
     type: typeof t?.type === "string" ? t.type : TRIGGER_TYPE.AUTO,
     ...(typeof t?.minutes === "number" ? { minutes: t.minutes } : {}),
-    ...(typeof t?.wait_for === "string" ? { wait_for: t.wait_for } : {}),
+    ...(waitFor ? { wait_for: waitFor } : {}),
+    ...(t?.wait_for_approval === true ? { wait_for_approval: true } : {}),
   };
 }
 

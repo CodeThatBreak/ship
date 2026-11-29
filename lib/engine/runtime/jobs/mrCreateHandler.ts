@@ -20,9 +20,13 @@ import type { JobRecord, MrCreateEngine, MrCreateFixTarget } from "./types/job";
  *   the sweep's re-claim, whose adopt path (`listChangeRequestsByBranch`)
  *   picks up the existing MR instead of duplicating it.
  * - `CommitError` (fix budget exhausted): a NORMAL terminal, not a crash —
- *   the mr-failed event + the declared `mrHandback` transition record the
- *   outcome (moved here from sdlcChain's catch) and the job completes; the
- *   "Approve & create MR" button reappears for a manual retry.
+ *   the mr-failed event + the declared handback/failure transition record
+ *   the outcome (moved here from sdlcChain's catch) and the job completes.
+ *   The terminal follows the payload's enqueue-time gate snapshot
+ *   (`approvalRequired`, defaulted `true` for pre-cutover payloads): gate on
+ *   → `mrHandback` to `awaiting_approval` (the "Approve & create MR" button
+ *   reappears); gate off → `mrFail` to `failed` (the Retry button — no
+ *   approval prompt, node-trigger-approval-split plan §4.3).
  * - Any other error: rethrow — the JobQueue requeues with backoff and
  *   terminal-fails past {@link JOB_LIMITS.MAX_ATTEMPTS} with a typed event.
  *   Infra failures (network/auth/API) now AUTO-RETRY instead of handing the
@@ -53,11 +57,15 @@ export class MrCreateHandler {
     }
     const p = parsed.data;
     const maxAttempts = p.maxCommitFixAttempts ?? MR_CREATE_DEFAULTS.MAX_COMMIT_FIX_ATTEMPTS;
+    // pre-cutover payloads carry no gate snapshot — they behave gate-on
+    // (node-trigger-approval-split plan §4.3: the default is pinned by test)
+    const approvalRequired = p.approvalRequired ?? true;
     const target: MrCreateFixTarget = {
       flowId: p.flowId,
       buildKey: p.emitNodeKey ?? "",
       branch: p.branchName ?? null,
       maxAttempts,
+      approvalRequired,
     };
     try {
       return await mergeRequests.createWithFixes(await this.engine.ctx(p.flowId), p.branchName, {
@@ -78,18 +86,26 @@ export class MrCreateHandler {
     } catch (e: unknown) {
       if (!isCommitError(e) || !p.emitNodeKey) throw e;
       // budget exhausted — a normal terminal: record the outcome in the feed
-      // and hand the build back (moved here from sdlcChain's catch)
+      // and revert the build to the terminal its gate dictates (moved here
+      // from sdlcChain's catch)
+      const message = approvalRequired
+        ? `MR creation failed: ${e.message} — fix the issue, then click "Approve & create MR" again to retry`
+        : `MR creation failed: ${e.message} — the build is marked failed; retry it once the push issue is fixed`;
       await this.engine.emitMrFailed(
         p.flowId,
         p.emitNodeKey,
-        `MR creation failed: ${e.message} — fix the issue, then click "Approve & create MR" again to retry`,
+        message,
         {
           branchName: p.branchName,
           nodeKey: p.emitNodeKey,
           detail: e.detail !== e.message ? e.detail : undefined,
         },
       );
-      await this.engine.setNodeStatus(p.flowId, p.emitNodeKey, "mrHandback");
+      await this.engine.setNodeStatus(
+        p.flowId,
+        p.emitNodeKey,
+        approvalRequired ? "mrHandback" : "mrFail",
+      );
       await this.jobs.complete(job.id);
       await this.jobs.clearDedupKey(job.id);
       return null;

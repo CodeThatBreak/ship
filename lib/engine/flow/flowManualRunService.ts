@@ -19,7 +19,8 @@ import type { ManualRunHost } from "./types/manualRunHost";
  * fence (step 06): a racer that claimed first loses atomically and emits the
  * typed skip event.
  *
- * Must never: run the plan node (its input path is the chat rail), start a
+ * Must never: run the plan node manually (its input paths are the chat rail
+ * and the trigger-materialized auto start — `PlanTriggerPlanner`), start a
  * node whose joins are unsatisfied, or bypass the post-terminal dispatch —
  * the manual path must mirror the engine's auto start exactly.
  */

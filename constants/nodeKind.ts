@@ -25,6 +25,7 @@ export const CATALOG_KEY = {
 export const BUILTIN_TEMPLATE_ID = {
   START: "nt_start",
   PLAN: "nt_plan",
+  BUILD: "nt_build",
 } as const;
 
 export const isNodeKind = (value: string): value is NodeKind =>

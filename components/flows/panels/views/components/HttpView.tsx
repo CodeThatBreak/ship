@@ -1,6 +1,6 @@
 "use client";
 import { CheckCheck, Globe, Send } from "lucide-react";
-import { PanelShell, ArtifactLoader } from '../../shared';
+import { PanelShell, ArtifactLoader, ManualRunButton, isManualStart } from '../../shared';
 import { useNodePanel } from '../../context';
 import { EmptyHint } from "@/components/shared/EmptyHint";
 import { Badge } from "@/components/ui/badge";
@@ -31,10 +31,13 @@ export function HttpView() {
           : finished
             ? "The call completed."
             : pending
-              ? "Runs automatically when upstream steps finish."
+              ? isManualStart(node)
+                ? "This node starts manually — click Run when you are ready."
+                : "Runs automatically when upstream steps finish."
               : ""}
       </span>
       <div className="flex-1" />
+      <ManualRunButton node={node} action={action} />
       {awaiting && (
         <Button onClick={() => action(FLOW_ACTION.APPROVE_NODE, { nodeKey: node.nodeKey })}>
           <CheckCheck size={14} /> Approve

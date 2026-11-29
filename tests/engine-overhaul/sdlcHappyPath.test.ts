@@ -4,7 +4,7 @@
  * migration — it must pass identically before and after.
  *
  * Path: plan chat turn publishes a plan → approve → build (whole) →
- * approveBuild (fake host creates the MR) → pipeline gate sees a green head
+ * generic build approval (fake host creates the MR) → pipeline gate sees a green head
  * pipeline → review posts comments → debounced resolve is armed by the
  * review's edge.
  *
@@ -66,8 +66,9 @@ describe("SDLC happy path (fake ports)", () => {
     );
     agent.drainQueue();
 
-    // approve the plan — the plan→build edge makes the build eligible
-    await flowEngine.approvals.approvePlan(flowId);
+    // approve the plan — the plan finalizer marks the artifact approved and
+    // the plan→build edge makes the build eligible
+    await flowEngine.approvals.approveNode(flowId, planKey);
     expect(await harness.nodeStatus(flowId, planKey)).toBe("approved");
 
     // build (whole): the agent ships a branch and reports it
@@ -92,7 +93,7 @@ describe("SDLC happy path (fake ports)", () => {
 
     // approve the build — MR creation runs on the fake host, and the
     // build→pipeline edge auto-starts the gate's wait loop (auto trigger)
-    flowEngine.approveBuild(flowId);
+    await flowEngine.approvals.approveNode(flowId, buildKey);
     await until(
       () => gitHost.calls.some((c) => c.kind === "createChangeRequest"),
       "MR creation on the fake host",

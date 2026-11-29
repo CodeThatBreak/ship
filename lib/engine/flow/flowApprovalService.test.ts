@@ -6,15 +6,17 @@ assignTestDatabase();
 
 const { db } = await import("../../db/app");
 const { FlowApprovalService } = await import("./flowApprovalService");
-const { ConflictError, ValidationError } = await import("../../errors");
+const { ConflictError } = await import("../../errors");
 const { NODE_STATUS } = await import("../constants/nodeStatus");
 
 /**
  * FlowApprovalService — the approval paths' own contract (step-02 carve-out):
- * the declared `approve` transition (whose from-set is the step-06 duplicate
- * fence), the shared release-downstream block, and the guard rejections. The end-to-end approve flows are covered
- * by the engine tests (sdlcHappyPath, stepFlowManager's approveChildStep,
- * flowEngine's guard tests).
+ * the generic `approveNode` for EVERY kind (node-trigger-approval-split plan
+ * §3.2 — the declared `approve` transition whose from-set is the step-06
+ * duplicate fence), the shared release-downstream block with its
+ * "first downstream node the engine will actually start" attribution, and the
+ * effect consult. The end-to-end approve flows are covered by the engine
+ * tests (sdlcHappyPath, genericApprovalGate, planChatToGate).
  */
 type ApprovalHost = import("./types/approvalHost").ApprovalHost;
 type TriggerResult = import("../runtime/triggers/types/triggerGateway").TriggerResult;
@@ -36,23 +38,11 @@ const seedNode = async (flowId: string, nodeKey: string, status: string): Promis
   );
 };
 
-const seedPlanArtifact = async (flowId: string, id: string, meta: unknown = null): Promise<void> => {
-  await testRun(
-    `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, meta, status, created_at)
-     VALUES ($1,(SELECT id FROM nodes WHERE flow_id=$2 AND node_key='plan'),$2,'plan',1,'# plan',$3::jsonb,'draft',now())`,
-    id, flowId, meta === null ? null : JSON.stringify(meta),
-  );
-};
-
 const makeHost = (over: Partial<ApprovalHost> = {}): ApprovalHost => ({
-  keyOfRole: async () => "plan",
-  defOf: async () => ({ builtinApproval: false, capabilities: {} }) as never,
+  defOf: async () => ({ capabilities: {} }) as never,
   graph: async () => null,
   ctx: async () => { throw new Error("not used"); },
-  latestResourceArtifact: async () => undefined,
   transitionTrigger: async () => ({ started: true }) as TriggerResult,
-  chain: { approveBuild: async () => ({ started: true }) as TriggerResult },
-  emitLifecycle: async () => {},
   bg: () => {},
   advanceFrom: async () => {},
   runEffect: async () => false,
@@ -64,75 +54,20 @@ describe("FlowApprovalService", () => {
     await resetTestDatabase();
   });
 
-  it("approvePlan throws when there is no plan artifact to approve", async () => {
-    const flowId = "flw_ap_0";
-    await seedNode(flowId, "plan", NODE_STATUS.PENDING);
-    let transitionCalls = 0;
-    const service = new FlowApprovalService(makeHost({
-      transitionTrigger: async () => {
-        transitionCalls += 1;
-        return { started: true } as TriggerResult;
-      },
-    }));
-    await expect(service.approvePlan(flowId)).rejects.toThrow(/no plan to approve/);
-    // the missing plan is a loud error BEFORE the transition door is touched
-    expect(transitionCalls).toBe(0);
-  });
-
-  it("approvePlan skips a plan that is not awaiting approval without touching artifacts", async () => {
-    const flowId = "flw_ap_1";
-    await seedNode(flowId, "plan", NODE_STATUS.PENDING);
-    await seedPlanArtifact(flowId, "art_skip_1");
-    const service = new FlowApprovalService(makeHost({
-      latestResourceArtifact: async () =>
-        (await db.prisma.artifact.findUnique({
-          where: { id: "art_skip_1" },
-          select: { id: true, content: true, meta: true },
-        })) as never,
-      transitionTrigger: async () => SKIP,
-    }));
-    const result = await service.approvePlan(flowId);
-    expect(result).toEqual(SKIP);
-    // the skip leaves the plan artifact untouched — no approval bookkeeping
-    const art = await db.prisma.artifact.findUnique({ where: { id: "art_skip_1" }, select: { status: true } });
-    expect(art?.status).toBe("draft");
-  });
-
-  it("approvePlan applies the declared approve transition and releases downstream", async () => {
-    const flowId = "flw_ap_2";
+  it("approveNode accepts every kind — a built-in def approves like a declarative one", async () => {
+    const flowId = "flw_ap_4b";
+    await seedNode(flowId, "build", NODE_STATUS.AWAITING_APPROVAL);
     const applied: string[] = [];
-    const released: string[] = [];
-    const captured: { fn?: () => Promise<void> } = {};
     const service = new FlowApprovalService(makeHost({
-      latestResourceArtifact: async () => ({ id: "art_1", content: "# plan", meta: null }) as never,
+      defOf: async () => ({ key: "build", capabilities: {} }) as never,
       transitionTrigger: async (params) => {
         applied.push(`${params.nodeKey}:${params.key}`);
         return { started: true } as TriggerResult;
       },
-      bg: (_flowId, nodeKey, fn) => {
-        // no template graph in the stub host → the attribution falls back to
-        // the approved node itself
-        expect(nodeKey).toBe("plan");
-        captured.fn = fn;
-      },
-      advanceFrom: async (_flowId, fromKey) => {
-        released.push(fromKey);
-      },
     }));
-    await service.approvePlan(flowId);
-    expect(applied).toEqual(["plan:approve"]);
-    // the release block ran inside bg — drive it manually (fire-and-forget)
-    if (captured.fn) await captured.fn();
-    expect(released).toEqual(["plan"]);
-  });
-
-  it("approveNode rejects a built-in approval surface", async () => {
-    const flowId = "flw_ap_4";
-    await seedNode(flowId, "build", NODE_STATUS.AWAITING_APPROVAL);
-    const service = new FlowApprovalService(makeHost({
-      defOf: async () => ({ builtinApproval: true, capabilities: {} }) as never,
-    }));
-    await expect(service.approveNode(flowId, "build")).rejects.toThrow(ValidationError);
+    const result = await service.approveNode(flowId, "build");
+    expect(result).toEqual({ started: true });
+    expect(applied).toEqual(["build:approve"]);
   });
 
   it("approveNode skips a node that is not awaiting approval without releasing downstream", async () => {
@@ -159,7 +94,7 @@ describe("FlowApprovalService", () => {
     const consulted: Array<{ lifecycle: string; defKey: string; status: string; nodeKey: string }> = [];
     let advanced = 0;
     const service = new FlowApprovalService(makeHost({
-      defOf: async () => ({ key: "tmpl_agent_1", builtinApproval: false, capabilities: {} }) as never,
+      defOf: async () => ({ key: "tmpl_agent_1", capabilities: {} }) as never,
       runEffect: async (lifecycle, ctx) => {
         consulted.push({ lifecycle, defKey: ctx.defKey, status: ctx.status ?? "", nodeKey: ctx.nodeKey });
         return true;
@@ -184,7 +119,7 @@ describe("FlowApprovalService", () => {
     const captured: { fn?: () => Promise<void> } = {};
     const released: string[] = [];
     const service = new FlowApprovalService(makeHost({
-      defOf: async () => ({ builtinApproval: false, capabilities: {} }) as never,
+      defOf: async () => ({ capabilities: {} }) as never,
       runEffect: async () => {
         effectRuns += 1;
         return false;
@@ -203,11 +138,53 @@ describe("FlowApprovalService", () => {
     expect(released).toEqual(["agent"]);
   });
 
+  it("releaseDownstream attributes the follow-on run to the first downstream node the engine will actually start", async () => {
+    const flowId = "flw_ap_10";
+    await seedNode(flowId, "agent", NODE_STATUS.AWAITING_APPROVAL);
+    const attributed: (string | null)[] = [];
+    const service = new FlowApprovalService(makeHost({
+      defOf: async () => ({ capabilities: {} }) as never,
+      // agent → manual (stop) and agent → debounced-comments listener: the
+      // manual node never starts, the listener does — the attribution mirrors
+      // entryPositionStart's predicate and lands on the listener
+      graph: async () => ({
+        edges: [
+          { kind: "next", from: "agent", to: "reviewer" },
+          { kind: "next", from: "agent", to: "listener" },
+        ],
+        byKey: new Map([
+          ["agent", { trigger: { type: "auto", waitForApproval: true } }],
+          ["reviewer", { trigger: { type: "manual" } }],
+          ["listener", { trigger: { type: "debounced", waitFor: "comments" } }],
+        ]),
+      }) as never,
+      bg: (_flowId, nodeKey) => { attributed.push(nodeKey); },
+    }));
+    await service.approveNode(flowId, "agent");
+    expect(attributed).toEqual(["listener"]);
+  });
+
+  it("releaseDownstream falls back to the approving node when no downstream target auto-starts", async () => {
+    const flowId = "flw_ap_11";
+    await seedNode(flowId, "agent", NODE_STATUS.AWAITING_APPROVAL);
+    const attributed: (string | null)[] = [];
+    const service = new FlowApprovalService(makeHost({
+      defOf: async () => ({ capabilities: {} }) as never,
+      graph: async () => ({
+        edges: [{ kind: "next", from: "agent", to: "reviewer" }],
+        byKey: new Map([["reviewer", { trigger: { type: "manual" } }]]),
+      }) as never,
+      bg: (_flowId, nodeKey) => { attributed.push(nodeKey); },
+    }));
+    await service.approveNode(flowId, "agent");
+    expect(attributed).toEqual(["agent"]);
+  });
+
   it("chooseNode rejects a node that is not a decision", async () => {
     const flowId = "flw_ap_6";
     await seedNode(flowId, "agent", NODE_STATUS.AWAITING_APPROVAL);
     const service = new FlowApprovalService(makeHost({
-      defOf: async () => ({ builtinApproval: false, capabilities: {} }) as never,
+      defOf: async () => ({ capabilities: {} }) as never,
     }));
     await expect(service.chooseNode(flowId, "agent", ["fix"])).rejects.toThrow(/not a decision node/);
   });

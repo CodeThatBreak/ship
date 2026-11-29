@@ -5,10 +5,9 @@ import type { RunOutcome } from '../../../shared/nodeSharedExports';
 import type { PlanMeta } from '../schema';
 
 /**
- * Pure outcome shapers for the plan contract — no I/O, no state. The
- * awaiting-approval event text and output blob produced here are the public
- * contract the UI and the approval flow read, so any change is
- * behavior-visible.
+ * Pure outcome shapers for the plan contract — no I/O, no state. The event
+ * text and output blob produced here are the public contract the UI reads,
+ * so any change is behavior-visible.
  */
 
 /** Reads the model the turn was dispatched with from the node input, or null. */
@@ -19,9 +18,12 @@ export const readRunModel = (node: NodeRow): string | null => {
 };
 
 /**
- * The whole-plan outcome: awaiting approval, the output blob pointing at the
+ * The whole-plan outcome: finished `done`, the output blob pointing at the
  * fresh artifact version (the dispatching model echoed when present), and the
- * lifecycle event naming the version and step count.
+ * lifecycle event naming the version and step count. The central approval
+ * gate (`NodeDefinition.applyOutcome` + `NodeApprovalPolicy`) holds the
+ * published plan when the flow's gate is on (node-trigger-approval-split
+ * plan §4.1).
  */
 export const planOutcome = (
   art: { id: string; version: number },
@@ -32,7 +34,7 @@ export const planOutcome = (
 ): RunOutcome => {
   const stepNote = stepCount ? ` · ${stepCount} steps` : '';
   return {
-    status: 'awaiting_approval',
+    status: 'done',
     output: {
       latestArtifact: art.id,
       version: art.version,

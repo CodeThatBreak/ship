@@ -60,12 +60,13 @@ export class FlowChatService {
         await db.addMessage(flowId, nodeKey, 'assistant', chatResponse || 'Done.', thread);
         // a refine turn that lands the node on a NEW success terminal
         // (failed → done via feedback, a first-turn chat run) obeys the same
-        // terminal contract as retryNode / runNodeManual: advance the template
-        // edges so the flow never stalls behind a recovery typed in the chat
-        // panel. An already-successful node's refine (done → done) never
-        // re-advances — its downstream already consumed the prior output.
+        // terminal contract as every other finisher: the post-terminal
+        // dispatch — the registered afterSuccess effects (e.g. the plan
+        // finalizer), falling through to the edge walk. An already-successful
+        // node's refine (done → done) never re-dispatches — its downstream
+        // already consumed the prior output.
         if (!wasSuccess && isNodeTerminalSuccess((await this.host.nodeStatus(flowId, nodeKey)) ?? '')) {
-          await this.host.advanceFrom(flowId, nodeKey);
+          await this.host.postTerminal(flowId, nodeKey);
         }
       },
     );

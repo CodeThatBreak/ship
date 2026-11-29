@@ -21,7 +21,9 @@ last_reviewed: YYYY-MM-DD
 | `promptNode` | | |
 | `panelTitle` | | |
 
-<!-- chainRole, builtinApproval, resourceArtifacts as bullets if set -->
+<!-- chainRole, resourceArtifacts, waitForKind as bullets if set; the
+     approval gate is generic (`wait_for_approval`) — document the node's
+     default gate in a bullet when it differs from off -->
 
 ## User-visible phases
 

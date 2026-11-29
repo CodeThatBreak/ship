@@ -3,7 +3,7 @@ node_key: review
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-26
+last_reviewed: 2026-11-30
 ---
 
 # Review node
@@ -160,7 +160,7 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 
 ### Actions not used
 
-- `approve_plan` / `approve_node` / `approve_build` — review has no approval gate.
+- `approve_plan` / `approve_build` — deleted; review would use the generic `approve_node` if it ever carried the approval gate (its seeded trigger leaves it off).
 - `run_node` — the panel uses the dedicated `review` action, not the generic manual runner.
 
 ## Data model

@@ -4,7 +4,7 @@ node_key: pipeline
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-27
+last_reviewed: 2026-11-30
 ---
 
 # Pipeline gate — external-branch adoption, watch mode, and status propagation
@@ -121,7 +121,7 @@ and the rest with this design's Phase 2:
 | No config flag                      | No `adopt_external_branches` knob                                                                                   | A per-node opt-in recreates the "you must have used build first" constraint the design removes; structural containment (explicit name required) replaces it                                                                         |
 | Adoption placement                  | **Write-through inside** `MrTargetResolver` (upsert + one flow-level lifecycle event)                               | One behavior for every consumer — pipeline, review, resolve all inherit adoption; no per-node wiring                                                                                                                                |
 | Fallback chain                      | The no-branchName path (`flow.mrIid` → latest branch-fact row with MR) stays **DB-only**                                 | Without a name there is nothing to look up; a foreign MR can never be attached implicitly                                                                                                                                           |
-| Adoption persistence                | `branchStore.upsert` with `status: "done"`                                                                          | Adopted rows become ordinary branch-fact rows (poller, generic panel, and chat coverage); built-in `approve_build` does not enumerate branch facts. Named-fact MR creation belongs to `create_change_request` |
+| Adoption persistence                | `branchStore.upsert` with `status: "done"`                                                                          | Adopted rows become ordinary branch-fact rows (poller, generic panel, and chat coverage); the built-in build's flow-level MR path does not enumerate branch facts. Named-fact MR creation belongs to `create_change_request` |
 | Watch mode trigger                  | `max_fix_attempts: 0`                                                                                               | Zero fix budget means "never touch the branch"; the same value makes the node non-blocking — one knob, coherent stance of pure observation                                                                                          |
 | Propagation mechanics               | Watch terminals finish with `status: "done"`; the existing `afterSuccess` effect (`advanceFrom`) advances the chain | No new advance machinery; the honest pipeline status rides the output blob                                                                                                                                                          |
 | Fix mechanics for external branches | Unchanged (`startingRef: mrBranch`); local-mode instruction gains "fetch"                                           | Any origin branch is checkable-outable in the worktree/cloud checkout; only the wording changes                                                                                                                                     |
@@ -261,7 +261,7 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 | --- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------ |
 | C1  | First adoption                                           | Write-through in the resolver: `branchStore.upsert` + one **flow-level** lifecycle event (the resolver is node-agnostic, so the event carries no node scope)       | delivered                 |
 | C2  | Second resolve of the same branch fact                        | DB fast path (A1) — the event fires exactly once                                                                                                                   | delivered                 |
-| C3  | Adopted branch fact and `approve_build`                 | No interaction — built-in `approve_build` uses `flows.mr_branch` and never enumerates branch facts; named-fact MR creation uses `create_change_request`                     | current (containment)    |
+| C3  | Adopted branch fact and the build's MR-create effect     | No interaction — the flow-level MR path uses `flows.mr_branch` and never enumerates branch facts; named-fact MR creation uses `create_change_request`                     | current (containment)    |
 | C4  | Adopted branch fact and the poller                               | Ordinary branch-fact row → `checkPipeline` coverage; a fresh failure re-triggers the gate                                                                               | delivered (existing machinery) |
 | C5  | Flow whose only MR is adopted (no `flow.mrIid`)          | Chat works: the `chat` guard probes the resolver instead of `flow.mrIid`                                                                                           | new                      |
 | C6  | Review/resolve nodes with the same external branch-fact `branchName` | Same resolver → same row (or adopt on demand); uniform, no per-node wiring                                                                                         | delivered                 |
@@ -402,7 +402,7 @@ template edge conditions read `nodes.pipeline.output` (H3).
 
 - Resolver: A1 precedence over host; A2 row-hijack adoption; A3 new-row adoption; A4/A5 filtering
   and target preference; A6 loud failure; B4 fallback never adopts (pin); C2 single event.
-- Containment: built-in `approve_build` never enumerates branch facts; declarative `create_change_request`
+- Containment: the built-in build's flow-level MR path never enumerates branch facts; declarative `create_change_request`
   targets an explicitly named or latest established branch fact (pin).
 - Gate episodes (fake host): adoption → green → done; adoption → failed → fix push → new head →
   green; watch-mode failed/canceled/timeout episodes assert node `done`, output shape, and that the

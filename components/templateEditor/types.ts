@@ -11,7 +11,16 @@ export interface EditorNode {
   catalogKey?: string | null;
   label: string;
   overrideLabel?: string | null;
-  trigger: { type: string; minutes?: number; wait_for?: string };
+  /** the stored/editor trigger shape — the ONE draft spelling is snake_case
+   *  (`wait_for`, `wait_for_approval`), matching what the save path writes
+   *  (templateStore.nodeTrigger). The canonical parser
+   *  (lib/engine/templates/nodeTrigger.ts) normalizes it at runtime. */
+  trigger: {
+    type: string;
+    minutes?: number;
+    wait_for?: string;
+    wait_for_approval?: boolean;
+  };
   joinMode: string;
   config: Record<string, unknown>;
   inputMap: Record<string, unknown>;
@@ -86,8 +95,6 @@ export interface NodeContract {
   output: unknown;
   /** decision nodes: the branch labels out-edges must carry (§4.3) */
   choices?: { label: string; description?: string; condition?: string }[];
-  /** Whether this kind implements a real approval-trigger hold. */
-  supportsApprovalTrigger: boolean;
   /**
    * Built-ins only: the def's prompt templates as unrendered three-part
    * sections (body / locked rules / locked output contract) — the Prompt
@@ -179,9 +186,4 @@ export function nodeRelationships(nodes: EditorNode[], edges: EditorEdge[]): Rec
   return map;
 }
 
-export function describeTrigger(t: { type: string; minutes?: number; wait_for?: string }): string {
-  const bits: string[] = [t.type];
-  if (t.type === "debounced" && t.minutes != null) bits.push(`${t.minutes} min`);
-  if (t.wait_for) bits.push(`waits ${t.wait_for}`);
-  return bits.join(" · ");
-}
+

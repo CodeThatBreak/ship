@@ -28,8 +28,16 @@ export const TRANSITION_TABLE = {
   },
   /** A wait armed on `wait_for` fired (webhook delivery / timer elapsed). */
   resumeWait: { from: [NODE_STATUS.WAITING], to: [NODE_STATUS.RUNNING], actor: "trigger" },
-  /** Effect-driven rerun of an approved node (the build commit-fix agent). */
-  commitFix: { from: [NODE_STATUS.APPROVED], to: [NODE_STATUS.RUNNING], actor: "effect" },
+  /** Effect-driven rerun of the build's commit-fix agent: the bounded loop
+   *  re-claims between attempts. From `approved` (the gate-on hold the loop
+   *  handed back) AND from `done` (a gate-off build resting on its success
+   *  terminal — the automatic MR creation fixes the push and re-claims,
+   *  node-trigger-approval-split plan §4.3). */
+  commitFix: {
+    from: [NODE_STATUS.APPROVED, NODE_STATUS.DONE],
+    to: [NODE_STATUS.RUNNING],
+    actor: "effect",
+  },
   /** Manual panel re-run of a post-MR chain stage (pipeline gate / review). */
   manualStage: {
     from: [NODE_STATUS.PENDING, NODE_STATUS.FAILED, NODE_STATUS.DONE],
@@ -65,20 +73,28 @@ export const TRANSITION_TABLE = {
   skipBranch: { from: [NODE_STATUS.PENDING], to: [NODE_STATUS.SKIPPED], actor: "effect" },
 
   // ── approvals ────────────────────────────────────────────────────────────
-  /** Generic approval of an awaiting node (plan, declarative). */
+  /** Generic approval of an awaiting node — the ONE approval action for every
+   *  kind (node-trigger-approval-split plan §3.2). */
   approve: { from: [NODE_STATUS.AWAITING_APPROVAL], to: [NODE_STATUS.APPROVED], actor: "user" },
   /** A decision's manual branch pick (choose action). */
   chooseBranch: { from: [NODE_STATUS.AWAITING_APPROVAL], to: [NODE_STATUS.APPROVED], actor: "user" },
-  /** The SDLC build approval ("Approve & create MR"). */
-  buildApprove: { from: [NODE_STATUS.AWAITING_APPROVAL], to: [NODE_STATUS.APPROVED], actor: "user" },
   /** MR creation failed: hand the approved step back to the developer. */
   mrHandback: { from: [NODE_STATUS.APPROVED], to: [NODE_STATUS.AWAITING_APPROVAL], actor: "system" },
-  /** A commit-fix attempt finished: the bounded loop re-claims from approved.
-   * A genuinely failed fix run (or any terminal outside the from-set) is left
-   * untouched — the old unconditional `finally` overwrite is gone. */
+  /** MR creation failed on a gate-off build (or a job-less automatic creation
+   *  the reconciler reverted): the build's terminal is a visible FAILURE —
+   *  the Retry button, not an approval prompt (node-trigger-approval-split
+   *  plan §4.3). Callers pick the from-status's row by node state. */
+  mrFail: { from: [NODE_STATUS.APPROVED, NODE_STATUS.DONE], to: [NODE_STATUS.FAILED], actor: "system" },
+  /** A commit-fix attempt finished: the bounded loop re-claims from the
+   *  terminal it restored. The call site selects the target by the flow's
+   *  approval gate (the payload flag): `approved` when the gate is on, `done`
+   *  when off — the row carries both so the authority stays the single
+   *  writer. A genuinely failed fix run (or any terminal outside the
+   *  from-set) is left untouched — the old unconditional `finally` overwrite
+   *  is gone. */
   commitFixHandback: {
     from: [NODE_STATUS.RUNNING, NODE_STATUS.AWAITING_APPROVAL],
-    to: [NODE_STATUS.APPROVED],
+    to: [NODE_STATUS.APPROVED, NODE_STATUS.DONE],
     actor: "effect",
   },
 

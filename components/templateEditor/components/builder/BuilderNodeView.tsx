@@ -8,6 +8,7 @@ import { Handle, Position, type Node, type NodeProps } from "@xyflow/react";
 import { cn } from "@/lib/utils";
 import type { EditorNode } from '../../types';
 import { iconForIconName } from '../../icons';
+import { TriggerBadges } from './TriggerBadges';
 
 export type BuilderNodeData = {
   node: EditorNode;
@@ -22,13 +23,6 @@ export type BuilderNodeData = {
    *  error badge; clicking the node opens the drawer at the problem */
   problems?: string[];
   onOpen: (key: string) => void;
-};
-
-const TRIGGER_STYLE: Record<string, string> = {
-  approval: "bg-warning/10 text-warning",
-  manual: "bg-info/10 text-info",
-  debounced: "bg-violet-500/10 text-violet-400",
-  auto: "bg-muted text-muted-foreground",
 };
 
 export function BuilderNodeView({ id, data }: NodeProps<Node<BuilderNodeData>>) {
@@ -88,25 +82,7 @@ export function BuilderNodeView({ id, data }: NodeProps<Node<BuilderNodeData>>) 
         <div className="flex items-center gap-1 mt-0.5">
           <code className="font-mono text-[10px] text-muted-foreground truncate max-w-[100px]">{node.key}</code>
         </div>
-        <div className="flex items-center gap-1 mt-1 flex-wrap">
-          <span className={cn("rounded-lg px-1 py-px text-[9.5px] font-medium", TRIGGER_STYLE[node.trigger.type] ?? TRIGGER_STYLE.auto)}>
-            {node.trigger.type}
-          </span>
-          {node.trigger.wait_for && (
-            <span
-              className="rounded-lg px-1 py-px text-[9.5px] font-medium bg-muted text-muted-foreground"
-              title="wait_for event source"
-            >
-              ⧗ {(node.trigger.wait_for ?? "").slice(0, 14)}
-            </span>
-          )}
-          {node.joinMode === "any" && (
-            <span className="rounded-lg px-1 py-px text-[9.5px] font-medium bg-warning/10 text-warning">any-join</span>
-          )}
-          {isDecision && (
-            <span className="rounded-lg px-1 py-px text-[9.5px] font-medium bg-violet-500/10 text-violet-300">branch</span>
-          )}
-        </div>
+        <TriggerBadges node={node} isDecision={isDecision} />
       </div>
       {branches ? (
         <BranchHandles nodeKey={id} choices={branches} readonly={readonly} />

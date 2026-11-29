@@ -25,8 +25,11 @@ const BUILD_TABS = [
  * progress, and the accept-and-create-MR action. "approved" means the user
  * clicked and the background task is running: MR creation first, then the
  * pipeline gate — the build stage stays in this busy state until the MR
- * exists (the engine reverts to awaiting_approval with an mr_failed event if
- * MR creation fails).
+ * exists. With the approval gate OFF, the same MR creation dispatches
+ * automatically from `afterSuccess`: the node rests at `done` with no MR yet
+ * (the same busy footer), and an interrupted or failed creation becomes a
+ * visible `failed` node — the failure notice owns the retry, with no
+ * approval prompt (node-trigger-approval-split plan §4.2/§4.3).
  */
 export default function BuildView() {
   const { flow, node, action, events } = useNodePanel();
@@ -40,9 +43,11 @@ export default function BuildView() {
           ? (model.mrError ?? 'Review the diff, then create the merge request.')
           : model.creatingMr
             ? 'Creating the merge request — the pipeline stage starts once the MR exists.'
-            : flow.mrUrl
-              ? 'Merge request created.'
-              : 'The diff appears here once the build finishes.'}
+            : model.failed
+              ? 'The build failed — retry from the failure notice above.'
+              : flow.mrUrl
+                ? 'Merge request created.'
+                : 'The diff appears here once the build finishes.'}
       </span>
       <div className="flex-1" />
       {model.canApprove && (

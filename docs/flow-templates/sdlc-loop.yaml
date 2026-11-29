@@ -13,7 +13,8 @@ nodes:
   - key: build
     type: builtin/build
     trigger:
-      type: approval
+      type: auto
+      wait_for_approval: true
   - key: pipeline
     type: builtin/pipeline
     trigger:

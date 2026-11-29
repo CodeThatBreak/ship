@@ -57,7 +57,7 @@ export class FlowPoller {
    *  engine's delegate (the SDLC chain's loop — the adopt path picks up the
    *  existing MR on a crashed creation). */
   private readonly mrCreates = new MrCreateHandler(flowEngine, this.jobs, (t, attempt, error) =>
-    flowEngine.chain.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, error));
+    flowEngine.chain.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error));
 
   private readonly handlers: JobHandlers = {
     [JOB_KIND.WEBHOOK_DELIVERY]: async (job) => this.webhookDeliveries.handle(job),

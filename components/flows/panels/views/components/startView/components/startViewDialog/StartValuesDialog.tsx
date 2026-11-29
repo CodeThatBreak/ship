@@ -31,13 +31,11 @@ export type StartValuesDialogProps = {
   fields: StartContractField[];
   form: StartValuesForm;
   failed: boolean;
-  approvalStart: boolean;
   missingRequiredCount: number;
 };
 
-function getStartLabel(failed: boolean, approvalStart: boolean): string {
+function getStartLabel(failed: boolean): string {
   if (failed) return "Start again";
-  if (approvalStart) return "Approve & start";
   return "Start with values";
 }
 
@@ -54,14 +52,11 @@ export function StartValuesDialog({
   fields,
   form,
   failed,
-  approvalStart,
   missingRequiredCount,
 }: StartValuesDialogProps) {
   const formError = getFormError(form);
   const title = missingRequiredCount > 0 ? "Provide start values" : "Review start values";
-  const description = approvalStart
-    ? "Review or edit the values published when you approve this start. Required values are checked before approval."
-    : "Review or edit the values published when the flow starts. Required values are checked before starting.";
+  const description = "Review or edit the values published when the flow starts. Required values are checked before starting.";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -119,7 +114,7 @@ export function StartValuesDialog({
             </Button>
             <Button type="submit" disabled={form.isSubmitting}>
               {form.isSubmitting ? <Spinner className="size-3.5" /> : <Play size={14} />}
-              {getStartLabel(failed, approvalStart)}
+              {getStartLabel(failed)}
             </Button>
           </DialogFooter>
         </form>

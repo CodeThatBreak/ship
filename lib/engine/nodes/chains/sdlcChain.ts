@@ -1,6 +1,7 @@
 import "server-only";
 
 import { NODE_KEYS } from "../../constants/nodeKeys";
+import { NODE_STATUS } from "../../constants/nodeStatus";
 import { NotFoundError } from "../../../errors";
 import { TRIGGER_SOURCE } from "../../runtime/triggers/constants/triggerSources";
 import { configNumber } from "../../templates/nodeConfig";
@@ -10,8 +11,6 @@ import { MrCreateHandler } from "../../runtime/jobs/mrCreateHandler";
 import { JOB_KIND } from "../../runtime/jobs/constants/jobVocabulary";
 import { mrCreateDedupKey } from "../../runtime/jobs/utils/jobDedupKeys";
 import type { ChangeRequest } from "../../ports/gitHost";
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { EFFECT_LIFECYCLE } from "../../runtime/effects/constants/effectLifecycles";
 import type { TriggerResult, TriggerSource } from "../../runtime/triggers/types/triggerGateway";
 import type { ChainHost } from "./types/chainHost";
 
@@ -21,60 +20,32 @@ import type { ChainHost } from "./types/chainHost";
  * `tpl_sdlc_loop` graph expresses gate green → review → debounced resolve →
  * (re-entry) gate — so what remains here is:
  *
- *  - approveBuild: CR creation with the bounded commit-fix retry, then the
- *    template edges take over (build → pipeline → …).
+ *  - mrCreateSequence: the build's declared `afterApproval` AND `afterSuccess`
+ *    effect (CR creation with the bounded commit-fix retry, then the template
+ *    edges): approval-on dispatches it from the approval door, approval-off
+ *    from the automatic publish — the same journaled sequence either way.
  *  - the Pipeline/Review/Resolve panel entries: run one stage, then advance
  *    the edges exactly like engine auto-starts do.
  *
  * Every status write is a declared transition through the authority (step 02):
- * `buildApprove` (awaiting → approved), `commitFix` (approved → running),
- * `commitFixHandback` (running/awaiting → approved — the old unconditional
- * `finally` overwrite is gone: a genuinely failed fix run stands failed), and
- * `mrHandback` (approved → awaiting when MR creation failed). The manual
- * stage/resolve claims (`manualStage`, `manualResolve`) carry their from-sets
- * in the transition table, not here.
+ * `commitFix` (approved/done → running), `commitFixHandback` (running/awaiting
+ * → approved-or-done — the target follows the payload's enqueue-time gate
+ * snapshot; the old unconditional `finally` overwrite is gone: a genuinely
+ * failed fix run stands failed), and the exhausted-commit-fix terminal the
+ * handler picks (`mrHandback` approved → awaiting when the gate is on,
+ * `mrFail` → failed when off). The manual stage/resolve claims (`manualStage`,
+ * `manualResolve`) carry their from-sets in the transition table, not here.
  */
 export class SdlcChain {
   constructor(private readonly host: ChainHost) {}
 
   /**
-   * Approve the build output. The MR-create sequencing is NOT here — it is
-   * the build's declared `afterApproval` effect (registered by `sdlcEffects`,
-   * dispatched through the effect registry on this won approve): the
-   * CR-before-gate ordering is registry data, not call ordering.
-   */
-  async approveBuild(flowId: string): Promise<TriggerResult> {
-    const buildKey = await this.host.keyOfRole(flowId, NODE_KEYS.BUILD);
-    if (!buildKey) throw new Error("this flow template has no build node");
-    const gate = await this.host.gateKey(flowId);
-    if (!gate) throw new Error("this flow template has no pipeline gate node");
-    // declared approval: awaiting_approval → approved (the button's contract)
-    // — claimed through the gateway (step 06): a node not in the from-set
-    // loses here with the typed skip event instead of the ad-hoc throw
-    const approved = await this.host.transitionTrigger({
-      flowId,
-      nodeKey: buildKey,
-      source: TRIGGER_SOURCE.UI,
-      key: "buildApprove",
-    });
-    if (!approved.started) return approved;
-    // the won approve fires the registered afterApproval effect — the
-    // MR-create sequence + the deferred edge advance (CR-before-gate)
-    await this.host.runEffect(EFFECT_LIFECYCLE.AFTER_APPROVAL, {
-      flowId,
-      nodeKey: buildKey,
-      defKey: NODE_KEYS.BUILD,
-      status: NODE_STATUS.APPROVED,
-      output: null,
-      source: TRIGGER_SOURCE.UI,
-    });
-    return approved;
-  }
-
-  /**
-   * The build `afterApproval` effect implementation (registered by
-   * `sdlcEffects`): create the flow-level CR with the bounded commit-fix agent
-   * on push rejection. The build → gate edge advances only after creation lands.
+   * The build `afterApproval` / `afterSuccess` effect implementation
+   * (registered by `sdlcEffects`): create the flow-level CR with the bounded
+   * commit-fix agent on push rejection. The build → gate edge advances only
+   * after creation lands. The enqueue payload carries the flow's approval
+   * gate as a snapshot — the handler's exhausted-fix terminal and the
+   * commit-fix handback target both read THAT, never the live graph.
    */
   async mrCreateSequence(flowId: string, buildKey: string): Promise<void> {
     this.host.bg(flowId, null, async () => {
@@ -83,9 +54,10 @@ export class SdlcChain {
       const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
       const maxAttempts = configNumber(
         await this.host.nodeConfigFor(flowId, buildKey), "max_commit_fix_attempts", 2);
+      const approvalRequired = await this.host.requiresApproval(flowId, buildKey);
       const jobs = new JobQueue();
       const outcome = await this.dispatchJournaledMrCreate(
-        flowId, buildKey, gate, reviewKey, maxAttempts, jobs,
+        flowId, buildKey, gate, reviewKey, maxAttempts, approvalRequired, jobs,
       );
       if (outcome == null) return;
       await this.host.advanceFrom(flowId, buildKey);
@@ -102,6 +74,7 @@ export class SdlcChain {
     gate: string,
     reviewKey: string | null,
     maxAttempts: number,
+    approvalRequired: boolean,
     jobs: JobQueue,
   ): Promise<ChangeRequest | null> {
     const { id: jobId, deduplicated } = await jobs.enqueue({
@@ -114,6 +87,7 @@ export class SdlcChain {
         gateKey: gate,
         reviewKey,
         maxCommitFixAttempts: maxAttempts,
+        approvalRequired,
       },
     });
     if (deduplicated) return null;
@@ -121,7 +95,7 @@ export class SdlcChain {
     if (!job) return null;
     try {
       return await new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
-        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, error),
+        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error),
       ).handle(job);
     } catch (e: unknown) {
       await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
@@ -134,6 +108,9 @@ export class SdlcChain {
    * feedback so it fixes the code and re-pushes to the same branch. Public
    * since step 06 task 5 — the mr_create journal's re-claim path dispatches
    * it through `flowEngine.chain.runBuildCommitFix` (the poller's handler wiring).
+   * `approvalRequired` is the enqueue-time gate snapshot the fix target
+   * carries: it selects the handback's restored terminal (approved when the
+   * gate is on, done when off).
    */
   async runBuildCommitFix(
     flowId: string,
@@ -141,12 +118,13 @@ export class SdlcChain {
     branch: string | null,
     attempt: number,
     maxAttempts: number,
+    approvalRequired: boolean,
     error: CommitError,
   ): Promise<void> {
     await this.host.emitLifecycle(flowId, buildKey,
             `push rejected — running a commit-fix agent on the build step (attempt ${attempt}/${maxAttempts})`,
             { nodeKey: buildKey });
-    // declared effect claim: approved → running (fresh attempt token)
+    // declared effect claim: approved/done → running (fresh attempt token)
     await this.host.claimNode(flowId, buildKey, "commitFix");
     try {
       await this.host.runNode(flowId, buildKey, {
@@ -160,12 +138,16 @@ export class SdlcChain {
           `${error.detail}`,
       });
     } finally {
-      // declared hand-back so the bounded loop can re-claim from approved.
+      // declared hand-back so the bounded loop can re-claim. The restored
+      // terminal follows the enqueue-time gate snapshot: approved (the gate-on
+      // hold) or done (the gate-off success the automatic creation came from).
       // From-set fenced (running / awaiting_approval): a genuinely failed
       // fix run — or any terminal the run published outside those — is left
       // untouched; the old unconditional "back to approved" hid real
       // outcomes (step-02 risk item, covered by the characterization tests).
-      await this.host.setNodeStatus(flowId, buildKey, "commitFixHandback");
+      await this.host.setNodeStatus(flowId, buildKey, "commitFixHandback", {
+        toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
+      });
     }
   }
 

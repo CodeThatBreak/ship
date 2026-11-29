@@ -1,30 +1,30 @@
 "use client";
 /**
- * The node configurator's Trigger tab: the trigger type, the debounced quiet
- * period, the auto trigger's wait-for event (grouped picker), and the type-
- * dependent extras — the webhook request example and the timer delay.
+ * The node configurator's Trigger tab: the start mode, the approval gate
+ * (every kind — ApprovalGateField), the debounced quiet period, the auto
+ * trigger's wait-for event (grouped picker), and the type-dependent extras —
+ * the webhook request example and the timer delay.
  */
 import { Input } from '../../../../ui/input';
 import { Field, FieldDescription, FieldLabel } from '../../../../ui/field';
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../../ui/select';
-import { availableTriggerTypes, TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
+import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
 import type { EditorNode } from '../../../types';
+import { ApprovalGateField } from './ApprovalGateField';
 import { SelectOption } from './fields/components/SelectOption';
 import { WebhookRequestExample } from './WebhookRequestExample';
 import {
   contractFieldsOf,
-  contextFieldKeyOf,
   withContextFields,
 } from './contract/utils/startContract';
+import { startModeChange } from './startModeChange';
 
 export function TriggerTab({
   node,
   onChange,
-  supportsApprovalTrigger,
 }: {
   node: EditorNode;
   onChange: (p: Partial<EditorNode>) => void;
-  supportsApprovalTrigger: boolean;
 }) {
   const t = node.trigger;
   const source = WAIT_FOR_SOURCES.find((w) => w.value === t.wait_for);
@@ -38,30 +38,14 @@ export function TriggerTab({
           onValueChange={(v) => {
             const next = v ?? t.type;
             if (next === t.type) return;
-            // wait-for events only make sense for auto — leaving it drops the
-            // wait (and with it the event's enforced run-context field)
-            const wait = next === "auto" ? t.wait_for : undefined;
-            const droppingWait = wait === undefined && t.wait_for != null;
-            const ctxKey = contextFieldKeyOf(t.wait_for);
-            const stripped =
-              droppingWait && ctxKey
-                ? contractFields.filter((f) => f.key !== ctxKey)
-                : contractFields;
-            // defaults are an auto-trigger concern (auto publishes them) —
-            // switching the type clears them
-            const changed =
-              stripped.some((f) => f.default !== undefined) ||
-              stripped !== contractFields;
+            const patch = startModeChange(t, next, contractFields);
             onChange({
-              trigger: { ...t, type: next, wait_for: wait },
-              ...(changed
+              trigger: patch.trigger,
+              ...(patch.contract
                 ? {
                     config: {
                       ...(node.config ?? {}),
-                      contract: stripped.map((f) => ({
-                        ...f,
-                        default: undefined,
-                      })),
+                      contract: patch.contract,
                     },
                   }
                 : {}),
@@ -72,19 +56,19 @@ export function TriggerTab({
             <SelectValue>{TRIGGER_TYPES[t.type]?.label ?? t.type}</SelectValue>
           </SelectTrigger>
           <SelectContent>
-            {availableTriggerTypes(supportsApprovalTrigger).map(([v, opt]) => (
+            {Object.entries(TRIGGER_TYPES).map(([v, opt]) => (
               <SelectItem key={v} value={v}>
                 <SelectOption label={opt.label} description={opt.description} />
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
-        {t.type === "approval" && !supportsApprovalTrigger && (
-          <FieldDescription>
-            This node does not support approval triggers. Choose Auto or Manual.
-          </FieldDescription>
-        )}
       </Field>
+      <ApprovalGateField
+        approval={t.wait_for_approval === true}
+        disabled={t.type === "debounced"}
+        onChange={(next) => onChange({ trigger: { ...t, wait_for_approval: next } })}
+      />
       {t.type === "debounced" && (
         <Field>
           <FieldLabel htmlFor="node-trigger-quiet-period">
@@ -104,7 +88,8 @@ export function TriggerTab({
         </Field>
       )}
       {/* wait-for events only make sense for an auto trigger — the other
-          types decide their own start (user click / approve / quiet period) */}
+          types decide their own start (user click / quiet period); the
+          approval gate is independent of the start mode */}
       {t.type === "auto" && (
         <Field>
           <FieldLabel htmlFor="node-trigger-wait-for">

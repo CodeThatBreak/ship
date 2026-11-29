@@ -3,7 +3,7 @@ node_key: flow-engine
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-30
 ---
 
 # Flow engine
@@ -28,15 +28,15 @@ The flow engine is the orchestrator behind every flow: it creates flows from tem
 
 The narrow host interfaces each collaborator consumes are declared in `runtime/flowEngineHost.ts` (`WaitSchedulerHost`, `EdgeActivatorHost`, …) — collaborators never see the full engine.
 
-The engine itself keeps: the SDLC builtin chain (`chains/sdlcChain.ts` — `approvePlan`, `approveBuild`, `triggerPipelineGate`, `triggerReview`, `triggerResolve`), node claiming and background execution (`claimNode`, `bg`), plan-step editing, and generic actions (`runNodeManual`, `approveNode`, `chooseNode`, `setNodeConfig`).
+The engine itself keeps: the SDLC builtin chain (`chains/sdlcChain.ts` — `mrCreateSequence` (the build's `afterApproval`/`afterSuccess` effect), `triggerPipelineGate`, `triggerReview`, `triggerResolve`), node claiming and background execution (`claimNode`, `bg`), plan-step editing, and generic actions (`runNodeManual`, `approveNode`, `chooseNode`, `setNodeConfig`). Approval is one generic path for every node kind: a successful outcome holds at `awaiting_approval` when the flow's `wait_for_approval` flag is on (`NodeDefinition.applyOutcome` + the injected `NodeApprovalPolicy`), and `approveNode` releases it through the declared `approve` transition plus the registered `afterApproval` effects.
 
 ### Run lifecycle
 
 1. An edge activates or an action triggers → `startNodeStage` → `runNode`.
 2. `claimNode` flips the node to `running` with a fresh `attempt_id` (the supersede fence) and `bg` executes the bundle asynchronously.
 3. The def's `triggerRuns(ctx)` yields one or more `NodeTriggerRun`s (a build trigger currently yields a single run); each input is `parseInput`-validated.
-4. The def's `run()` produces a `RunOutcome` persisted through the single door `applyOutcome` (artifact, validated output, status, lifecycle event).
-5. Terminal success → `advanceFrom(flowId, key)` re-evaluates outgoing edges.
+4. The def's `run()` produces a `RunOutcome` persisted through the single door `applyOutcome` (artifact, validated output, status, lifecycle event). THE approval gate lives here: a `done` outcome is rewritten to `awaiting_approval` when the flow's `wait_for_approval` flag is on — for every node kind alike — so neither `afterSuccess` effects nor the edge walk fire until the generic approval releases it (`awaiting_approval` is not a terminal success).
+5. Terminal success → `postTerminal` dispatches the registered lifecycle effects (`afterSuccess`, `loopReentry`); an unclaimed dispatch falls through to `advanceFrom(flowId, key)`, which re-evaluates outgoing edges.
 
 A late-finishing run whose `attempt_id` no longer matches the node row is fenced by `RunSupersededError` (`errors/runSupersededError.ts`) and persists nothing.
 
@@ -63,7 +63,7 @@ A late-finishing run whose `attempt_id` no longer matches the node row is fenced
 |-------|-------------------|
 | `GET /api/flows`, `POST /api/flows` | `list`, `FlowFactory.create` |
 | `GET /api/flows/:id`, `DELETE /api/flows/:id` | `get`, `delete` |
-| `POST /api/flows/:id/action` | action dispatch: `approvePlan`, `approveBuild`, `approveNode`, `runNodeManual`, `retryNode`, `cancel`, `updatePlanSteps`, `setPlanStepStatus`, `chooseNode`, `setNodeConfig` |
+| `POST /api/flows/:id/action` | action dispatch: `approveNode`, `runNodeManual`, `retryNode`, `cancel`, `updatePlanSteps`, `setPlanStepStatus`, `chooseNode`, `setNodeConfig` (plus the panel verbs and the chain's stage entries — see `lib/schemas/flowActionBody.ts`) |
 | `POST /api/flows/:id/chat` | `sendChat` → the node's `turn`/`chat`/`converse` |
 | `GET /api/flows/:id/events` | event feed read |
 | `GET /api/flows/:id/comments` | ingested comment read |
@@ -75,7 +75,7 @@ A late-finishing run whose `attempt_id` no longer matches the node row is fenced
 
 ### Flow actions
 
-Actions arrive as `POST /api/flows/:id/action` bodies validated by `lib/schemas/flowActionBody.ts`. Builtin-approval nodes (`plan`, `build`) route to `approve_plan` / `approve_build`; every other hold uses the generic `approve_node`. `run_node` on the plan node is rejected — plan generation is chat-only.
+Actions arrive as `POST /api/flows/:id/action` bodies validated by `lib/schemas/flowActionBody.ts`. `approve_node` is the ONE approval action for every node kind (plan and build included) — the node key selects the target. `run_node` on the plan node is rejected — the plan accepts input through its chat rail or its trigger-materialized auto start.
 
 ## Data model
 

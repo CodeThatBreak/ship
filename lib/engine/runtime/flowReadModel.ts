@@ -21,6 +21,7 @@ import { hookStore } from "./hookStore";
 import { maskHookSecret } from "./hookStore/utils/maskHookSecret";
 import { parseRowTolerant, parseRows } from "@/lib/db/ormRowHelpers";
 import { ArtifactListRow, buildNodeTemplateIndex, toFlowArtifact, toFlowTask } from "./flowReadModel/utils/ormRows";
+import { triggerSnapshotOf } from "./flowReadModel/utils/triggerSnapshot";
 import { sumUsageArtifacts } from "./flowReadModel/utils/usageRollup";
 import { templateStore, type TemplateGraph } from "../templates/templateStore";
 import { NotFoundError } from "../../errors";
@@ -174,7 +175,7 @@ export class FlowReadModel {
           icon: nt?.icon ?? null,
           config: n.config,
           capabilities: uiCapabilities(def?.capabilities),
-          trigger: graph?.byKey.get(n.nodeKey)?.trigger,
+          trigger: triggerSnapshotOf(graph?.byKey.get(n.nodeKey)?.trigger),
           joinMode: n.joinMode,
           input: n.input,
           output: n.output,

@@ -79,17 +79,6 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   //    a literal built-in def key ────────────────────────────────────────────
 
   /**
-   * This def's approval is NOT a generic `approveNode` action: plan refine and
-   * build approval are built-in flow actions the UI routes to their own
-   * endpoints (§T3/F2). Default false — a declarative node's hold IS the
-   * generic approval.
-   */
-  readonly builtinApproval: boolean = false;
-
-  /** Whether `trigger: approval` has a real hold/approval behavior for this kind. */
-  readonly supportsApprovalTrigger: boolean = false;
-
-  /**
    * The role this def's kind occupies in the SDLC builtin chain (plan → build
    * → review → resolve) — the catalog handle engine lookups route through
    * instead of a literal def key (§T3/F1/F4). Null for defs with no chain role.
@@ -347,16 +336,25 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     } else if (opts?.fenceSuperseded && node.status !== "running") {
       throw new RunSupersededError(node.id, node.status, "applyOutcome");
     }
+    // the central approval gate (node-trigger-approval-split-plan §3.1): ONE
+    // policy normalizes every kind's successful outcome — a `done` holds at
+    // `awaiting_approval` when the flow's gate is on. `failed` and explicit
+    // domain waits (e.g. a decision's manual branch hold) pass unchanged.
+    const holds = outcome.status === NODE_RUN_STATUS.DONE
+      && await this.support.requiresApproval(ctx.flow.id, node.nodeKey);
+    const normalized: RunOutcome = holds
+      ? { ...outcome, status: NODE_RUN_STATUS.AWAITING_APPROVAL }
+      : outcome;
     // validation stays OUTSIDE the transaction (pure — nothing to batch).
     // A failed terminal carries no payload data (the failOutputContract
     // precedent — `publishOutcome` skips the contract for failed statuses
     // too), so the parse runs for live outcomes only.
     let validatedOutput: O;
-    if (outcome.status === NODE_RUN_STATUS.FAILED) {
-      validatedOutput = outcome.output as O;
+    if (normalized.status === NODE_RUN_STATUS.FAILED) {
+      validatedOutput = normalized.output as O;
     } else {
       try {
-        validatedOutput = (opts?.outputSchema ?? this.outputSchema).parse(outcome.output);
+        validatedOutput = (opts?.outputSchema ?? this.outputSchema).parse(normalized.output);
       } catch (e: unknown) {
         if (e instanceof z.ZodError) {
           // Invariant 5: nothing is published unvalidated — a contract-violating
@@ -372,15 +370,15 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     // crash leaves no partial state (the fact/usage/transcript side-channels
     // ride the same batch, Invariant F2).
     await this.support.transaction(async (tx) => {
-      if (outcome.artifact) {
-        await this.support.saveArtifact(node.id, ctx.flow.id, outcome.artifact.kind, outcome.artifact.content, outcome.artifact.meta, undefined, tx);
+      if (normalized.artifact) {
+        await this.support.saveArtifact(node.id, ctx.flow.id, normalized.artifact.kind, normalized.artifact.content, normalized.artifact.meta, undefined, tx);
       }
-      await persistRunFacts(ctx.flow.id, node.id, outcome, tx);
-      if (outcome.usage) {
-        await persistRunUsage(ctx.flow.id, node.id, outcome.usage, tx);
+      await persistRunFacts(ctx.flow.id, node.id, normalized, tx);
+      if (normalized.usage) {
+        await persistRunUsage(ctx.flow.id, node.id, normalized.usage, tx);
       }
-      if (outcome.transcript) {
-        await persistRunTranscript(ctx.flow.id, node.id, outcome.transcript, tx);
+      if (normalized.transcript) {
+        await persistRunTranscript(ctx.flow.id, node.id, normalized.transcript, tx);
       }
       await this.support.publishOutcome({
         flowId: ctx.flow.id,
@@ -388,17 +386,23 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
         nodeId: node.id,
         attemptId: opts?.fenceSuperseded && attemptId ? attemptId : undefined,
         outcome: {
-          status: outcome.status,
+          status: normalized.status,
           output: validatedOutput,
           agentId: await this.support.lastAgentId(node.id, tx),
         },
         outputSchema: opts?.outputSchema,
         tx,
       });
+      // a held outcome appends the generic lifecycle note (the per-kind event
+      // stays the kind's own voice; the suffix matches the approval style the
+      // kinds used before the gate moved here)
+      const event = holds
+        ? `${normalized.event} — awaiting approval`
+        : normalized.event;
       await this.support.emitLifecycle(ctx.flow.id, node.id,
-        opts?.note ? `${outcome.event} (${opts.note})` : outcome.event, outcome.eventData, tx);
+        opts?.note ? `${event} (${opts.note})` : event, normalized.eventData, tx);
     });
-    return { ...outcome, output: validatedOutput as Record<string, unknown> };
+    return { ...normalized, output: validatedOutput as Record<string, unknown> };
   }
 
   /**

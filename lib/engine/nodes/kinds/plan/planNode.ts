@@ -19,7 +19,7 @@ import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { mcpSourcesOf } from '../../../templates/nodeConfig';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
-import { flowCtxHelper, type FlowContextHelper, type NodeSupport } from '../../shared/nodeSharedExports';
+import { flowCtxHelper, type FlowContextHelper, type NodeSupport, type NodeTriggerRun } from '../../shared/nodeSharedExports';
 import { nodeSupport } from '@/lib/composition/container';
 import { PlanInput, PlanOutput } from './schema';
 import {
@@ -30,7 +30,8 @@ import { firstViolation } from '../../shared/agent/outputError/utils/firstViolat
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import { toStatusOf } from '../../../runtime/transitions/utils/transitionLookup';
-import type { EngineNodeStatus } from '../../../constants/nodeStatus';
+import { NODE_STATUS, type EngineNodeStatus } from '../../../constants/nodeStatus';
+import type { NodeRunStatus } from '../../../../../constants/flow';
 
 import { PlanTurnKind } from './constants/planTurn';
 
@@ -44,6 +45,8 @@ import { PlanStore } from './planStore';
 import { PlanContextBlocks } from './planContext';
 import { PlanPromptBuilder } from './planPrompt';
 import { PlanOutputContract } from './planContract';
+import { PlanTriggerPlanner } from './planTriggerPlanner';
+import { planBootstrapTurnInput } from './utils/bootstrapTurnInput';
 
 import type { PlanRunArgs } from './types/planTypeExports';
 
@@ -78,11 +81,10 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     panelTitle: 'Implementation plan',
   };
 
-  /** Engine-dispatch metadata (§T3): the plan approval is a built-in flow
-   *  action (refine), the plan kind occupies the chain's plan role, and the
-   *  "plan" artifact is the first-class resource the editor/approvals consume. */
-  override readonly builtinApproval = true;
-  override readonly supportsApprovalTrigger = true;
+  /** Engine-dispatch metadata (§T3): the plan kind occupies the chain's plan
+   *  role, and the "plan" artifact is the first-class resource the
+   *  editor/approvals consume. Plan finalization (artifact acceptance + the
+   *  edge advance) is the registered effect in `planFinalizer.ts`. */
   override readonly chainRole = NODE_KEYS.PLAN;
   override readonly resourceArtifacts = [NODE_KEYS.PLAN] as const;
 
@@ -106,6 +108,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
   private readonly context: PlanContextBlocks;
   private readonly prompt: PlanPromptBuilder;
   private readonly contract: PlanOutputContract;
+  private readonly triggerPlanner: PlanTriggerPlanner;
 
   constructor(
     support: NodeSupport = nodeSupport,
@@ -117,13 +120,57 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     this.context = new PlanContextBlocks(support, this.store, ctxHelper);
     this.prompt = new PlanPromptBuilder(ctxHelper, this.context);
     this.contract = new PlanOutputContract(support, this.store, runner, this.label);
+    this.triggerPlanner = new PlanTriggerPlanner(support, this.prompt);
   }
 
-  async run(_ctx: FlowCtx, _input: PlanInput, _config: Record<string, unknown>): Promise<RunOutcome> {
-    void _ctx;
-    void _input;
-    void _config;
-    throw new Error('The plan node only accepts input via POST /api/flows/:id/chat');
+  /**
+   * The engine's auto-start path only (node-trigger-approval-split plan §9):
+   * the triggerRuns-materialized prompt executes as the bootstrap pre-publish
+   * turn through the SAME executor the chat first turn uses. Every other door
+   * is closed by design — the chat rail dispatches through {@link turn} and
+   * the manual Run boundary refuses the plan kind (`FlowManualRunService`),
+   * so a non-auto input here means a caller bypassed both.
+   */
+  async run(ctx: FlowCtx, input: PlanInput, config: Record<string, unknown>): Promise<RunOutcome> {
+    if (!input.autoStart) {
+      throw new Error('the plan node runs only from its triggerRuns-materialized auto-start input — chat turns go through POST /api/flows/:id/chat');
+    }
+    if (!input.prompt) {
+      throw new Error('the plan auto-start input carries no materialized prompt');
+    }
+    const applied = await this.runPlanTurn(ctx, input.turnUserMessage ?? '', {
+      turnKind: PlanTurnKind.PrePublish,
+      label: PLAN_CHAT_LABEL,
+      model: input.model,
+      settingSources: mcpSourcesOf(config),
+      prompt: input.prompt,
+      previousStatus: input.previousStatus,
+    });
+    if (applied.outcome) return applied.outcome;
+    // a reply-only auto turn reverted the node to its pre-claim status — no
+    // outcome was published; return the live row's shape so the engine gets a
+    // RunOutcome while postTerminal sees the non-terminal row (the
+    // superseded-outcome precedent).
+    const node = await this.node(ctx);
+    return {
+      status: (node.status ?? NODE_STATUS.PENDING) as NodeRunStatus,
+      output: {},
+      event: 'plan auto-start answered without a plan',
+      reply: applied.reply,
+    };
+  }
+
+  /**
+   * The engine's trigger-materialized input (node-trigger-approval-split plan
+   * §9): the initial plan prompt built by the chat first-turn builder
+   * (`PlanPromptBuilder.whole`) from the flow's task context and the
+   * configured `prompt_body` knob — the same body read the prompt preview
+   * serves, so the preview and the auto start cannot drift.
+   */
+  override async triggerRuns(ctx: FlowCtx): Promise<NodeTriggerRun[]> {
+    const node = await this.node(ctx);
+    const body = await nodeRoles.previewBody(this, node);
+    return this.triggerPlanner.triggerRuns(ctx, node, body);
   }
 
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
@@ -148,25 +195,22 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
 
     const latest = await this.store.latestPlan(ctx.flow.id);
     if (!latest) {
-      const bootstrapInput = PlanInput.parse({
-        prompt: content,
-        promptIsBody: true,
-      });
+      const bootstrapInput = planBootstrapTurnInput(content);
 
-      return this.runPlanTurn(ctx, content, {
+      return (await this.runPlanTurn(ctx, content, {
         ...base,
         turnKind: PlanTurnKind.PrePublish,
         label: PLAN_CHAT_LABEL,
         prompt: await this.prompt.whole(ctx, node, bootstrapInput),
-      });
+      })).reply;
     }
 
-    return this.runPlanTurn(ctx, content, {
+    return (await this.runPlanTurn(ctx, content, {
       ...base,
       turnKind: PlanTurnKind.Whole,
       label: PLAN_CHAT_LABEL,
       prompt: await this.prompt.refineTurn(ctx, content),
-    });
+    })).reply;
   }
 
   private async runPlanTurn(
@@ -180,7 +224,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
       prompt: string;
       previousStatus: string | null;
     }
-  ): Promise<string> {
+  ): Promise<{ reply: string; outcome: RunOutcome | null }> {
     const node = await this.node(ctx);
     // Engine `sendChat` passes pre-claim status (§T4 ChatTurnOpts). Otherwise
     // derive from the live row / recorded input (tests, retry replay).
@@ -250,7 +294,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
           fenceSuperseded: Boolean(attemptId),
           attemptId,
         });
-        return applied.reply;
+        return { reply: applied.reply, outcome: applied.outcome };
       }
       // a reply-only turn: revert to the pre-claim status via the declared
       // chatRevert transition (attempt-fenced when this run holds the token)
@@ -258,21 +302,21 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         throw new Error('chat turn cannot revert without a pre-claim status');
       }
       await this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', previousStatus), agentId ? { agent_id: agentId } : {});
-      return applied.reply;
+      return { reply: applied.reply, outcome: null };
     } catch (e: unknown) {
       if (e instanceof RunSupersededError) {
-        return '';
+        return { reply: '', outcome: null };
       }
       const revert = (status: string) =>
         this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', status));
       if (e instanceof AgentOutputError && e.code === AGENT_OUTPUT_ERROR.AGENT_REPORTED) {
         await revert(previousStatus ?? 'awaiting_approval');
-        return e.detail.reported?.reason ?? e.detail.message;
+        return { reply: e.detail.reported?.reason ?? e.detail.message, outcome: null };
       }
       if (!(e instanceof AgentOutputError) || !RETRYABLE_OUTPUT_ERRORS.has(e.code)) throw e;
       await revert(previousStatus ?? 'awaiting_approval');
       await this.support.emitLifecycle(ctx.flow.id, node.id, planValidationFailedEvent);
-      return planValidationRefusalReply(firstViolation(e));
+      return { reply: planValidationRefusalReply(firstViolation(e)), outcome: null };
     }
   }
 

@@ -23,8 +23,8 @@ import {
  * The contract (declared on the instance config) defines the fields a flow
  * starts with — one list serves as input AND output: whatever the trigger
  * provides is validated against it and published, so downstream nodes map
- * from those variables. Who provides the values follows the trigger type:
- * auto → the authored field defaults; manual/approval → the user fills the
+ * from those variables. Who provides the values follows the start mode:
+ * auto → the authored field defaults; manual → the user fills the
  * form when triggering; webhook → the delivery payload must match the
  * contract. Without a declared contract the node behaves exactly as before
  * (finishes immediately, publishes nothing).
@@ -38,7 +38,6 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
   readonly order = 5;
   override readonly edges = [] as const;
   override readonly isEntry = true;
-  override readonly supportsApprovalTrigger = true;
   override readonly capabilities: NodeCapabilities = { panelTitle: "Flow start" };
   /** nothing to recover — it just completes */
   override readonly retryable = false;

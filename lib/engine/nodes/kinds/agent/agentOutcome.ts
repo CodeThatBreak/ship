@@ -37,9 +37,10 @@ import type { RunOutcomeFacts } from "../../shared/types/runOutcome";
  * `output: markdown` saves the text as an artifact and publishes
  * `{{nodes.<key>.output.markdown}}`.
  *
- * @param hold - Whether the node holds at `awaiting_approval` instead of
- *   `done` (approval-triggered instances — the caller computes it per
- *   attempt from the flow graph).
+ * A valid output always finishes `done` — the central approval gate
+ * (`NodeDefinition.applyOutcome` + `NodeApprovalPolicy`) holds it when the
+ * flow's gate is on (node-trigger-approval-split-plan §3.1/§4.4).
+ *
  * @param facts - The run's captured fact intents (Task 07): `result.git`
  *   mapped through the def's `produces` by `agentFactIntents` — pure data,
  *   attached verbatim to the shaped outcome. Shaping stays pure: the
@@ -50,7 +51,6 @@ export const shapeAgentOutcome = (
   cfg: AgentDef,
   outputSchema: z.ZodType<Record<string, unknown>>,
   label: string,
-  hold: boolean,
   facts?: RunOutcomeFacts,
 ): RunOutcome => {
   if (cfg.output === AGENT_OUTPUT_FORMAT.JSON) {
@@ -66,13 +66,13 @@ export const shapeAgentOutcome = (
       mismatchNote: `${label}: the agent response violated its output schema`,
     });
     return {
-      status: hold ? NODE_RUN_STATUS.AWAITING_APPROVAL : NODE_RUN_STATUS.DONE,
+      status: NODE_RUN_STATUS.DONE,
       output,
       artifact: {
         kind: AGENT_OUTPUT_FORMAT.JSON,
         content: JSON.stringify(output, null, 2),
       },
-      event: `${label} output ready${hold ? ' — awaiting approval' : ''}`,
+      event: `${label} output ready`,
       eventData: { output_format: AGENT_OUTPUT_FORMAT.JSON },
       reply: '```json\n' + JSON.stringify(output, null, 2) + '\n```',
       ...(facts ? { facts } : {}),
@@ -91,10 +91,10 @@ export const shapeAgentOutcome = (
     });
   }
   return {
-    status: hold ? NODE_RUN_STATUS.AWAITING_APPROVAL : NODE_RUN_STATUS.DONE,
+    status: NODE_RUN_STATUS.DONE,
     output: { [AGENT_OUTPUT_FORMAT.MARKDOWN]: body },
     artifact: { kind: AGENT_OUTPUT_FORMAT.MARKDOWN, content: body },
-    event: `${label} output ready${hold ? ' — awaiting approval' : ''}`,
+    event: `${label} output ready`,
     eventData: { output_format: AGENT_OUTPUT_FORMAT.MARKDOWN },
     reply: body,
     ...(facts ? { facts } : {}),

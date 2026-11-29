@@ -40,14 +40,20 @@ export const jsonPayload = <S extends z.ZodType<Record<string, unknown> | null>>
   return parsed.success && parsed.data ? parsed.data : {};
 };
 
-/** A node trigger payload ({type, minutes?, wait_for?}) as the TS vocabulary shape. */
-export const parseNodeTrigger = (o: Record<string, unknown>): TemplateNodeTrigger => {
+/** A node trigger payload ({type, minutes?, wait_for?, wait_for_approval?}) as
+ *  the TS vocabulary shape. Lenient by design (row mapping stays feed-tolerant
+ *  like `jsonPayload`); the strict canonical parse lives in
+ *  `templates/nodeTrigger.ts`. */
+export const nodeTriggerFromRow = (o: Record<string, unknown>): TemplateNodeTrigger => {
   return {
     type: typeof o.type === "string" ? o.type : "auto",
     minutes: typeof o.minutes === "number" ? o.minutes : undefined,
     // the stored payload keeps the snake_case `wait_for` key (client + seeder
     // format); the TS vocabulary field is camelCase
     waitFor: typeof o.wait_for === "string" ? o.wait_for : undefined,
+    // the approval gate keeps its stored snake_case key (canonical contract,
+    // node-trigger-approval-split plan §2)
+    wait_for_approval: typeof o.wait_for_approval === "boolean" ? o.wait_for_approval : undefined,
   };
 };
 
@@ -67,7 +73,7 @@ export const templateNodeSpecFromRow = (
     label: row.label ?? row.nodeTemplate.name,
     joinMode: row.joinMode === "any" ? "any" : "all",
     config: jsonPayload(FlowTemplateNodeRow.shape.config, row.config),
-    trigger: parseNodeTrigger(jsonPayload(FlowTemplateNodeRow.shape.trigger, row.trigger)),
+    trigger: nodeTriggerFromRow(jsonPayload(FlowTemplateNodeRow.shape.trigger, row.trigger)),
     inputMap: jsonPayload(FlowTemplateNodeRow.shape.inputMap, row.inputMap),
     x: row.x,
     y: row.y,

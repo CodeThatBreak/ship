@@ -13,11 +13,18 @@ export function getStartViewPhase(
   triggerType?: string,
 ): StartViewPhase {
   if (status === FLOW_STATUS.FAILED) return START_VIEW_PHASE.FAILED;
+  if (status === FLOW_STATUS.AWAITING_APPROVAL) {
+    // the Start ran and published its values — they now hold for the generic
+    // approval gate (after-Start hold, node-trigger-approval-split plan §5)
+    return START_VIEW_PHASE.AWAITING_APPROVAL;
+  }
   if (status === FLOW_STATUS.PENDING) {
-    const canStartManually =
-      triggerType === NODE_TRIGGER_TYPE.MANUAL ||
-      triggerType === NODE_TRIGGER_TYPE.APPROVAL;
-    return canStartManually ? START_VIEW_PHASE.AWAITING : START_VIEW_PHASE.INACTIVE;
+    // only a manual start waits for the user's click; an auto start (with or
+    // without the approval gate) runs on its own — pending labels depend only
+    // on Manual vs Auto
+    return triggerType === NODE_TRIGGER_TYPE.MANUAL
+      ? START_VIEW_PHASE.AWAITING
+      : START_VIEW_PHASE.INACTIVE;
   }
   if (isTerminalFlowStatus(status)) {
     return hasPublishedValues ? START_VIEW_PHASE.PUBLISHED : START_VIEW_PHASE.COMPLETED;

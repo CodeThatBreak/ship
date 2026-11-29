@@ -7,8 +7,8 @@ import type { TriggerResult, TriggerSource } from "../../runtime/triggers/types/
 /**
  * The orchestrator surface {@link FlowChatService} drives — the engine
  * facade's def resolution, pre-claim status reads, the gateway claim door,
- * background wrapper and edge release (a deliberate narrow boundary, not a
- * public API; `FlowEngine` implements it).
+ * background wrapper and the post-terminal dispatch (a deliberate narrow
+ * boundary, not a public API; `FlowEngine` implements it).
  */
 export interface ChatHost {
   defOf(flowId: string, nodeKey: string): Promise<NodeDefinition>;
@@ -23,5 +23,7 @@ export interface ChatHost {
   }): Promise<TriggerResult>;
   bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
   ctx(flowId: string): Promise<FlowCtx>;
-  advanceFrom(flowId: string, fromKey: string): Promise<void>;
+  /** the post-terminal dispatch (step 07, Invariant 8): the registered
+   *  lifecycle effects, falling through to the edge walk when nothing claims */
+  postTerminal(flowId: string, nodeKey: string): Promise<void>;
 }

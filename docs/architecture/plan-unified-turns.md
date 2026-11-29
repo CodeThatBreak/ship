@@ -47,7 +47,7 @@ There is no `PlanStep.branch`, branch-scoped checklist/refine state, or plan dec
 `PlanOutputContract.applyTurnResult` parses the envelope, then:
 
 1. Reply-only → no write; the turn reverts to its pre-claim status via the declared `chatRevert` transition.
-2. Plan-bearing → the §3b apply guard checks node ownership/status; a valid plan is persisted by `PlanStore.persistPlan` (artifact meta `{ feedback, steps, refinedFrom }`), the checklist is synced, and the outcome waits for approval.
+2. Plan-bearing → the §3b apply guard checks node ownership/status; a valid plan is persisted by `PlanStore.persistPlan` (artifact meta `{ feedback, steps, refinedFrom }`), the checklist is synced, and the outcome follows the generic approval gate — `done`, held at `awaiting_approval` only when the flow's `wait_for_approval` flag is on (`NodeDefinition.applyOutcome` + `NodeApprovalPolicy`; the `PlanFinalizer` effect marks the artifact approved and releases the edges on either terminal).
 
 A single bounded feedback retry (`AgentOutputPipeline`) re-prompts the same agent on a retryable contract miss; the retry prompt appends exactly the schema-generated directive advertised by the `plan` and `plan_refine` templates (`AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA)`).
 

@@ -43,10 +43,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     promptNode: NODE_KEYS.BUILD,
     startLabel: "Start build",
   };
-  /** Engine-dispatch metadata (§T3): build approval is a built-in flow action
-   *  (the CR-creation chain), and the build kind occupies the chain's build role. */
-  override readonly builtinApproval = true;
-  override readonly supportsApprovalTrigger = true;
+  /** Engine-dispatch metadata (§T3): the build kind occupies the chain's build role. */
   override readonly chainRole = NODE_KEYS.BUILD;
   readonly promptKeys: readonly string[] = [NODE_KEYS.BUILD, "build_refine"];
   override readonly promptSections: readonly string[] = [NODE_KEYS.BUILD];
@@ -206,7 +203,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
           extraMeta: { feedback },
         });
         return {
-          status: "awaiting_approval" as const,
+          status: "done" as const,
           output: this.outputSchema.parse({ branch: branch ?? "", latestArtifact: art.id }),
           event: `build updated per feedback; new diff ready`,
           reply: result.result ?? "Done.",
@@ -285,7 +282,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       extraMeta: { recovered: true },
     });
     await this.applyOutcome(ctx, {
-      status: "awaiting_approval",
+      status: "done",
       output: this.outputSchema.parse({ branch, latestArtifact: art.id }),
       event: `build recovered on branch ${branch}; diff ready for review`,
       eventData: { stat: art.stat, recovered: true },

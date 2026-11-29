@@ -4,8 +4,6 @@ import { NODE_STATUS } from "../../constants/nodeStatus";
 import { EVENT_KIND } from "../../constants/vocabulary";
 import { isNodeTerminalSuccess } from "../transitions/constants/statusSets";
 import { InputContractError } from "../../errors/inputContractError";
-import { parseStartContract } from "@/modules/startContract/utils";
-import { nodeRegistry } from "../../nodes/registry";
 import { buildFlowContext, type FlowContextMap } from "../../context/flowVariables";
 import { evalInputMapOver } from "./utils/evalInputMap";
 import type { FlowCtx } from "../../nodes/shared/nodeSharedExports";
@@ -111,7 +109,7 @@ export class StageRunner {
    * then advance past it when it reached a success terminal. Manual triggers are never started here; debounced
    * targets arm their event-source wait.
    *
-   * An auto/approval node whose `wait_for` is `webhook` or `timer` does not
+   * An auto node whose `wait_for` is `webhook` or `timer` does not
    * run when it becomes eligible — it holds at `waiting` until the event
    * source delivers (a hook bound to this (flow, node) at flow creation / a
    * poller-driven timer), then `resumeNodeFromWebhook` / `processWaitTimers`
@@ -150,11 +148,7 @@ export class StageRunner {
         return;
       }
     }
-    // an approval-triggered entry node holds for the user, not for an output
-    // review: it publishes nothing until triggered, so the contract values are
-    // provided when the user starts it (same entry as a manual entry node)
-    if (tt === "approval" && spec?.defKey === nodeRegistry.entryKey() && parseStartContract(spec.config).length) return;
-    if (!opts.resumeWaiting && (tt === "auto" || tt === "approval")) {
+    if (!opts.resumeWaiting && tt === "auto") {
       // wait_for event sources gate eligibility (§6) — the pipeline source is
       // the built-in gate (it runs its own wait loop when it runs)
       if (wait === "webhook" || wait === "timer") {

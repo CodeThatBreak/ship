@@ -12,6 +12,7 @@
 import { testRun } from "@/tests/helpers/rawTestDb";
 import { beforeAll, describe, expect, it } from "vitest";
 import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
+import { until } from "../helpers/flowHarness";
 
 assignTestDatabase();
 
@@ -73,6 +74,12 @@ const jsonBody = async (res: Response): Promise<Record<string, unknown>> =>
 describe("agent-tools route", () => {
   it("dispatches a valid read_flow_state call — 200 with { ok, result.nodes }", async () => {
     const seed = await seedAttempt(1, NODE_KEYS.BUILD);
+    // synchronize on the mid-flight status the assertion pins: the claim's
+    // RUNNING write must be observed back before the tool reads it
+    await until(
+      async () => (await engineParts.nodeSupport.nodeStatus(seed.nodeId)) === NODE_STATUS.RUNNING,
+      "the claimed node to read back running",
+    );
     const res = await callRoute(seed, seed.apiToken, { tool: AGENT_TOOL.READ_FLOW_STATE });
     expect(res.status).toBe(200);
     const body = await jsonBody(res);

@@ -1,45 +1,34 @@
 import "server-only";
 
-import { NODE_TRIGGER_TYPES, WAIT_FOR_SOURCES } from "../constants/triggers";
+import { parseNodeTrigger } from "./nodeTrigger";
 import type { LintProblem } from "@/types/templateLint";
 
-/** Validate a node trigger mapping (type + wait_for vocabulary). */
+/**
+ * Validate a node trigger mapping against the FULL canonical contract
+ * (node-trigger-approval-split plan §2) by delegating to the ONE authority —
+ * `parseNodeTrigger` (`templates/nodeTrigger.ts`). Nothing is re-checked
+ * here: every parser rejection — non-mapping input, unknown trigger type
+ * (including the removed legacy `type: "approval"`), non-numeric `minutes`,
+ * unknown `wait_for` in either spelling, non-boolean `wait_for_approval`,
+ * and the rejected debounced + approval combination — becomes a
+ * `{ where, message, nodeKey }` lint problem carrying the parser's own
+ * message under the per-node context the other lint rules use. A nullish
+ * trigger stays lint-clean (the parser treats an absent `type` as `auto`).
+ */
 export const lintNodeTrigger = (
   where: string,
   raw: unknown,
   problems: LintProblem[],
   nodeKey: string,
-  supportsApprovalTrigger = true,
 ): void => {
   if (raw == null) return;
-  if (typeof raw !== "object" || Array.isArray(raw)) {
-    problems.push({ where, message: "node trigger must be a mapping", nodeKey });
-    return;
-  }
-  const rec = raw as Record<string, unknown>;
-  if (rec.type != null) {
-    if (typeof rec.type !== "string" || !(NODE_TRIGGER_TYPES as readonly string[]).includes(rec.type)) {
-      problems.push({
-        where,
-        message: `unknown node trigger type "${String(rec.type)}" — use one of: ${NODE_TRIGGER_TYPES.join(", ")}`,
-        nodeKey,
-      });
-    }
-  }
-  if (rec.type === "approval" && !supportsApprovalTrigger) {
+  try {
+    parseNodeTrigger(raw);
+  } catch (e: unknown) {
     problems.push({
       where,
-      message: "approval trigger is not supported by this node — use auto or manual",
+      message: e instanceof Error ? e.message : String(e),
       nodeKey,
     });
-  }
-  if (rec.waitFor != null) {
-    if (typeof rec.waitFor !== "string" || !(WAIT_FOR_SOURCES as readonly string[]).includes(rec.waitFor)) {
-      problems.push({
-        where,
-        message: `unknown wait_for source "${String(rec.waitFor)}" — use one of: ${WAIT_FOR_SOURCES.join(", ")}`,
-        nodeKey,
-      });
-    }
   }
 };

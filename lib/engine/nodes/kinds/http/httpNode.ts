@@ -206,14 +206,18 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     res: { status: number; headers: Record<string, string> },
     defaultOutput: Record<string, unknown>,
   ): Promise<RunOutcome> {
+    void ctx;
+    void rawInput;
     const validated = this.outputSchema.parse(output);
-    const hold = await this.holdsForApproval(ctx);
     const artifactBody = safeDigest(defaultOutput);
+    // the central approval gate (NodeDefinition.applyOutcome) holds a
+    // successful outcome when the flow's gate is on — the kind always returns
+    // `done` for a valid response
     return {
-      status: hold ? "awaiting_approval" : "done",
+      status: "done",
       output: validated as Record<string, unknown>,
       artifact: { kind: "json", content: JSON.stringify(artifactBody, null, 2) },
-      event: `${this.label} responded ${res.status}${hold ? " — awaiting approval" : ""}`,
+      event: `${this.label} responded ${res.status}`,
       eventData: { status: res.status },
       reply: "```json\n" + JSON.stringify(artifactBody, null, 2) + "\n```",
     };

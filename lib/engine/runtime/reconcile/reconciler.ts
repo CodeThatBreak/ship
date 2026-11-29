@@ -11,6 +11,8 @@ import type { WaitStore } from "../waits/waitStore";
 import { ApprovedHandler } from "./approvedHandler";
 import { AwaitingApprovalHandler } from "./awaitingApprovalHandler";
 import { FLOW_SELECT } from "./constants/flowSelect";
+import { RECENTLY_SETTLED_SECONDS } from "./constants/recencyWindow";
+import { DoneHandler } from "./doneHandler";
 import { RecoveryDriver } from "./recoveryDriver";
 import { RunningHandler } from "./runningHandler";
 import type { NodeStateView, RecoveryHost } from "./types/reconcile";
@@ -21,7 +23,9 @@ import { WaitingHandler } from "./waitingHandler";
  * it toward terminal-or-actionable (Invariant 3, step 03): `running` with an
  * expired lease → recovery; `waiting` past its durable deadline → fire;
  * `waiting`/`awaiting_approval` with a dead upstream → failed + event;
- * `approved` build without an MR → revert to `awaiting_approval`.
+ * `approved` build without an MR → revert to `awaiting_approval`; a gate-off
+ * build resting `done` without an MR and without a live `mr_create` job →
+ * revert to `failed` (node-trigger-approval-split plan §4.3).
  *
  * The pass is idempotent and cheap (lease/wait comparisons in SQL on
  * DB-server time), so it runs every worker tick and on flow open — the old
@@ -37,6 +41,7 @@ export class Reconciler {
   private readonly waiting: WaitingHandler;
   private readonly awaitingApproval: AwaitingApprovalHandler;
   private readonly approved: ApprovedHandler;
+  private readonly done: DoneHandler;
 
   constructor(opts: {
     transitions?: TransitionAuthority;
@@ -51,6 +56,7 @@ export class Reconciler {
     this.waiting = new WaitingHandler(transitions, events, opts.waits ?? flowEngine.waitsStore);
     this.awaitingApproval = new AwaitingApprovalHandler(transitions, events);
     this.approved = new ApprovedHandler(transitions, events);
+    this.done = new DoneHandler(transitions, events, engineParts.nodeSupport);
   }
 
   /**
@@ -77,10 +83,12 @@ export class Reconciler {
     const nodes = await db.prisma.$queryRawUnsafe<NodeStateView[]>(
       `SELECT id, node_key AS "nodeKey", status, attempt_id AS "attemptId",
           (lease_until IS NULL OR lease_until <= now()) AS "leaseExpired",
-          (wait_until IS NOT NULL AND wait_until <= now()) AS "waitDue"
+          (wait_until IS NOT NULL AND wait_until <= now()) AS "waitDue",
+          (updated_at > now() - make_interval(secs => $2)) AS "recentlySettled"
        FROM nodes
-       WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved')`,
+       WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved','done')`,
       flow.id,
+      RECENTLY_SETTLED_SECONDS,
     );
     for (const node of nodes) {
       try {
@@ -100,6 +108,10 @@ export class Reconciler {
         }
         if (node.status === "approved") {
           await this.approved.handle(flow, node);
+          continue;
+        }
+        if (node.status === "done") {
+          await this.done.handle(flow, node);
         }
       } catch (e: unknown) {
         await db.emitEvent(

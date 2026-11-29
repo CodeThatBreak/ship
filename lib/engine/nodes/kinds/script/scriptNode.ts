@@ -222,12 +222,15 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   }
 
   private async finish(ctx: FlowCtx, output: Record<string, unknown>, stdout: string): Promise<RunOutcome> {
-    const hold = await this.holdsForApproval(ctx);
+    void ctx;
+    // the central approval gate (NodeDefinition.applyOutcome) holds a
+    // successful outcome when the flow's gate is on — the kind always returns
+    // `done` for a finished script
     return {
-      status: hold ? "awaiting_approval" : "done",
+      status: "done",
       output,
       artifact: { kind: "json", content: JSON.stringify(output, null, 2), meta: { stdout: stdout.slice(0, 20_000) } },
-      event: `${this.label} output ready${hold ? " — awaiting approval" : ""}`,
+      event: `${this.label} output ready`,
       eventData: { output_format: "json" },
       reply: "```json\n" + JSON.stringify(output, null, 2) + "\n```",
     };

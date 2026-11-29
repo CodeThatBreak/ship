@@ -14,7 +14,7 @@ import {
   type EditorNode,
   type EditorNodePatch,
 } from '@/components/templateEditor/types';
-import { TRIGGER_TYPES } from '@/components/templateEditor/constants';
+import { triggerHeadingLabel } from '@/components/templateEditor/constants';
 import { iconForIconName } from '@/components/templateEditor/icons';
 import { EDITOR_NODE_KIND } from '../../../../../constants/editorGraph';
 import { nodeTypeLabel } from '../../../../../utils/nodeTypeLabel';
@@ -29,7 +29,7 @@ export function EditorNodeDrawerHeader({
   onPatch: (patch: EditorNodePatch) => void;
 }) {
   const NodeIcon = iconForIconName(node.icon, node.kind, node.catalogName);
-  const triggerLabel = TRIGGER_TYPES[node.trigger.type]?.label ?? node.trigger.type;
+  const triggerLabel = triggerHeadingLabel(node.trigger);
 
   return (
     <SheetHeader className="p-3">

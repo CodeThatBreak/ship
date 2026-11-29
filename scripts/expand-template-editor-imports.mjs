@@ -28,7 +28,6 @@ const SYMBOL_TO_MODULE = {
   contractConfigSignature: `${BASE}/utils/contractRequest`,
   contractRelevantConfig: `${BASE}/utils/contractRequest`,
   nodeContractQueryOptions: `${BASE}/queries`,
-  describeTrigger: `${BASE}/types`,
   nodeLabel: `${BASE}/types`,
   nodeRelationships: `${BASE}/types`,
   isPlanDownstream: `${BASE}/types`,

@@ -26,7 +26,6 @@ const contract: NodeContract = {
   kind: "agent",
   input: {},
   output: {},
-  supportsApprovalTrigger: true,
   config: {
     fields: [
       { key: "mode", label: "Mode", type: "select" },

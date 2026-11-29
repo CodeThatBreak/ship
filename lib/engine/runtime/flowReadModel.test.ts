@@ -75,4 +75,58 @@ describe("FlowReadModel.get", () => {
 
     artifactFindMany.mockRestore();
   });
+
+  it("exposes the node trigger's approval gate (waitForApproval) from the graph snapshot", async () => {
+    const taskId = "task_rm_gate";
+    const flowId = "flw_rm_gate";
+    const graph = {
+      templateId: "tpl_rm_gate",
+      version: 1,
+      flowTrigger: { type: "manual" },
+      nodes: [
+        {
+          key: "probe",
+          defKey: "nt_st_summarize",
+          nodeTemplateId: "nt_st_summarize",
+          catalogKind: "builtin",
+          label: "Probe",
+          joinMode: "all",
+          config: {},
+          trigger: { type: "auto", wait_for_approval: true },
+          inputMap: {},
+        },
+      ],
+      edges: [],
+    };
+    await testRun(
+      `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      taskId, "generic", "RM-GATE", "read model gate", "open", "task", "P2",
+    );
+    await testRun(
+      `INSERT INTO flows (id, task_id, name, status, template_graph, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      flowId, taskId, "read model gate", "active", JSON.stringify(graph), now(), now(),
+    );
+    await testRun(
+      `INSERT INTO nodes (id, flow_id, node_key, type, status, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      "node_rm_gate", flowId, "probe", "nt_st_summarize", "done", now(), now(),
+    );
+
+    const host = {
+      nodeStatus: async () => "",
+      setNodeStatus: async () => false,
+      claimNode: async () => "attempt",
+      bg: () => {},
+      nodeConfigFor: async () => ({}),
+      chainBusy: async () => false,
+      startNodeStage: async () => {},
+    };
+    const waits = new WaitStore(host, engineParts.events);
+    const readModel = new FlowReadModel(waits);
+
+    const snapshot = await readModel.get(flowId);
+    expect(snapshot?.nodes[0]?.trigger).toEqual({
+      type: "auto",
+      waitForApproval: true,
+    });
+  });
 });

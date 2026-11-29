@@ -7,9 +7,12 @@
  * required. One condition, two beneficiaries: the gate-only template's auto
  * gate runs at creation, and the resolve-only template's listener finally
  * arms for UI-created flows (resolve-external-branch.md B1's UI-create half).
- * All-manual/approval entries stay quiet, and the built-in SDLC template is
- * unchanged (its entry plan node is manual; its auto pipeline node is not
- * entry-position).
+ * All-manual entries stay quiet, and the built-in SDLC template is unchanged
+ * (its entry plan node is manual; its auto pipeline node is not
+ * entry-position). An entry node carrying the approval gate
+ * (`wait_for_approval`) RUNS and holds after publishing — the documented
+ * approval-Start semantics change (node-trigger-approval-split plan §5/§8).
+ *
  *
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
@@ -135,11 +138,11 @@ describe("J1/B1 shared regression — the resolve-only template arms at creation
 });
 
 describe("J1 negative pins", () => {
-  it("a template whose entry nodes are all manual/approval does NOT auto-start", async () => {
+  it("a template whose entry nodes are all manual does NOT auto-start", async () => {
     const flowId = await harness.seedInlineFlow(
       [
         { key: "plan", def: "nt_plan", trigger: { type: "manual" } },
-        { key: "build", def: "nt_build", trigger: { type: "approval" } },
+        { key: "build", def: "nt_build", trigger: { type: "manual" } },
       ],
       [],
     );
@@ -148,6 +151,15 @@ describe("J1 negative pins", () => {
     expect(await harness.nodeStatus(flowId, "build")).toBe("pending");
     expect(flowEngine.transitions.records(flowId)).toHaveLength(0);
   });
+
+  it("an entry node carrying the approval gate starts (runs to its hold) — the documented approval-Start semantics change", async () => {
+    const flowId = await harness.seedInlineFlow(
+      [{ key: "start", def: "nt_start", trigger: { type: "auto", wait_for_approval: true } }],
+      [],
+    );
+    await until(async () => (await harness.nodeStatus(flowId, "start")) === "awaiting_approval", "the gated entry to run and hold", 10_000);
+    expect(await harness.nodeStatus(flowId, "start")).toBe("awaiting_approval");
+  }, 15_000);
 
   it("the SDLC builtin path is unchanged — the manual plan entry still holds and the auto pipeline node (not entry-position) never starts", async () => {
     const flowId = await harness.seedSdlcFlow();

@@ -13,7 +13,7 @@ import {
   RESOLVED_BY_AGENT,
   RUN_AGENT_REF,
 } from "../../constants/vocabulary";
-import { NODE_LEASE_SECONDS, RUN_LEASE_SECONDS } from "../../constants/leases";
+
 import type { HostNote } from "../../ports/gitHost";
 import type { EngineNodeStatus } from "../../constants/nodeStatus";
 import type {
@@ -23,6 +23,7 @@ import type {
 import type { TransitionAuthority } from "../../runtime/transitions/nodeTransitions";
 import { parseNodeJsonPatch } from "./nodeSupport/utils/ormRows";
 import { loadStampedArtifactMeta } from "./nodeSupport/utils/dryRunArtifactMeta";
+import { stampNodeLease, stampRunLease } from "./nodeSupport/utils/leaseRows";
 import { jsonInput, parseRow, parseRows } from "@/lib/db/ormRowHelpers";
 import {
   lastRunAgentId,
@@ -30,6 +31,7 @@ import {
   registerStartupRunRows,
   setRunAgentIdRow,
 } from "./nodeSupport/utils/runRows";
+import type { NodeApprovalPolicy } from "../../runtime/triggers/nodeApprovalPolicy";
 
 /**
  * Persistence helpers for node rows, artifacts, runs and flow-feed events —
@@ -46,7 +48,28 @@ import {
  * Must never: write `nodes.status` or `attempt_id` outside the authority.
  */
 export class NodeSupport {
-  constructor(private readonly transitions: TransitionAuthority) {}
+  private readonly approvals: NodeApprovalPolicy | undefined;
+
+  constructor(
+    private readonly transitions: TransitionAuthority,
+    /** The central approval gate (node-trigger-approval-split-plan §3.1).
+     *  Injected by the composition root; omitted only by direct test
+     *  constructions, which then never hold. */
+    approvals?: NodeApprovalPolicy,
+  ) {
+    this.approvals = approvals;
+  }
+
+  /**
+   * Whether this flow's node holds its successful output for user approval —
+   * the ONE consult `NodeDefinition.applyOutcome` makes to normalize a
+   * successful outcome. Without an injected policy (test constructions) the
+   * answer is never.
+   */
+  requiresApproval(flowId: string, nodeKey: string): Promise<boolean> {
+    if (!this.approvals) return Promise.resolve(false);
+    return this.approvals.requiresApproval(flowId, nodeKey);
+  }
 
   /** One pure-DB sequence in a transaction — or joined to the caller's tx (step 06, Invariant 7). */
   transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, tx?: Prisma.TransactionClient): Promise<T> {
@@ -115,30 +138,10 @@ export class NodeSupport {
    * reconciler's liveness test is `lease_until > now()`.
    */
   async heartbeatLeases(nodeId: string, runRef: string | null): Promise<void> {
-    await this.stampNodeLease(nodeId);
+    await stampNodeLease(nodeId);
     if (runRef) {
-      await this.stampRunLease(runRef);
+      await stampRunLease(runRef);
     }
-  }
-
-  /**
-   * Lease invariant (step 03, Invariant 2): a `running` node is alive while
-   * `nodes.lease_until > now()`. The stamp is interval arithmetic on
-   * DB-server time (`make_interval` has no Prisma equivalent) — kept raw,
-   * isolated here as the ONLY raw `nodes` write in this seam, touching
-   * `lease_until` only (never `status`/`attempt_id`).
-   */
-  private async stampNodeLease(nodeId: string): Promise<void> {
-    await db.prisma.$executeRawUnsafe(
-      `UPDATE nodes SET lease_until = now() + make_interval(secs => $1) WHERE id=$2`,
-      NODE_LEASE_SECONDS, nodeId);
-  }
-
-  /** Run-lease half of the same invariant: `runs.lease_until > now()` while the agent runs. */
-  private async stampRunLease(runRef: string): Promise<void> {
-    await db.prisma.$executeRawUnsafe(
-      `UPDATE runs SET lease_until = now() + make_interval(secs => $1) WHERE run_ref=$2`,
-      RUN_LEASE_SECONDS, runRef);
   }
 
   // ── transition-authority delegates (Invariant 1 funnels) ─────────────────
@@ -272,7 +275,18 @@ export class NodeSupport {
   // ── artifacts ────────────────────────────────────────────────────────────
 
   /**
-   * The flow's latest artifact of a kind (by version), optionally scoped to
+   * Mark one artifact version approved — the plan finalization effect's
+   * acceptance write (approve_plan's successor, node-trigger-approval-split
+   * plan §4.1). Idempotent: a re-approve keeps the row approved.
+   */
+  async approveArtifact(id: string): Promise<void> {
+    await db.prisma.artifact.updateMany({
+      where: { id },
+      data: { status: ARTIFACT_STATUS.APPROVED },
+    });
+  }
+
+  /** The flow's latest artifact of a kind (by version), optionally scoped to
    * the node rows of one type (e.g. only the plan node's plan artifacts when
    * a template holds several nodes that save the same kind). Raw meta comes
    * back unparsed — callers own their schema.

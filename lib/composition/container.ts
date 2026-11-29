@@ -95,7 +95,19 @@ export const createEngineParts = (): EngineParts => {
   const events = new TransitionEvents();
   const contracts = new ContractPipeline();
   const transitions = new TransitionAuthority(attemptRegistry, events, contracts);
-  const nodeSupport = new NodeSupport(transitions);
+  // the central approval gate (node-trigger-approval-split-plan §3.1): every
+  // node outcome consults it. Both dependencies are call-time imports — the
+  // policy's graph read would cycle the boot graph as a static import (the
+  // CreateChangeRequestTool precedent).
+  const approvalPolicy: import("../engine/runtime/triggers/nodeApprovalPolicy").NodeApprovalPolicy = {
+    requiresApproval: async (flowId, nodeKey) => {
+      const { GraphNodeApprovalPolicy } = await import("../engine/runtime/triggers/graphNodeApprovalPolicy");
+      const { templateStore } = await import("../engine/templates/templateStore");
+      return new GraphNodeApprovalPolicy({ graphForFlow: (id) => templateStore.graphForFlow(id) })
+        .requiresApproval(flowId, nodeKey);
+    },
+  };
+  const nodeSupport = new NodeSupport(transitions, approvalPolicy);
   const triggers = new TriggerGateway(transitions, events);
   // step 08 (Invariant 10): the agent self-repair surface — built-in tool
   // executors registered here; per-kind capability lives on the defs.

@@ -57,7 +57,10 @@ export type CancelPayload = z.infer<typeof cancelPayloadSchema>;
  * absent = the flow-level MR; `emitNodeKey` is the build node (the commit-fix
  * stage the fix attempts claim, and the node a budget-exhausted handback
  * reverts). `gateKey`/`reviewKey` ride along so the re-claim path resets the
- * same nodes the inline path would.
+ * same nodes the inline path would. `approvalRequired` is the flow's approval
+ * gate AT ENQUEUE TIME — the handler's exhausted-commit-fix terminal choice
+ * (handback vs failure); absent on pre-cutover payloads, which the handler
+ * reads as gate-on (`?? true` — node-trigger-approval-split plan §4.3).
  */
 export const mrCreatePayloadSchema = z.object({
   flowId: z.string().min(1),
@@ -68,6 +71,7 @@ export const mrCreatePayloadSchema = z.object({
   /** named branch fact: defer gate/review reset to the caller that owns all targets */
   skipGateReviewReset: z.boolean().optional(),
   maxCommitFixAttempts: z.number().int().positive().optional(),
+  approvalRequired: z.boolean().optional(),
 });
 
 export type MrCreatePayload = z.infer<typeof mrCreatePayloadSchema>;

@@ -39,6 +39,7 @@ const makeContract = () => {
       saved.push({ kind, meta, content });
       return { id: 'art_new', version: 7 };
     },
+    requiresApproval: () => Promise.resolve(false),
   } as unknown as NodeSupport;
   const store = {
     // no previous version in this stubbed world — provenance records version 0
@@ -129,7 +130,9 @@ describe('PlanOutputContract.applyTurnResult (whole publish)', () => {
       })
     );
     if (!outcome) throw new Error('expected plan-bearing outcome');
-    expect(outcome.status).toBe('awaiting_approval');
+    // the outcome finishes done — the central approval gate (applyOutcome +
+    // NodeApprovalPolicy) holds it, not the plan contract
+    expect(outcome.status).toBe('done');
     expect(outcome.output).toMatchObject({ latestArtifact: 'art_new', version: 7 });
     expect(outcome.event).toBe('plan v7 ready for review · 2 steps');
     expect(saved[0]?.text).toBe('# P');

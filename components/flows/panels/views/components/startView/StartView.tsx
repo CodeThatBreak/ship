@@ -1,8 +1,9 @@
 'use client';
 
 import { useCallback } from 'react';
-import { NODE_TRIGGER_TYPE } from '@/constants/flow';
 import { PanelShell } from '@/components/flows/panels/components/shell/PanelShell';
+import { useNodePanel } from '@/components/flows/panels/context';
+import { FLOW_ACTION } from '@/constants/flow';
 import { StartViewContent } from './components/StartViewContent';
 import { StartValuesDialog } from './components/startViewDialog/StartValuesDialog';
 import { useStartValuesDialog } from './components/startViewDialog/hooks/useStartValuesDialog';
@@ -20,6 +21,7 @@ function assertNeverAction(action: never): never {
 
 /** Thin composition for the Start node's shell, state content, and values dialog. */
 export default function StartViewPanel() {
+  const { action } = useNodePanel();
   const {
     node,
     flow,
@@ -40,14 +42,12 @@ export default function StartViewPanel() {
     Object.keys(output).length > 0,
     node.trigger?.type,
   );
-  const approvalStart = node.trigger?.type === NODE_TRIGGER_TYPE.APPROVAL;
 
   const actions = buildStartViewActions({
     phase,
     actionPending,
     needsInput,
     missingRequiredCount,
-    approvalStart,
     hasFields: fields.length > 0,
   });
 
@@ -60,11 +60,14 @@ export default function StartViewPanel() {
         case START_VIEW_CTA_ACTION.EDIT_VALUES:
           open();
           return;
+        case START_VIEW_CTA_ACTION.APPROVE:
+          action(FLOW_ACTION.APPROVE_NODE, { nodeKey: node.nodeKey });
+          return;
         default:
           return assertNeverAction(actionId);
       }
     },
-    [start, open]
+    [action, node.nodeKey, start, open]
   );
 
   return (
@@ -78,7 +81,6 @@ export default function StartViewPanel() {
       >
         <StartViewContent
           phase={phase}
-          approvalStart={approvalStart}
           needsInput={needsInput}
           missingRequiredCount={missingRequiredCount}
           fieldCount={fields.length}
@@ -94,7 +96,6 @@ export default function StartViewPanel() {
         fields={fields}
         form={formState}
         failed={phase === START_VIEW_PHASE.FAILED}
-        approvalStart={approvalStart}
         missingRequiredCount={missingRequiredCount}
       />
     </>

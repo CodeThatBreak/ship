@@ -426,17 +426,18 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * failure — never a fabricated empty-response placeholder); json output
    * rides the ONE agent-output pipeline (step 05) via `finalizeOutput`.
    * `contract` is the caller's RUN-scoped schema (the effective merged
-   * config compiled once per run). The approval hold is computed per attempt
-   * from the flow graph.
+   * config compiled once per run). A valid output finishes `done` — the
+   * central approval gate holds it (NodeDefinition.applyOutcome).
    */
-  private async applyOutput(
+  private applyOutput(
     ctx: FlowCtx,
     text: string,
     cfg: AgentDef,
     contract: z.ZodType<Record<string, unknown>>,
     facts?: RunOutcomeFacts,
-  ): Promise<RunOutcome> {
-    return shapeAgentOutcome(text, cfg, contract, this.label, await this.holdsForApproval(ctx), facts);
+  ): RunOutcome {
+    void ctx;
+    return shapeAgentOutcome(text, cfg, contract, this.label, facts);
   }
 }
 

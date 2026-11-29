@@ -72,7 +72,7 @@ describe("create_change_request verb (task 11 — design §4.2, findings A4/F2)"
       effects: { afterApproval: ["create_change_request"] },
     });
     const flowId = await harness.seedInlineFlow(
-      [{ key: "changelog", def: templateId, trigger: { type: "approval" } }],
+      [{ key: "changelog", def: templateId, trigger: { type: "auto", wait_for_approval: true } }],
       [],
     );
     agent.pushRun({ status: "finished", result: "# changelog", git: { branches: [{ branch: "feat/changelog" }] } });
@@ -111,7 +111,7 @@ describe("create_change_request verb (task 11 — design §4.2, findings A4/F2)"
       effects: { afterApproval: ["create_change_request"] },
     });
     const flowId = await harness.seedInlineFlow(
-      [{ key: "changelog", def: templateId, trigger: { type: "approval" } }],
+      [{ key: "changelog", def: templateId, trigger: { type: "auto", wait_for_approval: true } }],
       [],
     );
     agent.pushRun({ status: "finished", result: "# no git work reported" });

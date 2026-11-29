@@ -71,15 +71,25 @@ describe("engine chain-role routing (T3)", () => {
     });
   });
 
-  it("plan and build approvals belong to their built-in flow actions (the flag, not the key)", async () => {
+  it("plan and build approvals are the generic approve_node — no built-in rejection (the flags are gone)", async () => {
     const flowId = await seedFlow(3);
     for (const [nodeKey, type] of [[NODE_KEYS.PLAN, NODE_KEYS.PLAN], [NODE_KEYS.BUILD, NODE_KEYS.BUILD]] as const) {
       await testRun(
         `INSERT INTO nodes (id, flow_id, node_key, type, status, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
         `node_${flowId}_${nodeKey}`, flowId, nodeKey, type, "awaiting_approval", now(), now(),
       );
-      await expect(engine.approvals.approveNode(flowId, nodeKey))
-        .rejects.toThrow(`${nodeKey} approval belongs to its built-in flow actions`);
+    }
+    // the plan finalizer's loud pre-check: the plan artifact must exist
+    await testRun(
+      `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, status, created_at)
+       VALUES ($1,$2,$3,'plan',1,'{}','draft',$4)`,
+      `art_${flowId}`, `node_${flowId}_${NODE_KEYS.PLAN}`, flowId, now(),
+    );
+    for (const nodeKey of [NODE_KEYS.PLAN, NODE_KEYS.BUILD] as const) {
+      // the approve transition's from-set is the fence — the node IS
+      // awaiting_approval here, so the generic door accepts every kind (the
+      // registered effects own plan/build follow-ons)
+      await expect(engine.approvals.approveNode(flowId, nodeKey)).resolves.toEqual({ started: true });
     }
   });
 
@@ -157,7 +167,7 @@ describe("engine chain-role routing (T3)", () => {
     expect((await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, `node_${flowId}_plan`))?.status).toBe("running");
   });
 
-  it("approvePlan skips when the plan node is running (refine in flight)", async () => {
+  it("approveNode skips when the plan node is running (refine in flight)", async () => {
     const flowId = await seedFlow(5);
     const planKey = await engine.keyOfRole(flowId, NODE_KEYS.PLAN);
     if (!planKey) throw new Error("expected plan key");
@@ -172,15 +182,14 @@ describe("engine chain-role routing (T3)", () => {
       now(),
       now(),
     );
-    // the approve door needs the plan artifact present (it is validated
-    // before the transition); with it seeded, the running node loses the
-    // approve transition atomically and emits the typed skip event
+    // the approve transition's from-set IS the fence — the running node loses
+    // the approve atomically and emits the typed skip event
     await testRun(
       `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, status, created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
       `art_${flowId}`, `node_${flowId}_plan`, flowId, "plan", 1, "{}", "draft", now(),
     );
-    const result = await engine.approvals.approvePlan(flowId);
+    const result = await engine.approvals.approveNode(flowId, planKey);
     expect(result).toEqual({ started: false, skipped: true, reason: "skipped_duplicate_trigger" });
     const skips = await testAll(
       `SELECT type FROM events WHERE flow_id=$1 AND type='skipped_duplicate_trigger'`,

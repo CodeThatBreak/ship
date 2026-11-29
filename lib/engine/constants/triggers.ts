@@ -11,14 +11,17 @@ export const FLOW_TRIGGER_TYPES = ["manual", "schedule"] as const;
 /** The task type assumed when a template's trigger declares none — the first
  *  registered provider kind ("none" when nothing registers). */
 export const NO_TASK_TYPE = "none";
-/** Per-node trigger types (debounced + wait_for wiring is engine-supported). */
-export const NODE_TRIGGER_TYPES = ["auto", "manual", "approval", "debounced"] as const;
+/** Per-node trigger types (debounced + wait_for wiring is engine-supported).
+ *  The legacy `approval` start mode was removed by the node-trigger-approval
+ *  split (node-trigger-approval-split-plan §2/§8): the start mode is
+ *  auto | manual | debounced, and approval is the independent
+ *  `wait_for_approval` gate. */
+export const NODE_TRIGGER_TYPES = ["auto", "manual", "debounced"] as const;
 /** The same vocabulary keyed for comparisons — code reads
- *  `NODE_TRIGGER_TYPE.APPROVAL`, never the literal. */
+ *  `NODE_TRIGGER_TYPE.AUTO`, never the literal. */
 export const NODE_TRIGGER_TYPE = {
   AUTO: "auto",
   MANUAL: "manual",
-  APPROVAL: "approval",
   DEBOUNCED: "debounced",
 } as const;
 export type NodeTriggerType = (typeof NODE_TRIGGER_TYPE)[keyof typeof NODE_TRIGGER_TYPE];

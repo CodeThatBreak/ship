@@ -122,10 +122,13 @@ export class TemplateSeeder {
           updatedAt: now,
         },
       });
-      // (node key, trigger) — minutes mirrors the resolve quiet-period default
+      // (node key, trigger) — minutes mirrors the resolve quiet-period default.
+      // Plan and Build carry the approval gate ON (wait_for_approval) to
+      // preserve their pre-split hold-for-approval behavior
+      // (node-trigger-approval-split plan §6.3/§8).
       const sdlcNodes: readonly FlowTemplateNodeSeed[] = [
-        { nodeKey: NODE_KEYS.PLAN, nodeTemplateId: `nt_${NODE_KEYS.PLAN}`, trigger: { type: "manual" } },
-        { nodeKey: NODE_KEYS.BUILD, nodeTemplateId: `nt_${NODE_KEYS.BUILD}`, trigger: { type: "approval" } },
+        { nodeKey: NODE_KEYS.PLAN, nodeTemplateId: `nt_${NODE_KEYS.PLAN}`, trigger: { type: "manual", wait_for_approval: true } },
+        { nodeKey: NODE_KEYS.BUILD, nodeTemplateId: `nt_${NODE_KEYS.BUILD}`, trigger: { type: "auto", wait_for_approval: true } },
         { nodeKey: NODE_KEYS.PIPELINE, nodeTemplateId: `nt_${NODE_KEYS.PIPELINE}`, trigger: { type: "auto", wait_for: "pipeline" } },
         { nodeKey: NODE_KEYS.REVIEW, nodeTemplateId: `nt_${NODE_KEYS.REVIEW}`, trigger: { type: "auto" } },
         { nodeKey: NODE_KEYS.RESOLVE, nodeTemplateId: `nt_${NODE_KEYS.RESOLVE}`, trigger: { type: "debounced", minutes: 10, wait_for: "comments" } },
@@ -288,7 +291,7 @@ export class TemplateSeeder {
       },
       {
         id: "nt_st_worth_fixing", key: "worth_fixing", kind: "decision", name: "Worth fixing?", icon: "Split",
-        description: "Agent proposes; with trigger: approval the user disposes (§4.3)",
+        description: "Agent proposes; with the approval gate on the user disposes",
         config: {
           source: "agent",
           question: "Given the triage result, is this issue worth an automated fix PR?",
@@ -407,7 +410,10 @@ export class TemplateSeeder {
             key: "triage", nodeTemplateId: "nt_st_triage", trigger: { type: "auto" }, config: {},
             inputMap: { summary: "trigger.payload.issue.title", stack: "trigger.payload.issue.stacktrace" },
           },
-          { key: "worth_fixing", nodeTemplateId: "nt_st_worth_fixing", trigger: { type: "approval" }, config: {}, inputMap: {} },
+          // the declarative decision's approval hold (agent proposes, user
+          // disposes) — the canonical gate shape (the legacy `type: "approval"`
+          // behaved like auto + hold)
+          { key: "worth_fixing", nodeTemplateId: "nt_st_worth_fixing", trigger: { type: "auto", wait_for_approval: true }, config: {}, inputMap: {} },
           { key: "open_pr", nodeTemplateId: "nt_st_open_pr", trigger: { type: "auto" }, config: {}, inputMap: {} },
           { key: "notify", nodeTemplateId: "nt_st_triage_notify", trigger: { type: "auto" }, config: {}, inputMap: {} },
         ],

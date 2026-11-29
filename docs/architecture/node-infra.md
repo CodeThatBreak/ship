@@ -3,7 +3,7 @@ node_key: node-infra
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-26
+last_reviewed: 2026-11-30
 ---
 
 # Node infrastructure
@@ -33,9 +33,9 @@ The abstract root class. Each def declares:
 
 - **Identity and graph** — `key`, `label`, `order`, `edges` (`[target, "next" | "loop"]`), `isEntry` for the flow-opening kind.
 - **Contracts** — `inputSchema` (strict run input), `outputSchema` (persisted `output` column), `configSchema` / `configFields` (typed knobs driving the auto-generated configurator form), `outputContract()` for the Contract tab, `choices()` for decision kinds.
-- **Engine-dispatch metadata** — call sites key off these flags, never literal def keys: `builtinApproval` (approval is a builtin flow action, not generic `approve_node`), `chainRole` (`plan` | `build` | `review` | `resolve`), `resourceArtifacts`, `waitForKind`, `promptKeys` / `promptSections`.
-- **Lifecycle** — `run(ctx, input, config)` → `RunOutcome`; `triggerInput` / `triggerRuns` for auto-start bundles (the build trigger yields a single run); `recover()` for restart recovery.
-- **Persistence** — `applyOutcome` is THE one finish path (artifact, validated output, status, lifecycle event) shared by normal runs, no-run outcomes, and recovery, with optional `attempt_id` fencing via `RunSupersededError`.
+- **Engine-dispatch metadata** — call sites key off these flags, never literal def keys: `chainRole` (`plan` | `build` | `review` | `resolve`), `resourceArtifacts`, `waitForKind`, `promptKeys` / `promptSections`. There is no per-kind approval metadata: the approval gate is the one generic `wait_for_approval` trigger flag every def reads through `NodeSupport.requiresApproval` (`GraphNodeApprovalPolicy` over the frozen graph), consulted by `applyOutcome` in the same way for every kind.
+- **Lifecycle** — `run(ctx, input, config)` → `RunOutcome`; `triggerInput` / `triggerRuns` for auto-start bundles (the plan trigger materializes the initial chat prompt, the build trigger yields a single run); `recover()` for restart recovery.
+- **Persistence** — `applyOutcome` is THE one finish path (artifact, validated output, status, lifecycle event) shared by normal runs, no-run outcomes, and recovery, with optional `attempt_id` fencing via `RunSupersededError`. It is also the ONE approval gate: a successful `done` outcome holds at `awaiting_approval` whenever the flow's `wait_for_approval` flag is on (`NodeSupport.requiresApproval`), for every kind alike — `failed` outcomes and explicit domain waits (a manual decision's branch hold) pass unchanged.
 
 Shared services are constructor-injected with singleton defaults (`NodeSupport`, `FlowContextHelper`) — tests pass their own instances.
 

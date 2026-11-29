@@ -49,6 +49,21 @@ describe("transitionTable", () => {
     }
   });
 
+  it("the build commit-fix rows span both terminals (node-trigger-approval-split plan §4.3)", () => {
+    // the automatic commit-fix claims from the gate-off success terminal too
+    expect(isDeclaredPair("commitFix", NODE_STATUS.APPROVED, NODE_STATUS.RUNNING)).toBe(true);
+    expect(isDeclaredPair("commitFix", NODE_STATUS.DONE, NODE_STATUS.RUNNING)).toBe(true);
+    // the handback restores the terminal the enqueue-time gate picked
+    expect(isDeclaredPair("commitFixHandback", NODE_STATUS.RUNNING, NODE_STATUS.APPROVED)).toBe(true);
+    expect(isDeclaredPair("commitFixHandback", NODE_STATUS.AWAITING_APPROVAL, NODE_STATUS.APPROVED)).toBe(true);
+    expect(isDeclaredPair("commitFixHandback", NODE_STATUS.RUNNING, NODE_STATUS.DONE)).toBe(true);
+    expect(() => resolveToStatus("commitFixHandback")).toThrow(/several declared targets/);
+    // the gate-off MR failure is a declared revert from either terminal
+    expect(isDeclaredPair("mrFail", NODE_STATUS.APPROVED, NODE_STATUS.FAILED)).toBe(true);
+    expect(isDeclaredPair("mrFail", NODE_STATUS.DONE, NODE_STATUS.FAILED)).toBe(true);
+    expect(isClaimKey("commitFix")).toBe(true);
+  });
+
   it("claims are the only transitions into running", () => {
     for (const [key, entry] of Object.entries(TRANSITION_TABLE)) {
       const row: TransitionRow = entry;

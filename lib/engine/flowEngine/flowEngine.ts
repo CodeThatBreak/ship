@@ -46,7 +46,7 @@ export class FlowEngine {
   private readonly parts: EngineParts;
   /** the fire-and-forget runner (see BgRunner) */
   private readonly bgr: BgRunner;
-  /** the SDLC builtin chain (approveBuild / panel stage entries) */
+  /** the SDLC builtin chain (the MR-create effect / panel stage entries) */
   readonly chain: SdlcChain;
   /** the effect/join layer (step 07, Invariant 8) — what happens after a stage/child/approval finishes, registered at this engine's boot */
   readonly effects: EffectRegistry;
@@ -141,6 +141,12 @@ export class FlowEngine {
   /** Full config layer stack for a node instance: class ← app ← flow snapshot. */
   async nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>> {
     return this.readModel.nodeConfigFor(flowId, nodeKey);
+  }
+
+  /** The node's central approval gate (the same policy `applyOutcome`
+   *  consults — node-trigger-approval-split plan §3.1). */
+  async requiresApproval(flowId: string, nodeKey: string): Promise<boolean> {
+    return this.parts.nodeSupport.requiresApproval(flowId, nodeKey);
   }
 
   /** Instance keys of the flow's template nodes with the given def key. */
@@ -270,11 +276,6 @@ export class FlowEngine {
 
   // ── approvals (FlowApprovalService — flow/) ───────────────────────────────
 
-  /** Approve the build output ("Approve & create MR"). */
-  async approveBuild(flowId: string): Promise<TriggerResult> {
-    return this.approvals.approveBuild(flowId);
-  }
-
   async emitLifecycle(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void> {
     await this.parts.events.lifecycle(flowId, nodeKey, message, data);
   }
@@ -371,13 +372,13 @@ export class FlowEngine {
 
   // ── flow start ────────────────────────────────────────────────────────────
 
-  /** Start a flow's automatic nodes (auto-started flows — webhook/schedule deliveries and entry-position auto-start at creation, pipeline-external-watch.md J1): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; approval runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them). */
+  /** Start a flow's automatic nodes (auto-started flows — webhook/schedule deliveries and entry-position auto-start at creation, pipeline-external-watch.md J1): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; an auto node carrying the approval gate runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them). */
   async start(flowId: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) throw new Error('this flow has no template graph');
     this.bg(flowId, null, async () => {
       for (const spec of g.nodes) {
-        if (spec.trigger.type !== 'auto' && spec.trigger.type !== 'approval') continue;
+        if (spec.trigger.type !== 'auto') continue;
         if (!(await this.joinSatisfied(flowId, g, spec.key))) continue;
         await this.startNodeStage(flowId, spec.key);
       }

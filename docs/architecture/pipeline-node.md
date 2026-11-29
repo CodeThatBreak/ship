@@ -27,14 +27,14 @@ Engine-only (not serialized to UI):
 
 - `waitForKind: pipeline` — the engine resolves a template's gate node through this event-source marker (`flowEngine.gateKey`), not a literal key.
 - `edges: [[review, "next"]]`, `order: 25` — graph position between build and review.
-- No `builtinApproval`: the node never sits in `awaiting_approval`; its terminal states are `done` and `failed`.
+- Approval: the gate carries the same generic `wait_for_approval` flag as every kind, but its seeded trigger leaves it off — its terminal states are `done` and `failed`.
 - Template lint: a `debounced` node with `wait_for: pipeline` is rejected at template save/validate (`lib/engine/templates/graphStructure.ts`) — the debounced arm path only handles `comments`, so the combination would otherwise dead-pend silently.
 
 ## User-visible phases
 
 ### Phase 1 — Watching
 
-- **Entry:** An MR exists — normally right after `approve_build` creates it (the chain starts the gate via the build → pipeline edge), or adopted from a named branch; also on manual `Check pipeline`, a poller-detected failed head pipeline, or a git host webhook. A gate-only template's `auto` gate also starts at flow creation: `flowFactory.create` runs the start walk when any entry-position node (no incoming `next` edges) is `auto` or debounced-comments.
+- **Entry:** An MR exists — normally right after the build's MR-create effect created it (the chain starts the gate via the build → pipeline edge), or adopted from a named branch; also on manual `Check pipeline`, a poller-detected failed head pipeline, or a git host webhook. A gate-only template's `auto` gate also starts at flow creation: `flowFactory.create` runs the start walk when any entry-position node (no incoming `next` edges) is `auto` or debounced-comments.
 - **Surface:** Panel running state (`Waiting for a green pipeline…`) plus `pipeline` events (`pipeline #N: <status>`) emitted on status change.
 - **Action:** None required; the loop polls every `poll_interval_sec` (default 20 s).
 - **Outcome:** Side-effect-free until the watched pipeline turns terminal. A missing head pipeline is auto-triggered once per episode (`auto_trigger_pipeline`); `manual` / `blocked` pipelines have their manual jobs played via the API (bounded at 20 plays per pipeline, `play_manual_jobs`).
@@ -134,7 +134,7 @@ Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landi
 
 ### Approval and advance
 
-No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline → review edge (started by `SdlcChain` after MR creation, or by `triggerPipelineGate` for manual/poller/webhook triggers, which claims `pending`/`failed` and no-ops while the chain is busy). `supportsApprovalTrigger` is false for pipeline, review, and resolve; template lint and the trigger editor reject `trigger: approval` for those kinds.
+No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline → review edge (started by `SdlcChain` after MR creation, or by `triggerPipelineGate` for manual/poller/webhook triggers, which claims `pending`/`failed` and no-ops while the chain is busy). The gate's seeded trigger leaves the generic `wait_for_approval` flag off; like every kind it CAN carry the gate, in which case a green pipeline holds at `awaiting_approval` for the generic `approve_node` before review starts.
 
 ### Key files
 
@@ -165,7 +165,6 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 ### Actions not used
 
-- `approve_build` / `approve_node` — the gate has no approval step.
 - `run_node` from the client — gate reruns go through the `pipeline` action's claim-and-advance wrapper.
 
 ## Data model

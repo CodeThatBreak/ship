@@ -23,9 +23,7 @@ export const buildNodeContracts = (
   const contractOfKey = new Map<string, NodeContract>();
   for (const n of nodes) {
     const nt = catalog[n.nodeTemplateId];
-    const builtin = nt?.isBuiltin ? nodeRegistry.maybe(nt.key) : undefined;
-    const supportsApprovalTrigger = builtin?.supportsApprovalTrigger ?? true;
-    lintNodeTrigger(`node "${n.key}"`, n.trigger, problems, n.key, supportsApprovalTrigger);
+    lintNodeTrigger(`node "${n.key}"`, n.trigger, problems, n.key);
     if (!nt) continue; // validated() already reports unknown node templates
     const mergedConfig = shallowMerge(nt.config, n.config);
     const fields = outputFieldsFor(nt.kind, mergedConfig);

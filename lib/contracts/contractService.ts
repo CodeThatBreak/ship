@@ -59,7 +59,6 @@ export class ContractService {
             input: schema,
             output: schema,
             capabilities: builtin.capabilities,
-            supportsApprovalTrigger: builtin.supportsApprovalTrigger,
             prompt: promptSections(builtin.promptSections),
             config: {
               fields: builtin.configFields,
@@ -75,7 +74,6 @@ export class ContractService {
           input: z.toJSONSchema(builtin.inputSchema),
           output: z.toJSONSchema(builtin.outputSchema),
           capabilities: builtin.capabilities,
-          supportsApprovalTrigger: builtin.supportsApprovalTrigger,
           prompt: promptSections(builtin.promptSections),
           config: {
             fields: builtin.configFields,
@@ -141,7 +139,6 @@ export class ContractService {
       output: inst.outputContract(mergedDef),
       choices: inst.choices(mergedDef) ?? undefined,
       capabilities: inst.capabilities,
-      supportsApprovalTrigger: inst.supportsApprovalTrigger,
       config: {
         fields: inst.configFields,
         defaults: mergedDef,

@@ -15,7 +15,7 @@ type PlanCancelAction = {
 
 type ApproveAction = {
   type: typeof ACTION_TYPES.APPROVE;
-  payload: Record<string, never>;
+  payload: { nodeKey: string };
 };
 
 type SetPlanStepAction = {

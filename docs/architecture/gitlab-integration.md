@@ -3,14 +3,14 @@ node_key: gitlab
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-26
+last_reviewed: 2026-11-30
 ---
 
 # GitLab integration
 
 ## Summary
 
-The GitLab integration is the engine's only registered git host: it opens merge requests for the built-in flow branch or a named declarative branch fact, watches pipelines and review comments, and authenticates local git pushes. Everything host-shaped goes through the **`GitHostService` port** (`lib/engine/ports/gitHost.ts`) and its `GitHostRegistry`, so engine code never imports GitLab modules directly. Credentials are per-instance rows in `gitlab_instances` with tokens sealed at rest; there is no env fallback. The merge-request step itself is a graph-level service (`MergeRequestService`), not a node — built-in build approval uses its flow-level path, while declarative `create_change_request` uses its named branch-fact path.
+The GitLab integration is the engine's only registered git host: it opens merge requests for the built-in flow branch or a named declarative branch fact, watches pipelines and review comments, and authenticates local git pushes. Everything host-shaped goes through the **`GitHostService` port** (`lib/engine/ports/gitHost.ts`) and its `GitHostRegistry`, so engine code never imports GitLab modules directly. Credentials are per-instance rows in `gitlab_instances` with tokens sealed at rest; there is no env fallback. The merge-request step itself is a graph-level service (`MergeRequestService`), not a node — the builtin build's flow-level MR-create effect uses its flow-level path, while declarative `create_change_request` uses its named branch-fact path.
 
 ## Architecture
 
@@ -43,7 +43,7 @@ The GitLab integration is the engine's only registered git host: it opens merge 
 
 `MergeRequestService` (`lib/engine/nodes/kinds/mergeRequest/mergeRequestService.ts`) creates (or reuses) a change request, then optionally resets the pipeline gate and review nodes to `pending`. It has two distinct callers:
 
-- **Built-in `approve_build`** — no branch argument; uses `flows.mr_branch`, creates one flow-level MR, and persists it on the flow row. It never enumerates `Branch` fact rows.
+- **The build's flow-level `mr_create` effect** — no branch argument; uses `flows.mr_branch`, creates one flow-level MR, and persists it on the flow row. It never enumerates `Branch` fact rows.
 - **Declarative `create_change_request`** — targets an established named branch fact (an explicit `branchName` override or the latest branch fact) and persists `mrIid` / `mrUrl` on that branch row. This is generic fact targeting, not plan decomposition.
 
 The service path is:
@@ -53,7 +53,7 @@ The service path is:
 3. `gitHostRegistry.forRepo(repoUrl)` → reuse an open CR on the source branch, or `createChangeRequest` titled `TASK-KEY: summary` (plus the fact name for a named target) targeting the repo's default branch.
 4. Persist `mr_url` / `mr_iid` / `gitlab_project_id` on the flow row, or `mrUrl` / `mrIid` on the named branch-fact row via `branchStore.upsert`; emit a `lifecycle` event. Built-in creation also calls `resetGateReview` to drop gate/review nodes back to `pending` (never touching `running`); declarative creation skips that reset because its template effect owns the follow-on.
 
-`createWithFixes` adds the service's own bounded fix loop: on `CommitError` it invokes the caller's `runFix` callback and retries, up to `maxAttempts`; infra errors throw immediately. The SDLC chain (`lib/engine/nodes/chains/sdlcChain.ts`) calls it after build approval with a commit-fix agent as `runFix`. Typed errors live in `errors.ts`: `CommitError` (agent-fixable push rejection), `isHookRejection` (the pre-push/pre-receive pattern set), `MrCreationFailed` + `toMrCreationFailure` (mapping approve-build failures).
+`createWithFixes` adds the service's own bounded fix loop: on `CommitError` it invokes the caller's `runFix` callback and retries, up to `maxAttempts`; infra errors throw immediately. The SDLC chain (`lib/engine/nodes/chains/sdlcChain.ts`) calls it from the build's `mrCreateSequence` effect — dispatched on the build's `afterApproval` lifecycle (approval gate on) or `afterSuccess` (gate off) — with a commit-fix agent as `runFix`. Typed errors live in `errors.ts`: `CommitError` (agent-fixable push rejection), `isHookRejection` (the pre-push/pre-receive pattern set), `MrCreationFailed` + `toMrCreationFailure` (mapping build-MR-creation failures).
 
 ### Error taxonomy
 
@@ -70,7 +70,7 @@ The service path is:
 
 ```mermaid
 flowchart LR
-  N[build approve / SDLC chain] --> M[MergeRequestService]
+  N[build MR-create effect / SDLC chain] --> M[MergeRequestService]
   P[pipeline · review · resolve nodes] --> R
   M --> R[gitHostRegistry.forRepo]
   W[webhook route] --> R

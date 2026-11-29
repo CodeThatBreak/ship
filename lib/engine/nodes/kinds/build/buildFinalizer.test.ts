@@ -105,7 +105,9 @@ describe("BuildFinalizer — the build-progress gate (step 05)", () => {
     const outcome = await finisherWith(diff).finalize(
       s.ctx, pushedResult(fence(["s1"])), "bugfix/assigned", s.nodeId,
     );
-    expect(outcome.status).toBe("awaiting_approval");
+    // the finalizer returns `done` — the central approval policy holds it
+    // (node-trigger-approval-split plan §4.2), never this class
+    expect(outcome.status).toBe("done");
     expect(outcome.output).toMatchObject({ branch: "bugfix/pushed-branch" });
     const steps = await planSteps.list(s.flowId);
     expect(steps.find((st) => st.metaId === "s1")?.status).toBe("done");
@@ -121,10 +123,10 @@ describe("BuildFinalizer — the build-progress gate (step 05)", () => {
     expect((await testGet<{ mrBranch: string | null }>(`SELECT mr_branch AS "mrBranch" FROM flows WHERE id=$1`, s.flowId))?.mrBranch).toBe("bugfix/pushed-branch");
   });
 
-  it("no report with NOTHING pending: no bypass log, straight to awaiting_approval", async () => {
+  it("no report with NOTHING pending: no bypass log, straight to done", async () => {
     const s = await seed(63, { stepIds: [] });
     const outcome = await finisherWith(null).finalize(s.ctx, pushedResult("done, no fence"), "bugfix/assigned", s.nodeId);
-    expect(outcome.status).toBe("awaiting_approval");
+    expect(outcome.status).toBe("done");
     const logEvents = await testAll<{ message: string }>(
       `SELECT message FROM events WHERE node_id=$1 AND message LIKE '%bypassed%'`, s.nodeId,
     );

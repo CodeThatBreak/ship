@@ -1,5 +1,6 @@
 export const ACTION_TYPES = {
-  APPROVE: 'approve_plan',
+  /** the generic node approval — dispatched with the plan node's key */
+  APPROVE: 'approve_node',
   RETRY_AGENT: 'retry',
   CANCEL_AGENT: 'cancel',
 

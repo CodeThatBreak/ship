@@ -15,6 +15,8 @@ export type NodeStateView = {
   /** computed in SQL against DB-server time — never app-clock comparisons */
   leaseExpired: boolean;
   waitDue: boolean;
+  /** computed in SQL against DB-server time — the fresh-terminal window */
+  recentlySettled: boolean;
 };
 
 /**

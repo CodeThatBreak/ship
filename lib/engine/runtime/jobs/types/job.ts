@@ -64,11 +64,13 @@ export type MrCreateEngine = {
  * What a `runFix` callback resolves to — the creation coordinates the
  * MR-create handler parsed out of the payload, so both dispatch paths (the
  * chain's inline claim and the poller's re-claim) wire the same commit-fix
- * run.
+ * run. `approvalRequired` is the enqueue-time gate snapshot: the commit-fix
+ * handback restores `approved` when on, `done` when off.
  */
 export type MrCreateFixTarget = {
   flowId: string;
   buildKey: string;
   branch: string | null;
   maxAttempts: number;
+  approvalRequired: boolean;
 };

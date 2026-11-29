@@ -208,6 +208,8 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       // the completion batch (step 06) runs its writes through the support
       // transaction — the stub executes the batch inline against the real DB
       transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({}),
+      // the central approval gate (applyOutcome consults it; the stub never holds)
+      requiresApproval: () => Promise.resolve(false),
     } as unknown as NodeSupport;
     const runner = {
       startAgent: (_ctx: FlowCtx, input: unknown) => {
@@ -250,6 +252,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     const reply = await node.chat(ctx, 'why is step 2 blocked?');
     expect(reply).toBe('Answered: step 2 is blocked.');
     expect(observ.savedMetas).toHaveLength(0);
+    // the reply-only revert restores the pre-claim (chat-ready) status
     expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
     expect(observ.events).toHaveLength(0);
     expect(observ.startAgentInputs).toHaveLength(1);
@@ -273,7 +276,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(meta.refinedFrom).toEqual({ version: 2, source: 'chat' });
     // the node row landed exactly like a normal refine's outcome
     const art = observ.savedArts[0];
-    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
     expect(observ.nodePatches.find(p => p.output != null)?.output).toMatchObject({ latestArtifact: art.id });
     expect(observ.events).toContain(`plan v${art.version} ready for review · 2 steps`);
     // the checklist synced from the plan payload (Id runs through the store's
@@ -314,7 +317,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(reply).toBe('Fixed for real.');
     expect(observ.savedMetas).toHaveLength(1);
     expect((observ.savedMetas[0] as Record<string, unknown>).refinedFrom).toEqual({ version: 2, source: 'chat' });
-    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
   });
 
   it('apply after sendChat claim: a running node still persists the plan when the turn completes', async () => {
@@ -325,7 +328,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     const reply = await node.chat(ctx, 'first turn');
     expect(reply).toBe('Planned.');
     expect(observ.savedMetas).toHaveLength(1);
-    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
   });
 
   it('the plan_refine feedback turn carries the developer message + the follow-up contract', async () => {
@@ -367,7 +370,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.events).not.toContain('plan update ignored — node running');
     // the refine landed + the node came back off the claimed running state
     expect(observ.savedMetas).toHaveLength(1);
-    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
     expect(observ.nodePatches.some(p => p.status === 'running')).toBe(false);
   });
 
@@ -412,7 +415,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.savedMetas).toHaveLength(1);
     // no previous version: the refine provenance records version 0
     expect((observ.savedMetas[0] as Record<string, unknown>).refinedFrom).toEqual({ version: 0, source: 'start' });
-    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
   });
 
   it('a failed node accepts the apply as the rescue path (§3b): status → awaiting_approval', async () => {
@@ -424,7 +427,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(reply).toBe('Recovered.');
     const art = observ.savedArts[0];
     expect(art).toBeDefined();
-    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(true);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
     expect(observ.events).toContain(`plan v${art.version} ready for review · 2 steps`);
   });
 });

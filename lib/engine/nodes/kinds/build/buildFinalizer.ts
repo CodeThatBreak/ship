@@ -14,7 +14,9 @@ import { BuildOutput } from "./schema";
 
 /**
  * BuildFinalizer — the build kind's terminal: turns a finished build agent
- * run into the `awaiting_approval` outcome and its side effects.
+ * run into the `done` outcome and its side effects (the central approval
+ * policy holds it at `awaiting_approval` when the flow's gate is on —
+ * node-trigger-approval-split plan §4.2; this class never decides the hold).
  *
  * Role: applies the agent's build-progress report to the plan checklist
  * (step 08: progress acceptance is API claims ∪ fence parse — the API's
@@ -85,7 +87,7 @@ export class BuildFinalizer {
     });
 
     return {
-      status: "awaiting_approval",
+      status: "done",
       output: this.outputSchema.parse({
         branch: resultBranch,
         latestArtifact: art.id,

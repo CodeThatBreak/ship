@@ -59,7 +59,7 @@ export class TriggerGateway {
   }
 
   /**
-   * The atomic door for approval-style triggers (approve / build approve /
+   * The atomic door for the user/effect-triggered keyed transitions (approve /
    * plan-retry revert): the keyed transition's from-set IS the fence — a
    * node not in it (already approved, or moved on) loses here with the same
    * typed skip event instead of the old ad-hoc `ConflictError` strings.

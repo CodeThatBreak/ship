@@ -169,7 +169,7 @@ No approval gate. A `done` run dispatches through the effect registry (`postTerm
 
 ### Actions not used
 
-- `approve_*` actions — resolve has no approval gate.
+- `approve_node` — resolve's seeded trigger leaves the generic approval gate off; if a template turns it on, the generic action applies like every kind.
 - `run_node` — the panels use the dedicated `resolve` action, not the generic manual runner.
 
 ## Data model

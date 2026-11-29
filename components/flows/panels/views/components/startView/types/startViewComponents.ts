@@ -9,7 +9,6 @@ export type StartViewNodeAction = Omit<NodeAction, 'id'> & {
 export interface StartViewContentProps {
   /** The one status key the body branches on (see `START_VIEW_PHASE`). */
   phase: StartViewPhase;
-  approvalStart: boolean;
   needsInput: boolean;
   missingRequiredCount: number;
   fieldCount: number;

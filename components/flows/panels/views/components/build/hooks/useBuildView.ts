@@ -16,7 +16,16 @@ export function useBuildView(
 ): BuildViewModel {
   const latest = node.artifacts.filter((artifact) => artifact.kind === ARTIFACT_KIND.DIFF).at(-1);
   const canApprove = node.status === FLOW_STATUS.AWAITING_APPROVAL;
-  const creatingMr = node.status === FLOW_STATUS.APPROVED && !flow.mrUrl;
+  // MR creation is running while the node is held post-acceptance
+  // (`approved`) OR — the approval-off automatic path — while the node rests
+  // at `done` with no MR yet (the engine dispatches mr_create from
+  // afterSuccess; node-trigger-approval-split plan §4.2)
+  const creatingMr =
+    !flow.mrUrl &&
+    (node.status === FLOW_STATUS.APPROVED || node.status === FLOW_STATUS.DONE);
+  // a failed node has no approval affordance — the MR failure (or the run
+  // failure) is the failure notice's Retry (plan §4.3)
+  const failed = node.status === FLOW_STATUS.FAILED;
 
   const mrError = (() => {
     if (!canApprove) return null;
@@ -34,12 +43,15 @@ export function useBuildView(
     return null;
   })();
 
-  const approve = () => action(FLOW_ACTION.APPROVE_BUILD);
+  // the generic node approval (the build's "Accept & create MR" affordance) —
+  // dispatched with the build node's key
+  const approve = () => action(FLOW_ACTION.APPROVE_NODE, { nodeKey: node.nodeKey });
 
   return {
     latest,
     canApprove,
     creatingMr,
+    failed,
     mrError,
     approve,
   };

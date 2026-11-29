@@ -115,7 +115,7 @@ describe("build progress via the agent-tools API (fake ports)", () => {
     try {
       // no build-progress fence in the result — the API claims carry it
       agent.pushRun({ status: "finished", result: "built and pushed" });
-      await flowEngine.approvals.approvePlan(flowId);
+      await flowEngine.approvals.approveNode(flowId, NODE_KEYS.PLAN);
       await until(
         async () => (await harness.nodeStatus(flowId, NODE_KEYS.BUILD)) === "awaiting_approval",
         "the build to land awaiting_approval",
@@ -141,7 +141,7 @@ describe("build progress via the agent-tools API (fake ports)", () => {
     const flowId = await harness.seedSdlcFlow();
     await driveToApprovedPlan(flowId);
     agent.pushRun({ status: "finished", result: "built and pushed" });
-    await flowEngine.approvals.approvePlan(flowId);
+    await flowEngine.approvals.approveNode(flowId, NODE_KEYS.PLAN);
     await until(
       async () => (await harness.nodeStatus(flowId, NODE_KEYS.BUILD)) === "failed",
       "the build to fail loudly on the missing progress report",
@@ -165,11 +165,21 @@ describe("build progress via the agent-tools API (fake ports)", () => {
     });
     try {
       agent.pushRun({ status: "finished", result: "built and pushed" });
-      await flowEngine.approvals.approvePlan(flowId);
+      await flowEngine.approvals.approveNode(flowId, NODE_KEYS.PLAN);
       await until(
         async () => (await harness.nodeStatus(flowId, NODE_KEYS.BUILD)) === "failed",
         "the build to fail via report_failure",
         10_000,
+      );
+      // poll for the typed event instead of a one-shot read: the transition
+      // and its event emission are two writes, and a marginal window between
+      // them flaked once under full-suite load
+      await until(
+        async () => (await testAll<{ type: string; data: Record<string, unknown> }>(
+          `SELECT type, data FROM events WHERE flow_id=$1 AND type=$2`,
+          flowId, EVENT_KIND.AGENT_REPORTED_FAILURE,
+        )).length === 1,
+        "the agent_reported_failure event to land",
       );
       const reported = await testAll<{ type: string; data: Record<string, unknown> }>(
         `SELECT type, data FROM events WHERE flow_id=$1 AND type=$2`,

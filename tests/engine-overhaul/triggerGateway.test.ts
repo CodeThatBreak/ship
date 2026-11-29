@@ -99,7 +99,7 @@ describe("TriggerGateway — one claim door, one skip convention", () => {
     if (!buildKey) throw new Error("expected build key");
     // the build is not awaiting approval — the approve transition's from-set
     // refuses the stale click with the same typed skip
-    const result = await flowEngine.approveBuild(flowId);
+    const result = await flowEngine.approvals.approveNode(flowId, buildKey);
     expect(result).toEqual({ started: false, skipped: true, reason: SKIP_CODE });
     const skips = await skipEventsOf(flowId);
     expect(skips.length).toBeGreaterThan(0);

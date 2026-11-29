@@ -16,7 +16,7 @@ const SKIP: TriggerResult = { started: false, skipped: true, reason: "skipped_du
  * FlowChatService — the chat path's own contract (step-05 carve-out): the
  * `chatRefine` claim (whose atomic fence is the step-06 gateway door), the
  * §T4 role routing (decline without a refiner), the recorded user/assistant
- * messages, and the terminal contract (advance the template edges only when
+ * messages, and the terminal contract (dispatch the post-terminal only when
  * THIS turn lands a NEW success terminal). The end-to-end chat flows are
  * covered by the engine tests (flowEngineChatAndManual, planChatToGate,
  * sdlcHappyPath).
@@ -38,7 +38,7 @@ const makeHost = (over: Partial<ChatHost> = {}): ChatHost => ({
   claimTrigger: async () => ({ started: true, attemptId: "attempt_1" }) as TriggerResult,
   bg: () => {},
   ctx: async () => ({}) as never,
-  advanceFrom: async () => {},
+  postTerminal: async () => {},
   ...over,
 });
 
@@ -54,7 +54,7 @@ describe("FlowChatService", () => {
     const flowId = "flw_chat_1";
     await seedFlow(flowId);
     const claimed: string[] = [];
-    const advanced: string[] = [];
+    const dispatched: string[] = [];
     let bgBody: (() => Promise<void>) | undefined;
     const service = new FlowChatService(makeHost({
       claimTrigger: async (params) => {
@@ -64,37 +64,37 @@ describe("FlowChatService", () => {
       bg: (_flowId, _nodeKey, fn) => {
         bgBody = fn;
       },
-      advanceFrom: async (_flowId, fromKey) => {
-        advanced.push(fromKey);
+      postTerminal: async (_flowId: string, nodeKey: string) => {
+        dispatched.push(nodeKey);
       },
     }));
     await service.sendChat(flowId, "agent", "hello");
     expect(claimed).toEqual(["chatRefine"]);
     if (bgBody) await bgBody();
     expect(await assistantMessages(flowId)).toEqual([CHAT_DECLINED]);
-    expect(advanced).toEqual([]);
+    expect(dispatched).toEqual([]);
   });
 
   it("returns the skip result without a background turn when the claim loses", async () => {
     const flowId = "flw_chat_4";
     await seedFlow(flowId);
     let bgCalls = 0;
-    let advanced = 0;
+    let dispatched = 0;
     const service = new FlowChatService(makeHost({
       claimTrigger: async () => SKIP,
       bg: () => { bgCalls += 1; },
-      advanceFrom: async () => { advanced += 1; },
+      postTerminal: async () => { dispatched += 1; },
     }));
     const result = await service.sendChat(flowId, "agent", "hello");
     expect(result).toEqual(SKIP);
     expect(bgCalls).toBe(0);
-    expect(advanced).toBe(0);
+    expect(dispatched).toBe(0);
   });
 
-  it("advances the template edges when the turn lands a NEW success terminal", async () => {
+  it("dispatches the post-terminal when the turn lands a NEW success terminal", async () => {
     const flowId = "flw_chat_2";
     await seedFlow(flowId);
-    const advanced: string[] = [];
+    const dispatched: string[] = [];
     let bgBody: (() => Promise<void>) | undefined;
     let calls = 0;
     const service = new FlowChatService(makeHost({
@@ -105,20 +105,20 @@ describe("FlowChatService", () => {
       bg: (_flowId, _nodeKey, fn) => {
         bgBody = fn;
       },
-      advanceFrom: async (_flowId, fromKey) => {
-        advanced.push(fromKey);
+      postTerminal: async (_flowId: string, nodeKey: string) => {
+        dispatched.push(nodeKey);
       },
     }));
     await service.sendChat(flowId, "agent", "make it pass");
     if (bgBody) await bgBody();
     expect(await assistantMessages(flowId)).toEqual(["fixed"]);
-    expect(advanced).toEqual(["agent"]);
+    expect(dispatched).toEqual(["agent"]);
   });
 
-  it("never re-advances an already-successful node's refine turn", async () => {
+  it("never re-dispatches an already-successful node's refine turn", async () => {
     const flowId = "flw_chat_3";
     await seedFlow(flowId);
-    const advanced: string[] = [];
+    const dispatched: string[] = [];
     let bgBody: (() => Promise<void>) | undefined;
     const service = new FlowChatService(makeHost({
       // pre-claim done → done-to-done refine must not re-advance
@@ -128,12 +128,12 @@ describe("FlowChatService", () => {
       bg: (_flowId, _nodeKey, fn) => {
         bgBody = fn;
       },
-      advanceFrom: async (_flowId, fromKey) => {
-        advanced.push(fromKey);
+      postTerminal: async (_flowId: string, nodeKey: string) => {
+        dispatched.push(nodeKey);
       },
     }));
     await service.sendChat(flowId, "agent", "follow-up question");
     if (bgBody) await bgBody();
-    expect(advanced).toEqual([]);
+    expect(dispatched).toEqual([]);
   });
 });

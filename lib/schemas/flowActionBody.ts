@@ -12,9 +12,6 @@ const planStepSchema = z.object({
 
 export const flowActionBodySchema = z.discriminatedUnion("action", [
   z.object({
-    action: z.literal(FLOW_ACTION.APPROVE_PLAN),
-  }),
-  z.object({
     action: z.literal(FLOW_ACTION.UPDATE_PLAN_STEPS),
     steps: z.array(planStepSchema),
   }),
@@ -22,9 +19,6 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
     action: z.literal(FLOW_ACTION.SET_PLAN_STEP),
     stepId: z.string().min(1),
     status: z.enum(["pending", "done"]),
-  }),
-  z.object({
-    action: z.literal(FLOW_ACTION.APPROVE_BUILD),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.PIPELINE),
