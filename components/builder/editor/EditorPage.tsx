@@ -34,9 +34,9 @@ import { useTemplateValidation } from "@/components/templateEditor/hooks/useTemp
 import { EditorHeader } from "./components/header/EditorHeader";
 import { EditorNotices } from "./components/header/EditorNotices";
 import { EditorCanvas } from "./components/canvas/EditorCanvas";
-import { EditorNodeDrawer } from "./components/drawers/EditorNodeDrawer";
-import { EditorEdgeDrawer } from "./components/drawers/EditorEdgeDrawer";
-import { EditorSettingsDrawer } from "./components/drawers/EditorSettingsDrawer";
+import { EditorNodeDrawer } from "./components/drawers/components/node/EditorNodeDrawer";
+import { EditorEdgeDrawer } from "./components/drawers/components/edge/EditorEdgeDrawer";
+import { EditorSettingsDrawer } from "./components/drawers/components/settings/EditorSettingsDrawer";
 import { EditorLeaveConfirm } from "./components/dialogs/EditorLeaveConfirm";
 import { EditorLoading } from "./components/states/EditorLoading";
 import { EditorError } from "./components/states/EditorError";

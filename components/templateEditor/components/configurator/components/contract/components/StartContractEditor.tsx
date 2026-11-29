@@ -28,13 +28,8 @@ export function StartContractEditor({ node, onChange }: StartContractEditorProps
   const waitFor = node.trigger.wait_for;
   const managedContextKey = contextFieldKeyOf(waitFor);
 
-  const [contractSource, setContractSource] = useState(() =>
-    startFieldsToTs(contractFields)
-  );
-  const parsedContract = useMemo(
-    () => parseStartContractSource(contractSource),
-    [contractSource]
-  );
+  const [contractSource, setContractSource] = useState(() => startFieldsToTs(contractFields));
+  const parsedContract = useMemo(() => parseStartContractSource(contractSource), [contractSource]);
 
   const commitContract = (nextFields: StartContractField[]) => {
     if (jsonEqual(nextFields, contractFields)) return;
@@ -44,10 +39,7 @@ export function StartContractEditor({ node, onChange }: StartContractEditorProps
   const commitSource = (source: string) => {
     const parsedSource = parseStartContractSource(source);
     if (parsedSource.error) return;
-    const nextFields = withContextFields(
-      buildStartContract(parsedSource.inputs, contractFields),
-      waitFor
-    );
+    const nextFields = withContextFields(buildStartContract(parsedSource.inputs, contractFields), waitFor);
     commitContract(nextFields);
   };
 
@@ -55,9 +47,7 @@ export function StartContractEditor({ node, onChange }: StartContractEditorProps
     onChange({
       config: {
         ...nodeConfig,
-        contract: contractFields.map(field =>
-          field.key === fieldKey ? { ...field, ...patch } : field
-        ),
+        contract: contractFields.map(field => (field.key === fieldKey ? { ...field, ...patch } : field)),
       },
     });
   };
