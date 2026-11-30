@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 
 import PipelineView from "@/components/flows/panels/views/components/pipelineView/PipelineView";
 import { PipelineFooter, type PipelineFooterProps } from "@/components/flows/panels/views/components/pipelineView/components/PipelineFooter";
+import { PIPELINE_VIEW_PHASE } from "@/components/flows/panels/views/components/pipelineView/constants/pipelineViewPhases";
 import { pipelineCheckPayload } from "@/components/flows/panels/views/utils/pipelineCheckPayload";
 import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
 import { FLOW_STATUS } from "@/constants/flow";
@@ -25,6 +26,7 @@ const flow: FlowData = {
   id: "flow-1",
   name: "Gate flow",
   status: "running",
+  mrIid: 1,
   mrUrl: "https://git.example.com/o/r/-/merge_requests/1",
   branches: [],
   task: {
@@ -67,7 +69,7 @@ const renderPanel = (context: NodePanelContextValue): string => {
 };
 
 const footerProps = (overrides: Partial<PipelineFooterProps> = {}): PipelineFooterProps => ({
-  done: false,
+  phase: PIPELINE_VIEW_PHASE.FAILED,
   hasMr: true,
   output: { pipelineId: 7, status: "failed", fixes: 0 },
   onOpenInput: () => undefined,
@@ -83,16 +85,19 @@ describe("CI-gate panel — modal run inputs", () => {
     const html = renderPanel(contextFor({}));
 
     expect(html).not.toContain('aria-label="Branch with an open MR"');
-    expect(html).toContain("Check pipeline");
+    expect(html).toContain("Re-run CI gate");
   });
 
   it("keeps the cold-flow attach action available with no MR", () => {
     const html = renderPanel(
-      contextFor({ status: FLOW_STATUS.PENDING, output: null }, { mrUrl: undefined }),
+      contextFor(
+        { status: FLOW_STATUS.PENDING, output: null },
+        { mrIid: undefined, mrUrl: undefined },
+      ),
     );
 
-    expect(html).toContain("Choose a branch with an open MR in the run dialog to attach this gate.");
-    expect(html).toContain("Check pipeline");
+    expect(html).toContain("Enter a branch with an open MR in the run dialog to attach this gate.");
+    expect(html).toContain("Run CI gate");
   });
 
   it("shows the watch-only recorded status on a done-not-green gate — no green banner", () => {
@@ -120,25 +125,44 @@ describe("CI-gate panel — modal run inputs", () => {
     );
 
     expect(html).toContain("Pipeline #7 is green after 2 fix runs.");
+    expect(html).toContain(">Result<");
   });
 });
 
 describe("pipeline footer actions", () => {
-  it("keeps Check pipeline / Re-check pipeline labels", () => {
-    expect(renderFooter({})).toContain("Check pipeline");
-    expect(renderFooter({ done: true })).toContain("Re-check pipeline");
+  it("uses consequence-aware re-run labels for failed and done gates", () => {
+    expect(renderFooter({})).toContain("Re-run CI gate");
+    expect(renderFooter({ phase: PIPELINE_VIEW_PHASE.SUCCEEDED })).toContain("Re-run CI gate");
   });
 
-  it("sends trimmed branch and guidance in the payload", () => {
-    expect(pipelineCheckPayload("model-x", {
+  it("names the recorded host retry and disables it without a retrigger callback", () => {
+    expect(renderFooter({ onRetrigger: () => undefined })).toContain("Retry pipeline #7");
+    expect(renderFooter({})).not.toContain("Retry pipeline #7");
+  });
+
+  it("shows approval and cancellation only for an awaiting gate", () => {
+    const html = renderFooter({
+      phase: PIPELINE_VIEW_PHASE.AWAITING_APPROVAL,
+      onApprove: () => undefined,
+      onCancel: () => undefined,
+    });
+    expect(html).toContain("Approve &amp; continue");
+    expect(html).toContain("Cancel gate");
+    expect(html).not.toContain("Re-run CI gate");
+  });
+
+  it("sends the selected nodeKey plus trimmed branch and guidance in the payload", () => {
+    expect(pipelineCheckPayload("selected-gate", "model-x", {
       branch: "  feat/external  ",
       guidance: "  Fix CI  ",
     })).toEqual({
+      nodeKey: "selected-gate",
       model: "model-x",
       branch: "feat/external",
       guidance: "Fix CI",
     });
-    expect(pipelineCheckPayload("", { branch: "  ", guidance: "" })).toEqual({
+    expect(pipelineCheckPayload("ci", "", { branch: "  ", guidance: "" })).toEqual({
+      nodeKey: "ci",
       model: undefined,
       branch: undefined,
       guidance: undefined,

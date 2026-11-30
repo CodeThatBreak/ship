@@ -1,9 +1,9 @@
 "use client";
 
-import { Settings2 } from "lucide-react";
+import { Info, Settings2 } from "lucide-react";
 import { PanelShell } from "@/components/flows/panels/components/shell/PanelShell";
 import { Button } from "@/components/ui/button";
-import { FLOW_STATUS } from "@/constants/flow";
+import { Alert } from "@/components/ui/alert";
 import { PipelineConfigDialog } from "./components/configDialog/PipelineConfigDialog";
 import { PipelineFooter } from "./components/PipelineFooter";
 import { PipelineInputDialog } from "./components/inputDialog/PipelineInputDialog";
@@ -19,15 +19,22 @@ export default function PipelineView() {
   const {
     node,
     flow,
+    config,
     output,
     phase,
+    targetBranch,
     hasMr,
+    branchRequirement,
     activeTab,
     setActiveTab,
     actionPending,
     canConfigure,
     canRetrigger,
     retriggerPipeline,
+    retriggerMessage,
+    approveGate,
+    cancelGate,
+    isRerun,
     runningLabel,
     configOpen,
     onConfigOpenChange,
@@ -43,14 +50,18 @@ export default function PipelineView() {
     phase === PIPELINE_VIEW_PHASE.SUCCEEDED
     || phase === PIPELINE_VIEW_PHASE.FAILED
     || phase === PIPELINE_VIEW_PHASE.COMPLETED;
-  const done = node.status === FLOW_STATUS.DONE;
-  const footer = terminal ? (
+  const waiting = phase === PIPELINE_VIEW_PHASE.WAITING;
+  const awaitingApproval = phase === PIPELINE_VIEW_PHASE.AWAITING_APPROVAL;
+  const approved = phase === PIPELINE_VIEW_PHASE.APPROVED;
+  const footer = terminal || waiting || awaitingApproval || approved ? (
     <PipelineFooter
-      done={done}
+      phase={phase}
       hasMr={hasMr}
       output={output}
       onOpenInput={openInput}
       onRetrigger={canRetrigger ? retriggerPipeline : undefined}
+      onApprove={awaitingApproval ? approveGate : undefined}
+      onCancel={waiting || awaitingApproval ? cancelGate : undefined}
       pending={actionPending}
     />
   ) : null;
@@ -64,6 +75,8 @@ export default function PipelineView() {
         contentVariant={PIPELINE_VIEW_CONTENT_VARIANT[phase]}
         runningLabel={runningLabel}
         runningActionLabel="Stop gate"
+        failedRetryLabel="Replay last input"
+        actionRetryLabel="Retry last action"
         forceRunningState
         footer={footer}
         headerEnd={canConfigure ? (
@@ -72,11 +85,23 @@ export default function PipelineView() {
           </Button>
         ) : undefined}
       >
+        {retriggerMessage && (
+          <div className="px-5 pt-4">
+            <Alert role="status" className="mb-0 border-info/20 bg-info/10 text-info">
+              <Info size={16} className="shrink-0" />
+              <span className="flex-1 text-[12.5px]">{retriggerMessage}</span>
+            </Alert>
+          </div>
+        )}
         <PipelineViewContent
           node={node}
+          flow={flow}
+          config={config}
+          targetBranch={targetBranch}
           phase={phase}
           output={output}
           hasMr={hasMr}
+          branchRequirement={branchRequirement}
           activeTab={activeTab}
           onTabChange={setActiveTab}
           onOpenInput={openInput}
@@ -95,7 +120,8 @@ export default function PipelineView() {
           open={inputOpen}
           onOpenChange={onInputOpenChange}
           form={inputForm}
-          done={done}
+          config={config}
+          isRerun={isRerun}
         />
       )}
     </>

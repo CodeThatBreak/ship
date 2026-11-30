@@ -1,6 +1,6 @@
 "use client";
 import { cva } from "class-variance-authority";
-import { Clock, Square } from "lucide-react";
+import { Clock, Square, X } from "lucide-react";
 import type { FlowData, Node } from "@/types/flow";
 import {
   FLOW_ACTION,
@@ -8,6 +8,7 @@ import {
   isFailedStatus,
   statusVariantOf,
 } from "@/constants/flow";
+import { ErrorMessage } from "@/components/shared/ErrorMessage";
 import { Alert } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -16,7 +17,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { errorMessageOf, errorCodeOf } from "@/hooks/fetchJson";
 import { API_ERROR_CODE, SKIPPED_DUPLICATE_TRIGGER_COPY } from "@/constants/api";
 import { CostChip } from "./CostChip";
-import { PanelErrorAlert } from "./PanelErrorAlert";
 import { WaitBanner } from "./WaitBanner";
 import { useNodePanel } from "../../context";
 import { isAgenticNode } from "../../utils/isAgenticNode";
@@ -49,6 +49,8 @@ export function PanelShell({
   headerEnd,
   runningLabel = "Agent is working…",
   runningActionLabel = "Stop agent",
+  failedRetryLabel = "Retry",
+  actionRetryLabel = "Retry",
   forceRunningState = false,
   footer,
   children,
@@ -65,6 +67,10 @@ export function PanelShell({
   runningLabel?: string;
   /** verb label for the shell's cancel action */
   runningActionLabel?: string;
+  /** panel-specific wording for replaying a failed node's last input */
+  failedRetryLabel?: string;
+  /** panel-specific wording for retrying the last failed panel action */
+  actionRetryLabel?: string;
   /** refinable gates can still need their own running/cancel surface */
   forceRunningState?: boolean;
   footer?: React.ReactNode;
@@ -117,19 +123,40 @@ export function PanelShell({
         </Alert>
       )}
       {!actionSkipped && actionMessage && (
-        <PanelErrorAlert
+        <ErrorMessage
           title="Action failed"
-          description={actionMessage}
-          onRetry={() => retryAction()}
-          onDismiss={() => resetAction()}
+          message={(
+            <>
+              <span>{actionMessage}</span>
+              <Button
+                type="button"
+                size="xs"
+                variant="ghost"
+                className="mt-2 text-destructive"
+                onClick={() => resetAction()}
+              >
+                <X size={12} /> Dismiss
+              </Button>
+            </>
+          )}
+          action={{
+            label: actionRetryLabel,
+            onClick: () => retryAction(),
+            disabled: actionPending,
+          }}
+          className="mb-6"
         />
       )}
       {!hideFailed && node.status === FLOW_STATUS.FAILED && (
-        <PanelErrorAlert
+        <ErrorMessage
           title="This step failed"
-          description={failureMessage}
-          retryPending={actionPending}
-          onRetry={() => action(FLOW_ACTION.RETRY, { nodeKey: node.nodeKey })}
+          message={failureMessage}
+          action={{
+            label: failedRetryLabel,
+            onClick: () => action(FLOW_ACTION.RETRY, { nodeKey: node.nodeKey }),
+            disabled: actionPending,
+          }}
+          className="mb-6"
         />
       )}
       {node.status === FLOW_STATUS.WAITING && <WaitBanner flow={cockpitFlow} node={node} />}

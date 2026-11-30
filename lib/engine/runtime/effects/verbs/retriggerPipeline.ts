@@ -70,8 +70,8 @@ export class RetriggerPipeline {
 
   /** The loud refusal: the typed `effect_contract_violation` feed event
    *  naming the verb and the missing fact, attached to the dispatching node —
-   *  the returned error is the caller's throw (the route answers 500; the
-   *  pipeline was never touched). */
+   *  the returned error is the caller's throw (the route answers with a typed
+   *  409; the pipeline was never touched). */
   private async refuse(ctx: VerbCtx, detail: string): Promise<EffectContractViolation> {
     const violation = new EffectContractViolation(this.verbId, FACT_KIND.CHANGE_REQUEST, detail);
     await this.events.emit(

@@ -25,6 +25,8 @@ export interface ChainHost {
   /** the instance key of the flow's node holding a chain role (§T3 —
    *  metadata-routed; the chain names roles, never literal def keys) */
   keyOfRole(flowId: string, role: ChainRole): Promise<string | null>;
+  /** the flow's instance keys for a concrete node definition */
+  keysOfType(flowId: string, defKey: string): Promise<string[]>;
   /** the CI gate node (waits on the pipeline source) */
   gateKey(flowId: string): Promise<string | null>;
   /** resolve a node's outgoing edges and start what becomes eligible */

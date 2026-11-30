@@ -334,17 +334,18 @@ export class FlowEngine {
   }
 
   /** Update a node instance's config layer (nodes.config), merging per key.
-   *  Task 05: in-flow reconfiguration is for not-yet-started work only —
-   *  `pending` (edit before the first run) and `failed` (fix the knobs, then
-   *  retry) — anything else rejects with a ConflictError. The edit touches
-   *  THIS flow's snapshot only (the template's semantics are untouched) and
-   *  the next run picks it up through the run-time `nodeConfig()` re-read. */
+   *  The snapshot configures the next supported run: `pending` (before the
+   *  first run), `failed` (before retry), and `done` (before a supported
+   *  re-run) accept edits; in-flight and approval-held states reject with a
+   *  ConflictError. The edit touches THIS flow's snapshot only (the template's
+   *  semantics are untouched) and the next run picks it up through the
+   *  run-time `nodeConfig()` re-read. */
   async setNodeConfig(flowId: string, nodeKey: string, config: Record<string, unknown>): Promise<void> {
     const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
     if (!node) throw new NotFoundError('node', nodeKey);
-    if (node.status !== NODE_STATUS.PENDING && node.status !== NODE_STATUS.FAILED) {
-      throw new ConflictError(`only a pending or failed node can be reconfigured — ${nodeKey} is ${node.status}`);
+    if (node.status !== NODE_STATUS.PENDING && node.status !== NODE_STATUS.FAILED && node.status !== NODE_STATUS.DONE) {
+      throw new ConflictError(`only a pending, failed, or done node can be reconfigured — ${nodeKey} is ${node.status}`);
     }
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
       throw new ValidationError('config must be an object');

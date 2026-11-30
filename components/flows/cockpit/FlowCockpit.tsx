@@ -75,6 +75,13 @@ export default function FlowCockpit({
   );
 
   const flowAction = useFlowMutation({ flowId });
+  const resetFlowAction = flowAction.reset;
+  const currentNodeKey = node ? node.nodeKey : "";
+  const selectNode = useCallback((nodeKey: string) => {
+    if (nodeKey === currentNodeKey) return;
+    setSelected(nodeKey);
+    resetFlowAction();
+  }, [currentNodeKey, resetFlowAction]);
   const action = useCallback(
     (act: string, body?: Record<string, unknown>) => {
       flowAction.mutate({ action: act, ...body });
@@ -126,7 +133,7 @@ export default function FlowCockpit({
           flowId={flow.id}
           nodes={flow.nodes}
           selected={node ? node.nodeKey : ""}
-          onSelect={setSelected}
+          onSelect={selectNode}
           runningKeys={runningNodeKeys}
         />
       </div>

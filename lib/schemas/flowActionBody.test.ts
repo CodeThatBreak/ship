@@ -42,6 +42,20 @@ describe("flowActionBodySchema", () => {
     expect(result).toHaveProperty("branch", "feat/external");
   });
 
+  it("preserves an explicitly selected pipeline node and rejects an empty key", () => {
+    const result = flowActionBodySchema.parse({
+      action: FLOW_ACTION.PIPELINE,
+      nodeKey: "pipeline_secondary",
+    });
+    expect(result).toHaveProperty("nodeKey", "pipeline_secondary");
+
+    const empty = flowActionBodySchema.safeParse({
+      action: FLOW_ACTION.PIPELINE,
+      nodeKey: "",
+    });
+    expect(empty.success).toBe(false);
+  });
+
   it("rejects an empty branch on the pipeline action (same shape as resolve's)", () => {
     const result = flowActionBodySchema.safeParse({
       action: FLOW_ACTION.PIPELINE,

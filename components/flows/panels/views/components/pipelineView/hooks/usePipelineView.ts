@@ -13,7 +13,7 @@ import { canRetriggerPipeline } from "../utils/canRetriggerPipeline";
 import { getCurrentPipelineOutput } from "../utils/currentPipelineOutput";
 import { hasFlowMr } from "../utils/flowMr";
 import { parsePipelineOutput } from "../utils/pipelineOutput";
-import { getPipelineTargetBranch, requiresBranchSelection } from "../utils/pipelineTarget";
+import { getPipelineBranchRequirement, getPipelineTargetBranch } from "../utils/pipelineTarget";
 import { getPipelineViewPhase } from "../utils/pipelineViewPhase";
 
 /** State, target preservation, validation, and action wiring for PipelineView. */
@@ -22,10 +22,15 @@ export function usePipelineView() {
     flow,
     node,
     action,
+    actionAsync,
     actionPending,
     resetAction,
   } = useNodePanel();
   const [activeTab, setActiveTab] = useState<PipelineTab>(PIPELINE_TAB.RUNS);
+  const [retriggerRequest, setRetriggerRequest] = useState<{
+    outputKey: string;
+    pipelineId: number;
+  } | null>(null);
   const {
     isVisible: configOpen,
     show: showConfig,
@@ -46,27 +51,65 @@ export function usePipelineView() {
     [node.output],
   );
   const output = getCurrentPipelineOutput(node.status, lastOutput);
+  const outputKey = useMemo(() => output === null ? null : JSON.stringify(output), [output]);
   const phase = getPipelineViewPhase(node.status, output);
   const targetBranch = getPipelineTargetBranch(node, lastOutput);
   const hasMr = hasFlowMr(flow);
-  const needsBranchSelection = requiresBranchSelection(flow, targetBranch);
+  const branchRequirement = getPipelineBranchRequirement(flow, targetBranch);
   const canConfigure =
     phase === PIPELINE_VIEW_PHASE.READY
-    || phase === PIPELINE_VIEW_PHASE.FAILED;
-  const canRetrigger = canRetriggerPipeline(phase, output);
+    || phase === PIPELINE_VIEW_PHASE.FAILED
+    || phase === PIPELINE_VIEW_PHASE.SUCCEEDED
+    || phase === PIPELINE_VIEW_PHASE.COMPLETED;
+
+  // A retrigger belongs to one recorded output. Ignore the local receipt once
+  // the engine publishes a different output; never infer node success here.
+  const activeRetriggerRequest = retriggerRequest?.outputKey === outputKey
+    ? retriggerRequest
+    : null;
+  const canRetrigger = activeRetriggerRequest === null && canRetriggerPipeline(phase, output);
+  const retriggerMessage = activeRetriggerRequest === null
+    ? null
+    : `Retry requested for pipeline #${activeRetriggerRequest.pipelineId}.`;
 
   const configForm = usePipelineConfigForm({ config, onSaved: hideConfig });
+  const onInputSaved = useCallback(() => {
+    hideInput();
+    setActiveTab(PIPELINE_TAB.RUNS);
+  }, [hideInput]);
   const inputForm = usePipelineInputForm({
     targetBranch,
-    needsBranchSelection,
-    onSaved: hideInput,
+    branchRequirement,
+    maxFixAttempts: config.max_fix_attempts,
+    onSaved: onInputSaved,
   });
 
-  const retriggerPipeline = useCallback(() => {
-    if (actionPending || !canRetrigger) return;
+  const retriggerPipeline = useCallback(async () => {
+    if (actionPending || !canRetrigger || output === null) return;
+    if (output.pipelineId === null || outputKey === null) return;
+    const pipelineId = output.pipelineId;
+    const requestedOutputKey = outputKey;
     resetAction();
-    action(FLOW_ACTION.RETRIGGER_PIPELINE, { nodeKey: node.nodeKey });
-  }, [action, actionPending, canRetrigger, node.nodeKey, resetAction]);
+    try {
+      await actionAsync(FLOW_ACTION.RETRIGGER_PIPELINE, { nodeKey: node.nodeKey });
+      setRetriggerRequest({ outputKey: requestedOutputKey, pipelineId });
+      setActiveTab(PIPELINE_TAB.RUNS);
+    } catch {
+      // The shared mutation owns the visible action error and its retry action.
+    }
+  }, [actionAsync, actionPending, canRetrigger, node.nodeKey, output, outputKey, resetAction]);
+
+  const approveGate = useCallback(() => {
+    if (actionPending) return;
+    resetAction();
+    action(FLOW_ACTION.APPROVE_NODE, { nodeKey: node.nodeKey });
+  }, [action, actionPending, node.nodeKey, resetAction]);
+
+  const cancelGate = useCallback(() => {
+    if (actionPending) return;
+    resetAction();
+    action(FLOW_ACTION.CANCEL, { nodeKey: node.nodeKey });
+  }, [action, actionPending, node.nodeKey, resetAction]);
 
   const openConfig = useCallback(() => {
     if (actionPending) return;
@@ -111,8 +154,11 @@ export function usePipelineView() {
   );
 
   const runningLabel = config.max_fix_attempts === 0
-    ? "Watching the pipeline — watch-only mode records the status without blocking…"
+    ? "Recording CI status — automatic fixes are off and the gate will not block on a failure…"
     : "Waiting for a green pipeline — failures are fixed automatically…";
+  const isRerun = phase === PIPELINE_VIEW_PHASE.FAILED
+    || phase === PIPELINE_VIEW_PHASE.SUCCEEDED
+    || phase === PIPELINE_VIEW_PHASE.COMPLETED;
 
   return {
     node,
@@ -120,13 +166,19 @@ export function usePipelineView() {
     config,
     output,
     phase,
+    targetBranch,
     hasMr,
+    branchRequirement,
     activeTab,
     setActiveTab,
     actionPending,
     canConfigure,
     canRetrigger,
     retriggerPipeline,
+    retriggerMessage,
+    approveGate,
+    cancelGate,
+    isRerun,
     runningLabel,
     configOpen,
     onConfigOpenChange,

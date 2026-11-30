@@ -73,10 +73,10 @@ const renderPanel = (context: NodePanelContextValue): string => {
 };
 
 describe("CI-gate panel — Retrigger pipeline affordance (task 17)", () => {
-  it("offers Retrigger pipeline beside the re-check on a failed gate with a recorded pipeline", () => {
+  it("offers Retry pipeline beside the re-run on a failed gate with a recorded pipeline", () => {
     const html = renderPanel(contextFor({}));
-    expect(html).toContain("Retrigger pipeline");
-    expect(html).toContain("Check pipeline");
+    expect(html).toContain("Retry pipeline #7");
+    expect(html).toContain("Re-run CI gate");
   });
 
   it("offers no Retrigger pipeline on a green gate", () => {

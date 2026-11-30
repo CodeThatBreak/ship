@@ -73,7 +73,7 @@ const cases: {
     name: "Pipeline",
     Panel: PipelineView,
     context: contextFor({ type: "pipeline", status: "done", output: { pipelineId: 7, status: "success", fixes: 0 } }),
-    tabs: ["Runs", "Usage"],
+    tabs: ["Result", "Usage"],
     initialContent: "No pipeline fix runs yet.",
   },
   {

@@ -30,6 +30,7 @@ const { db } = await import("@/lib/db/app");
 const { flowEngine } = await import("@/lib/engine/flowEngine");
 const { templateStore } = await import("@/lib/engine/templates/templateStore");
 const { EFFECT_VERB } = await import("@/lib/engine/runtime/effects/constants/effectVerbs");
+const { ERROR_CODE } = await import("@/lib/errors");
 const { FLOW_ACTION, FLOW_STATUS } = await import("@/constants/flow");
 const { testGet, testRun } = await import("@/tests/helpers/rawTestDb");
 const { FlowHarness } = await import("@/tests/helpers/flowHarness");
@@ -118,7 +119,12 @@ describe("Retrigger pipeline panel action (task 17 — design §4.2 use case 6)"
     const before = retryCalls().length;
 
     const res = await callAction(flowId, { action: FLOW_ACTION.RETRIGGER_PIPELINE, nodeKey });
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(409);
+    const body: unknown = await res.json();
+    expect(body).toMatchObject({
+      code: ERROR_CODE.CONFLICT,
+      error: expect.stringContaining('requires a "change_request" fact'),
+    });
 
     // the typed event names the verb and the missing fact, on the node
     const events = await harness.events(flowId, { nodeKey, type: "effect_contract_violation" });
@@ -138,7 +144,12 @@ describe("Retrigger pipeline panel action (task 17 — design §4.2 use case 6)"
     const before = retryCalls().length;
 
     const res = await callAction(flowId, { action: FLOW_ACTION.RETRIGGER_PIPELINE, nodeKey });
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(409);
+    const body: unknown = await res.json();
+    expect(body).toMatchObject({
+      code: ERROR_CODE.CONFLICT,
+      error: expect.stringContaining("records no pipeline id"),
+    });
     const events = await harness.events(flowId, { nodeKey, type: "effect_contract_violation" });
     expect(events).toHaveLength(1);
     expect(retryCalls().length).toBe(before);

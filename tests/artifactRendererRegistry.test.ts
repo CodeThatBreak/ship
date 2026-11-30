@@ -625,8 +625,8 @@ describe("built-in PipelineView — revamped status and actions", () => {
     const html = renderView({});
     expect(html).toMatchSnapshot();
     // the footer keeps both affordances, the body keeps its empty state
-    expect(html).toContain("Retrigger pipeline");
-    expect(html).toContain("Check pipeline");
+    expect(html).toContain("Retry pipeline #7");
+    expect(html).toContain("Re-run CI gate");
     expect(html).toContain("No pipeline fix runs yet.");
   });
 

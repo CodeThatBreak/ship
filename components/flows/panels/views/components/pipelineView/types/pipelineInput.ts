@@ -29,4 +29,9 @@ export interface PipelineInputFormError {
 export type PipelineInputFormState = UseFormStateResult<
   PipelineInputValues,
   PipelineInputFormError
-> & { isSubmitting: boolean };
+> & {
+  isSubmitting: boolean;
+  branchRequired: boolean;
+  branchDescription: string;
+  showFixGuidance: boolean;
+};

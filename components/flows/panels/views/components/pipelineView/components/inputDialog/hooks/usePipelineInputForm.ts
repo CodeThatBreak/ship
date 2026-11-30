@@ -8,6 +8,10 @@ import {
   useFormState,
   type FormValidationResult,
 } from "@/hooks/useFormState";
+import {
+  PIPELINE_BRANCH_REQUIREMENT,
+  type PipelineBranchRequirement,
+} from "../../../constants/pipelineBranchRequirement";
 import type {
   PipelineInputFormError,
   PipelineInputFormState,
@@ -21,11 +25,13 @@ import {
 /** Run-input draft, validation, and submission for the pipeline modal. */
 export function usePipelineInputForm({
   targetBranch,
-  needsBranchSelection,
+  branchRequirement,
+  maxFixAttempts,
   onSaved,
 }: {
   targetBranch: string;
-  needsBranchSelection: boolean;
+  branchRequirement: PipelineBranchRequirement;
+  maxFixAttempts: number;
   onSaved: () => void;
 }): PipelineInputFormState {
   const { node, actionAsync, actionPending, resetAction, model } = useNodePanel();
@@ -39,8 +45,8 @@ export function usePipelineInputForm({
     (
       values: PipelineInputValues,
     ): FormValidationResult<PipelineInputValues, PipelineInputFormError> =>
-      validatePipelineInput(values, needsBranchSelection),
-    [needsBranchSelection],
+      validatePipelineInput(values, branchRequirement),
+    [branchRequirement],
   );
 
   const submitInput = useCallback(
@@ -48,11 +54,11 @@ export function usePipelineInputForm({
       resetAction();
       await actionAsync(
         FLOW_ACTION.PIPELINE,
-        pipelineCheckPayload(model, values),
+        pipelineCheckPayload(node.nodeKey, model, values),
       );
       onSaved();
     },
-    [actionAsync, model, onSaved, resetAction],
+    [actionAsync, model, node.nodeKey, onSaved, resetAction],
   );
 
   const form = useFormState<PipelineInputValues, PipelineInputFormError>({
@@ -61,9 +67,18 @@ export function usePipelineInputForm({
     validate,
     onSubmit: submitInput,
   });
+  let branchDescription = "Leave blank to use the flow's default merge request.";
+  if (branchRequirement === PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS) {
+    branchDescription = "Choose a branch; this flow has multiple merge requests.";
+  } else if (branchRequirement === PIPELINE_BRANCH_REQUIREMENT.REQUIRED) {
+    branchDescription = "Enter a branch with an open MR. No default merge request is available.";
+  }
 
   return {
     ...form,
     isSubmitting: actionPending || form.isSubmitting,
+    branchRequired: branchRequirement !== PIPELINE_BRANCH_REQUIREMENT.OPTIONAL,
+    branchDescription,
+    showFixGuidance: maxFixAttempts > 0,
   };
 }

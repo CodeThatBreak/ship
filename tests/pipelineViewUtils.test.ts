@@ -7,13 +7,18 @@ import {
 import { canRetriggerPipeline } from "@/components/flows/panels/views/components/pipelineView/utils/canRetriggerPipeline";
 import { getCurrentPipelineOutput } from "@/components/flows/panels/views/components/pipelineView/utils/currentPipelineOutput";
 import { hasFlowMr } from "@/components/flows/panels/views/components/pipelineView/utils/flowMr";
+import { getPipelineGateContext } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineGateContext";
 import { getPipelineGuidance } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineGuidance";
+import { getPipelineRunConsequences } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineConsequences";
+import { validatePipelineInput } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineInputValues";
 import { parsePipelineOutput } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineOutput";
 import {
+  getPipelineBranchRequirement,
   getPipelineTargetBranch,
   requiresBranchSelection,
 } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineTarget";
 import { getPipelineViewPhase } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineViewPhase";
+import { PIPELINE_BRANCH_REQUIREMENT } from "@/components/flows/panels/views/components/pipelineView/constants/pipelineBranchRequirement";
 
 const output = {
   pipelineId: 7,
@@ -53,6 +58,14 @@ const flow: FlowData = {
   nodes: [node],
 };
 
+const config = {
+  max_fix_attempts: 3,
+  poll_interval_sec: 20,
+  play_manual_jobs: true,
+  auto_trigger_pipeline: true,
+  gate_timeout_min: 80,
+};
+
 describe("pipeline view model", () => {
   it("parses the complete current output contract and rejects malformed output", () => {
     expect(parsePipelineOutput(output)).toEqual(output);
@@ -63,17 +76,25 @@ describe("pipeline view model", () => {
 
   it("separates last output from the current episode", () => {
     const green = { pipelineId: 7, status: "success", fixes: 0 };
+    expect(getCurrentPipelineOutput(FLOW_STATUS.PENDING, green)).toBeNull();
     expect(getCurrentPipelineOutput(FLOW_STATUS.RUNNING, green)).toBeNull();
     expect(getCurrentPipelineOutput(FLOW_STATUS.FAILED, green)).toBeNull();
     expect(getCurrentPipelineOutput(FLOW_STATUS.FAILED, output)).toEqual(output);
+    expect(getCurrentPipelineOutput(FLOW_STATUS.AWAITING_APPROVAL, green)).toEqual(green);
+    expect(getCurrentPipelineOutput(FLOW_STATUS.APPROVED, green)).toEqual(green);
   });
 
-  it("derives one phase from node status and honest CI status", () => {
+  it("derives explicit phases for every node status", () => {
     expect(getPipelineViewPhase(FLOW_STATUS.PENDING, null)).toBe(PIPELINE_VIEW_PHASE.READY);
-    expect(getPipelineViewPhase(FLOW_STATUS.RUNNING, output)).toBe(PIPELINE_VIEW_PHASE.INACTIVE);
+    expect(getPipelineViewPhase(FLOW_STATUS.RUNNING, output)).toBe(PIPELINE_VIEW_PHASE.RUNNING);
+    expect(getPipelineViewPhase(FLOW_STATUS.WAITING, output)).toBe(PIPELINE_VIEW_PHASE.WAITING);
+    expect(getPipelineViewPhase(FLOW_STATUS.AWAITING_APPROVAL, output)).toBe(PIPELINE_VIEW_PHASE.AWAITING_APPROVAL);
+    expect(getPipelineViewPhase(FLOW_STATUS.APPROVED, output)).toBe(PIPELINE_VIEW_PHASE.APPROVED);
+    expect(getPipelineViewPhase(FLOW_STATUS.SKIPPED, output)).toBe(PIPELINE_VIEW_PHASE.SKIPPED);
     expect(getPipelineViewPhase(FLOW_STATUS.FAILED, output)).toBe(PIPELINE_VIEW_PHASE.FAILED);
     expect(getPipelineViewPhase(FLOW_STATUS.DONE, { ...output, status: "success" })).toBe(PIPELINE_VIEW_PHASE.SUCCEEDED);
     expect(getPipelineViewPhase(FLOW_STATUS.DONE, output)).toBe(PIPELINE_VIEW_PHASE.COMPLETED);
+    expect(getPipelineViewPhase(FLOW_STATUS.DONE, null)).toBe(PIPELINE_VIEW_PHASE.COMPLETED);
   });
 
   it("offers retrigger only for a failed pipeline on a failed gate", () => {
@@ -81,6 +102,7 @@ describe("pipeline view model", () => {
     expect(canRetriggerPipeline(PIPELINE_VIEW_PHASE.FAILED, { ...output, status: "canceled" })).toBe(false);
     expect(canRetriggerPipeline(PIPELINE_VIEW_PHASE.FAILED, { ...output, pipelineId: null })).toBe(false);
     expect(canRetriggerPipeline(PIPELINE_VIEW_PHASE.SUCCEEDED, output)).toBe(false);
+    expect(canRetriggerPipeline(PIPELINE_VIEW_PHASE.APPROVED, output)).toBe(false);
   });
 
   it("preserves the input target before the last output target", () => {
@@ -89,19 +111,97 @@ describe("pipeline view model", () => {
     expect(getPipelineTargetBranch({ ...node, input: null }, null)).toBe("");
   });
 
-  it("requires branch selection only for an ambiguous unnamed fallback", () => {
-    const branches = [
-      { id: "1", flowId: flow.id, name: "one", status: "done", mrIid: 2, order: 0 },
-      { id: "2", flowId: flow.id, name: "two", status: "done", mrIid: 3, order: 1 },
-    ];
-    expect(requiresBranchSelection({ ...flow, branches }, "")).toBe(true);
-    expect(requiresBranchSelection({ ...flow, branches }, "two")).toBe(false);
-    expect(requiresBranchSelection({ ...flow, mrIid: 1, branches }, "")).toBe(false);
+  it("requires a branch for zero known MRs, permits one, and rejects ambiguous fallback", () => {
+    const one = { id: "1", flowId: flow.id, name: "one", status: "done", mrIid: 2, order: 0 };
+    const two = { id: "2", flowId: flow.id, name: "two", status: "done", mrIid: 3, order: 1 };
+    expect(getPipelineBranchRequirement(flow, "")).toBe(PIPELINE_BRANCH_REQUIREMENT.REQUIRED);
+    expect(requiresBranchSelection(flow, "")).toBe(true);
+    expect(getPipelineBranchRequirement({ ...flow, branches: [one] }, "")).toBe(PIPELINE_BRANCH_REQUIREMENT.OPTIONAL);
+    expect(requiresBranchSelection({ ...flow, branches: [one] }, "")).toBe(false);
+    expect(getPipelineBranchRequirement({ ...flow, branches: [one, two] }, "")).toBe(PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS);
+    expect(requiresBranchSelection({ ...flow, branches: [one, two] }, "")).toBe(true);
+    expect(requiresBranchSelection({ ...flow, branches: [one, two] }, "two")).toBe(false);
+    expect(requiresBranchSelection({ ...flow, mrIid: 1, branches: [one, two] }, "")).toBe(false);
   });
 
-  it("recognizes an MR iid without a URL", () => {
+  it("recognizes only usable MR iids as resolvable defaults", () => {
     expect(hasFlowMr({ ...flow, mrIid: 1, mrUrl: undefined })).toBe(true);
     expect(hasFlowMr({ ...flow, mrIid: undefined, mrUrl: undefined })).toBe(false);
+    expect(hasFlowMr({ ...flow, mrIid: undefined, mrUrl: "https://example.com/mr/1", mrBranch: "main" })).toBe(false);
+    expect(hasFlowMr({
+      ...flow,
+      branches: [{ id: "1", flowId: flow.id, name: "one", status: "done", mrUrl: "https://example.com/mr/2", order: 0 }],
+    })).toBe(false);
+    expect(hasFlowMr({
+      ...flow,
+      branches: [{ id: "1", flowId: flow.id, name: "one", status: "done", mrIid: 2, order: 0 }],
+    })).toBe(true);
+  });
+
+  it("validates blank input against the actual fallback semantics", () => {
+    expect(validatePipelineInput({ branch: " ", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED)).toEqual({
+      ok: false,
+      error: {
+        field: "branch",
+        message: "Enter a branch with an open MR because no default merge request is available.",
+      },
+    });
+    expect(validatePipelineInput({ branch: " ", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS).ok).toBe(false);
+    expect(validatePipelineInput({ branch: " ", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.OPTIONAL).ok).toBe(true);
+    expect(validatePipelineInput({ branch: "feature/explicit", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED).ok).toBe(true);
+  });
+
+  it("builds gate context only from recorded target and output facts", () => {
+    const context = getPipelineGateContext({
+      flow: {
+        ...flow,
+        mrIid: 1,
+        mrBranch: "main",
+        branches: [{ id: "1", flowId: flow.id, name: "feature/input", status: "done", mrIid: 9, order: 0 }],
+      },
+      targetBranch: "feature/input",
+      output: parsePipelineOutput({ ...output, status: "success" }),
+      phase: PIPELINE_VIEW_PHASE.SUCCEEDED,
+      config,
+    });
+    expect(context).toEqual({
+      branch: "feature/input",
+      mr: "!9",
+      pipeline: "#7 · success",
+      fixPolicy: "Up to 3 fix agents",
+      timeout: "80 min",
+    });
+    expect(getPipelineGateContext({
+      flow,
+      targetBranch: "",
+      output: null,
+      phase: PIPELINE_VIEW_PHASE.READY,
+      config,
+    })).toEqual({
+      branch: "Not recorded",
+      mr: "Not recorded",
+      pipeline: "Not started",
+      fixPolicy: "Up to 3 fix agents",
+      timeout: "80 min",
+    });
+  });
+
+  it("describes config-derived consequences, including the zero-fix policy", () => {
+    expect(getPipelineRunConsequences(config)).toEqual([
+      "May create and start a pipeline when the merge request has none.",
+      "May play manual CI jobs.",
+      "Up to 3 fix agents may push commits to the target branch.",
+    ]);
+    expect(getPipelineRunConsequences({
+      ...config,
+      max_fix_attempts: 0,
+      auto_trigger_pipeline: false,
+      play_manual_jobs: false,
+    })).toEqual([
+      "Uses an existing pipeline; a missing pipeline is not started.",
+      "Leaves manual CI jobs untouched.",
+      "Automatic fixes are off; no fix agents will push commits.",
+    ]);
   });
 
   it("explains timeout, MR release, watch mode, and green results", () => {
@@ -116,6 +216,6 @@ describe("pipeline view model", () => {
       done: true,
       hasMr: true,
       output: { pipelineId: 7, status: "success", fixes: 2 },
-    })).toBe("Re-check after new commits, or watch another branch with an open MR.");
+    })).toBe("Re-run after new commits, or run the gate on another branch with an open MR.");
   });
 });

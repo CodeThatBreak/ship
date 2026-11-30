@@ -1,4 +1,8 @@
 import type { Node } from "@/types/flow";
+import {
+  PIPELINE_BRANCH_REQUIREMENT,
+  type PipelineBranchRequirement,
+} from "../constants/pipelineBranchRequirement";
 import type {
   PipelineInputFormError,
   PipelineInputValues,
@@ -21,16 +25,18 @@ export function initialPipelineInputValues(
 
 export function validatePipelineInput(
   values: PipelineInputValues,
-  needsBranchSelection: boolean,
+  requirement: PipelineBranchRequirement,
 ): { ok: true; values: PipelineInputValues } | { ok: false; error: PipelineInputFormError } {
-  if (needsBranchSelection && !values.branch.trim()) {
-    return {
-      ok: false,
-      error: {
-        field: "branch",
-        message: "Choose a branch because this flow has multiple merge requests.",
-      },
-    };
+  if (values.branch.trim() || requirement === PIPELINE_BRANCH_REQUIREMENT.OPTIONAL) {
+    return { ok: true, values };
   }
-  return { ok: true, values };
+  return {
+    ok: false,
+    error: {
+      field: "branch",
+      message: requirement === PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS
+        ? "Choose a branch because this flow has multiple merge requests."
+        : "Enter a branch with an open MR because no default merge request is available.",
+    },
+  };
 }

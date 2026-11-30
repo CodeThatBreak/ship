@@ -15,6 +15,11 @@ export function getPipelineViewPhase(
 ): PipelineViewPhase {
   if (status === FLOW_STATUS.FAILED) return PIPELINE_VIEW_PHASE.FAILED;
   if (status === FLOW_STATUS.PENDING) return PIPELINE_VIEW_PHASE.READY;
+  if (status === FLOW_STATUS.RUNNING) return PIPELINE_VIEW_PHASE.RUNNING;
+  if (status === FLOW_STATUS.WAITING) return PIPELINE_VIEW_PHASE.WAITING;
+  if (status === FLOW_STATUS.AWAITING_APPROVAL) return PIPELINE_VIEW_PHASE.AWAITING_APPROVAL;
+  if (status === FLOW_STATUS.APPROVED) return PIPELINE_VIEW_PHASE.APPROVED;
+  if (status === FLOW_STATUS.SKIPPED) return PIPELINE_VIEW_PHASE.SKIPPED;
   if (isTerminalFlowStatus(status)) {
     return output !== null && output.status === PIPELINE_STATUS.SUCCESS
       ? PIPELINE_VIEW_PHASE.SUCCEEDED

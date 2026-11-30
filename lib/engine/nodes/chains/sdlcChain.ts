@@ -2,7 +2,7 @@ import "server-only";
 
 import { NODE_KEYS } from "../../constants/nodeKeys";
 import { NODE_STATUS } from "../../constants/nodeStatus";
-import { NotFoundError } from "../../../errors";
+import { NotFoundError, ValidationError } from "../../../errors";
 import { TRIGGER_SOURCE } from "../../runtime/triggers/constants/triggerSources";
 import { configNumber } from "../../templates/nodeConfig";
 import type { CommitError } from "../kinds/mergeRequest/mergeRequestExports";
@@ -160,7 +160,9 @@ export class SdlcChain {
    * panel/API attach lever for a cold standalone flow, mirroring the resolve
    * action's C-R1) feeds the run input's `branchName` — poller, webhook and
    * chat callers pass none and resolve as before. `guidance` is optional
-   * developer direction for the gate's automatic fix runs.
+   * developer direction for the gate's automatic fix runs. An explicit
+   * `nodeKey` selects and validates that flow's pipeline instance; omitting it
+   * preserves the gate-key lookup used by poller/webhook/chat callers.
    */
   async triggerPipelineGate(
     flowId: string,
@@ -169,8 +171,15 @@ export class SdlcChain {
     source: TriggerSource = TRIGGER_SOURCE.UI,
     branch?: string,
     guidance?: string,
+    nodeKey?: string,
   ): Promise<TriggerResult> {
-    const gate = await this.host.gateKey(flowId);
+    if (nodeKey !== undefined) {
+      const pipelineKeys = await this.host.keysOfType(flowId, NODE_KEYS.PIPELINE);
+      if (!pipelineKeys.includes(nodeKey)) {
+        throw new ValidationError(`"${nodeKey}" is not a pipeline node in flow "${flowId}"`);
+      }
+    }
+    const gate = nodeKey === undefined ? await this.host.gateKey(flowId) : nodeKey;
     if (!gate) throw new Error("this flow template has no pipeline gate node");
     const result = await this.host.claimTrigger({
       flowId,

@@ -24,16 +24,21 @@ function fieldValue(form: PipelineInputFormState, field: PipelineInputField): st
 }
 
 export function PipelineInputFields({ form }: { form: PipelineInputFormState }) {
+  const fields = PIPELINE_INPUT_FIELDS.filter(
+    (field) => field.key !== "guidance" || form.showFixGuidance,
+  );
+
   return (
     <>
-      {PIPELINE_INPUT_FIELDS.map((field) => {
+      {fields.map((field) => {
+        const isBranch = field.key === "branch";
         const shared = {
           id: `pipeline-input-${field.key}`,
           name: field.key,
           label: field.label,
-          description: field.description,
+          description: isBranch ? form.branchDescription : field.description,
           placeholder: field.placeholder,
-          required: field.required,
+          required: isBranch ? form.branchRequired : field.required,
           disabled: form.isSubmitting,
           error: fieldError(form, field.key),
         };

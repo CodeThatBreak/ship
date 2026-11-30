@@ -237,7 +237,7 @@ describe("Open PR panel action (task 12 — design §4.2 use case 4)", () => {
     const before = gitCreates().length;
 
     const res = await callAction(flowId, { action: FLOW_ACTION.CREATE_CHANGE_REQUEST, nodeKey });
-    expect(res.status).toBe(500);
+    expect(res.status).toBe(409);
 
     // the typed event names the verb and the missing fact, on the node
     const events = await harness.events(flowId, { nodeKey, type: "effect_contract_violation" });
