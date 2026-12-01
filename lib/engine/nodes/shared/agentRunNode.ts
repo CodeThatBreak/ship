@@ -24,6 +24,10 @@ import type { NodeRunStatus } from "../../../../constants/flow";
 import { FLOW_STATUS } from "../../../../constants/flow";
 import type { NodeRow } from "../../../db/rows";
 import { RunSupersededError } from "../../errors/runSupersededError";
+import { AGENT_MODE } from "../../constants/declarative";
+import type { SettingSource } from "../../templates/schemas/mcpSources";
+import { nodeRoles } from "./nodeRoles";
+import { composeConversePrompt, CONVERSE_EMPTY_REPLY } from "./agentOutput/utils/conversePrompt";
 
 /**
  * The middle tier of the node family (§T4b): a run here goes through the
@@ -121,33 +125,61 @@ export abstract class AgentRunNode<
    * node's existing agent that must NOT change node status, artifacts, or
    * checklists — it only answers. Never starts a node run: without an agent
    * there is nothing to converse with.
+   *
+   * This is the `ask` turn's implementation, and it is the reason a `json`
+   * node's schema never blocks a question: the prompt below carries no output
+   * contract directive, and the response is handed straight back to the
+   * transcript instead of through `applyOutput`. A developer asking "why did
+   * you pick this branch?" is answered even when the node's contract has no
+   * field to carry an explanation.
+   *
+   * `ownsNodeStatus: false` opts the turn out of the late-write guard — the
+   * node keeps whatever status it already had. The caller (`FlowChatService`)
+   * skips its claim for an ask, so no status write happens at all.
    */
-  async converse(ctx: FlowCtx, content: string): Promise<string> {
+  async converse(ctx: FlowCtx, content: string, opts: ChatTurnOpts = {}): Promise<string> {
     const node = await this.node(ctx);
     const agentId = await this.support.lastAgentId(node.id);
     if (!agentId) {
-      return `There's no ${this.label} agent to chat with yet — run the step first (or switch on refine mode), then ask me anything.`;
+      return nodeRoles.noAgentReply(this.label);
     }
-    const prompt =
-      `${content}\n\n` +
-      `— Respond conversationally and concisely. This is a question about your work, ` +
-      `not a request to redo it: do not produce a new plan, diff, or plan-meta block, ` +
-      `and do not modify any files.`;
+    // the run-shaping knobs are the kind's own (an ask never runs a contract,
+    // but it still runs the node's agent with the node's ambient settings)
+    const extras = await this.converseStartExtras(ctx, opts, await this.nodeConfig(ctx));
+    const prompt = composeConversePrompt(content);
     const run = await this.runner.executeRun(
       ctx,
       node.id,
       () =>
         this.runner.startAgent(ctx, {
           prompt,
-          mode: "plan",
+          // a read-only answer never mutates the workspace
+          mode: AGENT_MODE.PLAN,
           name: `${this.label} chat ${ctx.task.key}`,
+          model: extras.model,
           followUpOn: agentId,
+          settingSources: extras.settingSources,
         }),
       `${this.label} chat`,
       { ownsNodeStatus: false },
     );
-    return run.result.result ?? "Done.";
+    return run.result.result?.trim() || CONVERSE_EMPTY_REPLY;
   }
+
+  /**
+   * The model + ambient settings an ask turn starts with. The tier default is
+   * the composer's pick and no ambient layers; kinds that declare a model or
+   * an `mcp_sources` knob override this to inherit them.
+   */
+  protected async converseStartExtras(
+    _ctx: FlowCtx,
+    opts: ChatTurnOpts,
+    config: Record<string, unknown>,
+  ): Promise<{ model: string | null; settingSources?: SettingSource[] }> {
+    void config;
+    return { model: opts.model ?? null };
+  }
+
 
   /**
    * Full run lifecycle: mark running, persist the input blob (whose recorded

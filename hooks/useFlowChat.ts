@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
+import type { ChatTurnKind } from '@/constants/chat';
 import { fetchJson, postJson } from './fetchJson';
 
 const CHAT_REFETCH_MS = 4000;
@@ -17,7 +18,12 @@ export type ChatMessage = {
 type ChatPayload = { messages?: ChatMessage[] };
 type PromptPayload = { prompt?: string };
 type AllPromptsPayload = { prompts?: Record<string, string> };
-type ChatSendOptions = { model?: string; thread?: string | null };
+type ChatSendOptions = {
+  model?: string;
+  thread?: string | null;
+  /** refine (default) re-runs the node; ask is a read-only question */
+  turn?: ChatTurnKind;
+};
 
 /** The flow's chat transcript, polled for the node's agent replies. */
 export function useFlowChatMessages(flowId: string) {
@@ -80,6 +86,7 @@ export function useSendChatMessage(flowId: string, nodeKey: string, options: Cha
           content,
           model: options.model,
           thread: options.thread ?? null,
+          turn: options.turn,
         })
       ),
     onSuccess: () => {

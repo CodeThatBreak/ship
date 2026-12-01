@@ -59,7 +59,7 @@ describe("SDLC happy path (fake ports)", () => {
     // next stage's first pushRun is that run's outcome.
     agent.pushRun({ status: "finished", result: PLAN_TURN });
     agent.pushRun({ status: "finished", result: PLAN_TURN });
-    flowEngine.chats.sendChat(flowId, planKey, "plan this task");
+    flowEngine.chats.sendChat(flowId, { nodeKey: planKey, content: "plan this task" });
     await until(
       async () => (await harness.nodeStatus(flowId, planKey)) === "awaiting_approval",
       "the plan turn to reach awaiting_approval",

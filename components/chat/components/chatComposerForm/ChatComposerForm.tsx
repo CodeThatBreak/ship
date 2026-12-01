@@ -15,9 +15,11 @@ import { SendButton } from './components/SendButton';
 import { StopButton } from './components/StopButton';
 import { ResetButton } from './components/ResetButton';
 import { ChatSkeleton } from './components/ChatSkeleton';
+import ChatTurnSwitch from './components/ChatTurnSwitch';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
 
 import type { ModelChoice } from '@/types/modelSpec';
+import type { ChatTurnKind } from '@/constants/chat';
 import type { ChatInputHandle } from '../../types';
 import type { ChatAction } from '../../types/action';
 
@@ -53,6 +55,8 @@ export default function ChatComposerForm({
   error,
   onSend,
   onAction,
+  turn,
+  onTurnChange,
 }: {
   modelChoice: ModelChoice | null;
   draft?: string;
@@ -87,6 +91,11 @@ export default function ChatComposerForm({
   onSend?: (draft: string) => void | Promise<unknown>;
 
   onAction: (action: ChatAction) => void;
+
+  /** The turn this composer will send (refine/ask). Undefined hides the
+   *  switch entirely — a rail whose turns are always refines (the plan). */
+  turn?: ChatTurnKind;
+  onTurnChange?: (turn: ChatTurnKind) => void;
 }) {
   const formRef = useRef<HTMLFormElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -208,6 +217,14 @@ export default function ChatComposerForm({
             {textarea}
           </ScrollArea>
           <InputGroupAddon align="block-end">
+            {turn && onTurnChange ? (
+              <ChatTurnSwitch
+                turn={turn}
+                onTurnChange={onTurnChange}
+                disabled={isSending}
+                className="mr-1"
+              />
+            ) : null}
             <ModelSelector value={modelChoice} onChange={onModelChange} disabled={!canSelectModel} />
             {aside}
             {onStop ? (

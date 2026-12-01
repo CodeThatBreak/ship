@@ -147,7 +147,7 @@ describe("engine chain-role routing (T3)", () => {
     );
     // step 06 (Invariant 11): the duplicate loses the atomic claim and emits
     // the typed skip event — no throw, and the node stays running
-    const result = await engine.chats.sendChat(flowId, planKey, "second message");
+    const result = await engine.chats.sendChat(flowId, { nodeKey: planKey, content: "second message" });
     expect(result).toEqual({ started: false, skipped: true, reason: "skipped_duplicate_trigger" });
     const skips = await testAll(
       `SELECT type FROM events WHERE flow_id=$1 AND type='skipped_duplicate_trigger'`,

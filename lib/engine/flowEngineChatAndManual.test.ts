@@ -231,7 +231,7 @@ describe("sendChat — a refine turn obeys the terminal contract", () => {
     stub.pushResult('{"topic":"react"}');
     stub.pushResult("React is a library for building UIs from components.");
 
-    void flowEngine.chats.sendChat(flowId, "topic_agent", "pick react as topic");
+    void flowEngine.chats.sendChat(flowId, { nodeKey: "topic_agent", content: "pick react as topic" });
 
     await until(
       async () => (await nodeStatus(flowId, "topic_agent")) === "done" && (await nodeStatus(flowId, "paragraph_agent")) === "done",
@@ -261,7 +261,7 @@ describe("sendChat — a refine turn obeys the terminal contract", () => {
     stub.pushResult("no json here");
     stub.pushResult("still no json here");
 
-    void flowEngine.chats.sendChat(flowId, "topic_agent", "pick react as topic");
+    void flowEngine.chats.sendChat(flowId, { nodeKey: "topic_agent", content: "pick react as topic" });
     await until(async () => (await nodeStatus(flowId, "topic_agent")) === "failed", "the refined node to re-fail");
 
     expect(await nodeStatus(flowId, "paragraph_agent")).toBe("pending");

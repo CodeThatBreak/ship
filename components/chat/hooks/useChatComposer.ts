@@ -3,6 +3,7 @@
 import { useState, useCallback } from 'react';
 import { useSendChatMessage } from '@/hooks/useFlowChat';
 import { composeModelChoice } from '@/lib/modelSpec';
+import { CHAT_TURN, type ChatTurnKind } from '@/constants/chat';
 import useLatest from '@/hooks/utility/useLatest';
 import type { ModelChoice } from '@/types/modelSpec';
 
@@ -11,6 +12,8 @@ type SendMutationVariables = {
   nodeKey: string;
   modelChoice: ModelChoice | null;
   thread?: string | null;
+  /** refine (default) re-runs the node; ask is a read-only question */
+  turn?: ChatTurnKind;
   /** the composer's draft at send time (the run-node send IS the prompt body) */
   content: string;
 };
@@ -26,11 +29,16 @@ type Params = Omit<SendMutationVariables, 'content'> & {
  * the derived send-gating state. An optional feature-owned `sendMutationFn`
  * overrides the default chat mutation; the plan node uses the standard
  * `useSendChatMessage` path (including `thread` for branch tabs).
+ *
+ * `turn` rides every send, so the composer's refine/ask toggle reaches the
+ * server with the draft it applies to (the plan's rail never sets it — its
+ * turns are always refines).
  */
-export function useChatComposer({ flowId, nodeKey, modelChoice, sendMutationFn, thread }: Params) {
+export function useChatComposer({ flowId, nodeKey, modelChoice, sendMutationFn, thread, turn }: Params) {
   const sendChat = useSendChatMessage(flowId, nodeKey, {
     model: composeModelChoice(modelChoice) || undefined,
     thread,
+    turn: turn ?? CHAT_TURN.REFINE,
   });
 
   // referential stability (AGENTS §2.5): the mutation reads the latest
@@ -48,7 +56,7 @@ export function useChatComposer({ flowId, nodeKey, modelChoice, sendMutationFn, 
         setCustomSendError(null);
         setCustomSendPending(true);
         return latestSendMutationFn
-          .current({ flowId, nodeKey, modelChoice, thread, content })
+          .current({ flowId, nodeKey, modelChoice, thread, turn, content })
           .catch((error: unknown) => {
             setCustomSendError(error);
             throw error;
@@ -60,7 +68,7 @@ export function useChatComposer({ flowId, nodeKey, modelChoice, sendMutationFn, 
       if (!body || latestSendChat.current.isPending) return;
       return latestSendChat.current.mutateAsync(body);
     },
-    [flowId, nodeKey, modelChoice, thread, latestSendMutationFn, latestSendChat]
+    [flowId, nodeKey, modelChoice, thread, turn, latestSendMutationFn, latestSendChat]
   );
 
   const resetSendError = useCallback(() => {
