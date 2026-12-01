@@ -80,7 +80,7 @@ const runningApiToken = async (flowId: string, nodeKey: string): Promise<string>
 const driveToApprovedPlan = async (flowId: string): Promise<void> => {
   agent.pushRun({ status: "finished", result: PLAN_TURN });
   agent.pushRun({ status: "finished", result: PLAN_TURN });
-  flowEngine.chats.sendChat(flowId, { nodeKey: NODE_KEYS.PLAN, content: "plan this task" });
+  flowEngine.chats.sendChat(flowId, NODE_KEYS.PLAN, "plan this task");
   await until(
     async () => (await harness.nodeStatus(flowId, NODE_KEYS.PLAN)) === "awaiting_approval",
     "the plan turn to reach awaiting_approval",

@@ -22,9 +22,6 @@ import { retryFeedbackBody } from "../../shared/agentOutput/utils/retryFeedback"
 import { AgentDefSchema, type AgentDef } from "../../schemas/declarativeSchemas";
 import type { RenderedBlock } from "../../../prompts/promptLibrary/types/promptLibrary";
 import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from "../../shared/nodeSharedExports";
-import type { ChatTurnOpts } from "../../shared/nodeRoles/types/nodeRoles";
-import { converseStartExtrasOf, type ConverseStartExtras } from "./converseTurn";
-import { outputContractOf } from "./outputContract";
 import { resolveStartingRef } from "./baseRefResolver";
 import { retryBudgetOf } from "./retryBudget";
 import { AGENT_CONFIG_FIELDS } from "./constants/agentConstantsExports";
@@ -44,6 +41,8 @@ import { shapeAgentOutcome } from "./agentOutcome";
 import { prepareAgentStart } from "./agentStartContext";
 import { resolveSecretContext } from "./secretRefs";
 import { agentFactOptions } from "./agentFactOptions";
+
+export type { AgentDef };
 
 /**
  * The runtime class behind every `node_templates` row with kind='agent'
@@ -118,7 +117,18 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * default artifact contract.
    */
   override outputContract(def: Record<string, unknown> = this.def): unknown {
-    return outputContractOf(def as Pick<AgentDef, "output" | "output_schema">);
+    if (def.output === AGENT_OUTPUT_FORMAT.JSON && def.output_schema) return def.output_schema;
+
+    return {
+      type: 'object',
+      properties: {
+        [AGENT_OUTPUT_FORMAT.MARKDOWN]: {
+          type: 'string',
+          description: 'Agent output, saved as an artifact',
+        },
+      },
+      required: [AGENT_OUTPUT_FORMAT.MARKDOWN],
+    };
   }
 
   /**
@@ -147,17 +157,6 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    *  with (the authorize seam — task 13, Invariant 10). */
   override declaredAgentTools(): readonly AgentToolName[] {
     return this.def.agent_tools;
-  }
-
-  /** An ask starts like a run (the node's model + ambient MCP layers) but never
-   *  the tool allowlist or capability token — it answers prose, takes no
-   *  actions. See `converseTurn.ts`. */
-  protected override converseStartExtras(
-    ctx: FlowCtx,
-    opts: ChatTurnOpts,
-    config: Record<string, unknown>,
-  ): Promise<ConverseStartExtras> {
-    return converseStartExtrasOf(this.runConfig(config), ctx, opts);
   }
 
   /**

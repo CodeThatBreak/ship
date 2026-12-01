@@ -55,7 +55,7 @@ export interface ChatRefiner {
 
 /** A def that answers conversational follow-ups without changing node state. */
 export interface Converser {
-  converse(ctx: FlowCtx, content: string, opts?: ChatTurnOpts): Promise<string>;
+  converse(ctx: FlowCtx, content: string): Promise<string>;
 }
 
 /** A def that publishes a live prompt preview for the prompt modal. */

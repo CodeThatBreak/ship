@@ -18,7 +18,6 @@ export type { RunOutcome, RunOutcomeFacts } from "./types/runOutcome";
 export { nodeRoles } from "./nodeRoles";
 export { NodeRoleRouter } from "./nodeRoles/nodeRoleRouter";
 export { CHAT_DECLINED } from "./constants/chatDeclined";
-export { composeConversePrompt, CONVERSE_EMPTY_REPLY } from "./agentOutput/utils/conversePrompt";
 export { PROMPT_SOURCES, PROMPT_SOURCE, type PromptSource } from "./constants/promptSource";
 export type {
   ChatRefiner,

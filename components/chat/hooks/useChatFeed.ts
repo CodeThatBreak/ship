@@ -26,7 +26,6 @@ export function useChatFeed({
   nodeStatusByNodeId,
   sending,
   busy,
-  awaitingAsk = false,
 }: {
   flowId: string;
   nodeKey: string;
@@ -37,9 +36,6 @@ export function useChatFeed({
   nodeStatusByNodeId?: Map<string, string>;
   sending: boolean;
   busy: boolean;
-  /** a read-only ask is being answered: an ask claims nothing, so the node
-   *  stays idle and `busy` never flips — the typing row needs its own signal */
-  awaitingAsk?: boolean;
 }) {
   // the flow's chat transcript, polled for the agent's replies; background
   // refetches keep the current rows — only the first fetch shows a skeleton
@@ -67,9 +63,7 @@ export function useChatFeed({
   );
 
   const last = nodeMsgs[nodeMsgs.length - 1];
-  // a refine is "awaiting" while the node runs with our message last; an ask
-  // claims nothing, so its own flag carries the state instead
-  const awaitingReply = awaitingAsk || sending || (busy && last?.role === "user");
+  const awaitingReply = sending || (busy && last?.role === "user");
   const itemCount = rows.length + (awaitingReply ? 1 : 0);
 
   return { messagesQuery, rows, itemCount, awaitingReply };

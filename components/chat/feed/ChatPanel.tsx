@@ -6,8 +6,6 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 import type { ModelChoice } from '@/types/modelSpec';
 import type { NodeUiCapabilities } from '@/types/nodeCapabilities';
-import { useFlowChatMessages } from '@/hooks/useFlowChat';
-import { CHAT_TURN, type ChatTurnKind } from '@/constants/chat';
 import type { FeedEvent } from '../timeline';
 import type { ChatTab, ChatInputHandle } from '../types';
 import { errorMessageOf, errorCodeOf } from '@/hooks/fetchJson';
@@ -15,7 +13,6 @@ import { useSettingsQuery } from '@/components/settings/hooks/useSettingsQuery';
 import { API_ERROR_CODE, SKIPPED_DUPLICATE_TRIGGER_COPY } from '@/constants/api';
 import { useChatComposer, type SendMutationFn } from '../hooks/useChatComposer';
 import { useChatFeed } from '../hooks/useChatFeed';
-import { usePendingAsk } from '../hooks/usePendingAsk';
 import { ControlledTabs } from '@/components/shared/ControlledTabs';
 import { TabsContent } from '@/components/ui/tabs';
 import ChatFeed from './ChatFeed';
@@ -68,9 +65,6 @@ export default function ChatPanel({
   stopDisabled,
 
   sendMutationFn,
-
-  turn,
-  onTurnChange,
 }: {
   flowId: string;
   nodeKey: string;
@@ -115,11 +109,6 @@ export default function ChatPanel({
   stopDisabled?: boolean;
 
   sendMutationFn?: SendMutationFn;
-
-  /** The refine/ask switch. Undefined hides it (the plan's rail: its turns
-   *  are always refines, and its response contract is the conversation). */
-  turn?: ChatTurnKind;
-  onTurnChange?: (turn: ChatTurnKind) => void;
 }) {
   const activeThread = useMemo(() => {
     if (!threads || threads.length === 0) return null;
@@ -146,13 +135,7 @@ export default function ChatPanel({
     modelChoice,
     thread: feedThread,
     sendMutationFn,
-    turn,
   });
-  // the pending-ask state tracks the answer to a read-only question. The
-  // transcript read rides the same TanStack key as the feed hook's, so this is
-  // a cache hit, not a second poll.
-  const { markAsk, awaitingAsk } = usePendingAsk(useFlowChatMessages(flowId).data);
-
   const {
     rows,
     awaitingReply,
@@ -166,9 +149,6 @@ export default function ChatPanel({
     nodeStatusByNodeId,
     sending: isSendingMessage,
     busy,
-    // an ask claims nothing, so the node stays idle and `busy` never flips —
-    // the feed's typing row needs its own signal for the answer in flight
-    awaitingAsk,
   });
 
   // the rail-owned action routing (AGENTS §2.4: no feature forks inside the
@@ -198,13 +178,7 @@ export default function ChatPanel({
   // the composer's send target: the feature's `sendMutationFn` when given
   // (it receives the draft text with the current model pick and thread),
   // else the rail's standard chat send
-  const onSend = useCallback(
-    (draft: string) => {
-      markAsk(turn ?? CHAT_TURN.REFINE);
-      return sendMessageMutation(draft);
-    },
-    [markAsk, turn, sendMessageMutation]
-  );
+  const onSend = useCallback((draft: string) => sendMessageMutation(draft), [sendMessageMutation]);
 
   // A connected agent harness is what runs a send; without one a model pick
   // and a run button are both meaningless (Settings → Integrations → Harness).
@@ -305,8 +279,6 @@ export default function ChatPanel({
         onSend={onSend}
         onAction={handleAction}
         chatInputRef={chatInputRef}
-        turn={turn}
-        onTurnChange={onTurnChange}
       />
     </div>
   );
