@@ -43,6 +43,7 @@ type StarterTemplateEdgeSeed = {
   readonly to: string;
   readonly kind: EdgeKind;
   readonly label: string | null;
+  readonly condition?: string | null;
 };
 
 type StarterTemplateSeed = {
@@ -314,6 +315,36 @@ export class TemplateSeeder {
           body: "{ \"text\": \"Triaged {{task.key}}: {{nodes.triage.output.summary}}\" }",
         },
       },
+      {
+        id: "nt_st_a11y_fix", key: "a11y_fix", kind: "agent", name: "A11y fix", icon: "Bot",
+        description: "Agent-mode run that fixes accessibility issues from a Jira ticket via the a11y-agent workflow",
+        config: {
+          mode: "agent",
+          output: "json",
+          mcp_sources: ["all"],
+          agent_tools: ["create_change_request"],
+          retry_budget: 1,
+          produces: ["branch", "diff"],
+          effects: { afterApproval: ["create_change_request"] },
+          prompt: "You are working on task \"{{task.key}} — {{task.summary}}\".\n\n"
+            + "Instructions:\n"
+            + "- Analyze Jira ticket {{task.key}}. Prefer atlassian-mcp `jira_get_issue`; "
+            + "if MCP is unavailable, ask the user to paste the ticket description in chat.\n"
+            + "- Act as a11y-agent. Read `.cursor/spr-agents/a11y-agent/a11y-agent.md`, then follow\n"
+            + "`.cursor/spr-agents/a11y-agent/workflows/a11y-fix-from-ticket.md` end to end\n"
+            + "- After you've made the changes, verify that the pre-commit hooks pass, "
+            + "there's no type error and commit.",
+          output_schema: {
+            type: "object",
+            required: ["branch", "branchName"],
+            properties: {
+              branch: { type: "string" },
+              branchName: { type: "string" },
+            },
+          },
+          output_schema_ts: "{ branch: string, branchName: string }",
+        },
+      },
     ];
     for (const node of starterNodeTemplates) {
       await tx.nodeTemplate.upsert({
@@ -386,6 +417,42 @@ export class TemplateSeeder {
           { from: "triage", to: "notify", kind: "next", label: null },
         ],
       },
+      {
+        id: "tpl_a11y_fixer",
+        name: "A11y fixer",
+        description: "Fix accessibility issues from a Jira ticket via the a11y-agent workflow, then run pipeline → review → resolve.",
+        trigger: { type: "manual", taskType: "jira" },
+        nodes: [
+          { key: "a11y_fix", nodeTemplateId: "nt_st_a11y_fix", trigger: { type: "auto" }, config: {}, inputMap: {} },
+          {
+            key: "pipeline",
+            nodeTemplateId: "nt_pipeline",
+            trigger: { type: "auto", wait_for: "pipeline" },
+            config: {},
+            inputMap: {},
+          },
+          { key: "review", nodeTemplateId: "nt_review", trigger: { type: "auto" }, config: {}, inputMap: {} },
+          {
+            key: "resolve",
+            nodeTemplateId: "nt_resolve",
+            trigger: { type: "debounced", minutes: 10, wait_for: "comments" },
+            config: {},
+            inputMap: {},
+          },
+        ],
+        edges: [
+          { from: "a11y_fix", to: "pipeline", kind: "next", label: null },
+          { from: "pipeline", to: "review", kind: "next", label: null },
+          { from: "review", to: "resolve", kind: "next", label: null },
+          {
+            from: "resolve",
+            to: "pipeline",
+            kind: "loop",
+            label: null,
+            condition: "nodes.resolve.output.pushed = true",
+          },
+        ],
+      },
     ];
     for (const template of starterTemplates) {
       const existing = await tx.flowTemplate.findUnique({
@@ -430,7 +497,7 @@ export class TemplateSeeder {
           toKey: edge.to,
           kind: edge.kind,
           label: edge.label,
-          condition: null,
+          condition: edge.condition ?? null,
           createdAt: now,
           updatedAt: now,
         })),

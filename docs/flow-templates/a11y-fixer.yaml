@@ -1,0 +1,58 @@
+# A11y fixer — Jira-driven accessibility fixes through the CI / review loop.
+# agent (repo write + MR) → pipeline → review → resolve, with resolve → pipeline
+# re-entry when the resolve node pushes code. Seeded as tpl_a11y_fixer.
+# Run: bind a Jira task + repo in flow settings and start a manual flow.
+name: A11y fixer
+description: >-
+  Fix accessibility issues from a Jira ticket via the a11y-agent workflow,
+  then run the standard pipeline → review → resolve loop.
+trigger:
+  type: manual
+  taskType: jira
+nodes:
+  - key: a11y_fix
+    type: agent
+    trigger: {type: auto}
+    config:
+      mode: agent
+      output: json
+      mcp_sources: [all]
+      agent_tools: [create_change_request]
+      retry_budget: 1
+      produces: [branch, diff]
+      effects:
+        afterApproval: [create_change_request]
+      prompt: |
+        You are working on task "{{task.key}} — {{task.summary}}".
+
+        Instructions:
+        - Analyze Jira ticket {{task.key}}. Prefer atlassian-mcp `jira_get_issue`; if MCP is unavailable, ask the user to paste the ticket description in chat.
+        - Act as a11y-agent. Read `.cursor/spr-agents/a11y-agent/a11y-agent.md`, then follow
+        `.cursor/spr-agents/a11y-agent/workflows/a11y-fix-from-ticket.md` end to end
+        - After you've made the changes, verify that the pre-commit hooks pass, there's no type error and commit.
+      output_schema:
+        type: object
+        required: [branch, branchName]
+        properties:
+          branch: {type: string}
+          branchName: {type: string}
+      output_schema_ts: "{ branch: string, branchName: string }"
+  - key: pipeline
+    type: builtin/pipeline
+    trigger:
+      type: auto
+      wait_for: pipeline
+  - key: review
+    type: builtin/review
+    trigger: {type: auto}
+  - key: resolve
+    type: builtin/resolve
+    trigger:
+      type: debounced
+      minutes: 10
+      wait_for: comments
+edges:
+  - [a11y_fix, pipeline]
+  - [pipeline, review]
+  - [review, resolve]
+  - [resolve, pipeline, {kind: loop, condition: 'nodes.resolve.output.pushed = true'}]

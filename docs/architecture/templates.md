@@ -37,7 +37,7 @@ Prisma migration (deterministic ids, `ON CONFLICT DO NOTHING`) — every
 
 - **Catalog built-ins** — `nt_start`, `nt_plan`, `nt_build`, `nt_pipeline`, `nt_review`, `nt_resolve` (kind `builtin`).
 - **`tpl_sdlc_loop`** (`SDLC_TEMPLATE_ID`) — the SDLC loop: `plan` (manual) → `build` (approval) → `pipeline` (`auto`, `wait_for: pipeline`) → `review` (`auto`) → `resolve` (`debounced`, 10 min, `wait_for: comments`), with a `loop` edge `resolve → pipeline` conditioned on the JSONata expression `nodes.resolve.output.pushed = true` — the cycle re-enters the CI gate only when the resolve's fix is verified on the remote MR head.
-- **Starter templates** — `tpl_docs_generation` (agent → script with input mapping), `tpl_release_notify` (agent → manual decision → http), `tpl_sentry_triage` (webhook-triggered agent → agent-proposes/approval-disposes decision → agent + http), plus their declarative catalog rows (`docs_summary`, `triage_agent`, …) as editable examples.
+- **Starter templates** — `tpl_docs_generation` (agent → script with input mapping), `tpl_release_notify` (agent → manual decision → http), `tpl_sentry_triage` (webhook-triggered agent → agent-proposes/approval-disposes decision → agent + http), `tpl_a11y_fixer` (Jira task: a11y agent → pipeline → review → resolve with CI re-entry loop), plus their declarative catalog rows (`docs_summary`, `triage_agent`, `a11y_fix`, …) as editable examples.
 
 ### Static lint
 
