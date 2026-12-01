@@ -45,7 +45,7 @@ The middle tier for defs whose runs go through the agent runner — membership i
 
 - `execute()` — the full run lifecycle: record input blob, `AgentRunner.executeRun`, finalize to a `RunOutcome`, apply through `applyOutcome` with supersede fencing.
 - `chat()` — the default rerun-with-feedback recipe (`chatInput()` maps the message onto `{ feedback, model }`; defs with a different guidance field override `chatInput`, bespoke orchestration overrides `chat` whole).
-- `converse()` — read-only follow-up on the existing agent (`followUpOn`): it answers a question in prose and never changes node status, artifacts, or checklists. Declines when no agent exists yet. This is the `ask` chat turn's implementation: its prompt carries **no output-contract directive**, so a `json` node whose schema has no room for an explanation can still be asked "why did you pick that?" without the answer being validated against the schema.
+- `converse()` — read-only follow-up on the existing agent (`followUpOn`); never changes node status, artifacts, or checklists, and declines when no agent exists yet.
 - `turn()` — the chat entry the engine's `sendChat` dispatches to.
 
 ### `NodeRegistry` (`nodes/registry.ts`)

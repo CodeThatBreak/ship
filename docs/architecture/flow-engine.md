@@ -64,7 +64,7 @@ A late-finishing run whose `attempt_id` no longer matches the node row is fenced
 | `GET /api/flows`, `POST /api/flows` | `list`, `FlowFactory.create` |
 | `GET /api/flows/:id`, `DELETE /api/flows/:id` | `get`, `delete` |
 | `POST /api/flows/:id/action` | action dispatch: `approvePlan`, `approveBuild`, `approveNode`, `runNodeManual`, `retryNode`, `cancel`, `updatePlanSteps`, `setPlanStepStatus`, `chooseNode`, `setNodeConfig` |
-| `POST /api/flows/:id/chat` | `sendChat` — branches on the turn: `refine` → the node's `turn`/`chat` (claimed, re-runs under the output contract); `ask` → `converse` (read-only, no claim, no contract) |
+| `POST /api/flows/:id/chat` | `sendChat` → the node's `turn`/`chat`/`converse` |
 | `GET /api/flows/:id/events` | event feed read |
 | `GET /api/flows/:id/comments` | ingested comment read |
 | `GET /api/flows/:id/prompt`, `GET /api/flows/:id/prompts` | prompt preview (`prompts/promptPreview.ts`) |
