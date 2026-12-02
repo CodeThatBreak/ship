@@ -11,7 +11,8 @@ services:
       POSTGRES_PASSWORD: devflow
       POSTGRES_DB: devflow
     ports:
-      - "5432:5432"
+      # Host port overridable via DEVFLOW_PG_PORT (see .env); default 5432.
+      - "${DEVFLOW_PG_PORT:-5432}:5432"
     volumes:
       - devflow-pgdata:/var/lib/postgresql/data
       - ./scripts/db/init-test-db.sql:/docker-entrypoint-initdb.d/init-test-db.sql:ro

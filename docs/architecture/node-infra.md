@@ -46,7 +46,7 @@ The middle tier for defs whose runs go through the agent runner — membership i
 - `execute()` — the full run lifecycle: record input blob, `AgentRunner.executeRun`, finalize to a `RunOutcome`, apply through `applyOutcome` with supersede fencing.
 - `chat()` — the default rerun-with-feedback recipe (`chatInput()` maps the message onto `{ feedback, model }`; defs with a different guidance field override `chatInput`, bespoke orchestration overrides `chat` whole).
 - `converse()` — read-only follow-up on the existing agent (`followUpOn`); never changes node status, artifacts, or checklists, and declines when no agent exists yet.
-- `turn()` — the chat entry the engine's `sendChat` dispatches to.
+- `turn()` — the chat entry the engine's `sendChat` dispatches to. A turn whose agent declined (`agent_reported`) is not a failure: the reason becomes the reply and the `chatRefine` claim is reverted to the pre-claim status, so a question never fails the node. Every other throw still reaches `BgRunner` and fails it through `stageError`.
 
 ### `NodeRegistry` (`nodes/registry.ts`)
 

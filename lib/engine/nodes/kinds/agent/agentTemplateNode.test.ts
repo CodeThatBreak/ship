@@ -213,6 +213,60 @@ describe("AgentTemplateNode — the agent's self-report channel (json output)", 
     expect(runner.starts).toHaveLength(1);
   });
 
+  it("a chat refine whose agent self-reports answers the question instead of failing the node", async () => {
+    // the a11y-fixer shape: a json node whose schema has no room for an
+    // explanation, asked a question through the chat rail. The agent declines
+    // with the standard envelope; the turn must answer, and the node must go
+    // back to the status it had before the claim — a failed node would stall
+    // the flow and show an ERROR where a question was asked.
+    const seeded = await seedAgentNode(27);
+    // the node's post-run state: a published output, no attempt token. A real
+    // `chatRefine` claim stamps a FRESH attempt_id over it, which the fenced
+    // revert then matches — a stale token here would (correctly) read as a
+    // superseded turn.
+    await testRun(`UPDATE nodes SET status='done', output=$1, attempt_id=NULL WHERE id=$2`,
+      JSON.stringify({ branch: "a11y/fix-1", branchName: "a11y/fix-1" }), seeded.nodeId);
+    const reason = "The question needs an aria-label vs tooltipContent explanation, but the required schema only allows branch and branchName.";
+    const runner = new StubRunner({
+      status: "finished",
+      result: JSON.stringify({ output_error: { code: "ambiguous", reason } }),
+    });
+    const node = jsonAgentNode(27, runner);
+
+    const reply = await node.turn(seeded.ctx, "why aria-label and not tooltipContent?", {
+      previousStatus: "done",
+      model: "model-x",
+    });
+
+    // the agent's own words are the reply — not "output contract exhausted"
+    expect(reply).toBe(reason);
+    // it never retried: the agent said it cannot comply
+    expect(runner.starts).toHaveLength(1);
+    // the claim was handed back: `done`, not `failed`, and re-claimable
+    const row = await testGet<{ status: string; attempt_id: string | null }>(
+      `SELECT status, attempt_id FROM nodes WHERE id=$1`, seeded.nodeId);
+    expect(row?.status).toBe("done");
+    expect(row?.attempt_id).toBeNull();
+  });
+
+  it("a chat refine with a genuine contract miss still fails the node (the guardrail is agent_reported only)", async () => {
+    // both stubs miss the `cost` schema: the bounded retry exhausts and the
+    // run lands its failed terminal — the guardrail must NOT swallow it and
+    // revert the node, which would report a broken run as a normal answer.
+    const seeded = await seedAgentNode(28);
+    const runner = new StubRunner(
+      { status: "finished", result: '{"cost":"free"}' },
+      { status: "finished", result: '{"cost":"still free"}' },
+    );
+    const node = jsonAgentNode(28, runner);
+
+    await node.turn(seeded.ctx, "check the costs", { previousStatus: "done", model: "model-x" });
+
+    const row = await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, seeded.nodeId);
+    expect(row?.status).toBe("failed");
+    expect(runner.starts).toHaveLength(2);
+  });
+
   it("a schema-violating response retries once with the violations as feedback, then succeeds", async () => {
     const seeded = await seedAgentNode(24);
     const runner = new StubRunner(

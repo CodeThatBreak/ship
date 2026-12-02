@@ -24,6 +24,8 @@ import type { NodeRunStatus } from "../../../../constants/flow";
 import { FLOW_STATUS } from "../../../../constants/flow";
 import type { NodeRow } from "../../../db/rows";
 import { RunSupersededError } from "../../errors/runSupersededError";
+import { AGENT_OUTPUT_ERROR, AgentOutputError } from "./agent/outputError/outputErrorExports";
+import { toStatusOf } from "../../runtime/transitions/utils/transitionLookup";
 
 /**
  * The middle tier of the node family (§T4b): a run here goes through the
@@ -83,13 +85,66 @@ export abstract class AgentRunNode<
    * Chat follow-up on this node's agent: re-run it with the message as
    * feedback. `model` is the per-run override the developer picked in the
    * chat panel.
+   *
+   * The turn is also where a REFINE the agent could not satisfy is handed back
+   * to the developer instead of killing the node. `sendChat` claims the node
+   * through `chatRefine` before dispatching, so a throw escaping this method
+   * reaches `BgRunner` and fails the node via `stageError` — which stalls the
+   * flow (downstream edges never advance) and shows an ERROR where the
+   * developer asked a question.
+   *
+   * The one case that is deliberately not an error is `agent_reported`: the
+   * agent answered with the standard error envelope rather than fabricating
+   * output — "I need the aria-label vs tooltipContent explanation, but the
+   * schema only allows branch and branchName". Its reason IS the turn's reply
+   * (the pipeline already emitted the typed `agent_reported` event, and it is
+   * never retried: the agent said it cannot comply), and the claim is reverted
+   * to the pre-claim status so the node is exactly as conversable as before.
+   * Every other throw still fails the node — a genuine harness or contract
+   * error must stay loud.
    */
   async turn(
     ctx: FlowCtx,
     content: string,
     opts?: ChatTurnOpts,
   ): Promise<string> {
-    return this.chat(ctx, content, opts?.model);
+    try {
+      return await this.chat(ctx, content, opts?.model);
+    } catch (e: unknown) {
+      if (!(e instanceof AgentOutputError) || e.code !== AGENT_OUTPUT_ERROR.AGENT_REPORTED) throw e;
+      // without the pre-claim status there is no target to hand the claim back
+      // to (the retry-replay path calls turn() without one) — the turn cannot
+      // answer, and the original failure must stay the one reported
+      if (opts?.previousStatus == null) throw e;
+      await this.revertUnlandedTurn(ctx, opts.previousStatus);
+      return e.detail.reported?.reason ?? e.detail.message;
+    }
+  }
+
+  /**
+   * Hand a claimed chat turn's node back to its pre-claim status — the
+   * `chatRevert` path `PlanNode` already used for its no-apply turns. Fenced
+   * by the attempt token when the run holds one, so a superseded turn can
+   * never revert a newer attempt's claim; the from-set fence decides when the
+   * claim already released the node (a superseded turn's token is gone).
+   */
+  private async revertUnlandedTurn(ctx: FlowCtx, previousStatus: string): Promise<void> {
+    const node = await this.node(ctx);
+    const attemptId = node.attemptId;
+    if (attemptId) {
+      await this.support.applyTransitionFenced({
+        flowId: ctx.flow.id,
+        nodeKey: this.key,
+        nodeId: node.id,
+        attemptId,
+        key: 'chatRevert',
+        toStatus: toStatusOf('chatRevert', previousStatus),
+      });
+      return;
+    }
+    await this.support.applyTransition(ctx.flow.id, this.key, 'chatRevert', {
+      toStatus: toStatusOf('chatRevert', previousStatus),
+    });
   }
 
   /**
