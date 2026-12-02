@@ -5,6 +5,7 @@ import FlowHeaderRunActions from './components/FlowHeaderRunActions';
 import FlowHeaderRunMetadata from './components/FlowHeaderRunMetadata';
 import FlowHeaderStatusBadge from './components/FlowHeaderStatusBadge';
 import FlowHeaderTaskIdentity from './components/FlowHeaderTaskIdentity';
+import FlowHeaderNotificationBell from './components/FlowHeaderNotificationBell';
 
 /** Task identity first; quiet run metadata and one primary external action below. */
 export default function FlowHeader({ flow, onStopRun, stopPending }: FlowHeaderProps) {
@@ -19,6 +20,7 @@ export default function FlowHeader({ flow, onStopRun, stopPending }: FlowHeaderP
         <div className="flex items-center gap-2">
           <FlowHeaderStatusBadge status={flow.status} />
           <FlowHeaderRunActions flow={flow} onStopRun={onStopRun} stopPending={stopPending} />
+          <FlowHeaderNotificationBell />
         </div>
 
         <FlowHeaderRunMetadata flow={flow} />

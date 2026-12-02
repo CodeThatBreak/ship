@@ -10,6 +10,9 @@ import { FLOW_ACTION } from '@/constants/flow';
 import { queryKeys } from '@/constants/queryKeys';
 import type { FlowData, Node } from '@/types/flow';
 import { useFlowMutation } from '../mutations/useFlowMutation';
+import { NOTIFICATION_TOGGLE_STATE } from '../notifications/constants/nodeNotifications';
+import { useDesktopNotificationToggle } from '../notifications/hooks/useDesktopNotificationToggle';
+import { useNodeCompletionNotifications } from '../notifications/hooks/useNodeCompletionNotifications';
 import { useFlowData } from './hooks/useFlowData';
 import { useFlowEvents } from './hooks/useFlowEvents';
 
@@ -36,6 +39,18 @@ export default function FlowCockpit({
   // the last synced state on screen (§2.8 — banner below, not a blank page)
   const flow: FlowData = flowQuery.data ?? initialFlow;
   const { events, caughtUp } = useFlowEvents(flowId);
+
+  // Desktop alerts for finished nodes: the bell in the header owns the
+  // preference, this watcher reacts to nodes that move into done/failed while
+  // the cockpit is open (a node already finished when the page opened is quiet).
+  const notificationToggle = useDesktopNotificationToggle();
+  const notificationsEnabled = notificationToggle.state === NOTIFICATION_TOGGLE_STATE.ON;
+  useNodeCompletionNotifications({
+    flowId,
+    taskKey: flow.task.key,
+    nodes: flow.nodes,
+    enabled: notificationsEnabled,
+  });
 
   // New events after the tail snapshot — refresh flow detail once per new tail id (CR-119).
   const lastEventId = events.at(-1)?.id;

@@ -50,6 +50,8 @@ export const FLOW_HEADER_CLASSES = {
   STATUS_DOT: 'size-1.5 shrink-0 rounded-full bg-current',
   STATUS_DOT_LIVE: 'motion-safe:animate-pulse',
   METADATA_SEPARATOR: 'hidden h-8 w-px shrink-0 bg-border lg:block',
+  NOTIFICATION_BELL:
+    'size-8 text-muted-foreground hover:bg-muted/60 hover:text-foreground aria-pressed:text-foreground',
 } as const;
 
 export const FLOW_HEADER_TEXT = {
