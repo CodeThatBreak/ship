@@ -5,6 +5,7 @@ import { useNodePanel } from "@/components/flows/panels/context";
 import { FLOW_ACTION } from "@/constants/flow";
 import { useToggleVisibility } from "@/hooks/useToggleVisibility";
 import { PipelineConfigSchema } from "@/modules/pipelineConfig/schemas";
+import { isPipelineWatchMode } from "@/modules/pipelineConfig/pipelineMode";
 import { PIPELINE_TAB, type PipelineTab } from "@/components/flows/panels/views/constants/tabs";
 import { usePipelineConfigForm } from "../components/configDialog/hooks/usePipelineConfigForm";
 import { usePipelineInputForm } from "../components/inputDialog/hooks/usePipelineInputForm";
@@ -153,8 +154,8 @@ export function usePipelineView() {
     [closeInput, openInput],
   );
 
-  const runningLabel = config.max_fix_attempts === 0
-    ? "Recording CI status — automatic fixes are off and the gate will not block on a failure…"
+  const runningLabel = isPipelineWatchMode(config)
+    ? "Watch Mode — recording CI status without automatic fixes; failures will not block the workflow…"
     : "Waiting for a green pipeline — failures are fixed automatically…";
   const isRerun = phase === PIPELINE_VIEW_PHASE.FAILED
     || phase === PIPELINE_VIEW_PHASE.SUCCEEDED
@@ -165,6 +166,7 @@ export function usePipelineView() {
     flow,
     config,
     output,
+    lastOutput,
     phase,
     targetBranch,
     hasMr,

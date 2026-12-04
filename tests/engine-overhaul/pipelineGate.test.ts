@@ -305,7 +305,7 @@ describe("watch mode (max_fix_attempts: 0 — pipeline-external-watch.md §E)", 
 
     // E2's copy: the feed carries the watch-only stance, never a green gate
     const events = await harness.events(flowId, { nodeKey: "pipeline" });
-    expect(events.some((e) => e.message.includes("failed — watch-only gate recorded the status and continuing"))).toBe(true);
+    expect(events.some((e) => e.message.includes("failed — Watch Mode recorded the status and continued"))).toBe(true);
 
     // no fix run ever started — no fix artifact was persisted
     const fixArtifacts = await testAll<{ id: string }>(

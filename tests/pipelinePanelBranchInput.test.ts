@@ -100,13 +100,13 @@ describe("CI-gate panel — modal run inputs", () => {
     expect(html).toContain("Run CI gate");
   });
 
-  it("shows the watch-only recorded status on a done-not-green gate — no green banner", () => {
+  it("shows the Watch Mode recorded status on a done-not-green gate — no green banner", () => {
     const html = renderPanel(
       contextFor({ status: FLOW_STATUS.DONE, output: { pipelineId: 7, status: "failed", fixes: 0, watchOnly: true } }),
     );
 
     expect(html).not.toContain("is green");
-    expect(html).toContain("Pipeline #7 failed — watch-only mode recorded the status and continued.");
+    expect(html).toContain("Pipeline #7 failed — Watch Mode recorded the status and continued.");
     expect(html).toContain("Pipeline #7 · failed");
   });
 

@@ -7,7 +7,6 @@ import {
 import { canRetriggerPipeline } from "@/components/flows/panels/views/components/pipelineView/utils/canRetriggerPipeline";
 import { getCurrentPipelineOutput } from "@/components/flows/panels/views/components/pipelineView/utils/currentPipelineOutput";
 import { hasFlowMr } from "@/components/flows/panels/views/components/pipelineView/utils/flowMr";
-import { getPipelineGateContext } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineGateContext";
 import { getPipelineGuidance } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineGuidance";
 import { getPipelineRunConsequences } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineConsequences";
 import { validatePipelineInput } from "@/components/flows/panels/views/components/pipelineView/utils/pipelineInputValues";
@@ -151,42 +150,7 @@ describe("pipeline view model", () => {
     expect(validatePipelineInput({ branch: "feature/explicit", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED).ok).toBe(true);
   });
 
-  it("builds gate context only from recorded target and output facts", () => {
-    const context = getPipelineGateContext({
-      flow: {
-        ...flow,
-        mrIid: 1,
-        mrBranch: "main",
-        branches: [{ id: "1", flowId: flow.id, name: "feature/input", status: "done", mrIid: 9, order: 0 }],
-      },
-      targetBranch: "feature/input",
-      output: parsePipelineOutput({ ...output, status: "success" }),
-      phase: PIPELINE_VIEW_PHASE.SUCCEEDED,
-      config,
-    });
-    expect(context).toEqual({
-      branch: "feature/input",
-      mr: "!9",
-      pipeline: "#7 · success",
-      fixPolicy: "Up to 3 fix agents",
-      timeout: "80 min",
-    });
-    expect(getPipelineGateContext({
-      flow,
-      targetBranch: "",
-      output: null,
-      phase: PIPELINE_VIEW_PHASE.READY,
-      config,
-    })).toEqual({
-      branch: "Not recorded",
-      mr: "Not recorded",
-      pipeline: "Not started",
-      fixPolicy: "Up to 3 fix agents",
-      timeout: "80 min",
-    });
-  });
-
-  it("describes config-derived consequences, including the zero-fix policy", () => {
+  it("describes config-derived consequences, including Watch Mode", () => {
     expect(getPipelineRunConsequences(config)).toEqual([
       "May create and start a pipeline when the merge request has none.",
       "May play manual CI jobs.",
@@ -200,7 +164,7 @@ describe("pipeline view model", () => {
     })).toEqual([
       "Uses an existing pipeline; a missing pipeline is not started.",
       "Leaves manual CI jobs untouched.",
-      "Automatic fixes are off; no fix agents will push commits.",
+      "Watch Mode records the CI result and continues; no fix agents will push commits.",
     ]);
   });
 
@@ -210,12 +174,37 @@ describe("pipeline view model", () => {
     expect(getPipelineGuidance({
       done: true,
       hasMr: true,
-      output: { pipelineId: null, status: "unknown", fixes: 0, watchOnly: true, timedOut: true },
-    })).toContain("did not finish before the timeout");
+      output: { pipelineId: 7, status: "running", fixes: 0, watchOnly: true, timedOut: true },
+    })).toBe("Pipeline #7 did not finish before the timeout — Watch Mode recorded the status and continued.");
     expect(getPipelineGuidance({
       done: true,
       hasMr: true,
       output: { pipelineId: 7, status: "success", fixes: 2 },
     })).toBe("Re-run after new commits, or run the gate on another branch with an open MR.");
+  });
+
+  it("states the absence instead of a Pipeline #— placeholder when no pipeline was observed", () => {
+    // G4 release: the MR merged/closed before the gate observed any pipeline
+    expect(getPipelineGuidance({
+      done: true,
+      hasMr: true,
+      output: { pipelineId: null, status: "unknown", fixes: 0, mrState: "merged" },
+    })).toBe("The MR merged before any pipeline was observed — the gate continued without a CI result.");
+    expect(getPipelineGuidance({
+      done: true,
+      hasMr: true,
+      output: { pipelineId: null, status: "unknown", fixes: 0, mrState: "closed" },
+    })).toBe("The MR closed before any pipeline was observed — the gate continued without a CI result.");
+    // watch-mode deadline with no seen pipeline
+    expect(getPipelineGuidance({
+      done: true,
+      hasMr: true,
+      output: { pipelineId: null, status: "unknown", fixes: 0, watchOnly: true, timedOut: true },
+    })).toBe("No pipeline was observed before the timeout — Watch Mode recorded the gate and continued.");
+    expect(getPipelineGuidance({
+      done: true,
+      hasMr: true,
+      output: { pipelineId: null, status: "unknown", fixes: 0, watchOnly: true },
+    })).toBe("No pipeline was observed — Watch Mode continued without a CI result.");
   });
 });

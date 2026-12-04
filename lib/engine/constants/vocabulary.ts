@@ -73,6 +73,9 @@ export const ARTIFACT_KIND = {
   /** a run's token/cost usage — content is the RunUsagePayload JSON
    *  (use case 8d, Task 21) */
   USAGE: "usage",
+  /** one CI-gate fix agent's run result — the agent's final markdown
+   *  summary of what it changed to green the pipeline */
+  FIX: "fix",
   /** a run's capped tool-call log — content is the TranscriptPayload JSON,
    *  the capability token masked out of every args preview (use case 8c,
    *  Task 22) */

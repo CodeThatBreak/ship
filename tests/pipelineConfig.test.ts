@@ -6,6 +6,7 @@ import {
   PIPELINE_CONFIG_KEY,
 } from "@/modules/pipelineConfig/constants/pipelineConfig";
 import { PipelineConfigSchema } from "@/modules/pipelineConfig/schemas";
+import { setPipelineWatchMode } from "@/modules/pipelineConfig/pipelineMode";
 import {
   parsePipelineConfigForm,
   pipelineConfigToFormValues,
@@ -23,7 +24,7 @@ describe("pipeline config contract", () => {
   });
 
   it("exposes the schema's numeric constraints to both editors", () => {
-    expect(PIPELINE_CONFIG_FIELD[PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS]).toMatchObject({ min: 0, step: 1 });
+    expect(PIPELINE_CONFIG_FIELD[PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS]).toMatchObject({ min: 1, step: 1 });
     expect(PIPELINE_CONFIG_FIELD[PIPELINE_CONFIG_KEY.POLL_INTERVAL_SEC]).toMatchObject({ min: 1, step: 1 });
     expect(PIPELINE_CONFIG_FIELD[PIPELINE_CONFIG_KEY.GATE_TIMEOUT_MIN]).toMatchObject({ min: 1, step: 1 });
   });
@@ -52,13 +53,37 @@ describe("pipeline config contract", () => {
 
     expect(values).toEqual({
       fix_prompt_body: "Fix CI",
-      max_fix_attempts: "0",
+      watch_mode: true,
+      max_fix_attempts: "3",
       poll_interval_sec: "5",
       play_manual_jobs: false,
       auto_trigger_pipeline: false,
       gate_timeout_min: "30",
     });
     expect(parsePipelineConfigForm(values)).toEqual({ ok: true, values: config });
+  });
+
+  it("keeps Watch Mode independent of the hidden fix budget", () => {
+    const values = pipelineConfigToFormValues(PipelineConfigSchema.parse({}));
+    expect(parsePipelineConfigForm({ ...values, watch_mode: true, max_fix_attempts: "" }))
+      .toEqual({ ok: true, values: PipelineConfigSchema.parse({ max_fix_attempts: 0, fix_prompt_body: "" }) });
+  });
+
+  it("requires a positive budget when Watch Mode is off", () => {
+    const values = pipelineConfigToFormValues(PipelineConfigSchema.parse({}));
+    expect(parsePipelineConfigForm({ ...values, max_fix_attempts: "0" })).toEqual({
+      ok: false,
+      error: {
+        field: "max_fix_attempts",
+        message: "Enter a whole number of 1 or more.",
+      },
+    });
+  });
+
+  it("writes a coherent persisted policy when Watch Mode changes", () => {
+    expect(setPipelineWatchMode({ max_fix_attempts: 5 }, true)).toEqual({ max_fix_attempts: 0 });
+    expect(setPipelineWatchMode({ max_fix_attempts: 0 }, false, 5)).toEqual({ max_fix_attempts: 5 });
+    expect(setPipelineWatchMode({}, false)).toEqual({ max_fix_attempts: 3 });
   });
 
   it("reports a blank numeric input on its own field", () => {

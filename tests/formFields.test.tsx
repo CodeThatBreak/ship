@@ -11,6 +11,7 @@ import { FormFieldRenderer } from "@/components/ui/formFields/FormFieldRenderer"
 import { NumberField } from "@/components/ui/formFields/NumberField";
 import { ObjectField } from "@/components/ui/formFields/ObjectField";
 import { SelectField } from "@/components/ui/formFields/SelectField";
+import { SwitchField } from "@/components/ui/formFields/SwitchField";
 import { TextAreaField } from "@/components/ui/formFields/TextAreaField";
 import { TextField } from "@/components/ui/formFields/TextField";
 
@@ -141,6 +142,52 @@ describe("form fields", () => {
     await user.click(screen.getByRole("checkbox", { name: "Title" }));
 
     expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("shares label, description, and inline-error accessibility for switches", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SwitchField
+        {...baseProps}
+        value={false}
+        onChange={onChange}
+        description="Enable this behavior"
+        error="Choose whether to enable this behavior"
+      />,
+    );
+
+    const control = screen.getByRole("switch", { name: "Title" });
+    expect(control).not.toBeChecked();
+    expect(control).toBeInvalid();
+    expect(control).toHaveAttribute(
+      "aria-describedby",
+      "title-description title-error",
+    );
+    expect(control).toHaveAccessibleDescription(
+      "Enable this behavior Choose whether to enable this behavior",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Choose whether to enable this behavior",
+    );
+
+    await user.click(control);
+
+    expect(onChange).toHaveBeenCalledWith(true);
+  });
+
+  it("does not emit switch changes while disabled", async () => {
+    const user = userEvent.setup();
+    const onChange = vi.fn();
+    render(
+      <SwitchField {...baseProps} value={false} onChange={onChange} disabled />,
+    );
+
+    const control = screen.getByRole("switch", { name: "Title" });
+    expect(control).toHaveAttribute("aria-disabled", "true");
+    expect(control).toHaveAttribute("data-disabled");
+    await user.click(control);
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it("renders an object field as a JSON textarea", () => {

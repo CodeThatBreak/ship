@@ -1,7 +1,6 @@
 "use client";
 
-import type { PipelineConfig } from "@/modules/pipelineConfig/types";
-import type { FlowData, Node } from "@/types/flow";
+import type { Node } from "@/types/flow";
 import type { PipelineTab } from "@/components/flows/panels/views/constants/tabs";
 import type { PipelineBranchRequirement } from "../constants/pipelineBranchRequirement";
 import {
@@ -9,18 +8,18 @@ import {
   type PipelineViewPhase,
 } from "../constants/pipelineViewPhases";
 import type { PipelineViewOutput } from "../types/pipelineOutput";
-import { PipelineGateContextSummary } from "./PipelineGateContextSummary";
 import { PipelineReadyState } from "./PipelineReadyState";
 import { PipelineResults } from "./PipelineResults";
 import { PipelineSkippedState } from "./PipelineSkippedState";
 
 export interface PipelineViewContentProps {
   node: Node;
-  flow: FlowData;
-  config: PipelineConfig;
-  targetBranch: string;
   phase: PipelineViewPhase;
   output: PipelineViewOutput | null;
+  /** the last published result, before `getCurrentPipelineOutput` hides it
+   *  for the running/waiting episode — rendered below, labeled as the
+   *  previous run */
+  previousOutput: PipelineViewOutput | null;
   hasMr: boolean;
   branchRequirement: PipelineBranchRequirement;
   activeTab: PipelineTab;
@@ -35,11 +34,9 @@ function assertNeverPhase(phase: never): never {
 
 export function PipelineViewContent({
   node,
-  flow,
-  config,
-  targetBranch,
   phase,
   output,
+  previousOutput,
   hasMr,
   branchRequirement,
   activeTab,
@@ -47,23 +44,12 @@ export function PipelineViewContent({
   onOpenInput,
   pending,
 }: PipelineViewContentProps) {
-  const contextSummary = (
-    <PipelineGateContextSummary
-      flow={flow}
-      targetBranch={targetBranch}
-      output={output}
-      phase={phase}
-      config={config}
-    />
-  );
-
   switch (phase) {
     case PIPELINE_VIEW_PHASE.READY:
       return (
         <PipelineReadyState
           hasMr={hasMr}
           branchRequirement={branchRequirement}
-          contextSummary={contextSummary}
           onOpenInput={onOpenInput}
           pending={pending}
         />
@@ -79,14 +65,25 @@ export function PipelineViewContent({
         <PipelineResults
           node={node}
           output={output}
-          contextSummary={contextSummary}
+          activeTab={activeTab}
+          onTabChange={onTabChange}
+        />
+      );
+    case PIPELINE_VIEW_PHASE.RUNNING:
+    case PIPELINE_VIEW_PHASE.WAITING:
+      // the running/waiting state lives in the shell above; the last
+      // published result stays visible as context, labeled as the previous
+      // run so it is never read as the current episode's result
+      return previousOutput === null ? null : (
+        <PipelineResults
+          node={node}
+          output={previousOutput}
+          previousRun
           activeTab={activeTab}
           onTabChange={onTabChange}
         />
       );
     case PIPELINE_VIEW_PHASE.INACTIVE:
-    case PIPELINE_VIEW_PHASE.RUNNING:
-    case PIPELINE_VIEW_PHASE.WAITING:
       return null;
     default:
       return assertNeverPhase(phase);

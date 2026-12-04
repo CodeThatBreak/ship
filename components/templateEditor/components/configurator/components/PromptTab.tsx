@@ -16,6 +16,8 @@ import { PromptSectionField, type PromptTemplateSection } from './prompt/PromptS
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
 import type { EditorNode, EditorNodePatch } from '../../../types';
 import type { VarGroup } from '../../../variables';
+import { BUILTIN_CONFIG_KIND } from '../../../constants/configFieldGroups';
+import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
 
 /** Typing in the prompt body writes the config this often post-quiet — the
  *  draft change re-keys the node's /api/contracts fetch, so per-keystroke
@@ -62,6 +64,10 @@ export function PromptTab({
     );
   }
   const defaults = (contract.config?.defaults ?? {}) as Record<string, unknown>;
+  const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? "";
+  const pipelineWatchMode = node.isBuiltin
+    && configKind === BUILTIN_CONFIG_KIND.PIPELINE
+    && isPipelineWatchMode({ ...defaults, ...node.config });
   const fields = (contract.config?.fields ?? []).filter((f) => promptEditorKeys.has(f.key));
   if (!fields.length) {
     return <p className="text-muted-foreground text-[13px]">This node has no prompt.</p>;
@@ -75,6 +81,11 @@ export function PromptTab({
 
   return (
     <div className="grid gap-4">
+      {pipelineWatchMode && (
+        <p role="note" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px] text-muted-foreground m-0">
+          Watch Mode is on. Fix prompts are saved for later, but no fix agent will run.
+        </p>
+      )}
       {fields.map((f) => {
         if (gatedOff(f.key)) {
           return (

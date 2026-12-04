@@ -13,7 +13,7 @@ import { Button } from '../../../../ui/button';
 import { settingsQueryOptions } from '../../../../settings/queries';
 import type { EditorNode, NodeContract } from '../../../types';
 import { groupConfigFields } from '../../../configFieldGroups';
-import { CONFIG_FIELD_GROUP } from '../../../constants/configFieldGroups';
+import { BUILTIN_CONFIG_KIND, CONFIG_FIELD_GROUP } from '../../../constants/configFieldGroups';
 import { ConfigFieldRow } from './fields/components/ConfigFieldRow';
 import { ConfigFieldSection } from './fields/components/ConfigFieldSection';
 import { ConfigFieldsSkeleton } from './fields/components/ConfigFieldsSkeleton';
@@ -25,6 +25,8 @@ import {
   writeConfig,
 } from '../../../configFieldLogic';
 import { DeclarativeConfigFields } from './fields/DeclarativeConfigFields';
+import { PIPELINE_CONFIG_KEY } from '@/modules/pipelineConfig/constants/pipelineConfig';
+import { PipelinePolicyFields } from './PipelinePolicyFields';
 import type { VarGroup } from '../../../variables';
 
 export function ConfigTab({
@@ -127,9 +129,16 @@ export function ConfigTab({
   // knob has no override (e.g. the MCP sources field shows the node's
   // all-sources default checked before anything was picked)
   const defaults = (contract?.config?.defaults ?? {}) as Record<string, unknown>;
-  // the prompt fields moved to the dedicated Prompt tab
-  const nonPromptFields = fields.filter((f) => !promptEditorKeys.has(f.key));
   const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? "";
+  const isPipeline = configKind === BUILTIN_CONFIG_KIND.PIPELINE;
+  const maxFixAttemptsField = isPipeline
+    ? fields.find((field) => field.key === PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS)
+    : undefined;
+  // Prompt fields moved to the Prompt tab; the pipeline budget is composed
+  // with Watch Mode instead of rendered as an independent numeric row.
+  const nonPromptFields = fields.filter((f) =>
+    !promptEditorKeys.has(f.key) && f.key !== maxFixAttemptsField?.key
+  );
   const groups = groupConfigFields(configKind, nonPromptFields);
   return (
     <div className="grid gap-5">
@@ -152,6 +161,14 @@ export function ConfigTab({
               defaultOpen={index === 0}
               bleed
             >
+              {isPipeline && group.id === CONFIG_FIELD_GROUP.CI_BEHAVIOR && maxFixAttemptsField && (
+                <PipelinePolicyFields
+                  node={node}
+                  field={maxFixAttemptsField}
+                  defaults={defaults}
+                  onChange={onChange}
+                />
+              )}
               {group.fields.map((f) => (
                 <ConfigFieldRow
                   key={`${node.key}:${f.key}`}

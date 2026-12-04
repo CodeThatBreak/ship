@@ -30,7 +30,7 @@ export function isNodeFirstRun(node: {
  * the capabilities — no node-key checks. A failed prompt read surfaces a
  * retry instead of silently seeding an empty, sendable draft.
  */
-export function useNodePromptPrefill(): {
+export function useNodePromptPrefill({ enabled = true }: { enabled?: boolean } = {}): {
   /** the node is promptable and awaits its first run */
   firstRun: boolean;
   /** the prompt body to seed the composer with (null while unavailable) */
@@ -44,7 +44,7 @@ export function useNodePromptPrefill(): {
   const { flow, node } = useNodePanel();
 
   const promptKey: string | null = node.capabilities?.promptNode ?? null;
-  const firstRun = promptKey != null && isNodeFirstRun(node);
+  const firstRun = enabled && promptKey != null && isNodeFirstRun(node);
 
   const promptQuery = useNodePrompt(flow.id, promptKey ?? node.nodeKey, {
     // only a first-run prefill reads the prompt; refine turns define their own body

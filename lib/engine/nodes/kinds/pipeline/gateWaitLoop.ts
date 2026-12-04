@@ -1,6 +1,7 @@
 import "server-only";
 
 import type { NodeRow } from "../../../../db/rows";
+import { PIPELINE_WATCH_MODE_LABEL } from "@/modules/pipelineConfig/constants/pipelineConfig";
 import { gitHostRegistry, type GitHostResolver, type HostJob } from "../../../ports/gitHost";
 import type { NodeSupport } from "../../shared/nodeSupport";
 import type { FlowCtx, RunOutcome } from "../../shared/nodeSharedExports";
@@ -38,7 +39,7 @@ import type { GateProgressStore } from "./gateProgressStore";
  * immediately (a retry after a timeout self-heals); the deadline is part of
  * the durable progress — a resume keeps the original window.
  *
- * Watch mode (`max_fix_attempts: 0`, pipeline-external-watch.md §E): a zero
+ * Watch Mode (`max_fix_attempts: 0`, pipeline-external-watch.md §E): a zero
  * budget is a stance, not an exhaustion — every terminal publishes `done`
  * (the honest pipeline status rides the output blob with `watchOnly: true`)
  * and the chain advances through the existing `afterSuccess` effect; no fix
@@ -198,7 +199,7 @@ export class GateWaitLoop {
         if (pipe.status === "failed") {
           if (watchMode) {
             // E2: a red head is recorded, never fixed — the chain continues (§E)
-            const msg = `pipeline #${pipe.id} failed — watch-only gate recorded the status and continuing`;
+            const msg = `pipeline #${pipe.id} failed — ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
             return await finish(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
           }
           if (progress.fixes >= maxFixAttempts) {
@@ -238,7 +239,7 @@ export class GateWaitLoop {
         if (pipe.status === "canceled" || pipe.status === "skipped") {
           if (watchMode) {
             // E3: canceled/skipped is recorded the same way — done, watchOnly (§E)
-            const msg = `pipeline #${pipe.id} was ${pipe.status} — watch-only gate recorded the status and continuing`;
+            const msg = `pipeline #${pipe.id} was ${pipe.status} — ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
             return await finish(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
           }
           const msg = `pipeline #${pipe.id} was ${pipe.status} — retry the pipeline node after starting a new pipeline`;
@@ -301,7 +302,7 @@ export class GateWaitLoop {
         const watched = seenId == null ? null : Number(seenId);
         if (watchMode) {
           // E4: the watch-mode deadline publishes rather than blocks (§E)
-          const msg = `timed out waiting for the pipeline on ${mrBranch ?? "the MR"} — watch-only gate recorded the status and continuing`;
+          const msg = `timed out waiting for the pipeline on ${mrBranch ?? "the MR"} — ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
           return await finish(watchTerminal(watched, seenStatus, msg, input.branchName, true));
         }
         const msg = `timed out waiting for the pipeline on ${mrBranch ?? "the MR"} — retry the pipeline node`;

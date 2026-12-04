@@ -3,6 +3,8 @@ import "server-only";
 import YAML from "yaml";
 import type { Prisma } from "@prisma/client";
 import { db } from "../../db/app";
+import { NODE_KEYS } from "../constants/nodeKeys";
+import { pipelineConfigFromYaml, pipelineConfigToYaml } from "@/modules/pipelineConfig/pipelineYaml";
 import { YamlTemplateError } from "./yamlTemplateError";
 
 /**
@@ -58,7 +60,9 @@ export function exportTemplateYaml(
       // (catalog defaults ← template overrides) so import recreates the node
       doc.config = { ...(nt.config ?? {}), ...(n.config ?? {}) };
     } else if (Object.keys(n.config ?? {}).length) {
-      doc.config = n.config;
+      doc.config = nt.key === NODE_KEYS.PIPELINE
+        ? pipelineConfigToYaml(n.config)
+        : n.config;
     }
     const trig = n.trigger as Record<string, unknown> | undefined;
     if (trig && Object.keys(trig).length) doc.trigger = trig;
@@ -128,7 +132,18 @@ export function parseTemplateYaml(text: string): {
     if (typeof e.label === "string" && e.label.trim()) out.label = e.label.trim();
     if (e.trigger && typeof e.trigger === "object" && !Array.isArray(e.trigger)) out.trigger = e.trigger as Record<string, unknown>;
     if (typeof e.join_mode === "string") out.join_mode = e.join_mode;
-    if (e.config && typeof e.config === "object" && !Array.isArray(e.config)) out.config = e.config as Record<string, unknown>;
+    if (e.config && typeof e.config === "object" && !Array.isArray(e.config)) {
+      const config = e.config as Record<string, unknown>;
+      try {
+        out.config = out.type === `builtin/${NODE_KEYS.PIPELINE}`
+          ? pipelineConfigFromYaml(config)
+          : config;
+      } catch (error) {
+        throw new YamlTemplateError(
+          `nodes[${i}] config: ${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
     if (e.input_map && typeof e.input_map === "object" && !Array.isArray(e.input_map)) out.input_map = e.input_map as Record<string, unknown>;
     return out;
   });

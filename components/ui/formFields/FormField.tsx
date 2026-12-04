@@ -1,5 +1,12 @@
 import type { ReactNode } from 'react';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/components/ui/field';
+import { cn } from 'cn';
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+} from '@/components/ui/field';
 import type { FormFieldBaseProps } from '@/types/formFields';
 
 /** Shared label, description, control, and inline-error layout for form fields. */
@@ -12,10 +19,14 @@ export function FormField({
   error,
   labelSuffix,
   className,
+  orientation = 'vertical',
   children,
-}: FormFieldBaseProps & { children: ReactNode }) {
-  return (
-    <Field data-invalid={Boolean(error)} data-disabled={disabled || undefined} className={className}>
+}: FormFieldBaseProps & {
+  children: ReactNode;
+  orientation?: 'vertical' | 'horizontal';
+}) {
+  const heading = (
+    <>
       <div className="flex flex-wrap items-center gap-2">
         <FieldLabel htmlFor={id} id={`${id}-label`} className="items-center gap-1.5">
           <span>{label}</span>
@@ -32,8 +43,30 @@ export function FormField({
           {description}
         </FieldDescription>
       )}
+    </>
+  );
+
+  return (
+    <Field
+      orientation={orientation}
+      data-invalid={Boolean(error)}
+      data-disabled={disabled || undefined}
+      className={cn(orientation === 'horizontal' && 'flex-wrap', className)}
+    >
+      {orientation === 'horizontal' ? (
+        <FieldContent className="min-w-0 flex-1">{heading}</FieldContent>
+      ) : (
+        heading
+      )}
       {children}
-      {error && <FieldError id={`${id}-error`}>{error}</FieldError>}
+      {error && (
+        <FieldError
+          id={`${id}-error`}
+          className={cn(orientation === 'horizontal' && 'basis-full')}
+        >
+          {error}
+        </FieldError>
+      )}
     </Field>
   );
 }

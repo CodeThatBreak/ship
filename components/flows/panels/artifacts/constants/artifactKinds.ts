@@ -5,6 +5,10 @@ export const ARTIFACT_KIND = {
   DIFF: "diff",
   PLAN: "plan",
   USAGE: "usage",
+  /** one CI-gate fix agent's run result — the agent's final markdown
+   *  summary of what it changed to green the pipeline (the fix agent's
+   *  output, `gateFixRunner` writes it) */
+  FIX: "fix",
   /** one run's capped tool-call log (task 22): the calls the run made —
    *  name + status + a redacted args summary, rendered as a timeline. */
   TRANSCRIPT: "transcript",

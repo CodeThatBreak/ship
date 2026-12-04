@@ -27,6 +27,9 @@ const registryRenderers: Record<string, ArtifactRenderer> = {
   [ARTIFACT_KIND.DIFF]: DiffView,
   [ARTIFACT_KIND.PLAN]: PlanArtifactView,
   [ARTIFACT_KIND.USAGE]: UsageView,
+  /** the fix agent's run result is markdown prose — the agent's summary of
+   *  what it changed, not a log dump (the gate's result-tab history) */
+  [ARTIFACT_KIND.FIX]: MarkdownArtifact,
   [ARTIFACT_KIND.TRANSCRIPT]: TranscriptView,
   [ARTIFACT_KIND.PIPELINE]: PipelineStatusView,
   [ARTIFACT_KIND.REVIEW]: ReviewArtifactView,

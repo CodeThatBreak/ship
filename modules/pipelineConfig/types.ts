@@ -23,6 +23,7 @@ export interface PipelineConfigField {
 export interface PipelineConfigFormValues {
   [key: string]: unknown;
   fix_prompt_body: string;
+  watch_mode: boolean;
   max_fix_attempts: string;
   poll_interval_sec: string;
   play_manual_jobs: boolean;

@@ -1,6 +1,5 @@
 "use client";
 
-import type { ReactNode } from "react";
 import { Play, ListChecks } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,7 +10,6 @@ import {
 export interface PipelineReadyStateProps {
   hasMr: boolean;
   branchRequirement: PipelineBranchRequirement;
-  contextSummary: ReactNode;
   onOpenInput: () => void;
   pending: boolean;
 }
@@ -19,7 +17,6 @@ export interface PipelineReadyStateProps {
 export function PipelineReadyState({
   hasMr,
   branchRequirement,
-  contextSummary,
   onOpenInput,
   pending,
 }: PipelineReadyStateProps) {
@@ -41,7 +38,6 @@ export function PipelineReadyState({
       <p className="m-0 mt-2 max-w-[380px] text-[13px] leading-relaxed text-muted-foreground">
         {guidance}
       </p>
-      <div className="mt-5 w-full max-w-[480px]">{contextSummary}</div>
       <Button className="mt-5" onClick={onOpenInput} disabled={pending}>
         <Play size={14} /> Run CI gate
       </Button>

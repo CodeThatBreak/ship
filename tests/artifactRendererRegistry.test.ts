@@ -99,9 +99,9 @@ const renderPanel = (html: (q: QueryClient) => void, nodeOverride: Partial<Node>
 };
 
 describe("artifact renderer registry", () => {
-  it("pins the ten built-in kinds and the <pre> fallback", () => {
+  it("pins the eleven built-in kinds and the <pre> fallback", () => {
     expect(Object.keys(artifactRenderers).sort()).toEqual([
-      "diff", "failed_output", "json", "markdown", "pipeline", "plan", "resolve", "review", "transcript", "usage",
+      "diff", "failed_output", "fix", "json", "markdown", "pipeline", "plan", "resolve", "review", "transcript", "usage",
     ]);
     expect(rendererForKind("markdown")).toBe(artifactRenderers.markdown);
     expect(rendererForKind("json")).toBe(artifactRenderers.json);
@@ -113,6 +113,7 @@ describe("artifact renderer registry", () => {
     expect(rendererForKind("review")).toBe(artifactRenderers.review);
     expect(rendererForKind("resolve")).toBe(artifactRenderers.resolve);
     expect(rendererForKind("failed_output")).toBe(artifactRenderers.failed_output);
+    expect(rendererForKind("fix")).toBe(artifactRenderers.fix);
     // an unregistered kind still renders — via the existing <pre> fallback
     expect(rendererForKind("something_new")).toBe(fallbackArtifactRenderer);
   });
@@ -178,12 +179,16 @@ describe("usage artifact renderer (task 21)", () => {
 
     // the usage renderer (not the <pre> fallback) produced the structured view
     expect(html).toContain("Run usage");
-    expect(html).toContain("claude-sonnet-4");
-    expect(html).toContain("300 tok"); // uncached input (1500 − 1200 cached)
-    expect(html).toContain("1k tok"); // cache read + write
+    expect(html).toContain("claude-sonnet-4"); // the model pill
+    expect(html).toContain("2k"); // total (1800 tokens)
+    expect(html).toContain("1k"); // cache read + write (800 + 400)
+    expect(html).toContain("300"); // uncached input (1500 − 1200) and output
     expect(html).toContain("$0.12"); // formatCostCents(12)
-    expect(html).toContain("estimated");
+    expect(html).toContain("Estimated cost");
+    expect(html).toContain("estimated from list prices");
     expect(html).toContain("42s");
+    // whole-percent shares: cache 1200/1800 → ~67%
+    expect(html).toContain("~67%");
     // the structured renderer produced the view — not the raw-body fallback
     expect(html).not.toContain("<pre");
   });
@@ -624,7 +629,7 @@ describe("built-in PipelineView — revamped status and actions", () => {
   it("renders the failed gate with its recorded pipeline and actions", () => {
     const html = renderView({});
     expect(html).toMatchSnapshot();
-    // the footer keeps both affordances, the body keeps its empty state
+    // the footer keeps both affordances, the status alert above the tabs carries the empty state
     expect(html).toContain("Retry pipeline #7");
     expect(html).toContain("Re-run CI gate");
     expect(html).toContain("No pipeline fix runs yet.");
@@ -633,7 +638,7 @@ describe("built-in PipelineView — revamped status and actions", () => {
   it("renders the green gate with its result and re-check action", () => {
     const html = renderView({ status: FLOW_STATUS.DONE, output: { pipelineId: 7, status: "success", fixes: 2 } });
     expect(html).toMatchSnapshot();
-    // the shared status body still owns the green result banner
+    // the status alert above the tabs owns the green result banner
     expect(html).toContain("Pipeline #7 is green after 2 fix runs.");
   });
 });

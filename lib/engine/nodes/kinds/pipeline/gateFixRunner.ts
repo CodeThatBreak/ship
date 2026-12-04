@@ -121,7 +121,7 @@ export class GateFixRunner {
       await this.support.saveArtifact(
         node.id,
         ctx.flow.id,
-        "fix",
+        ARTIFACT_KIND.FIX,
         run.result.result ?? "",
         { pipelineId, attempt },
         undefined,

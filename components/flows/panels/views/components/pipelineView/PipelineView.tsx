@@ -1,18 +1,15 @@
-"use client";
+'use client';
 
-import { Info, Settings2 } from "lucide-react";
-import { PanelShell } from "@/components/flows/panels/components/shell/PanelShell";
-import { Button } from "@/components/ui/button";
-import { Alert } from "@/components/ui/alert";
-import { PipelineConfigDialog } from "./components/configDialog/PipelineConfigDialog";
-import { PipelineFooter } from "./components/PipelineFooter";
-import { PipelineInputDialog } from "./components/inputDialog/PipelineInputDialog";
-import { PipelineViewContent } from "./components/PipelineViewContent";
-import {
-  PIPELINE_VIEW_CONTENT_VARIANT,
-  PIPELINE_VIEW_PHASE,
-} from "./constants/pipelineViewPhases";
-import { usePipelineView } from "./hooks/usePipelineView";
+import { Info, Settings2 } from 'lucide-react';
+import { PanelShell } from '@/components/flows/panels/components/shell/PanelShell';
+import { Button } from '@/components/ui/button';
+import { Alert } from '@/components/ui/alert';
+import { PipelineConfigDialog } from './components/configDialog/PipelineConfigDialog';
+import { PipelineFooter } from './components/PipelineFooter';
+import { PipelineInputDialog } from './components/inputDialog/PipelineInputDialog';
+import { PipelineViewContent } from './components/PipelineViewContent';
+import { PIPELINE_VIEW_CONTENT_VARIANT, PIPELINE_VIEW_PHASE } from './constants/pipelineViewPhases';
+import { usePipelineView } from './hooks/usePipelineView';
 
 /** Thin composition for the CI gate's state, results, actions, and dialogs. */
 export default function PipelineView() {
@@ -21,8 +18,8 @@ export default function PipelineView() {
     flow,
     config,
     output,
+    lastOutput,
     phase,
-    targetBranch,
     hasMr,
     branchRequirement,
     activeTab,
@@ -47,24 +44,25 @@ export default function PipelineView() {
   } = usePipelineView();
 
   const terminal =
-    phase === PIPELINE_VIEW_PHASE.SUCCEEDED
-    || phase === PIPELINE_VIEW_PHASE.FAILED
-    || phase === PIPELINE_VIEW_PHASE.COMPLETED;
+    phase === PIPELINE_VIEW_PHASE.SUCCEEDED ||
+    phase === PIPELINE_VIEW_PHASE.FAILED ||
+    phase === PIPELINE_VIEW_PHASE.COMPLETED;
   const waiting = phase === PIPELINE_VIEW_PHASE.WAITING;
   const awaitingApproval = phase === PIPELINE_VIEW_PHASE.AWAITING_APPROVAL;
   const approved = phase === PIPELINE_VIEW_PHASE.APPROVED;
-  const footer = terminal || waiting || awaitingApproval || approved ? (
-    <PipelineFooter
-      phase={phase}
-      hasMr={hasMr}
-      output={output}
-      onOpenInput={openInput}
-      onRetrigger={canRetrigger ? retriggerPipeline : undefined}
-      onApprove={awaitingApproval ? approveGate : undefined}
-      onCancel={waiting || awaitingApproval ? cancelGate : undefined}
-      pending={actionPending}
-    />
-  ) : null;
+  const footer =
+    terminal || waiting || awaitingApproval || approved ? (
+      <PipelineFooter
+        phase={phase}
+        hasMr={hasMr}
+        output={output}
+        onOpenInput={openInput}
+        onRetrigger={canRetrigger ? retriggerPipeline : undefined}
+        onApprove={awaitingApproval ? approveGate : undefined}
+        onCancel={waiting || awaitingApproval ? cancelGate : undefined}
+        pending={actionPending}
+      />
+    ) : null;
 
   return (
     <>
@@ -79,11 +77,13 @@ export default function PipelineView() {
         actionRetryLabel="Retry last action"
         forceRunningState
         footer={footer}
-        headerEnd={canConfigure ? (
-          <Button variant="ghost" size="sm" onClick={openConfig} disabled={actionPending}>
-            <Settings2 size={14} /> Configure
-          </Button>
-        ) : undefined}
+        headerEnd={
+          canConfigure ? (
+            <Button variant="ghost" size="sm" onClick={openConfig} disabled={actionPending}>
+              <Settings2 size={14} /> Configure
+            </Button>
+          ) : undefined
+        }
       >
         {retriggerMessage && (
           <div className="px-5 pt-4">
@@ -95,11 +95,9 @@ export default function PipelineView() {
         )}
         <PipelineViewContent
           node={node}
-          flow={flow}
-          config={config}
-          targetBranch={targetBranch}
           phase={phase}
           output={output}
+          previousOutput={lastOutput}
           hasMr={hasMr}
           branchRequirement={branchRequirement}
           activeTab={activeTab}
@@ -108,13 +106,7 @@ export default function PipelineView() {
           pending={actionPending}
         />
       </PanelShell>
-      {configOpen && (
-        <PipelineConfigDialog
-          open={configOpen}
-          onOpenChange={onConfigOpenChange}
-          form={configForm}
-        />
-      )}
+      {configOpen && <PipelineConfigDialog open={configOpen} onOpenChange={onConfigOpenChange} form={configForm} />}
       {inputOpen && (
         <PipelineInputDialog
           open={inputOpen}

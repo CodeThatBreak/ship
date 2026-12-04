@@ -1,40 +1,35 @@
-"use client";
-import { cva } from "class-variance-authority";
-import { Clock, Square, X } from "lucide-react";
-import type { FlowData, Node } from "@/types/flow";
-import {
-  FLOW_ACTION,
-  FLOW_STATUS,
-  isFailedStatus,
-  statusVariantOf,
-} from "@/constants/flow";
-import { ErrorMessage } from "@/components/shared/ErrorMessage";
-import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
-import { errorMessageOf, errorCodeOf } from "@/hooks/fetchJson";
-import { API_ERROR_CODE, SKIPPED_DUPLICATE_TRIGGER_COPY } from "@/constants/api";
-import { CostChip } from "./CostChip";
-import { WaitBanner } from "./WaitBanner";
-import { useNodePanel } from "../../context";
-import { isAgenticNode } from "../../utils/isAgenticNode";
-import { latestNodeFailureEvent } from "../../utils/nodeFailure";
-import { panelTitle } from "../../utils/panelTitle";
+'use client';
+import { cva } from 'class-variance-authority';
+import { Clock, Square, X } from 'lucide-react';
+import type { FlowData, Node } from '@/types/flow';
+import { FLOW_ACTION, FLOW_STATUS, isFailedStatus, statusVariantOf } from '@/constants/flow';
+import { ErrorMessage } from '@/components/shared/ErrorMessage';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Spinner } from '@/components/ui/spinner';
+import { errorMessageOf, errorCodeOf } from '@/hooks/fetchJson';
+import { API_ERROR_CODE, SKIPPED_DUPLICATE_TRIGGER_COPY } from '@/constants/api';
+import { CostChip } from './CostChip';
+import { WaitBanner } from './WaitBanner';
+import { useNodePanel } from '../../context';
+import { isAgenticNode } from '../../utils/isAgenticNode';
+import { latestNodeFailureEvent } from '../../utils/nodeFailure';
+import { panelTitle } from '../../utils/panelTitle';
 
-export type PanelContentVariant = "default" | "fullBleed" | "centered";
+export type PanelContentVariant = 'default' | 'fullBleed' | 'centered';
 
-const contentVariants = cva("", {
+const contentVariants = cva('', {
   variants: {
     contentVariant: {
-      default: "px-5 py-4",
+      default: 'px-5 py-4',
       fullBleed: null,
-      centered: "flex h-full min-h-0 flex-col px-5 py-4",
+      centered: 'flex h-full min-h-0 flex-col px-5 py-4',
     },
   },
   defaultVariants: {
-    contentVariant: "default",
+    contentVariant: 'default',
   },
 });
 
@@ -47,17 +42,17 @@ const contentVariants = cva("", {
 export function PanelShell({
   node,
   headerEnd,
-  runningLabel = "Agent is working…",
-  runningActionLabel = "Stop agent",
-  failedRetryLabel = "Retry",
-  actionRetryLabel = "Retry",
+  runningLabel = 'Agent is working…',
+  runningActionLabel = 'Stop agent',
+  failedRetryLabel = 'Retry',
+  actionRetryLabel = 'Retry',
   forceRunningState = false,
   footer,
   children,
   flow,
   hideFailed,
   hideCost,
-  contentVariant = "default",
+  contentVariant = 'default',
 }: {
   node: Node;
   /** when given, the waiting-state banner shows the node's hook endpoint (Phase 4B) */
@@ -82,28 +77,16 @@ export function PanelShell({
   /** body layout: padded, edge-to-edge, or a centered child state */
   contentVariant?: PanelContentVariant;
 }) {
-  const {
-    action,
-    actionPending,
-    actionError,
-    retryAction,
-    resetAction,
-    flow: contextFlow,
-    events,
-  } = useNodePanel();
+  const { action, actionPending, actionError, retryAction, resetAction, flow: contextFlow, events } = useNodePanel();
   const cockpitFlow = flow ?? contextFlow;
   const showRunningState = forceRunningState || !isAgenticNode(node);
   const actionMessage = errorMessageOf(actionError);
-  const failureEvent = node.status === FLOW_STATUS.FAILED
-    ? latestNodeFailureEvent(events, node)
-    : null;
-  const failureMessage = failureEvent && failureEvent.message
-    ? failureEvent.message
-    : "Check the activity feed for details.";
+  const failureEvent = node.status === FLOW_STATUS.FAILED ? latestNodeFailureEvent(events, node) : null;
+  const failureMessage =
+    failureEvent && failureEvent.message ? failureEvent.message : 'Check the activity feed for details.';
   // a skipped duplicate trigger (step 06) is not a failure — the node is
   // already running, so it surfaces as friendly notice without a Retry
-  const actionSkipped =
-    errorCodeOf(actionError) === API_ERROR_CODE.SKIPPED_DUPLICATE_TRIGGER;
+  const actionSkipped = errorCodeOf(actionError) === API_ERROR_CODE.SKIPPED_DUPLICATE_TRIGGER;
   const hasNotices =
     actionSkipped ||
     Boolean(actionMessage) ||
@@ -125,7 +108,7 @@ export function PanelShell({
       {!actionSkipped && actionMessage && (
         <ErrorMessage
           title="Action failed"
-          message={(
+          message={
             <>
               <span>{actionMessage}</span>
               <Button
@@ -138,7 +121,7 @@ export function PanelShell({
                 <X size={12} /> Dismiss
               </Button>
             </>
-          )}
+          }
           action={{
             label: actionRetryLabel,
             onClick: () => retryAction(),
@@ -156,7 +139,6 @@ export function PanelShell({
             onClick: () => action(FLOW_ACTION.RETRY, { nodeKey: node.nodeKey }),
             disabled: actionPending,
           }}
-          className="mb-6"
         />
       )}
       {node.status === FLOW_STATUS.WAITING && <WaitBanner flow={cockpitFlow} node={node} />}
@@ -189,9 +171,12 @@ export function PanelShell({
       {/* sticky header */}
       <div className="flex items-center gap-2.5 px-5 py-3 border-b border-border shrink-0">
         <h2 className="m-0 text-[15px]">{panelTitle(node)}</h2>
-        <Badge className={statusVariantOf(node.status)} variant={isFailedStatus(node.status) ? "destructive" : undefined}>
+        <Badge
+          className={statusVariantOf(node.status)}
+          variant={isFailedStatus(node.status) ? 'destructive' : undefined}
+        >
           <span className="size-1.5 rounded-full bg-current" />
-          {node.status.replace(/_/g, " ")}
+          {node.status.replace(/_/g, ' ')}
         </Badge>
         {!hideCost && <CostChip node={node} />}
         <div className="flex-1" />
@@ -201,11 +186,7 @@ export function PanelShell({
       {/* scrollable content */}
       <ScrollArea className="flex-1">
         <div className={contentClassName}>
-          {contentVariant === "fullBleed" && hasNotices ? (
-            <div className="px-5 py-4">{notices}</div>
-          ) : (
-            notices
-          )}
+          {contentVariant === 'fullBleed' && hasNotices ? <div className="px-5 py-4">{notices}</div> : notices}
           {children}
         </div>
       </ScrollArea>
@@ -213,7 +194,7 @@ export function PanelShell({
       {/* fixed footer */}
       {footer && (
         <div
-          className={`flex items-center gap-3 px-5 py-3 border-t border-border shrink-0 flex-wrap${actionPending ? " opacity-60 pointer-events-none" : ""}`}
+          className={`flex items-center gap-3 px-5 py-3 border-t border-border shrink-0 flex-wrap${actionPending ? ' opacity-60 pointer-events-none' : ''}`}
           aria-busy={actionPending}
         >
           {footer}

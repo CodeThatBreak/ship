@@ -22,6 +22,15 @@ export function fmtTokens(n?: number): string {
   return `${n} tok`;
 }
 
+/** Compact token count for display-scale figures ("1.4M", "139k", "10k"),
+ *  no unit suffix — the unit is carried by the surrounding label. */
+export function fmtTokensCompact(n?: number): string {
+  if (n == null || !n) return "0";
+  if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
+  if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
+  return `${n}`;
+}
+
 /** Short date (e.g. "Oct 25") for table "Updated"-style columns; year is
  *  included when the date isn't in the current year. Empty for bad input. */
 export function fmtDate(iso?: string | null): string {

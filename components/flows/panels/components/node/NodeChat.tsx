@@ -3,12 +3,15 @@ import ChatPanel from '@/components/chat/feed/ChatPanel';
 import ChatPanelSkeleton from '@/components/chat/feed/ChatPanelSkeleton';
 import { InlineError } from '@/components/shared/InlineError';
 import { FLOW_ACTION } from '@/constants/flow';
+import { PIPELINE_NODE_TYPE, PIPELINE_WATCH_MODE_LABEL } from '@/modules/pipelineConfig/constants/pipelineConfig';
+import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
 import { useNodePanel } from "../../context";
 import { useNodeChatBindings } from "../../hooks/useNodeChatBindings";
 import { useNodePromptPrefill } from "../../hooks/useNodePromptPrefill";
 
 /** The composer's copy while the node awaits its first run (the prompt preview/edit). */
 const FIRST_RUN_PLACEHOLDER = 'Review the prompt, then send to run';
+const WATCH_MODE_PLACEHOLDER = `Send to re-check CI; notes do not steer fixes in ${PIPELINE_WATCH_MODE_LABEL}`;
 
 /**
  * A node's standard chat rail: the generic ChatPanel wired to the selected
@@ -22,7 +25,8 @@ const FIRST_RUN_PLACEHOLDER = 'Review the prompt, then send to run';
 export default function NodeChat() {
   const { flow, node, events, modelChoice, setModelChoice, action, actionPending } = useNodePanel();
   const { busy, nodeKeysByNodeId, nodeStatusByNodeId } = useNodeChatBindings();
-  const { firstRun, prefill, isLoading, error, retry } = useNodePromptPrefill();
+  const watchMode = node.type === PIPELINE_NODE_TYPE && isPipelineWatchMode(node.config);
+  const { firstRun, prefill, isLoading, error, retry } = useNodePromptPrefill({ enabled: !watchMode });
 
   // the first-run prompt read seeds the composer at mount (the composer keeps
   // its own draft state) — the rail renders the matched skeleton until it lands
@@ -45,8 +49,8 @@ export default function NodeChat() {
       onStop={() => action(FLOW_ACTION.CANCEL, { nodeKey: node.nodeKey })}
       stopDisabled={actionPending}
       initialDraft={firstRun ? (prefill ?? undefined) : undefined}
-      sendLabel={firstRun ? (node.capabilities?.startLabel ?? 'Send') : 'Send'}
-      placeholder={firstRun ? FIRST_RUN_PLACEHOLDER : undefined}
+      sendLabel={watchMode ? 'Check CI' : firstRun ? (node.capabilities?.startLabel ?? 'Send') : 'Send'}
+      placeholder={watchMode ? WATCH_MODE_PLACEHOLDER : firstRun ? FIRST_RUN_PLACEHOLDER : undefined}
       // key remount seeds the composer's draft once a failed prefill read
       // recovers (the retry refetch flips the rail's settle state)
       key={error ? 'prompt-error' : 'prompt-ready'}

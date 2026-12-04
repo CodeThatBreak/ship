@@ -51,11 +51,11 @@ Engine-only (not serialized to UI):
 - **Entry:** Head pipeline `success`.
 - **Surface:** Success alert (`Pipeline #N is green…`), footer `Re-check pipeline`.
 - **Action:** Optional manual re-run.
-- **Outcome:** Node `done` with `{pipelineId, status, fixes}` output (plus `watchOnly: true` in watch mode); the chain advances to review.
+- **Outcome:** Node `done` with `{pipelineId, status, fixes}` output (plus `watchOnly: true` in Watch Mode); the chain advances to review.
 
 ### Phase 4 — Failed gate
 
-- **Entry:** Fix budget exhausted, pipeline `canceled` / `skipped`, or the gate deadline passes (`gate_timeout_min`, default 80 min). Watch mode never reaches here — every watch terminal publishes `done`.
+- **Entry:** Fix budget exhausted, pipeline `canceled` / `skipped`, or the gate deadline passes (`gate_timeout_min`, default 80 min). Watch Mode never reaches here — every watch terminal publishes `done`.
 - **Surface:** Failed node status with the reason; footer `Check pipeline` retries.
 - **Action:** `pipeline` action (optionally with an edited prompt) or generic `retry`.
 - **Outcome:** A retry re-reads the current head — an already-green pipeline finishes immediately.
@@ -81,7 +81,7 @@ Engine-only (not serialized to UI):
 - Composition: the default export is a thin shell/content/dialog composition; `usePipelineView` owns tab, dialog, and action state.
 - Pending: a focused `Ready to check CI` state. `Check pipeline` opens `PipelineInputDialog`, whose field descriptors currently render branch and fix guidance; new run inputs can be added without rebuilding the dialog. The modal preserves the last explicit `node.input.branchName` / `output.branchName` target and requires a branch when multiple MRs make the unnamed fallback ambiguous.
 - Running: the shell owns the running/cancel surface. Last-published output is not shown as the current episode.
-- Terminal: `Runs` / `Usage` tabs. `Runs` uses the shared `PipelineStatusBody` plus versioned `fix` artifacts; `Usage` uses the shared `UsageArtifact`.
+- Terminal: `Runs` / `Usage` tabs with the current pipeline status as an alert above the tab strip (`PipelineStatusAlert`); `Runs` uses the shared `PipelineStatusBody` (its own banner suppressed) plus versioned `fix` artifacts; `Usage` uses the shared `UsageArtifact`.
 - Footer: action-only re-check and failed-pipeline retrigger. `Configure` lives in the panel header for pending/failed nodes. Every dispatch is guarded by pending state.
 - Config: `PipelineConfigDialog` is a typed form for the shared pipeline config schema. It edits only this flow's snapshot through `SET_NODE_CONFIG`; the engine accepts changes only while the node is `pending` or `failed`.
 
@@ -124,8 +124,8 @@ Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landi
 
 1. Resolve the MR via `mrTargetResolver` (`input.branchName`: the branch-fact DB row wins; without an MR on the row — or with no row — an open MR is adopted from the git host, write-through; null uses the flow-level MR / branch-fact fallback, DB-only); fold the `fix_prompt_body` knob into `input.prompt` (`promptIsBody`). `markRunning` records the input and clears the previous episode's published output before the first poll.
 2. Poll loop until the deadline: re-read the MR **head** pipeline every cycle, switch the watched id when the head changes, and emit `pipeline` events only on `<id>:<status>` change. A stale-sha head is treated as no pipeline.
-3. Terminal handling: a merged/closed MR (the `state` the head lookup carries) releases the gate as `done` with the last-seen status and `mrState` **before** anything else — no engine-triggered pipeline, no deadline. Then: `success` → `done`; `failed` → fix run (budgeted); `canceled` / `skipped` → `failed`; `manual` / `blocked` → play manual jobs (bounded); no pipeline → one API trigger per episode (merge-request pipeline first, branch pipeline fallback), deferred during post-fix grace or lookup errors. In watch mode (`max_fix_attempts: 0`) every terminal publishes `done` with `watchOnly: true`, `fixes: 0`, and the honest status; a budget ≥ 1 keeps the blocking exhaustion terminal.
-4. Deadline → `failed` (retryable); in watch mode the deadline publishes `done` with `timedOut: true` and the last-seen (or `unknown`) status. Each cycle touches the node row so the reconciler reads the wait as alive; a mid-wait cancel/retry exits quietly.
+3. Terminal handling: a merged/closed MR (the `state` the head lookup carries) releases the gate as `done` with the last-seen status and `mrState` **before** anything else — no engine-triggered pipeline, no deadline. Then: `success` → `done`; `failed` → fix run (budgeted); `canceled` / `skipped` → `failed`; `manual` / `blocked` → play manual jobs (bounded); no pipeline → one API trigger per episode (merge-request pipeline first, branch pipeline fallback), deferred during post-fix grace or lookup errors. In Watch Mode (`max_fix_attempts: 0`) every terminal publishes `done` with `watchOnly: true`, `fixes: 0`, and the honest status; a budget ≥ 1 keeps the blocking exhaustion terminal.
+4. Deadline → `failed` (retryable); in Watch Mode the deadline publishes `done` with `timedOut: true` and the last-seen (or `unknown`) status. Each cycle touches the node row so the reconciler reads the wait as alive; a mid-wait cancel/retry exits quietly.
 5. `recover()` re-enters the **same wait loop** from the durable `gate_progress` snapshot — the persisted budget (`fixes`, `manualPlays`, `lastSeen`) and original deadline are kept, never re-spent; missing or unparseable progress is `manual` with the reason (never a fabricated fresh wait).
 
 ### Chat lifecycle (`chat` / `converse`)
@@ -181,7 +181,7 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 - `pipeline` events on status change; lifecycle events for triggers, manual-job plays, fix runs, supersession, watch-mode recordings, and fix-push visibility.
 - Fix runs push commits to the MR branch; the agent run is recorded through the standard runner (cost/activity).
-- Config knobs: `fix_prompt_body`, `max_fix_attempts` (3; `0` = watch mode — record the status and continue, never fix, never block), `poll_interval_sec` (20), `play_manual_jobs` (true), `auto_trigger_pipeline` (true), `gate_timeout_min` (80). `modules/pipelineConfig/schemas.ts` is the shared client/server schema; numeric timing/budget values are whole numbers, the template editor receives the same min/step constraints, and normal template lint/save validates the effective pipeline config.
+- Config knobs: `fix_prompt_body`, `max_fix_attempts` (3; persisted `0` encoding = Watch Mode — record the status and continue, never fix, never block), `poll_interval_sec` (20), `play_manual_jobs` (true), `auto_trigger_pipeline` (true), `gate_timeout_min` (80). Product authoring exposes a **Watch Mode** toggle instead of asking for `0`; template YAML uses `watch_mode: true`, normalized to the persisted encoding at the YAML boundary. The numeric budget is shown only when Watch Mode is off and accepts whole numbers of 1 or more. `modules/pipelineConfig/schemas.ts` is the shared client/server schema, and normal template lint/save validates the effective pipeline config.
 
 ## Agent contracts
 
@@ -195,7 +195,7 @@ The fix agent's reply is stored verbatim as the `fix` artifact; there is no stru
 
 ### Retries and guards
 
-- Fix budget `max_fix_attempts` per gate run (minimum 0 — `0` selects watch mode); a pipeline id already fixed is never re-fixed (supersession guard).
+- Fix budget `max_fix_attempts` per gate run (persisted `0` selects Watch Mode; authoring controls require 1 or more when Watch Mode is off); a pipeline id already fixed is never re-fixed (supersession guard).
 - Config is validated at stage start and before chat reruns; recovery returns `manual` with a reason when the stored config is invalid.
 - Logs are capped (3 failed jobs, last 8000 chars of each trace); a failed fix-agent run is not retried inside the loop — the next poll cycle decides.
 - Fix-push visibility: if the post-fix grace ends while the MR head is still a pipeline already in `fixedIds` (head sha unchanged — the push never landed), the loop emits `fix run N did not move the MR head — its push may have failed`, one-shot per attempt.

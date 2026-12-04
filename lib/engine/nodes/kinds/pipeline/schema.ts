@@ -30,7 +30,7 @@ export const PipelineOutput = z.object({
   branchName: z.string().optional(),
   /** set on the deadline-timeout terminal */
   timedOut: z.boolean().optional(),
-  /** any run with `max_fix_attempts: 0` — watch mode (pipeline-external-watch.md) */
+  /** any run with `max_fix_attempts: 0` — Watch Mode (pipeline-external-watch.md) */
   watchOnly: z.boolean().optional(),
   /** the G4 MR-state release: the raw host state the gate released on —
    *  `"merged"` or `"closed"` (pipeline-external-watch.md); absent on every

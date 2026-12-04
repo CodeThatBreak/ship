@@ -59,6 +59,10 @@ export type BooleanFieldProps = FormFieldBaseProps & {
   onChange: (value: boolean) => void;
 };
 
+export type SwitchFieldProps = BooleanFieldProps & {
+  size?: "sm" | "default";
+};
+
 export type JsonFieldProps = FormFieldBaseProps & {
   value: string;
   onChange: (value: string) => void;

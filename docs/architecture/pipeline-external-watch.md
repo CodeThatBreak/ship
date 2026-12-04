@@ -7,7 +7,7 @@ owner: engine+flows
 last_reviewed: 2026-11-30
 ---
 
-# Pipeline gate — external-branch adoption, watch mode, and status propagation
+# Pipeline gate — external-branch adoption, Watch Mode, and status propagation
 
 ## Summary
 
@@ -15,8 +15,12 @@ The pipeline gate today can only watch merge requests the flow itself created: M
 database-only lookup, watch and fix are inseparable, and every non-green terminal blocks the chain.
 This design makes the gate composable instead of procedural: naming any branch resolves its open MR
 from the git host and **adopts** it into the flow (write-through, persisted as an ordinary branch-fact
-row), and a `max_fix_attempts: 0` budget turns the node into a non-blocking **watch mode** that
+row), and a `max_fix_attempts: 0` budget turns the node into a non-blocking **Watch Mode** that
 records the pipeline's status in its output and propagates it to the next node.
+
+Product authoring exposes this stance as a **Watch Mode** toggle in the Pipeline Node Configurator
+and as `watch_mode: true` in template YAML. The YAML boundary normalizes that alias to the
+persisted `max_fix_attempts: 0` encoding, so users never need to enter or understand the sentinel.
 
 **Isolation is a first-class stance of this revision.** A gate-only (or gateless-chain) custom
 template must start at flow creation, adopt its external branch, watch it, and release — no
@@ -32,10 +36,10 @@ fix-push vocabulary). The case matrix keeps its design-time status column — **
 that existed before this design), **delivered** (shipped via the resolve plan), or **new**
 (introduced by this design) — as the record of what changed. The landed gate rows:
 
-- **Watch mode** (`max_fix_attempts: 0`): the config min relaxes 1→0
+- **Watch Mode** (`max_fix_attempts: 0`): the config min relaxes 1→0
   (`lib/engine/nodes/kinds/pipeline/pipelineNode.ts`); every terminal publishes `done` with the
   honest pipeline status, `fixes: 0`, `watchOnly: true` — success (E1), failed (E2, event copy
-  `pipeline #N failed — watch-only gate recorded the status and continuing`), canceled/skipped
+  `pipeline #N failed — Watch Mode recorded the status and continued`), canceled/skipped
   (E3), deadline (E4, `timedOut: true`, status last-seen or `"unknown"`); a budget ≥ 1 keeps the
   blocking exhaustion terminal. Terminal shaping lives in
   `lib/engine/nodes/kinds/pipeline/utils/watchTerminal.ts`.
@@ -122,7 +126,7 @@ and the rest with this design's Phase 2:
 | Adoption placement                  | **Write-through inside** `MrTargetResolver` (upsert + one flow-level lifecycle event)                               | One behavior for every consumer — pipeline, review, resolve all inherit adoption; no per-node wiring                                                                                                                                |
 | Fallback chain                      | The no-branchName path (`flow.mrIid` → latest branch-fact row with MR) stays **DB-only**                                 | Without a name there is nothing to look up; a foreign MR can never be attached implicitly                                                                                                                                           |
 | Adoption persistence                | `branchStore.upsert` with `status: "done"`                                                                          | Adopted rows become ordinary branch-fact rows (poller, generic panel, and chat coverage); the built-in build's flow-level MR path does not enumerate branch facts. Named-fact MR creation belongs to `create_change_request` |
-| Watch mode trigger                  | `max_fix_attempts: 0`                                                                                               | Zero fix budget means "never touch the branch"; the same value makes the node non-blocking — one knob, coherent stance of pure observation                                                                                          |
+| Watch Mode trigger                  | `max_fix_attempts: 0`                                                                                               | Zero fix budget means "never touch the branch"; the same value makes the node non-blocking — one knob, coherent stance of pure observation                                                                                          |
 | Propagation mechanics               | Watch terminals finish with `status: "done"`; the existing `afterSuccess` effect (`advanceFrom`) advances the chain | No new advance machinery; the honest pipeline status rides the output blob                                                                                                                                                          |
 | Fix mechanics for external branches | Unchanged (`startingRef: mrBranch`); local-mode instruction gains "fetch"                                           | Any origin branch is checkable-outable in the worktree/cloud checkout; only the wording changes                                                                                                                                     |
 | Observe-without-fix-but-block       | **Dropped** (see trade-offs)                                                                                        | Rare stance for an agency-first tool; revisit as a `watch_only` knob only if needed                                                                                                                                                 |
@@ -206,13 +210,13 @@ flowchart TB
 
   L5 -->|success| T1
   L5 -->|failed| L12
-  L12 -->|"0 — watch mode (new)"| T3
+  L12 -->|"0 — Watch Mode (new)"| T3
   L12 -->|left| F1
   F5 -->|"grace window"| L2
   L12 -->|exhausted| T4
   L5 -->|"canceled / skipped"| T4
   CYCLE -->|"deadline passed"| T4
-  T4{"watch mode?"}
+  T4{"Watch Mode?"}
   T4 -->|"yes — new"| T3
   T4 -->|"no"| T2
 
@@ -282,17 +286,17 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 | D9  | Deadline passes                                    | `failed` (retryable), output fully populated from durable progress (`timedOut: true`) | current |
 | D10 | Stale head SHA                                     | Classified `stale` — treated as no pipeline                                           | current |
 
-### E. Watch mode (`max_fix_attempts: 0`) — never fixes, never blocks
+### E. Watch Mode (`max_fix_attempts: 0`) — never fixes, never blocks
 
 | #   | Case                         | Handling                                                                                                                                                                                 | Status                      |
 | --- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- |
 | E1  | Head `success`               | `done`, output `{status: "success", fixes: 0, watchOnly: true}` → advance                                                                                                                | new                         |
-| E2  | Head `failed`                | `done`, output `{status: "failed", fixes: 0, watchOnly: true}` + event _"pipeline #N failed — watch-only gate recorded the status and continuing"_ → advance. **No fix run ever starts** | new                         |
+| E2  | Head `failed`                | `done`, output `{status: "failed", fixes: 0, watchOnly: true}` + event _"pipeline #N failed — Watch Mode recorded the status and continued"_ → advance. **No fix run ever starts** | new                         |
 | E3  | `canceled` / `skipped`       | `done`, status recorded, `watchOnly: true` → advance                                                                                                                                     | new                         |
 | E4  | Deadline passes              | `done`, `{status: <last seen or "unknown">, timedOut: true, watchOnly: true}` → advance                                                                                                  | new                         |
 | E5  | `manual` / `blocked`         | Unchanged — `play_manual_jobs` is an independent knob                                                                                                                                    | new (composed from current) |
 | E6  | No head pipeline             | Unchanged — `auto_trigger_pipeline` is an independent knob                                                                                                                               | new (composed from current) |
-| E7  | Chat guidance in watch mode  | Guidance is accepted but inert — there is no fix run to steer; the rerun still re-watches                                                                                                | new                         |
+| E7  | Chat guidance in Watch Mode  | Guidance is accepted but inert — there is no fix run to steer; the rerun still re-watches                                                                                                | new                         |
 | E8  | `fixedIds` / grace machinery | Never engaged (no fixes happen)                                                                                                                                                          | new (inert)                 |
 
 ### F. Fix runs (gate mode only)
@@ -316,7 +320,7 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 | G1  | User cancels or retries during the wait    | Loop exits quietly at the next cycle ("pipeline wait cancelled")                                                                                                                                               | current                        |
 | G2  | Process restart                            | `recover()` re-enters the same loop from durable `GateProgress` — budget and original deadline kept; missing/unparseable progress → `manual` with reason                                                       | current                        |
 | G3  | Duplicate gate trigger while running       | Gateway claim loses — 409 + typed skip event                                                                                                                                                                   | current                        |
-| G4  | Adopted MR merged/closed mid-wait          | The CR the head lookup already fetches carries `state`: `merged`/`closed` classified **each cycle** is a terminal `done` carrying the last-seen pipeline status and a `mrState` output field (see Output) — releasing both gate and watch modes, and checked **before** any auto-trigger (a merged MR never gets an engine-triggered pipeline, never deadlines). A still-running pipeline at merge time is not followed; the MR state wins | new (upgraded from flagged) |
+| G4  | Adopted MR merged/closed mid-wait          | The CR the head lookup already fetches carries `state`: `merged`/`closed` classified **each cycle** is a terminal `done` carrying the last-seen pipeline status and a `mrState` output field (see Output) — releasing both gate and Watch Modes, and checked **before** any auto-trigger (a merged MR never gets an engine-triggered pipeline, never deadlines). A still-running pipeline at merge time is not followed; the MR state wins | new (upgraded from flagged) |
 | G5  | External branch deleted on origin mid-wait | Head lookup errors → keep waiting without triggering (`shouldDeferPipelineTrigger`) → deadline. (Resolve's stance differs — it skips its engine push on a deleted remote, F-R12 — each posture fits its node: the gate only waits, resolve would write.) | current                        |
 | G6  | New push to the external branch mid-wait   | Head supersedes the watched id (D7)                                                                                                                                                                            | current                        |
 
@@ -325,7 +329,7 @@ Status column: **current** = behavior that exists today; **new** = introduced by
 | #   | Case                                               | Handling                                                                                                                                                                 | Status                         |
 | --- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------ |
 | H1  | `pipeline` action with `branch` (panel / API)      | `triggerPipelineGate` passes `branchName` through to the run input                                                                                                       | new                            |
-| H2  | Watch mode in the builtin SDLC chain, red pipeline | Review proceeds on red CI — the author's explicit choice; event copy carries the nuance, never a green gate implying green CI                                            | new                            |
+| H2  | Watch Mode in the builtin SDLC chain, red pipeline | Review proceeds on red CI — the author's explicit choice; event copy carries the nuance, never a green gate implying green CI                                            | new                            |
 | H3  | Custom templates                                   | Edge conditions can branch on `nodes.pipeline.output.status` / `watchOnly` (same mechanism as the resolve loop's `pushed` condition) — e.g. red → notify, green → review | new (composition)              |
 | H4  | Poller-triggered gate runs (no branchName)         | Fallback chain B — an adopted row is reachable via B2; the known multi-branch-fact polling flip caveat applies unchanged                                                              | new effect; caveat flagged     |
 | H5  | Chat first turn with no MR anywhere                | Hint reply — the gate runs after an MR exists (any resolution path)                                                                                                      | current (guard exists); the C5 probe relax is new |
@@ -369,13 +373,13 @@ resolve plan's standing-listener section.
 | ------------ | ---------- | --------------------------------------------------- | --------------------------------------------------- |
 | `pipelineId` | `number    | null`                                               | Last watched pipeline; null when none was ever seen |
 | `status`     | `string`   | Terminal pipeline status, or `"unknown"` on timeout |
-| `fixes`      | `number`   | Fix runs spent (always `0` in watch mode)           |
+| `fixes`      | `number`   | Fix runs spent (always `0` in Watch Mode)           |
 | `branchName` | `string?`  | Echoed from the input                               |
 | `timedOut`   | `boolean?` | Deadline terminal                                   |
 | `watchOnly`  | `boolean?` | Any run with `max_fix_attempts: 0`                  |
 | `mrState`    | `string?`  | `"merged"` or `"closed"` — the G4 terminal; absent on every other path |
 
-Propagation is the existing `done` → `afterSuccess` → `advanceFrom(gate)` machinery; watch mode only
+Propagation is the existing `done` → `afterSuccess` → `advanceFrom(gate)` machinery; Watch Mode only
 changes **which terminal the loop publishes**, never how the chain advances. Downstream nodes and
 template edge conditions read `nodes.pipeline.output` (H3).
 
@@ -384,11 +388,12 @@ template edge conditions read `nodes.pipeline.output` (H3).
 | Knob                    | Default | Meaning                                                                                                                       |
 | ----------------------- | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
 | `fix_prompt_body`       | —       | User-editable body for fix runs                                                                                               |
-| `max_fix_attempts`      | `3`     | Fix runs per failing pipeline; `0` **= watch mode** (record + propagate, never fix, never block). Minimum relaxes from 1 to 0 |
+| `watch_mode`            | `false` | Authoring toggle / YAML alias for Watch Mode; normalized to `max_fix_attempts: 0`, not stored separately                      |
+| `max_fix_attempts`      | `3`     | Persisted fix budget; `0` encodes Watch Mode. Authoring controls require 1 or more when Watch Mode is off                     |
 | `poll_interval_sec`     | `20`    | Poll cadence                                                                                                                  |
-| `play_manual_jobs`      | `true`  | Press play on manual jobs (independent of watch mode)                                                                         |
-| `auto_trigger_pipeline` | `true`  | Trigger when the MR head has none (independent of watch mode)                                                                 |
-| `gate_timeout_min`      | `80`    | Deadline for the wait (in watch mode the deadline publishes rather than blocks)                                               |
+| `play_manual_jobs`      | `true`  | Press play on manual jobs (independent of Watch Mode)                                                                         |
+| `auto_trigger_pipeline` | `true`  | Trigger when the MR head has none (independent of Watch Mode)                                                                 |
+| `gate_timeout_min`      | `80`    | Deadline for the wait (in Watch Mode the deadline publishes rather than blocks)                                               |
 
 ## Rollout
 
@@ -419,7 +424,7 @@ template edge conditions read `nodes.pipeline.output` (H3).
   regression); watch-mode done → flow stays `active`, poller re-triggers from `done` (J2/J4);
   cold-flow invisibility pinned (J3); role lookups + duplicate fence in a gate-only template
   (H8); `debounced`+`pipeline` rejected by lint (H7).
-- Chat: C5 probe relax; E7 inert guidance in watch mode; an adopted-only flow's first turn runs
+- Chat: C5 probe relax; E7 inert guidance in Watch Mode; an adopted-only flow's first turn runs
   (J5).
 
 ## Accepted trade-offs
@@ -431,9 +436,9 @@ template edge conditions read `nodes.pipeline.output` (H3).
 
 2. **"Block on red, never auto-fix" is unexpressible.** Budget `0` now means non-blocking. If that
 
-   stance is ever needed, split watch mode into its own `watch_only` knob then — not now.
+   stance is ever needed, split Watch Mode into its own `watch_only` knob then — not now.
 
-3. **H2 builtin-chain watch mode lets review run on red CI.** Author's explicit choice; events carry
+3. **H2 builtin-chain Watch Mode lets review run on red CI.** Author's explicit choice; events carry
 
    the nuance.
 
