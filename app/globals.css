@@ -147,6 +147,14 @@
   box-sizing: border-box;
 }
 
+@layer base {
+  /* Default every border to the --border token. Without this, Tailwind v4's
+     preflight leaves border-color at currentColor (near-white here). */
+  * {
+    @apply border-border outline-ring/50;
+  }
+}
+
 html,
 body {
   margin: 0;
