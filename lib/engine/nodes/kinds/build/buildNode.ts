@@ -6,6 +6,7 @@ import type { AgentRunResult } from "../../../ports/agentPort";
 import type { RecoveryResult } from "../../shared/types/recovery";
 import { prompts } from "../../../prompts/promptLibrary";
 import { agentRunner, type AgentRunner } from "../../../harness/harnessExports";
+import { appendRunBlock } from "../../shared/promptBlocks";
 import { AgentRunNode, flowCtxHelper, nodeRoles, type FlowContextHelper, type FlowCtx, type NodePromptPreview, type NodeTriggerRun, type RunOutcome } from "../../shared/nodeSharedExports";
 import type { NodeCapabilities } from "../../shared/capabilities";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
@@ -220,7 +221,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       }), await this.nodeConfig(ctx));
     }
 
-    let prompt = prompts.resolve("build_refine", {}, { feedback }, input.prompt);
+    let prompt = prompts.resolve("build_refine", { "dev.message": feedback }, input.prompt);
     const config = await this.nodeConfig(ctx);
     let gitBranch = this.buildRun.flowBranch(ctx);
     if (input.branchName) {
@@ -229,7 +230,9 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       gitBranch = await this.namedBranchRef(ctx, input.branchName, "run a commit fix on it");
     }
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, gitBranch, node.id);
-    prompt += this.buildRun.setupAdvisory(setupNote);
+    // §3.4: the advisory rides the same append+normalization seam every
+    // run-time block does — a note with blank runs can't corrupt the prompt
+    prompt = appendRunBlock(prompt, this.buildRun.setupAdvisory(setupNote));
     const outcome = await this.execute(ctx, {
       input: { feedback, prompt: input.prompt ?? null, model: input.model ?? null, branchName: input.branchName },
       prompt,

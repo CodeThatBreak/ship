@@ -31,6 +31,8 @@ export interface PromptPreviewPayload {
   runData: PromptSections["runData"];
   final: string;
   finalChars: number;
+  /** strictness warnings from the assembly (§3.5): unregistered `{{token}}`s found in a user body, token left verbatim */
+  warnings: string[];
   // last-run overlay (Phase 1): what run N actually sent, read from
   // nodes.input.prompt, and whether it diverges from the current resolution
   lastRun: string | null;

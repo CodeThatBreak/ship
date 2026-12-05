@@ -85,10 +85,10 @@ export class AgentRunner {
         defaultBranch: this.ctxHelper.buildBranch(ctx),
       });
       spec.cwd = input.cwd ?? ensured.cwd;
-      if (!input.cwd && ensured.setupNote) {
-        // same contract as build/resolve: one advisory line, agent self-repairs
-        spec.prompt += `\n${ensured.setupNote} If the changes need dependencies, run the repo's dependency setup yourself before building/testing.`;
-      }
+      // §3.4 (single assembly — no post-assembly mutation): the worktree
+      // ensure only binds the cwd. The deps-setup advisory the ensure
+      // produced is authored once by the prompt owner — build's context
+      // builder / the refine append — never appended again in the harness.
     } else {
       spec.repos = ctx.flow.repoUrl
         ? [{ url: ctx.flow.repoUrl, startingRef: input.startingRef ?? ctx.repo?.defaultBranch ?? "main" }]

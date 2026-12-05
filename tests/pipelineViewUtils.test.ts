@@ -138,16 +138,16 @@ describe("pipeline view model", () => {
   });
 
   it("validates blank input against the actual fallback semantics", () => {
-    expect(validatePipelineInput({ branch: " ", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED)).toEqual({
+    expect(validatePipelineInput({ branch: " ", message: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED)).toEqual({
       ok: false,
       error: {
         field: "branch",
         message: "Enter a branch with an open MR because no default merge request is available.",
       },
     });
-    expect(validatePipelineInput({ branch: " ", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS).ok).toBe(false);
-    expect(validatePipelineInput({ branch: " ", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.OPTIONAL).ok).toBe(true);
-    expect(validatePipelineInput({ branch: "feature/explicit", guidance: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED).ok).toBe(true);
+    expect(validatePipelineInput({ branch: " ", message: "" }, PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS).ok).toBe(false);
+    expect(validatePipelineInput({ branch: " ", message: "" }, PIPELINE_BRANCH_REQUIREMENT.OPTIONAL).ok).toBe(true);
+    expect(validatePipelineInput({ branch: "feature/explicit", message: "" }, PIPELINE_BRANCH_REQUIREMENT.REQUIRED).ok).toBe(true);
   });
 
   it("describes config-derived consequences, including Watch Mode", () => {

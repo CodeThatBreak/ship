@@ -2,8 +2,6 @@ import "server-only";
 
 import type { PromptBlock, PromptTemplate } from "../../promptDefaults";
 
-export type PromptCtx = Record<string, string | undefined>;
-
 /** One rendered internal block — the modal shows these with char counts. */
 export interface RenderedBlock {
   kind: PromptBlock["kind"];
@@ -19,6 +17,13 @@ export interface PromptAssembly {
   body: string;
   blocks: RenderedBlock[];
   final: string;
+  /**
+   * Strictness warnings (§3.5): one per distinct unregistered `{{token}}`
+   * found in a user-supplied body — the token stays in the text, so the
+   * warning is the only trace. Empty for engine-authored renders (an unknown
+   * token there throws instead).
+   */
+  warnings: string[];
 }
 
 /** The prompt modal's display shape: the user's part vs the engine's locked parts. */
@@ -33,6 +38,8 @@ export interface PromptSections {
   runData: RenderedBlock[];
   /** exactly what the agent receives */
   final: string;
+  /** the assembly's strictness warnings, verbatim (§3.5) */
+  warnings: string[];
 }
 
 export type { PromptBlock, PromptTemplate };

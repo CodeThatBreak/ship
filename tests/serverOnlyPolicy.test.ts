@@ -14,6 +14,10 @@ const CLIENT_SAFE_LIB = new Set([
   "lib/jsonata.ts",
   "lib/eslintPolicyProbe.ts",
   "lib/local-api/middleware-policy.ts",
+  // prompt-variable registry metadata — pure const data with no server state,
+  // rendered by client components (prompt-mechanism.md §3.7 popover/variables)
+  "lib/engine/prompts/vars/promptVarDef.ts",
+  "lib/engine/prompts/vars/promptVars.ts",
 ]);
 
 const walk = (dir: string, out: string[] = []): string[] => {

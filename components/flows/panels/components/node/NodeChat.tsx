@@ -8,6 +8,7 @@ import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
 import { useNodePanel } from "../../context";
 import { useNodeChatBindings } from "../../hooks/useNodeChatBindings";
 import { useNodePromptPrefill } from "../../hooks/useNodePromptPrefill";
+import PromptWarningBanner from "./PromptWarningBanner";
 
 /** The composer's copy while the node awaits its first run (the prompt preview/edit). */
 const FIRST_RUN_PLACEHOLDER = 'Review the prompt, then send to run';
@@ -26,7 +27,7 @@ export default function NodeChat() {
   const { flow, node, events, modelChoice, setModelChoice, action, actionPending } = useNodePanel();
   const { busy, nodeKeysByNodeId, nodeStatusByNodeId } = useNodeChatBindings();
   const watchMode = node.type === PIPELINE_NODE_TYPE && isPipelineWatchMode(node.config);
-  const { firstRun, prefill, isLoading, error, retry } = useNodePromptPrefill({ enabled: !watchMode });
+  const { firstRun, prefill, warnings, isLoading, error, retry } = useNodePromptPrefill({ enabled: !watchMode });
 
   // the first-run prompt read seeds the composer at mount (the composer keeps
   // its own draft state) — the rail renders the matched skeleton until it lands
@@ -51,6 +52,9 @@ export default function NodeChat() {
       initialDraft={firstRun ? (prefill ?? undefined) : undefined}
       sendLabel={watchMode ? 'Check CI' : firstRun ? (node.capabilities?.startLabel ?? 'Send') : 'Send'}
       placeholder={watchMode ? WATCH_MODE_PLACEHOLDER : firstRun ? FIRST_RUN_PLACEHOLDER : undefined}
+      // the §3.5 advisory rides the caption row ChatPanel renders directly
+      // above the composer — visible, non-blocking, and gone when empty
+      caption={firstRun ? <PromptWarningBanner warnings={warnings} /> : undefined}
       // key remount seeds the composer's draft once a failed prefill read
       // recovers (the retry refetch flips the rail's settle state)
       key={error ? 'prompt-error' : 'prompt-ready'}

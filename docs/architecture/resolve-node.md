@@ -98,7 +98,7 @@ Generic `NodeChat` → `ChatPanel`; sends go to `POST /api/flows/:id/chat` and r
 - `components/flows/panels/views/components/ResolveView.tsx`
 - `components/flows/panels/utils/resolveClockLabel.ts`
 - `components/flows/panels/shared.tsx` (`PanelShell`, `GenericArtifact`)
-- `components/flows/panels/components/node/NodeChat.tsx`, `components/chat/promptModal/PromptModal.tsx`
+- `components/flows/panels/components/node/NodeChat.tsx`, `hooks/useFlowChat.ts` (composer prefill)
 
 ## Backend architecture
 
@@ -152,11 +152,11 @@ No approval gate. A `done` run dispatches through the effect registry (`postTerm
 
 | Route | Caller | Purpose |
 |-------|--------|---------|
-| `POST /api/flows/:id/action` (`resolve`) | `ResolveView` / `ReviewView` footers, prompt modal | Manual resolve run via `flowEngine.chain.triggerResolve` — the optional `branch` names a branch fact whose open MR the resolver adopts (the external-branch attach lever). Claims through the TriggerGateway — a busy chain loses the claim and answers `409 skipped_duplicate_trigger`. |
+| `POST /api/flows/:id/action` (`resolve`) | `ResolveView` / `ReviewView` footers | Manual resolve run via `flowEngine.chain.triggerResolve` — the optional `branch` names a branch fact whose open MR the resolver adopts (the external-branch attach lever). Claims through the TriggerGateway — a busy chain loses the claim and answers `409 skipped_duplicate_trigger`. |
 | `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell` | Failed-run retry / cancel. |
 | `POST /api/flows/:id/chat` | `NodeChat` | Instructed resolve run (`{ nodeKey, content, model? }`); a first turn with nothing resolvable answers the levers hint (panel run dialog / run a build first) instead of the resolver's throw. |
 | `GET /api/flows/:id/comments` | `useFlowComments` (review panel) | Open/resolved state of the threads this node works on. |
-| `GET /api/flows/:id/prompt?node=resolve` | `PromptModal` | Live prompt preview (body + developer instructions; comment blocks are run data). |
+| `GET /api/flows/:id/prompt?node=resolve` | `useFlowChat` (chat-rail composer) | Live prompt preview (body + developer instructions; comment blocks are run data), prefilled into the composer. |
 | `POST /api/webhooks/gitlab` | GitLab | New MR comments queue the debounced resolve (`CommentIngestor` → `bounceCommentWaits`). |
 
 ### Flow actions
@@ -193,7 +193,7 @@ No approval gate. A `done` run dispatches through the effect registry (`postTerm
 
 ### Prompt keys
 
-`promptKeys: [resolve]`; the template is authored next to the node def (`resolve/promptTemplate.ts`) and registered in `DEFAULT_PROMPT_TEMPLATES` by `promptDefaults.ts` — variables `branch`, `comments`, `dev_instructions`, `contract`, `setup_note`. The editable body carries the role framing; the internal blocks (contract semantics + run data) re-append on every path (default run, `prompt_body` knob, composer first turn).
+`promptKeys: [resolve]`; the template is authored next to the node def (`resolve/promptTemplate.ts`) and registered in `DEFAULT_PROMPT_TEMPLATES` by `promptDefaults.ts` — variables `run.branch`, `mr.comments`, `dev.message`, `engine.contract` (internal), `run.setupNote` (canonical registry: `lib/engine/prompts/vars/promptVars.ts`). The editable body carries the role framing; the internal blocks (contract semantics + run data) re-append on every path (default run, `prompt_body` knob, composer first turn).
 
 ### Response shapes
 

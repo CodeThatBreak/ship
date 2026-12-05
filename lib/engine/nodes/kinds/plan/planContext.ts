@@ -8,7 +8,7 @@ import type { PlanStore } from './planStore';
 import type { ContextBlockId, ContextBlockInfo } from './types/contextBlocks';
 
 /**
- * The plan prompt's {{context}} subsystem — context block registry (§4): the
+ * The plan prompt's {{plan.context}} subsystem — context block registry (§4): the
  * picker data (`resolve`) and the server-side assembly (`assemble`). Context is
  * ALWAYS assembled server-side (never trust client-assembled context, §7.5);
  * each block's rendered text lives in one registered renderer instead of a
@@ -44,7 +44,7 @@ export class PlanContextBlocks {
   }
 
   /**
-   * Assemble {{context}} from the block registry. Unknown ids are dropped
+   * Assemble {{plan.context}} from the block registry. Unknown ids are dropped
    * silently and logged at debug. An empty selection falls back to the
    * defaults (the minimal-context recommendation).
    */

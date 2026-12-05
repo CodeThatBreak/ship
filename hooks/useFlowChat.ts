@@ -15,7 +15,7 @@ export type ChatMessage = {
 };
 
 type ChatPayload = { messages?: ChatMessage[] };
-type PromptPayload = { prompt?: string };
+type PromptPayload = { prompt?: string; warnings?: string[] };
 type AllPromptsPayload = { prompts?: Record<string, string> };
 type ChatSendOptions = { model?: string; thread?: string | null };
 
@@ -33,6 +33,9 @@ export function useFlowChatMessages(flowId: string) {
  * A node's prompt preview (the plan composer's prompt state — the prefilled
  * plan body before the first run, §4a). `enabled: false` skips the fetch
  * entirely; a failed read leaves the send gated and the retry inline.
+ * The selection also carries the strict-render warnings (prompt-mechanism
+ * §3.5): unregistered `{{token}}`s found in a user body, reported advisory —
+ * the only consumer (the composer prefill) surfaces them non-blockingly.
  */
 export function useNodePrompt(flowId: string, nodeKey: string, options: { enabled?: boolean } = {}) {
   return useQuery({
@@ -41,7 +44,7 @@ export function useNodePrompt(flowId: string, nodeKey: string, options: { enable
     enabled: options.enabled ?? true,
     // null (not "") so a missing template fails loudly in the composer
     // instead of seeding an empty, sendable body
-    select: d => d.prompt ?? null,
+    select: d => ({ prompt: d.prompt ?? null, warnings: d.warnings ?? [] }),
   });
 }
 

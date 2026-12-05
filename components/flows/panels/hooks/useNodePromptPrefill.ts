@@ -35,6 +35,10 @@ export function useNodePromptPrefill({ enabled = true }: { enabled?: boolean } =
   firstRun: boolean;
   /** the prompt body to seed the composer with (null while unavailable) */
   prefill: string | null;
+  /** strictness warnings from the loaded prompt preview (§3.5: unregistered
+   *  `{{token}}`s a user body keeps verbatim) — empty when none or when the
+   *  node is not awaiting its first run; advisory, never blocks the send */
+  warnings: string[];
   /** the first-run prompt read is still loading (the rail shows the skeleton) */
   isLoading: boolean;
   /** the first-run prompt read failed — the composer's error slot shows it */
@@ -53,7 +57,10 @@ export function useNodePromptPrefill({ enabled = true }: { enabled?: boolean } =
 
   return {
     firstRun,
-    prefill: promptQuery.data ?? null,
+    prefill: promptQuery.data?.prompt ?? null,
+    // a cached read stays behind a disabled query once the node has run, so
+    // the warnings are gated like the prefill they belong to
+    warnings: firstRun ? (promptQuery.data?.warnings ?? []) : [],
     isLoading: promptQuery.isLoading,
     error: firstRun ? errorMessageOf(promptQuery.error) : null,
     retry: () => {

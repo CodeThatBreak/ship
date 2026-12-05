@@ -109,7 +109,7 @@ export const PlanInput = z
     /** node status before a turn run started (reply-only recovery). */
     previousStatus: z.string().nullable().default(null),
     /**
-     * Ids of the context blocks to assemble into {{context}} (see the block
+     * Ids of the context blocks to assemble into {{plan.context}} (see the block
      * registry in plan-node). Unknown ids are dropped server-side.
      */
     contextBlocks: z.array(z.string()).default([]),

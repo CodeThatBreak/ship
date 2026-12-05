@@ -16,6 +16,7 @@ import type { RunCostSummary } from "../../harness/types/runCostSummary";
 import { AGENT_TOKEN_ENV, AGENT_TOOL_SETS } from "../../agentTools/constants/agentTools";
 import type { ToolDescriptor } from "../../agentTools/types/tools";
 import { agentToolsBlock, redactCapabilityToken } from "../../agentTools/utils/toolsPromptBlock";
+import { appendRunBlock } from "./promptBlocks";
 import { TOOL_POLICY_INPUT_KEY } from "../../constants/agentRunPolicy";
 import { effectiveAgentTools, recordedRunToolPolicy } from "./runToolPolicy";
 import { hasRunUsage, runUsagePayload } from "../../usage/runUsagePayload";
@@ -239,14 +240,11 @@ export abstract class AgentRunNode<
     // redacts the token (it is what the UI/retry record shows).
     const execMode = this.ctxHelper.execMode(ctx);
     const apiToken = attemptId != null ? (engineParts.attemptRegistry.apiTokenOf(node.id) ?? null) : null;
-    const toolsBlock = agentToolsBlock({
-      baseUrl: config.serverPublicUrl(),
-      flowId: ctx.flow.id,
-      nodeKey: node.nodeKey,
-      token: apiToken,
-      tools: this.agentTools(),
-    });
-    const prompt = toolsBlock ? `${opts.prompt}\n\n${toolsBlock}` : opts.prompt;
+    // §3.4 (single assembly — no post-assembly mutation): the tools block
+    // rides the SAME append+normalization seam the kind previews use, so the
+    // agent preview and the run prompt cannot drift.
+    const toolsBlock = this.agentToolsBlockOf(ctx, node.nodeKey, apiToken);
+    const prompt = appendRunBlock(opts.prompt, toolsBlock);
     // Task 16 (C2): the effective tool/MCP policy is RECORDED, not silent —
     // the `env` channel's sibling rides the recorded-input blob next to the
     // recorded prompt, so cloud-vs-local divergence (the cloud adapter's
@@ -297,6 +295,24 @@ export abstract class AgentRunNode<
       }
       throw e;
     }
+  }
+
+  /**
+   * The agent tools block for this node's runs and previews — the ONE
+   * resolution both paths share, so the agent preview's `final` and the run
+   * prompt are byte-identical for the same inputs (prompt-mechanism §3.4):
+   * the endpoint base URL and the kind's toolset come from config/`agentTools()`,
+   * and `token` is null on previews (the block then describes the capability
+   * token as "issued at run start" instead of referencing a live one).
+   */
+  protected agentToolsBlockOf(ctx: FlowCtx, nodeKey: string, token: string | null): string {
+    return agentToolsBlock({
+      baseUrl: config.serverPublicUrl(),
+      flowId: ctx.flow.id,
+      nodeKey,
+      token,
+      tools: this.agentTools(),
+    });
   }
 
   private async supersededOutcome(ctx: FlowCtx, label: string): Promise<RunOutcome> {

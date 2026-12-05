@@ -145,18 +145,29 @@ export function PathPopover({
               }}
               onMouseEnter={() => setHighlight(i)}
               className={cn(
-                "w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
+                "w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
                 i === highlight
                   ? "bg-accent text-accent-foreground"
                   : "hover:bg-muted/60",
               )}
             >
-              <code className="font-mono text-[11px] truncate">{o.path}</code>
-              {o.type && (
-                <span className="shrink-0 text-[9.5px] text-muted-foreground/70">
-                  {o.type}
-                </span>
-              )}
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center gap-2">
+                  <code className="font-mono text-[11px] truncate">{o.path}</code>
+                  {o.type && (
+                    <span className="shrink-0 text-[9.5px] text-muted-foreground/70">
+                      {o.type}
+                    </span>
+                  )}
+                </div>
+                {/* provenance subtitle (source node / mapping origin); empty
+                    = no subtitle row */}
+                {o.description && (
+                  <span className="block truncate text-[10px] leading-tight text-muted-foreground/80">
+                    {o.description}
+                  </span>
+                )}
+              </div>
             </button>
           </Fragment>
         ))}

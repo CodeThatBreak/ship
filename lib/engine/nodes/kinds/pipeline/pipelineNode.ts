@@ -90,9 +90,9 @@ export class PipelineNode extends AgentRunNode<
 
   /**
    * Live prompt preview (verbatim from the route's former pipeline case): the
-   * fix body knob or default with the run's guidance/instructions vars. The
-   * pipeline-id/branch/logs vars are run data (the failed pipeline is known
-   * only at run time) — filled at Phase-2 preview work (I5).
+   * fix body knob or default with the run's canonical vars. The
+   * pipeline-id/logs vars are run data (the failed pipeline is known only at
+   * run time) — empty here, filled at Phase-2 preview work (I5).
    */
   async previewPrompt(ctx: FlowCtx, node: NodeRow | null, params: PromptPreviewParams): Promise<NodePromptPreview | null> {
     const branch = ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
@@ -100,10 +100,12 @@ export class PipelineNode extends AgentRunNode<
     const configBody = configString(await nodeRoles.previewConfig(this, node), "fix_prompt_body") ?? null;
     const asm = prompts.assemblePrompt(
       FIX_PROMPT_KEY,
-      {},
       {
-        guidance: params.instructions ? `Developer guidance: ${params.instructions}` : "",
-        instructions: mode === "local" ? fixCheckoutInstruction(branch) : "",
+        "run.branch": branch,
+        "ci.pipelineId": "",
+        "run.checkoutNote": mode === "local" ? fixCheckoutInstruction(branch) : "",
+        "dev.message": params.instructions ? `Developer guidance: ${params.instructions}` : "",
+        "ci.logs": "",
       },
       { body: configBody },
     );
@@ -187,7 +189,7 @@ export class PipelineNode extends AgentRunNode<
       ctx,
       this.inputSchema.parse({
         ...prevInput,
-        guidance: content,
+        message: content,
         prompt: null,
         promptIsBody: false,
         model: model ?? null,

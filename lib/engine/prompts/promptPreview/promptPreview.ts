@@ -167,6 +167,7 @@ export class PromptPreview {
       runData: input.sections.runData,
       final: input.sections.final,
       finalChars: input.sections.final.length,
+      warnings: input.sections.warnings,
       // last-run overlay
       lastRun,
       diverges,

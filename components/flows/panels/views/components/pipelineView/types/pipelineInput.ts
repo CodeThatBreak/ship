@@ -18,7 +18,7 @@ export interface PipelineInputField {
 export interface PipelineInputValues {
   [key: string]: unknown;
   branch: string;
-  guidance: string;
+  message: string;
 }
 
 export interface PipelineInputFormError {

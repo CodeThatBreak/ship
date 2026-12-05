@@ -75,23 +75,34 @@ export function VariablePopup({
                 }}
                 onMouseEnter={() => onHover(i)}
                 className={cn(
-                  "w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
+                  "w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
                   i === highlight ? "bg-accent text-accent-foreground" : "hover:bg-muted/60",
                 )}
               >
-                <span className="truncate">{item.field.name}</span>
-                {item.field.type && (
-                  <span className="shrink-0 text-[9.5px] text-muted-foreground/70">{item.field.type}</span>
-                )}
-                <span className="flex-1" />
-                <code
-                  className={cn(
-                    "font-mono text-[9.5px] truncate max-w-[150px]",
-                    varGroupAccent(item.group.id),
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate">{item.field.name}</span>
+                    {item.field.type && (
+                      <span className="shrink-0 text-[9.5px] text-muted-foreground/70">{item.field.type}</span>
+                    )}
+                    <span className="flex-1" />
+                    <code
+                      className={cn(
+                        "font-mono text-[9.5px] truncate max-w-[150px]",
+                        varGroupAccent(item.group.id),
+                      )}
+                    >
+                      {item.field.insert}
+                    </code>
+                  </div>
+                  {/* where the value comes from — the registry defs and the
+                      mapped inputs carry one; empty = no subtitle row */}
+                  {item.field.description && (
+                    <span className="block truncate text-[10px] leading-tight text-muted-foreground/80">
+                      {item.field.description}
+                    </span>
                   )}
-                >
-                  {item.field.insert}
-                </code>
+                </div>
               </button>
             </Fragment>
           );

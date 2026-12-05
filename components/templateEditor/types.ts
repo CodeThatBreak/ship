@@ -106,9 +106,19 @@ export interface NodeContract {
     label: string;
     description: string;
     variables: string[];
+    /** the registry metadata per variable (popover, Variables section — §3.7) */
+    variableDefs: {
+      name: string;
+      label: string;
+      description: string;
+      group: string;
+      internal: boolean;
+    }[];
     body: string;
     engineRules: string;
     outputContract: string;
+    /** the unrendered run-data blocks (placeholders intact) */
+    dataBlocks: string[];
   }[];
   config: {
     fields?: {

@@ -1,5 +1,5 @@
 /**
- * PlanContextBlocks — the {{context}} registry: resolve (picker data) and
+ * PlanContextBlocks — the {{plan.context}} registry: resolve (picker data) and
  * server-side assembly (defaults, explicit selection, skip). Everything is
  * stubbed NodeSupport/PlanStore/ctxHelper — no DB dependency beyond module
  * import (isolated temp DB per AGENTS.md §1).

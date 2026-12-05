@@ -7,6 +7,7 @@ import {
   PLAN_TURN_OUTPUT_JSON_SCHEMA,
 } from "../nodes/kinds/plan/schema";
 import { REVIEW_COMMENTS_JSON_SCHEMA } from "../nodes/kinds/review/schema";
+import type { PromptVarName } from "./vars/promptVars";
 
 /**
  * The default prompt templates as an explicit three-part split:
@@ -30,12 +31,16 @@ import { REVIEW_COMMENTS_JSON_SCHEMA } from "../nodes/kinds/review/schema";
  * composition is that string plus the fix-push vocabulary (F7/F8,
  * pipeline-external-watch.md) — its template now lives with the pipeline
  * node; review and resolve assemble the body first (previously buried
- * mid-template and DUPLICATED —
- * `internalSuffix`'s prefix-strip failed for them because the body placeholder
- * is not the template's first line). The plan-family and review output
- * contracts are NOT hand-authored: their contract blocks are the schema-
- * generated `AgentOutputError.directive()` (step 05) — the same text the run
- * path appends, so the advertised schema can never drift from the validator.
+ * mid-template and DUPLICATED — the old prefix-strip approach failed for
+ * them because the body placeholder is not the template's first line). The
+ * plan-family and review output contracts are NOT hand-authored: their
+ * contract blocks are the schema-generated `AgentOutputError.directive()`
+ * (step 05) — the same text the run path appends, so the advertised schema
+ * can never drift from the validator.
+ *
+ * Variables are the canonical dotted names of the registry
+ * (`vars/promptVars.ts`) — the rename and its rationale are specified in
+ * `docs/engine-overhaul/prompt-mechanism.md` (§3.2/§6).
  */
 
 export interface PromptBlock {
@@ -56,7 +61,8 @@ export interface PromptTemplate {
   userTemplate: string;
   /** Ordered internal blocks appended after the body at run time. */
   internalBlocks: PromptBlock[];
-  variables: string[];
+  /** The template's variables — canonical registry names (`vars/promptVars.ts`). */
+  variables: PromptVarName[];
   mode: "agent" | "plan";
 }
 
@@ -73,12 +79,12 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     description:
       "Sent to the planning agent for a straightforward ticket — returns JSON with markdown + steps.",
     userTemplate: [
-      `You are planning the implementation of a {{ticket_type}} ticket. Read the repository to ground the plan in the actual code.`,
+      `You are planning the implementation of a {{task.type}} ticket. Read the repository to ground the plan in the actual code.`,
       ``,
-      `{{ticket}}`,
+      `{{task.context}}`,
     ].join("\n"),
     internalBlocks: [
-      { kind: "data", text: `{{context}}` },
+      { kind: "data", text: `{{plan.context}}` },
       // the schema-generated directive (step 05) — byte-identical to the one
       // the plan retry prompt appends (PlanOutputContract.turnRetryPrompt)
       { kind: "contract", text: AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA) },
@@ -96,7 +102,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
         ].join("\n"),
       },
     ],
-    variables: ["ticket", "ticket_type", "feedback", "context"],
+    variables: ["task.context", "task.type", "plan.context"],
     mode: "plan",
   },
   plan_refine: {
@@ -107,10 +113,10 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       `The conversation continues. The developer's latest message is:`,
       ``,
       `"""`,
-      `{{feedback}}`,
+      `{{dev.message}}`,
       `"""`,
       ``,
-      `{{context}}`,
+      `{{plan.context}}`,
       ``,
       `Answer the developer. If — and only if — the message asks for a change to the plan itself,`,
       `ALSO return the updated plan in the "plan" field of the output contract below.`,
@@ -127,7 +133,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       // contract the plan retry prompt re-states
       { kind: "contract", text: AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA) },
     ],
-    variables: ["feedback", "context"],
+    variables: ["dev.message", "plan.context"],
     mode: "plan",
   },
   build: {
@@ -135,16 +141,21 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     description:
       "Sent to the coding agent to implement the approved plan and push to a branch.",
     userTemplate: [
-      `{{instructions}}`,
+      `{{run.implementNote}}`,
       ``,
-      `{{ticket}}`,
+      `{{task.context}}`,
       ``,
-      `## Approved plan\n{{plan}}`,
+      `## Approved plan\n{{plan.approved}}`,
       ``,
-      `{{checklist}}`,
+      `{{plan.checklist}}`,
     ].join("\n"),
     internalBlocks: [],
-    variables: ["ticket", "plan", "branch", "mode", "instructions", "checklist"],
+    // branch/mode are no longer declared: no template text references them
+    // and build stops passing them (prompt-mechanism.md F3.5/§6).
+    // run.implementNote, NOT dev.message: the slot is the engine-computed
+    // implementation directive (mode instructions + setup advisory) — the
+    // developer's input on build rides build_refine.
+    variables: ["run.implementNote", "task.context", "plan.approved", "plan.checklist"],
     mode: "agent",
   },
   build_refine: {
@@ -153,11 +164,11 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       "Sent when the developer requests changes to the build output (follow-up on the same agent).",
     userTemplate: [
       `The developer requested changes to your implementation:`,
-      `"""\n{{feedback}}\n"""`,
+      `"""\n{{dev.message}}\n"""`,
       `Update the code accordingly, commit and push to the same branch.`,
     ].join("\n"),
     internalBlocks: [],
-    variables: ["feedback"],
+    variables: ["dev.message"],
     mode: "agent",
   },
   pipeline_fix: pipelineFixTemplate,
@@ -165,12 +176,20 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     label: "AI review",
     description:
       "Sent to the review agent to analyse the MR diff and post inline comments.",
-    userTemplate: `{{instructions}}`,
+    // Role framing lives in the editable body (matching resolve's pattern,
+    // AGENTS §3.2): the user can read, tune or replace it — the locked
+    // blocks carry no "who you are" prose that would silently override
+    // their edit. The locked contract keeps the review rules + the
+    // schema-generated directive.
+    userTemplate: [
+      `You are a senior engineer reviewing a merge request for {{task.type}} {{task.key}}.`,
+      ``,
+      `{{dev.message}}`,
+    ].join("\n"),
     internalBlocks: [
       {
         kind: "contract",
         text: [
-          `You are a senior engineer reviewing a merge request for {{ticket_type}} {{ticket_key}}.`,
           `Review the diff below.`,
           `Only flag genuine issues (bugs, correctness, security, meaningful maintainability). If none, return [].`,
           ``,
@@ -179,10 +198,10 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
           AgentOutputError.directive(REVIEW_COMMENTS_JSON_SCHEMA, "array"),
         ].join("\n"),
       },
-      { kind: "data", text: `Ticket context:\n{{ticket_summary}}\n\nPRD:\n{{ticket_prd}}` },
-      { kind: "data", text: `Diff:\n{{diff}}` },
+      { kind: "data", text: `Ticket context:\n{{task.summary}}\n\nPRD:\n{{task.prd}}` },
+      { kind: "data", text: `Diff:\n{{mr.diff}}` },
     ],
-    variables: ["ticket_key", "ticket_type", "ticket_summary", "ticket_prd", "diff", "instructions"],
+    variables: ["dev.message", "task.key", "task.type", "task.summary", "task.prd", "mr.diff"],
     mode: "agent",
   },
   resolve: resolveTemplate,

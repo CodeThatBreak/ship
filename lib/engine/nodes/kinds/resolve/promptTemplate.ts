@@ -5,11 +5,11 @@ import type { PromptTemplate } from '../../../prompts/promptDefaults';
 /**
  * The resolve contract block's locked shell: the per-action semantics the
  * JSON Schema cannot carry (reply required for answered/wontfix, one decision
- * per listed comment id, resolve authority). The `{{contract}}` placeholder
- * renders `AgentOutputError.directive(RESOLVE_RESPONSE_JSON_SCHEMA)` at run
- * time — generated from the Zod schema, so the advertised schema and the
- * validator can never drift. Preview and run pass the identical value, so the
- * rendered block is byte-equal in both (I7).
+ * per listed comment id, resolve authority). The `{{engine.contract}}`
+ * placeholder renders `AgentOutputError.directive(RESOLVE_RESPONSE_JSON_SCHEMA)`
+ * at run time — generated from the Zod schema, so the advertised schema and
+ * the validator can never drift. Preview and run pass the identical value, so
+ * the rendered block is byte-equal in both (I7).
  *
  * Role framing lives in the editable body (AGENTS §3.2): the user can read,
  * tune or replace it — the locked blocks carry no "who you are" prose that
@@ -18,7 +18,7 @@ import type { PromptTemplate } from '../../../prompts/promptDefaults';
 const RESOLVE_CONTRACT_TEXT = [
   `Contract semantics:`,
   `- return exactly one decision for every comment id listed below — reference the [id] tags; no unknown ids, no duplicates`,
-  `- "fixed": commit the fix to branch {{branch}}; "reply" is the short what-changed note (optional)`,
+  `- "fixed": commit the fix to branch {{run.branch}}; "reply" is the short what-changed note (optional)`,
   `- "answered": "reply" is REQUIRED — it is posted into the thread as the answer to the reviewer's question`,
   `- "wontfix": "reply" is REQUIRED — it is posted into the thread explaining why the code will not change`,
   `- "skipped": no "reply" and "resolve: false"; put the reason in "note" (internal, never posted)`,
@@ -26,7 +26,7 @@ const RESOLVE_CONTRACT_TEXT = [
   `- "codeChanged" is your self-report; the engine verifies code movement and push state itself`,
   `- when no comments are listed below (developer-instruction run), return "decisions": []`,
   ``,
-  `{{contract}}`,
+  `{{engine.contract}}`,
 ].join('\n');
 
 /**
@@ -43,20 +43,20 @@ export const resolveTemplate: PromptTemplate = {
   label: 'Comment resolution',
   description: 'Sent to the agent to address open MR review comments by committing fixes or replying.',
   userTemplate: [
-    `You are the comment-resolution agent for the open review comments of merge-request branch {{branch}}: commit fixes to branch {{branch}} and reply in the comment threads.`,
+    `You are the comment-resolution agent for the open review comments of merge-request branch {{run.branch}}: commit fixes to branch {{run.branch}} and reply in the comment threads.`,
     ``,
-    `{{dev_instructions}}`,
+    `{{dev.message}}`,
   ].join('\n'),
   internalBlocks: [
-    { kind: 'contract', text: RESOLVE_CONTRACT_TEXT }, // locked: semantics + {{contract}}
+    { kind: 'contract', text: RESOLVE_CONTRACT_TEXT }, // locked: semantics + {{engine.contract}}
     // run data re-appends on every path (default, prompt-body knob, composer
     // first turn — where the user's message replaces the body verbatim):
-    { kind: 'data', text: `Open merge-request comments:\n{{comments}}` },
+    { kind: 'data', text: `Open merge-request comments:\n{{mr.comments}}` },
     // engine-computed per-run note, present only when it happened:
     // "worktree deps setup failed: <err>" ({@link worktreeLifecycle}
     // ensureFlowWorktree, local mode) + the self-repair advisory
-    { kind: 'data', text: `{{setup_note}}` },
+    { kind: 'data', text: `{{run.setupNote}}` },
   ],
-  variables: ['branch', 'comments', 'dev_instructions', 'contract', 'setup_note'],
+  variables: ['dev.message', 'run.branch', 'mr.comments', 'engine.contract', 'run.setupNote'],
   mode: 'agent',
 };

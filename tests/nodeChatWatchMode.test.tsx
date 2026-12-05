@@ -86,7 +86,7 @@ function context(): NodePanelContextValue {
 describe("NodeChat Watch Mode", () => {
   beforeEach(() => {
     useNodePromptMock.mockReturnValue({
-      data: "Fix the failing pipeline",
+      data: { prompt: "Fix the failing pipeline", warnings: [] },
       isLoading: false,
       error: null,
       refetch: vi.fn(),

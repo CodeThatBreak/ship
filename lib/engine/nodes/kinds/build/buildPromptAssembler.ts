@@ -1,11 +1,10 @@
 import "server-only";
 
 import { prompts } from "../../../prompts/promptLibrary";
-import { untrustedData } from "../../../prompts/untrustedData";
-import { planSteps } from "../../../runtime/planStepStore";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
 import type { FlowContextHelper, FlowCtx } from "../../shared/nodeSharedExports";
 import { BuildRunSupport } from "./buildRunSupport";
+import { buildBuildPromptContext } from "./buildPromptContext";
 
 /**
  * BuildPromptAssembler — the build kind's ONE prompt assembly path
@@ -14,12 +13,11 @@ import { BuildRunSupport } from "./buildRunSupport";
  * by `run` and `previewPrompt`, so the preview cannot drift from the prompt
  * a run actually sends (CR-004).
  *
- * Invariants: the approved plan is authored by a previous agent run — it is
- * untrusted data and goes through `untrustedData()` fenced (no cap exists
- * today; none added); the checklist block advertises `claim_checklist_progress`
- * as the authoritative progress path with the prose fence as the logged
- * fallback (step 08); a first-turn body (`promptIsBody`) is resolved as the
- * FULL edited body — the build template is body-only, so plan, checklist and
+ * The template variables come from {@link buildBuildPromptContext} (§3.3) —
+ * one vars computation for every path below.
+ *
+ * Invariant: a first-turn body (`promptIsBody`) is resolved as the FULL
+ * edited body — the build template is body-only, so plan, checklist and
  * instructions all render inside the body and a light edit keeps them.
  *
  * Must never: grow a second assembly path for run vs preview, or cap/trim
@@ -50,35 +48,15 @@ export class BuildPromptAssembler {
       branch?: string;
     },
   ): Promise<{ configBody: string | null; assembly: ReturnType<typeof prompts.assemblePrompt> }> {
-    // the caller's named branch wins (C1); otherwise the knob-derived branch
+    // the caller's named branch wins (C1); otherwise the knob-derived branch.
+    // The branch feeds the local-mode instruction wording only — it is NOT a
+    // prompt var (prompt-mechanism.md F3.5).
     const branch = args.branch != null ? args.branch : this.buildRun.branchName(ctx, config);
-    const mode = this.ctxHelper.execMode(ctx);
-
-    // the approved plan is authored by a previous agent run — untrusted data,
-    // fenced (no cap exists today; none added)
-    const planBlock = args.plan
-      ? untrustedData({ source: "approved plan", text: args.plan }).text
-      : "(no plan yet)";
-
-    const ticketType = this.ctxHelper.taskLabel(ctx);
-    let instructions = mode === "local"
-      ? `Implement the following approved plan for a ${ticketType} ticket. Your working directory is a git worktree already checked out on branch "${branch}" (fresh off the repo's default branch). Make the code changes, commit them to that branch, and push the branch to origin. Do NOT open a merge request, do not switch branches, and do not touch any checkout outside this directory.`
-      : `Implement the following approved plan for a ${ticketType} ticket. Make the code changes, commit them, and push to a feature branch. Do NOT open a merge request yet.`;
-    instructions += this.buildRun.setupAdvisory(args.setupNote);
-
-    const checklistRows = await planSteps.markdown(ctx.flow.id);
-    const checklist = checklistRows
-      ? [
-          `## Plan checklist`,
-          `Work through these steps (ids in brackets):`,
-          checklistRows,
-          ``,
-          `When you finish, report the ids of the steps you fully completed — prefer the claim_checklist_progress API (see Tools available); the prose fence is also accepted as a fallback:`,
-          `\`\`\`json build-progress`,
-          `{"completed":["s1","s2"]}`,
-          `\`\`\``,
-        ].join("\n")
-      : "";
+    const vars = await buildBuildPromptContext(ctx, this.ctxHelper, this.buildRun, {
+      plan: args.plan,
+      setupNote: args.setupNote,
+      branch,
+    });
 
     const configBody = args.promptOverride;
     if (configBody) {
@@ -91,35 +69,22 @@ export class BuildPromptAssembler {
         // carry the contracts and re-append around their body slot.
         return {
           configBody,
-          assembly: prompts.assemblePrompt(
-            NODE_KEYS.BUILD,
-            { ticket: this.ctxHelper.taskContext(ctx), branch, mode },
-            { instructions, plan: planBlock, checklist },
-            { body: configBody },
-          ),
+          assembly: prompts.assemblePrompt(NODE_KEYS.BUILD, vars, { body: configBody }),
         };
       }
-      const final = prompts.resolve(
-        NODE_KEYS.BUILD,
-        { ticket: this.ctxHelper.taskContext(ctx), branch, mode },
-        { instructions, plan: planBlock, checklist },
-        configBody,
-      );
+      const final = prompts.resolve(NODE_KEYS.BUILD, vars, configBody);
       return {
         configBody,
         assembly: {
           body: configBody.trim(),
           blocks: [],
           final,
+          warnings: [],
         },
       };
     }
 
-    const assembly = prompts.assemblePrompt(
-      NODE_KEYS.BUILD,
-      { ticket: this.ctxHelper.taskContext(ctx), branch, mode },
-      { instructions, plan: planBlock, checklist },
-    );
+    const assembly = prompts.assemblePrompt(NODE_KEYS.BUILD, vars);
     return { configBody: null, assembly };
   }
 }

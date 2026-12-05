@@ -28,7 +28,9 @@ import type {
   AgentStreamCallbacks,
   AgentStreamOutcome,
 } from "../ports/agentPort";
+import type { WorktreeRunManager } from "./types/agentRunTypes";
 import type { FlowCtx } from "../nodes/shared/runContext/types/flowContext";
+import type { FlowContextHelper } from "../nodes/shared/runContext/flowContextHelper";
 
 const now = () => new Date().toISOString();
 
@@ -287,5 +289,55 @@ describe("AgentRunner.executeRun — the transcript capture (task 22)", () => {
       toolScript = null;
       engineParts.attemptRegistry.clear(nodeId);
     }
+  });
+});
+
+describe("AgentRunner.startAgent — the worktree-ensure role (prompt-mechanism §3.4)", () => {
+  /** A local-mode runner whose worktree ensure reports a deps-setup note —
+   *  exactly the state that used to make the harness append its advisory
+   *  copy on top of the prompt owner's. */
+  const localRunnerWithNote = (startedSpecs: AgentStartSpec[]) =>
+    new AgentRunner(
+      // the local-mode seams startAgent touches: mode, run cwd, build branch
+      {
+        execMode: () => "local",
+        requireRunCwd: () => "/hub",
+        buildBranch: () => "main",
+      } as unknown as FlowContextHelper,
+      nodeSupport,
+      usageTracker,
+      db,
+      config,
+      {
+        forMode: async () => ({
+          execMode: "local" as const,
+          fallbackModels: [],
+          start: async (spec: AgentStartSpec) => {
+            startedSpecs.push(spec);
+            return { agentId: "agt_local_test", runId: "run_local_test" };
+          },
+        }),
+      } as unknown as typeof agentPortRegistry,
+      {
+        ensureForRun: async () => ({ cwd: "/wt/local_test", setupNote: "node_modules is missing" }),
+      } as unknown as WorktreeRunManager,
+    );
+
+  it("an unpinned local run binds the ensured worktree but appends NO setup advisory — the prompt owner authors it once", async () => {
+    const startedSpecs: AgentStartSpec[] = [];
+    const runner = localRunnerWithNote(startedSpecs);
+    const ctx = { flow: { executionMode: "local" } } as unknown as FlowCtx;
+
+    const started = await runner.startAgent(ctx, { prompt: "Build the thing", mode: "agent", name: "build T-1" });
+
+    expect(started.agentId).toBe("agt_local_test");
+    const spec = startedSpecs[0];
+    if (spec == null) throw new Error("the local port never received a start spec");
+    // the ensure keeps its role: the unpinned run runs in the bound worktree
+    expect(spec.cwd).toBe("/wt/local_test");
+    // §3.4: the harness appends nothing — build's context builder (and the
+    // refine append) render the advisory once through the shared constant
+    expect(spec.prompt).toBe("Build the thing");
+    expect(spec.prompt).not.toContain("dependency setup");
   });
 });

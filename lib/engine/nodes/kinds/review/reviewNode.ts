@@ -5,8 +5,9 @@ import type { AgentRunResult } from "../../../ports/agentPort";
 import { z } from "zod";
 import { gitHostRegistry, type ChangeRequest, type ChangeRequestDiffs, type GitHostResolver, type GitHostService } from "../../../ports/gitHost";
 import { prompts } from "../../../prompts/promptLibrary";
-import { untrustedData, type UntrustedDataResult } from "../../../prompts/untrustedData";
+import { untrustedData } from "../../../prompts/untrustedData";
 import { REVIEW_DIFF_CAP, TASK_PRD_CAP } from "../../../prompts/caps";
+import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage, taskPrd } from "./reviewPromptContext";
 import { AgentRunNode, nodeRoles, nodeSupport, type FlowCtx, type NodePromptPreview, type PromptPreviewParams, type RunOutcome } from "../../shared/nodeSharedExports";
 import type { RecoveryResult } from "../../shared/types/recovery";
 import { EVENT_KIND } from "../../../constants/vocabulary";
@@ -96,39 +97,13 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
   }
 
   /**
-   * The task PRD as a fenced untrusted-data block (cap unchanged at
-   * TASK_PRD_CAP) — shared by run and preview so the two render byte-equal
-   * text for the same task (I7). Null when the task carries no PRD: the empty
-   * `{{ticket_prd}}` slot stays empty instead of fencing nothing.
-   */
-  private taskPrd(ctx: FlowCtx): UntrustedDataResult | null {
-    return ctx.task.prdText
-      ? untrustedData({ source: "task PRD", text: ctx.task.prdText, cap: TASK_PRD_CAP })
-      : null;
-  }
-
-  /**
    * Live prompt preview (verbatim from the route's former review case). The
    * diff is run data — fetched at run time, so the preview shows the
-   * contract/rules + ticket context with an empty diff slot.
+   * contract/rules + ticket context with an empty `{{mr.diff}}` slot.
    */
   async previewPrompt(ctx: FlowCtx, node: NodeRow | null, params: PromptPreviewParams): Promise<NodePromptPreview | null> {
     const configBody = await nodeRoles.previewBody(this, node);
-    const asm = prompts.assemblePrompt(
-      NODE_KEYS.REVIEW,
-      {
-        ticket_key: ctx.task.key,
-        ticket_type: this.ctxHelper.taskLabel(ctx),
-        ticket_summary: ctx.task.summary ?? "",
-        ticket_prd: this.taskPrd(ctx)?.text ?? "",
-      },
-      {
-        instructions: params.instructions
-          ? `Extra review focus from the developer: ${params.instructions}`
-          : "",
-      },
-      { body: configBody },
-    );
+    const asm = previewReviewPrompt(ctx, this.ctxHelper, params, { body: configBody });
     return { templateKey: NODE_KEYS.REVIEW, configBody, assembly: asm };
   }
 
@@ -170,7 +145,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         `MR diff truncated to ${REVIEW_DIFF_CAP} of ${diff.originalLength} characters — the source material was capped`,
       );
     }
-    const prd = this.taskPrd(ctx);
+    const prd = taskPrd(ctx);
     if (prd?.truncated) {
       await this.support.emit(
         ctx.flow.id,
@@ -186,28 +161,25 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
       : "";
     const instructions = [
       truncatedNote,
-      input.instructions ? `Extra review focus from the developer: ${input.instructions}` : "",
+      reviewDevMessage(input.instructions),
     ]
       .filter(Boolean)
       .join("");
     const label = input.branchName ? `review (${input.branchName})` : "review";
-    // ticket_key/ticket_summary/ticket_prd are the PromptLibrary template
-    // variables ({{ticket_key}} etc.) — legacy names, kept verbatim
-    const reviewCtx = {
-      ticket_key: ctx.task.key,
-      ticket_type: this.ctxHelper.taskLabel(ctx),
-      ticket_summary: ctx.task.summary,
-      ticket_prd: prd?.text ?? "",
-    };
+    // one vars object for both assembly paths — the task fields, the
+    // developer's extra focus (`dev.message`) and the diff run data are the
+    // canonical registry vars (`vars/promptVars.ts`); built by the kind's
+    // shared context builder (reviewPromptContext.ts, §3.3)
+    const reviewVars = buildReviewPromptVars(ctx, this.ctxHelper, { devMessage: instructions, diff: diffText });
 
     // byte-parity rule (I7): the internal-block whitespace is normalized inside
     // PromptLibrary — no per-node collapse here, preview and run stay identical
     const prompt = input.prompt
       ? input.promptIsBody
         // user edited the body only — re-attach the internal instructions + diff
-        ? prompts.assemblePrompt(NODE_KEYS.REVIEW, reviewCtx, { instructions, diff: diffText }, { body: input.prompt }).final
+        ? prompts.assemblePrompt(NODE_KEYS.REVIEW, reviewVars, { body: input.prompt }).final
         : input.prompt
-      : prompts.resolve(NODE_KEYS.REVIEW, reviewCtx, { instructions, diff: diffText });
+      : prompts.resolve(NODE_KEYS.REVIEW, reviewVars);
 
     return this.execute(ctx, {
       input: { ...input, prompt },

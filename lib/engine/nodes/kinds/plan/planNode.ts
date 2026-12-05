@@ -53,7 +53,7 @@ import type { PlanRunArgs } from './types/planTypeExports';
 /**
  * The Plan node (the chat's first-class node): a thin orchestrator over its
  * plan-domain collaborators — {@link PlanStore} (data + publish),
- * {@link PlanContextBlocks} ({{context}} registry), {@link PlanPromptBuilder}
+ * {@link PlanContextBlocks} ({{plan.context}} registry), {@link PlanPromptBuilder}
  * (whole-plan prompts) and {@link PlanOutputContract} (validation + bounded
  * retry + version publish). The class owns the declarative surface (identity,
  * config knobs, capabilities, previews) and the run/recover wiring; all
@@ -394,8 +394,12 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     const configBody = await nodeRoles.previewBody(this, node);
     const asm = prompts.assemblePrompt(
       NODE_KEYS.PLAN,
-      { ticket: this.ctxHelper.taskContext(ctx), ticket_type: this.ctxHelper.taskLabel(ctx) },
-      undefined,
+      {
+        'task.context': this.ctxHelper.taskContext(ctx),
+        'task.type': this.ctxHelper.taskLabel(ctx),
+        // run data assembled per turn — the preview's plan.context slot stays
+        // empty (it renders as "" here)
+      },
       { body: configBody }
     );
     return { templateKey: NODE_KEYS.PLAN, configBody, assembly: asm };

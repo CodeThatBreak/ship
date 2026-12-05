@@ -121,7 +121,7 @@ describe("GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)", () =>
   /** The default-template run (no verbatim override) — the prompts.resolve path. */
   const templateArgs = {
     ...fixArgs,
-    input: PipelineInput.parse({ prompt: null, guidance: null }),
+    input: PipelineInput.parse({ prompt: null, message: null }),
   };
 
   /** Spy on the one assembly path and restore it after the test. */
@@ -143,10 +143,13 @@ describe("GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)", () =>
     try {
       await gate.fix(templateArgs);
 
-      const [, , extra] = spy.mock.calls[0] ?? [];
-      expect(extra?.instructions).toBe(
+      const [, vars] = spy.mock.calls[0] ?? [];
+      expect(vars?.["run.checkoutNote"]).toBe(
         "Start by fetching origin and checking out branch fix/pipeline.",
       );
+      expect(vars?.["run.branch"]).toBe("fix/pipeline");
+      expect(vars?.["ci.pipelineId"]).toBe("42");
+      expect(vars?.["dev.message"]).toBe("");
     } finally {
       restore();
     }
@@ -165,8 +168,8 @@ describe("GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)", () =>
     try {
       await gate.fix(templateArgs);
 
-      const [, , extra] = spy.mock.calls[0] ?? [];
-      expect(extra?.instructions).toBe("");
+      const [, vars] = spy.mock.calls[0] ?? [];
+      expect(vars?.["run.checkoutNote"]).toBe("");
     } finally {
       restore();
     }

@@ -6,21 +6,18 @@
  * re-append at run time; turns after a run stay the refine mapping
  * (instructions / guidance / feedback).
  *
- * Runs against an isolated temp SQLite DB: DATABASE_PATH is read lazily by
- * lib/config.ts, so setting it before the first `db` import isolates the
- * singleton (AGENTS.md §1 — never a real database). Imports hoist — dynamic
- * imports keep the registry's evaluation order.
+ * Runs against the isolated dockerized Postgres test database (AGENTS.md §1 —
+ * never a real database). Imports hoist — dynamic imports keep the registry's
+ * evaluation order.
  */
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { describe, expect, it, vi, beforeEach, afterEach } from "vitest";
+import { describe, expect, it, vi, beforeEach, afterEach, beforeAll } from "vitest";
 import { uiCapabilities } from "./shared/capabilities";
 
-process.env.DATABASE_PATH = path.join(
-  fs.mkdtempSync(path.join(os.tmpdir(), "devflow-chat-first-turn-")),
-  "test.db",
-);
+import { assignTestDatabase, resetTestDatabase } from "@/tests/helpers/testDatabase";
+
+assignTestDatabase();
+
+beforeAll(resetTestDatabase);
 
 await import("./registry");
 const { AgentTemplateNode } = await import("./kinds/agent/agentTemplateNode");
@@ -444,12 +441,12 @@ describe("PipelineNode chat", () => {
         type: "pipeline",
         status: "done",
         output: { pipelineId: 77, status: "success", fixes: 0 },
-        input: { branchName: null, pipelineId: null, guidance: null, prompt: null, promptIsBody: false, model: null },
+        input: { branchName: null, pipelineId: null, message: null, prompt: null, promptIsBody: false, model: null },
         agentId: "agent_prev",
       }),
     );
     await def.chat(ctx, "Speed up the flaky test");
-    expect(recordedInputs(j).some((r) => r.guidance === "Speed up the flaky test")).toBe(true);
+    expect(recordedInputs(j).some((r) => r.message === "Speed up the flaky test")).toBe(true);
     expect(j.labels[0]).toContain("pipeline fix");
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
     expect(turn.prompt).toContain("Developer guidance: Speed up the flaky test");

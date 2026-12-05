@@ -20,7 +20,7 @@ The review node runs an AI reviewer over the merge request diff and posts the fi
 |-------|--------|-------------------|
 | `refinable` | `true` | Chat rail is shown; a message re-runs the review with the text as extra `instructions` focus. |
 | `chatMode` | — | Not set; the generic `NodeChat` rail is used. |
-| `promptNode` | — | Not set; the prompt modal targets the node by key (`node=review`). |
+| `promptNode` | — | Not set; the prompt preview targets the node by key (`node=review`). |
 | `panelTitle` | `AI review` | Panel header title. |
 
 Engine-only (not serialized to UI):
@@ -49,7 +49,7 @@ Engine-only (not serialized to UI):
 
 - **Entry:** Review `done`; the MR has discussion threads (from the AI review or human reviewers, ingested via webhook / poller).
 - **Surface:** Panel — thread list grouped by `buildThreads`, open/resolved badges; chat rail for follow-up re-reviews.
-- **Action:** "Resolve N open comments" fires the `resolve` action; "Run AI review" re-reviews (already-posted comments are skipped by hash); "Edit prompt" opens `PromptModal` against `GET /api/flows/:id/prompt?node=review`.
+- **Action:** "Resolve N open comments" fires the `resolve` action; "Run AI review" re-reviews (already-posted comments are skipped by hash). Prompt surfaces: the chat-rail composer is the first-run prompt surface (the first chat message is sent as the prompt body; the locked blocks re-append after it), and persistent body edits live in the template editor's Prompt tab (`prompt_body` knob).
 - **Outcome:** The `review → resolve` edge arms the debounced resolve wait; each new ingested open comment restarts its quiet period.
 
 ```mermaid
@@ -75,7 +75,7 @@ flowchart LR
 
 - Reads `useNodePanel()` for `flow`, `node`, `action`, `model`; no props.
 - `useFlowComments(flow.id, hasMrCoverage(flow))` polls `GET /api/flows/:id/comments` every 8 s — coverage is the flow-level MR **or** any adopted branch fact carrying one (`components/flows/panels/views/utils/reviewPanelGuards.ts`), so an adopted-branch flow's inbox works. `buildThreads` groups flat comments into discussion threads (root = earliest note; open = root status `open`).
-- Header: "Edit prompt" opens `PromptModal`; its `onRun` dispatches `review` with the edited prompt.
+- Prompt surface: no panel prompt editor — the chat-rail composer is the first-run prompt surface (the first chat message is sent as the prompt body, locked blocks re-append automatically), and persistent body edits live in the template editor's Prompt tab (`prompt_body` knob).
 - Footer, flow-level MR present: open-thread count, "Resolve N open comments" (`resolve` action — rendered only when the graph contains a resolve node, `hasResolveNode`), "Run AI review" (opens the run dialog).
 - Footer, no flow-level MR: "Run AI review" — both states open the shared run-input dialog (`components/flows/panels/components/shared/BranchInputDialog.tsx`, the pipeline modal convention: the footer stays action-only), whose optional branch field dispatches `{ model, branch }` — naming a branch adopts its open MR on the run; the dialog carries its own pending, inline-error (retry by resubmitting), and cancel states.
 
@@ -98,7 +98,7 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 - `components/flows/panels/review/utils/buildThreads.ts` (+ `buildThreads.test.ts`)
 - `components/flows/panels/review/components/ThreadCard.tsx`, `NoteHeader.tsx`, `ThreadListSkeleton.tsx`
 - `components/flows/hooks/useFlowComments.ts`
-- `components/flows/panels/components/node/NodeChat.tsx`, `components/chat/promptModal/PromptModal.tsx`
+- `components/flows/panels/components/node/NodeChat.tsx`, `hooks/useFlowChat.ts` (composer prefill)
 
 ## Backend architecture
 
@@ -110,7 +110,7 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 
 - `gitHostRegistry` — `getChanges` for the MR diff, `createComment` for posting notes.
 - `mrTargetResolver` — resolves `{ mrIid, mrBranch }` from a named branch fact when `branchName` is supplied, otherwise from the flow-level MR or latest branch fact carrying an MR.
-- `prompts` (`PromptLibrary`) — assembles the `review` template with ticket context, instructions, and the diff.
+- `prompts` (`PromptLibrary`) — assembles the `review` template with the canonical vars (`task.key`, `task.type`, `task.summary`, `task.prd`, `dev.message`, `mr.diff` — see `lib/engine/prompts/vars/promptVars.ts`).
 - `parseReviewComments` / `reviewCommentPostHash` / `readPostedCommentHashes` (`reviewComments.ts`) — output parsing and idempotency.
 - `AgentRunner` via `AgentRunNode.execute` — runs the agent with `startingRef: mrBranch`.
 
@@ -118,7 +118,7 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 
 1. Folds the `prompt_body` config knob into the prompt override path.
 2. Resolves the MR target via `mrTargetResolver` (a named `branchName` adopts an external branch's open MR — the resolve plan's Phase 0 seam) and fetches the change request; a merged/closed state is a terminal `done` with `comments: 0`, artifact `posted: 0`, and the explicit event — zero agent spend. Otherwise fetches the diff via `host.getChanges` (capped at 60 000 chars; a truncation note is prepended when GitLab cut the change set).
-3. Assembles the prompt: template key `review`, ticket variables, optional developer `instructions`, the diff block.
+3. Assembles the prompt: template key `review`, the canonical task vars (`task.*`), the developer's extra focus (`dev.message`), the diff block (`mr.diff`).
 4. `execute` runs the agent; `finalize` parses the output with `parseReviewComments`:
    - Empty output or no parseable JSON array → node `failed`, artifact recorded with `posted: 0`, warning event. A valid `[]` is a clean review: it posts nothing and completes with `comments: 0`.
    - Otherwise posts each comment not already in `postedHashes` (sha256 over `{ mrIid, style, file, line, body }`), honoring `max_comments` and `comment_style` (`summary` posts one combined note). Progress is persisted to the artifact after every post, so a mid-run failure never double-posts on retry.
@@ -150,7 +150,7 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 | `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell` | Failed-run retry / cancel. |
 | `POST /api/flows/:id/chat` | `NodeChat` | Focused re-review (`{ nodeKey, content, model? }`). |
 | `GET /api/flows/:id/comments` | `useFlowComments` | Ingested MR comments for the thread list (`CommentService.listForFlow`). |
-| `GET /api/flows/:id/prompt?node=review` | `PromptModal` | Live prompt preview (contract + rules + ticket context, empty diff slot). |
+| `GET /api/flows/:id/prompt?node=review` | `useFlowChat` (chat-rail composer) | Live prompt preview (contract + rules + ticket context, empty diff slot), prefilled into the composer. |
 | `POST /api/webhooks/gitlab` | GitLab | MR comment events → `CommentIngestor.handleHostEvent` → `commentStore.ingest`. |
 
 ### Flow actions
@@ -186,7 +186,7 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 
 ### Prompt keys
 
-`promptKeys: [review]`; template `review` in `lib/engine/prompts/promptDefaults.ts` — variables `ticket_key`, `ticket_type`, `ticket_summary`, `ticket_prd`, `diff`, `instructions`.
+`promptKeys: [review]`; template `review` in `lib/engine/prompts/promptDefaults.ts` — variables `task.key`, `task.type`, `task.summary`, `task.prd`, `dev.message`, `mr.diff` (canonical registry: `lib/engine/prompts/vars/promptVars.ts`).
 
 ### Response shapes
 

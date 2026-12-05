@@ -135,6 +135,9 @@ describe("PromptPreview divergesReason — why the last run diverges (step 05)",
     const payload = await planPreview(flowId);
     expect(payload.diverges).toBe(false);
     expect(payload.divergesReason).toBeUndefined();
+    // §3.5: the payload carries the assembly's strictness warnings — empty
+    // for the default body (engine-authored text is arch-test clean)
+    expect(payload.warnings).toEqual([]);
   });
 });
 

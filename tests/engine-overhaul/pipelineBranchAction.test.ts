@@ -70,7 +70,7 @@ describe("the pipeline action's branch lever (H1)", () => {
     expect(input).toMatchObject({
       branchName: "feat/external",
       pipelineId: null,
-      guidance: null,
+      message: null,
       model: null,
     });
     // the claim went through the gateway's transition door
@@ -142,21 +142,21 @@ describe("the pipeline action's branch lever (H1)", () => {
     },
   );
 
-  it("pipeline + guidance passes developer direction into the gate input", async () => {
+  it("pipeline + message passes developer direction into the gate input", async () => {
     const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
     const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
     const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
 
     const res = await callAction(flowId, {
       action: FLOW_ACTION.PIPELINE,
-      guidance: "Fix the flaky integration test first.",
+      message: "Fix the flaky integration test first.",
     });
     expect(res.status).toBe(200);
 
     await vi.waitFor(() => expect(runNode).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(postTerminal).toHaveBeenCalledTimes(1));
     expect(runNode.mock.calls[0]?.[2]).toMatchObject({
-      guidance: "Fix the flaky integration test first.",
+      message: "Fix the flaky integration test first.",
     });
   });
 

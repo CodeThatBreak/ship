@@ -13,5 +13,6 @@ export const sectionsOf = (asm: PromptAssembly): PromptSections => {
     outputContract: text("contract"),
     runData: asm.blocks.filter((b) => b.kind === "data"),
     final: asm.final,
+    warnings: asm.warnings,
   };
 };

@@ -74,23 +74,34 @@ export function VariablesPicker({
                       onInsert(f.insert);
                       close();
                     }}
-                    className="w-full flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] hover:bg-muted/60 transition-colors"
+                    className="w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] hover:bg-muted/60 transition-colors"
                   >
-                    <span className="truncate">{f.name}</span>
-                    {f.type && (
-                      <span className="shrink-0 text-[9.5px] text-muted-foreground/70">
-                        {f.type}
-                      </span>
-                    )}
-                    <span className="flex-1" />
-                    <code
-                      className={cn(
-                        "font-mono text-[9.5px] truncate max-w-[140px]",
-                        varGroupAccent(g.id),
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center gap-2">
+                        <span className="truncate">{f.name}</span>
+                        {f.type && (
+                          <span className="shrink-0 text-[9.5px] text-muted-foreground/70">
+                            {f.type}
+                          </span>
+                        )}
+                        <span className="flex-1" />
+                        <code
+                          className={cn(
+                            "font-mono text-[9.5px] truncate max-w-[140px]",
+                            varGroupAccent(g.id),
+                          )}
+                        >
+                          {f.insert}
+                        </code>
+                      </div>
+                      {/* provenance subtitle — mapped/inherited/collision
+                          notes; empty = no subtitle row */}
+                      {f.description && (
+                        <span className="block truncate text-[10px] leading-tight text-muted-foreground/80">
+                          {f.description}
+                        </span>
                       )}
-                    >
-                      {f.insert}
-                    </code>
+                    </div>
                   </button>
                 ))}
               </Fragment>

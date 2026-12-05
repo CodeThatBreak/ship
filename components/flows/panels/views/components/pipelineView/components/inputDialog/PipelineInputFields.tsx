@@ -25,7 +25,7 @@ function fieldValue(form: PipelineInputFormState, field: PipelineInputField): st
 
 export function PipelineInputFields({ form }: { form: PipelineInputFormState }) {
   const fields = PIPELINE_INPUT_FIELDS.filter(
-    (field) => field.key !== "guidance" || form.showFixGuidance,
+    (field) => field.key !== "message" || form.showFixGuidance,
   );
 
   return (

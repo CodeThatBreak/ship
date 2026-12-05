@@ -10,5 +10,5 @@ export const pipelineCheckPayload = (
   nodeKey,
   model: model || undefined,
   branch: values.branch.trim() || undefined,
-  guidance: values.guidance.trim() || undefined,
+  message: values.message.trim() || undefined,
 });

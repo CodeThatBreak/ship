@@ -8,6 +8,7 @@ import type { NodeSupport } from "../../shared/nodeSupport";
 import { nodeSupport } from "@/lib/composition/container";
 import type { AgentRunResult } from "../../../ports/agentPort";
 import { branchNamer } from "../../shared/branchNamer";
+import { setupAdvisory } from "../../shared/constants/setupAdvisory";
 import { configString } from "../../../templates/nodeConfig";
 import { worktreeManager } from "../../../runtime/worktreeLifecycle";
 
@@ -60,12 +61,12 @@ export class BuildRunSupport {
   /**
    * The deps-setup advisory appended to run/refine instructions (empty when
    * setup succeeded): the agent self-repairs by running the repo's dependency
-   * setup itself before building/testing.
+   * setup itself before building/testing. Delegates to the ONE author in
+   * `shared/constants/setupAdvisory` (prompt-mechanism §3.4) — the harness's
+   * worktree-ensure path renders through the same constant.
    */
   setupAdvisory(setupNote: string | null | undefined): string {
-    return setupNote
-      ? `\n${setupNote} If the changes need dependencies, run the repo's dependency setup yourself before building/testing.`
-      : "";
+    return setupAdvisory(setupNote);
   }
 
   // ── run-finish facts ────────────────────────────────────────────────────────

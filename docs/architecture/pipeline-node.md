@@ -12,13 +12,13 @@ last_reviewed: 2026-11-29
 
 The pipeline node is the CI gate between the build's merge request and code review: it watches the MR's head pipeline, triggers one via the git host API when none starts on its own (manual-CI projects), plays manual jobs, and waits for green. On failure it runs a bounded fix agent — failed job logs in, code push to the same branch out — and re-watches the new head pipeline, looping until green or budget exhausted. By default only a green gate completes the node (`done`) and lets the chain advance to review — but a **watch-mode** gate (`max_fix_attempts: 0`) records the pipeline's status on every terminal and completes `done` without blocking, and a **merged/closed MR** also completes `done`, releasing the gate with the last-seen status (design: [`pipeline-external-watch.md`](./pipeline-external-watch.md)).
 
-Unlike the other agent nodes it has no approval step and no dedicated conversation mode: chat messages rerun the gate with the text as developer `guidance` for the next fix run.
+Unlike the other agent nodes it has no approval step and no dedicated conversation mode: chat messages rerun the gate with the text as developer `message` for the next fix run.
 
 ## Capabilities contract
 
 | Field | Value | UI / engine effect |
 |-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; a message reruns the gate with the text as `guidance`. |
+| `refinable` | `true` | Chat rail is shown; a message reruns the gate with the text as `message`. |
 | `chatMode` | — | Generic `NodeChat` rail. |
 | `promptNode` | — | The prompt modal reads `GET /prompt?node=pipeline` directly (`previewPrompt`). |
 | `panelTitle` | `CI pipeline` | Panel header title. |
@@ -64,7 +64,7 @@ Engine-only (not serialized to UI):
 
 - **Entry:** MR exists and the developer wants to steer the next fix.
 - **Surface:** Chat rail.
-- **Action:** Send a message → the gate reruns with `guidance` injected into the fix prompt.
+- **Action:** Send a message → the gate reruns with `message` injected into the fix prompt.
 - **Outcome:** Same lifecycle as Phase 1; when nothing is resolvable (no flow MR, no branch fact with an MR) the first turn answers with the hint: `No merge request to watch yet — name a branch with an open MR, or run a build to create one first.`
 
 ## UI architecture
@@ -130,7 +130,7 @@ Generic `NodeChat`; sends go to `POST /api/flows/:id/chat` with `nodeKey`, landi
 
 ### Chat lifecycle (`chat` / `converse`)
 
-`chat` is overridden. **First turn** (a never-run gate): it probes `mrTargetResolver.resolve(ctx, null)` — DB-only, never the host — and when nothing resolves answers with `PIPELINE_CHAT_HINT` (`No merge request to watch yet — name a branch with an open MR, or run a build to create one first.`); otherwise it runs the gate with the message as the fix-run prompt body (`promptIsBody`). An adopted-only flow (no `flow.mrIid`) passes the probe and runs. **Later turns** parse the previous input plus `guidance: content` and rerun the gate; an unresolvable target surfaces the resolver's typed error like resolve's does. `converse` keeps the tier default (read-only follow-up on the last fix agent).
+`chat` is overridden. **First turn** (a never-run gate): it probes `mrTargetResolver.resolve(ctx, null)` — DB-only, never the host — and when nothing resolves answers with `PIPELINE_CHAT_HINT` (`No merge request to watch yet — name a branch with an open MR, or run a build to create one first.`); otherwise it runs the gate with the message as the fix-run prompt body (`promptIsBody`). An adopted-only flow (no `flow.mrIid`) passes the probe and runs. **Later turns** parse the previous input plus `message: content` and rerun the gate; an unresolvable target surfaces the resolver's typed error like resolve's does. `converse` keeps the tier default (read-only follow-up on the last fix agent).
 
 ### Approval and advance
 
@@ -157,7 +157,7 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 | Action | When | Engine |
 |--------|------|--------|
-| `pipeline` (`pipelineId?`, `branch?`, `guidance?`, `model?`) | Manual (re-)check | `triggerPipelineGate` → `runNode` + `advanceFrom`; `branch` feeds `branchName` and `guidance` steers automatic fix runs. |
+| `pipeline` (`pipelineId?`, `branch?`, `message?`, `model?`) | Manual (re-)check | `triggerPipelineGate` → `runNode` + `advanceFrom`; `branch` feeds `branchName` and `message` steers automatic fix runs. |
 | `retrigger_pipeline` | Failed gate with a recorded failed pipeline | Panel verb retries that pipeline on the git host; the gate still needs a re-check/retry to observe the result. |
 | `set_node_config` | Pending or failed gate | Validates and merges this flow's config snapshot; the template is unchanged. |
 | `retry` | Failed gate | Standard node retry (re-runs `run`, re-reads the head). |
@@ -171,7 +171,7 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 ### Input
 
-`PipelineInput`: `branchName` (optional named branch fact whose MR pipeline is watched), `pipelineId` (explicit pipeline to watch; default = MR head), `guidance` (run-dialog or chat-supplied fix steering), `prompt` + `promptIsBody` (fix prompt override / edited body), `model`.
+`PipelineInput`: `branchName` (optional named branch fact whose MR pipeline is watched), `pipelineId` (explicit pipeline to watch; default = MR head), `message` (run-dialog or chat-supplied fix steering — the `dev.message` prompt var; renamed from `guidance`, prompt-mechanism.md §10-D1), `prompt` + `promptIsBody` (fix prompt override / edited body), `model`.
 
 ### Output / artifacts
 
@@ -187,7 +187,7 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 ### Prompt keys
 
-`pipeline_fix` (`FIX_PROMPT_KEY`) — the only template, authored next to the node def (`lib/engine/nodes/kinds/pipeline/promptTemplate.ts`, registered in `promptDefaults`); resolved with `{branch, pipelineId}` variables and `{instructions, guidance, logs}` internal blocks. Its `rules` block carries the push vocabulary: rebase once when the remote is ahead; a DENIED push is reported as the run's failure. The `instructions` var is the local-mode checkout line ("Start by fetching origin and checking out branch X."), shared by the fix runner and `previewPrompt`.
+`pipeline_fix` (`FIX_PROMPT_KEY`) — the only template, authored next to the node def (`lib/engine/nodes/kinds/pipeline/promptTemplate.ts`, registered in `promptDefaults`); resolved with the canonical vars `{run.branch, run.checkoutNote, ci.pipelineId, ci.logs, dev.message}`. Its `rules` block carries the push vocabulary: rebase once when the remote is ahead; a DENIED push is reported as the run's failure. The `run.checkoutNote` var is the local-mode checkout line ("Start by fetching origin and checking out branch X."), shared by the fix runner and `previewPrompt`.
 
 ### Response shapes
 

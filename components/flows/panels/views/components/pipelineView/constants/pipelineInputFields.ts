@@ -10,7 +10,7 @@ export const PIPELINE_INPUT_FIELDS: readonly PipelineInputField[] = [
     placeholder: "feature/my-branch",
   },
   {
-    key: "guidance",
+    key: "message",
     label: "Fix guidance",
     type: "textarea",
     description: "Optional instructions passed to automatic CI fix runs.",

@@ -74,7 +74,7 @@ export const PIPELINE_CONFIG_FIELD = {
   },
   [PIPELINE_CONFIG_KEY.FIX_PROMPT_BODY]: {
     key: PIPELINE_CONFIG_KEY.FIX_PROMPT_BODY,
-    label: "Fix-run prompt body",
+    label: "Prompt body",
     type: "text",
     help: "Instructions for automatic CI fixes. DevFlow appends its required push and checkout rules.",
   },

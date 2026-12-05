@@ -93,8 +93,8 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
 
   /**
    * Live prompt preview: the branch resolution mirrors run()'s (mrTargetResolver),
-   * and the extras shape is identical to the run's — the contract directive is
-   * byte-equal in both by construction (I7); comments/setup_note stay empty
+   * and the vars shape is identical to the run's — the contract directive is
+   * byte-equal in both by construction (I7); comments/run.setupNote stay empty
    * (run data, computed at run time). Pre-MR flows (the composer's bulk read
    * renders this preview) keep the flow's configured branch.
    */
@@ -106,12 +106,12 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     const contractDirective = AgentOutputError.directive(RESOLVE_RESPONSE_JSON_SCHEMA);
     const asm = prompts.assemblePrompt(
       NODE_KEYS.RESOLVE,
-      { branch: mrBranch ?? undefined },
       {
-        dev_instructions: params.instructions ? `Developer instructions: ${params.instructions}` : "",
-        comments: "",
-        contract: contractDirective,
-        setup_note: "",
+        "run.branch": mrBranch ?? undefined,
+        "dev.message": params.instructions ? `Developer instructions: ${params.instructions}` : "",
+        "mr.comments": "",
+        "engine.contract": contractDirective,
+        "run.setupNote": "",
       },
       { body: configBody },
     );
@@ -227,12 +227,12 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     const prompt = prompts
       .assemblePrompt(
         NODE_KEYS.RESOLVE,
-        { branch: mrBranch ?? undefined },
         {
-          dev_instructions: input.instructions ? `Developer instructions: ${input.instructions}` : "",
-          comments: presented.text,
-          contract: contractDirective,
-          setup_note: setupNote ?? "",
+          "run.branch": mrBranch ?? undefined,
+          "dev.message": input.instructions ? `Developer instructions: ${input.instructions}` : "",
+          "mr.comments": presented.text,
+          "engine.contract": contractDirective,
+          "run.setupNote": setupNote ?? "",
         },
         input.prompt ? { body: input.prompt } : {},
       ).final;

@@ -6,7 +6,7 @@ import type { FlowCtx } from "../../runContext/types/flowContext";
 
 /** The prompt-route querystring parameters a def's preview may consume. */
 export interface PromptPreviewParams {
-  /** extra developer instructions (review focus, resolve instructions, pipeline guidance) */
+  /** extra developer instructions (review focus, resolve instructions, pipeline message) */
   instructions?: string;
 }
 

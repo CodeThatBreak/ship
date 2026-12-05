@@ -10,8 +10,8 @@ export const PipelineInput = z.object({
   branchName: z.string().nullable().default(null),
   /** specific pipeline id to watch (defaults to the MR head pipeline) */
   pipelineId: z.number().int().positive().nullable().default(null),
-  /** extra developer guidance for fix runs */
-  guidance: z.string().nullable().default(null),
+  /** extra developer message for fix rides ({{dev.message}}) */
+  message: z.string().nullable().default(null),
   /** verbatim prompt override (applied to fix runs) */
   prompt: z.string().nullable().default(null),
   /** prompt is the user-edited body only — append internal instructions at run time */

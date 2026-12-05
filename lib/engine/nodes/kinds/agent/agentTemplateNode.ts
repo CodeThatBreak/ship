@@ -41,6 +41,7 @@ import { shapeAgentOutcome } from "./agentOutcome";
 import { prepareAgentStart } from "./agentStartContext";
 import { resolveSecretContext } from "./secretRefs";
 import { agentFactOptions } from "./agentFactOptions";
+import { appendRunBlock } from "../../shared/promptBlocks";
 
 export type { AgentDef };
 
@@ -161,10 +162,11 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
 
   /**
    * Live prompt preview (step 05): the composed prompt a fresh run would
-   * send, built through the SAME `getPrompt`/`composePrompt` path `run()`
+   * send, built through the SAME `getPrompt`/`composeAgentPrompt` path `run()`
    * uses so the preview is byte-identical to the run bytes — the config
    * prompt rendered against the flow vars, plus the contract directive as
-   * the display block. The recorded run input is not
+   * the display block and the agent tools block appended through the same
+   * shared seam the run lifecycle uses (§3.4). The recorded run input is not
    * consulted here (the modal's last-run overlay shows that separately).
    * Returns null when no prompt is configured — nothing would be sent.
    */
@@ -185,10 +187,23 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
         text: agentContractDirective(cfg, contract),
       });
     }
+    // §3.4 (preview == run): the tools block the run lifecycle appends rides
+    // the SAME shared resolution — token null (no live attempt at preview
+    // time; the block describes it as issued at run start). The node row may
+    // not exist yet on a fresh template — the instance key is then the
+    // endpoint's node address, the same one a first run resolves.
+    const nodeKey = node?.nodeKey ?? this.key;
+    const final = appendRunBlock(
+      composeAgentPrompt(body, cfg, contract),
+      this.agentToolsBlockOf(ctx, nodeKey, null),
+    );
     return {
       templateKey: this.declarativeKind,
       configBody: cfg.prompt,
-      assembly: { body, blocks, final: composeAgentPrompt(body, cfg, contract) },
+      // §3.5 strictness warnings are the registry-body paths' output — the
+      // agent kind renders its body through TemplateRenderer's flow-context
+      // universe (validated in the editor), so this preview carries none yet.
+      assembly: { body, blocks, final, warnings: [] },
     };
   }
 
@@ -196,41 +211,22 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * Run the agent: render the prompt against flow variables, execute through
    * the shared run lifecycle, then validate/shape the output contract.
    *
-   * Contract:
-   * - **Prompt resolution** — the run input's `prompt` (chat-modal re-run)
-   *   wins over the template config's `prompt`; at least one must be present.
-   * - **Input inheritance** — the node declares no input contract, so
-   *   `rawInput` is the previous node's output. It is exposed to the template
-   *   as `{{input.<field>}}`, minus the engine-owned `prompt`/`model` keys.
-   * - **Model resolution** — input `model` overrides config, and either may
-   *   be a `{{...}}` ref, rendered against the flow context at run time.
-   * - **Output contract** — `output: json` rides the standard contract
-   *   directive and is schema-validated in `applyOutput`; the contract is
-   *   RUN-SCOPED, compiled from this effective merged config (never the
-   *   catalog def), so an instance-level `output`/`output_schema` override
-   *   governs the prompt directive, validation, retry feedback AND the
-   *   persistence/terminal checks — one contract, every layer. A missing or
-   *   schema-violating response gets ONE bounded feedback retry on the same
-   *   agent session before the node fails loudly. `output: markdown`
-   *   publishes `{{nodes.<key>.output.markdown}}` and saves the text as an
-   *   artifact. Approval-triggered instances hold at `awaiting_approval`
-   *   instead of `done`.
-   * - **Recorded input** — the run record persists the RENDERED final prompt
-   *   plus its `prompt_source` (modal | config | default), not the raw template.
-   *   Interpolated secret values are redacted back to their `{{secrets.NAME}}`
-   *   refs first (task 15) — the record shows what the agent saw, never the
-   *   values; the values ride the `AgentStartSpec.env` channel only.
-   *
-   * @param ctx - Flow execution context (task, flow, mr_branch, run services).
-   * @param rawInput - The inherited run input; may carry a `prompt` override
-   *   and a `model` override (plain string or `{{...}}` ref).
-   * @param config - The engine-merged node config, parsed as an `AgentDef`;
-   *   falls back to the constructor-parsed `this.def` if it does not parse.
-   * @returns The lifecycle outcome from `execute`: `done` or
-   *   `awaiting_approval`, with the contract-shaped output, artifact and reply.
-   *   Exhaustion (Task 20) returns the failed outcome with the artifact instead.
-   * @throws If neither input nor config supplies a non-empty prompt, or when
-   *   the agent self-reports the error envelope (never retried).
+   * Contract: the run input's `prompt` (chat-modal re-run) wins over the
+   * config's, and at least one must be present; `rawInput` is the previous
+   * node's output, exposed to the template as `{{input.<field>}}` minus the
+   * engine-owned `prompt`/`model` keys; input `model` overrides config (either
+   * may be a `{{...}}` ref). The output contract is RUN-SCOPED — compiled from
+   * the effective merged config (never the catalog def) — and governs the
+   * prompt directive, validation, retry feedback, persistence and terminal
+   * checks: a json response missing or violating the schema gets ONE bounded
+   * feedback retry on the same agent session before the node fails loudly,
+   * while `output: markdown` publishes `{{nodes.<key>.output.markdown}}` and
+   * saves the artifact; approval-triggered instances hold at
+   * `awaiting_approval` instead of `done`. The run record persists the
+   * RENDERED final prompt plus its `prompt_source` (modal | config | default),
+   * with interpolated secret values redacted back to their `{{secrets.NAME}}`
+   * refs (task 15) — the record shows what the agent saw; the values ride the
+   * `AgentStartSpec.env` channel only.
    */
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);

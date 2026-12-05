@@ -49,11 +49,11 @@ describe('PlanPromptBuilder.refineTurn â€” the conversation contract template (Â
   it('the developer message interpolates into the plan_refine conversation contract with the context block', async () => {
     const out = await makeBuilder().refineTurn(ctx, 'why is step 2 blocked?');
     expect(out).toContain('why is step 2 blocked?');
-    // the template body assembles ({{feedback}}/{{context}} resolved) in the
+    // the template body assembles ({{dev.message}}/{{plan.context}} resolved) in the
     // conversation shape: reply + optional plan, with the hand-edit rule
     expect(out).toContain('The conversation continues');
     expect(out).toContain('omit "plan" for questions, critiques, status requests');
-    // the whole-mode context assembly feeds {{context}} (the `edits` default-on
+    // the whole-mode context assembly feeds {{plan.context}} (the `edits` default-on
     // block that preserves hand edits)
     expect(out).toContain('CTX');
     expect(out.startsWith('The conversation continues')).toBe(true);
@@ -61,7 +61,7 @@ describe('PlanPromptBuilder.refineTurn â€” the conversation contract template (Â
 
   it('the plan_refine template carries the generated PlanTurnOutput directive in the locked contract block', () => {
     const tpl = DEFAULT_PROMPT_TEMPLATES.plan_refine;
-    expect(tpl.variables).toEqual(['feedback', 'context']);
+    expect(tpl.variables).toEqual(['dev.message', 'plan.context']);
     expect(tpl.internalBlocks).toHaveLength(1);
     expect(tpl.internalBlocks[0]?.kind).toBe('contract');
     // step 05: the contract block IS the schema-generated directive â€” the
@@ -69,7 +69,7 @@ describe('PlanPromptBuilder.refineTurn â€” the conversation contract template (Â
     expect(tpl.internalBlocks[0]?.text).toBe(AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA));
     expect(tpl.userTemplate).toContain('The conversation continues');
     // the base `plan` template body is untouched by this phase
-    expect(DEFAULT_PROMPT_TEMPLATES.plan.userTemplate.startsWith('You are planning the implementation of a {{ticket_type}}')).toBe(true);
+    expect(DEFAULT_PROMPT_TEMPLATES.plan.userTemplate.startsWith('You are planning the implementation of a {{task.type}}')).toBe(true);
   });
 });
 

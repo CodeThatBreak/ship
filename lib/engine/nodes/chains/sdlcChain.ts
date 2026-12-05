@@ -202,7 +202,7 @@ export class SdlcChain {
    * the old silent `chainBusy` return is gone (step 06). `branch` (H1, the
    * panel/API attach lever for a cold standalone flow, mirroring the resolve
    * action's C-R1) feeds the run input's `branchName` — poller, webhook and
-   * chat callers pass none and resolve as before. `guidance` is optional
+   * chat callers pass none and resolve as before. `message` is optional
    * developer direction for the gate's automatic fix runs. An explicit
    * `nodeKey` selects and validates that flow's pipeline instance; omitting it
    * preserves the gate-key lookup used by poller/webhook/chat callers.
@@ -213,7 +213,7 @@ export class SdlcChain {
     model?: string,
     source: TriggerSource = TRIGGER_SOURCE.UI,
     branch?: string,
-    guidance?: string,
+    message?: string,
     nodeKey?: string,
   ): Promise<TriggerResult> {
     if (nodeKey !== undefined) {
@@ -234,7 +234,7 @@ export class SdlcChain {
     if (!result.started) return result;
     this.host.bg(flowId, gate, async () => {
       await this.host.runNode(flowId, gate, {
-        branchName: branch ?? null, pipelineId: pipelineId ?? null, guidance: guidance ?? null, model: model ?? null,
+        branchName: branch ?? null, pipelineId: pipelineId ?? null, message: message ?? null, model: model ?? null,
       });
       await this.host.postTerminal(flowId, gate);
     });

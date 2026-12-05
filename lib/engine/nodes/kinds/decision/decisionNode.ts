@@ -70,7 +70,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<DecisionDef, Reco
       ],
     },
     {
-      key: "question", label: "Prompt (how to make the decision)", type: "text" as const,
+      key: "question", label: "Prompt body", type: "text" as const,
       help: "Type @ to insert an upstream variable — the branch options and the JSON return format are appended automatically, so the agent's answer maps to a branch.",
     },
     {
@@ -159,7 +159,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<DecisionDef, Reco
     return {
       templateKey: this.declarativeKind,
       configBody: cfg.question || null,
-      assembly: { body: prompt, blocks: [], final: prompt },
+      assembly: { body: prompt, blocks: [], final: prompt, warnings: [] },
     };
   }
 

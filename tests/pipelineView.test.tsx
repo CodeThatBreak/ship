@@ -161,7 +161,7 @@ describe('PipelineView', () => {
         nodeKey: 'selected-gate',
         model: 'model-x',
         branch: 'feature/external',
-        guidance: 'Fix the flaky integration test first.',
+        message: 'Fix the flaky integration test first.',
       })
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
@@ -179,7 +179,7 @@ describe('PipelineView', () => {
       nodeKey: 'ci',
       model: 'model-x',
       branch: 'feature/enter',
-      guidance: undefined,
+      message: undefined,
     });
   });
 
@@ -214,7 +214,7 @@ describe('PipelineView', () => {
       nodeKey: 'ci',
       model: 'model-x',
       branch: 'feature/two',
-      guidance: undefined,
+      message: undefined,
     });
   });
 
@@ -273,7 +273,7 @@ describe('PipelineView', () => {
       nodeKey: 'ci',
       model: 'model-x',
       branch: undefined,
-      guidance: undefined,
+      message: undefined,
     });
   });
 
@@ -320,7 +320,7 @@ describe('PipelineView', () => {
       nodeKey: 'ci',
       model: 'model-x',
       branch: 'feature/external',
-      guidance: undefined,
+      message: undefined,
     });
   });
 
@@ -622,10 +622,10 @@ describe('PipelineView', () => {
     const dialog = await screen.findByRole('dialog');
     await user.clear(within(dialog).getByRole('spinbutton', { name: 'Max fix attempts' }));
     await user.type(within(dialog).getByRole('spinbutton', { name: 'Max fix attempts' }), '5');
-    await user.type(within(dialog).getByRole('textbox', { name: 'Fix-run prompt body' }), 'Fix the failing CI jobs.');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prompt body' }), 'Fix the failing CI jobs.');
     await user.click(within(dialog).getByRole('switch', { name: 'Watch Mode' }));
     expect(within(dialog).queryByRole('spinbutton', { name: 'Max fix attempts' })).not.toBeInTheDocument();
-    expect(within(dialog).queryByRole('textbox', { name: 'Fix-run prompt body' })).not.toBeInTheDocument();
+    expect(within(dialog).queryByRole('textbox', { name: 'Prompt body' })).not.toBeInTheDocument();
     await user.clear(within(dialog).getByRole('spinbutton', { name: 'Poll interval (seconds)' }));
     await user.type(within(dialog).getByRole('spinbutton', { name: 'Poll interval (seconds)' }), '5');
     await user.click(within(dialog).getByRole('switch', { name: 'Play manual jobs' }));
@@ -672,7 +672,7 @@ describe('PipelineView', () => {
     expect(within(dialog).queryByRole('spinbutton', { name: 'Max fix attempts' })).not.toBeInTheDocument();
     await user.click(watchMode);
     expect(within(dialog).getByRole('spinbutton', { name: 'Max fix attempts' })).toHaveValue(3);
-    expect(within(dialog).getByRole('textbox', { name: 'Fix-run prompt body' })).toHaveValue('Saved fix instructions');
+    expect(within(dialog).getByRole('textbox', { name: 'Prompt body' })).toHaveValue('Saved fix instructions');
   });
 
   it('keeps config errors inline and does not submit invalid values', async () => {

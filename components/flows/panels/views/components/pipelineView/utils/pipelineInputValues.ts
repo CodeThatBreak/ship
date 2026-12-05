@@ -16,10 +16,10 @@ export function initialPipelineInputValues(
   node: Node,
   targetBranch: string,
 ): PipelineInputValues {
-  const guidance = node.input && node.input.guidance;
+  const message = node.input && node.input.message;
   return {
     branch: targetBranch,
-    guidance: stringValue(guidance),
+    message: stringValue(message),
   };
 }
 

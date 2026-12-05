@@ -9,7 +9,7 @@ Routing depends only on whether a published plan artifact exists:
 | State | Turn kind | Prompt |
 | --- | --- | --- |
 | No plan artifact yet | `pre-publish` | `plan` template, with the user message as the editable body (`promptIsBody`) |
-| Plan artifact exists | `whole` | `plan_refine`, with the developer message in `{{feedback}}` |
+| Plan artifact exists | `whole` | `plan_refine`, with the developer message in `{{dev.message}}` |
 
 `PlanNode.turn()` records the resolved turn kind, user message, pre-claim status and exact prompt in `nodes.input` (`PlanInput`) so a retry or recovery can replay the same turn.
 
@@ -57,10 +57,10 @@ A single bounded feedback retry (`AgentOutputPipeline`) re-prompts the same agen
 
 ## Prompts
 
-- `plan` — the first-turn body with `{{ticket}}` / `{{ticket_type}}`; internal blocks carry the generated output contract and the step-authoring rules.
-- `plan_refine` — the follow-up body with `{{feedback}}` and the assembled `{{context}}`.
+- `plan` — the first-turn body with `{{task.context}}` / `{{task.type}}`; internal blocks carry the generated output contract and the step-authoring rules.
+- `plan_refine` — the follow-up body with `{{dev.message}}` and the assembled `{{plan.context}}`.
 
-`{{context}}` is assembled server-side from the registered blocks (`task`, `edits`) — an empty selection uses the defaults, and an explicit selection wins. Developer hand edits to the checklist are passed as intent the refine must respect.
+`{{plan.context}}` is assembled server-side from the registered blocks (`task`, `edits`) — an empty selection uses the defaults, and an explicit selection wins. Developer hand edits to the checklist are passed as intent the refine must respect.
 
 ## UI
 

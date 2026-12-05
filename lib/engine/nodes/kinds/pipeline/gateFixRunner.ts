@@ -68,27 +68,21 @@ export class GateFixRunner {
     }
 
     const mode = this.ctxHelper.execMode(ctx);
-    const instructions = mode === "local" ? fixCheckoutInstruction(mrBranch) : "";
-    const guidance = input.guidance
-      ? `Developer guidance: ${input.guidance}`
-      : "";
+    const vars = {
+      "run.branch": mrBranch ?? "",
+      "ci.pipelineId": String(pipelineId),
+      "run.checkoutNote": mode === "local" ? fixCheckoutInstruction(mrBranch) : "",
+      "dev.message": input.message ? `Developer guidance: ${input.message}` : "",
+      "ci.logs": logs || "(logs unavailable)",
+    };
 
     // byte-parity rule (I7): internal-block whitespace is normalized inside
     // PromptLibrary — no per-node collapse, preview and run stay identical
     const prompt = input.prompt
       ? input.promptIsBody
-        ? prompts.assemblePrompt(
-            FIX_PROMPT_KEY,
-            { branch: mrBranch ?? "", pipelineId: String(pipelineId) },
-            { instructions, guidance, logs: logs || "(logs unavailable)" },
-            { body: input.prompt },
-          ).final
+        ? prompts.assemblePrompt(FIX_PROMPT_KEY, vars, { body: input.prompt }).final
         : input.prompt
-      : prompts.resolve(
-          FIX_PROMPT_KEY,
-          { branch: mrBranch ?? "", pipelineId: String(pipelineId) },
-          { instructions, guidance, logs: logs || "(logs unavailable)" },
-        );
+      : prompts.resolve(FIX_PROMPT_KEY, vars);
 
     await this.support.emitLifecycle(
       ctx.flow.id,

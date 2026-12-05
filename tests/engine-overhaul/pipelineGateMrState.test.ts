@@ -32,7 +32,7 @@ const harness = new FlowHarness({ db, flowEngine, templateStore });
 
 beforeAll(resetTestDatabase);
 
-const GATE_INPUT = { branchName: null, pipelineId: null, guidance: null, model: null, prompt: null, promptIsBody: false };
+const GATE_INPUT = { branchName: null, pipelineId: null, message: null, model: null, prompt: null, promptIsBody: false };
 
 /** A review agent result — the pushed run the gate's afterSuccess advance consumes. */
 const REVIEW_COMMENTS = JSON.stringify([

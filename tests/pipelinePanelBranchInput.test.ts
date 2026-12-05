@@ -151,21 +151,21 @@ describe("pipeline footer actions", () => {
     expect(html).not.toContain("Re-run CI gate");
   });
 
-  it("sends the selected nodeKey plus trimmed branch and guidance in the payload", () => {
+  it("sends the selected nodeKey plus trimmed branch and message in the payload", () => {
     expect(pipelineCheckPayload("selected-gate", "model-x", {
       branch: "  feat/external  ",
-      guidance: "  Fix CI  ",
+      message: "  Fix CI  ",
     })).toEqual({
       nodeKey: "selected-gate",
       model: "model-x",
       branch: "feat/external",
-      guidance: "Fix CI",
+      message: "Fix CI",
     });
-    expect(pipelineCheckPayload("ci", "", { branch: "  ", guidance: "" })).toEqual({
+    expect(pipelineCheckPayload("ci", "", { branch: "  ", message: "" })).toEqual({
       nodeKey: "ci",
       model: undefined,
       branch: undefined,
-      guidance: undefined,
+      message: undefined,
     });
   });
 

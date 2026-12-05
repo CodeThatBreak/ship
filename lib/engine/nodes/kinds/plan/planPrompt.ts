@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { prompts } from '../../../prompts/promptLibrary';
+import type { PromptVars } from '../../../prompts/vars/promptVars';
 import { type FlowCtx, type FlowContextHelper } from '../../shared/nodeSharedExports';
 import type { NodeRow } from '../../../../db/rows';
 import { PlanInput } from './schema';
@@ -22,23 +23,28 @@ export class PlanPromptBuilder {
     // a conversation turn carries no context-picker selection — the whole-mode
     // defaults (task, edits) are the recommendation (§4 "no mode state")
     const contextBlock = await this.context.assemble(ctx, { contextBlocks: [] });
-    return prompts.resolve('plan_refine', {}, { feedback: content, context: contextBlock });
+    return prompts.resolve('plan_refine', { 'dev.message': content, 'plan.context': contextBlock });
   }
 
   /** Whole-plan prompt: verbatim override or base plan template (first run). */
   async whole(ctx: FlowCtx, node: NodeRow, input: PlanInput): Promise<string> {
-    const baseCtx = { ticket: this.ctxHelper.taskContext(ctx), ticket_type: this.ctxHelper.taskLabel(ctx) };
     const refining = Boolean(input.prompt);
     const contextBlock = await this.context.assemble(ctx, input, {
-      // the base template already renders {{ticket}} — a task context block
-      // earns its place only on refinement prompts
+      // the base template body already renders {{task.context}} — a task
+      // context block earns its place in {{plan.context}} only on refinement
+      // prompts
       skip: refining ? [] : ['task'],
     });
+    const vars: PromptVars = {
+      'task.context': this.ctxHelper.taskContext(ctx),
+      'task.type': this.ctxHelper.taskLabel(ctx),
+      'plan.context': contextBlock,
+    };
     if (input.prompt) {
       return input.promptIsBody
-        ? prompts.assemblePrompt('plan', baseCtx, { context: contextBlock }, { body: input.prompt }).final
+        ? prompts.assemblePrompt('plan', vars, { body: input.prompt }).final
         : input.prompt;
     }
-    return prompts.resolve('plan', baseCtx, { context: contextBlock });
+    return prompts.resolve('plan', vars);
   }
 }

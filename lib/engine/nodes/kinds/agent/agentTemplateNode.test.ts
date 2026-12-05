@@ -21,7 +21,7 @@ assignTestDatabase();
 const { db } = await import("../../../../db/app");
 
 beforeAll(resetTestDatabase);
-const { nodeSupport } = await import("@/lib/composition/container");
+const { nodeSupport, engineParts } = await import("@/lib/composition/container");
 const { flowCtxHelper } = await import("../../shared/runContext");
 const { usageTracker } = await import("../../../harness/usageTracker");
 const { AgentRunner } = await import("../../../harness/agentRunner/agentRunner");
@@ -33,6 +33,7 @@ const { localGit } = await import("../../../../git/local");
 const { worktrees } = await import("../../../../git/worktrees");
 const { RUN_MODE } = await import("@/constants/execution");
 const { AgentTemplateNode } = await import("./agentTemplateNode");
+const { AGENT_TOKEN_ENV } = await import("../../../agentTools/constants/agentTools");
 import type { Started, AgentStartInput, ExecuteRunResult } from "../../../harness/types/agentRunTypes";
 import type { AgentRunResult } from "../../../ports/agentPort";
 import type { FlowCtx } from "../../shared/nodeSharedExports";
@@ -1098,5 +1099,150 @@ describe("AgentTemplateNode — the run-scoped output contract (instance config 
     );
 
     expect(recovered).toMatchObject({ kind: "manual" });
+  });
+});
+
+// ── §3.4 (single assembly): the tools block rides the prompt, preview == run ──
+
+/** Run a test with SERVER_PUBLIC_URL set (restored afterwards) — the
+ *  agent-tools block is advertised only when the server's public URL is
+ *  configured (step 08). */
+const withServerUrl = async (url: string, fn: () => Promise<void>): Promise<void> => {
+  const previous = process.env.SERVER_PUBLIC_URL;
+  process.env.SERVER_PUBLIC_URL = url;
+  try {
+    await fn();
+  } finally {
+    if (previous == null) delete process.env.SERVER_PUBLIC_URL;
+    else process.env.SERVER_PUBLIC_URL = previous;
+  }
+};
+
+/** The recorded input blob a run persisted (the UI/retry record). */
+const recordedInputOf = async (nodeId: string): Promise<Record<string, unknown>> => {
+  const row = (await testGet<{ input: Record<string, unknown> | null }>(`SELECT input FROM nodes WHERE id=$1`, nodeId))?.input;
+  if (row == null) throw new Error(`the run recorded no input blob (node ${nodeId})`);
+  return row;
+};
+
+describe("AgentRunNode — the tools block inside the assembly (prompt-mechanism §3.4)", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("the run prompt carries the tools block through the append seam (no raw concat)", async () => {
+    await withServerUrl("https://devflow.test", async () => {
+      const seeded = await seedAgentNode(121);
+      const runner = new StubRunner({ status: "finished", result: FINISHED_TEXT });
+      const node = agentNode(121, runner);
+
+      await node.run(seeded.ctx, { prompt: "Do the work" }, {});
+
+      const started = runner.starts[0];
+      if (started == null) throw new Error("the run never started an agent");
+      expect(started.prompt).toContain("Do the work");
+      expect(started.prompt).toContain("## Tools available");
+      expect(started.prompt).toContain(
+        `POST https://devflow.test/api/flows/${seeded.flowId}/nodes/agent_121/agent-tools`,
+      );
+      // the appended block is the appended text's tail — normalization keeps
+      // exactly one blank line between prompt and block
+      expect(started.prompt).toContain(
+        "\n\n## Tools available",
+      );
+      expect(started.prompt).not.toContain("\n\n\n");
+    });
+  });
+
+  it("no SERVER_PUBLIC_URL → no tools block (the pre-step-08 fence path)", async () => {
+    const seeded = await seedAgentNode(123);
+    const runner = new StubRunner({ status: "finished", result: FINISHED_TEXT });
+    const node = agentNode(123, runner);
+
+    await node.run(seeded.ctx, { prompt: "Do the work" }, {});
+
+    expect(runner.starts[0]?.prompt).toContain("Do the work");
+    expect(runner.starts[0]?.prompt).not.toContain("## Tools available");
+  });
+
+  it("the live capability token never enters the started prompt (the block references the env var) and the recorded blob stays redacted", async () => {
+    await withServerUrl("https://devflow.test", async () => {
+      const TOKEN = "tok_capability_parity_1";
+      const seeded = await seedAgentNode(122);
+      await testRun(`UPDATE nodes SET attempt_id=$1 WHERE id=$2`, "att_122", seeded.nodeId);
+      engineParts.attemptRegistry.mark(seeded.nodeId, "att_122", TOKEN);
+      try {
+        const runner = new StubRunner({ status: "finished", result: FINISHED_TEXT });
+        const node = agentNode(122, runner);
+
+        await node.run(seeded.ctx, { prompt: "Do the work" }, {});
+
+        const started = runner.starts[0];
+        if (started == null) throw new Error("the run never started an agent");
+        expect(started.prompt).toContain(`Bearer $${AGENT_TOKEN_ENV} (injected into your run environment)`);
+        expect(started.prompt).not.toContain(TOKEN);
+        // the recorded blob the UI/retry record shows is token-free too
+        expect(JSON.stringify(await recordedInputOf(seeded.nodeId))).not.toContain(TOKEN);
+      } finally {
+        engineParts.attemptRegistry.clear(seeded.nodeId);
+      }
+    });
+  });
+
+  it("the recorded input blob keeps the assembled prompt — the tools block is not baked into the retry record", async () => {
+    await withServerUrl("https://devflow.test", async () => {
+      const seeded = await seedAgentNode(124);
+      const runner = new StubRunner({ status: "finished", result: FINISHED_TEXT });
+      const node = agentNode(124, runner);
+
+      await node.run(seeded.ctx, { prompt: "Do the work" }, {});
+
+      // a retry re-rides the recorded prompt through the SAME append seam —
+      // baking the block into the record would double-append it
+      const recorded = await recordedInputOf(seeded.nodeId);
+      expect(recorded.prompt).not.toContain("## Tools available");
+      expect(runner.starts[0]?.prompt).toContain("## Tools available");
+    });
+  });
+});
+
+describe("AgentTemplateNode — preview parity (prompt-mechanism §3.4)", () => {
+  it("the preview's final is byte-identical to the run's start prompt for the same inputs, tools block included", async () => {
+    await withServerUrl("https://devflow.test", async () => {
+      const config = { prompt: "Investigate the flow {{task.key}}.", ...JSON_CONFIG };
+      const seeded = await seedAgentNode(125);
+      // the run's engine-merged config = the node's config snapshot
+      await testRun(`UPDATE nodes SET config=$1 WHERE id=$2`, JSON.stringify(config), seeded.nodeId);
+      const runner = new StubRunner({ status: "finished", result: '{"cost":1}' });
+      const node = new AgentTemplateNode(
+        { id: `nt_${125}`, name: LABEL, description: null, config: {} },
+        `agent_${125}`,
+        { runner },
+      );
+
+      await node.run(seeded.ctx, {}, config);
+
+      const nodeRow = await nodeSupport.nodeByKey(seeded.flowId, "agent_125");
+      if (nodeRow == null) throw new Error(`node row agent_125 missing on ${seeded.flowId}`);
+      const preview = await node.previewPrompt(seeded.ctx, nodeRow, {});
+      if (preview == null) throw new Error("expected a preview for a configured prompt");
+
+      expect(runner.starts[0]?.prompt).toContain("## Tools available");
+      // preview == run, byte for byte: body + contract directive + tools block
+      expect(preview.assembly.final).toBe(runner.starts[0]?.prompt);
+    });
+  });
+
+  it("a preview without a live attempt describes the token as issued at run start", async () => {
+    await withServerUrl("https://devflow.test", async () => {
+      const seeded = await seedAgentNode(126);
+      await testRun(`UPDATE nodes SET config=$1 WHERE id=$2`, JSON.stringify({ prompt: "Investigate." }), seeded.nodeId);
+      const node = agentNode(126, new StubRunner({ status: "finished", result: FINISHED_TEXT }));
+      const nodeRow = await nodeSupport.nodeByKey(seeded.flowId, "agent_126");
+      if (nodeRow == null) throw new Error(`node row agent_126 missing on ${seeded.flowId}`);
+
+      const preview = await node.previewPrompt(seeded.ctx, nodeRow, {});
+      if (preview == null) throw new Error("expected a preview for a configured prompt");
+
+      expect(preview.assembly.final).toContain("Authorization: Bearer <capability token — issued at run start>");
+    });
   });
 });
