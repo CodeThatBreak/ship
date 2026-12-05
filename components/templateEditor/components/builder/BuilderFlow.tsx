@@ -3,16 +3,20 @@
  * The flow canvas body (split from the BuilderCanvas container): maps the
  * page's draft graph onto @xyflow/react nodes/edges, routes RF change events
  * back to the page (moves, keyboard deletes, connects) and hosts the
- * helpers/MiniMap/controls. The provider wrapper lives in BuilderCanvas.
+ * helpers/MiniMap and the bottom-center control dock (undo/redo, zoom, fit
+ * view, minimap toggle, tidy layout — shadcn buttons; the attribution
+ * watermark is hidden via proOptions). The provider wrapper lives in
+ * BuilderCanvas.
  */
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
   Background,
-  Controls,
   MarkerType,
   MiniMap,
   Panel,
   ReactFlow,
+  useReactFlow,
+  useStore,
   type Connection,
   type Edge,
   type EdgeChange,
@@ -20,8 +24,11 @@ import {
   type NodeChange,
 } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { LayoutGrid } from "lucide-react";
+import { LayoutGrid, Map, Maximize, Minus, Plus, Redo2, Undo2 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { Button } from '../../../ui/button';
+import { Separator } from '../../../ui/separator';
+import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip';
 import type { EditorEdge, EditorNode } from '../../types';
 import { BuilderNodeView, type BuilderNodeData } from "./BuilderNodeView";
 import { BuilderEdgeView, edgeIndexOf, type BuilderEdgeData } from "./BuilderEdgeView";
@@ -60,8 +67,14 @@ export interface BuilderCanvasProps {
    *  node with a fresh unique key; read-only canvases don't invoke it) */
   onNodeDuplicate?: (key: string) => void;
   /** "Tidy layout" (Phase 6, G2): auto-arrange the nodes (dagre over the
-   *  draft graph) — rendered as a control beside the zoom controls */
+   *  draft graph) — an icon control in the bottom-center dock */
   onTidyLayout?: () => void;
+  /** structural undo/redo (the draft's snapshot stacks) — dock controls
+   *  beside the zoom controls; the header keeps its own buttons too */
+  canUndo?: boolean;
+  canRedo?: boolean;
+  onUndo?: () => void;
+  onRedo?: () => void;
   /** registers the screen→flow helper + fitView for the page (palette placement) */
   onApi?: (api: BuilderApi) => void;
 }
@@ -79,6 +92,52 @@ const edgeTypes = { template: BuilderEdgeView };
 
 type MeasuredSize = { width: number; height: number };
 
+/** canvas tuning values */
+const MIN_ZOOM = 0.3;
+const MAX_ZOOM = 1.75;
+const FIT_VIEW_OPTIONS = { padding: 0.25, maxZoom: 1 } as const;
+const ZOOM_ANIMATION = { duration: 150 } as const;
+
+/** An icon control in the canvas dock — shadcn button with a tooltip. */
+function DockButton({
+  label,
+  onClick,
+  disabled,
+  active,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  disabled?: boolean;
+  /** pressed state for toggles — the icon lights up while the feature is on */
+  active?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={label}
+            disabled={disabled}
+            aria-pressed={active === undefined ? undefined : active}
+            onClick={onClick}
+            className={cn(
+              "text-muted-foreground hover:text-foreground",
+              active && "bg-muted text-foreground",
+            )}
+          />
+        }
+      >
+        {children}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
 export function BuilderFlow(props: BuilderCanvasProps) {
   const [nodeMenu, setNodeMenu] = useState<{
     x: number;
@@ -91,6 +150,13 @@ export function BuilderFlow(props: BuilderCanvasProps) {
   // Flow re-adopts unmeasured nodes and dragging logs error #015 — nodes can
   // render at zero size until the observer measures them again.
   const [measured, setMeasured] = useState<Record<string, MeasuredSize>>({});
+  // the MiniMap is a preference, not data — toggled from the dock
+  const [showMiniMap, setShowMiniMap] = useState(true);
+  // Canvas controls (the dock replaces RF's default Controls): the canvas is
+  // inside ReactFlowProvider (BuilderCanvas), so the flow instance is
+  // available here.
+  const { zoomIn, zoomOut, fitView } = useReactFlow<FlowNode, FlowEdge>();
+  const zoom = useStore((s) => s.transform[2]);
 
   useEffect(() => {
     if (!nodeMenu) return;
@@ -225,36 +291,90 @@ export function BuilderFlow(props: BuilderCanvasProps) {
         return canConnectTemplateEdge(props.edges, c.source, c.target, branchLabel);
       }}
       fitView
-      fitViewOptions={{ padding: 0.25, maxZoom: 1 }}
-      minZoom={0.3}
-      maxZoom={1.75}
+      fitViewOptions={FIT_VIEW_OPTIONS}
+      minZoom={MIN_ZOOM}
+      maxZoom={MAX_ZOOM}
       deleteKeyCode={props.readonly ? null : ["Backspace", "Delete"]}
       defaultEdgeOptions={{ type: "template" }}
+      proOptions={{ hideAttribution: true }}
       colorMode="dark"
     >
       <Background gap={22} size={1.4} className="!bg-background" />
-      {!props.readonly && props.onTidyLayout && (
-        <Panel position="top-left">
-          <Button
-            variant="outline"
-            size="sm"
-            className="h-7 gap-1.5 rounded-lg bg-card/95 text-[11.5px] shadow-sm"
-            title="Auto-arrange the nodes left-to-right (positions autosave as a drag does)"
-            onClick={props.onTidyLayout}
+      <Panel position="bottom-center">
+        <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-card/85 p-1 shadow-panel backdrop-blur-md">
+          {!props.readonly && props.onUndo && props.onRedo && (
+            <>
+              <DockButton
+                label="Undo (⌘Z)"
+                onClick={props.onUndo}
+                disabled={!props.canUndo}
+              >
+                <Undo2 size={14} />
+              </DockButton>
+              <DockButton
+                label="Redo (⇧⌘Z)"
+                onClick={props.onRedo}
+                disabled={!props.canRedo}
+              >
+                <Redo2 size={14} />
+              </DockButton>
+              <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
+            </>
+          )}
+          <DockButton
+            label="Zoom out"
+            onClick={() => zoomOut(ZOOM_ANIMATION)}
+            disabled={zoom <= MIN_ZOOM}
           >
-            <LayoutGrid size={12} className="text-muted-foreground" /> Tidy layout
-          </Button>
-        </Panel>
+            <Minus size={14} />
+          </DockButton>
+          <span
+            className="w-11 select-none text-center text-[11px] font-medium tabular-nums text-muted-foreground"
+            title="Current zoom"
+          >
+            {Math.round(zoom * 100)}%
+          </span>
+          <DockButton
+            label="Zoom in"
+            onClick={() => zoomIn(ZOOM_ANIMATION)}
+            disabled={zoom >= MAX_ZOOM}
+          >
+            <Plus size={14} />
+          </DockButton>
+          <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
+          <DockButton label="Fit view" onClick={fitView}>
+            <Maximize size={14} />
+          </DockButton>
+          <DockButton
+            label={showMiniMap ? "Hide minimap" : "Show minimap"}
+            onClick={() => setShowMiniMap((s) => !s)}
+            active={showMiniMap}
+          >
+            <Map size={14} />
+          </DockButton>
+          {!props.readonly && props.onTidyLayout && (
+            <>
+              <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
+              <DockButton
+                label="Tidy layout — auto-arrange left to right"
+                onClick={props.onTidyLayout}
+              >
+                <LayoutGrid size={14} />
+              </DockButton>
+            </>
+          )}
+        </div>
+      </Panel>
+      {showMiniMap && (
+        <MiniMap
+          pannable
+          position="bottom-right"
+          className="!border !border-border !rounded-lg !bg-card overflow-hidden"
+          nodeColor={() => "#52525b"}
+          nodeStrokeColor={(n) => ((n.data as BuilderNodeData | undefined)?.selected ? "#3b82f6" : "transparent")}
+          maskColor="oklch(0.141 0.005 285.823 / 0.6)"
+        />
       )}
-      <Controls showInteractive={false} position="bottom-left" />
-      <MiniMap
-        pannable
-        position="bottom-right"
-        className="!border !border-border !rounded-lg !bg-card overflow-hidden"
-        nodeColor={() => "#52525b"}
-        nodeStrokeColor={(n) => ((n.data as BuilderNodeData | undefined)?.selected ? "#3b82f6" : "transparent")}
-        maskColor="oklch(0.141 0.005 285.823 / 0.6)"
-      />
       {props.onApi ? <ApiBridge onApi={props.onApi} /> : null}
       {nodeMenu && props.onNodeDuplicate ? (
         <div

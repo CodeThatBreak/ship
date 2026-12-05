@@ -244,8 +244,6 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         nodeCount={draft.nodes.length}
         edgeCount={draft.edges.length}
         readonly={readonly}
-        canUndo={machine.canUndo}
-        canRedo={machine.canRedo}
         dirty={machine.dirty}
         saving={saveApi.saving}
         layoutSync={layout.layoutSync}
@@ -254,8 +252,6 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
             requestLeave({ kind: "link", href: APP_ROUTES.TEMPLATES });
           else router.push(APP_ROUTES.TEMPLATES);
         }}
-        onUndo={machine.undo}
-        onRedo={machine.redo}
         onOpenSettings={() => setSettingsOpen(true)}
         onSave={saveApi.save}
       />
@@ -292,6 +288,10 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         onEdgeRemove={actions.removeEdge}
         onNodeDuplicate={actions.duplicateNode}
         onTidyLayout={actions.tidyLayout}
+        canUndo={machine.canUndo}
+        canRedo={machine.canRedo}
+        onUndo={machine.undo}
+        onRedo={machine.redo}
         onPaneClick={onPaneClick}
         onAddCatalogNode={actions.addCatalogNode}
         onAddKindNode={actions.addKindNode}

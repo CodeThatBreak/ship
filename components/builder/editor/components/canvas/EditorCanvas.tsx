@@ -39,6 +39,11 @@ export interface EditorCanvasProps {
   onEdgeRemove: (index: number) => void;
   onNodeDuplicate: (key: string) => void;
   onTidyLayout: () => void;
+  /** structural undo/redo from the draft machine — surfaced in the canvas dock */
+  canUndo: boolean;
+  canRedo: boolean;
+  onUndo: () => void;
+  onRedo: () => void;
   onPaneClick: () => void;
   onAddCatalogNode: (
     nodeTemplateId: string,
@@ -71,6 +76,10 @@ export function EditorCanvas({
   onEdgeRemove,
   onNodeDuplicate,
   onTidyLayout,
+  canUndo,
+  canRedo,
+  onUndo,
+  onRedo,
   onPaneClick,
   onAddCatalogNode,
   onAddKindNode,
@@ -106,6 +115,10 @@ export function EditorCanvas({
           onEdgeRemove={onEdgeRemove}
           onNodeDuplicate={onNodeDuplicate}
           onTidyLayout={onTidyLayout}
+          canUndo={canUndo}
+          canRedo={canRedo}
+          onUndo={onUndo}
+          onRedo={onRedo}
           onPaneClick={onPaneClick}
           onApi={onApi}
         />

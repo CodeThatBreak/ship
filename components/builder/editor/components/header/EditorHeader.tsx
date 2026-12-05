@@ -2,10 +2,11 @@
 /**
  * The builder's header bar: back link (guarded by the confirm dialog), the
  * template title + version/built-in badges, node/edge counts and the layout
- * autosave/"unsaved" annotations, then the flow-settings/undo/redo/save
- * actions (hidden while a read-only built-in is open).
+ * autosave/"unsaved" annotations, then the flow-settings/save actions
+ * (hidden while a read-only built-in is open). Undo/redo live in the
+ * canvas's bottom-center dock (BuilderFlow), not here.
  */
-import { ArrowLeft, LayoutTemplate, Lock, Redo2, Save, Settings2, Undo2 } from "lucide-react";
+import { ArrowLeft, LayoutTemplate, Lock, Save, Settings2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -22,14 +23,10 @@ export interface EditorHeaderProps {
   nodeCount: number;
   edgeCount: number;
   readonly: boolean;
-  canUndo: boolean;
-  canRedo: boolean;
   dirty: boolean;
   saving: boolean;
   layoutSync: LayoutSync;
   onBack: () => void;
-  onUndo: () => void;
-  onRedo: () => void;
   onOpenSettings: () => void;
   onSave: () => void;
 }
@@ -39,14 +36,10 @@ export function EditorHeader({
   nodeCount,
   edgeCount,
   readonly,
-  canUndo,
-  canRedo,
   dirty,
   saving,
   layoutSync,
   onBack,
-  onUndo,
-  onRedo,
   onOpenSettings,
   onSave,
 }: EditorHeaderProps) {
@@ -108,16 +101,6 @@ export function EditorHeader({
         <Button variant="outline" size="sm" onClick={onOpenSettings}>
           <Settings2 size={13} /> Flow settings
         </Button>
-      )}
-      {!readonly && (
-        <>
-          <Button variant="ghost" size="icon-sm" disabled={!canUndo} title="Undo (⌘Z)" onClick={onUndo}>
-            <Undo2 size={14} />
-          </Button>
-          <Button variant="ghost" size="icon-sm" disabled={!canRedo} title="Redo (⇧⌘Z)" onClick={onRedo}>
-            <Redo2 size={14} />
-          </Button>
-        </>
       )}
       {!readonly && (
         <Button size="sm" disabled={!dirty || saving} onClick={onSave}>
