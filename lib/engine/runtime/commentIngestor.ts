@@ -7,6 +7,7 @@ import { hostOf, type HostComment, type HostWebhookEvent } from "../ports/gitHos
 import { templateStore } from "../templates/templateStore";
 import { commentStore } from "./commentStore";
 import { TRIGGER_SOURCE } from "./triggers/constants/triggerSources";
+import { bounceQueuedCopy } from "./waits/constants/bounceCopy";
 import type { WaitStore } from "./waits/waitStore";
 import type { CommentIngestorHost } from "./types/commentIngestor";
 
@@ -72,11 +73,15 @@ export class CommentIngestor {
         await this.ingestComments(f.id, [event.comment], event.crNumber);
         const mins = Math.round((await this.waits.resolveDelayMs(f.id)) / 60_000);
         await this.waits.bounceCommentWaits(f.id);
+        // F4 (review-standalone-flows.md): the announce names the WAITING
+        // node (the shared node-neutral copy) — no debounced-comments
+        // listener holds a wait ⇒ nothing was queued, no phantom announce
+        const waitingKey = await templateStore.waitNodeKey(f.id, "comments");
+        if (!waitingKey) return;
         await db.emitEvent(f.id, null, "lifecycle",
-          `new MR comment from ${event.comment.author || "a reviewer"} — resolve queued for ` +
-          `${await this.waits.resolveScheduleLabel(f.id)} ` +
-          `(${mins} min quiet, then the pipeline gate)`,
-          { nodeKey: (await templateStore.waitNodeKey(f.id, "comments")) ?? undefined });
+          `new MR comment from ${event.comment.author || "a reviewer"} — ` +
+          bounceQueuedCopy(waitingKey, await this.waits.resolveScheduleLabel(f.id), mins),
+          { nodeKey: waitingKey });
         return;
       }
       const f = event.crNumber

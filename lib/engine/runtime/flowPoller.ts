@@ -19,6 +19,7 @@ import { JOB_KIND } from "./jobs/constants/jobVocabulary";
 import { scheduleFireDedupKey } from "./jobs/utils/jobDedupKeys";
 import { TRIGGER_SOURCE } from "./triggers/constants/triggerSources";
 import { isRealMrFlow } from "../utils/runMode";
+import { bounceQueuedCopy } from "./waits/constants/bounceCopy";
 import type { JobHandlers } from "./jobs/types/job";
 
 /**
@@ -304,12 +305,20 @@ export class FlowPoller {
       const countKey = branchName ? `${f.id}:${branchName}` : f.id;
       if (this.lastCommentCount.get(countKey) !== openCount) {
         this.lastCommentCount.set(countKey, openCount);
-        const mins = Math.round((await flowEngine.waitsStore.resolveDelayMs(f.id)) / 60_000);
+        // F4 (review-standalone-flows.md): the announce names the WAITING
+        // node (the shared node-neutral copy) — no debounced-comments
+        // listener holds a wait ⇒ nothing was queued, no phantom announce
+        const waitingKey = await templateStore.waitNodeKey(f.id, "comments");
+        if (!waitingKey) return;
+        const delayMs = await flowEngine.waitsStore.resolveDelayMs(f.id);
         await db.emitEvent(f.id, null, "lifecycle",
-          `${openCount} open comment(s)${branchName ? ` (${branchName})` : ""} — resolve queued for ` +
-          `${await flowEngine.waitsStore.resolveScheduleClock(f.id) ?? FlowPoller.clockIn(await flowEngine.waitsStore.resolveDelayMs(f.id))} ` +
-          `(${mins} min quiet, then the pipeline gate)`,
-          { nodeKey: (await templateStore.waitNodeKey(f.id, "comments")) ?? undefined });
+          `${openCount} open comment(s)${branchName ? ` (${branchName})` : ""} — ` +
+          bounceQueuedCopy(
+            waitingKey,
+            (await flowEngine.waitsStore.resolveScheduleClock(f.id)) ?? FlowPoller.clockIn(delayMs),
+            Math.round(delayMs / 60_000),
+          ),
+          { nodeKey: waitingKey });
       }
     }
   }

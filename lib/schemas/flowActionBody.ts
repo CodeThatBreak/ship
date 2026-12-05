@@ -36,6 +36,7 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal(FLOW_ACTION.REVIEW),
     model: z.string().optional(),
+    branch: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.RETRY),

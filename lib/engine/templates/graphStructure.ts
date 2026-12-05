@@ -56,6 +56,16 @@ const DEBOUNCED_PIPELINE_MESSAGE =
 const ENTRY_BUILD_PLAN_MESSAGE =
   "an entry auto build has no plan source — put a plan node upstream, or feed plan via the node's input_map";
 
+/** E3 (review-standalone-flows.md): an entry-position auto review with no
+ *  `branchName` mapping has no MR source at creation time — the review input
+ *  contract is thin (every field optional), so the trigger passes validation
+ *  with an empty input, runs, and dies on the resolver's NO_MERGE_REQUEST_YET
+ *  throw, burning a failed node at every flow creation (the A4 precedent:
+ *  block the misconfiguration at authoring time). The MR's existence is
+ *  runtime knowledge, so the lint checks the input_map only. */
+const ENTRY_REVIEW_BRANCH_MESSAGE =
+  "an entry auto review has no merge request source — put a build or pipeline upstream, map branchName via the node's input_map, or use the debounced-comments trigger to wait for an attached MR";
+
 /** H7 (pipeline-external-watch.md): `debounced` + `wait_for: pipeline` is a
  *  misconfiguration — the debounced arm path only handles the comments source,
  *  so the node would hold `pending` forever. Blocked at authoring time (the
@@ -102,6 +112,35 @@ const lintEntryBuildPlanSource = (
   problems.push({
     where: `node "${key}"`,
     message: ENTRY_BUILD_PLAN_MESSAGE,
+    nodeKey: key,
+  });
+};
+
+/** E3 (review-standalone-flows.md): fires when a built-in review node is
+ *  ENTRY-position (no incoming `next` edge — loop edges do not disqualify,
+ *  the same isEntryPosition rule A4 reads), its trigger is `auto` and does
+ *  not wait on `webhook`/`timer` (and `debounced-comments` never gets here —
+ *  its trigger type already defers the run until an MR can exist), and the
+ *  node's input_map has no `branchName` mapping. Mirrors
+ *  lintEntryBuildPlanSource shape-for-shape. */
+const lintEntryReviewBranchSource = (
+  node: GraphStructureNode,
+  key: string,
+  nt: GraphStructureNodeTemplate | null,
+  problems: LintProblem[],
+): void => {
+  if (!nt?.isBuiltin || nt.key !== NODE_KEYS.REVIEW) return;
+  if (node.trigger == null || typeof node.trigger !== "object" || Array.isArray(node.trigger)) return;
+  const rec = node.trigger as Record<string, unknown>;
+  if (rec.type !== NODE_TRIGGER_TYPE.AUTO) return;
+  const waitFor = typeof rec.wait_for === "string" ? rec.wait_for : rec.waitFor;
+  if (waitFor === WAIT_FOR.WEBHOOK || waitFor === WAIT_FOR.TIMER) return;
+  // presence check only — value evaluation is runtime work (the A4 trade-off)
+  const branchExpr = node.inputMap?.branchName;
+  if (typeof branchExpr === "string" && branchExpr.trim()) return;
+  problems.push({
+    where: `node "${key}"`,
+    message: ENTRY_REVIEW_BRANCH_MESSAGE,
     nodeKey: key,
   });
 };
@@ -278,7 +317,9 @@ export const lintGraphStructure = (
     // mirror entryPositionStart.isEntryPosition: an incoming `next` edge means
     // an upstream completion will arm the node; loop edges do not disqualify
     if (incomingNext.has(key)) continue;
-    lintEntryBuildPlanSource(n, key, resolveNodeTemplate(n), problems);
+    const nt = resolveNodeTemplate(n);
+    lintEntryBuildPlanSource(n, key, nt, problems);
+    lintEntryReviewBranchSource(n, key, nt, problems);
   }
 
   const nextAdj = new Map<string, string[]>();

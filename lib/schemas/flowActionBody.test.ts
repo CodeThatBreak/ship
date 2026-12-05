@@ -42,6 +42,24 @@ describe("flowActionBodySchema", () => {
     expect(result).toHaveProperty("branch", "feat/external");
   });
 
+  it("preserves the branch lever on the review action (C1 — the resolve row's shape)", () => {
+    const result = flowActionBodySchema.parse({
+      action: FLOW_ACTION.REVIEW,
+      model: "claude-sonnet",
+      branch: "feat/external",
+    });
+    expect(result).toHaveProperty("branch", "feat/external");
+    expect(result).toHaveProperty("model", "claude-sonnet");
+  });
+
+  it("rejects an empty branch on the review action (same shape as resolve's)", () => {
+    const result = flowActionBodySchema.safeParse({
+      action: FLOW_ACTION.REVIEW,
+      branch: "",
+    });
+    expect(result.success).toBe(false);
+  });
+
   it("preserves an explicitly selected pipeline node and rejects an empty key", () => {
     const result = flowActionBodySchema.parse({
       action: FLOW_ACTION.PIPELINE,

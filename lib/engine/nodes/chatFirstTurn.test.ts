@@ -35,6 +35,7 @@ const { branchStore } = await import("./kinds/build/branchStore");
 const { RESOLVE_CHAT_HINT } = await import("./kinds/resolve/constants/chatHint");
 const { PIPELINE_CHAT_HINT } = await import("./kinds/pipeline/constants/chatHint");
 const { BUILD_CHAT_HINT } = await import("./kinds/build/constants/chatHint");
+const { REVIEW_CHAT_HINT } = await import("./kinds/review/constants/chatHint");
 type FlowCtx = import("./shared/nodeSharedExports").FlowCtx;
 type FlowContextHelper = import("./shared/nodeSharedExports").FlowContextHelper;
 type NodeSupport = import("./shared/nodeSupport").NodeSupport;
@@ -286,6 +287,21 @@ describe("ReviewNode chat", () => {
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
     expect(turn.prompt).toContain("Extra review focus from the developer: Focus on naming");
     expect(turn.prompt).toContain("@@ -1 +1 @@"); // diff run data still present
+  });
+
+  it("B2: an unresolvable first turn answers the levers hint — no claim, no run", async () => {
+    const j = newJournal();
+    const def = new ReviewNode(stubSupport(j, nodeRow()), stubRunner(j, ["hello"]), ctxHelper);
+    // no flow MR and no branch fact with one — the resolver probe throws
+    const reply = await def.chat(
+      { ...ctx, flow: { ...ctx.flow, mrIid: null, mrBranch: null } },
+      "review it",
+    );
+    expect(reply).toBe(REVIEW_CHAT_HINT);
+    expect(j.startAgentInputs).toHaveLength(0);
+    expect(j.labels).toEqual([]);
+    // no claim or status write happened
+    expect(j.nodePatches).toEqual([]);
   });
 });
 

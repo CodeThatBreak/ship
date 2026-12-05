@@ -24,7 +24,7 @@ const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<Tri
     case FLOW_ACTION.RESOLVE:
       return flowEngine.chain.triggerResolve(flowId, body.model, undefined, body.branch);
     case FLOW_ACTION.REVIEW:
-      return flowEngine.chain.triggerReview(flowId, body.model);
+      return flowEngine.chain.triggerReview(flowId, body.model, undefined, body.branch);
     case FLOW_ACTION.RETRY:
       return flowEngine.retries.retryNode(flowId, body.nodeKey);
     case FLOW_ACTION.CANCEL:

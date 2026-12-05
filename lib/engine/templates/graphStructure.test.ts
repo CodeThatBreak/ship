@@ -26,6 +26,18 @@ const resolve = (node: GraphStructureNode) => {
   if (node.nodeTemplateId === "nt_build") {
     return { kind: "builtin", key: "build", isBuiltin: true };
   }
+  if (node.nodeTemplateId === "nt_plan") {
+    return { kind: "builtin", key: "plan", isBuiltin: true };
+  }
+  if (node.nodeTemplateId === "nt_pipeline") {
+    return { kind: "builtin", key: "pipeline", isBuiltin: true };
+  }
+  if (node.nodeTemplateId === "nt_review") {
+    return { kind: "builtin", key: "review", isBuiltin: true };
+  }
+  if (node.nodeTemplateId === "nt_resolve") {
+    return { kind: "builtin", key: "resolve", isBuiltin: true };
+  }
   return null;
 };
 
@@ -167,5 +179,92 @@ describe("lintGraphStructure — the entry-build plan-source rule (A4)", () => {
       resolve,
     );
     expect(problems.some((p) => /no plan source/.test(p.message))).toBe(true);
+  });
+});
+
+describe("lintGraphStructure — the entry-review branch-source rule (E3)", () => {
+  const reviewNode = (node: Partial<GraphStructureNode> = {}): GraphStructureNode => ({
+    key: "review",
+    nodeTemplateId: "nt_review",
+    ...node,
+  });
+
+  it("rejects an entry auto review with no branchName mapping, with the exact message (E3)", () => {
+    const problems = lintGraphStructure(
+      [reviewNode({ trigger: { type: "auto" } })],
+      [],
+      resolve,
+    );
+    const blocked = problems.find((p) => p.nodeKey === "review");
+    expect(blocked?.message).toBe(
+      "an entry auto review has no merge request source — put a build or pipeline upstream, map branchName via the node's input_map, or use the debounced-comments trigger to wait for an attached MR",
+    );
+  });
+
+  it("accepts an entry debounced-comments review (it arms and waits for an attached MR — E1)", () => {
+    const problems = lintGraphStructure(
+      [reviewNode({ trigger: { type: "debounced", minutes: 10, wait_for: "comments" } })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts an entry auto review whose wait_for is webhook (E4 — it defers until delivery time)", () => {
+    const problems = lintGraphStructure(
+      [reviewNode({ trigger: { type: "auto", wait_for: "webhook" } })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts an entry auto review whose wait_for is timer (E4 — it defers until delivery time)", () => {
+    const problems = lintGraphStructure(
+      [reviewNode({ trigger: { type: "auto", wait_for: "timer" } })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts an entry auto review fed branchName via inputMap (E5 — the resolver adopts on the run)", () => {
+    const problems = lintGraphStructure(
+      [reviewNode({
+        trigger: { type: "auto" },
+        inputMap: { branchName: "trigger.payload.branch" },
+      })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts the SDLC chain shape (the pipeline → review edge makes the auto review non-entry)", () => {
+    const nodes: GraphStructureNode[] = [
+      { key: "plan", nodeTemplateId: "nt_plan", trigger: { type: "manual" } },
+      { key: "build", nodeTemplateId: "nt_build", trigger: { type: "auto", wait_for_approval: true } },
+      { key: "pipeline", nodeTemplateId: "nt_pipeline", trigger: { type: "auto", wait_for: "pipeline" } },
+      { key: "review", nodeTemplateId: "nt_review", trigger: { type: "auto" } },
+      { key: "resolve", nodeTemplateId: "nt_resolve", trigger: { type: "debounced", minutes: 10, wait_for: "comments" } },
+    ];
+    const edges: GraphStructureEdge[] = [
+      { from: "plan", to: "build", kind: "next" },
+      { from: "build", to: "pipeline", kind: "next" },
+      { from: "pipeline", to: "review", kind: "next" },
+      { from: "review", to: "resolve", kind: "next" },
+      { from: "resolve", to: "pipeline", kind: "loop", condition: "nodes.resolve.output.pushed = true" },
+    ];
+    const problems = lintGraphStructure(nodes, edges, resolve);
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts a non-entry review with a plain auto trigger (upstream completion arms it)", () => {
+    const problems = lintGraphStructure(
+      [agent("builder"), reviewNode({ trigger: { type: "auto" } })],
+      [{ from: "builder", to: "review", kind: "next" }],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
   });
 });

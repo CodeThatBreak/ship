@@ -279,10 +279,20 @@ export class SdlcChain {
    * Manual review run (Run button / API): run the stage, then the edges.
    * The claim (manualStage from-set + chain guard) replaces the `chainBusy`
    * throw (step 06) — a busy chain loses the claim and emits the skip event.
+   * A template with no review node throws the typed `NotFoundError` (C3,
+   * the triggerResolve shape — the bare `Error` was drift the domain rules
+   * target). `branch` (C1, the panel/API attach lever for a standalone
+   * review) feeds the run input's `branchName` — poller and chat callers
+   * pass none and review as before.
    */
-  async triggerReview(flowId: string, model?: string, source: TriggerSource = TRIGGER_SOURCE.UI): Promise<TriggerResult> {
+  async triggerReview(
+    flowId: string,
+    model?: string,
+    source: TriggerSource = TRIGGER_SOURCE.UI,
+    branch?: string,
+  ): Promise<TriggerResult> {
     const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
-    if (!reviewKey) throw new Error("this flow template has no review node");
+    if (!reviewKey) throw new NotFoundError("node", "review");
     const result = await this.host.claimTrigger({
       flowId,
       nodeKey: reviewKey,
@@ -293,7 +303,7 @@ export class SdlcChain {
     if (!result.started) return result;
     this.host.bg(flowId, reviewKey, async () => {
       await this.host.runNode(flowId, reviewKey, {
-        instructions: null, branchName: null, model: model ?? null,
+        instructions: null, branchName: branch ?? null, model: model ?? null,
       });
       await this.host.postTerminal(flowId, reviewKey);
     });

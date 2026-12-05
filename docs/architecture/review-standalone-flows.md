@@ -1,7 +1,7 @@
 ---
 node_key: review
 kind: builtin
-status: draft
+status: current
 owner: engine+flows
 last_reviewed: 2026-12-05
 ---
@@ -28,6 +28,20 @@ named run), gains the `branch` attach lever on the action and the panel, answers
 turn with a hint instead of a 500, refuses merged/closed MRs with zero agent spend, and gets the
 same authoring-time lint its siblings delivered. UX refinement rides the shapes the siblings
 delivered: the resolve-style branch input in `ReviewView`, a chat hint, and the entry-shape lint.
+
+**Implemented.** All three phases landed: the MR-state gate (a merged/closed CR is a terminal
+`done` with `comments: 0`, artifact `posted: 0`, and the explicit event — the CR is now fetched
+before the diff so the check is free), the `REVIEW_CHAT_HINT` first-turn probe (no claim, no
+run, no 500), the typed `NotFoundError` for a missing review node, and the node-neutral bounce
+copy (`<node> queued for HH:MM — N min quiet`; no event fires when no debounced-comments listener
+holds a wait — no phantom announces, a deliberate honesty change flagged in the roll); the
+`branch` lever on the `review` action through schema → route → `triggerReview` (C2 pin: no
+branch stays byte-identical), the `ReviewView` branch input + coverage-driven comment inbox
+(client-side `hasMrCoverage` — the panel payload already ships branch-fact rows, so no server
+flag was needed) + the `hasResolveNode` footer guard, the entry-review structure lint
+(`ENTRY_REVIEW_BRANCH_MESSAGE`, debounced/webhook/timer shapes exempt), and
+[`review-node.md`](./review-node.md) updated in the same PR. The case matrix keeps its
+design-time status column as the record of what changed.
 
 ## Motivation
 
@@ -282,9 +296,9 @@ MR-source lever is the action's `branch`, `run_node`'s input, and the template's
 
 | Phase | Content | Depends on | Status |
 | --- | --- | --- | --- |
-| 1 — honesty & gates | The MR-state gate at target resolution (D1) with the `isMrClosed` vocabulary reuse; `REVIEW_CHAT_HINT` + the first-turn resolver probe (B2); `triggerReview`'s missing-node throw → `NotFoundError` (C3); the node-neutral bounce copy (F4 — shared poller/ingestor copy, flagged); SDLC pins (A4, B1, B4, F1/F2) | — | planned |
-| 2 — levers & UI | `branch` on the `review` action through the schema, route, and `triggerReview` (C1/C2); `ReviewView` branch input + footer states (H1); the `hasMrCoverage` payload flag + inbox coverage (H2/H3); the resolve-button graph guard (H4) | Phase 1's constants file exists (the hint ships in the same constants folder) | planned |
-| 3 — lint & docs | The entry-review structure lint (E3's blocked shape) at save/validate/import; the lint message constant; `review-node.md` updated in the same PR (standalone levers, the MR-state gate, the always-review stance); this doc flips to `current` | independent of Phases 1–2 | planned |
+| 1 — honesty & gates | The MR-state gate at target resolution (D1) with the `isMrClosed` vocabulary reuse; `REVIEW_CHAT_HINT` + the first-turn resolver probe (B2); `triggerReview`'s missing-node throw → `NotFoundError` (C3); the node-neutral bounce copy (F4 — shared poller/ingestor copy, flagged); SDLC pins (A4, B1, B4, F1/F2) | — | delivered |
+| 2 — levers & UI | `branch` on the `review` action through the schema, route, and `triggerReview` (C1/C2); `ReviewView` branch input + footer states (H1); the `hasMrCoverage` payload flag + inbox coverage (H2/H3); the resolve-button graph guard (H4) | Phase 1's constants file exists (the hint ships in the same constants folder) | delivered |
+| 3 — lint & docs | The entry-review structure lint (E3's blocked shape) at save/validate/import; the lint message constant; `review-node.md` updated in the same PR (standalone levers, the MR-state gate, the always-review stance); this doc flips to `current` | independent of Phases 1–2 | delivered |
 
 ## Testing matrix
 

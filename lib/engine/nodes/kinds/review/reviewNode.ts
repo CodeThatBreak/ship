@@ -21,11 +21,14 @@ import { mcpSourcesSchema } from "../../../templates/schemas/mcpSources";
 import { configNumber, configString, mcpSourcesOf, mcpSourceConfigFields } from "../../../templates/nodeConfig";
 import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import { ReviewConsumes, ReviewInput, ReviewOutput } from "./schema";
+import { isMrClosed } from "../resolve/constants/mrStates";
 import {
   parseReviewComments,
   readPostedCommentHashes,
   reviewCommentPostHash,
 } from "./reviewComments";
+import { mrStateGateOutcome } from "./utils/mrStateGateOutcome";
+import { REVIEW_CHAT_HINT } from "./constants/chatHint";
 
 /** The review kind's node definition (§T3 chain review role, §T4 refinable): runs the AI review of the MR diff and declares the contract/config below. Definition only — execution lives in AgentRunNode + the kind's collaborators; this class never writes status directly. */
 export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
@@ -142,8 +145,17 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     const repoUrl = ctx.flow.repoUrl ?? "";
     const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
 
-    const changes = await host.getChanges(repoUrl, mrIid);
+    // D1: the CR is read BEFORE the diff (the inline path needs its diffRefs
+    // anyway) so the MR-state gate is free — a merged/closed MR is a terminal
+    // `done` with ZERO agent spend (resolve F-R13); shaping: mrStateGateOutcome.
     const changeRequest = await host.getChangeRequest(repoUrl, mrIid);
+    if (isMrClosed(changeRequest.state)) {
+      return await this.applyOutcome(ctx, mrStateGateOutcome(mrIid, input.branchName, (o) =>
+        this.outputSchema.parse(o),
+      ));
+    }
+
+    const changes = await host.getChanges(repoUrl, mrIid);
     const rawDiff = changes.changes
       .map((c) => `--- ${c.oldPath}\n+++ ${c.newPath}\n${c.diff}`)
       .join("\n");
@@ -379,10 +391,18 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
   /**
    * The first turn on a never-run node runs the review with the message as
    * the prompt body (the shape the retired prompt modal produced); turns
-   * after a run are the `instructions` refine.
+   * after a run are the `instructions` refine. B2: the first turn probes the
+   * resolver BEFORE running — an unresolvable MR target answers with the
+   * levers hint instead of the resolver's throw (no claim, no run, no 500;
+   * the unnamed fallback is DB-only, so the probe never contacts the host).
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     if (this.isFirstTurn(await this.node(ctx))) {
+      try {
+        await mrTargetResolver.resolve(ctx, null);
+      } catch {
+        return REVIEW_CHAT_HINT;
+      }
       const outcome = await this.run(
         ctx,
         ReviewInput.parse({ prompt: content, promptIsBody: true, model: model ?? null }),

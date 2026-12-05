@@ -129,7 +129,7 @@ Compact table: **Concern → primary file(s)** for navigation.
 | [pipeline-node.md](./pipeline-node.md) | Pipeline — CI gate, bounded fix agent, manual re-check |
 | [pipeline-external-watch.md](./pipeline-external-watch.md) | Pipeline gate — external-branch adoption, watch mode, MR-state release, status propagation (landed design) |
 | [review-node.md](./review-node.md) | Review — AI review of the MR diff, comment posting, thread inbox |
-| [review-standalone-flows.md](./review-standalone-flows.md) | Review — standalone review flows, the branch lever, MR-state gate, entry-shape lint (plan) |
+| [review-standalone-flows.md](./review-standalone-flows.md) | Review — standalone review flows, the branch lever, MR-state gate, entry-shape lint (landed design) |
 | [resolve-node.md](./resolve-node.md) | Resolve — debounced comment fixes, thread closing, review loop |
 | [declarative-nodes.md](./declarative-nodes.md) | Declarative (template-defined) node kinds: agent, decision, http, script |
 
