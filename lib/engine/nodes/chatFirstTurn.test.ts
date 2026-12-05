@@ -34,6 +34,7 @@ const { db } = await import("../../db/app");
 const { branchStore } = await import("./kinds/build/branchStore");
 const { RESOLVE_CHAT_HINT } = await import("./kinds/resolve/constants/chatHint");
 const { PIPELINE_CHAT_HINT } = await import("./kinds/pipeline/constants/chatHint");
+const { BUILD_CHAT_HINT } = await import("./kinds/build/constants/chatHint");
 type FlowCtx = import("./shared/nodeSharedExports").FlowCtx;
 type FlowContextHelper = import("./shared/nodeSharedExports").FlowContextHelper;
 type NodeSupport = import("./shared/nodeSupport").NodeSupport;
@@ -527,11 +528,21 @@ describe("BuildNode chat", () => {
     });
   });
 
-  it("a never-run build with no approved plan refuses with the trigger's error", async () => {
+  it("B2: a first turn with nothing materializable answers the levers hint — no claim, no run", async () => {
     const j = newJournal();
-    const support = stubSupport(j, nodeRow({ nodeKey: "build", type: "build" }));
-    const def = new BuildNode(support, stubRunner(j, []), ctxHelper);
-    await expect(def.chat(ctx, "go")).rejects.toThrow("no plan to build — approve the plan first");
+    // no plan artifact (the base stub's latestArtifact) and no build instance
+    // `input_map` mapping — the materializability probe resolves null
+    const support = stubSupport(j, nodeRow({ nodeKey: "build", type: "build" })) as NodeSupport & {
+      nodeByType: (...args: unknown[]) => unknown;
+    };
+    support.nodeByType = () => Promise.resolve(null);
+    const def = new BuildNode(support as NodeSupport, stubRunner(j, []), ctxHelper);
+    const reply = await def.chat(ctx, "go");
+    expect(reply).toBe(BUILD_CHAT_HINT);
+    expect(j.startAgentInputs).toHaveLength(0);
+    expect(j.labels).toEqual([]);
+    // no gate claim or status write happened
+    expect(j.nodePatches).toEqual([]);
   });
 
   it("second turn after a run: the message is the feedback refine", async () => {

@@ -21,6 +21,7 @@ import { BuildPromptAssembler } from "./buildPromptAssembler";
 import { BuildFinalizer } from "./buildFinalizer";
 import { AGENT_TOOL_SETS } from "../../../agentTools/constants/agentTools";
 import { BuildConsumes, BuildInput, BuildOutput } from "./schema";
+import { BUILD_CHAT_HINT } from "./constants/chatHint";
 
 /**
  * The build def (the SDLC chain's code stage): one approved plan materializes
@@ -121,7 +122,17 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     }
 
     const mode = this.ctxHelper.execMode(ctx);
-    const branch = this.buildRun.branchName(ctx, config);
+    // C1–C3 (build-standalone-flows.md): `input.branchName` now selects the
+    // branch a WHOLE build runs on — the named branch fact's git ref,
+    // resolved through the same guard the commit-fix path uses (a missing or
+    // ref-less fact fails typed). It replaces the computed branch everywhere
+    // the computed one currently flows: the worktree bind (the delivered
+    // origin-only worktree fallback resolves an origin-only name), the local
+    // startingRef, the branch-dependent prompt assembly, and the finalizer's
+    // branch argument. The SDLC chain's inputs always carry null → computed.
+    const branch = input.branchName
+      ? await this.namedBranchRef(ctx, input.branchName, "build on it")
+      : this.buildRun.branchName(ctx, config);
     const label = "build";
 
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, branch, node.id);
@@ -131,7 +142,16 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       promptOverride: input.prompt,
       promptIsBody: input.promptIsBody ?? false,
       setupNote,
+      branch: input.branchName ? branch : undefined,
     })).assembly.final;
+
+    // C1: a named-branch build starts from the fact's git ref in BOTH modes —
+    // locally the worktree is already bound to it; in cloud the agent branches
+    // off it instead of the default ref (a computed build keeps the
+    // default-ref start — the SDLC byte-parity).
+    const startingRef = mode === "local" || input.branchName
+      ? branch
+      : (ctx.repo?.defaultBranch ?? "main");
 
     return this.execute(ctx, {
       input: { ...input, prompt },
@@ -141,15 +161,41 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
         name: `build ${ctx.task.key}`,
         autoCreatePR: false,
         // worktree mode: the branch already exists (created with the worktree);
-        // cloud mode: the agent branches off the default ref itself
-        startingRef: mode === "local" ? branch : (ctx.repo?.defaultBranch ?? "main"),
+        // cloud mode: a computed build branches off the default ref, a
+        // named-branch build off the fact's git ref (C1)
+        startingRef,
         cwd: worktree ?? undefined,
         model: input.model,
         settingSources: mcpSourcesOf(config),
       },
       label,
-      finalize: (result) => this.finisher.finalize(ctx, result, branch, node.id),
+      // C1: on a named-branch build the finalizer records the named branch
+      // outright (the refine precedent `input.branchName ? gitBranch :
+      // detected`) — the detection path is for computed branches the agent
+      // may have renamed.
+      finalize: (result) =>
+        this.finisher.finalize(ctx, result, branch, node.id, { namedBranch: Boolean(input.branchName) }),
     });
+  }
+
+  /**
+   * The ONE branch-fact guard the whole-build (`run`) and commit-fix
+   * (`refine`) paths resolve a named `input.branchName` through, so the two
+   * cannot drift (build-standalone-flows.md C2/C3/E2). `branchStore.gitBranch`
+   * collapses "no row" and "row without gitBranch" into one null; the honest
+   * behavior distinguishes them — both cases fail typed with the message
+   * naming the fact, and the purpose tail keeps the refine path's commit-fix
+   * copy byte-identical.
+   */
+  private async namedBranchRef(ctx: FlowCtx, branchName: string, purpose: string): Promise<string> {
+    const fact = await branchStore.find(ctx.flow.id, branchName);
+    if (!fact) {
+      throw new Error(`branch fact "${branchName}" does not exist — cannot ${purpose}`);
+    }
+    if (!fact.gitBranch) {
+      throw new Error(`branch fact "${branchName}" has no git branch — cannot ${purpose}`);
+    }
+    return fact.gitBranch;
   }
 
   /** Chat-driven changes: follow up on the build agent, regenerate the diff. */
@@ -161,7 +207,10 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       // no build agent yet — a full build with the latest plan + note. Step 05:
       // WITHOUT a plan this used to build from an empty string (the
       // `(plan?.content ?? "")` silent default) — refuse loudly instead.
-      const plan = await this.support.latestArtifact(ctx.flow.id, "plan");
+      // A9 (build-standalone-flows.md): the read is the SAME nodeType-filtered
+      // one `approvedPlan` uses — one "latest plan" definition per kind; the
+      // old unfiltered read could reach across node kinds.
+      const plan = await this.support.latestArtifact(ctx.flow.id, "plan", { nodeType: NODE_KEYS.PLAN });
       if (!plan?.content) {
         throw new Error("build refine has no build agent to follow up on and no approved plan to build from — start a build first");
       }
@@ -175,11 +224,9 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     const config = await this.nodeConfig(ctx);
     let gitBranch = this.buildRun.flowBranch(ctx);
     if (input.branchName) {
-      const persisted = await branchStore.gitBranch(ctx.flow.id, input.branchName);
-      if (!persisted) {
-        throw new Error(`branch fact "${input.branchName}" has no git branch — cannot run a commit fix on it`);
-      }
-      gitBranch = persisted;
+      // the same shared guard run() resolves through (C2/C3) — the commit-fix
+      // copy is preserved byte-identically through the purpose tail
+      gitBranch = await this.namedBranchRef(ctx, input.branchName, "run a commit fix on it");
     }
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, gitBranch, node.id);
     prompt += this.buildRun.setupAdvisory(setupNote);
@@ -215,17 +262,24 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
 
   /**
    * The first turn on a never-run node IS the build prompt: the composer's
-   * message is the build's prompt body, with the approved plan as the run's
-   * input (the composer-as-prompt shape plan introduced — the composer is
-   * prefilled with build's prompt body, which already renders the plan).
+   * message is the build's prompt body, with the materialized plan as the
+   * run's input (the composer-as-prompt shape plan introduced — the composer
+   * is prefilled with build's prompt body, which already renders the plan).
+   * B2 (build-standalone-flows.md): when nothing is materializable (no plan
+   * artifact AND no `input_map.plan`), the turn answers the
+   * {@link BUILD_CHAT_HINT} — no claim, no run, no 500 (the C5 pattern).
    * Turns after a run are the `feedback` refine.
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     if (this.isFirstTurn(await this.node(ctx))) {
+      // probe plan materializability (artifact OR mapped — the same read the
+      // trigger's fallback uses) BEFORE claiming anything
+      const plan = await this.triggerPlanner.materializablePlan(ctx);
+      if (!plan) return BUILD_CHAT_HINT;
       const outcome = await this.run(
         ctx,
         this.inputSchema.parse({
-          plan: (await this.triggerPlanner.approvedPlan(ctx)).content,
+          plan,
           prompt: content,
           promptIsBody: true,
           model: model ?? null,
@@ -267,9 +321,31 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     if (result.status !== "finished") {
       return { kind: "manual", reason: `the build run ended with ${result.status} — the branch state is re-derived on retry` };
     }
-    const branch = this.buildRun.reportedBranch(result) ?? this.buildRun.flowBranch(ctx);
+    // C8 (build-standalone-flows.md): recovery prefers the recorded input's
+    // `branchName` — the named branch fact's git ref, re-resolved through the
+    // store — over the agent-reported branch. A missing or ref-less fact
+    // during recovery must NOT crash the recovery loop: it falls back to the
+    // existing selection below (the retry path's shared branch-fact guard
+    // surfaces the fact miss typed).
+    const recorded = await this.recordedNamedBranchRef(ctx, node);
+    const branch = recorded ?? this.buildRun.reportedBranch(result) ?? this.buildRun.flowBranch(ctx);
     await this.recoverBranch(ctx, node, branch, note);
     return { kind: "recovered" };
+  }
+
+  /**
+   * The recorded input blob's `branchName` fact ref (C8) — null when the node
+   * carries no blob, the field is absent/non-string, or the fact does not
+   * resolve. The blob is a parsed jsonb object shape-checked here; recovery
+   * treats every miss as "no recorded branch", never as a failure.
+   */
+  private async recordedNamedBranchRef(ctx: FlowCtx, node: NodeRow): Promise<string | null> {
+    const input = node.input;
+    if (input == null || typeof input !== "object" || Array.isArray(input)) return null;
+    const branchName: unknown = input.branchName;
+    if (typeof branchName !== "string" || branchName.length === 0) return null;
+    const fact = await branchStore.find(ctx.flow.id, branchName);
+    return fact?.gitBranch ?? null;
   }
 
   /** Recover an orphaned build from a known branch (reconcile calls this too). */

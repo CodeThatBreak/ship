@@ -17,6 +17,10 @@ export interface ChainHost {
   claimNode(flowId: string, nodeKey: string, key: TransitionKey): Promise<string>;
   nodeStatus(flowId: string, nodeKey: string): Promise<string | null>;
   nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>>;
+  /** The node instance's recorded input blob (nodes.input JSONB) — null when
+   *  the node carries none (C4: the mr-create payload's named-branch
+   *  passthrough reads the build's recorded `branchName` here). */
+  nodeInput(flowId: string, nodeKey: string): Promise<Record<string, unknown> | null>;
   /** the node's central approval gate (the same policy `applyOutcome`
    *  consults) — the enqueue-time snapshot the MR-create journal carries */
   requiresApproval(flowId: string, nodeKey: string): Promise<boolean>;

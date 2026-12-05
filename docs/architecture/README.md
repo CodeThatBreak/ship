@@ -125,9 +125,11 @@ Compact table: **Concern → primary file(s)** for navigation.
 | [plan-node.md](./plan-node.md) | Plan — implementation plan, conversational whole-plan refine |
 | [plan-unified-turns.md](./plan-unified-turns.md) | Plan chat / unified turns (current behavior) |
 | [build-node.md](./build-node.md) | Build — one approved plan, one build run/branch, diff approval, flow-level MR |
+| [build-standalone-flows.md](./build-standalone-flows.md) | Build — standalone flows, plan-less materialization, named-branch builds, gateless MR creation (landed design) |
 | [pipeline-node.md](./pipeline-node.md) | Pipeline — CI gate, bounded fix agent, manual re-check |
 | [pipeline-external-watch.md](./pipeline-external-watch.md) | Pipeline gate — external-branch adoption, watch mode, MR-state release, status propagation (landed design) |
 | [review-node.md](./review-node.md) | Review — AI review of the MR diff, comment posting, thread inbox |
+| [review-standalone-flows.md](./review-standalone-flows.md) | Review — standalone review flows, the branch lever, MR-state gate, entry-shape lint (plan) |
 | [resolve-node.md](./resolve-node.md) | Resolve — debounced comment fixes, thread closing, review loop |
 | [declarative-nodes.md](./declarative-nodes.md) | Declarative (template-defined) node kinds: agent, decision, http, script |
 

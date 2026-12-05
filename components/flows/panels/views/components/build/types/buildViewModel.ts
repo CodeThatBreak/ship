@@ -9,6 +9,9 @@ export interface BuildViewModel {
   creatingMr: boolean;
   /** the node failed — the failure notice owns the retry, no approval prompt */
   failed: boolean;
+  /** pending and never-run (no output, no diff artifact): the footer offers
+   *  the Start build affordance and the levers empty state (G2) */
+  canStartBuild: boolean;
   mrError: string | null;
   approve: () => void;
 }

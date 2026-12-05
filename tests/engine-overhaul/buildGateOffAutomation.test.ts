@@ -88,16 +88,33 @@ const seedGateOffFlow = (): Promise<string> =>
     ],
   );
 
-/** A lone gate-off build node (reconciliation fixtures need no chain). */
+/** A lone gate-off build node (reconciliation fixtures need no chain). An
+ *  upstream manual plan node keeps the build NON-entry-position — the A4
+ *  authoring lint blocks a plan-source-less entry auto build at save, and an
+ *  entry build fed by input_map would RUN at creation (no scripted outcome
+ *  exists to give it); the fixtures place the build via engine calls. */
 const seedBuildOnlyFlow = (): Promise<string> =>
-  harness.seedInlineFlow([{ key: "build", def: "nt_build", trigger: { type: "auto" } }], []);
+  harness.seedInlineFlow(
+    [
+      { key: "plan", def: "nt_plan", trigger: { type: "manual" } },
+      { key: "build", def: "nt_build", trigger: { type: "auto" } },
+    ],
+    [{ from: "plan", to: "build" }],
+  );
 
-/** A build artifact the commit-fix agent's full-build follow-up reads. */
-const seedPlanArtifact = async (flowId: string, nodeId: string): Promise<void> => {
+/** A plan artifact authored by the plan node — the A9-unified, nodeType-
+ *  filtered read the build's refine fallback (and the trigger) uses; the old
+ *  fixture authored it on the build node, which the filtered read no longer
+ *  reaches across to. */
+const seedPlanArtifact = async (flowId: string): Promise<void> => {
+  const planNode = (await testGet<{ id: string }>(
+    `SELECT id FROM nodes WHERE flow_id=$1 AND node_key='plan'`, flowId,
+  ))?.id;
+  if (!planNode) throw new Error("fixture: no plan node row");
   await testRun(
     `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, meta, status, created_at)
      VALUES ($1,$2,$3,'plan',1,$4,NULL,'draft',$5)`,
-    db.uid("art_"), nodeId, flowId, "# Plan\n\n1. Only", db.now(),
+    db.uid("art_"), planNode, flowId, "# Plan\n\n1. Only", db.now(),
   );
 };
 
@@ -229,11 +246,7 @@ describe("gate-off build automation (node-trigger-approval-split plan §4.2)", (
 describe("commit-fix across both terminals (node-trigger-approval-split plan §4.3)", () => {
   test("an automatic commit-fix claims from done and returns to done", async () => {
     const flowId = await seedGateOffFlow();
-    const buildNodeId = (await testGet<{ id: string }>(
-      `SELECT id FROM nodes WHERE flow_id=$1 AND node_key='build'`, flowId,
-    ))?.id;
-    if (!buildNodeId) throw new Error("fixture: no build node row");
-    await seedPlanArtifact(flowId, buildNodeId);
+    await seedPlanArtifact(flowId);
     // the build's pushed branch — a fixture-built build would have pointed
     // the flow at it (the flow-level MR target the sequence creates from)
     const branch = nextBranch();
@@ -284,11 +297,7 @@ describe("commit-fix across both terminals (node-trigger-approval-split plan §4
     const flowId = await harness.seedSdlcFlow();
     const buildKey = await flowEngine.keyOfRole(flowId, NODE_KEYS.BUILD);
     if (!buildKey) throw new Error("expected a build node");
-    const buildNodeId = (await testGet<{ id: string }>(
-      `SELECT id FROM nodes WHERE flow_id=$1 AND node_key=$2`, flowId, buildKey,
-    ))?.id;
-    if (!buildNodeId) throw new Error("fixture: no build node row");
-    await seedPlanArtifact(flowId, buildNodeId);
+    await seedPlanArtifact(flowId);
     const branch = nextBranch();
     await testRun(`UPDATE flows SET mr_branch=$1 WHERE id=$2`, branch, flowId);
     await harness.setNodeForFixture(flowId, buildKey, "approved");
@@ -326,11 +335,7 @@ describe("commit-fix across both terminals (node-trigger-approval-split plan §4
 
   test("exhausted commit-fix with the gate off fails the build — no approval action", async () => {
     const flowId = await seedGateOffFlow();
-    const buildNodeId = (await testGet<{ id: string }>(
-      `SELECT id FROM nodes WHERE flow_id=$1 AND node_key='build'`, flowId,
-    ))?.id;
-    if (!buildNodeId) throw new Error("fixture: no build node row");
-    await seedPlanArtifact(flowId, buildNodeId);
+    await seedPlanArtifact(flowId);
     const branch = nextBranch();
     await testRun(`UPDATE flows SET mr_branch=$1 WHERE id=$2`, branch, flowId);
     // budget 1: the fix attempt runs, then the second rejection exhausts

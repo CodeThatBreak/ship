@@ -66,4 +66,37 @@ nodes:
     const imported = await importTemplateYaml(templateStore, yaml, { namePrefix: "h7control" });
     expect(imported.id).toMatch(/^tpl_/);
   });
+
+  it("rejects an entry auto build with no plan source at save time (A4 — build-standalone-flows.md)", async () => {
+    const yaml = `
+name: Entry build save test
+trigger:
+  type: manual
+nodes:
+  - key: build
+    type: builtin/build
+    trigger:
+      type: auto
+`;
+    await expect(() => importTemplateYaml(templateStore, yaml, { namePrefix: "a4" })).rejects.toThrow(
+      /no plan source/,
+    );
+  });
+
+  it("accepts an entry auto build fed plan via input_map at save time (A4 control)", async () => {
+    const yaml = `
+name: Entry build map save test
+trigger:
+  type: manual
+nodes:
+  - key: build
+    type: builtin/build
+    trigger:
+      type: auto
+    input_map:
+      plan: trigger.payload.plan
+`;
+    const imported = await importTemplateYaml(templateStore, yaml, { namePrefix: "a4control" });
+    expect(imported.id).toMatch(/^tpl_/);
+  });
 });

@@ -24,7 +24,8 @@ import type { TransitionAuthority } from "../../runtime/transitions/nodeTransiti
 import { parseNodeJsonPatch } from "./nodeSupport/utils/ormRows";
 import { loadStampedArtifactMeta } from "./nodeSupport/utils/dryRunArtifactMeta";
 import { stampNodeLease, stampRunLease } from "./nodeSupport/utils/leaseRows";
-import { jsonInput, parseRow, parseRows } from "@/lib/db/ormRowHelpers";
+import { commentRows, recordAgentReply, resolveComments } from "./nodeSupport/utils/commentRows";
+import { jsonInput, parseRow } from "@/lib/db/ormRowHelpers";
 import {
   lastRunAgentId,
   persistRunRows,
@@ -32,6 +33,8 @@ import {
   setRunAgentIdRow,
 } from "./nodeSupport/utils/runRows";
 import type { NodeApprovalPolicy } from "../../runtime/triggers/nodeApprovalPolicy";
+import type { FlowCtx } from "./runContext/types/flowContext";
+import { evalNodeInputMap } from "./nodeSupport/utils/evalNodeInputMap";
 
 /**
  * Persistence helpers for node rows, artifacts, runs and flow-feed events —
@@ -330,23 +333,15 @@ export class NodeSupport {
   /**
    * A flow's open MR comments (validated by the shared row mapper), in
    * deterministic order (G12) — the resolve prompt's comment list and the
-   * contract's decision coverage are built from this ordering.
+   * contract's decision coverage are built from this ordering. The row
+   * helpers live in {@link ./nodeSupport/utils/commentRows} (shrink-only, §12).
    */
   async openComments(flowId: string, mrIid?: number | null): Promise<CommentRow[]> {
-    return this.commentRows({
+    return commentRows({
       flowId,
       status: COMMENT_STATUS.OPEN,
       ...(mrIid != null ? { mrIid } : {}),
     });
-  }
-
-  /** Comment rows in deterministic (created_at, id) order (G12), narrowed through the shared mapper. */
-  private async commentRows(where: Prisma.CommentWhereInput): Promise<CommentRow[]> {
-    const found = await db.prisma.comment.findMany({
-      where,
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    });
-    return parseRows(CommentRow, found, "comments");
   }
 
   /** Record an agent resolution for a comment row. */
@@ -354,22 +349,9 @@ export class NodeSupport {
     return this.resolveComments([id]);
   }
 
-  /**
-   * Mark several comment rows resolved-by-agent in one statement (G9) —
-   * multi-note threads store one row per note, so every row of a resolved
-   * discussion is closed together behind a single per-discussion host call.
-   * No-op for an empty id list.
-   */
+  /** Mark several comment rows resolved-by-agent in one statement (G9). */
   async resolveComments(ids: readonly string[]): Promise<void> {
-    if (ids.length === 0) return;
-    await db.prisma.comment.updateMany({
-      where: { id: { in: [...ids] } },
-      data: {
-        status: COMMENT_STATUS.RESOLVED,
-        resolvedBy: RESOLVED_BY_AGENT,
-        updatedAt: new Date(),
-      },
-    });
+    return resolveComments(ids);
   }
 
   /**
@@ -379,20 +361,14 @@ export class NodeSupport {
    * reviewer hasn't responded yet. Deterministic order for the prompt.
    */
   async agentReplies(flowId: string, mrIid?: number | null): Promise<CommentRow[]> {
-    return this.commentRows({
+    return commentRows({
       flowId,
       resolvedBy: RESOLVED_BY_AGENT,
       ...(mrIid != null ? { mrIid } : {}),
     });
   }
 
-  /**
-   * Insert the agent's just-posted thread reply as a local comment row (G10):
-   * `resolved` + `resolved_by='agent'` keeps the `commentStore.ingest` guard
-   * from re-opening it when the poller/webhook later deliver the same note,
-   * and `presentComments` reads the row as the "already replied" marker.
-   * Skips when a poll raced us and already ingested the host-prefixed note id.
-   */
+  /** The agent's just-posted thread reply as a local comment row (G10) — the ingest-race guard and marker semantics live in the utils module. */
   async recordAgentReply(params: {
     flowId: string;
     mrIid: number | null;
@@ -400,29 +376,7 @@ export class NodeSupport {
     body: string;
     note: HostNote;
   }): Promise<void> {
-    const existing = await db.prisma.comment.findUnique({ where: { id: params.note.id }, select: { id: true } });
-    if (existing) return;
-    // The upsert's no-op update branch carries the old ON CONFLICT DO NOTHING
-    // semantics: an ingest that raced the read above keeps its row untouched.
-    await db.prisma.comment.upsert({
-      where: { id: params.note.id },
-      create: {
-        id: params.note.id,
-        flowId: params.flowId,
-        mrIid: params.mrIid,
-        discussionId: params.discussionId,
-        author: params.note.author,
-        body: params.body,
-        filePath: null,
-        line: null,
-        status: COMMENT_STATUS.RESOLVED,
-        resolvedBy: RESOLVED_BY_AGENT,
-        raw: null,
-        createdAt: params.note.createdAt,
-        updatedAt: new Date(),
-      },
-      update: {},
-    });
+    return recordAgentReply(params);
   }
 
   // ── flows ────────────────────────────────────────────────────────────────
@@ -430,6 +384,20 @@ export class NodeSupport {
   /** Point the flow's merge-request branch at `branch`. */
   async setFlowBranch(flowId: string, branch: string): Promise<void> {
     await db.prisma.flow.update({ where: { id: flowId }, data: { mrBranch: branch } });
+  }
+
+  // ── template input_map (build-standalone-flows.md A2/A3) ─────────────────
+
+  /**
+   * The template node's `input_map` fields evaluated over the flow context —
+   * the SAME evaluation the StageRunner's run path applies at run time,
+   * exposed to node kinds that must consult a mapped field BEFORE a run
+   * exists (the build planner's `input_map.plan` fallback). The evaluation
+   * lives in {@link ./nodeSupport/utils/evalNodeInputMap} — the engine
+   * class-size gate (§12) keeps this class shrink-only.
+   */
+  async evalNodeInputMap(ctx: FlowCtx, nodeKey: string): Promise<Record<string, unknown>> {
+    return evalNodeInputMap(ctx, nodeKey);
   }
 
   // ── feed events ──────────────────────────────────────────────────────────

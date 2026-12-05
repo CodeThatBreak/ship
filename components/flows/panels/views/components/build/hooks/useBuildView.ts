@@ -26,6 +26,12 @@ export function useBuildView(
   // a failed node has no approval affordance — the MR failure (or the run
   // failure) is the failure notice's Retry (plan §4.3)
   const failed = node.status === FLOW_STATUS.FAILED;
+  // pending and never-run: nothing started this build yet (no output, no diff
+  // artifact) — the footer offers the Start build dialog and the levers
+  // empty state (build-standalone-flows.md G1/G2). The plan → build edge may
+  // still win on its own; the affordance is the legitimate manual override.
+  const canStartBuild =
+    node.status === FLOW_STATUS.PENDING && !node.output && !latest;
 
   const mrError = (() => {
     if (!canApprove) return null;
@@ -52,6 +58,7 @@ export function useBuildView(
     canApprove,
     creatingMr,
     failed,
+    canStartBuild,
     mrError,
     approve,
   };

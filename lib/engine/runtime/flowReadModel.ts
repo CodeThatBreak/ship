@@ -280,6 +280,34 @@ export class FlowReadModel {
     return (await templateStore.waitNodeKey(flowId, source.waitForKind)) ?? (await this.firstKeyOfType(flowId, source.key));
   }
 
+  /**
+   * The node instance's recorded input blob (nodes.input JSONB) — null when
+   * the node carries none. Parsed defensively here: the write path
+   * pre-serializes then parses (`parseNodeJsonPatch`), but a legacy
+   * string-encoded row still reads — a corrupt blob reads as absent rather
+   * than crashing the caller (the C4 passthrough then simply omits the
+   * field).
+   */
+  async flowNodeInput(flowId: string, nodeKey: string): Promise<Record<string, unknown> | null> {
+    const raw = (await db.prisma.node.findUnique({
+      where: { flowId_nodeKey: { flowId, nodeKey } },
+      select: { input: true },
+    }))?.input;
+    if (raw == null) return null;
+    if (typeof raw === "string") {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        return parsed != null && typeof parsed === "object" && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
+      }
+    }
+    if (typeof raw !== "object" || Array.isArray(raw)) return null;
+    return raw as Record<string, unknown>;
+  }
+
   /** def key of a node instance (for def resolution). */
   async defKeyOf(flowId: string, nodeKey: string): Promise<string> {
     const g = await this.graph(flowId);

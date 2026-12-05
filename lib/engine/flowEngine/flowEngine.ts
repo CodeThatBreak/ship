@@ -138,6 +138,12 @@ export class FlowEngine {
     return this.readModel.flowNodeConfig(flowId, nodeKey);
   }
 
+  /** The node instance's recorded input blob (nodes.input JSONB) — the SDLC
+   *  chain's mr-create named-branch passthrough reads it (C4). */
+  async nodeInput(flowId: string, nodeKey: string): Promise<Record<string, unknown> | null> {
+    return this.readModel.flowNodeInput(flowId, nodeKey);
+  }
+
   /** Full config layer stack for a node instance: class ← app ← flow snapshot. */
   async nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>> {
     return this.readModel.nodeConfigFor(flowId, nodeKey);

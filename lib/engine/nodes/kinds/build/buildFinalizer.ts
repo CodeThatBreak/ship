@@ -47,6 +47,7 @@ export class BuildFinalizer {
     result: AgentRunResult,
     branch: string,
     nodeId: string,
+    opts: { namedBranch?: boolean } = {},
   ): Promise<RunOutcome> {
     // step 05: the build-progress report through the shared validation — a
     // missing/unparseable report with steps still pending is a FAILED node
@@ -77,7 +78,15 @@ export class BuildFinalizer {
     if (report != null) await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.LOG, `build-progress accepted via the prose fence — the claim_checklist_progress API was bypassed`, { nodeKey: this.nodeKey, fenceCompleted: report.completed.length });
     await planSteps.markDone(ctx.flow.id, nodeId, report?.completed ?? []);
 
-    const resultBranch = await this.buildRun.resultBranch(ctx, result, branch);
+    // C1 (build-standalone-flows.md): a named-branch build records the branch
+    // fact's git ref outright — the refine precedent (`input.branchName ?
+    // gitBranch : detected`); the detection path exists for computed
+    // branches, where local reads the worktree HEAD and cloud the agent's
+    // report. The explicit branch itself rides the existing `branch`
+    // parameter — no second resolution path.
+    const resultBranch = opts.namedBranch
+      ? branch
+      : await this.buildRun.resultBranch(ctx, result, branch);
 
     await this.support.setFlowBranch(ctx.flow.id, resultBranch);
     ctx.flow.mrBranch = resultBranch;

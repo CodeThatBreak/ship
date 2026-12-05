@@ -59,13 +59,24 @@ export class BranchStore {
     return id;
   }
 
-  /** Persisted git ref for a branch fact (null before a run establishes it). */
-  async gitBranch(flowId: string, branchName: string): Promise<string | null> {
+  /**
+   * The branch fact row for a name — null when the flow has no such fact.
+   * Unlike {@link gitBranch} it DISTINGUISHES "no row" from "row without
+   * gitBranch", the distinction the build's shared branch-fact guard needs
+   * (build-standalone-flows.md E2: both cases fail typed, the message names
+   * the fact).
+   */
+  async find(flowId: string, name: string): Promise<{ gitBranch: string | null } | null> {
     const row = await db.prisma.branch.findFirst({
-      where: { flowId, name: branchName },
+      where: { flowId, name },
       select: { gitBranch: true },
     });
-    return row?.gitBranch ?? null;
+    return row ?? null;
+  }
+
+  /** Persisted git ref for a branch fact (null before a run establishes it). */
+  async gitBranch(flowId: string, branchName: string): Promise<string | null> {
+    return (await this.find(flowId, branchName))?.gitBranch ?? null;
   }
 
   /**

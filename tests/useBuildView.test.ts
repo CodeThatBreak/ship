@@ -4,6 +4,7 @@ import type { FeedEvent } from "@/lib/groupEvents";
 import { useBuildView } from "@/components/flows/panels/views/components/build/hooks/useBuildView";
 import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
 import { FLOW_EVENT_TYPE } from "@/constants/events";
+import { ARTIFACT_KIND } from "@/components/flows/panels/artifacts/constants/artifactKinds";
 import type { FlowData, Node } from "@/types/flow";
 
 const flow = (overrides: Partial<FlowData> = {}): FlowData => ({
@@ -92,5 +93,63 @@ describe("useBuildView — the build footer's derived state", () => {
 
     expect(model.failed).toBe(true);
     expect(model.canApprove).toBe(false);
+  });
+});
+
+describe("useBuildView — the pending never-run state (G2)", () => {
+  it("a pending build with no output and no diff artifact can be started", () => {
+    const model = useBuildView(flow(), node({ status: FLOW_STATUS.PENDING }), vi.fn(), NO_EVENTS);
+
+    expect(model.canStartBuild).toBe(true);
+  });
+
+  it("a running build is past the start affordance", () => {
+    const model = useBuildView(flow(), node({ status: FLOW_STATUS.RUNNING }), vi.fn(), NO_EVENTS);
+
+    expect(model.canStartBuild).toBe(false);
+  });
+
+  it("a pending build that already published output has run once", () => {
+    const model = useBuildView(
+      flow(),
+      node({ status: FLOW_STATUS.PENDING, output: { branch: "feature/x", latestArtifact: "a1" } }),
+      vi.fn(),
+      NO_EVENTS,
+    );
+
+    expect(model.canStartBuild).toBe(false);
+  });
+
+  it("a pending build with a diff artifact attached has run once", () => {
+    const model = useBuildView(
+      flow(),
+      node({
+        status: FLOW_STATUS.PENDING,
+        artifacts: [
+          {
+            id: "artifact-1",
+            kind: ARTIFACT_KIND.DIFF,
+            version: 1,
+            status: "done",
+            createdAt: new Date().toISOString(),
+          },
+        ],
+      }),
+      vi.fn(),
+      NO_EVENTS,
+    );
+
+    expect(model.canStartBuild).toBe(false);
+  });
+
+  it.each([
+    FLOW_STATUS.AWAITING_APPROVAL,
+    FLOW_STATUS.APPROVED,
+    FLOW_STATUS.DONE,
+    FLOW_STATUS.FAILED,
+    FLOW_STATUS.WAITING,
+  ])("keeps the start affordance hidden for %s", (status) => {
+    const model = useBuildView(flow(), node({ status }), vi.fn(), NO_EVENTS);
+    expect(model.canStartBuild).toBe(false);
   });
 });

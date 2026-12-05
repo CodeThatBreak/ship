@@ -2,6 +2,7 @@ import "server-only";
 
 import type { LintProblem } from "@/types/templateLint";
 import { NODE_TRIGGER_TYPE, WAIT_FOR } from "../constants/triggers";
+import { NODE_KEYS } from "../constants/nodeKeys";
 import {
   edgeDedupeKey,
   TEMPLATE_NODE_KEY_PATTERN,
@@ -16,6 +17,12 @@ export interface GraphStructureNode {
    *  call sites pass it (pipeline-external-watch.md H7: the debounced +
    *  pipeline misconfiguration blocks here, at authoring time). */
   trigger?: unknown;
+  /** The node's input map (input field → expression) — optional for the same
+   *  reason (build-standalone-flows.md A4: the entry-build misconfiguration
+   *  blocks here, at authoring time). Unlike the raw trigger's `wait_for`,
+   *  only the camelCase spelling reaches this lint: YAML's snake_case
+   *  `input_map` is converted by templateYaml before the store call. */
+  inputMap?: Record<string, unknown>;
 }
 
 export interface GraphStructureEdge {
@@ -41,6 +48,14 @@ const NEXT_CYCLE_MESSAGE =
 const DEBOUNCED_PIPELINE_MESSAGE =
   "a debounced node can only wait for comments — put the pipeline wait on an auto node's wait_for";
 
+/** A4 (build-standalone-flows.md): an entry-position auto build with no plan
+ *  source burns a failed node at every flow creation (the trigger runs and the
+ *  run input has no `plan`) — the H7 precedent: block the misconfiguration at
+ *  authoring time. The plan artifact's presence is runtime knowledge, so the
+ *  lint checks the input_map only (design trade-off 5). */
+const ENTRY_BUILD_PLAN_MESSAGE =
+  "an entry auto build has no plan source — put a plan node upstream, or feed plan via the node's input_map";
+
 /** H7 (pipeline-external-watch.md): `debounced` + `wait_for: pipeline` is a
  *  misconfiguration — the debounced arm path only handles the comments source,
  *  so the node would hold `pending` forever. Blocked at authoring time (the
@@ -58,6 +73,37 @@ const lintDebouncedWaitFor = (node: GraphStructureNode, key: string, problems: L
       nodeKey: key,
     });
   }
+};
+
+/** A4 (build-standalone-flows.md): fires when a built-in build node is
+ *  ENTRY-position (no incoming `next` edge — loop edges do not disqualify,
+ *  the `armEntryCommentWaits`/isEntryPosition rule), its trigger is `auto`
+ *  and does not wait on `webhook`/`timer` (those materialize at delivery
+ *  time, not at creation — see stageRunner.startNodeStage's wait-arm
+ *  branches), and the node's input_map has no `plan` mapping. */
+const lintEntryBuildPlanSource = (
+  node: GraphStructureNode,
+  key: string,
+  nt: GraphStructureNodeTemplate | null,
+  problems: LintProblem[],
+): void => {
+  // the built-in build row identifies itself by catalog key, not kind —
+  // node_templates.kind is "builtin" for every built-in (lintTemplate reads
+  // `isBuiltin && nt.key` the same way for its pipeline rule)
+  if (!nt?.isBuiltin || nt.key !== NODE_KEYS.BUILD) return;
+  if (node.trigger == null || typeof node.trigger !== "object" || Array.isArray(node.trigger)) return;
+  const rec = node.trigger as Record<string, unknown>;
+  if (rec.type !== NODE_TRIGGER_TYPE.AUTO) return;
+  const waitFor = typeof rec.wait_for === "string" ? rec.wait_for : rec.waitFor;
+  if (waitFor === WAIT_FOR.WEBHOOK || waitFor === WAIT_FOR.TIMER) return;
+  // presence check only — value evaluation is runtime work (design trade-off 5)
+  const planExpr = node.inputMap?.plan;
+  if (typeof planExpr === "string" && planExpr.trim()) return;
+  problems.push({
+    where: `node "${key}"`,
+    message: ENTRY_BUILD_PLAN_MESSAGE,
+    nodeKey: key,
+  });
 };
 
 /** Pure structural template graph rules shared by save, /validate and import. */
@@ -219,6 +265,20 @@ export const lintGraphStructure = (
         });
       }
     }
+  }
+
+  // A4's entry-position check needs the edge kinds, so it runs as a second
+  // node pass over the normalized edges — the decision rules' pattern (the
+  // edges loop normalizes kinds before any per-node rule reads them).
+  const incomingNext = new Set(
+    normalizedEdges.filter((e) => e.kind === "next").map((e) => e.to),
+  );
+  for (const n of nodes) {
+    const key = (n.key ?? "").trim();
+    // mirror entryPositionStart.isEntryPosition: an incoming `next` edge means
+    // an upstream completion will arm the node; loop edges do not disqualify
+    if (incomingNext.has(key)) continue;
+    lintEntryBuildPlanSource(n, key, resolveNodeTemplate(n), problems);
   }
 
   const nextAdj = new Map<string, string[]>();

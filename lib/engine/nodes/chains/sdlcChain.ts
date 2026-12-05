@@ -35,6 +35,15 @@ import type { ChainHost } from "./types/chainHost";
  * handler picks (`mrHandback` approved → awaiting when the gate is on,
  * `mrFail` → failed when off). The manual stage/resolve claims (`manualStage`,
  * `manualResolve`) carry their from-sets in the transition table, not here.
+ *
+ * Gateless posture (build-standalone-flows.md D1 — the resolve plan's E-R1/R2
+ * vocabulary): mrCreateSequence no longer throws on a template with no
+ * pipeline gate node — the *useful* work proceeds (the flow-level MR is
+ * created), the missing consumer is skipped (null gate/review keys, which the
+ * reset already skips), and nothing throws. The gate is needed only for the
+ * gate/review reset and the build → next edge advance — both null-skipping or
+ * template-driven; a gateless flow stays `active` with its poller covering
+ * the MR.
  */
 export class SdlcChain {
   constructor(private readonly host: ChainHost) {}
@@ -42,15 +51,23 @@ export class SdlcChain {
   /**
    * The build `afterApproval` / `afterSuccess` effect implementation
    * (registered by `sdlcEffects`): create the flow-level CR with the bounded
-   * commit-fix agent on push rejection. The build → gate edge advances only
+   * commit-fix agent on push rejection. The build → next edges advance only
    * after creation lands. The enqueue payload carries the flow's approval
    * gate as a snapshot — the handler's exhausted-fix terminal and the
    * commit-fix handback target both read THAT, never the live graph.
+   *
+   * Gateless (build-standalone-flows.md D1): a template with no pipeline gate
+   * node still gets its flow-level MR — the gate key rides null (the payload
+   * schema is already nullable), `resetGateReview` skips null keys, and
+   * `advanceFrom` walks the template's own edges (none in a gateless
+   * template → the flow stays `active`, the poller covering the MR). The old
+   * `no pipeline gate node` throw died inside the BgRunner as a nodeless
+   * error event, left no `mr_create` job enqueued, and let the DoneHandler
+   * revert the finished build to `failed` — a retry could never succeed.
    */
   async mrCreateSequence(flowId: string, buildKey: string): Promise<void> {
     this.host.bg(flowId, null, async () => {
       const gate = await this.host.gateKey(flowId);
-      if (!gate) throw new Error("this flow template has no pipeline gate node");
       const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
       const maxAttempts = configNumber(
         await this.host.nodeConfigFor(flowId, buildKey), "max_commit_fix_attempts", 2);
@@ -67,16 +84,24 @@ export class SdlcChain {
   /**
    * One flow-level MR creation journaled write-ahead. Returns null when a live
    * intent owns creation or a recorded failure hands the build back.
+   * `gate` (and `reviewKey`) are null on a gateless template — the payload
+   * schema is already nullable and the handler's reset skips null keys.
    */
   private async dispatchJournaledMrCreate(
     flowId: string,
     buildKey: string,
-    gate: string,
+    gate: string | null,
     reviewKey: string | null,
     maxAttempts: number,
     approvalRequired: boolean,
     jobs: JobQueue,
   ): Promise<ChangeRequest | null> {
+    // C4 (build-standalone-flows.md): the build's recorded input carries the
+    // `branchName` the whole build ran on — the named-MR path's target
+    // (`create` reuses the branch's open MR and upserts the named row). The
+    // SDLC chain always records `branchName: null`, so the payload simply
+    // omits the field there — byte-identical.
+    const branchName = await this.recordedNamedBranch(flowId, buildKey);
     const { id: jobId, deduplicated } = await jobs.enqueue({
       kind: JOB_KIND.MR_CREATE,
       flowId,
@@ -88,6 +113,9 @@ export class SdlcChain {
         reviewKey,
         maxCommitFixAttempts: maxAttempts,
         approvalRequired,
+        // only a resolved non-empty name rides the payload — the SDLC path's
+        // payload shape is untouched
+        ...(branchName ? { branchName } : {}),
       },
     });
     if (deduplicated) return null;
@@ -101,6 +129,21 @@ export class SdlcChain {
       await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
       return null;
     }
+  }
+
+  /**
+   * The build node's recorded input blob's `branchName` (C4) — the named
+   * branch fact a whole build ran on. Null when the node carries no blob or
+   * the field is absent/non-string: only a non-empty string rides the
+   * payload (the blob's own object-vs-string shape is already normalized by
+   * the host's read).
+   */
+  private async recordedNamedBranch(flowId: string, buildKey: string): Promise<string | null> {
+    const input = await this.host.nodeInput(flowId, buildKey);
+    if (!input) return null;
+    const branchName: unknown = input.branchName;
+    if (typeof branchName !== "string" || branchName.length === 0) return null;
+    return branchName;
   }
 
   /**

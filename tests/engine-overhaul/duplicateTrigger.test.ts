@@ -16,6 +16,7 @@ import { testRun } from "@/tests/helpers/rawTestDb";
 import { beforeAll, describe, expect, test } from "vitest";
 import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
 import { FlowHarness } from "../helpers/flowHarness";
+import { registerFakeAgentPort } from "../helpers/fakeAgentPort";
 import { registerFakeGitHost } from "../helpers/fakeGitHost";
 
 assignTestDatabase();
@@ -25,6 +26,7 @@ const { flowEngine } = await import("@/lib/engine/flowEngine");
 const { templateStore } = await import("@/lib/engine/templates/templateStore");
 
 registerFakeGitHost();
+const agent = registerFakeAgentPort((v) => db.setSetting("default_harness", v));
 const harness = new FlowHarness({ db, flowEngine, templateStore });
 
 beforeAll(resetTestDatabase);
@@ -61,5 +63,44 @@ describe("duplicate triggers collapse to one run + one skip event", () => {
 
     // and the gate is still exactly one in-flight run (not re-claimed)
     expect(await harness.nodeStatus(flowId, "pipeline")).toBe("running");
+  });
+
+  // F2 pin (build-standalone-flows.md case matrix): the same duplicate fence
+  // against the BUILD stage, fired through the run_node route's engine entry
+  test("three concurrent manual run_node triggers of a running build ⇒ no new agent run, typed skips", async () => {
+    const flowId = await harness.seedInlineFlow(
+      [{ key: "build", def: "nt_build", trigger: { type: "manual" } }],
+      [],
+    );
+    // the build is mid-run (claimed through the engine's public claim — the
+    // same in-flight fixture the gate case above uses)
+    await harness.claimNode(flowId, "build", "runFromPending");
+    expect(await harness.nodeStatus(flowId, "build")).toBe("running");
+
+    // three duplicates that would each start the build race the in-flight
+    // run (Promise.all fires all three before either settles; the await
+    // before the event read is the gate case's first-query-latency note)
+    const input = { plan: "the explicit plan the duplicates carry" };
+    const results = await Promise.all([
+      flowEngine.runNodeManual(flowId, "build", { input }),
+      flowEngine.runNodeManual(flowId, "build", { input }),
+      flowEngine.runNodeManual(flowId, "build", { input }),
+    ]);
+    for (const result of results) {
+      expect(result.started).toBe(false);
+    }
+
+    // the fence held at the port boundary: NOT ONE agent run started — the
+    // in-flight build keeps its single claim and the duplicates never ran
+    expect(agent.calls.filter((c) => c.kind === "start")).toHaveLength(0);
+
+    // the losers emit the typed skipped_duplicate_trigger event
+    const skips = (await harness.events(flowId))
+      .filter((e) => e.message.includes("skipped_duplicate_trigger")
+        || e.type === "skipped_duplicate_trigger");
+    expect(skips.length).toBeGreaterThan(0);
+
+    // and the build is still exactly the one in-flight run (not re-claimed)
+    expect(await harness.nodeStatus(flowId, "build")).toBe("running");
   });
 });

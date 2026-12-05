@@ -22,6 +22,10 @@ const resolve = (node: GraphStructureNode) => {
       decisionChoices: ["a", "b"],
     };
   }
+  // the built-in build row: kind is "builtin" — the catalog KEY identifies it
+  if (node.nodeTemplateId === "nt_build") {
+    return { kind: "builtin", key: "build", isBuiltin: true };
+  }
   return null;
 };
 
@@ -98,5 +102,70 @@ describe("lintGraphStructure — the debounced wait_for rule (H7)", () => {
       resolve,
     );
     expect(problems).toHaveLength(0);
+  });
+});
+
+describe("lintGraphStructure — the entry-build plan-source rule (A4)", () => {
+  const buildNode = (node: Partial<GraphStructureNode> = {}): GraphStructureNode => ({
+    key: "build",
+    nodeTemplateId: "nt_build",
+    ...node,
+  });
+
+  it("rejects an entry auto build with no plan mapping", () => {
+    const problems = lintGraphStructure(
+      [buildNode({ trigger: { type: "auto" } })],
+      [],
+      resolve,
+    );
+    expect(problems.some((p) => /no plan source/.test(p.message))).toBe(true);
+  });
+
+  it("accepts an entry auto build fed plan via inputMap", () => {
+    const problems = lintGraphStructure(
+      [buildNode({
+        trigger: { type: "auto" },
+        inputMap: { plan: "trigger.payload.plan" },
+      })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts an entry auto build whose wait_for is timer (it materializes at delivery time)", () => {
+    const problems = lintGraphStructure(
+      [buildNode({ trigger: { type: "auto", wait_for: "timer" } })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts a manual entry build (the user supplies the input at run time)", () => {
+    const problems = lintGraphStructure(
+      [buildNode({ trigger: { type: "manual" } })],
+      [],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("accepts a build behind a next edge (not entry-position — the plan node upstream feeds it)", () => {
+    const problems = lintGraphStructure(
+      [agent("plan"), buildNode({ trigger: { type: "auto" } })],
+      [{ from: "plan", to: "build", kind: "next" }],
+      resolve,
+    );
+    expect(problems).toHaveLength(0);
+  });
+
+  it("still counts a build with an incoming loop edge as entry-position (rejected when unmapped)", () => {
+    const problems = lintGraphStructure(
+      [agent("review"), buildNode({ trigger: { type: "auto" } })],
+      [{ from: "review", to: "build", kind: "loop" }],
+      resolve,
+    );
+    expect(problems.some((p) => /no plan source/.test(p.message))).toBe(true);
   });
 });

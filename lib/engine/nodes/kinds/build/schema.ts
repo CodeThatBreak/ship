@@ -11,7 +11,12 @@ export const BuildInput = z
     prompt: z.string().nullable().default(null),
     /** chat first turn: the message is the user-edited body only (the build template is body-only) */
     promptIsBody: z.boolean().default(false),
-    /** named branch fact targeted by a commit-fix run */
+    /**
+     * Named branch fact: on a whole build it SELECTS the branch the run
+     * builds on (worktree bind, starting ref, the recorded branch — C1–C3,
+     * build-standalone-flows.md); on a refine it stays the commit-fix target
+     * (C7). Null = the computed `branch_pattern` branch (the SDLC path).
+     */
     branchName: z.string().nullable().default(null),
     /** chat refine: developer feedback for a follow-up run */
     feedback: z.string().nullable().default(null),

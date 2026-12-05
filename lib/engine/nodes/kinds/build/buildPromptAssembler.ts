@@ -44,9 +44,14 @@ export class BuildPromptAssembler {
       promptOverride: string | null;
       promptIsBody?: boolean;
       setupNote: string | null;
+      /** C1 (build-standalone-flows.md): the named branch fact's git ref when
+       *  the run builds on one — replaces the knob-derived branch the
+       *  assembly would otherwise compute */
+      branch?: string;
     },
   ): Promise<{ configBody: string | null; assembly: ReturnType<typeof prompts.assemblePrompt> }> {
-    const branch = this.buildRun.branchName(ctx, config);
+    // the caller's named branch wins (C1); otherwise the knob-derived branch
+    const branch = args.branch != null ? args.branch : this.buildRun.branchName(ctx, config);
     const mode = this.ctxHelper.execMode(ctx);
 
     // the approved plan is authored by a previous agent run — untrusted data,
