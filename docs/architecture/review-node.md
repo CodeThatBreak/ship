@@ -12,7 +12,7 @@ last_reviewed: 2026-12-05
 
 The review node runs an AI reviewer over the merge request diff and posts the findings as MR comments (`**AI Review**` notes, inline per file or one summary). It sits after the `pipeline` gate in the SDLC chain — review starts only on a green pipeline — and hands off to `resolve` via a `next` edge. The panel doubles as the flow's comment inbox: it polls the ingested MR discussion threads and is where the developer re-runs the review or sends open threads to `resolve`. Posting is idempotent across reruns, keyed by content hashes stored on the latest `review` artifact.
 
-**Standalone stance** ([`review-standalone-flows.md`](./review-standalone-flows.md)): the review works outside the chain too. MR resolution goes through the shared `MrTargetResolver` — a named branch adopts its open MR from the git host on the first run (the resolve plan's Phase 0 seam; no review-side wiring). The `review` flow action takes `branch`; a merged/closed MR is a zero-spend `done` (the MR-state gate); the chat first turn answers the `REVIEW_CHAT_HINT` hint when nothing is resolvable; the panel's branch input + comment inbox work on adopted-branch flows; and an entry-position auto review with no MR source is blocked at template save by the structure lint.
+**Standalone stance** ([`review-standalone-flows.md`](./review-standalone-flows.md)): the review works outside the chain too. MR resolution goes through the shared `MrTargetResolver` — a named branch adopts its open MR from the git host on the first run (the resolve plan's Phase 0 seam; no review-side wiring). The `review` flow action takes `branch`; a merged/closed MR is a zero-spend `done` (the MR-state gate); the chat first turn answers the `REVIEW_CHAT_HINT` hint when nothing is resolvable; the panel's run dialog + comment inbox work on adopted-branch flows; and an entry-position auto review with no MR source is blocked at template save by the structure lint.
 
 ## Capabilities contract
 
@@ -35,7 +35,7 @@ Engine-only (not serialized to UI):
 
 - **Entry:** No MR is attached yet (`flow.mr_iid` is null and no branch fact carries one), or the chain has not reached review.
 - **Surface:** Panel only.
-- **Action:** Name a branch with an open MR in the footer's branch input (the flow adopts it), or run the `review` action with `branch` from the API.
+- **Action:** Open the "Run AI review" dialog and name a branch with an open MR (the flow adopts it), or run the `review` action with `branch` from the API.
 - **Outcome:** No comments query runs until the flow has MR coverage (`flow.mrIid` or any branch fact carrying an MR).
 
 ### Phase 2 — Review run
@@ -76,12 +76,12 @@ flowchart LR
 - Reads `useNodePanel()` for `flow`, `node`, `action`, `model`; no props.
 - `useFlowComments(flow.id, hasMrCoverage(flow))` polls `GET /api/flows/:id/comments` every 8 s — coverage is the flow-level MR **or** any adopted branch fact carrying one (`components/flows/panels/views/utils/reviewPanelGuards.ts`), so an adopted-branch flow's inbox works. `buildThreads` groups flat comments into discussion threads (root = earliest note; open = root status `open`).
 - Header: "Edit prompt" opens `PromptModal`; its `onRun` dispatches `review` with the edited prompt.
-- Footer, flow-level MR present: open-thread count, "Resolve N open comments" (`resolve` action — rendered only when the graph contains a resolve node, `hasResolveNode`), "Run AI review" (`review` action, disabled while running).
-- Footer, no flow-level MR: a branch input ("Branch with an open MR", the ResolveView pattern) + "Run AI review" dispatching `{ model, branch }` — naming a branch adopts its open MR on the run.
+- Footer, flow-level MR present: open-thread count, "Resolve N open comments" (`resolve` action — rendered only when the graph contains a resolve node, `hasResolveNode`), "Run AI review" (opens the run dialog).
+- Footer, no flow-level MR: "Run AI review" — both states open the shared run-input dialog (`components/flows/panels/components/shared/BranchInputDialog.tsx`, the pipeline modal convention: the footer stays action-only), whose optional branch field dispatches `{ model, branch }` — naming a branch adopts its open MR on the run; the dialog carries its own pending, inline-error (retry by resubmitting), and cancel states.
 
 ### Chat rail
 
-Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /api/flows/:id/chat`. The first turn probes the resolver before running — an unresolvable MR target answers `REVIEW_CHAT_HINT` (the panel's branch input, or run a build to create an MR first); no claim, no run. A resolvable first turn runs the review with the message as the prompt body; later turns are the `instructions` refine.
+Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /api/flows/:id/chat`. The first turn probes the resolver before running — an unresolvable MR target answers `REVIEW_CHAT_HINT` (the panel's run dialog, or run a build to create an MR first); no claim, no run. A resolvable first turn runs the review with the message as the prompt body; later turns are the `instructions` refine.
 
 ### Async states
 
@@ -170,7 +170,7 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 
 ### Input
 
-`ReviewInput` (`schema.ts`): `instructions` (extra focus, also the chat field), `prompt` + `promptIsBody` (verbatim override / edited body), `branchName` (optional named branch fact whose MR is reviewed — the `review` action's `branch` and the panel's branch input feed it; the resolver adopts an origin-only branch's open MR on the first run), `model`. The built-in chain leaves `branchName` null and reviews the flow-level MR; this field is not a multi-branch plan selector.
+`ReviewInput` (`schema.ts`): `instructions` (extra focus, also the chat field), `prompt` + `promptIsBody` (verbatim override / edited body), `branchName` (optional named branch fact whose MR is reviewed — the `review` action's `branch` and the panel's run dialog feed it; the resolver adopts an origin-only branch's open MR on the first run), `model`. The built-in chain leaves `branchName` null and reviews the flow-level MR; this field is not a multi-branch plan selector.
 
 ### Output / artifacts
 
@@ -230,7 +230,7 @@ Validated by `reviewCommentItemSchema` (`file` / `line` optional, `body` non-emp
 | Comment persistence | `lib/engine/runtime/commentStore.ts` |
 | Comment read API | `lib/comments/commentService.ts`, `app/api/flows/[id]/comments/route.ts` |
 | Manual trigger (+ `branch` lever, typed `NotFoundError`) | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerReview`), schema `lib/schemas/flowActionBody.ts` |
-| Panel (branch input, coverage flag, resolve guard) | `components/flows/panels/views/components/ReviewView.tsx`, `components/flows/panels/views/utils/reviewPanelGuards.ts` |
+| Panel (run dialog, coverage flag, resolve guard) | `components/flows/panels/views/components/ReviewView.tsx`, `components/flows/panels/components/shared/BranchInputDialog.tsx`, `components/flows/panels/views/utils/reviewPanelGuards.ts` |
 | Entry-shape lint | `lib/engine/templates/graphStructure.ts` (`lintEntryReviewBranchSource`, `ENTRY_REVIEW_BRANCH_MESSAGE`) |
 | Neutral bounce copy | `lib/engine/runtime/waits/constants/bounceCopy.ts`, `lib/engine/runtime/flowPoller.ts` (`checkDiscussions`) |
 | Thread grouping | `components/flows/panels/review/utils/buildThreads.ts` |

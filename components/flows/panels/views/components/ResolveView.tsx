@@ -1,16 +1,17 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { resolveClockLabel } from "../../utils/resolveClockLabel";
 import { CheckCheck, Clock, Gauge } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { TabsContent } from "@/components/ui/tabs";
 import { PanelShell } from "../../components/shell/PanelShell";
 import { GenericArtifact } from "../../artifacts/components/GenericArtifact";
 import { useNodePanel } from "../../context";
+import { BranchInputDialog } from "../../components/shared/BranchInputDialog";
 import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
+import { RESOLVE_DIALOG_COPY } from "../constants/resolveDialogCopy";
 import { RESOLVE_TAB, type ResolveTab } from "../constants/tabs";
 import { ControlledTabs } from "@/components/shared/ControlledTabs";
 import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
@@ -26,9 +27,9 @@ const RESOLVE_TABS = [
  * comment wait), the resolve runs, and the manual resolve action.
  */
 export default function ResolveView() {
-  const { flow, node, action, actionPending, model } = useNodePanel();
+  const { flow, node, actionAsync, actionPending, resetAction, model } = useNodePanel();
   const [activeTab, setActiveTab] = useState<ResolveTab>(RESOLVE_TAB.RESULT);
-  const [branch, setBranch] = useState("");
+  const [dialogOpen, setDialogOpen] = useState(false);
   const running = node.status === FLOW_STATUS.RUNNING;
 
   // the queue's actual start time — "resolve queued for 14:32"; while the
@@ -41,24 +42,25 @@ export default function ResolveView() {
   const clock =
     running || nowMs === null ? null : resolveClockLabel(scheduledAt, nowMs);
 
-  const resolveComments = () =>
-    action(FLOW_ACTION.RESOLVE, { model: model || undefined, branch: branch.trim() || undefined });
+  // the dialog's submit: the optional branch trims to absent (the engine's
+  // `branch` passthrough resolves the flow-level MR when unnamed)
+  const submitResolve = useCallback(
+    async (branch: string) => {
+      resetAction();
+      await actionAsync(FLOW_ACTION.RESOLVE, {
+        model: model || undefined,
+        branch: branch.trim() || undefined,
+      });
+      setDialogOpen(false);
+    },
+    [actionAsync, model, resetAction],
+  );
 
   const footer = !running ? (
     <>
       <span className="text-xs text-muted-foreground">Fix every open MR comment with an agent, then close the discussions.</span>
       <div className="flex-1" />
-      <Input
-        aria-label="Branch with an open MR"
-        placeholder="Branch with an open MR (optional)"
-        className="h-7 w-44 font-mono text-xs"
-        value={branch}
-        onChange={(e) => setBranch(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") resolveComments();
-        }}
-      />
-      <Button onClick={resolveComments} disabled={actionPending}>
+      <Button onClick={() => setDialogOpen(true)} disabled={actionPending}>
         {actionPending ? <Spinner className="size-3.5" /> : <CheckCheck size={14} />} Resolve comments
       </Button>
     </>
@@ -73,6 +75,20 @@ export default function ResolveView() {
       runningLabel="Agent is fixing open comments…"
       footer={footer}
     >
+      <BranchInputDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title={RESOLVE_DIALOG_COPY.title}
+        description={RESOLVE_DIALOG_COPY.description}
+        submitLabel={RESOLVE_DIALOG_COPY.submit}
+        submittingLabel={RESOLVE_DIALOG_COPY.submitting}
+        branchAriaLabel={RESOLVE_DIALOG_COPY.branchAriaLabel}
+        branchPlaceholder={RESOLVE_DIALOG_COPY.branchPlaceholder}
+        errorTitle={RESOLVE_DIALOG_COPY.errorTitle}
+        pending={running || actionPending}
+        icon={CheckCheck}
+        onSubmit={submitResolve}
+      />
       <ControlledTabs
         items={RESOLVE_TABS}
         value={activeTab}

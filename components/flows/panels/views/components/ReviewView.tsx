@@ -1,20 +1,21 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { ScanSearch, CheckCheck, MessageSquare, CircleAlert, Gauge } from "lucide-react";
 import { TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { EmptyHint } from "@/components/shared/EmptyHint";
 import { PanelShell } from "../../components/shell/PanelShell";
 import { useNodePanel } from "../../context";
 import { useFlowComments } from "../../../hooks/useFlowComments";
+import { BranchInputDialog } from "../../components/shared/BranchInputDialog";
 import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
 import { buildThreads } from "../../review/utils/buildThreads";
 import { ThreadList } from "../../review/components/ThreadList";
 import { ThreadListSkeleton } from "../../review/components/ThreadListSkeleton";
 import { hasMrCoverage, hasResolveNode } from "../utils/reviewPanelGuards";
+import { REVIEW_DIALOG_COPY } from "../constants/reviewDialogCopy";
 import { REVIEW_TAB, type ReviewTab } from "../constants/tabs";
 import { ControlledTabs } from "@/components/shared/ControlledTabs";
 import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
@@ -26,9 +27,9 @@ const REVIEW_TABS = [
 ] as const;
 
 export default function ReviewView() {
-  const { flow, node, action, model } = useNodePanel();
+  const { flow, node, action, actionAsync, actionPending, resetAction, model } = useNodePanel();
   const [activeTab, setActiveTab] = useState<ReviewTab>(REVIEW_TAB.COMMENTS);
-  const [branch, setBranch] = useState("");
+  const [dialogOpen, setDialogOpen] = useState(false);
 
   // the inbox polls whenever the flow has any MR to read — the flow-level MR
   // or an adopted branch fact's (the poller ingests those comments either way)
@@ -42,8 +43,25 @@ export default function ReviewView() {
   const running = node.status === FLOW_STATUS.RUNNING;
   const commentIssue = commentsQuery.isLoading || commentsQuery.isError;
 
-  const runReview = () =>
-    action(FLOW_ACTION.REVIEW, { model: model || undefined, branch: branch.trim() || undefined });
+  // the dialog's submit: the optional branch trims to absent (the engine's
+  // `branch` passthrough resolves the flow-level MR when unnamed)
+  const submitReview = useCallback(
+    async (branch: string) => {
+      resetAction();
+      await actionAsync(FLOW_ACTION.REVIEW, {
+        model: model || undefined,
+        branch: branch.trim() || undefined,
+      });
+      setDialogOpen(false);
+    },
+    [actionAsync, model, resetAction],
+  );
+
+  const runReviewButton = (
+    <Button onClick={() => setDialogOpen(true)} disabled={running}>
+      {running ? <><Spinner /> Reviewing…</> : <><ScanSearch size={14} /> Run AI review</>}
+    </Button>
+  );
 
   const footer = flow.mrIid ? (
     <>
@@ -58,27 +76,13 @@ export default function ReviewView() {
           <CheckCheck size={14} /> Resolve {openThreads.length} open comment{openThreads.length > 1 ? "s" : ""}
         </Button>
       )}
-      <Button onClick={() => action(FLOW_ACTION.REVIEW, { model: model || undefined })} disabled={running}>
-        {running ? <><Spinner /> Reviewing…</> : <><ScanSearch size={14} /> Run AI review</>}
-      </Button>
+      {runReviewButton}
     </>
   ) : (
     <>
       <span className="text-xs text-muted-foreground">Review a branch with an open MR — the flow adopts it.</span>
       <div className="flex-1" />
-      <Input
-        aria-label="Branch with an open MR"
-        placeholder="Branch with an open MR (optional)"
-        className="h-7 w-44 font-mono text-xs"
-        value={branch}
-        onChange={(e) => setBranch(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") runReview();
-        }}
-      />
-      <Button onClick={runReview} disabled={running}>
-        {running ? <><Spinner /> Reviewing…</> : <><ScanSearch size={14} /> Run AI review</>}
-      </Button>
+      {runReviewButton}
     </>
   );
 
@@ -90,6 +94,20 @@ export default function ReviewView() {
       runningLabel="Agent is reviewing the merge request…"
       footer={footer}
     >
+      <BranchInputDialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+        title={REVIEW_DIALOG_COPY.title}
+        description={REVIEW_DIALOG_COPY.description}
+        submitLabel={REVIEW_DIALOG_COPY.submit}
+        submittingLabel={REVIEW_DIALOG_COPY.submitting}
+        branchAriaLabel={REVIEW_DIALOG_COPY.branchAriaLabel}
+        branchPlaceholder={REVIEW_DIALOG_COPY.branchPlaceholder}
+        errorTitle={REVIEW_DIALOG_COPY.errorTitle}
+        pending={running || actionPending}
+        icon={ScanSearch}
+        onSubmit={submitReview}
+      />
       <ControlledTabs
         items={REVIEW_TABS}
         value={activeTab}

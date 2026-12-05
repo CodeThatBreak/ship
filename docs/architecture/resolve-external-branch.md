@@ -23,8 +23,10 @@ modes become typed and honest. Every failure in the cycle — pushes, host effec
 concurrent movement — is classified once and either handled with one bounded repair or surfaced
 with explicit copy; no failure path discards the run's work.
 
-**Implemented** (Phases 0–3 landed on `development`; Phase 4's `ResolveView` branch input
-landed with this flip). [`resolve-node.md`](./resolve-node.md) is updated in the same PR
+**Implemented** (Phases 0–3 landed on `development`; Phase 4's `ResolveView` branch entry
+point landed with this flip — since migrated into the panels' shared run-input dialog, see
+[`review-standalone-flows.md`](./review-standalone-flows.md)'s modal-convention pass).
+[`resolve-node.md`](./resolve-node.md) is updated in the same PR
 (listener phases, action surface, adoption rows). The case matrix keeps its design-time
 status column — **current** (behavior that existed before this design) vs **new** (introduced
 by it) — as the record of what changed.
@@ -106,7 +108,7 @@ Gaps found by evaluating `ResolveNode` outside the SDLC chain, with code anchors
 | Re-arm on failure | `done` only — a failed resolve holds for manual retry | Auto-re-arming a failing node turns every infra blip into a 10-minute failure loop; the debounce window makes it safe eventually, but conservative first |
 | Manual claims | No changes — `manualResolve` and `chatRefine` from-sets already include `waiting` | Arming cannot break the panel/chat paths (`transitionTable.ts`) |
 | Origin-only worktree | `refs/heads` → `refs/remotes/origin/<branch>` fallback in `createWorktree` + the switch path (`--track` off the remote ref) | Without it, local-mode resolve (and the gate's fix runs) would commit onto a fabricated branch lacking the MR's commits — silent wrong work, the worst failure class |
-| Branch entry point | `resolve` action gains `branch` (mirrors the pipeline doc's H1); the panel grows a branch input | The only attach lever for a cold standalone flow; `RUN_NODE`'s `input.branchName` already exists as the power-user path |
+| Branch entry point | `resolve` action gains `branch` (mirrors the pipeline doc's H1); the panel grows a branch input (since migrated into the shared run-input dialog — the modal convention) | The only attach lever for a cold standalone flow; `RUN_NODE`'s `input.branchName` already exists as the power-user path |
 | Chat guard | Probe the resolver (can *anything* be resolved?) before the first-turn run; unresolvable → hint reply | The pipeline doc's C5 pattern; resolve names its own affordances in the hint |
 | Error vocabulary | Resolver errors go neutral (`no open MR on the git host for branch X` / `no merge request yet — name a branch with an open MR or run a build first`), shared copy, no per-node sermon | The resolver serves pipeline, review, and resolve; node context already rides the event feed |
 | Push-failure taxonomy | One shared classifier over push stderr — `denied` (no rights / protected branch), `rebase` (non-fast-forward / "fetch first" / "behind"), `hook` (code gates), `infra` — ordered **before** the hook patterns | Today non-FF and permission denials both match `failed to push some refs`: the wrong repair runs, then the failure blames "hooks". Classification owns the vocabulary in one place, pinned against real git output |
@@ -224,7 +226,7 @@ B1–B4 / C1–C7 rows, carried here so the plan is buildable standalone):
 | # | Case | Handling | Status |
 | --- | --- | --- | --- |
 | C-R1 | `resolve` action with `branch` | Schema gains `branch`; `triggerResolve` passes it through to the run input; resolver adopts on the first run | new (mirrors pipeline H1) |
-| C-R2 | Chat first turn, nothing resolvable | Hint reply naming the levers (panel branch input / run a build first) — no claim, no run | new (C5 pattern) |
+| C-R2 | Chat first turn, nothing resolvable | Hint reply naming the levers (panel run dialog / run a build first) — no claim, no run | new (C5 pattern) |
 | C-R3 | Chat first turn, resolvable (flow MR or adopted fact) | Runs as today (message as prompt body) | current |
 | C-R4 | Prompt preview pre-MR | Unchanged — keeps the documented "pre-MR flows keep the flow's configured branch" behavior (preview-only fabrication, run never sees it) | current (accepted) |
 
@@ -317,7 +319,7 @@ bounces, and re-arms the listener window. `prompt_body` and `mcp_sources` are un
 | 1 — honesty & levers | Resolve chat guard (C-R2); poller/webhook gate-guard (E-R1/R2); `branch` on the `resolve` action through `triggerResolve` (C-R1); **the push-failure taxonomy**: shared `classifyPushFailure` (deny / rebase / hook / infra, ordered before the hook patterns), the rebase fix prompt, work-preserving FAILED outcomes (F-R6/R8/R18), best-effort flush (F-R10), the MR-state gate (F-R13/R14), local containment verification + deleted-remote skip (F-R11/R12) | useful without Phase 0 (works on DB MRs) |
 | 2 — the listener | Entry-position arming in the flow-start walk (`flowEngine.start` + `flowFactory.create`'s auto-start condition); declared `rearmWait` transition + the resolve `loopReentry` registration's re-arm step; SDLC regression pins (B6/B7/B10) | Phase 0 for external branches; standalone-arming independent |
 | 3 — origin-only worktree | `createWorktree`/switch remote-ref fallback (D-R1/R2) — **must land with or before trusting any local-mode external-branch run** (today's behavior is silently wrong, not loud) | independent of Phases 1–2 |
-| 4 — UI & docs | `ResolveView` footer branch input + submit states (AGENTS §2.8); `resolve-node.md` updated; `pipeline-external-watch.md` Phase-1 row marked as delivered by Phase 0; this doc flips to `current` | Phases 0–2 |
+| 4 — UI & docs | `ResolveView` run-input dialog (the shared `BranchInputDialog`; originally a footer branch input, migrated by the modal-convention pass) + submit states (AGENTS §2.8); `resolve-node.md` updated; `pipeline-external-watch.md` Phase-1 row marked as delivered by Phase 0; this doc flips to `current` | Phases 0–2 |
 
 ## Testing matrix
 

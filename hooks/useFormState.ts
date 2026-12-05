@@ -29,7 +29,8 @@ export type UseFormStateResult<Values extends Record<string, unknown>, Validatio
 
 const DEFAULT_ERROR_MESSAGE = 'The form could not be submitted. Try again.';
 
-function defaultErrorMessage(error: unknown): string {
+/** The shared submission-failure copy: the error's own message when it has one. */
+export function formErrorMessage(error: unknown): string {
   return error instanceof Error ? error.message : DEFAULT_ERROR_MESSAGE;
 }
 
@@ -39,7 +40,7 @@ export function useFormState<Values extends Record<string, unknown>, ValidationE
   resetKey,
   validate,
   onSubmit,
-  getErrorMessage = defaultErrorMessage,
+  getErrorMessage = formErrorMessage,
 }: UseFormStateOptions<Values, ValidationError>): UseFormStateResult<Values, ValidationError> {
   const [values, setValues] = useState(initialValues);
   const [activeResetKey, setActiveResetKey] = useState(resetKey);
@@ -88,7 +89,7 @@ export function useFormState<Values extends Record<string, unknown>, ValidationE
     try {
       await onSubmit(result.values);
     } catch (error) {
-      setSubmissionError(getErrorMessage(error) ?? DEFAULT_ERROR_MESSAGE);
+      setSubmissionError(getErrorMessage(error) ?? formErrorMessage(error));
     } finally {
       submittingRef.current = false;
       setIsSubmitting(false);

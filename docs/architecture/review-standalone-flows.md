@@ -27,7 +27,7 @@ template) resolves its MR through the shared resolver (adopting an external bran
 named run), gains the `branch` attach lever on the action and the panel, answers its first chat
 turn with a hint instead of a 500, refuses merged/closed MRs with zero agent spend, and gets the
 same authoring-time lint its siblings delivered. UX refinement rides the shapes the siblings
-delivered: the resolve-style branch input in `ReviewView`, a chat hint, and the entry-shape lint.
+delivered: the shared run-input dialog in `ReviewView`, a chat hint, and the entry-shape lint.
 
 **Implemented.** All three phases landed: the MR-state gate (a merged/closed CR is a terminal
 `done` with `comments: 0`, artifact `posted: 0`, and the explicit event — the CR is now fetched
@@ -36,7 +36,9 @@ run, no 500), the typed `NotFoundError` for a missing review node, and the node-
 copy (`<node> queued for HH:MM — N min quiet`; no event fires when no debounced-comments listener
 holds a wait — no phantom announces, a deliberate honesty change flagged in the roll); the
 `branch` lever on the `review` action through schema → route → `triggerReview` (C2 pin: no
-branch stays byte-identical), the `ReviewView` branch input + coverage-driven comment inbox
+branch stays byte-identical), the `ReviewView` run dialog (the panels' shared
+`BranchInputDialog` — the modal convention; originally a footer input, migrated for
+cross-node consistency) + coverage-driven comment inbox
 (client-side `hasMrCoverage` — the panel payload already ships branch-fact rows, so no server
 flag was needed) + the `hasResolveNode` footer guard, the entry-review structure lint
 (`ENTRY_REVIEW_BRANCH_MESSAGE`, debounced/webhook/timer shapes exempt), and
@@ -102,7 +104,7 @@ Gaps found by evaluating `ReviewNode` outside the SDLC chain, with code anchors:
 | MR-state gate | At target resolution — where the CR is already fetched for `diffRefs` — a `merged`/`closed` state is a terminal `done`: `comments: 0`, zero agent spend, explicit event `MR !N is merged/closed — nothing to review`; vocabulary reused from `resolve/constants/mrStates.ts` (`MERGED_MR_STATES`, `isMrClosed`) | A review must not spend an agent turn on a merged MR; the CR is already in hand — the check is free; symmetric with resolve F-R13 and the pipeline's G4; posting to a merged MR is where host 4xx noise comes from |
 | Gate scope | **Before-run only.** Review is single-shot (one `execute`, one diff fetch); no mid-run state check | There is no wait loop to re-check; a merge during the run's own posting window is bounded by the host's idempotent posting semantics, not worth a second fetch |
 | Entry-shape lint | An **entry-position** review node (no incoming `next` edges) with a plain `auto` trigger (no `wait_for`) and **no** `input_map.branchName` mapping is blocked at template save/validate/import — mirroring the entry-build lint; `debounced-comments` and `wait_for: webhook`/`timer` shapes are exempt (they defer the run until an MR can exist) | The genuinely broken authoring shape (no MR source at creation-time) must fail at authoring time, not burn a failed node at every flow creation — the build A4 precedent, reusing the delivered `GraphStructureNode.inputMap` field |
-| Panel MR coverage | Comments polling widens from `Boolean(flow.mrIid)` to a server-computed `hasMrCoverage` flag (flow-level MR **or** any branch-fact row carrying an MR) on the panel payload; the footer grows a branch input (the ResolveView pattern) and the resolve button renders only when a resolve node exists in the graph | Adopted flows already have ingested comments — the panel is the flow's comment inbox and must read them; the footer's run affordance must exist where the action's lever lands |
+| Panel MR coverage | Comments polling widens from `Boolean(flow.mrIid)` to a server-computed `hasMrCoverage` flag (flow-level MR **or** any branch-fact row carrying an MR) on the panel payload; the footer grows a run affordance opening the shared `BranchInputDialog` (the modal convention — the footer stays action-only, the resolve/review branch input landed with and was migrated by the cross-node consistency pass) and the resolve button renders only when a resolve node exists in the graph | Adopted flows already have ingested comments — the panel is the flow's comment inbox and must read them; the footer's run affordance must exist where the action's lever lands |
 | Bounce copy | The poller/ingestor comment-bounce copy names the **waiting node** (`review queued for HH:MM — 10 min quiet`) and drops the `then the pipeline gate` tail | The copy is shared across every debounced-comments node; node-owned truth over chain-flavored sermon — flagged as a shared-copy change touching the resolve listener too |
 | Error vocabulary | Review inherits the shared resolver vocabulary (`NO_MERGE_REQUEST_YET`, `noOpenMrMessage`) unchanged — no per-node sermon; the **chat hint** names review's own levers | The resolver serves pipeline, review, and resolve (the resolve plan's decision); one line per audience — the hint is review's, the throw stays shared |
 | Always-review stance | **Documented, unchanged.** A review always intends to post to the resolved MR; MR-less code-observation work belongs to declarative agent nodes; `ReviewOutput` keeps `{ comments, branchName? }` | No schema changes needed — the thin contract is correct; the plan adds levers, not fields |
@@ -205,7 +207,7 @@ sibling plan and consumed unchanged; **new** = introduced by this design.
 | # | Case | Handling | Status |
 | --- | --- | --- | --- |
 | B1 | MR resolvable (flow-level or adopted fact) | First turn runs — the message is the prompt body (the existing pins hold) | current |
-| B2 | Nothing resolvable | `REVIEW_CHAT_HINT` reply — no claim, no run, no 500. The hint names the levers: the review panel's branch input, or running a build to create an MR first | new |
+| B2 | Nothing resolvable | `REVIEW_CHAT_HINT` reply — no claim, no run, no 500. The hint names the levers: the review panel's run dialog, or running a build to create an MR first | new |
 | B3 | Converse with a prior agent | The existing graceful converse reply — no state changes | current |
 | B4 | Second turn after a run | The instructions refine — the `chatFirstTurn.test.ts` pins hold unchanged | current |
 
@@ -270,11 +272,11 @@ sibling plan and consumed unchanged; **new** = introduced by this design.
 
 | # | Case | Handling | Status |
 | --- | --- | --- | --- |
-| H1 | Review panel on a flow with no flow-level MR | The footer grows a **branch input** (the ResolveView pattern: a labeled `Input`, dispatching the `review` action with `{ model, branch: branch.trim() || undefined }`); loading / error / disabled states per AGENTS §2.8 | new |
+| H1 | Review panel on a flow with no flow-level MR | The footer grows a **Run AI review** affordance opening the shared run-input dialog (the modal convention: the footer stays action-only; the dialog's labeled branch field dispatches the `review` action with `{ model, branch: branch.trim() || undefined }`); loading / error / disabled states per AGENTS §2.8 | new (landed as a footer input; migrated to the dialog by the cross-node consistency pass) |
 | H2 | Comments inbox coverage | `useFlowComments` polls when the panel payload's `hasMrCoverage` flag is true (flow-level MR **or** any branch-fact row carrying an MR) — adopted flows show their threads | new |
 | H3 | `hasMrCoverage` source | Server-computed on the panel payload (flow.mrIid + branch rows) — a read-only derived flag, **no schema change** | new |
 | H4 | Resolve button in the review footer | Renders only when a resolve node exists in the flow's graph — the chain affordance stops leaking into review-only templates | new |
-| H5 | Chat hint | `REVIEW_CHAT_HINT` — neutral, names the levers (the panel's branch input, or running a build to create an MR first) | new |
+| H5 | Chat hint | `REVIEW_CHAT_HINT` — neutral, names the levers (the panel's run dialog, or running a build to create an MR first) | new |
 | H6 | Authoring lint | The template editor's lint list shows the entry-review message (the build A4 / pipeline H7 surface) | new |
 | H7 | SDLC pending review | Unchanged — the `pipeline → review` edge wins; the footer's run button remains the legitimate override | current; pinned |
 
@@ -297,7 +299,7 @@ MR-source lever is the action's `branch`, `run_node`'s input, and the template's
 | Phase | Content | Depends on | Status |
 | --- | --- | --- | --- |
 | 1 — honesty & gates | The MR-state gate at target resolution (D1) with the `isMrClosed` vocabulary reuse; `REVIEW_CHAT_HINT` + the first-turn resolver probe (B2); `triggerReview`'s missing-node throw → `NotFoundError` (C3); the node-neutral bounce copy (F4 — shared poller/ingestor copy, flagged); SDLC pins (A4, B1, B4, F1/F2) | — | delivered |
-| 2 — levers & UI | `branch` on the `review` action through the schema, route, and `triggerReview` (C1/C2); `ReviewView` branch input + footer states (H1); the `hasMrCoverage` payload flag + inbox coverage (H2/H3); the resolve-button graph guard (H4) | Phase 1's constants file exists (the hint ships in the same constants folder) | delivered |
+| 2 — levers & UI | `branch` on the `review` action through the schema, route, and `triggerReview` (C1/C2); `ReviewView` run dialog + footer states (H1 — the shared `BranchInputDialog`, the cross-node modal convention); the `hasMrCoverage` payload flag + inbox coverage (H2/H3); the resolve-button graph guard (H4) | Phase 1's constants file exists (the hint ships in the same constants folder) | delivered |
 | 3 — lint & docs | The entry-review structure lint (E3's blocked shape) at save/validate/import; the lint message constant; `review-node.md` updated in the same PR (standalone levers, the MR-state gate, the always-review stance); this doc flips to `current` | independent of Phases 1–2 | delivered |
 
 ## Testing matrix
@@ -325,7 +327,7 @@ MR-source lever is the action's `branch`, `run_node`'s input, and the template's
 - **Containment:** the SDLC happy path byte-parity (F1); review never MR-producing (F2 pin);
   the bounce copy reads `review queued …` / `resolve queued …` with the gate tail gone in both
   flows (F4); prompt preview unchanged (F5).
-- **UX:** the branch input dispatches `{model, branch}` with pending/error states (H1); the
+- **UX:** the run dialog dispatches `{model, branch}` with pending/error states (H1); the
   resolve button hidden without a resolve node (H4); the hint renders in the rail (H5).
 
 ## Accepted trade-offs
@@ -346,7 +348,7 @@ MR-source lever is the action's `branch`, `run_node`'s input, and the template's
    empty still fails at run time with the typed resolver event (the build A7 precedent);
    authoring-time value evaluation would duplicate the runtime's JSONata machinery.
 6. **The chat hint does not offer a branch picker** — first turns stay single-source (the same
-   call all three siblings made); the panel's branch input carries explicit targeting.
+   call all three siblings made); the panel's run dialog carries explicit targeting.
 
 ## Out of scope
 
@@ -375,7 +377,7 @@ MR-source lever is the action's `branch`, `run_node`'s input, and the template's
 | Trigger staging + input_map seam | `lib/engine/runtime/staging/stageRunner.ts`, `lib/engine/runtime/staging/utils/evalInputMap.ts` |
 | Structure lint (the entry-review rule) | `lib/engine/templates/graphStructure.ts` (mirror `lintEntryBuildPlanSource`, `lintDebouncedWaitFor`) |
 | Bounce copy (the neutral wording) | `lib/engine/runtime/flowPoller.ts` (`checkDiscussions`), `lib/engine/runtime/commentIngestor.ts` |
-| Panel MR coverage + footer levers | `components/flows/panels/views/components/ReviewView.tsx`, `components/flows/hooks/useFlowComments.ts`, panel payload builder for `hasMrCoverage`, pattern `components/flows/panels/views/components/ResolveView.tsx` |
+| Panel MR coverage + footer levers | `components/flows/panels/views/components/ReviewView.tsx`, `components/flows/panels/components/shared/BranchInputDialog.tsx`, `components/flows/hooks/useFlowComments.ts`, pattern `components/flows/panels/views/components/ResolveView.tsx` |
 | Comment read API (unchanged) | `lib/comments/commentService.ts`, `app/api/flows/[id]/comments/route.ts` |
 | DoneHandler containment (pin) | `lib/engine/runtime/reconcile/utils/mrProducingNode.ts`, `lib/engine/runtime/reconcile/doneHandler.ts` |
 | Sibling plans | [`resolve-external-branch.md`](./resolve-external-branch.md), [`pipeline-external-watch.md`](./pipeline-external-watch.md), [`build-standalone-flows.md`](./build-standalone-flows.md) |

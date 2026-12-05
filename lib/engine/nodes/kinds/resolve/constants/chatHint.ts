@@ -6,4 +6,4 @@ import "server-only";
  * branch input, or a build that creates the MR), no sermon.
  */
 export const RESOLVE_CHAT_HINT =
-  "No merge request to resolve yet — name a branch with an open MR (the resolve panel's branch input), or run a build to create one first.";
+  "No merge request to resolve yet — name a branch with an open MR (the resolve panel's run dialog), or run a build to create one first.";

@@ -37,7 +37,7 @@ Engine-only (not serialized to UI):
 - **Entry:** A `review` run finished, or a new open MR comment arrived (webhook or poller ingestion), and the resolve node holds at `waiting`; a resolve-only flow's **entry-position** listener (no incoming `next` edges) is armed here by `flowEngine.start` (`WaitStore.armEntryCommentWaits`).
 - **Surface:** Panel — a clock line: "Auto-resolve of open comments starts at 14:32" (`flow.resolveScheduleAt`, rendered by `resolveClockLabel`); the lifecycle event log names the same time.
 - **Action:** None required; "Resolve comments" forces a manual run. Each new open comment bounces the quiet-period timer (`WaitStore.bounceCommentWaits`).
-- **Outcome:** When the quiet period elapses with open comments present and the chain idle, the wait-timer tick fires the run; with zero open comments or a busy chain it re-arms and keeps waiting. A standalone listener holds indefinitely — a flow with no MR attached is never polled (ingestion is MR-scoped), and the first attach comes from the panel's branch input, a `RUN_NODE` input, or the template inputMap.
+- **Outcome:** When the quiet period elapses with open comments present and the chain idle, the wait-timer tick fires the run; with zero open comments or a busy chain it re-arms and keeps waiting. A standalone listener holds indefinitely — a flow with no MR attached is never polled (ingestion is MR-scoped), and the first attach comes from the panel's run dialog, a `RUN_NODE` input, or the template inputMap.
 
 ### Phase 2 — Resolve run
 
@@ -78,7 +78,7 @@ flowchart LR
 - Reads `useNodePanel()`; no props.
 - Queue clock from `flow.resolveScheduleAt` via `resolveClockLabel`; flips to "waiting on the gate" (`pipeline-gated`) once the quiet period has elapsed.
 - Run history via `GenericArtifact` (kind `resolve`).
-- Footer: an optional monospace branch input ("Branch with an open MR") + "Resolve comments" dispatching the `resolve` action with `branch` (hidden while running; the button spins and disables while the action is pending). An empty input resolves exactly as before — the flow-level MR.
+- Footer: "Resolve comments" (opens the shared run-input dialog — the footer stays action-only, the pipeline modal convention; the button disables while the action is pending). The dialog's optional branch field ("Branch with an open MR") dispatches the `resolve` action with `branch`; an empty submit resolves exactly as before — the flow-level MR.
 - The sibling `ReviewView` footer also dispatches `resolve` ("Resolve N open comments").
 
 ### Chat rail
@@ -154,7 +154,7 @@ No approval gate. A `done` run dispatches through the effect registry (`postTerm
 |-------|--------|---------|
 | `POST /api/flows/:id/action` (`resolve`) | `ResolveView` / `ReviewView` footers, prompt modal | Manual resolve run via `flowEngine.chain.triggerResolve` — the optional `branch` names a branch fact whose open MR the resolver adopts (the external-branch attach lever). Claims through the TriggerGateway — a busy chain loses the claim and answers `409 skipped_duplicate_trigger`. |
 | `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell` | Failed-run retry / cancel. |
-| `POST /api/flows/:id/chat` | `NodeChat` | Instructed resolve run (`{ nodeKey, content, model? }`); a first turn with nothing resolvable answers the levers hint (panel branch input / run a build first) instead of the resolver's throw. |
+| `POST /api/flows/:id/chat` | `NodeChat` | Instructed resolve run (`{ nodeKey, content, model? }`); a first turn with nothing resolvable answers the levers hint (panel run dialog / run a build first) instead of the resolver's throw. |
 | `GET /api/flows/:id/comments` | `useFlowComments` (review panel) | Open/resolved state of the threads this node works on. |
 | `GET /api/flows/:id/prompt?node=resolve` | `PromptModal` | Live prompt preview (body + developer instructions; comment blocks are run data). |
 | `POST /api/webhooks/gitlab` | GitLab | New MR comments queue the debounced resolve (`CommentIngestor` → `bounceCommentWaits`). |
@@ -269,5 +269,5 @@ The loop edge is the downstream: seeded in `lib/db/templateSeeder.ts` as `resolv
 | Open/resolved comment rows | `lib/engine/nodes/shared/nodeSupport.ts` (`openComments`, `resolveComments`, `recordAgentReply`) |
 | Manual trigger (+ `branch` passthrough) | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerResolve`), `lib/schemas/flowActionBody.ts` |
 | Chat first-turn guard | `lib/engine/nodes/kinds/resolve/resolveNode.ts` (`chat`), `lib/engine/nodes/kinds/resolve/constants/chatHint.ts` |
-| Panel | `components/flows/panels/views/components/ResolveView.tsx` (footer branch input) |
+| Panel | `components/flows/panels/views/components/ResolveView.tsx` (footer opens the shared run dialog), `components/flows/panels/components/shared/BranchInputDialog.tsx` |
 | Queue clock | `components/flows/panels/utils/resolveClockLabel.ts` |
