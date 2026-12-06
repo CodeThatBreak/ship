@@ -1,29 +1,39 @@
-"use client";
+'use client';
 /**
  * The flow-builder's custom edge render (split from the canvas): the bezier
- * line plus its label chip — clicking the chip opens the edge drawer. The
+ * line plus its label chip — a state-styled pill (info for the selected edge,
+ * destructive when the linter flagged the condition, neutral otherwise) with
+ * a leading state dot; clicking the chip opens the edge drawer. The
  * registry wiring (`edgeTypes`) lives in builder-flow.
  */
-import { BaseEdge, EdgeLabelRenderer, getBezierPath, type Edge, type EdgeProps } from "@xyflow/react";
-import { cn } from "@/lib/utils";
+import { BaseEdge, EdgeLabelRenderer, getBezierPath, type Edge, type EdgeProps } from '@xyflow/react';
+import { cn } from '@/lib/utils';
 import type { EditorEdge } from '../../types';
 
 export type BuilderEdgeData = {
   edge: EditorEdge;
   selected: boolean;
   /** the static linter's problem for this edge's condition (Phase 5) — the
-   *  label chip renders rose with the message in its tooltip */
+   *  label chip renders amber (warning) with the message in its tooltip */
   problem?: string;
   onOpen: (index: number) => void;
 };
 
 export function BuilderEdgeView({
-  id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, markerEnd,
+  id,
+  sourceX,
+  sourceY,
+  targetX,
+  targetY,
+  sourcePosition,
+  targetPosition,
+  data,
+  markerEnd,
 }: EdgeProps<Edge<BuilderEdgeData>>) {
   const d = data;
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
   const selected = d?.selected;
-  const isLoop = d?.edge.kind === "loop";
+  const isLoop = d?.edge.kind === 'loop';
   const chip = d?.edge.label ?? d?.edge.condition;
   return (
     <>
@@ -31,28 +41,37 @@ export function BuilderEdgeView({
         id={id}
         path={path}
         markerEnd={markerEnd}
-        className={cn("hover:stroke-muted-foreground", selected ? "stroke-info" : d?.problem ? "stroke-destructive/70" : "stroke-border")}
-        style={{ strokeWidth: selected ? 2 : 1.5, strokeDasharray: isLoop ? "5 4" : undefined }}
+        className={cn(
+          'hover:stroke-muted-foreground',
+          selected ? 'stroke-info' : d?.problem ? 'stroke-warning/70' : 'stroke-border'
+        )}
+        style={{ strokeWidth: selected ? 2 : 1.5, strokeDasharray: isLoop ? '5 4' : undefined }}
       />
       {chip && (
         <EdgeLabelRenderer>
           <button
+            type="button"
             style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}
             className={cn(
-              "nodrag nopan absolute pointer-events-auto rounded-md border px-1.5 py-0.5 text-[10px] font-medium cursor-pointer transition-all max-w-[150px] truncate",
+              'nodrag nopan absolute pointer-events-auto flex h-5 max-w-[160px] cursor-pointer items-center gap-1.5 rounded-full border pl-1.5 pr-2 text-[10px] font-medium leading-none backdrop-blur-md transition-all duration-150',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/50',
               selected
-                ? "border-info bg-info/10 text-info"
+                ? 'border-info/60 bg-info/15 text-info shadow-sm'
                 : d?.problem
-                  ? "border-destructive bg-destructive/10 text-destructive"
-                  : "border-border bg-popover text-muted-foreground hover:text-foreground",
+                  ? 'border-warning/60 bg-warning/15 text-warning shadow-sm'
+                  : 'border-border/80 bg-popover/75 text-muted-foreground hover:border-foreground/25 hover:text-foreground hover:shadow-sm'
             )}
-            onClick={(e) => {
+            onClick={e => {
               e.stopPropagation();
               d?.onOpen?.(edgeIndexOf(id));
             }}
-            title={d?.problem ?? d?.edge.label ?? d?.edge.condition ?? ""}
+            title={d?.problem ?? d?.edge.label ?? d?.edge.condition ?? ''}
           >
-            {d?.edge.label ?? <code className="font-mono text-[9.5px]">{d?.edge.condition}</code>}
+            {d?.edge.label ? (
+              <span className="min-w-0 truncate">{d.edge.label}</span>
+            ) : (
+              <code className="min-w-0 truncate font-mono text-[9.5px]">{d?.edge.condition}</code>
+            )}
           </button>
         </EdgeLabelRenderer>
       )}
@@ -63,5 +82,5 @@ export function BuilderEdgeView({
 /** Flow edge ids are `edge<i>` — the trailing index addresses the draft
  *  edge (the chip's drawer, and keyboard-delete routing). */
 export function edgeIndexOf(id: string): number {
-  return Number(id.replace(/[^0-9]/g, ""));
+  return Number(id.replace(/[^0-9]/g, ''));
 }

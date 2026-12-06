@@ -64,7 +64,7 @@ export function EditorEdgeDrawer({
             {edge.from} → {edge.to}
           </SheetDescription>
         </SheetHeader>
-        <SheetBody>
+        <SheetBody className="px-5 py-4">
           <EdgeEditor
             edge={edge}
             edges={edges}

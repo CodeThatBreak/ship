@@ -23,7 +23,7 @@ export function PreviewLine({
     return (
       <p className="text-[11px] text-destructive m-0 flex items-center gap-1.5">
         <span>
-          {prefix} error — {state.error}
+          {prefix} error: {state.error}
         </span>
         {retry && (
           <button
@@ -52,7 +52,7 @@ export function PreviewLine({
       className="text-[11px] text-success m-0"
       title={
         state.source === "sample"
-          ? "Evaluated against sample data — no flow has run from this template yet"
+          ? "Evaluated against sample data. No flow has run from this template yet"
           : "Evaluated against the template's most recent flow run"
       }
     >

@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import {
   Select,
   SelectContent,
@@ -8,8 +9,21 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { FormField } from "./FormField";
-import type { SelectFieldProps } from "@/types/formFields";
+import type { SelectFieldOption, SelectFieldProps } from "@/types/formFields";
 import { getFormFieldControlProps } from "./utils/formFieldControlProps";
+
+/** The default option renderer: the label with the hint beside it in gray. */
+const defaultRenderOption = (option: SelectFieldOption): ReactNode => (
+  <span>
+    {option.label}
+    {option.hint != null && (
+      <>
+        {" "}
+        <span className="text-xs text-muted-foreground">{option.hint}</span>
+      </>
+    )}
+  </span>
+);
 
 export function SelectField({
   value,
@@ -18,6 +32,7 @@ export function SelectField({
   placeholder,
   triggerClassName,
   contentClassName,
+  renderOption = defaultRenderOption,
   ...fieldProps
 }: SelectFieldProps) {
   const controlProps = getFormFieldControlProps(fieldProps);
@@ -51,15 +66,7 @@ export function SelectField({
               value={option.value}
               disabled={option.disabled}
             >
-              <span>{option.label}</span>
-              {option.hint != null && (
-                <>
-                  {" "}
-                  <span className="text-xs text-muted-foreground">
-                    {option.hint}
-                  </span>
-                </>
-              )}
+              {renderOption(option)}
             </SelectItem>
           ))}
         </SelectContent>

@@ -9,9 +9,9 @@
 import { useMemo } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from '../../../ui/button';
-import { Field, FieldLabel } from '../../../ui/field';
+import { SelectOption } from '@/components/shared/SelectOption';
+import { SelectField } from '../../../ui/formFields/SelectField';
 import { useNodeContract } from '../../hooks/useNodeContract';
-import { EdgeSelect } from './EdgeSelect';
 import { EdgeKindField } from './EdgeKindField';
 import { EdgeLabelField } from './EdgeLabelField';
 import { EdgeConditionField } from './EdgeConditionField';
@@ -116,32 +116,56 @@ export function EdgeEditor({
   return (
     <div className="grid gap-3">
       <div className="grid grid-cols-2 gap-3">
-        <Field>
-          <FieldLabel>From</FieldLabel>
-          <EdgeSelect
-            value={edge.from}
-            nodes={fromOptions}
-            disabled={readonly}
-            onChange={patchFrom}
-          />
-        </Field>
-        <Field>
-          <FieldLabel>To</FieldLabel>
-          <EdgeSelect
-            value={edge.to}
-            nodes={toOptions}
-            disabled={readonly}
-            onChange={(v) => onChange({ to: v })}
-          />
-        </Field>
+        <SelectField
+          id="edge-from"
+          label="From"
+          value={edge.from}
+          disabled={readonly}
+          options={fromOptions.map((n) => ({
+            value: n.key,
+            label: nodeLabel(n),
+            hint: n.key !== nodeLabel(n) ? n.key : undefined,
+          }))}
+          onValueChange={patchFrom}
+          triggerClassName="w-full rounded-lg border-border bg-card font-mono"
+          contentClassName="font-mono"
+          renderOption={(o) =>
+            o.hint != null ? (
+              <SelectOption label={String(o.label)} description={String(o.hint)} />
+            ) : (
+              <span>{o.label}</span>
+            )
+          }
+        />
+        <SelectField
+          id="edge-to"
+          label="To"
+          value={edge.to}
+          disabled={readonly}
+          options={toOptions.map((n) => ({
+            value: n.key,
+            label: nodeLabel(n),
+            hint: n.key !== nodeLabel(n) ? n.key : undefined,
+          }))}
+          onValueChange={(v) => onChange({ to: v })}
+          triggerClassName="w-full rounded-lg border-border bg-card font-mono"
+          contentClassName="font-mono"
+          renderOption={(o) =>
+            o.hint != null ? (
+              <SelectOption label={String(o.label)} description={String(o.hint)} />
+            ) : (
+              <span>{o.label}</span>
+            )
+          }
+        />
       </div>
       {/* the contract read failed — a silent failure would drop the source's
           outputs from the condition vocabulary; surface it with a retry */}
       {sourceNode && contractQuery.isError && (
         <div className="flex items-center gap-2">
           <p className="text-[11px] text-destructive m-0">
-            Couldn&apos;t load the source node&apos;s contract — its outputs
-            are missing from the condition vocabulary.
+            Couldn&apos;t load the source node&apos;s contract, so its
+            outputs are missing from the condition vocabulary.
           </p>
           <Button
             variant="outline"

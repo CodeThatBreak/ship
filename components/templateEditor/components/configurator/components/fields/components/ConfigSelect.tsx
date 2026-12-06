@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from '../../../../../../ui/select';
 import { iconForIconName } from '../../../../../icons';
-import { SelectOption } from "./SelectOption";
+import { SelectOption } from "@/components/shared/SelectOption";
 
 /** the plain variant's sentinel value — reset to the catalog/class default */
 const DEFAULT_RESET_VALUE = "__default__";

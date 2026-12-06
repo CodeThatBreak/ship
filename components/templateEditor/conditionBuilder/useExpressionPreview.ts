@@ -85,7 +85,7 @@ export function useExpressionPreview(
           error:
             query.error instanceof Error
               ? query.error.message
-              : "preview failed — try again",
+              : "preview failed. Try again",
         }
       : (query.data ?? { loading: query.isFetching });
 

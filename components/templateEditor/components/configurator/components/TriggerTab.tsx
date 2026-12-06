@@ -11,7 +11,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
 import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
 import type { EditorNode } from '../../../types';
 import { ApprovalGateField } from './ApprovalGateField';
-import { SelectOption } from './fields/components/SelectOption';
+import { SelectOption } from '@/components/shared/SelectOption';
 import { WebhookRequestExample } from './WebhookRequestExample';
 import {
   contractFieldsOf,

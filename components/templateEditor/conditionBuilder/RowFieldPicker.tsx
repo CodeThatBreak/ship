@@ -27,7 +27,7 @@ export function RowFieldPicker({
       <Input
         autoFocus
         value={draft}
-        placeholder="Type a field — e.g. payload.event"
+        placeholder="Type a field, for example payload.event"
         className="font-mono text-[12px]"
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={(e) => {

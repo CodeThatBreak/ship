@@ -38,10 +38,10 @@ export const COMBINATOR_LABELS: Record<Combinator, string> = {
 /** The "no condition yet" line under the builder, per scope — delivery has
  *  its own meaning (an empty filter lets every delivery through). */
 export const EMPTY_CONDITION_HINTS: Partial<Record<PreviewScope, string>> = {
-  delivery: "No filter — every delivery starts a flow. Add a condition to narrow it.",
+  delivery: "No filter, so every delivery starts a flow. Add a condition to narrow it.",
 };
 export const DEFAULT_EMPTY_CONDITION_HINT =
-  "No condition — the flow always takes this path. Add one to gate it on the data.";
+  "No condition, so the flow always takes this path. Add one to gate it on the data.";
 
 /** The raw-expression box's scope hint (what the expression may read). */
 export const RAW_SCOPE_HINTS: Partial<Record<PreviewScope, string>> = {

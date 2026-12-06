@@ -1,9 +1,10 @@
 /**
- * The edge's activation condition: the field label, the structured condition
- * builder (its raw JSONata lands in the edge patch) and the trailing hint.
+ * The edge's activation condition: a shared field wrapper around the
+ * structured condition builder (its raw JSONata lands in the edge patch).
  * The vocabulary (varGroups) is derived by the parent — an edge condition
  * sees the whole flow context at traversal time.
  */
+import { FormField } from '../../../ui/formFields/FormField';
 import { ConditionBuilder } from '../../conditionBuilder/conditionBuilderExports';
 import type { VarGroup } from '../../variables';
 
@@ -24,10 +25,11 @@ export function EdgeConditionField({
   onConditionChange: (raw: string | null) => void;
 }) {
   return (
-    <div className="grid gap-1.5">
-      <label className="text-xs text-muted-foreground">
-        Condition — when does this edge activate?
-      </label>
+    <FormField
+      id="edge-condition"
+      label="Condition"
+      description="The edge runs only when its condition passes. Leave it empty to always run. It's checked against the flow's context as the source node finishes."
+    >
       <ConditionBuilder
         value={condition}
         varGroups={varGroups}
@@ -37,11 +39,6 @@ export function EdgeConditionField({
         disabled={readonly}
         onChange={onConditionChange}
       />
-      <p className="text-[11px] text-muted-foreground m-0">
-        The edge runs only when its condition passes — leave it empty to
-        always run. It&apos;s checked against the flow&apos;s context as the
-        source node finishes.
-      </p>
-    </div>
+    </FormField>
   );
 }

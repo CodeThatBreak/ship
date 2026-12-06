@@ -42,6 +42,8 @@ export type SelectFieldProps = FormFieldBaseProps & {
   placeholder?: string;
   triggerClassName?: string;
   contentClassName?: string;
+  /** Renders each popup item; `label` stays the trigger's resolved text. */
+  renderOption?: (option: SelectFieldOption) => ReactNode;
 };
 
 export type NumberFieldProps = FormFieldBaseProps & {
