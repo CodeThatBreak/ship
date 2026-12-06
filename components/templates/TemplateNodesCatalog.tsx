@@ -13,7 +13,7 @@
  */
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Blocks, Pencil, Plus, Trash2 } from "lucide-react";
+import { Blocks, Plus, Trash2 } from "lucide-react";
 import { Alert, AlertAction } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
@@ -67,7 +67,6 @@ export function TemplateNodesCatalog() {
       : [
           {
             label: "Configure",
-            icon: <Pencil size={12} />,
             onSelect: () => setEditing({ node: n }),
           },
           {
@@ -81,15 +80,15 @@ export function TemplateNodesCatalog() {
 
   return (
     <div>
-      <header className="flex items-end justify-between gap-4 mb-7">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between sm:gap-4 mb-7">
         <div>
           <h1 className="text-lg font-semibold tracking-tight m-0">Template nodes</h1>
-          <p className="text-muted-foreground text-[12.5px] mt-1 mb-0">
-            The shared node catalog — built-in SDLC nodes plus reusable custom
-            nodes. Every template&apos;s builder lists your nodes under Library.
+          <p className="text-muted-foreground text-[12.5px] mt-1 mb-0 max-w-[60ch]">
+            Built-in SDLC nodes plus your reusable custom nodes — every
+            template&apos;s builder lists them under Library.
           </p>
         </div>
-        <Button onClick={() => setEditing({ node: null })}>
+        <Button onClick={() => setEditing({ node: null })} className="self-start sm:self-auto">
           <Plus size={13} /> New node
         </Button>
       </header>

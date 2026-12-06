@@ -241,12 +241,9 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
     <main className="fixed inset-0 flex flex-col bg-background">
       <EditorHeader
         template={draft.template}
-        nodeCount={draft.nodes.length}
-        edgeCount={draft.edges.length}
         readonly={readonly}
         dirty={machine.dirty}
         saving={saveApi.saving}
-        layoutSync={layout.layoutSync}
         onBack={() => {
           if (machine.dirty)
             requestLeave({ kind: "link", href: APP_ROUTES.TEMPLATES });

@@ -137,7 +137,7 @@ export const DataTable = <TData, TValue>({
         </div>
       )}
 
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
+      <div className="rounded-lg border border-border bg-card overflow-x-auto">
         <Table className={GRID_BORDERS_CLASS}>
           <TableHeader>
             {table.getHeaderGroups().map((headerGroup) => (

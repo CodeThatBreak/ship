@@ -1,11 +1,15 @@
 /**
- * A New-node row: same shape as a palette row, but it places a draft def
- * (nothing persists until Save).
+ * A New-node row: same chrome as a palette row, but it places a draft def
+ * (nothing persists until Save). The description is the kind's standing copy
+ * (NODE_KIND_DESCRIPTIONS — the create dialog's wording).
  */
-import { Plus } from "lucide-react";
+import { GripVertical } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { NODE_KIND } from "@/constants/nodeKind";
+import { NODE_KIND_DESCRIPTIONS } from '../../../../../boilerplate';
 import type { AuthorKind } from '../../../../../hooks/usePaletteCatalog';
 import { iconForIconName } from '../../../../../icons';
+import { PALETTE_ROW, PALETTE_ROW_TEXT } from '@/components/templateEditor/constants/paletteStyles';
 
 /** Title for the New-node rows (the same text the old kind tiles carried). */
 function kindNodeTitle(title: string): string {
@@ -31,18 +35,26 @@ export function KindRow({
       onClick={() => onAddKind(kind)}
       disabled={disabled}
       className={cn(
-        "flex items-center gap-2 px-2.5 py-1.5 rounded-lg text-left transition-colors",
-        disabled
-          ? "opacity-50 cursor-not-allowed text-muted-foreground"
-          : "hover:bg-muted/60 text-foreground",
+        PALETTE_ROW.base,
+        disabled ? PALETTE_ROW.disabled : PALETTE_ROW.enabled,
       )}
       title={kindNodeTitle(title)}
     >
-      <Icon size={14} className="shrink-0 text-muted-foreground" />
+      <Icon
+        size={14}
+        className={cn("shrink-0", kind === NODE_KIND.DECISION ? "text-violet-300" : "text-muted-foreground")}
+      />
       <span className="flex-1 min-w-0">
-        <span className="block text-[12.5px] font-medium leading-tight truncate">{title}</span>
+        <span className={PALETTE_ROW_TEXT.name}>{title}</span>
+        <span className={PALETTE_ROW_TEXT.description}>{NODE_KIND_DESCRIPTIONS[kind]}</span>
       </span>
-      <Plus size={12} className="text-muted-foreground shrink-0" />
+      <GripVertical
+        size={12}
+        className={cn(
+          "shrink-0 text-muted-foreground transition-opacity duration-150",
+          disabled ? "invisible" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+        )}
+      />
     </button>
   );
 }

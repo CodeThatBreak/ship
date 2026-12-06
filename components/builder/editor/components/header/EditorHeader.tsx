@@ -1,110 +1,70 @@
-"use client";
+'use client';
 /**
  * The builder's header bar: back link (guarded by the confirm dialog), the
- * template title + version/built-in badges, node/edge counts and the layout
- * autosave/"unsaved" annotations, then the flow-settings/save actions
- * (hidden while a read-only built-in is open). Undo/redo live in the
- * canvas's bottom-center dock (BuilderFlow), not here.
+ * template title — a button that opens the flow-settings drawer — plus the
+ * flow-settings/save actions (hidden while a read-only built-in is open).
+ * Undo/redo live in the canvas's bottom-center dock (BuilderFlow), not here.
  */
-import { ArrowLeft, LayoutTemplate, Lock, Save, Settings2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import type { LayoutSync } from "@/components/templateEditor/hooks/useNodePositions";
-import { LAYOUT_SYNC_MESSAGE } from "../../constants/editorLabels";
+import { ArrowLeft, Lock, Pencil, Save } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 
 export interface EditorHeaderProps {
   template: {
     id: string;
     name: string;
-    version: number;
     isBuiltin: boolean;
   };
-  nodeCount: number;
-  edgeCount: number;
   readonly: boolean;
   dirty: boolean;
   saving: boolean;
-  layoutSync: LayoutSync;
   onBack: () => void;
   onOpenSettings: () => void;
   onSave: () => void;
 }
 
-export function EditorHeader({
-  template,
-  nodeCount,
-  edgeCount,
-  readonly,
-  dirty,
-  saving,
-  layoutSync,
-  onBack,
-  onOpenSettings,
-  onSave,
-}: EditorHeaderProps) {
-  const layoutMessage = LAYOUT_SYNC_MESSAGE[layoutSync];
+export function EditorHeader({ template, readonly, dirty, saving, onBack, onOpenSettings, onSave }: EditorHeaderProps) {
   return (
-    <header className="h-14 shrink-0 flex items-center gap-3 px-4 border-b border-border bg-card">
+    <header className="h-12 shrink-0 flex items-center gap-2 px-4 border-b border-border bg-card">
       <Button
-        variant="ghost"
+        variant="link"
         size="sm"
-        className="-ml-1.5 gap-1.5 text-muted-foreground"
+        className="text-muted-foreground hover:text-primary px-0 text-xs"
         onClick={onBack}
       >
-        <ArrowLeft className="size-3.5" /> Templates
+        <ArrowLeft className="size-3" /> Templates
       </Button>
-      <LayoutTemplate size={17} className="text-muted-foreground" />
-      <div className="min-w-0">
-        <h1 className="text-[14.5px] font-semibold m-0 leading-tight flex items-center gap-2 truncate">
-          {template.name}
-          {readonly ? (
+      <div className="min-w-0 flex items-center gap-1.5">
+        {readonly ? (
+          <h1 className="text-[14.5px] font-semibold m-0 leading-tight flex items-center gap-2 truncate">
+            {template.name}
             <Badge className="bg-info/10 text-info">
               <Lock size={9} className="mr-0.5" />
               built-in
             </Badge>
-          ) : null}
-          <Badge variant="outline" className="text-[10px]">
-            v{template.version}
-          </Badge>
-        </h1>
-        <p className="text-muted-foreground text-[11px] m-0">
-          {nodeCount} node{nodeCount === 1 ? "" : "s"} · {edgeCount} edge
-          {edgeCount === 1 ? "" : "s"}
-          {layoutMessage && (
-            <span>
-              {" "}
-              ·{" "}
-              <span className={layoutMessage.className}>{layoutMessage.text}</span>
-            </span>
-          )}
-          {dirty && (
-            <span className="text-warning"> · graph has unsaved changes</span>
-          )}
-        </p>
+          </h1>
+        ) : (
+          <Button variant="ghost" size="sm" className="font-semibold truncate px-1.5 text-xs" onClick={onOpenSettings}>
+            <span className="truncate">{template.name}</span>
+            <Pencil className="size-3 text-muted-foreground" />
+          </Button>
+        )}
       </div>
       <div className="flex-1" />
       {readonly ? (
         <span className="text-[11.5px] text-muted-foreground flex items-center gap-1.5">
-          <Lock size={11} /> read-only —{" "}
-          <button
-            type="button"
-            className="underline"
-            onClick={onBack}
-          >
+          <Lock size={11} /> read-only —{' '}
+          <button type="button" className="underline" onClick={onBack}>
             duplicate in the gallery
-          </button>{" "}
+          </button>{' '}
           to edit
         </span>
       ) : null}
+
       {!readonly && (
-        <Button variant="outline" size="sm" onClick={onOpenSettings}>
-          <Settings2 size={13} /> Flow settings
-        </Button>
-      )}
-      {!readonly && (
-        <Button size="sm" disabled={!dirty || saving} onClick={onSave}>
-          {saving ? <Spinner /> : <Save size={13} />} Save{dirty ? "" : "d"}
+        <Button size="xs" disabled={!dirty || saving} onClick={onSave}>
+          {saving ? <Spinner /> : <Save size={13} />} Save
         </Button>
       )}
     </header>
