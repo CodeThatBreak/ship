@@ -7,7 +7,7 @@ describe("prompt assembly", () => {
       "task.key": "T-1",
       "task.type": "bug",
       "task.summary": "SUMMARY-BLOCK",
-      "task.prd": "PRD-BLOCK",
+      "task.context": "CONTEXT-BLOCK",
       "dev.message": "INSTRUCTIONS-BODY",
       "mr.diff": "DIFF-BLOCK",
     });

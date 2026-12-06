@@ -11,8 +11,7 @@ import type { BranchStatus } from "../../db/constants/rowStatuses";
  *
  *   task    the starting task — generic keys (key, summary, description,
  *           status, …, url, type) + the provider's `fields` JSON spread over
- *           them (fields keys override/augment; jira writes `fields.prd` /
- *           `fields.figma_urls`)
+ *           them (fields keys override/augment)
  *   repo    { cloud_url, local_path }
  *   flow    { mr_url, mr_branch, mr_iid }
  *   branches { <name>: { mr_iid, mr_url, status } } — the flow's branch rows
@@ -69,8 +68,7 @@ export async function buildFlowContext(ctx: FlowCtx): Promise<FlowContextMap> {
  * The `{{task.*}}` universe for one flow: the generic keys every provider
  * fills (including `url`, the external deep link, and `type`, the provider
  * kind) plus the provider's `fields` JSON spread over them (fields keys win —
- * a provider may both augment and override; e.g. jira's `prd` / `figma_urls`
- * hydrate from its `fields` payload).
+ * a provider may both augment and override the generic keys).
  */
 function taskContextOf(ctx: FlowCtx): Record<string, unknown> {
   const t = ctx.task;

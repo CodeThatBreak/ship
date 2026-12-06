@@ -8,7 +8,7 @@ import { gitRemoteContextFor } from "../../../ports/gitHost";
 import { taskRegistry } from "../../../tasks/registry";
 import { untrustedData } from "../../../prompts/untrustedData";
 import { resolveRunMode } from "../../../utils/runMode";
-import { TASK_PRD_CAP } from "../../../prompts/caps";
+import { TASK_CONTEXT_CAP } from "../../../prompts/caps";
 import { branchNamer } from "../branchNamer";
 import type { ExecMode, FlowCtx } from "./types/flowContext";
 import { DIFF_ATTRIBUTION } from "../../../facts/constants/diffFactMeta";
@@ -68,18 +68,15 @@ export class FlowContextHelper {
 
   taskContext(ctx: FlowCtx): string {
     const t = ctx.task;
-    const figma = (t.figmaUrls ?? []).map((u: string) => `- ${u}`).join("\n");
-    // the PRD/description is untrusted provider content — fenced with the loud
+    // the description is untrusted provider content — fenced with the loud
     // cap (the plan/build/step-build prompts all embed this block)
-    const prdSource = t.prdText || t.description || "";
-    const prd = prdSource
-      ? untrustedData({ source: "task PRD", text: prdSource, cap: TASK_PRD_CAP }).text
+    const description = t.description
+      ? untrustedData({ source: "task description", text: t.description, cap: TASK_CONTEXT_CAP }).text
       : "(none)";
     return [
       `# ${this.taskLabel(ctx)} ${t.key}: ${t.summary}`,
       `Status: ${t.status} · Type: ${t.issueType} · Priority: ${t.priority}`,
-      `\n## PRD / Description\n${prd}`,
-      figma ? `\n## Figma designs\n${figma}` : "",
+      `\n## Description\n${description}`,
     ].join("\n");
   }
 

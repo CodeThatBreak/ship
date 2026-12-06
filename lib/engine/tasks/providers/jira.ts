@@ -25,9 +25,9 @@ import type { JiraIssue } from "./jira/types/jiraIssue";
 
 /**
  * The Jira task provider — moved verbatim from lib/integrations/jira.ts
- * (Phase 2): the transport (Basic auth + REST calls), ADF→text, PRD
- * extraction, figma-link scan, and the upsert-into-`tasks` materialization
- * live in one class so there is a single source of truth for jira task logic.
+ * (Phase 2): the transport (Basic auth + REST calls), ADF→text, and the
+ * upsert-into-`tasks` materialization live in one class so there is a single
+ * source of truth for jira task logic.
  *
  * Credentials come from the registered Jira instances (Settings →
  * Integrations → Task; DB-backed, no env fallback). Storage: tasks are NOT
@@ -35,27 +35,22 @@ import type { JiraIssue } from "./jira/types/jiraIssue";
  * (`liveFetch`, cached by /api/tasks/live). A row is only upserted via
  * `upsertLive` when a build starts (the flow engine needs the row for FK +
  * context hydration). Common columns carry the shared task contract;
- * jira-only payload (PRD text, figma links) lives in the `fields` JSON
- * column (`fields.prd`, `fields.figma_urls`) — the context hydration reads
- * them through the `Task` transform.
+ * jira currently keeps no provider-specific payload in the `fields` JSON
+ * column — the agent context hydrates from the common columns (summary,
+ * full description, …) through the `Task` transform.
  */
 export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore {
   readonly kind = "jira";
   readonly label = "Jira";
-
-  /** Figma links scanned out of issue summary + description. */
-  private static readonly FIGMA_RE = /https?:\/\/(?:www\.)?figma\.com\/[^\s)\]"']+/g;
 
   /** The {{task.*}} vocabulary this type exposes (Phase-3 lint vocabulary). */
   readonly contextFields: TaskField[] = [
     { key: "key", label: "Key", type: "string", required: true },
     { key: "summary", label: "Summary", type: "string", required: true },
     { key: "description", label: "Description", type: "string" },
-    { key: "prd", label: "PRD", type: "string" },
     { key: "status", label: "Status", type: "string" },
     { key: "priority", label: "Priority", type: "string" },
     { key: "issue_type", label: "Issue type", type: "string" },
-    { key: "figma_urls", label: "Figma designs", type: "array" },
     { key: "repo_url", label: "Repo URL", type: "string" },
   ];
 
@@ -188,10 +183,6 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       status: task.status,
       issueType: task.issueType,
       priority: task.priority,
-      prdText: typeof task.fields.prd === "string" ? task.fields.prd : "",
-      figmaUrls: Array.isArray(task.fields.figmaUrls)
-        ? (task.fields.figmaUrls as string[])
-        : [],
       externalUrl: task.externalUrl,
       parentKey: task.parentKey,
       raw: task.raw,
@@ -212,7 +203,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       priority: issue.priority,
       externalUrl: issue.externalUrl,
       parentKey: issue.parentKey,
-      fields: { prd: issue.prdText, figmaUrls: issue.figmaUrls },
+      fields: {},
       raw: issue.raw,
     };
   }
@@ -225,19 +216,11 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     return jiraAuthHeaders(inst, await jira.authMode(inst));
   }
 
-  /** Heuristically split a PRD out of the description. */
-  private extractPrd(desc: string): string {
-    const m = desc.match(/(?:^|\n)#+\s*(PRD|Product Requirements|Requirements)[\s\S]*/i);
-    return m ? m[0].trim() : desc;
-  }
-
   private async normalize(issue: { id: string | number; key: string; fields?: Record<string, unknown> }): Promise<JiraIssue> {
     const f = issue.fields ?? {};
     const descText =
       typeof f.description === "string" ? f.description : AdfRenderer.toText(f.description);
     const summary = typeof f.summary === "string" ? f.summary : "";
-    const full = `${summary}\n${descText}`;
-    const figma = Array.from(new Set(full.match(JiraTaskProvider.FIGMA_RE) ?? []));
     const statusObj = f.status as { name?: string } | undefined;
     const typeObj = f.issuetype as { name?: string } | undefined;
     const priorityObj = f.priority as { name?: string } | undefined;
@@ -251,8 +234,6 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       status: statusObj?.name ?? "",
       issueType: typeObj?.name ?? "",
       priority: priorityObj?.name ?? "",
-      prdText: this.extractPrd(descText || summary || ""),
-      figmaUrls: figma,
       externalUrl: `${inst?.baseUrl ?? ""}/browse/${issue.key}`,
       parentKey: parentObj?.key ?? "",
       raw: issue,
@@ -306,8 +287,10 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
 
   /** Upsert one issue as a task row (idempotent on key) and return its row id. */
   private async upsert(issue: JiraIssue, ts: string): Promise<string> {
-    // JSONB column: bind the payload object directly (no JSON.stringify)
-    const fields = { prd: issue.prdText, figmaUrls: issue.figmaUrls };
+    // JSONB column: bind the payload object directly (no JSON.stringify).
+    // Jira keeps no provider-specific payload — the common columns carry
+    // everything the engine hydrates.
+    const fields = {};
     const existing = await db.prisma.task.findFirst({ where: { key: issue.key }, select: { id: true } });
     if (existing) {
       await db.prisma.task.updateMany({

@@ -20,7 +20,7 @@ export interface LiveTask {
   externalUrl: string;
   /** parent issue key (sub-task nesting) */
   parentKey: string;
-  /** provider-specific payload — jira keeps `prd` and `figma_urls` here */
+  /** provider-specific payload — providers may augment the generic keys */
   fields: Record<string, unknown>;
   /** raw provider payload, kept for faithful re-materialization */
   raw: unknown;

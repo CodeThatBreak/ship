@@ -38,8 +38,6 @@ export const toFlowTask = (task: Task): FlowData["task"] => ({
   status: task.status ?? "",
   issueType: task.issueType ?? "",
   priority: task.priority ?? "",
-  prdText: task.prdText,
-  figmaUrls: task.figmaUrls,
   externalUrl: task.externalUrl ?? "",
 });
 

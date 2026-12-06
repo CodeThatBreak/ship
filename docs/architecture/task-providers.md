@@ -29,7 +29,7 @@ Task providers connect DevFlow to external ticketing systems and feed flow creat
 ### The Jira provider
 
 - **Transport and auth** (`lib/integrations/jira/`): `JiraService` manages the DB-backed instance registry (Settings → Integrations → Task; single instance supported today, tokens sealed at rest — see `database.md`). `apiProfile.ts` derives the auth mode from the base URL host: `*.atlassian.net` → `cloud_basic` (Basic auth, `/rest/api/3/…`), anything else → `dc_bearer` (Bearer token, `/rest/api/2/…`). Credential checks call `/myself` with a timeout and truncated error bodies.
-- **Fetch and materialize** (`tasks/providers/jira.ts`): JQL search → `LiveTask` mapping; ADF descriptions render to text (`adfRenderer.ts`); the PRD text and scanned Figma links live in `fields.prd` / `fields.figma_urls`, which the flow-context hydration spreads over the generic `{{task.*}}` keys (fields keys override — see `lib/engine/context/flowVariables.ts`).
+- **Fetch and materialize** (`tasks/providers/jira.ts`): JQL search → `LiveTask` mapping; ADF descriptions render to text (`adfRenderer.ts`); the full description is the task source material the agent context hydrates over the generic `{{task.*}}` keys (fields keys override — see `lib/engine/context/flowVariables.ts`).
 - **Instance validation** — `lib/integrations/instanceBaseUrl.ts`, `instanceCredentialPolicy.ts`, and `instanceRouteValidation.ts` normalize/validate instance URLs and credentials at the route boundary (shared with git-host instances); rows live in `jira_instances` via `lib/db/stores/jiraInstanceStore.ts`.
 
 ## API surface

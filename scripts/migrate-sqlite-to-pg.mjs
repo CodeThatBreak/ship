@@ -22,9 +22,9 @@
  *   - sqlite booleans (0/1) → PG booleans,
  *   - JSON columns that stored strings → parsed JSON objects,
  *   - ids preserved as-is,
- *   - `tasks.fields.figma_urls` is camelCased to `figmaUrls` — the only
- *     payload key the app migrated (see lib/db/rows.ts Task transform); every
- *     other JSONB payload passes through unchanged.
+ *   - `tasks.fields` JSONB payload passes through unchanged (legacy
+ *     `figma_urls` / `prd` keys are simply dead payload — the app no longer
+ *     reads them).
  *
  * Usage:
  *   node scripts/migrate-sqlite-to-pg.mjs \
@@ -127,17 +127,8 @@ const json = (v, ctx) => {
 const jsonDefault = (v, ctx, fallback = {}) =>
   v == null || v.trim() === "" ? fallback : json(v, ctx);
 
-/** The one payload camelCase the app migrated (lib/db/rows.ts Task). */
-const taskFields = (v) => {
-  const fields = jsonDefault(v, "tasks.fields");
-  if (fields && typeof fields === "object" && !Array.isArray(fields)) {
-    if ("figma_urls" in fields) {
-      const { figma_urls, ...rest } = fields;
-      return { ...rest, figmaUrls: figma_urls };
-    }
-  }
-  return fields;
-};
+/** Legacy sqlite `tasks.fields` JSON — no longer carries provider payload the app reads. */
+const taskFields = (v) => jsonDefault(v, "tasks.fields");
 
 // ── table specs (FK-safe insert order; parents before children) ──────────────
 // Names mirror prisma/schema.prisma models — kept in snake_case as the tables

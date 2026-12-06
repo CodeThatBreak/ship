@@ -253,7 +253,7 @@ describe("ReviewNode chat", () => {
     // the message rides the USER body...
     expect(turn.prompt).toContain("Focus on the auth module and check the error paths.");
     // ...and the run data re-appends after it (promptIsBody semantics)
-    expect(turn.prompt).toContain("Ticket context:");
+    expect(turn.prompt).toContain("T-FT context");
     expect(turn.prompt).toContain("@@ -1 +1 @@");
   });
 

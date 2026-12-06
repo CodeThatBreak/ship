@@ -110,7 +110,7 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 
 - `gitHostRegistry` — `getChanges` for the MR diff, `createComment` for posting notes.
 - `mrTargetResolver` — resolves `{ mrIid, mrBranch }` from a named branch fact when `branchName` is supplied, otherwise from the flow-level MR or latest branch fact carrying an MR.
-- `prompts` (`PromptLibrary`) — assembles the `review` template with the canonical vars (`task.key`, `task.type`, `task.summary`, `task.prd`, `dev.message`, `mr.diff` — see `lib/engine/prompts/vars/promptVars.ts`).
+- `prompts` (`PromptLibrary`) — assembles the `review` template with the canonical vars (`task.key`, `task.type`, `task.summary`, `task.context`, `dev.message`, `mr.diff` — see `lib/engine/prompts/vars/promptVars.ts`).
 - `parseReviewComments` / `reviewCommentPostHash` / `readPostedCommentHashes` (`reviewComments.ts`) — output parsing and idempotency.
 - `AgentRunner` via `AgentRunNode.execute` — runs the agent with `startingRef: mrBranch`.
 
@@ -186,7 +186,7 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 
 ### Prompt keys
 
-`promptKeys: [review]`; template `review` in `lib/engine/prompts/promptDefaults.ts` — variables `task.key`, `task.type`, `task.summary`, `task.prd`, `dev.message`, `mr.diff` (canonical registry: `lib/engine/prompts/vars/promptVars.ts`).
+`promptKeys: [review]`; template `review` in `lib/engine/prompts/promptDefaults.ts` — variables `task.key`, `task.type`, `task.summary`, `task.context`, `dev.message`, `mr.diff` (canonical registry: `lib/engine/prompts/vars/promptVars.ts`).
 
 ### Response shapes
 

@@ -42,8 +42,6 @@ const baseFlow: FlowData = {
     status: 'In Progress',
     issueType: 'Story',
     priority: 'High',
-    prdText: '',
-    figmaUrls: [],
     externalUrl: '',
   },
   nodes: [],

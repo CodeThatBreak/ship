@@ -14,7 +14,7 @@ export const PROMPT_VARS = {
   "task.context": {
     name: "task.context",
     label: "Task context",
-    description: "The fenced, opaque task block assembled from the task row — key, title, summary and PRD handed to the agent in one block.",
+    description: "The fenced, opaque task block assembled from the task row — key, title, status and the full description handed to the agent in one block.",
     group: "task",
     required: false,
     internal: false,
@@ -31,14 +31,6 @@ export const PROMPT_VARS = {
     name: "task.summary",
     label: "Task summary",
     description: "The task's one-line summary from the task row.",
-    group: "task",
-    required: false,
-    internal: false,
-  },
-  "task.prd": {
-    name: "task.prd",
-    label: "Task PRD",
-    description: "The task's full PRD text from the task row.",
     group: "task",
     required: false,
     internal: false,

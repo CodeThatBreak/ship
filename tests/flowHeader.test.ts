@@ -29,8 +29,6 @@ const taskFixture: FlowData['task'] = {
   status: 'Backlog',
   issueType: 'Story',
   priority: 'High',
-  prdText: '',
-  figmaUrls: [],
   externalUrl: '',
 };
 
@@ -148,18 +146,6 @@ describe('FlowHeaderRunActions', () => {
     );
 
     expect(html).toContain('Stop active run');
-  });
-
-  it('links to the first Figma URL', () => {
-    const flow = flowFixture({
-      task: { ...taskFixture, figmaUrls: ['https://example.test/figma'] },
-    });
-    const html = renderToStaticMarkup(
-      createElement(FlowHeaderRunActions, { flow, onStopRun: () => undefined, stopPending: false }),
-    );
-
-    expect(html).toContain('Open Figma');
-    expect(html).toContain('href="https://example.test/figma"');
   });
 });
 

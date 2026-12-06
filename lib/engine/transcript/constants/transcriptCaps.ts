@@ -2,7 +2,7 @@ import "server-only";
 
 /** The tool-call count a `transcript` artifact keeps (use case 8c, task 22):
  *  a long agent run's transcript stays bounded like every other engine cap
- *  (the TASK_PRD_CAP precedent) — the log keeps the FIRST calls in arrival
+ *  (the TASK_CONTEXT_CAP precedent) — the log keeps the FIRST calls in arrival
  *  order and reports the overflow instead of growing unbounded. */
 export const TRANSCRIPT_CALL_CAP = 50;
 

@@ -6,8 +6,8 @@ import { z } from "zod";
 import { gitHostRegistry, type ChangeRequest, type ChangeRequestDiffs, type GitHostResolver, type GitHostService } from "../../../ports/gitHost";
 import { prompts } from "../../../prompts/promptLibrary";
 import { untrustedData } from "../../../prompts/untrustedData";
-import { REVIEW_DIFF_CAP, TASK_PRD_CAP } from "../../../prompts/caps";
-import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage, taskPrd } from "./reviewPromptContext";
+import { REVIEW_DIFF_CAP } from "../../../prompts/caps";
+import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from "./reviewPromptContext";
 import { AgentRunNode, nodeRoles, nodeSupport, type FlowCtx, type NodePromptPreview, type PromptPreviewParams, type RunOutcome } from "../../shared/nodeSharedExports";
 import type { RecoveryResult } from "../../shared/types/recovery";
 import { EVENT_KIND } from "../../../constants/vocabulary";
@@ -143,15 +143,6 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         node.id,
         EVENT_KIND.LOG,
         `MR diff truncated to ${REVIEW_DIFF_CAP} of ${diff.originalLength} characters — the source material was capped`,
-      );
-    }
-    const prd = taskPrd(ctx);
-    if (prd?.truncated) {
-      await this.support.emit(
-        ctx.flow.id,
-        node.id,
-        EVENT_KIND.LOG,
-        `task PRD truncated to ${TASK_PRD_CAP} of ${prd.originalLength} characters — the source material was capped`,
       );
     }
     const diffText = diff?.text ?? "";

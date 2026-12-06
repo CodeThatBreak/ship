@@ -58,7 +58,6 @@ export const FLOW_HEADER_TEXT = {
   FLOW_NAVIGATION: 'Flow navigation',
   BACK_TO_TASKS: 'Back to tasks',
   STOP_ACTIVE_RUN: 'Stop active run',
-  OPEN_FIGMA: 'Open Figma',
   ENVIRONMENT: 'Environment',
   ACTIVE_RUN: 'Active run',
   OPEN_PULL_REQUEST: 'Open pull request',

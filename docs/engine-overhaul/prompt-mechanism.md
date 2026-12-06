@@ -165,7 +165,7 @@ blocks; the dot groups the family.
 | `ticket` (opaque block) | `task.context` | the fenced task block from `taskContext` — one provider |
 | `ticket_key` | `task.key` | |
 | `ticket_summary` | `task.summary` | |
-| `ticket_prd` | `task.prd` | |
+| `ticket_prd` | `task.context` | the PRD split was retired — the full description rides the fenced `task.context` block |
 | `ticket_type` | `task.type` | |
 | `instructions` (build) | `run.implementNote` | engine-computed (mode instructions + setup advisory) — NOT developer guidance; the developer's build input rides `build_refine` |
 | `dev_instructions` (resolve) | `dev.message` | |
@@ -325,7 +325,7 @@ Approach (decided): **one-time migration, no alias map.**
 | `plan_refine` | `{{feedback}}` → `{{dev.message}}`, `{{context}}` → `{{plan.context}}` | unchanged |
 | `build` | `{{instructions}}` → `{{dev.message}}`, `{{ticket}}` → `{{task.context}}`, `{{plan}}` → `{{plan.approved}}`, `{{checklist}}` → `{{plan.checklist}}`; stop passing `branch`/`mode` until referenced | checklist block stays; setup advisory becomes a dynamic block |
 | `build_refine` | `{{feedback}}` → `{{dev.message}}` | setup advisory becomes a dynamic block |
-| `review` | body stays `{{dev.message}}`; role framing ("You are a senior engineer…") moves from the locked contract into the editable body (matching resolve's pattern) | contract references `{{task.type}} {{task.key}}`; data blocks `{{task.summary}}`, `{{task.prd}}`, `Diff: {{mr.diff}}` |
+| `review` | body stays `{{dev.message}}`; role framing ("You are a senior engineer…") moves from the locked contract into the editable body (matching resolve's pattern) | contract references `{{task.type}} {{task.key}}`; data blocks `{{task.context}}`, `Diff: {{mr.diff}}` |
 | `resolve` | `{{dev_instructions}}` → `{{dev.message}}`, `{{branch}}` → `{{run.branch}}` | `{{contract}}` → `{{engine.contract}}` (internal), `{{comments}}` → `{{mr.comments}}`, `{{setup_note}}` → `{{run.setupNote}}` |
 | `pipeline_fix` | `{{guidance}}` → `{{dev.message}}`, `{{branch}}` → `{{run.branch}}`, `#{{pipelineId}}` → `#{{ci.pipelineId}}` | `{{logs}}` → `{{ci.logs}}` |
 | agent (declarative) | config `prompt` keeps flow-context refs | tools block becomes a dynamic internal block on the run path |
@@ -455,7 +455,7 @@ of the assembled prompt; "internal blocks" = rules / contract / data appended af
 | R8 | Refine turn (build_refine, plan_refine) | chat feedback | `dev.message` = the feedback; body is the refine framing; contract re-appends (plan family) |
 | R9 | Retry after unparseable output | retry rebuild | recorded prompt fields stripped (`retryPromptRebuild.ts`), prompt re-assembled from templates + retry feedback body + contract |
 | R10 | Run-data slot empty (no diff / no comments / no logs) | host returns nothing | explicit placeholder per template (`"(logs unavailable)"` precedent); `resolve` with zero comments → `"decisions": []` per contract |
-| R11 | Run-data cap bites | large diff / PRD / comment body | fenced `untrustedData` output + one truncation log event (existing behaviour, unchanged) |
+| R11 | Run-data cap bites | large diff / task description / comment body | fenced `untrustedData` output + one truncation log event (existing behaviour, unchanged) |
 | R12 | Preview vs run parity | any of R1-R6, R8 | `previewFor(...).final` byte-equal to the recorded `nodes.input.prompt` — extends today's I7 to agent-kind prompts (tools block inside assembly) |
 
 ### 11.2 Variable-resolution cases

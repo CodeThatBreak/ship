@@ -29,8 +29,6 @@ const flowFixture = (overrides: Partial<FlowData> = {}): FlowData => ({
     status: "Backlog (Dev)",
     issueType: "Story",
     priority: "High",
-    prdText: "Focus on the important tabs.",
-    figmaUrls: [],
     externalUrl: "",
   },
   nodes: [],

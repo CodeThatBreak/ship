@@ -10,7 +10,6 @@ const DOC_VAR_NAMES = [
   "task.context",
   "task.key",
   "task.summary",
-  "task.prd",
   "task.type",
   "dev.message",
   "plan.context",

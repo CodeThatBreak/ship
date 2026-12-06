@@ -21,7 +21,7 @@ const REVIEW_VARS: PromptVars = {
   "task.key": "T-1",
   "task.type": "bug",
   "task.summary": "SUMMARY-BLOCK",
-  "task.prd": "PRD-BLOCK",
+  "task.context": "CONTEXT-BLOCK",
   "dev.message": "DEVELOPER-FOCUS",
   "mr.diff": "DIFF-BLOCK",
 };

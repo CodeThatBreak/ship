@@ -61,7 +61,7 @@ export const TaskRow = z.object({
   syncedAt: isoTsNullable,
   /** task type discriminator (provider kind; the provider/engine always sets it) */
   type: z.string(),
-  /** provider-specific payload (JSONB object; jira keeps prd + figmaUrls here) */
+  /** provider-specific payload (JSONB object; providers may augment the generic keys) */
   fields: jsonCol(z.record(z.string(), z.unknown())),
 });
 export type TaskRow = z.infer<typeof TaskRow>;
@@ -69,9 +69,9 @@ export type TaskRow = z.infer<typeof TaskRow>;
 /**
  * App-facing task shape (camelCase, parsed fields).
  *
- * Provider-only payload (PRD text, figma links) hydrates from `fields` — the
- * jira provider writes `fields.prd` / `fields.figmaUrls` (Q11: JSONB payload
- * keys are camelCase; the data migration camelCases the legacy figma_urls).
+ * The common columns carry everything the engine hydrates; the `fields`
+ * JSONB payload stays available for providers that need provider-specific
+ * extras (Q11: JSONB payload keys are camelCase).
  */
 export const Task = TaskRow.transform(t => ({
   id: t.id,
@@ -81,8 +81,6 @@ export const Task = TaskRow.transform(t => ({
   status: t.status,
   issueType: t.issueType,
   priority: t.priority,
-  prdText: typeof t.fields?.prd === 'string' ? (t.fields.prd as string) : '',
-  figmaUrls: Array.isArray(t.fields?.figmaUrls) ? (t.fields.figmaUrls as string[]) : [],
   repoUrl: t.repoUrl,
   parentKey: t.parentKey,
   externalUrl: t.externalUrl,

@@ -20,8 +20,7 @@ import type {
  * (`key`, `summary`, `description`, `status`, `priority`, `issue_type`,
  * `repo_url`, `parent_key`, `raw`, `synced_at`) are the shared contract every
  * provider fills; provider-specific extras go into the `fields` JSON column,
- * keyed by the provider's own names (jira writes `fields.prd`,
- * `fields.figma_urls`).
+ * keyed by the provider's own names.
  */
 export abstract class TaskProvider {
   /** stable kind, e.g. "jira" — the `tasks.type` discriminator value */

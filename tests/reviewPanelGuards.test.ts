@@ -9,8 +9,6 @@ const task = {
   status: "open",
   issueType: "task",
   priority: "medium",
-  prdText: "",
-  figmaUrls: [],
   externalUrl: "",
 };
 

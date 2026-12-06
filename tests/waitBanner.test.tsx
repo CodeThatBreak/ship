@@ -34,8 +34,6 @@ const flow: FlowData = {
     status: "open",
     issueType: "task",
     priority: "medium",
-    prdText: "",
-    figmaUrls: [],
     externalUrl: "",
   },
   nodes: [node],

@@ -1,8 +1,6 @@
 import "server-only";
 
 import { prompts } from "../../../prompts/promptLibrary";
-import { untrustedData, type UntrustedDataResult } from "../../../prompts/untrustedData";
-import { TASK_PRD_CAP } from "../../../prompts/caps";
 import type { PromptVars } from "../../../prompts/vars/promptVars";
 import { NODE_KEYS } from "../../../constants/nodeKeys";
 import type { FlowCtx } from "../../shared/nodeSharedExports";
@@ -15,17 +13,6 @@ import type { FlowContextHelper } from "../../shared/runContext/flowContextHelpe
  * `PromptVarName` — task fields, the developer's extra focus (`dev.message`)
  * and the diff run data.
  */
-
-/**
- * The task PRD as a fenced untrusted-data block (cap unchanged at
- * TASK_PRD_CAP). Null when the task carries no PRD: the empty `{{task.prd}}`
- * slot stays empty instead of fencing nothing.
- */
-export function taskPrd(ctx: FlowCtx): UntrustedDataResult | null {
-  return ctx.task.prdText
-    ? untrustedData({ source: "task PRD", text: ctx.task.prdText, cap: TASK_PRD_CAP })
-    : null;
-}
 
 /**
  * The developer's extra review focus, prefixed with its wrap-up copy. Empty
@@ -48,7 +35,7 @@ export function buildReviewPromptVars(
     "task.key": ctx.task.key,
     "task.type": ctxHelper.taskLabel(ctx),
     "task.summary": ctx.task.summary,
-    "task.prd": taskPrd(ctx)?.text ?? "",
+    "task.context": ctxHelper.taskContext(ctx),
     "dev.message": args.devMessage,
     "mr.diff": args.diff,
   };

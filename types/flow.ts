@@ -140,8 +140,6 @@ export type FlowData = {
     status: string;
     issueType: string;
     priority: string;
-    prdText: string;
-    figmaUrls: string[];
     externalUrl: string;
   };
   nodes: Node[];

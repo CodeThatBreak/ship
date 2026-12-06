@@ -8,13 +8,14 @@ import "server-only";
  * `scripts/migrate-prompt-vars.mjs`. There is no runtime alias map — after
  * the rename ships, old names are simply unregistered (§3.5).
  *
- * Scope subtlety: this map covers ONLY the flat built-in PromptLibrary
- * variables. Flow-context refs (`{{task.summary}}`, `{{nodes.x.output.y}}`,
- * `{{input.*}}`, `{{secrets.*}}`, …) are a different universe and are
- * ALREADY canonical — none of the old flat names contains a dot, so the
- * rewrite matches dot-less tokens only and every dotted ref is left alone
- * (the regex cannot even match across the dot). `{{mode}}` / `{{branch}}` /
- * `{{diff}}` etc. are dot-less, so their rewrite is safe by construction.
+ * Scope subtlety: the flat rewrite covers ONLY the flat built-in
+ * PromptLibrary variables. Flow-context refs (`{{task.summary}}`,
+ * `{{nodes.x.output.y}}`, `{{input.*}}`, `{{secrets.*}}`, …) are a different
+ * universe and are ALREADY canonical — none of the old flat names contains a
+ * dot, so the rewrite matches dot-less tokens only and every other dotted
+ * ref is left alone (the regex cannot even match across the dot). The one
+ * dotted exception is `{{task.prd}}` (see `PROMPT_VAR_DOTTED_RENAMES`),
+ * rewritten as an exact-token literal.
  */
 
 export const PROMPT_VAR_RENAMES: Readonly<Record<string, string>> = {
@@ -22,7 +23,7 @@ export const PROMPT_VAR_RENAMES: Readonly<Record<string, string>> = {
   ticket_type: "task.type",
   ticket_key: "task.key",
   ticket_summary: "task.summary",
-  ticket_prd: "task.prd",
+  ticket_prd: "task.context",
   dev_instructions: "dev.message",
   guidance: "dev.message",
   feedback: "dev.message",
@@ -37,6 +38,17 @@ export const PROMPT_VAR_RENAMES: Readonly<Record<string, string>> = {
   pipelineId: "ci.pipelineId",
   contract: "engine.contract",
   setup_note: "run.setupNote",
+};
+
+/**
+ * Dotted renames, applied as exact-token literal rewrites (the flat token
+ * regex above cannot match across the dot — that stays a safety invariant).
+ * `task.prd` was retired when the jira provider stopped splitting a PRD out
+ * of the description: the whole description now rides the fenced
+ * `{{task.context}}` block, so a stored `{{task.prd}}` ref migrates there.
+ */
+export const PROMPT_VAR_DOTTED_RENAMES: Readonly<Record<string, string>> = {
+  "task.prd": "task.context",
 };
 
 /**
@@ -69,6 +81,9 @@ export interface MigratePromptVarsOptions {
  */
 const PROMPT_VAR_TOKEN = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
 
+/** An exact dotted token from {@link PROMPT_VAR_DOTTED_RENAMES}, e.g. `{{task.prd}}`. */
+const dottedTokenPattern = (name: string): RegExp => new RegExp(`\\{\\{\\s*${name.replace(/\./g, "\\.")}\\s*\\}\\}`, "g");
+
 /**
  * Rewrite every old built-in token in `text` to its canonical dotted name.
  * Returns `null` when nothing changed, so callers skip the write — that
@@ -81,7 +96,7 @@ export function migratePromptVarsText(
 ): string | null {
   const instructionsTo = CONTEXT_RENAMES[opts?.instructionsTo ?? "dev.message"];
   let changed = false;
-  const out = text.replace(PROMPT_VAR_TOKEN, (token, name: string) => {
+  let out = text.replace(PROMPT_VAR_TOKEN, (token, name: string) => {
     const canonical = name === "instructions" ? instructionsTo : PROMPT_VAR_RENAMES[name];
     if (canonical === undefined) {
       return token;
@@ -89,5 +104,11 @@ export function migratePromptVarsText(
     changed = true;
     return `{{${canonical}}}`;
   });
+  for (const [oldName, canonical] of Object.entries(PROMPT_VAR_DOTTED_RENAMES)) {
+    out = out.replace(dottedTokenPattern(oldName), () => {
+      changed = true;
+      return `{{${canonical}}}`;
+    });
+  }
   return changed ? out : null;
 }

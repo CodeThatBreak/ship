@@ -11,7 +11,6 @@ const JIRA: TaskUniverse = {
     { key: "key", label: "Key" },
     { key: "summary", label: "Summary" },
     { key: "description", label: "Description" },
-    { key: "prd", label: "PRD" },
   ],
 };
 

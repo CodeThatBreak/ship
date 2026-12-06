@@ -94,7 +94,7 @@ await prisma.task.create({
     repoUrl: repo?.cloudUrl ?? null,
     externalUrl: "https://jira.example.com/browse/DEMO-201",
     raw: JSON.stringify({ demo: true }),
-    fields: { prd: "See the release notes artifacts on the demo flows.", figmaUrls: [] },
+    fields: {},
     syncedAt: now(),
   },
 });

@@ -10,7 +10,7 @@ import { Task, TaskRow, NodeRow, EventRow } from "./rows";
 const now = () => new Date().toISOString();
 
 describe("row payload schemas", () => {
-  it("parses a task row and hydrates provider fields on the Task transform", () => {
+  it("parses a task row; the fields JSONB payload passes through untouched", () => {
     const row = {
       id: "task_1",
       type: "generic",
@@ -25,15 +25,14 @@ describe("row payload schemas", () => {
       externalUrl: null,
       raw: null,
       syncedAt: now(),
-      fields: { prd: "PRD text", figmaUrls: ["https://figma.com/file/1"] },
+      fields: { custom: "provider-specific extras" },
     };
 
     const parsed = TaskRow.parse(row);
     expect(parsed.key).toBe("TST-1");
 
     const task = Task.parse(row);
-    expect(task.prdText).toBe("PRD text");
-    expect(task.figmaUrls).toEqual(["https://figma.com/file/1"]);
+    expect(task.fields).toEqual({ custom: "provider-specific extras" });
   });
 
   it("rejects rows missing required columns", () => {

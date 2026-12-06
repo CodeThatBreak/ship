@@ -17,8 +17,6 @@ const flow = (overrides: Partial<FlowData> = {}): FlowData => ({
     status: "open",
     issueType: "task",
     priority: "medium",
-    prdText: "",
-    figmaUrls: [],
     externalUrl: "",
   },
   nodes: [],

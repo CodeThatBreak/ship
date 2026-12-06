@@ -8,7 +8,8 @@
  * Nothing else is touched — only string values under those four keys.
  * Flow-context refs (`{{task.summary}}`, `{{nodes.*}}`, `{{secrets.*}}`,
  * …) are already canonical and are left alone: the rewrite matches
- * dot-less tokens only, and no old built-in name contains a dot.
+ * dot-less tokens only, except the exact dotted tokens in
+ * PROMPT_VAR_DOTTED_RENAMES.
  *
  * Usage:
  *   node scripts/migrate-prompt-vars.mjs          # dry-run — prints what WOULD change
@@ -33,7 +34,7 @@ const PROMPT_VAR_RENAMES = {
   ticket_type: "task.type",
   ticket_key: "task.key",
   ticket_summary: "task.summary",
-  ticket_prd: "task.prd",
+  ticket_prd: "task.context",
   dev_instructions: "dev.message",
   guidance: "dev.message",
   feedback: "dev.message",
@@ -50,8 +51,19 @@ const PROMPT_VAR_RENAMES = {
   setup_note: "run.setupNote",
 };
 
+// Dotted renames — exact-token literal rewrites (the flat TOKEN_RE cannot
+// match across the dot). task.prd was retired with the jira PRD split: the
+// whole description now rides the fenced {{task.context}} block.
+const PROMPT_VAR_DOTTED_RENAMES = {
+  "task.prd": "task.context",
+};
+
 /** Flat `{{name}}` token with optional inner whitespace — dot-less names only. */
 const TOKEN_RE = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
+
+/** Exact dotted token from PROMPT_VAR_DOTTED_RENAMES, e.g. `{{task.prd}}`. */
+const dottedTokenPattern = (name) =>
+  new RegExp(`\\{\\{\\s*${name.replace(/\./g, "\\.")}\\s*\\}\\}`, "g");
 
 const PROMPT_CONFIG_KEYS = ["prompt_body", "prompt", "fix_prompt_body", "question"];
 
@@ -72,12 +84,18 @@ function instructionsRenameFor(row, kindField) {
  */
 function rewrite(text, instructionsTo) {
   const changes = [];
-  const out = text.replace(TOKEN_RE, (token, name) => {
+  let out = text.replace(TOKEN_RE, (token, name) => {
     const next = name === "instructions" ? instructionsTo : PROMPT_VAR_RENAMES[name];
     if (!next) return token;
     if (!changes.includes(`${token} -> {{${next}}}`)) changes.push(`${token} -> {{${next}}}`);
     return `{{${next}}}`;
   });
+  for (const [oldName, next] of Object.entries(PROMPT_VAR_DOTTED_RENAMES)) {
+    out = out.replace(dottedTokenPattern(oldName), (token) => {
+      if (!changes.includes(`${token} -> {{${next}}}`)) changes.push(`${token} -> {{${next}}}`);
+      return `{{${next}}}`;
+    });
+  }
   return changes.length > 0 ? { out, changes } : null;
 }
 

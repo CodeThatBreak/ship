@@ -10,7 +10,7 @@ describe("PROMPT_VAR_RENAMES", () => {
         ticket_type: "task.type",
         ticket_key: "task.key",
         ticket_summary: "task.summary",
-        ticket_prd: "task.prd",
+        ticket_prd: "task.context",
         dev_instructions: "dev.message",
         guidance: "dev.message",
         feedback: "dev.message",
@@ -72,6 +72,17 @@ describe("migratePromptVarsText", () => {
       "Task {{task.summary}} on {{task.key}}; output {{nodes.build.output.summary}}; " +
       "secret {{secrets.SLACK_WEBHOOK}}; input {{input.unit.title}}; trigger {{trigger.payload.id}}.";
     expect(migratePromptVarsText(text)).toBeNull();
+  });
+
+  it("rewrites the retired {{task.prd}} token to {{task.context}} (exact dotted literal)", () => {
+    expect(migratePromptVarsText("PRD: {{task.prd}}")).toBe("PRD: {{task.context}}");
+    expect(migratePromptVarsText("PRD: {{ task.prd }}")).toBe("PRD: {{task.context}}");
+    // other dotted refs stay untouched
+    expect(migratePromptVarsText("{{task.summary}} {{task.prd}}")).toBe(
+      "{{task.summary}} {{task.context}}",
+    );
+    // idempotent
+    expect(migratePromptVarsText("PRD: {{task.context}}")).toBeNull();
   });
 
   it("leaves dotted refs intact in a body that also carries old tokens", () => {
