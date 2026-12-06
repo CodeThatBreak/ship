@@ -2,7 +2,7 @@
 /**
  * The delivery-filter section: which webhook deliveries start a flow, edited
  * through the ConditionBuilder. Its own collapsible section (the Config tab's
- * ConfigFieldSection group) — collapsed by default, since an empty filter
+ * ConfigFieldSection group), collapsed by default, since an empty filter
  * already means every delivery starts a flow.
  */
 import { ConfigFieldSection } from '../configurator/components/fields/components/ConfigFieldSection';
@@ -15,9 +15,9 @@ export function FlowSettingsFilter({
   readonly,
   onFilterChange,
 }: {
-  /** the trigger's `filter` expression (null = unset → every delivery starts a flow) */
+  /** the trigger's `filter` expression; null = unset, so every delivery starts a flow */
   filter: string | null;
-  /** the owning template's id (Phase 5) — the filter's live preview */
+  /** the owning template's id (Phase 5), the filter's live preview */
   templateId: string;
   readonly: boolean;
   onFilterChange: (raw: string | null) => void;
@@ -25,7 +25,7 @@ export function FlowSettingsFilter({
   return (
     <ConfigFieldSection title="Delivery filter" bleed>
       <Field>
-        <FieldLabel>Filter — which deliveries start a flow?</FieldLabel>
+        <FieldLabel>Filter, which deliveries start a flow?</FieldLabel>
         <ConditionBuilder
           value={filter}
           templateId={templateId}
@@ -35,10 +35,10 @@ export function FlowSettingsFilter({
           onChange={onFilterChange}
         />
         <FieldDescription>
-          The delivery starts a flow only when the filter is truthy —
-          empty means every delivery. It sees the delivery body (
+          The delivery starts a flow only when the filter is truthy.
+          Empty means every delivery. It sees the delivery body (
           <code className="font-mono">payload.*</code>) and headers. A
-          delivery can also pin the repo + harness: build the body from
+          delivery can also pin the repo + harness. Build the body from
           the gallery&apos;s Copy-webhook-payload action.
         </FieldDescription>
       </Field>

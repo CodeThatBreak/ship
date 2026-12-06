@@ -203,7 +203,6 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
   const reposError = reposQuery.isError
     ? (errorMessageOf(reposQuery.error) ?? EDITOR_MESSAGES.REPOS_LOAD_FAILED)
     : null;
-  const hook = detailQuery.data?.hook ?? null;
   // the template's declared task type (trigger.task_type — the Task context
   // panel edits it): the provider's contextFields become the {{task.*}} chips
   // every node configurator offers, and the start node's contract seeder
@@ -349,7 +348,6 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         onOpenChange={setSettingsOpen}
         draft={draft}
         readonly={readonly}
-        hook={hook}
         providers={providers}
         repos={repos}
         providersPending={providersQuery.isPending}

@@ -264,13 +264,13 @@ export function buildVarGroups(opts: {
     });
   }
 
-  // task — the flow's task context, available to every node with no wiring
+  // task, the flow's task context, available to every node with no wiring
   const taskFields = opts.taskFields ?? [];
   if (taskFields.length) {
     groups.push({
       id: "task",
       title: "Task",
-      origin: "the flow's task — no wiring needed",
+      origin: "the flow's task, no wiring needed",
       fields: taskFields.map((f) => ({
         name: f.key,
         type: f.type,

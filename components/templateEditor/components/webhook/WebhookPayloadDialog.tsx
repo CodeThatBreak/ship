@@ -2,7 +2,9 @@
 /**
  * The template gallery's "Copy webhook payload" table action: the dialog picks
  * the delivery's repo + harness (+ its exec mode), builds the request body,
- * and shows the whole curl that sends it.
+ * and shows the whole curl that sends it. It is also the single home for the
+ * hook details — the endpoint and shared secret (masked, reveal/copy) — the
+ * editor's flow-settings drawer no longer repeats them.
  */
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
@@ -25,6 +27,7 @@ import {
   SelectValue,
 } from '../../../ui/select';
 import { Skeleton } from '../../../ui/skeleton';
+import { MaskedSecret } from '../configurator/components/fields/components/MaskedSecret';
 import { useCopy } from "@/hooks/useCopy";
 import { queryKeys } from "@/constants/queryKeys";
 import { settingsQueryOptions, reposQueryOptions, reposFromQueryData } from "@/components/settings/queries";
@@ -276,6 +279,25 @@ export const WebhookPayloadDialog = ({
           </Field>
 
           <Field>
+            <FieldTitle className="uppercase tracking-[0.8px] text-muted-foreground text-[11.5px]">
+              Inbound hook
+            </FieldTitle>
+            {hook ? (
+              <div className="grid gap-1.5">
+                <code className="font-mono text-[12px] break-all">
+                  POST /api/hooks/{hook.id}
+                </code>
+                <MaskedSecret value={hook.secret} />
+              </div>
+            ) : (
+              <p className="text-[11px] text-muted-foreground m-0">
+                The hook endpoint appears once the template is saved or
+                duplicated.
+              </p>
+            )}
+          </Field>
+
+          <Field>
             {blockLabel("Curl — send this body to the hook", () => curlText ?? "")}
             {hook && contextQuery.data && !contextQuery.isError ? (
               <pre className="max-h-44 overflow-auto rounded-lg bg-muted p-2 font-mono text-[12px] m-0 whitespace-pre-wrap break-all">
@@ -289,7 +311,8 @@ export const WebhookPayloadDialog = ({
               </p>
             ) : (
               <p className="text-[11px] text-muted-foreground m-0">
-                The hook endpoint appears once the template is saved or duplicated.
+                The curl appears once the hook endpoint is provisioned (see
+                Inbound hook above).
               </p>
             )}
           </Field>

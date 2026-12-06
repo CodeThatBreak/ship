@@ -1,7 +1,9 @@
 "use client";
 /**
  * The flow-settings drawer: template meta + how flows start from it, through
- * the shared FlowSettingsBody (Schedule, webhook advanced, the task context).
+ * the shared FlowSettingsBody (Schedule, the delivery filter, the task
+ * context). The webhook hook details live in the gallery's
+ * WebhookPayloadDialog.
  */
 import { Settings2 } from "lucide-react";
 import {
@@ -12,7 +14,7 @@ import {
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet";
-import { FlowSettingsBody, type FlowSettingsHook, type RepoOption } from '@/components/templateEditor/components/flowSettings/FlowSettings';
+import { FlowSettingsBody, type RepoOption } from '@/components/templateEditor/components/flowSettings/FlowSettings';
 import type { TaskProviderInfo } from "@/components/templateEditor/types";
 import type { Draft } from "@/components/templateEditor/draft";
 
@@ -21,8 +23,6 @@ export interface EditorSettingsDrawerProps {
   onOpenChange: (open: boolean) => void;
   draft: Draft;
   readonly: boolean;
-  /** the template's provisioned webhook hook (secret/reveal + sample payload) */
-  hook: FlowSettingsHook;
   providers: TaskProviderInfo[];
   repos: RepoOption[];
   providersPending?: boolean;
@@ -40,7 +40,6 @@ export function EditorSettingsDrawer({
   onOpenChange,
   draft,
   readonly,
-  hook,
   providers,
   repos,
   providersPending,
@@ -68,7 +67,6 @@ export function EditorSettingsDrawer({
           <FlowSettingsBody
             draft={draft}
             readonly={readonly}
-            hook={hook}
             providers={providers}
             repos={repos}
             providersPending={providersPending}

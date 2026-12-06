@@ -51,7 +51,6 @@ const SYMBOL_TO_MODULE = {
   FlowSettingsBody: `${BASE}/FlowSettings`,
   RepoOption: `${BASE}/FlowSettings`,
   FlowSettingsDraft: `${BASE}/FlowSettings`,
-  FlowSettingsHook: `${BASE}/FlowSettings`,
   schemaRows: `${BASE}/variables`,
   Draft: `${BASE}/draft`,
   CanvasPosition: `${BASE}/draft`,

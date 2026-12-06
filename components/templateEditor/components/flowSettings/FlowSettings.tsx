@@ -1,12 +1,13 @@
 /**
  * The flow-settings drawer body (Phase 6 grouping, F2): template meta, then
- * the collapsible sections (the Config tab's ConfigFieldSection groups) —
- * the declared task context, "When flows start", the delivery filter and
- * the webhook hook details. Manual starts (the task picker) and webhook
- * deliveries are built-in levers for every flow, so the declared trigger
- * only toggles the optional Schedule (interval + bound repo).
+ * the collapsible sections from the Config tab's ConfigFieldSection groups.
+ * The sections are the declared task context, "When flows start" and the
+ * delivery filter. Manual starts (the task picker) and webhook deliveries
+ * are built in for every flow, so the declared trigger only toggles the
+ * optional Schedule (interval + bound repo); the webhook hook details
+ * (endpoint, secret, curl) live in the gallery's WebhookPayloadDialog.
  *
- * Decomposed per AGENTS.md §2.2: the meta fields + composition stay here;
+ * Decomposed per AGENTS.md §2.2. The meta fields and composition stay here;
  * each section owns its collapsible wrapper in its own component.
  */
 "use client";
@@ -16,18 +17,14 @@ import { TextAreaField } from '../../../ui/formFields/TextAreaField';
 import { TaskContextSection } from '../configurator/components/prompt/components/TaskContextSection';
 import { FlowSettingsSchedule } from './FlowSettingsSchedule';
 import { FlowSettingsFilter } from './FlowSettingsFilter';
-import { FlowSettingsWebhook } from './FlowSettingsWebhook';
 import type { TaskProviderInfo } from '../../types';
 
-/** A registered repo (GET /repos list slice) — the Bound-repo picker's option. */
+/** A registered repo (a GET /repos list slice), the Bound-repo picker's option. */
 export type RepoOption = {
   id: string;
   name: string;
   localPath: string | null;
 };
-
-/** An inbound hook — the template's always-provisioned webhook endpoint. */
-export type FlowSettingsHook = { id: string; secret: string } | null;
 
 /** The slice of the template draft this drawer edits. */
 export type FlowSettingsDraft = {
@@ -42,7 +39,6 @@ export type FlowSettingsDraft = {
 export function FlowSettingsBody({
   draft,
   readonly,
-  hook,
   providers,
   repos,
   providersPending = false,
@@ -56,7 +52,6 @@ export function FlowSettingsBody({
 }: {
   draft: FlowSettingsDraft;
   readonly: boolean;
-  hook: FlowSettingsHook;
   providers: TaskProviderInfo[];
   repos: RepoOption[];
   providersPending?: boolean;
@@ -65,26 +60,26 @@ export function FlowSettingsBody({
   reposPending?: boolean;
   reposError?: string | null;
   onRetryRepos?: () => void;
-  /** the owning template's id (Phase 5) — the filter's live preview */
+  /** the owning template's id (Phase 5), the filter's live preview */
   templateId: string;
   onChange: (t: Partial<FlowSettingsDraft["template"]>) => void;
 }) {
   const trigger = draft.template.trigger ?? {};
   const setTrigger = (patch: Record<string, unknown>) =>
     onChange({ trigger: { ...trigger, ...patch } });
-  /** the declared trigger only carries the schedule — manual starts and
-   *  webhook deliveries are always available, no picker for them */
+  /** the declared trigger only carries the schedule; manual starts and
+   *  webhook deliveries are always available, so no picker for them */
   const scheduled = String(trigger.type ?? "manual") === "schedule";
   const scheduledOn = () => setTrigger({ type: scheduled ? "manual" : "schedule" });
-  /** the bound repo row — SelectValue's label is computed from it, and the
+  /** the bound repo row. SelectValue's label is computed from it, and the
    *  copy action's sample payload seeds its reserved `repo` key from it */
   const triggerRepoId =
     typeof trigger.repo_id === "string" ? trigger.repo_id : "";
   const boundRepo = repos.find((r) => r.id === triggerRepoId) ?? null;
-  // the declared task type (Phase 3): which task type the template's flows run
-  // on. Absent → the first registered provider (matching the store's parse
-  // rule); its fields become the {{task.*}} vocabulary the sections below
-  // advertise.
+  // the declared task type (Phase 3): which task type the template's flows
+  // run on. When absent, the first registered provider (matching the
+  // store's parse rule); its fields become the {{task.*}} vocabulary the
+  // sections below document.
   const taskType = String(trigger.task_type ?? providers[0]?.kind ?? "");
   return (
     <div className="grid px-5 py-4">
@@ -107,9 +102,9 @@ export function FlowSettingsBody({
         />
       </div>
 
-      {/* ── Collapsible sections: flush groups, edge-to-edge headers ── */}
+      {/* Collapsible sections: flush groups, edge-to-edge headers */}
       <div className="grid">
-        {/* Task context (Phase 3): the declared task type + its fields */}
+        {/* Task (Phase 3): the declared task provider + its fields */}
         <TaskContextSection
           providers={providers}
           taskType={taskType}
@@ -120,7 +115,7 @@ export function FlowSettingsBody({
           onPick={(v) => setTrigger({ task_type: v || undefined })}
         />
 
-        {/* When flows start (Phase 6 grouping): built-in levers + schedule */}
+        {/* When flows start (Phase 6 grouping): built-in options + schedule */}
         <FlowSettingsSchedule
           scheduled={scheduled}
           intervalMin={
@@ -146,9 +141,6 @@ export function FlowSettingsBody({
           readonly={readonly}
           onFilterChange={(raw) => setTrigger({ filter: raw || undefined })}
         />
-
-        {/* Webhook: the template's always-provisioned hook endpoint */}
-        <FlowSettingsWebhook hook={hook} />
       </div>
 
       {readonly && (
