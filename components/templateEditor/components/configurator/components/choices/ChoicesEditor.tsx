@@ -14,7 +14,7 @@ import { FieldTitle } from '../../../../../ui/field';
 import { ChoiceRow } from './components/ChoiceRow';
 import { useChoiceRows } from './hooks/useChoiceRows';
 import { condVarGroups } from '../../../../configFieldLogic';
-import type { VarGroup } from '../../../../variables';
+import type { VarGroup } from '../../../../variables/types';
 
 export function ChoicesEditor({
   value,

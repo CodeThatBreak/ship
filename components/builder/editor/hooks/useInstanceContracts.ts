@@ -4,7 +4,7 @@ import { keepPreviousData, useQueries, useQuery } from '@tanstack/react-query';
 import { START_NODE_TEMPLATE_ID, type Draft } from '@/components/templateEditor/draft';
 import { nodeContractQueryOptions } from '@/components/templateEditor/queries';
 import { nodeContractRequest } from '@/components/templateEditor/utils/contractRequest';
-import { schemaRows } from '@/components/templateEditor/variables';
+import { schemaRows } from '@/components/templateEditor/variables/schema';
 import { useDeferredNodeContractRequest } from '@/components/templateEditor/hooks/useDeferredNodeContractRequest';
 import { NODE_KIND } from '@/constants/nodeKind';
 import { NO_CONTRACT_CACHE_KEY } from '../constants/editorGraph';

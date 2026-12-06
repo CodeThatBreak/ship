@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from 'react';
 import type { Extension as CoreExtension } from '@tiptap/core';
 import { Extension } from '@tiptap/core';
 import Suggestion, { type SuggestionProps } from '@tiptap/suggestion';
-import { filterVarGroups, type VarField, type VarGroup } from '../../../../../variables';
+import { filterVarGroups } from '../../../../../variables/groupBuilders';
+import type { VarField, VarGroup } from '../../../../../variables/types';
 
 /** One pickable item in the flat filtered list — the field plus its group. */
 export interface VarItem {

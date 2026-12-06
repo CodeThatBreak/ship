@@ -20,6 +20,7 @@ import { TextFieldRenderer } from '../components/renderers/TextFieldRenderer';
 import { TsOutputFieldRenderer } from '../components/renderers/TsOutputFieldRenderer';
 import { CONFIG_FIELD_TYPE, type ConfigFieldType } from '../constants/configFieldTypes';
 import type { ConfigFieldProps } from '../types/configFieldProps';
+import { FALLBACK_FIELD_RENDERER } from './fallbackFieldRenderer';
 
 export const CONFIG_FIELD_RENDERERS: Record<ConfigFieldType, ComponentType<ConfigFieldProps>> = {
   [CONFIG_FIELD_TYPE.BOOLEAN]: BooleanFieldRenderer,
@@ -33,9 +34,6 @@ export const CONFIG_FIELD_RENDERERS: Record<ConfigFieldType, ComponentType<Confi
   [CONFIG_FIELD_TYPE.MAP]: MapFieldRenderer,
   [CONFIG_FIELD_TYPE.MULTI]: MultiFieldRenderer,
 };
-
-/** The fallback renderer for a field type the registry doesn't know. */
-export const FALLBACK_FIELD_RENDERER: ComponentType<ConfigFieldProps> = PlainFieldRenderer;
 
 const isRegisteredFieldType = (type: string): type is ConfigFieldType => Object.hasOwn(CONFIG_FIELD_RENDERERS, type);
 

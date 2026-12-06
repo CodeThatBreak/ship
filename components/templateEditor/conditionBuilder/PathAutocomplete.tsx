@@ -8,7 +8,7 @@ import { Fragment, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { ScrollArea } from '../../ui/scroll-area';
 import { cn } from '@/lib/utils';
-import type { JsonataPathOption } from '../variables';
+import type { JsonataPathOption } from '../variables/types';
 import { AUTOCOMPLETE_LIMIT, PANEL_GAP, PANEL_MAX_HEIGHT, PANEL_WIDTH, VIEWPORT_MARGIN } from './constants';
 
 /** The path-ish token ending at the caret (letters, digits, `_`, `.`, `$`). */

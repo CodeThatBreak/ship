@@ -4,7 +4,7 @@ import type { Node } from '@/types/flow';
 import type { PipelineTab } from '@/components/flows/panels/views/constants/tabs';
 import type { PipelineBranchRequirement } from '../constants/pipelineBranchRequirement';
 import { PIPELINE_VIEW_PHASE, type PipelineViewPhase } from '../constants/pipelineViewPhases';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 import { PipelineReadyState } from './PipelineReadyState';
 import { PipelineResults } from './PipelineResults';
 import { PipelineSkippedState } from './PipelineSkippedState';

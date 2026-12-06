@@ -1,10 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import {
-  filterVarGroups,
-  registryVarGroup,
-  registryVarProblems,
-  type RegistryVar,
-} from '@/components/templateEditor/variables';
+import { filterVarGroups } from '@/components/templateEditor/variables/groupBuilders';
+import { registryVarGroup, registryVarProblems } from '@/components/templateEditor/variables/registry';
+import type { RegistryVar } from '@/components/templateEditor/variables/types';
 
 /**
  * The registry variable universe (§3.7): the built-in prompt bodies' flat

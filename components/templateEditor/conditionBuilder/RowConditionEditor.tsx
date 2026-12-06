@@ -10,7 +10,7 @@ import { Button } from '../../ui/button';
 import { Input } from '../../ui/input';
 import { cn } from '@/lib/utils';
 import { CONDITION_OPS } from './constants';
-import { useExpressionPreview } from './useExpressionPreview';
+import { useExpressionPreview } from './hooks/useExpressionPreview';
 import type { ConditionOp, ConditionRow } from '../conditionGrammar';
 import type { PreviewScope } from './types';
 

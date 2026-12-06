@@ -5,7 +5,7 @@ import { render } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { PromptEditor } from '@/components/templateEditor/components/configurator/components/prompt/components/PromptEditor';
-import type { RegistryVar } from '@/components/templateEditor/variables';
+import type { RegistryVar } from '@/components/templateEditor/variables/types';
 
 const REGISTRY: RegistryVar[] = [
   {

@@ -1,4 +1,4 @@
-import { INSTANCE_SURFACE, type InstanceSurface } from '../constants';
+import { INSTANCE_SURFACE, type InstanceSurface } from '../constants/providers';
 import { queryKeys } from '@/constants/queryKeys';
 
 /** Query keys to refresh integration status flags after connect/remove (CR-151). */

@@ -1,9 +1,9 @@
 'use client';
 import { useState } from 'react';
-import { DIFF_ATTRIBUTION, type DiffAttribution } from '../constants/diffFactMeta';
+import { DIFF_ATTRIBUTION, type DiffAttribution } from '../constants/diffFactMetaData';
 import type { ArtifactPayload } from '../types/artifactPayload';
 import type { PanelActionFn } from '../types/artifactRenderer';
-import { diffFactMetaOf } from '../utils/diffFactMeta';
+import { diffFactMetaOf } from '../utils/diffFactMetaView';
 import { DiffBody } from './DiffBody';
 
 /**

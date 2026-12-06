@@ -8,9 +8,9 @@
 import { Trash2 } from 'lucide-react';
 import { Button } from '../../../../../../ui/button';
 import { Input } from '../../../../../../ui/input';
-import { ExpressionInput } from '../../../../../conditionBuilder/conditionBuilderExports';
+import { ExpressionInput } from '../../../../../conditionBuilder/ExpressionInput';
 import type { PassMapDraft } from '../hooks/usePassMapRows';
-import type { VarGroup } from '../../../../../variables';
+import type { VarGroup } from '../../../../../variables/types';
 
 export function PassMapRow({
   index,

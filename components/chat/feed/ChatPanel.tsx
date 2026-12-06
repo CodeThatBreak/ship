@@ -1,24 +1,25 @@
 'use client';
 
-import { useMemo, useCallback, type ReactNode, type RefObject } from 'react';
-import { AlertTriangleIcon, CircleAlertIcon, ClockIcon, MessageCircleDashedIcon } from 'lucide-react';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { type ReactNode, type RefObject } from 'react';
 
 import type { ModelChoice } from '@/types/modelSpec';
 import type { NodeUiCapabilities } from '@/types/nodeCapabilities';
 import type { FeedEvent } from '../timeline';
-import type { ChatTab, ChatInputHandle } from '../types';
+import type { ChatTab, ChatInputHandle } from '../types/chat';
 import { errorMessageOf, errorCodeOf } from '@/hooks/fetchJson';
 import { useSettingsQuery } from '@/components/settings/hooks/useSettingsQuery';
-import { API_ERROR_CODE, SKIPPED_DUPLICATE_TRIGGER_COPY } from '@/constants/api';
+import { API_ERROR_CODE } from '@/constants/api';
 import { useChatComposer, type SendMutationFn } from '../hooks/useChatComposer';
 import { useChatFeed } from '../hooks/useChatFeed';
-import { ControlledTabs } from '@/components/shared/ControlledTabs';
-import { TabsContent } from '@/components/ui/tabs';
 import ChatFeed from './ChatFeed';
 import ChatComposerForm from '../components/chatComposerForm/ChatComposerForm';
 import { ChatAction } from '../types/action';
-import { ACTION_TYPES } from '../constants/action';
+import { useActiveChatThread } from './hooks/useActiveChatThread';
+import { useChatPanelActions } from './hooks/useChatPanelActions';
+import ChatPanelHeader from './components/ChatPanelHeader';
+import ChatPanelThreads from './components/ChatPanelThreads';
+import ChatSendStatus from './components/ChatSendStatus';
+import ChatHarnessWarning from './components/ChatHarnessWarning';
 
 /**
  * The flow's chat rail: heading, transcript feed and the composer.
@@ -110,19 +111,7 @@ export default function ChatPanel({
 
   sendMutationFn?: SendMutationFn;
 }) {
-  const activeThread = useMemo(() => {
-    if (!threads || threads.length === 0) return null;
-
-    return threads.find(t => t.id === activeThreadId) ?? threads.find(t => t.main) ?? threads[0] ?? null;
-  }, [threads, activeThreadId]);
-
-  // the feed's thread filter (`messages.thread`): the marked-main tab is the
-  // unthreaded main conversation — that's ChatTab's contract ("absent (null)
-  // = single-transcript behavior", the run/event trail included); every other
-  // tab's id IS the thread key that isolates its refinement conversation. A
-  // stale active id falls back to the main tab, then the first supplied tab,
-  // so the controlled strip always has a valid selection.
-  const feedThread = activeThread ? (activeThread.main ? null : activeThread.id) : null;
+  const { activeThread, feedThread } = useActiveChatThread(threads, activeThreadId);
 
   const {
     sendMessageMutation,
@@ -151,34 +140,12 @@ export default function ChatPanel({
     busy,
   });
 
-  // the rail-owned action routing (AGENTS §2.4: no feature forks inside the
-  // composer): SET_MODEL is the generic rail's model pick; feature-owned
-  // actions (the plan's THREAD_CHANGED) flow to the panel's `onAction` seam
-  const handleAction = useCallback(
-    (action: ChatAction) => {
-      if (action.type === ACTION_TYPES.SET_MODEL) {
-        setModelChoice?.(action.payload.model);
-        return;
-      }
-      if (action.type === ACTION_TYPES.DRAFT_CHANGED) {
-        resetSendError();
-      }
-      onAction?.(action);
-    },
-    [onAction, setModelChoice, resetSendError]
-  );
-
-  const onThreadChange = useCallback(
-    (threadId: string) => {
-      handleAction({ type: ACTION_TYPES.THREAD_CHANGED, payload: { threadId } });
-    },
-    [handleAction]
-  );
-
-  // the composer's send target: the feature's `sendMutationFn` when given
-  // (it receives the draft text with the current model pick and thread),
-  // else the rail's standard chat send
-  const onSend = useCallback((draft: string) => sendMessageMutation(draft), [sendMessageMutation]);
+  const { handleAction, onThreadChange, onSend } = useChatPanelActions({
+    onAction,
+    setModelChoice,
+    resetSendError,
+    sendMessageMutation,
+  });
 
   // A connected agent harness is what runs a send; without one a model pick
   // and a run button are both meaningless (Settings → Integrations → Harness).
@@ -191,8 +158,6 @@ export default function ChatPanel({
   const effectiveCanSend = (canSend ?? true) && harnessAdded;
 
   const sendFailureMessage = errorMessageOf(sendMutationError);
-  // a skipped duplicate trigger (step 06) is not a failure — the node is
-  // already running, so the send's skip surfaces muted, not destructive
   const sendSkipped = errorCodeOf(sendMutationError) === API_ERROR_CODE.SKIPPED_DUPLICATE_TRIGGER;
 
   const chatFeed = (
@@ -210,56 +175,21 @@ export default function ChatPanel({
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* panel heading — a configured panel title replaces the generic agent label */}
-      <div className="flex shrink-0 items-center gap-2 pb-2.5 pl-1 pr-4.5">
-        <MessageCircleDashedIcon className="size-4 shrink-0 text-muted-foreground" />
-        <h2 className="m-0 text-[13.5px] font-semibold leading-none">Chat</h2>
-        <span className="truncate text-[11px] text-muted-foreground">
-          {threads && activeThread ? activeThread.label : (capabilities?.panelTitle ?? `${nodeLabel} agent`)}
-        </span>
-      </div>
+      <ChatPanelHeader
+        threads={threads}
+        activeThread={activeThread}
+        capabilities={capabilities}
+        nodeLabel={nodeLabel}
+      />
 
-      {threads && threads.length > 0 && activeThread ? (
-        <ControlledTabs
-          items={threads.map(thread => ({ value: thread.id, label: thread.label }))}
-          value={activeThread.id}
-          onValueChange={onThreadChange}
-          ariaLabel="Conversation tabs"
-          className="flex min-h-0 flex-1 flex-col gap-0"
-          listClassName="mx-1 mr-4.5 mb-2"
-        >
-          {threads.map(thread => (
-            <TabsContent key={thread.id} value={thread.id} className="flex min-h-0 flex-1 flex-col">
-              {thread.id === activeThread.id ? chatFeed : null}
-            </TabsContent>
-          ))}
-        </ControlledTabs>
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col">{chatFeed}</div>
-      )}
+      <ChatPanelThreads threads={threads} activeThread={activeThread} onThreadChange={onThreadChange}>
+        {chatFeed}
+      </ChatPanelThreads>
 
       {/* send feedback and the harness warning sit directly above the composer */}
-      {sendSkipped ? (
-        <p className="flex shrink-0 items-center gap-1.5 px-4 pb-1 text-[11px] text-muted-foreground">
-          <ClockIcon className="size-3 shrink-0" />
-          {SKIPPED_DUPLICATE_TRIGGER_COPY}
-        </p>
-      ) : sendFailureMessage ? (
-        <p role="alert" className="flex shrink-0 items-center gap-1.5 px-4 pb-1 text-[11px] text-destructive">
-          <CircleAlertIcon className="size-3 shrink-0" />
-          {sendFailureMessage}
-        </p>
-      ) : null}
+      <ChatSendStatus skipped={sendSkipped} failureMessage={sendFailureMessage} />
 
-      {!harnessAdded ? (
-        <Alert className="py-2 mx-2 w-fit shrink-0 border-amber-200 bg-amber-50 text-amber-900 dark:border-amber-900 dark:bg-amber-950 dark:text-amber-50">
-          <AlertTriangleIcon />
-          <AlertTitle className="text-xs">No agent harness connected</AlertTitle>
-          <AlertDescription className="text-xs">
-            Add one in Settings → Integrations → Harness to pick a model and run agents.
-          </AlertDescription>
-        </Alert>
-      ) : null}
+      {!harnessAdded ? <ChatHarnessWarning /> : null}
 
       <ChatComposerForm
         aside={aside}

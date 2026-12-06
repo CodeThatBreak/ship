@@ -7,7 +7,7 @@
 import { Fragment } from 'react';
 import { ScrollArea } from '../../../../../../ui/scroll-area';
 import { cn } from '@/lib/utils';
-import { varGroupAccent } from '../../../../../variables';
+import { varGroupAccent } from '../../../../../variables/styling';
 import type { VarItem } from '../hooks/useVariablePopup';
 
 export function VariablePopup({

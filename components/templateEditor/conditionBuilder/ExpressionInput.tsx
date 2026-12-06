@@ -2,12 +2,13 @@
 import { useMemo, useRef, useState } from 'react';
 import { Textarea } from '../../ui/textarea';
 import { lintJsonata } from '@/lib/jsonata';
-import { jsonataPathOptions, type VarGroup } from '../variables';
+import { jsonataPathOptions } from '../variables/jsonata';
+import type { VarGroup } from '../variables/types';
 import { LINT_DEBOUNCE_MS } from './constants';
 import { PathPopover, handlePathPopoverKeyDown, matchOptions, tokenBefore } from './PathAutocomplete';
 import { PreviewLine } from './PreviewLine';
-import { useDebouncedValue } from './useDebouncedValue';
-import { useExpressionPreview } from './useExpressionPreview';
+import { useDebouncedValue } from './hooks/useDebouncedValue';
+import { useExpressionPreview } from './hooks/useExpressionPreview';
 import type { PreviewScope } from './types';
 
 export const ExpressionInput = ({

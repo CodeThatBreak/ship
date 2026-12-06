@@ -9,7 +9,7 @@ import type { FlowData, Node } from '@/types/flow';
 
 const { resetAction } = vi.hoisted(() => ({ resetAction: vi.fn() }));
 
-vi.mock('@/components/flows/mutations/useFlowMutation', () => ({
+vi.mock('@/components/flows/hooks/useFlowMutation', () => ({
   useFlowMutation: () => ({
     mutate: vi.fn(),
     mutateAsync: vi.fn(async () => ({})),

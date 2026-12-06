@@ -3,7 +3,7 @@
 import { CheckCheck, Play, RotateCcw, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PIPELINE_VIEW_PHASE, type PipelineViewPhase } from '../constants/pipelineViewPhases';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 import { getPipelineGuidance } from '../utils/pipelineGuidance';
 
 export interface PipelineFooterProps {

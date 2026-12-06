@@ -12,7 +12,7 @@ import { NODE_KIND } from '@/constants/nodeKind';
 import { Button } from '../../../../ui/button';
 import { settingsQueryOptions } from '../../../../settings/queries';
 import type { EditorNode, NodeContract } from '../../../types';
-import { groupConfigFields } from '../../../configFieldGroups';
+import { groupConfigFields } from '../../../groupConfigFields';
 import { BUILTIN_CONFIG_KIND, CONFIG_FIELD_GROUP } from '../../../constants/configFieldGroups';
 import { ConfigFieldRow } from './fields/components/ConfigFieldRow';
 import { ConfigFieldSection } from './fields/components/ConfigFieldSection';
@@ -27,7 +27,7 @@ import {
 import { DeclarativeConfigFields } from './fields/DeclarativeConfigFields';
 import { PIPELINE_CONFIG_KEY } from '@/modules/pipelineConfig/constants/pipelineConfig';
 import { PipelinePolicyFields } from './PipelinePolicyFields';
-import type { VarGroup } from '../../../variables';
+import type { VarGroup } from '../../../variables/types';
 
 export function ConfigTab({
   node,

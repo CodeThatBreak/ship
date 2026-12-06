@@ -1,6 +1,6 @@
 import { PIPELINE_STATUS } from '@/components/flows/panels/artifacts/constants/pipelineStatus';
 import { PIPELINE_WATCH_MODE_LABEL } from '@/modules/pipelineConfig/constants/pipelineConfig';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 
 const NO_MR_GUIDANCE = 'No default merge request is available. Enter a branch with an open MR to attach this gate.';
 

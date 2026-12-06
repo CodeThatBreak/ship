@@ -2,8 +2,8 @@
 import { Button } from '../../ui/button';
 import { ExpressionInput } from './ExpressionInput';
 import { DEFAULT_RAW_SCOPE_HINT, RAW_EXPRESSION_PLACEHOLDER, RAW_SCOPE_HINTS } from './constants';
-import type { VarGroup } from '../variables';
-import type { DecomposedCondition } from './useConditionState';
+import type { VarGroup } from '../variables/types';
+import type { DecomposedCondition } from './hooks/useConditionState';
 import type { PreviewScope } from './types';
 
 export const ConditionRawEditor = ({

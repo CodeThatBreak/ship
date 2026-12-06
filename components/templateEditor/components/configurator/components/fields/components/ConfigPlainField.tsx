@@ -14,7 +14,7 @@ import { SecretsChipGroup } from './SecretsChipGroup';
 import { ConfigSelect } from './ConfigSelect';
 import { FieldHeading } from './FieldHeading';
 import { describeDefault, type ConfigFieldDef } from '../../../../../configFieldLogic';
-import type { VarGroup } from '../../../../../variables';
+import type { VarGroup } from '../../../../../variables/types';
 
 export function ConfigPlainField({
   field,

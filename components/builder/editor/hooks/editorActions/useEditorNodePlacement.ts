@@ -16,8 +16,8 @@ import {
   EDITOR_NODE_KIND,
 } from '../../constants/editorGraph';
 import { EDITOR_MESSAGES } from '../../constants/editorMessages';
-import { placeNewNodeIntoLayout } from './placeNewNodeIntoLayout';
-import type { DraftKind, EditorDraftContext, PlacementOpts } from './types';
+import { placeNewNodeIntoLayout } from '../../utils/placeNewNodeIntoLayout';
+import type { DraftKind, EditorDraftContext, PlacementOpts } from '../../types/editorActions';
 
 export const useEditorNodePlacement = ({ machine, layout, builderApi, drawers, draftSeq }: EditorDraftContext) => {
   const { draftRef, apply, setNotice } = machine;

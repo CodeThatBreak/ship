@@ -1,7 +1,7 @@
 'use client';
 import { useMemo } from 'react';
 import type { Artifact } from '@/types/flow';
-import { VersionTabs } from '../../../panels/shared';
+import { VersionTabs } from '../../../panels/artifacts/components/VersionTabs';
 import { planTabCaption } from '../utils/branchDiff';
 
 /**

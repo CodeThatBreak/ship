@@ -13,7 +13,7 @@ import { PIPELINE_VIEW_PHASE } from '../constants/pipelineViewPhases';
 import { canRetriggerPipeline } from '../utils/canRetriggerPipeline';
 import { getCurrentPipelineOutput } from '../utils/currentPipelineOutput';
 import { hasFlowMr } from '../utils/flowMr';
-import { parsePipelineOutput } from '../utils/pipelineOutput';
+import { parsePipelineOutput } from '../utils/pipelineOutputSchema';
 import { getPipelineBranchRequirement, getPipelineTargetBranch } from '../utils/pipelineTarget';
 import { getPipelineViewPhase } from '../utils/pipelineViewPhase';
 

@@ -8,7 +8,7 @@ import { hasFlowMr } from '@/components/flows/panels/views/components/pipelineVi
 import { getPipelineGuidance } from '@/components/flows/panels/views/components/pipelineView/utils/pipelineGuidance';
 import { getPipelineRunConsequences } from '@/components/flows/panels/views/components/pipelineView/utils/pipelineConsequences';
 import { validatePipelineInput } from '@/components/flows/panels/views/components/pipelineView/utils/pipelineInputValues';
-import { parsePipelineOutput } from '@/components/flows/panels/views/components/pipelineView/utils/pipelineOutput';
+import { parsePipelineOutput } from '@/components/flows/panels/views/components/pipelineView/utils/pipelineOutputSchema';
 import {
   getPipelineBranchRequirement,
   getPipelineTargetBranch,

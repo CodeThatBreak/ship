@@ -1,5 +1,5 @@
 'use client';
-import type { DiffAttribution } from '../constants/diffFactMeta';
+import type { DiffAttribution } from '../constants/diffFactMetaData';
 
 /** One agent/whole-branch attribution toggle button. */
 export const ToggleOption = ({

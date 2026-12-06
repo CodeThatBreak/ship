@@ -1,8 +1,10 @@
 'use client';
 import type { ComponentType } from 'react';
 import { CheckCircle2, Cpu, XCircle } from 'lucide-react';
-import { CursorIcon, GitLabIcon, JiraIcon } from '../../integrationIcons';
-import { PROVIDER_KIND } from '../../integrations/constants';
+import { CursorIcon } from '../../icons/CursorIcon';
+import { GitLabIcon } from '../../icons/GitLabIcon';
+import { JiraIcon } from '../../icons/JiraIcon';
+import { PROVIDER_KIND } from '../../integrations/constants/providers';
 import type { Settings } from '@/types/settings';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';

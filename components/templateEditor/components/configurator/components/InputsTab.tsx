@@ -22,7 +22,7 @@ import { Info, Plus } from 'lucide-react';
 import { Button } from '../../../../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../ui/tooltip';
 import type { EditorNode } from '../../../types';
-import type { UpstreamVarSource } from '../../../variables';
+import type { UpstreamVarSource } from '../../../variables/types';
 import { useInputMap, type SourceField } from '../hooks/useInputMap';
 import { EditRow } from './fields/components/EditRow';
 import { InputRow } from './fields/components/InputRow';

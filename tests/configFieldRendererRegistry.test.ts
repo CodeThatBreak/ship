@@ -10,9 +10,9 @@ import { describe, expect, it } from 'vitest';
 
 import {
   CONFIG_FIELD_RENDERERS,
-  FALLBACK_FIELD_RENDERER,
   configFieldRendererFor,
 } from '@/components/templateEditor/components/configurator/components/fields/utils/configFieldRenderers';
+import { FALLBACK_FIELD_RENDERER } from '@/components/templateEditor/components/configurator/components/fields/utils/fallbackFieldRenderer';
 import { CONFIG_FIELD_TYPE } from '@/components/templateEditor/components/configurator/components/fields/constants/configFieldTypes';
 import type { ConfigFieldProps } from '@/components/templateEditor/components/configurator/components/fields/types/configFieldProps';
 

@@ -1,7 +1,7 @@
 'use client';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InstanceRow, TestResult } from '../types';
-import type { InstanceSurface } from '../constants';
+import type { InstanceSurface } from '../constants/providers';
 import { readError } from '../../queries';
 import { FAILED_ACTION } from '@/constants/api';
 import { queryKeys } from '@/constants/queryKeys';

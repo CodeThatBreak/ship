@@ -14,7 +14,7 @@
  */
 import type { ReactNode } from 'react';
 import { NODE_KIND } from '@/constants/nodeKind';
-import { groupConfigFields } from '../../../../configFieldGroups';
+import { groupConfigFields } from '../../../../groupConfigFields';
 import type { ConfigFieldGroupId } from '../../../../constants/configFieldGroups';
 import type { NodeContract } from '../../../../types';
 import { ConfigFieldRow } from './components/ConfigFieldRow';
@@ -31,7 +31,8 @@ import {
 } from '../../../../configFieldLogic';
 import { PromptSectionField } from '../prompt/PromptSectionField';
 import { EffectsConfigFields } from './components/EffectsConfigFields';
-import { httpResponseVarGroups, type VarGroup } from '../../../../variables';
+import { httpResponseVarGroups } from '../../../../variables/groupBuilders';
+import type { VarGroup } from '../../../../variables/types';
 
 type ContractField = NonNullable<NodeContract['config']['fields']>[number];
 

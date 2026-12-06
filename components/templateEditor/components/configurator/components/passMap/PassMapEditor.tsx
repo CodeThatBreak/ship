@@ -12,7 +12,7 @@ import { FieldTitle } from '../../../../../ui/field';
 import { PassMapRow } from './components/PassMapRow';
 import { usePassMapRows } from './hooks/usePassMapRows';
 import { condVarGroups } from '../../../../configFieldLogic';
-import type { VarGroup } from '../../../../variables';
+import type { VarGroup } from '../../../../variables/types';
 
 export function PassMapEditor({
   field,

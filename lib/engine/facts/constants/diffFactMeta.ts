@@ -4,7 +4,7 @@ import 'server-only';
  * The `diff` fact's artifact-meta vocabulary (Task 08 — AGENTS §2.7): the
  * keys the FactStore writes into a `kind: "diff"` artifact's meta and the
  * closed attribution values. The client renderer mirrors this vocabulary in
- * `components/flows/panels/artifacts/constants/diffFactMeta.ts` (client code
+ * `components/flows/panels/artifacts/constants/diffFactMetaData.ts` (client code
  * never imports from `lib/`).
  */
 export const DIFF_FACT_META = {

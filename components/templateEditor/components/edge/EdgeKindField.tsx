@@ -5,21 +5,10 @@
  */
 import { SelectOption } from '@/components/shared/SelectOption';
 import { SelectField } from '../../../ui/formFields/SelectField';
+import { EDGE_KIND_OPTIONS } from '../../constants/edgeKindOptions';
 
 /** The edge kinds the editor can author (the stored values stay these strings). */
 const EDGE_KINDS = ['next', 'loop'] as const;
-
-/** Edge kinds as labeled options (the kind select's friendly labels). */
-export const EDGE_KIND_OPTIONS: Record<string, { label: string; description: string }> = {
-  next: {
-    label: 'Next',
-    description: "Runs the target after the source finishes; its output joins the target's input.",
-  },
-  loop: {
-    label: 'Loop',
-    description: "Runs the target again after it finishes, up to the target's retry limit.",
-  },
-};
 
 export function EdgeKindField({
   kind,

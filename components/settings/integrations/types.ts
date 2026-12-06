@@ -1,6 +1,6 @@
 export type { InstanceRow } from '@/types/settings';
 import type { Settings } from '@/types/settings';
-import { LOCAL_AGENT } from './constants';
+import { LOCAL_AGENT } from './constants/providers';
 
 /** Editable local-run execution settings shown on the harness card
  *  (shape of GET /api/settings → localAgent). */

@@ -1,6 +1,6 @@
 import type { FlowData, Node } from '@/types/flow';
 import { PIPELINE_BRANCH_REQUIREMENT, type PipelineBranchRequirement } from '../constants/pipelineBranchRequirement';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 import { hasUsableMrIid, knownBranchMrIids } from './flowMr';
 
 function branchNameOf(value: Record<string, unknown> | null | undefined): string | null {

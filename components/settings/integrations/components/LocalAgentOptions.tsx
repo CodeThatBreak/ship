@@ -1,8 +1,7 @@
 'use client';
 import { useCallback } from 'react';
 import { Button } from '@/components/ui/button';
-import { Skeleton } from '@/components/ui/skeleton';
-import { LOCAL_AGENT, LOCAL_AGENT_LABELS, MS_PER_MINUTE, TOGGLE_STATE } from '../constants';
+import { LOCAL_AGENT, LOCAL_AGENT_LABELS, MS_PER_MINUTE, TOGGLE_STATE } from '../constants/providers';
 import type { LocalAgentField, LocalAgentOptions } from '../types';
 
 /**
@@ -45,25 +44,6 @@ export function LocalAgentOptions({
         </span>
       </div>
       {!force && <p className="text-warning text-[12px]">{LOCAL_AGENT_LABELS.FORCE_OFF_WARNING}</p>}
-    </div>
-  );
-}
-
-/** Skeleton mirroring <LocalAgentOptions /> — title/subtitle, toggle chips row
- *  + timeout text — so the settings query resolves without layout shift
- *  (AGENTS.md §1.8). Shown while GET /api/settings has no localAgent yet. */
-export function LocalAgentOptionsSkeleton() {
-  return (
-    <div aria-hidden className="grid gap-2.5">
-      <div className="grid gap-1.5">
-        <Skeleton className="h-3.5 w-32" />
-        <Skeleton className="h-3 w-48" />
-      </div>
-      <div className="flex flex-wrap gap-2 items-center">
-        <Skeleton className="h-8 w-44 rounded-md" />
-        <Skeleton className="h-8 w-24 rounded-md" />
-        <Skeleton className="h-3 w-20" />
-      </div>
     </div>
   );
 }

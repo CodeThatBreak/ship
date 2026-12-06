@@ -7,7 +7,7 @@
  */
 import type { StartContractField } from '@/modules/startContract/types';
 import { FORM_FIELD_TYPES } from '@/constants/formFieldTypes';
-import { WAIT_FOR_SOURCES } from '../../../../../constants';
+import { WAIT_FOR_SOURCES } from '../../../../../constants/editorCopy';
 import { parseInputContract, type ContractParse, type InputFieldRow } from '../../../../../tsSchemaLite';
 
 /** Re-exported so configurator pieces never import the engine module directly

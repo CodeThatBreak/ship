@@ -11,7 +11,7 @@ import { NODE_KIND } from '@/constants/nodeKind';
 import { EDITOR_MESSAGES } from '../../constants/editorMessages';
 import { EDGE_KIND } from '../../constants/editorGraph';
 import { indexAfterRemoval } from '../../utils/indexAfterRemoval';
-import type { EditorDraftContext } from './types';
+import type { EditorDraftContext } from '../../types/editorActions';
 
 export const useEditorGraphMutations = ({
   machine,

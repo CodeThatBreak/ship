@@ -1,5 +1,5 @@
 'use client';
-import { PanelShell } from '../../shared';
+import { PanelShell } from '../../components/shell/PanelShell';
 import { DecisionView } from './DecisionView';
 import { HttpView } from './HttpView';
 import { ScriptView } from './ScriptView';

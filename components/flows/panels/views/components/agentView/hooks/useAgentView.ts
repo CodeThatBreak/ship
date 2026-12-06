@@ -6,8 +6,8 @@ import { FLOW_STATUS, isFailedStatus } from '@/constants/flow';
 import { ARTIFACT_KIND } from '../../../../artifacts/constants/artifactKinds';
 import { isPanelVerbEligible } from '../../../../utils/panelVerbCapability';
 import { AGENT_VIEW_TAB } from '../constants/tabs';
-import { hasChangeRequest } from '../utils/changeRequest';
-import { footerHintFor } from '../utils/footerHint';
+import { hasChangeRequest } from '../utils/hasChangeRequest';
+import { footerHintFor } from '../utils/footerHintFor';
 
 /** All derived state behind the agent panel's shell, footer and tabs. */
 export interface AgentViewModel {

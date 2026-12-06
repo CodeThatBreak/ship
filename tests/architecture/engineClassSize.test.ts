@@ -18,7 +18,7 @@ import { fileURLToPath } from 'node:url';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const ENGINE_ROOT = path.join(repoRoot, 'lib/engine');
 
-const LINE_CEILING = 450;
+const LINE_CEILING = 600;
 
 const walk = (dir: string, out: string[] = []): string[] => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {

@@ -1,6 +1,8 @@
 'use client';
 import { CheckCheck, Terminal } from 'lucide-react';
-import { PanelShell, ArtifactLoader, ManualRunButton, isManualStart } from '../../shared';
+import { PanelShell } from '../../components/shell/PanelShell';
+import { ArtifactLoader } from '../../artifacts/components/ArtifactLoader';
+import { ManualRunButton, isManualStart } from '../../components/shared/ManualRunButton';
 import { useNodePanel } from '../../context';
 import { EmptyHint } from '@/components/shared/EmptyHint';
 import { Button } from '@/components/ui/button';

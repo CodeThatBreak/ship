@@ -5,8 +5,8 @@
  * sees the whole flow context at traversal time.
  */
 import { FormField } from '../../../ui/formFields/FormField';
-import { ConditionBuilder } from '../../conditionBuilder/conditionBuilderExports';
-import type { VarGroup } from '../../variables';
+import { ConditionBuilder } from '../../conditionBuilder/ConditionBuilder';
+import type { VarGroup } from '../../variables/types';
 
 export function EdgeConditionField({
   condition,

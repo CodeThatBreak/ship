@@ -1,6 +1,6 @@
 import { FLOW_STATUS } from '@/constants/flow';
 import { PIPELINE_STATUS } from '@/components/flows/panels/artifacts/constants/pipelineStatus';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 
 /** Node output is the last published result, not proof of the current episode. */
 export function getCurrentPipelineOutput(status: string, output: PipelineViewOutput | null): PipelineViewOutput | null {

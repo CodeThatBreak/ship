@@ -1,32 +1,19 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { GitLabIcon } from '../integrationIcons';
+import { GitLabIcon } from '../icons/GitLabIcon';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
-import { HOSTING, INSTANCE_SURFACE, PROVIDER_KIND } from './constants';
+import { INSTANCE_SURFACE, PROVIDER_KIND } from './constants/providers';
 import { useConnectForm } from './hooks/useConnectForm';
 import { useRecordTestResult, testResultKey, useTestResults } from './hooks/useTestResults';
 import { useConnectInstance, useInstances, useRemoveInstance, useTestInstance } from './hooks/useInstances';
 import { ConnectEmpty } from './components/connect/ConnectEmpty';
 import { ConnectModal } from './components/connect/ConnectModal';
-import { HostingSelect } from './components/HostingSelect';
 import { InstanceCard } from './components/instances/InstanceCard';
-import { ProviderSelect } from './components/ProviderSelect';
 import { InstanceList } from './components/instances/InstanceList';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { GitConnectFields } from './components/connect/GitConnectFields';
 import type { TabProps } from './types';
 
 // ── Git tab (git hosts — GitLab for now) ────────────────────────────────────
-
-// hoisted option lists — referentially stable across renders
-const GIT_PROVIDER_OPTIONS = [
-  { value: PROVIDER_KIND.GITLAB, label: 'GitLab', icon: <GitLabIcon size={14} /> },
-] as const;
-
-const GIT_HOSTING_OPTIONS = [
-  { value: HOSTING.CLOUD, label: 'Cloud (gitlab.com)' },
-  { value: HOSTING.CUSTOM, label: 'Self-hosted (custom URL)' },
-] as const;
 
 export function GitTab({ open, onOpenChange, onError }: TabProps) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -139,59 +126,15 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
         submitting={connect.isPending}
         onSubmit={submit}
       >
-        <Field>
-          <FieldLabel htmlFor="gitlab-provider">Provider</FieldLabel>
-          <ProviderSelect id="gitlab-provider" value={provider} onChange={setProvider} options={GIT_PROVIDER_OPTIONS} />
-        </Field>
-
-        {provider === PROVIDER_KIND.GITLAB && (
-          <Field>
-            <FieldLabel htmlFor="gitlab-hosting-type">Type</FieldLabel>
-            <HostingSelect
-              id="gitlab-hosting-type"
-              value={hosting}
-              onChange={setHosting}
-              options={GIT_HOSTING_OPTIONS}
-            />
-          </Field>
-        )}
-
-        {provider === PROVIDER_KIND.GITLAB && hosting !== '' && (
-          <>
-            {isCustom && (
-              <div className="grid gap-3.5">
-                <Field>
-                  <FieldLabel htmlFor="gitlab-name">Label</FieldLabel>
-                  <Input
-                    id="gitlab-name"
-                    placeholder="e.g. Corp GitLab"
-                    value={fields.name ?? ''}
-                    onChange={e => setField('name', e.target.value)}
-                  />
-                </Field>
-                <Field>
-                  <FieldLabel htmlFor="gitlab-url">URL</FieldLabel>
-                  <Input
-                    id="gitlab-url"
-                    placeholder="https://gitlab.company.com"
-                    value={fields.baseUrl ?? ''}
-                    onChange={e => setField('baseUrl', e.target.value)}
-                  />
-                </Field>
-              </div>
-            )}
-            <Field>
-              <FieldLabel htmlFor="gitlab-token">Access token</FieldLabel>
-              <Input
-                id="gitlab-token"
-                placeholder="Personal access token (api scope)"
-                type="password"
-                value={fields.token ?? ''}
-                onChange={e => setField('token', e.target.value)}
-              />
-            </Field>
-          </>
-        )}
+        <GitConnectFields
+          provider={provider}
+          hosting={hosting}
+          fields={fields}
+          isCustom={isCustom}
+          onProviderChange={setProvider}
+          onHostingChange={setHosting}
+          onFieldChange={setField}
+        />
       </ConnectModal>
 
       <ConfirmDeleteDialog

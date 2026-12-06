@@ -7,7 +7,7 @@
  * constants (§2.7), never inline.
  */
 import { cn } from '@/lib/utils';
-import { TRIGGER_APPROVAL_LABEL, TRIGGER_BADGE_LABEL } from '../../constants';
+import { TRIGGER_APPROVAL_LABEL, TRIGGER_BADGE_LABEL } from '../../constants/editorCopy';
 import type { EditorNode } from '../../types';
 
 type TriggerBadgeNode = Pick<EditorNode, 'trigger' | 'joinMode'>;

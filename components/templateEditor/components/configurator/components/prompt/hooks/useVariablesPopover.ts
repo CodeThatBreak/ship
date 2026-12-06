@@ -10,7 +10,8 @@
  * surfaces compile their options separately via `asJsonataGroups`).
  */
 import { useEffect, useRef, useState } from 'react';
-import { filterVarGroups, type VarGroup } from '../../../../../variables';
+import { filterVarGroups } from '../../../../../variables/groupBuilders';
+import type { VarGroup } from '../../../../../variables/types';
 
 export function useVariablesPopover(groups: VarGroup[]) {
   const [open, setOpen] = useState(false);

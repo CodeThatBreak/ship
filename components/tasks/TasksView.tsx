@@ -9,7 +9,7 @@ import type { ExecutionMode, LiveTask, RepoSummary, TaskProviderInfo, TemplateOp
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
 import { STATUS_VALUES, TEXT_DEBOUNCE_MS } from './constants';
 import { useLiveTasks } from './hooks/useLiveTasks';
-import { BuildModal } from './BuildModal';
+import { BuildModal } from './buildModal/BuildModal';
 import { TasksTable } from './TasksTable';
 
 export type TasksViewProps = {

@@ -1,8 +1,9 @@
 'use client';
 
 import type { Artifact } from '@/types/flow';
-import { ArtifactLoader, VersionTabs } from '../../../../shared';
-import type { ArtifactPayload } from '../../../../shared';
+import { ArtifactLoader } from '../../../../artifacts/components/ArtifactLoader';
+import { VersionTabs } from '../../../../artifacts/components/VersionTabs';
+import type { ArtifactPayload } from '../../../../artifacts/types/artifactPayload';
 import { rendererForKind } from '../../../../artifacts/artifactRenderers';
 import { runVersionLabel } from '../utils/tabLabels';
 

@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { Check } from 'lucide-react';
 import type { Artifact } from '@/types/flow';
-import { useNodePanel } from '../../panels';
+import { useNodePanel } from '../../panels/context';
 import { Button } from '@/components/ui/button';
 import { FLOW_STATUS } from '@/constants/flow';
 

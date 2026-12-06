@@ -20,15 +20,11 @@ import {
   SelectValue,
 } from '../../../../../../ui/select';
 import { inputFieldNameOk, type InputMapEdit, type SourceField } from '../../../hooks/useInputMap';
-import {
-  FLOW_REPO_FIELDS,
-  asJsonataGroups,
-  buildVarGroups,
-  conditionVarGroups,
-  resolveMapExpr,
-  type UpstreamVarSource,
-} from '../../../../../variables';
-import { ExpressionInput } from '../../../../../conditionBuilder/conditionBuilderExports';
+import { FLOW_REPO_FIELDS } from '../../../../../variables/upstream';
+import { asJsonataGroups, resolveMapExpr } from '../../../../../variables/jsonata';
+import { buildVarGroups, conditionVarGroups } from '../../../../../variables/groupBuilders';
+import type { UpstreamVarSource } from '../../../../../variables/types';
+import { ExpressionInput } from '../../../../../conditionBuilder/ExpressionInput';
 
 /** the advanced picker item: raw JSONata typed into the expression box */
 const CUSTOM_SOURCE = '__custom__';

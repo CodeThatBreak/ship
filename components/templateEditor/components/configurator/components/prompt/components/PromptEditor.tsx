@@ -30,7 +30,8 @@ import { Lock } from 'lucide-react';
 import { useVariablePopup } from '../hooks/useVariablePopup';
 import { usePromptEditor } from '../hooks/usePromptEditor';
 import { VariablePopup } from './VariablePopup';
-import { registryVarGroup, registryVarProblems, type RegistryVar, type VarGroup } from '../../../../../variables';
+import { registryVarGroup, registryVarProblems } from '../../../../../variables/registry';
+import type { RegistryVar, VarGroup } from '../../../../../variables/types';
 
 export function PromptEditor({
   value,
@@ -43,7 +44,7 @@ export function PromptEditor({
   ariaLabel,
 }: {
   value: string;
-  /** the grouped variable vocabulary (variables.ts) — declarative bodies */
+  /** the grouped variable vocabulary (variables/types.ts) — declarative bodies */
   groups: VarGroup[];
   /** the template's registry variables (§3.7) — present = a built-in body:
    *  the "@" popover offers EXACTLY these instead of the flow-context

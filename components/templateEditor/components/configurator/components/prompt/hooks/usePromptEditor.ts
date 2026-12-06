@@ -7,7 +7,7 @@ import StarterKit from '@tiptap/starter-kit';
 import { Plugin } from '@tiptap/pm/state';
 import { Decoration, DecorationSet } from '@tiptap/pm/view';
 import { cn } from '@/lib/utils';
-import { refColorClass } from '../../../../../variables';
+import { refColorClass } from '../../../../../variables/styling';
 
 const textToHtml = (text: string): string => {
   const escape = (l: string) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');

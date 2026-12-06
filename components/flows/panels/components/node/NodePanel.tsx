@@ -6,7 +6,7 @@ import { composeModelChoice } from '@/lib/modelSpec';
 import type { ModelChoice } from '@/types/modelSpec';
 import type { FeedEvent } from '@/components/chat/timeline';
 import type { FlowData, Node } from '@/types/flow';
-import { EXECUTION_MODE_LOCAL, LOCAL_MODE_MODEL } from '../../../constants';
+import { EXECUTION_MODE_LOCAL, LOCAL_MODE_MODEL } from '../../../constants/execution';
 import { NodePanelContext, type ActionPayload, type NodePanelContextValue } from '../../context';
 import { resolveNodePanel } from '../../panelFactory';
 

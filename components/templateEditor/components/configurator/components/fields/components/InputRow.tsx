@@ -4,7 +4,7 @@ import { ArrowLeft, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '../../../../../../ui/button';
 import type { InputRowModel } from '../../../hooks/useInputMap';
-import { resolveMapExpr } from '../../../../../variables';
+import { resolveMapExpr } from '../../../../../variables/jsonata';
 
 export function InputRow({
   name,

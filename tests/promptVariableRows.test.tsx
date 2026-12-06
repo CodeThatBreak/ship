@@ -8,15 +8,11 @@ import { describe, expect, it, vi } from 'vitest';
 import { VariablePopup } from '@/components/templateEditor/components/configurator/components/prompt/components/VariablePopup';
 import { VariablesPicker } from '@/components/templateEditor/components/configurator/components/prompt/components/VariablesPicker';
 import { PathPopover } from '@/components/templateEditor/conditionBuilder/PathAutocomplete';
-import {
-  buildVarGroups,
-  filterVarGroups,
-  registryVarGroup,
-  type RegistryVar,
-  type VarGroup,
-} from '@/components/templateEditor/variables';
+import { buildVarGroups, filterVarGroups } from '@/components/templateEditor/variables/groupBuilders';
+import { registryVarGroup } from '@/components/templateEditor/variables/registry';
+import type { RegistryVar, VarGroup } from '@/components/templateEditor/variables/types';
 import type { VarItem } from '@/components/templateEditor/components/configurator/components/prompt/hooks/useVariablePopup';
-import type { JsonataPathOption } from '@/components/templateEditor/variables';
+import type { JsonataPathOption } from '@/components/templateEditor/variables/types';
 
 const REGISTRY: RegistryVar[] = [
   {

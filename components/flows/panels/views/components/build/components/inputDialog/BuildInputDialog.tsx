@@ -14,7 +14,7 @@ import {
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { BUILD_DIALOG_COPY } from '../../constants/buildDialogCopy';
-import type { BuildInputFormState } from '../../types/buildInputForm';
+import type { BuildInputFormState } from '../../types/buildInputFormTypes';
 import { BuildPlanFields } from './components/BuildPlanFields';
 
 export interface BuildInputDialogProps {

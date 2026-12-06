@@ -16,7 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '../../../../ui/select';
-import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
+import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants/editorCopy';
 import type { EditorNode } from '../../../types';
 import { ApprovalGateField } from './ApprovalGateField';
 import { SelectOption } from '@/components/shared/SelectOption';

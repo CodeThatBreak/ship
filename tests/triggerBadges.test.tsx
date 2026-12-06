@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
 import { TriggerBadges } from '@/components/templateEditor/components/builder/TriggerBadges';
-import { triggerHeadingLabel } from '@/components/templateEditor/constants';
+import { triggerHeadingLabel } from '@/components/templateEditor/constants/editorCopy';
 import type { EditorNode } from '@/components/templateEditor/types';
 
 const node = (overrides: Partial<EditorNode> = {}): EditorNode => ({

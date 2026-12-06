@@ -1,4 +1,4 @@
-import type { BuildInputField } from '../types/buildInputForm';
+import type { BuildInputField } from '../types/buildInputFormTypes';
 
 /** The run-input dialog's field keys (§2.7) — the form values and the
  *  validation errors address fields by these, never by raw strings. */

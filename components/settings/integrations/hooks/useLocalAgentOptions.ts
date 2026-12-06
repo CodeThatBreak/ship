@@ -2,7 +2,7 @@
 import { useCallback, useMemo } from 'react';
 import { useSettingsQuery } from '../../hooks/useSettingsQuery';
 import { usePatchSettings } from '../../general/hooks/usePatchSettings';
-import { LOCAL_AGENT } from '../constants';
+import { LOCAL_AGENT } from '../constants/providers';
 import type { LocalAgentField } from '../types';
 
 /**

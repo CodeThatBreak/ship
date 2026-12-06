@@ -16,8 +16,8 @@ import { Spinner } from '@/components/ui/spinner';
 import { errorMessageOf } from '@/hooks/fetchJson';
 import { FLOW_ACTION } from '@/constants/flow';
 import type { Node } from '@/types/flow';
-import { useFlowMutation } from '../../../mutations/useFlowMutation';
-import { panelTitle } from '../../shared';
+import { useFlowMutation } from '../../../hooks/useFlowMutation';
+import { panelTitle } from '../../utils/panelTitle';
 
 export const ConfigureNodeDialog = ({ flowId, node, onClose }: { flowId: string; node: Node; onClose: () => void }) => {
   const [draft, setDraft] = useState(() => JSON.stringify(node.config ?? {}, null, 2));

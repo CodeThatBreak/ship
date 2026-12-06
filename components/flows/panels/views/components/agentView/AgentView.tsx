@@ -1,6 +1,6 @@
 'use client';
 
-import { PanelShell } from '../../../shared';
+import { PanelShell } from '../../../components/shell/PanelShell';
 import { useNodePanel } from '../../../context';
 import AgentFooter from './components/AgentFooter';
 import AgentTabs from './components/AgentTabs';

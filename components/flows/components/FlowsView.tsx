@@ -12,7 +12,7 @@ import { queryKeys } from '@/constants/queryKeys';
 import { apiFetch } from '@/hooks/localApiToken';
 import { FLOW_STATUS } from '@/constants/flow';
 import type { FlowSummary } from '@/types/flows';
-import { EXECUTION_MODE_LOCAL } from '../constants';
+import { EXECUTION_MODE_LOCAL } from '../constants/execution';
 import { DeleteFlowDialog } from './DeleteFlowDialog';
 import { flowColumns } from './FlowColumns';
 import { useFlowsQuery } from '../hooks/useFlowsQuery';

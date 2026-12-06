@@ -11,7 +11,7 @@ import { useQueries } from '@tanstack/react-query';
 import type { EditorEdge, EditorNode, NodeContract } from '../../../types';
 import { nodeContractRequest, nodeLabel } from '../../../types';
 import { nodeContractQueryOptions } from '../../../queries';
-import { schemaRows } from '../../../variables';
+import { schemaRows } from '../../../variables/schema';
 
 /** The edge kind that carries execution flow — the only kind whose source
  *  publishes into the next node's input (loop edges re-trigger instead). */

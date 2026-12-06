@@ -1,4 +1,4 @@
-import usePlanChatAction from './hooks/usePlanChatAction';
+import usePlanChatAction from './usePlanChatAction';
 
 /**
  * The plan feature's composer data seam (docs/architecture/plan-unified-turns.md):

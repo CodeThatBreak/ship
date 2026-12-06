@@ -93,8 +93,8 @@ prompts). A user learns one grammar and it silently fails on the other surface.
 - The per-template `variables: string[]` arrays ship to the UI through `/api/contracts`
   (`contractService.ts:27`) and are **never rendered** anywhere (`PromptSectionField` consumes
   only `body` / `engineRules` / `outputContract`). Same for the shipped `label` / `description`.
-- `VarField.description` is computed in `components/templateEditor/variables.ts` (collision and
-  mapping provenance, lines 179-189) and dropped by both `VariablePopup.tsx` and
+- `VarField.description` is computed in `components/templateEditor/variables/groupBuilders.ts`
+  (collision and mapping provenance) and dropped by both `VariablePopup.tsx` and
   `VariablesPicker.tsx`.
 
 ### F5 — UX gaps

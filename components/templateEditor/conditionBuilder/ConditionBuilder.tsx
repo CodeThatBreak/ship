@@ -13,14 +13,14 @@ import { Plus } from 'lucide-react';
 import { Button } from '../../ui/button';
 import { lintJsonata } from '@/lib/jsonata';
 import { compileCondition, type ConditionRow } from '../conditionGrammar';
-import { type VarGroup } from '../variables';
+import type { VarGroup } from '../variables/types';
 import { DEFAULT_EMPTY_CONDITION_HINT, EMPTY_CONDITION_HINTS } from './constants';
 import { CombinatorToggle } from './CombinatorToggle';
 import { ConditionRowEditor } from './ConditionRowEditor';
 import { ConditionRawEditor } from './ConditionRawEditor';
 import { ExpressionPanel } from './ExpressionPanel';
-import { useConditionState } from './useConditionState';
-import { useExpressionPreview } from './useExpressionPreview';
+import { useConditionState } from './hooks/useConditionState';
+import { useExpressionPreview } from './hooks/useExpressionPreview';
 import type { PreviewScope } from './types';
 
 /** How long the "Condition removed — Undo" line stays around. */

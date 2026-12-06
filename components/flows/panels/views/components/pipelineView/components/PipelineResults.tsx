@@ -14,7 +14,7 @@ import { PIPELINE_TAB, type PipelineTab } from '@/components/flows/panels/views/
 import { UsageArtifact } from '@/components/flows/panels/views/components/tabs/UsageArtifact';
 import { PIPELINE_VIEW_TABS } from '../constants/pipelineViewTabs';
 import { PipelineStatusAlert } from './PipelineStatusAlert';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 
 export interface PipelineResultsProps {
   node: Node;

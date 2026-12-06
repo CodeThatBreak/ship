@@ -1,5 +1,5 @@
 import type { ConfigFieldDef } from '../../../../../configFieldLogic';
-import type { VarGroup } from '../../../../../variables';
+import type { VarGroup } from '../../../../../variables/types';
 
 /** One config knob's row props — every registered field renderer takes these. */
 export type ConfigFieldProps = {

@@ -3,7 +3,7 @@
 import { Skeleton } from '../../../../../ui/skeleton';
 import type { EditorNode, NodeContract } from '../../../../types';
 import type { UpstreamGroup } from '../../hooks/useUpstreamGroups';
-import { schemaRows } from '../../../../variables';
+import { schemaRows } from '../../../../variables/schema';
 
 export function ContractView({
   contract,

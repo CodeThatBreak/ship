@@ -4,7 +4,9 @@
  * bespoke editor, and the pure read/write helpers over the config object.
  * Pure module — the UI lives in `components/`, data hooks in `hooks/`.
  */
-import { asJsonataGroups, conditionVarGroups, type VarGroup } from './variables';
+import { asJsonataGroups } from './variables/jsonata';
+import { conditionVarGroups } from './variables/groupBuilders';
+import type { VarGroup } from './variables/types';
 
 /** One config knob, as the built-in and declarative kinds declare them —
  *  one ConfigFieldRow per knob. */

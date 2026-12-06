@@ -8,7 +8,9 @@
 import { useCallback, useMemo, useState } from 'react';
 import { INPUT_FIELD_NAME_PATTERN } from '@/constants/inputFields';
 import type { EditorNode } from '../../../types';
-import { mergeUpstreamFields, resolveMapExpr, type UpstreamVarSource } from '../../../variables';
+import { mergeUpstreamFields } from '../../../variables/upstream';
+import { resolveMapExpr } from '../../../variables/jsonata';
+import type { UpstreamVarSource } from '../../../variables/types';
 
 /** A task-context or trigger-payload field the source picker offers. */
 export interface SourceField {

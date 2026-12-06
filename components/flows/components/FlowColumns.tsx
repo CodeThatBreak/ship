@@ -4,8 +4,11 @@ import { Cloud, FlaskConical, FolderGit2, GitMerge } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { FlowSummary, WorktreeStatus } from '@/types/flows';
 import { RUN_MODE } from '@/constants/execution';
-import { EXECUTION_MODE_LOCAL } from '../constants';
-import { EMPTY_CELL, StatusBadge, WorktreeBadge, FlowStatusDot } from '../flowStatus/flowStatusExports';
+import { EXECUTION_MODE_LOCAL } from '../constants/execution';
+import { EMPTY_CELL } from '../flowStatus/emptyCell';
+import { StatusBadge } from '../flowStatus/StatusBadge';
+import { WorktreeBadge } from '../flowStatus/WorktreeBadge';
+import { FlowStatusDot } from '../flowStatus/FlowStatusDot';
 
 /**
  * Column definitions for the flows list. Branch identity comes from the flow

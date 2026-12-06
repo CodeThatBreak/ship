@@ -5,12 +5,12 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Alert } from '@/components/ui/alert';
 import { FLOW_ACTION } from '@/constants/flow';
-import { DIFF_ATTRIBUTION, type DiffAttribution } from '../constants/diffFactMeta';
+import { DIFF_ATTRIBUTION, type DiffAttribution } from '../constants/diffFactMetaData';
 import { DIFF_VIEW_STYLES } from '../constants/diffStyles';
 import type { ArtifactPayload } from '../types/artifactPayload';
 import type { PanelActionFn } from '../types/artifactRenderer';
 import { countLines, splitFiles, toOldNew } from '../utils/diffLines';
-import { diffFactMetaOf } from '../utils/diffFactMeta';
+import { diffFactMetaOf } from '../utils/diffFactMetaView';
 import { ToggleOption } from './ToggleOption';
 
 /** The rendered diff body: per-file split diffs, attribution toggles and the

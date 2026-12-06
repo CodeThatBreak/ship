@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/button';
 import { FLOW_ACTION } from '@/constants/flow';
 import { queryKeys } from '@/constants/queryKeys';
 import type { FlowData, Node } from '@/types/flow';
-import { useFlowMutation } from '../mutations/useFlowMutation';
+import { useFlowMutation } from '../hooks/useFlowMutation';
 import { NOTIFICATION_TOGGLE_STATE } from '../notifications/constants/nodeNotifications';
 import { useDesktopNotificationToggle } from '../notifications/hooks/useDesktopNotificationToggle';
 import { useNodeCompletionNotifications } from '../notifications/hooks/useNodeCompletionNotifications';

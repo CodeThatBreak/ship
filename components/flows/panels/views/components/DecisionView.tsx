@@ -1,7 +1,8 @@
 'use client';
 import { useCallback, useMemo, useState } from 'react';
 import { CheckCheck, Split } from 'lucide-react';
-import { PanelShell, ManualRunButton, isManualStart } from '../../shared';
+import { PanelShell } from '../../components/shell/PanelShell';
+import { ManualRunButton, isManualStart } from '../../components/shared/ManualRunButton';
 import { useNodePanel } from '../../context';
 import { EmptyHint } from '@/components/shared/EmptyHint';
 import { FLOW_ACTION, FLOW_STATUS, isTerminalFlowStatus } from '@/constants/flow';

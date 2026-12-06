@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { NODE_KIND } from '@/constants/nodeKind';
-import { groupConfigFields } from '@/components/templateEditor/configFieldGroups';
+import { groupConfigFields } from '@/components/templateEditor/groupConfigFields';
 import { CONFIG_FIELD_GROUP } from '@/components/templateEditor/constants/configFieldGroups';
 
 describe('groupConfigFields', () => {

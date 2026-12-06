@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button';
 import { InputGroup, InputGroupInput } from '@/components/ui/input-group';
 import { SheetClose, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { nodeLabel, type EditorNode, type EditorNodePatch } from '@/components/templateEditor/types';
-import { triggerHeadingLabel } from '@/components/templateEditor/constants';
+import { triggerHeadingLabel } from '@/components/templateEditor/constants/editorCopy';
 import { iconForIconName } from '@/components/templateEditor/icons';
 import { EDITOR_NODE_KIND } from '../../../../../constants/editorGraph';
 import { nodeTypeLabel } from '../../../../../utils/nodeTypeLabel';

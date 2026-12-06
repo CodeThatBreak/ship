@@ -15,7 +15,7 @@ import { promptEditorKeys, writeConfig } from '../../../configFieldLogic';
 import { PromptSectionField, type PromptTemplateSection } from './prompt/PromptSectionField';
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
 import type { EditorNode, EditorNodePatch } from '../../../types';
-import type { VarGroup } from '../../../variables';
+import type { VarGroup } from '../../../variables/types';
 import { BUILTIN_CONFIG_KIND } from '../../../constants/configFieldGroups';
 import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
 

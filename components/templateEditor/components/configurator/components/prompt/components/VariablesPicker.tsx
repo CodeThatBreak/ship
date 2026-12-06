@@ -12,7 +12,8 @@ import { Input } from '../../../../../../ui/input';
 import { ScrollArea } from '../../../../../../ui/scroll-area';
 import { cn } from '@/lib/utils';
 import { useVariablesPopover } from '../hooks/useVariablesPopover';
-import { varGroupAccent, type VarGroup } from '../../../../../variables';
+import { varGroupAccent } from '../../../../../variables/styling';
+import type { VarGroup } from '../../../../../variables/types';
 
 export function VariablesPicker({ groups, onInsert }: { groups: VarGroup[]; onInsert: (ref: string) => void }) {
   const { open, query, setQuery, shown, rootRef, close, toggle } = useVariablesPopover(groups);

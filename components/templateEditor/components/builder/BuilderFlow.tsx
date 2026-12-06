@@ -8,34 +8,22 @@
  * watermark is hidden via proOptions). The provider wrapper lives in
  * BuilderCanvas.
  */
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import {
-  Background,
-  MarkerType,
-  MiniMap,
-  Panel,
-  ReactFlow,
-  useReactFlow,
-  useStore,
-  type Connection,
-  type Edge,
-  type EdgeChange,
-  type Node,
-  type NodeChange,
-} from '@xyflow/react';
+import { useEffect, useState } from 'react';
+import { Background, Panel, ReactFlow, type Connection } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
-import { LayoutGrid, Map, Maximize, Minus, Plus, Redo2, Undo2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { Button } from '../../../ui/button';
-import { Separator } from '../../../ui/separator';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../ui/tooltip';
 import type { EditorEdge, EditorNode } from '../../types';
-import { BuilderNodeView, type BuilderNodeData } from './BuilderNodeView';
-import { BuilderEdgeView, edgeIndexOf, type BuilderEdgeData } from './BuilderEdgeView';
+import { BuilderNodeView } from './BuilderNodeView';
+import { BuilderEdgeView, edgeIndexOf } from './BuilderEdgeView';
 import { ApiBridge } from './BuilderApiBridge';
 import { canConnectTemplateEdge } from '../../utils/graphEdges';
-
-import { START_NODE_TEMPLATE_ID } from '../../draft';
+import { CanvasDock } from './components/CanvasDock';
+import { CanvasMiniMap } from './components/CanvasMiniMap';
+import { NodeContextMenu, type NodeContextMenuState } from './components/NodeContextMenu';
+import { useMeasuredNodes } from './hooks/useMeasuredNodes';
+import { useFlowElements } from './hooks/useFlowElements';
+import { useFlowChanges } from './hooks/useFlowChanges';
+import { FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM } from './constants/canvasTuning';
+import type { FlowEdge, FlowNode } from './utils/flowElements';
 
 export interface BuilderCanvasProps {
   nodes: EditorNode[];
@@ -84,76 +72,14 @@ export interface BuilderApi {
   fitView: () => void;
 }
 
-type FlowNode = Node<BuilderNodeData>;
-type FlowEdge = Edge<BuilderEdgeData>;
-
 const nodeTypes = { template: BuilderNodeView };
 const edgeTypes = { template: BuilderEdgeView };
 
-type MeasuredSize = { width: number; height: number };
-
-/** canvas tuning values */
-const MIN_ZOOM = 0.3;
-const MAX_ZOOM = 1.75;
-const FIT_VIEW_OPTIONS = { padding: 0.25, maxZoom: 1 } as const;
-const ZOOM_ANIMATION = { duration: 150 } as const;
-
-/** An icon control in the canvas dock — shadcn button with a tooltip. */
-function DockButton({
-  label,
-  onClick,
-  disabled,
-  active,
-  children,
-}: {
-  label: string;
-  onClick: () => void;
-  disabled?: boolean;
-  /** pressed state for toggles — the icon lights up while the feature is on */
-  active?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            disabled={disabled}
-            aria-pressed={active === undefined ? undefined : active}
-            onClick={onClick}
-            className={cn('text-muted-foreground hover:text-foreground', active && 'bg-muted text-foreground')}
-          />
-        }
-      >
-        {children}
-      </TooltipTrigger>
-      <TooltipContent>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
-
 export function BuilderFlow(props: BuilderCanvasProps) {
-  const [nodeMenu, setNodeMenu] = useState<{
-    x: number;
-    y: number;
-    nodeKey: string;
-  } | null>(null);
-  // React Flow measures each node and reports it as a `dimensions` change.
-  // The controlled nodes we hand back must carry `measured`, otherwise every
-  // time the graph is replaced (a layout autosave re-seeds the draft) React
-  // Flow re-adopts unmeasured nodes and dragging logs error #015 — nodes can
-  // render at zero size until the observer measures them again.
-  const [measured, setMeasured] = useState<Record<string, MeasuredSize>>({});
+  const [nodeMenu, setNodeMenu] = useState<NodeContextMenuState | null>(null);
+  const { measured, adopt, forget } = useMeasuredNodes();
   // the MiniMap is a preference, not data — toggled from the dock
   const [showMiniMap, setShowMiniMap] = useState(true);
-  // Canvas controls (the dock replaces RF's default Controls): the canvas is
-  // inside ReactFlowProvider (BuilderCanvas), so the flow instance is
-  // available here.
-  const { zoomIn, zoomOut, fitView } = useReactFlow<FlowNode, FlowEdge>();
-  const zoom = useStore(s => s.transform[2]);
 
   useEffect(() => {
     if (!nodeMenu) return;
@@ -162,108 +88,15 @@ export function BuilderFlow(props: BuilderCanvasProps) {
     return () => window.removeEventListener('pointerdown', dismiss);
   }, [nodeMenu]);
 
-  const rfNodes: FlowNode[] = useMemo(
-    () =>
-      props.nodes.map(n => ({
-        id: n.key,
-        type: 'template',
-        position: props.positions[n.key] ?? { x: 0, y: 0 },
-        measured: measured[n.key],
-        selected: props.selectedNodeKey === n.key,
-        data: {
-          node: n,
-          selected: props.selectedNodeKey === n.key,
-          readonly: props.readonly,
-          unlinked: props.edges.every(e => e.from !== n.key && e.to !== n.key),
-          choices: props.branchChoices?.[n.key],
-          problems: props.nodeProblems?.[n.key],
-          onOpen: props.onNodeOpen,
-        },
-        draggable: !props.readonly,
-        connectable: !props.readonly,
-        // keyboard deletes respect editability; the Start node is never
-        // deletable (the page guards this too)
-        deletable: !props.readonly && n.nodeTemplateId !== START_NODE_TEMPLATE_ID,
-      })),
-    [
-      props.nodes,
-      props.edges,
-      props.positions,
-      props.selectedNodeKey,
-      props.readonly,
-      props.onNodeOpen,
-      props.branchChoices,
-      props.nodeProblems,
-      measured,
-    ]
-  );
-
-  const rfEdges: FlowEdge[] = useMemo(
-    () =>
-      props.edges.map((e, i) => {
-        const selected = props.selectedEdgeIndex === i;
-        return {
-          id: `edge${i}`,
-          type: 'template',
-          source: e.from,
-          target: e.to,
-          selected,
-          markerEnd: {
-            type: MarkerType.ArrowClosed,
-            color: selected ? '#3b82f6' : '#64748b',
-            width: 16,
-            height: 16,
-          },
-          deletable: !props.readonly,
-          data: { edge: e, selected, problem: props.edgeProblems?.[i], onOpen: props.onEdgeOpen },
-        };
-      }),
-    [props.edges, props.selectedEdgeIndex, props.onEdgeOpen, props.edgeProblems, props.readonly]
-  );
-
-  const onNodesChange = (changes: NodeChange<FlowNode>[]) => {
-    for (const c of changes) {
-      // Backspace/Delete on a selected node — the page applies it to the draft
-      // (removing the node and its edges); positions keep autosaving as before
-      if (c.type === 'remove') {
-        setMeasured(cur => {
-          if (!(c.id in cur)) return cur;
-          const next = { ...cur };
-          delete next[c.id];
-          return next;
-        });
-        props.onNodeRemove?.(c.id);
-        continue;
-      }
-      // The ResizeObserver's dimensions change must be written back onto the
-      // controlled nodes (see React Flow's applyNodeChanges). Without it the
-      // recreated nodes are unmeasured and React Flow logs error #015 on drag.
-      if (c.type === 'dimensions') {
-        if (!c.dimensions) continue;
-        const size = c.dimensions;
-        setMeasured(cur => {
-          const prev = cur[c.id];
-          if (prev && prev.width === size.width && prev.height === size.height) {
-            return cur;
-          }
-          return { ...cur, [c.id]: size };
-        });
-        continue;
-      }
-      if (c.type !== 'position' || !c.position) continue;
-      props.onNodeMove(c.id, c.position.x, c.position.y);
-      if (c.dragging === false) props.onNodeDragStop?.(c.id, c.position.x, c.position.y);
-    }
-  };
-  const onEdgesChange = (changes: EdgeChange<FlowEdge>[]) => {
-    // selection styling is derived — clicks open the edge drawer; keyboard
-    // deletes route back to the page by draft-edge index
-    for (const c of changes) {
-      if (c.type !== 'remove') continue;
-      const idx = edgeIndexOf(c.id);
-      if (Number.isFinite(idx)) props.onEdgeRemove?.(idx);
-    }
-  };
+  const { rfNodes, rfEdges } = useFlowElements(props, measured);
+  const { onNodesChange, onEdgesChange } = useFlowChanges({
+    adopt,
+    forget,
+    onNodeRemove: props.onNodeRemove,
+    onNodeMove: props.onNodeMove,
+    onNodeDragStop: props.onNodeDragStop,
+    onEdgeRemove: props.onEdgeRemove,
+  });
 
   return (
     <ReactFlow<FlowNode, FlowEdge>
@@ -307,79 +140,21 @@ export function BuilderFlow(props: BuilderCanvasProps) {
     >
       <Background gap={22} size={1.4} className="!bg-background" />
       <Panel position="bottom-center">
-        <div className="flex items-center gap-0.5 rounded-xl border border-border/70 bg-card/85 p-1 shadow-panel backdrop-blur-md">
-          {!props.readonly && props.onUndo && props.onRedo && (
-            <>
-              <DockButton label="Undo (⌘Z)" onClick={props.onUndo} disabled={!props.canUndo}>
-                <Undo2 size={14} />
-              </DockButton>
-              <DockButton label="Redo (⇧⌘Z)" onClick={props.onRedo} disabled={!props.canRedo}>
-                <Redo2 size={14} />
-              </DockButton>
-              <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
-            </>
-          )}
-          <DockButton label="Zoom out" onClick={() => zoomOut(ZOOM_ANIMATION)} disabled={zoom <= MIN_ZOOM}>
-            <Minus size={14} />
-          </DockButton>
-          <span
-            className="w-11 select-none text-center text-[11px] font-medium tabular-nums text-muted-foreground"
-            title="Current zoom"
-          >
-            {Math.round(zoom * 100)}%
-          </span>
-          <DockButton label="Zoom in" onClick={() => zoomIn(ZOOM_ANIMATION)} disabled={zoom >= MAX_ZOOM}>
-            <Plus size={14} />
-          </DockButton>
-          <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
-          <DockButton label="Fit view" onClick={fitView}>
-            <Maximize size={14} />
-          </DockButton>
-          <DockButton
-            label={showMiniMap ? 'Hide minimap' : 'Show minimap'}
-            onClick={() => setShowMiniMap(s => !s)}
-            active={showMiniMap}
-          >
-            <Map size={14} />
-          </DockButton>
-          {!props.readonly && props.onTidyLayout && (
-            <>
-              <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
-              <DockButton label="Tidy layout — auto-arrange left to right" onClick={props.onTidyLayout}>
-                <LayoutGrid size={14} />
-              </DockButton>
-            </>
-          )}
-        </div>
-      </Panel>
-      {showMiniMap && (
-        <MiniMap
-          pannable
-          position="bottom-right"
-          className="!border !border-border !rounded-lg !bg-card overflow-hidden"
-          nodeColor={() => '#52525b'}
-          nodeStrokeColor={n => ((n.data as BuilderNodeData | undefined)?.selected ? '#3b82f6' : 'transparent')}
-          maskColor="oklch(0.141 0.005 285.823 / 0.6)"
+        <CanvasDock
+          readonly={props.readonly}
+          showMiniMap={showMiniMap}
+          onToggleMiniMap={() => setShowMiniMap(s => !s)}
+          canUndo={props.canUndo}
+          canRedo={props.canRedo}
+          onUndo={props.onUndo}
+          onRedo={props.onRedo}
+          onTidyLayout={props.onTidyLayout}
         />
-      )}
+      </Panel>
+      {showMiniMap && <CanvasMiniMap />}
       {props.onApi ? <ApiBridge onApi={props.onApi} /> : null}
       {nodeMenu && props.onNodeDuplicate ? (
-        <div
-          className="fixed z-50 min-w-[9rem] rounded-lg border border-border bg-card py-1 shadow-lg"
-          style={{ left: nodeMenu.x, top: nodeMenu.y }}
-          onPointerDown={e => e.stopPropagation()}
-        >
-          <button
-            type="button"
-            className="w-full px-3 py-1.5 text-left text-[12px] hover:bg-muted"
-            onClick={() => {
-              props.onNodeDuplicate?.(nodeMenu.nodeKey);
-              setNodeMenu(null);
-            }}
-          >
-            Duplicate node
-          </button>
-        </div>
+        <NodeContextMenu menu={nodeMenu} onDuplicate={props.onNodeDuplicate} onClose={() => setNodeMenu(null)} />
       ) : null}
     </ReactFlow>
   );

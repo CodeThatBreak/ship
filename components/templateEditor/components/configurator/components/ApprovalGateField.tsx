@@ -8,7 +8,7 @@
  */
 import { Switch } from '../../../../ui/switch';
 import { Field, FieldDescription, FieldLabel } from '../../../../ui/field';
-import { APPROVAL_GATE_FIELD } from '../../../constants';
+import { APPROVAL_GATE_FIELD } from '../../../constants/editorCopy';
 
 export function ApprovalGateField({
   approval,

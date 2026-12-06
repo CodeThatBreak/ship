@@ -10,7 +10,7 @@ import { PANEL_TABS_LIST_CLASS } from '../../../../constants/tabs';
 import type { AgentViewModel } from '../hooks/useAgentView';
 import { kindTabLabel } from '../utils/tabLabels';
 import { tabIcon } from '../utils/tabIcons';
-import { GenericArtifact } from '../../../../shared';
+import { GenericArtifact } from '../../../../artifacts/components/GenericArtifact';
 import { rendererForKind } from '../../../../artifacts/artifactRenderers';
 import type { ActionPayload } from '../../../../context';
 import AgentOutput from './AgentOutput';

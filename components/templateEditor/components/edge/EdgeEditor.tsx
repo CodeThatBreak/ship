@@ -18,7 +18,9 @@ import { EdgeConditionField } from './EdgeConditionField';
 import type { EditorEdge, EditorNode } from '../../types';
 import { nodeLabel } from '../../types';
 import { isDuplicateTemplateEdge } from '../../utils/graphEdges';
-import { asJsonataGroups, buildVarGroups, conditionVarGroups, schemaRows } from '../../variables';
+import { asJsonataGroups } from '../../variables/jsonata';
+import { buildVarGroups, conditionVarGroups } from '../../variables/groupBuilders';
+import { schemaRows } from '../../variables/schema';
 
 export function EdgeEditor({
   edge,

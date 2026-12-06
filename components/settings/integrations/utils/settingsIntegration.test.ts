@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { queryKeys } from '@/constants/queryKeys';
-import { INSTANCE_SURFACE } from '../constants';
+import { INSTANCE_SURFACE } from '../constants/providers';
 import { integrationStatusInvalidations } from './integrationStatusInvalidation';
 import { requireCreatedInstance } from './requireCreatedInstance';
 

@@ -10,7 +10,7 @@ import {
   buildRunPayload,
   initialBuildInputValues,
   validateBuildInput,
-} from '@/components/flows/panels/views/components/build/utils/buildInputForm';
+} from '@/components/flows/panels/views/components/build/utils/buildInputFormValues';
 
 const node: Node = {
   id: 'node-1',

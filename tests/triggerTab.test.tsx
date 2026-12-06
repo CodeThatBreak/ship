@@ -6,7 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { TriggerTab } from '@/components/templateEditor/components/configurator/components/TriggerTab';
-import { APPROVAL_GATE_FIELD } from '@/components/templateEditor/constants';
+import { APPROVAL_GATE_FIELD } from '@/components/templateEditor/constants/editorCopy';
 import type { EditorNode } from '@/components/templateEditor/types';
 
 function makeNode(overrides: Partial<EditorNode> = {}): EditorNode {

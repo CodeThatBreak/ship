@@ -8,7 +8,7 @@ import WorkflowGraphSkeleton, { GRAPH_SKELETON_HEIGHT } from './WorkflowGraphSke
 import { layout, H, W } from './graphLayout';
 import { WorkflowNodeCard } from './NodeCard';
 import { GRAPH_SURFACE_STYLE } from './graphSurface';
-import { useGraphWidth } from './useGraphWidth';
+import { useGraphWidth } from './hooks/useGraphWidth';
 
 // icon resolution lives here (the template builder reuses the same set)
 export { ICONS } from './icons';

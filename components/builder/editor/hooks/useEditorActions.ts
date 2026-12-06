@@ -7,9 +7,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEditorGraphMutations } from './editorActions/useEditorGraphMutations';
 import { useEditorNodePlacement } from './editorActions/useEditorNodePlacement';
-import type { EditorActionsApi, EditorActionsDeps } from './editorActions/types';
+import type { EditorActionsApi, EditorActionsDeps } from '../types/editorActions';
 
-export type { DraftKind, EditorActionsApi, EditorActionsDeps } from './editorActions/types';
+export type { DraftKind, EditorActionsApi, EditorActionsDeps } from '../types/editorActions';
 
 export const useEditorActions = (deps: EditorActionsDeps): EditorActionsApi => {
   const { machine, layout, builderApi, drawerCloser } = deps;

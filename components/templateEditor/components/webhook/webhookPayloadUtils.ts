@@ -1,5 +1,5 @@
 import { fetchJson } from '@/hooks/fetchJson';
-import { schemaRows } from '../../variables';
+import { schemaRows } from '../../variables/schema';
 import { BUILTIN_TEMPLATE_ID } from '@/constants/nodeKind';
 import type { Repo } from '@/types/repos';
 

@@ -3,7 +3,7 @@
 import { TextAreaField } from '@/components/ui/formFields/TextAreaField';
 import { TextField } from '@/components/ui/formFields/TextField';
 import { BUILD_INPUT_FIELDS } from '../../../constants/buildInputFields';
-import type { BuildInputField, BuildInputFormState } from '../../../types/buildInputForm';
+import type { BuildInputField, BuildInputFormState } from '../../../types/buildInputFormTypes';
 
 function fieldError(form: BuildInputFormState, field: string): string | undefined {
   return form.validationError?.field === field ? form.validationError.message : undefined;

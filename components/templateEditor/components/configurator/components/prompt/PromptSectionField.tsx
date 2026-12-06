@@ -21,118 +21,21 @@
  *
  * Values write straight through to the config object (the template instance
  * override in the drawer, the definition on the Node Templates page).
- * Decomposed per AGENTS.md §2.2: the output-contract block lives in
- * `components/fields/`.
+ * Decomposed per AGENTS.md §2.2: the header, the variables block and the
+ * collapsible-section state live in colocated `components/` and `hooks/`.
  */
-import { useState } from 'react';
-import { ChevronDown, Info, Lock, RotateCcw } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { FieldTitle } from '../../../../../ui/field';
-import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../../ui/tooltip';
+import { Lock } from 'lucide-react';
 import { PromptEditor } from './components/PromptEditor';
 import { LockedBlock } from '../fields/components/LockedBlock';
-import type { VarGroup } from '../../../../variables';
+import type { VarGroup } from '../../../../variables/types';
+import { useOpenSections } from './hooks/useOpenSections';
+import { VariablesSection } from './components/VariablesSection';
+import { PromptSectionHeader } from './components/PromptSectionHeader';
+import { RUN_DATA_TITLE } from './constants/promptSection';
+import type { PromptTemplateSection } from './types/promptSection';
 
-/** One template's shipped variable def — the client-safe projection of the
- *  registry's `PromptVarInfo` (lib/engine/prompts/vars/promptVarDef.ts).
- *  Defined here, local to the client, so the surface stays decoupled from
- *  the engine module's import graph. */
-export interface PromptVarInfo {
-  name: string;
-  label: string;
-  description: string;
-  group: string;
-  /** locked-block-only refs (e.g. {{engine.contract}}) — never shown */
-  internal: boolean;
-}
-
-/** One contract `prompt` section (built-ins only — unrendered template parts). */
-export interface PromptTemplateSection {
-  key: string;
-  label: string;
-  description: string;
-  variables: string[];
-  /** the registry metadata the Variables section renders (§3.7) */
-  variableDefs: PromptVarInfo[];
-  body: string;
-  engineRules: string;
-  outputContract: string;
-  /** the unrendered run-data blocks (placeholders intact) — empty for
-   *  body-only templates (build) */
-  dataBlocks: string[];
-}
-
-const VARIABLES_TITLE = 'Variables · appended at run time';
-const RUN_DATA_TITLE = 'Run data · re-fetched every run';
-const VARIABLES_EMPTY_COPY = 'This prompt uses flow-context variables — type @ to see them.';
-
-const DECLARATIVE_HELP = 'Type @ to insert an upstream variable — refs resolve at run time.';
-const BUILTIN_HELP =
-  'Type @ to insert a prompt variable — the engine appends the locked rules and run data at run time.';
-
-/** The fallback help copy, per surface (§3.7): built-in bodies take the
- *  registry vocabulary, declarative prompts keep the flow-context wording. */
-export function promptFieldHelp(section?: PromptTemplateSection): string {
-  return section?.variableDefs?.length ? BUILTIN_HELP : DECLARATIVE_HELP;
-}
-
-/** A local Set-toggle idiom for the collapsible sections (AGENTS.md §2.6:
- *  derived during render, no effect-synced state). */
-function useOpenSections(): [Set<string>, (id: string) => void] {
-  const [openSections, setOpenSections] = useState<Set<string>>(new Set());
-  const toggle = (id: string) =>
-    setOpenSections(prev => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  return [openSections, toggle];
-}
-
-/** One collapsible reference block — the LockedBlock header idiom, with the
- *  Variables section's row list instead of a read-only pre. */
-function VariablesSection({ open, onToggle, vars }: { open: boolean; onToggle: () => void; vars: PromptVarInfo[] }) {
-  return (
-    <div className="border border-border rounded-lg px-3 py-2 grid gap-1.5">
-      <button
-        type="button"
-        className="flex items-center gap-2 text-left cursor-pointer select-none"
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        <ChevronDown
-          size={13}
-          className={cn('text-muted-foreground transition-transform shrink-0', open && 'rotate-180')}
-        />
-        <span className="text-[11.5px] font-medium text-muted-foreground">{VARIABLES_TITLE}</span>
-        <span className="ml-auto text-[11px] text-muted-foreground">{vars.length} vars</span>
-      </button>
-      {open && (
-        <div className="grid gap-1">
-          {vars.length === 0 ? (
-            <span className="text-[11px] text-muted-foreground">{VARIABLES_EMPTY_COPY}</span>
-          ) : (
-            vars.map(def => <VariablesRow key={def.name} def={def} />)
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** One variable row — mono ref + label + where the value comes from. */
-function VariablesRow({ def }: { def: PromptVarInfo }) {
-  return (
-    <div className="grid gap-0.5 rounded-lg px-2.5 py-1.5 bg-muted/40">
-      <div className="flex items-baseline gap-2">
-        <code className="text-[11.5px] font-mono text-foreground/80">{`{{${def.name}}}`}</code>
-        <span className="text-[11.5px] text-foreground/80">{def.label}</span>
-      </div>
-      <span className="text-[11px] text-muted-foreground">{def.description}</span>
-    </div>
-  );
-}
+export type { PromptVarInfo, PromptTemplateSection } from './types/promptSection';
+export { promptFieldHelp } from './utils/promptFieldHelp';
 
 export function PromptSectionField({
   field,
@@ -168,47 +71,12 @@ export function PromptSectionField({
 
   return (
     <div className="grid gap-2.5">
-      <div className="flex items-center gap-1.5">
-        <FieldTitle>{field.label}</FieldTitle>
-        <Tooltip>
-          <TooltipTrigger
-            render={
-              <button
-                type="button"
-                aria-label={`About ${field.label}`}
-                className="inline-flex shrink-0 cursor-help text-muted-foreground hover:text-foreground transition-colors"
-              />
-            }
-          >
-            <Info size={12} />
-          </TooltipTrigger>
-          <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
-            {field.help ?? promptFieldHelp(section)}
-          </TooltipContent>
-        </Tooltip>
-        {hasOverride && (
-          <div className="ml-auto flex items-center gap-1.5">
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">Modified</span>
-            <Tooltip>
-              <TooltipTrigger
-                render={
-                  <button
-                    type="button"
-                    aria-label={`Reset ${field.label} to the default`}
-                    onClick={() => onBodyChange(undefined)}
-                    className="inline-flex shrink-0 cursor-pointer text-muted-foreground hover:text-foreground transition-colors"
-                  />
-                }
-              >
-                <RotateCcw size={12} />
-              </TooltipTrigger>
-              <TooltipContent className="max-w-[240px] whitespace-normal text-left leading-relaxed">
-                Drop the override — the built-in prompt runs again.
-              </TooltipContent>
-            </Tooltip>
-          </div>
-        )}
-      </div>
+      <PromptSectionHeader
+        field={field}
+        section={section}
+        hasOverride={hasOverride}
+        onReset={() => onBodyChange(undefined)}
+      />
 
       {/* ── part 1: your prompt (built-in body prefilled, engine rules locked) ─ */}
       <PromptEditor

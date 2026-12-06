@@ -3,7 +3,7 @@
 import { Info } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { PIPELINE_STATUS, pipelineStatusVariant } from '@/components/flows/panels/artifacts/constants/pipelineStatus';
-import type { PipelineViewOutput } from '../types/pipelineOutput';
+import type { PipelineViewOutput } from '../types/pipelineOutputTypes';
 
 /** The gate's current pipeline status as an alert above the panel's tabs
  *  (§2.2): data in, JSX out. A missing output is the honest no-result

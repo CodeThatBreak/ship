@@ -4,8 +4,8 @@ import { useCallback, useMemo } from 'react';
 import { useNodePanel } from '../../../../../../context';
 import { FLOW_ACTION } from '@/constants/flow';
 import { useFormState, type FormValidationResult } from '@/hooks/useFormState';
-import type { BuildInputFormError, BuildInputFormState, BuildInputValues } from '../../../types/buildInputForm';
-import { buildRunPayload, initialBuildInputValues, validateBuildInput } from '../../../utils/buildInputForm';
+import type { BuildInputFormError, BuildInputFormState, BuildInputValues } from '../../../types/buildInputFormTypes';
+import { buildRunPayload, initialBuildInputValues, validateBuildInput } from '../../../utils/buildInputFormValues';
 
 /** Run-input draft, validation, and submission for the build modal. */
 export function useBuildInputForm({ onSaved }: { onSaved: () => void }): BuildInputFormState {

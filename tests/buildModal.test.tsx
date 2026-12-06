@@ -6,7 +6,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { BuildModal } from '@/components/tasks/BuildModal';
+import { BuildModal } from '@/components/tasks/buildModal/BuildModal';
 import { RUN_MODE } from '@/constants/execution';
 import type { LiveTask, RepoSummary, TemplateOption } from '@/types/tasks';
 

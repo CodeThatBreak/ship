@@ -8,7 +8,7 @@ import type { EditorNode, EditorNodePatch } from '../../types';
 import { NEXT_EDGE_KIND, useUpstreamGroups, type IncomingLink } from './hooks/useUpstreamGroups';
 import { useNodeContractView } from './hooks/useNodeContractView';
 import { CONFIGURATOR_TAB, TAB_LABELS, useConfiguratorTabs } from './hooks/useConfiguratorTabs';
-import { buildVarGroups } from '../../variables';
+import { buildVarGroups } from '../../variables/groupBuilders';
 import { InputsTab } from './components/InputsTab';
 import { PromptTab } from './components/PromptTab';
 import { TriggerTab } from './components/TriggerTab';

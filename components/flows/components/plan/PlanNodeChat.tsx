@@ -2,8 +2,9 @@
 import ChatPanel from '@/components/chat/feed/ChatPanel';
 import ChatPanelSkeleton from '@/components/chat/feed/ChatPanelSkeleton';
 import { FLOW_ACTION } from '@/constants/flow';
-import { useNodePanel, useNodeChatBindings } from '../../panels';
-import { usePlanComposer } from './hooks/usePlanComposer/planComposerExports';
+import { useNodePanel } from '../../panels/context';
+import { useNodeChatBindings } from '../../panels/hooks/useNodeChatBindings';
+import { usePlanComposer } from './hooks/usePlanComposer/usePlanComposer';
 
 /**
  * The plan node's chat rail (docs/architecture/plan-unified-turns.md): a single

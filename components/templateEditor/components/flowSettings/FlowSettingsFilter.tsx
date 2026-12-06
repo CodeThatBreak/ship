@@ -8,8 +8,8 @@
  */
 import { ConfigFieldSection } from '../configurator/components/fields/components/ConfigFieldSection';
 import { Field, FieldDescription, FieldLabel } from '../../../ui/field';
-import { ConditionBuilder } from '../../conditionBuilder/conditionBuilderExports';
-import { deliveryVarGroups } from '../../variables';
+import { ConditionBuilder } from '../../conditionBuilder/ConditionBuilder';
+import { deliveryVarGroups } from '../../variables/groupBuilders';
 
 export function FlowSettingsFilter({
   filter,

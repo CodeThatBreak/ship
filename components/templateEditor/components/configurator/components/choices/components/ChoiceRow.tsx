@@ -10,9 +10,9 @@ import { Trash2 } from 'lucide-react';
 import { Button } from '../../../../../../ui/button';
 import { Input } from '../../../../../../ui/input';
 import { cn } from '@/lib/utils';
-import { ConditionBuilder } from '../../../../../conditionBuilder/conditionBuilderExports';
+import { ConditionBuilder } from '../../../../../conditionBuilder/ConditionBuilder';
 import type { ChoiceDraft } from '../hooks/useChoiceRows';
-import type { VarGroup } from '../../../../../variables';
+import type { VarGroup } from '../../../../../variables/types';
 
 export function ChoiceRow({
   index,
