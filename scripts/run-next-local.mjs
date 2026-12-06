@@ -29,7 +29,10 @@ loadEnvConfig(repoRoot, mode === "dev");
 const token =
   process.env.DEVFLOW_LOCAL_API_TOKEN?.trim() || crypto.randomBytes(32).toString("hex");
 
-const child = spawn(process.execPath, [nextBin, mode, "-H", "127.0.0.1"], {
+// Turbopack bundles dev only; `next build`/`next start` stay on webpack.
+const bundlerFlags = mode === "dev" ? ["--turbopack"] : [];
+
+const child = spawn(process.execPath, [nextBin, mode, ...bundlerFlags, "-H", "127.0.0.1"], {
   cwd: repoRoot,
   stdio: "inherit",
   env: {
