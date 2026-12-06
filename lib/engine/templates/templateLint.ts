@@ -7,8 +7,10 @@ import { buildNodeContracts, inheritedInputFields, makeAddressesOutput } from ".
 import { lintDecisionJsonata, lintEdgeConditions, lintHttpJsonata, lintInputMapJsonata, lintNeedsSatisfiability } from "./lintExpressions";
 import { lintRef } from "./lintRefs";
 import { lintPipelineConfig } from "./lintPipelineConfig";
+import { lintPromptVar } from "./lintPromptVars";
+import { PROMPT_BODY_KEYS } from "./constants/promptBodyKeys";
 import { NODE_KEYS } from "../constants/nodeKeys";
-import { templateRefs } from "./utils/templateRefs";
+import { fieldRefs, templateRefs } from "./utils/templateRefs";
 import { shallowMerge } from "./utils/shallowMerge";
 import type { LintProblem } from "@/types/templateLint";
 import type { CatalogEntry, LintEdge, LintNode, TaskUniverse } from "./lintTypes";
@@ -82,9 +84,18 @@ export const lintTemplate = async (
       }
       const inheritedFields = inheritedInputFields(edges, n, contractOfKey);
 
-      // {{...}} template refs in declarative definitions
-      for (const ref of templateRefs(nt.config, n.config)) {
+      // {{...}} template refs in declarative definitions — the flow-context
+      // vocabulary (the prompt-body knobs are excluded: they render the
+      // prompt-variable registry, linted below)
+      for (const ref of templateRefs(nt.config, n.config, PROMPT_BODY_KEYS)) {
         lintRef(`node "${n.key}"`, ref, { problems, byKey, contractOfKey, addressesOutput, inHttp: nt.kind === "http", inheritedFields, task, nodeKey: n.key });
+      }
+      // prompt bodies (prompt_body / fix_prompt_body) render through the
+      // prompt library — every {{var}} must be a registered registry name
+      // (prompt-mechanism.md §3.5); a graph ref typed here renders as
+      // literal braces at run time, so it fails the same way
+      for (const ref of fieldRefs(nt.config, n.config, PROMPT_BODY_KEYS)) {
+        lintPromptVar(`node "${n.key}"`, ref, problems, n.key);
       }
       // instance-level config overrides (agent prompt override) may add refs
       if (nt.kind === "agent" && typeof n.config?.prompt === "string") {
