@@ -22,7 +22,7 @@ describe('ScrollArea layering', () => {
   it('keeps scrollbars above sticky tab headers', () => {
     const scrollArea = readFileSync('components/ui/scroll-area.tsx', 'utf8');
 
-    expect(scrollArea).toContain('"z-20 flex touch-none');
+    expect(scrollArea).toContain("'z-20 flex touch-none");
     expect(scrollArea).toContain('className="z-20 size-2.5"');
   });
 });
@@ -31,7 +31,7 @@ describe('Markdown rehype hardening (CR-154)', () => {
   it('blocks remote images in the hardened rehype pipeline', () => {
     const source = readFileSync('components/shared/markdownRehypePlugins.ts', 'utf8');
     expect(source).toContain('allowedImagePrefixes: []');
-    expect(source).toContain('allowedProtocols: ["https", "mailto"]');
+    expect(source).toContain("allowedProtocols: ['https', 'mailto']");
     expect(source).toContain('allowDataImages: false');
   });
 });

@@ -42,7 +42,7 @@ const walk = (dir: string, out: string[] = []): string[] => {
  * never grow.
  */
 const FROZEN_GIANTS: readonly string[] = [
-  'lib/engine/templates/templateStore/templateStore.ts', // 1155 — the one documented step-09 exception (store decomposition deferred; the class moved here from `templateStore.ts`, now the instance pin)
+  'lib/engine/templates/templateStore/templateStore.ts', // the one documented step-09 exception (store decomposition deferred; the class moved here from `templateStore.ts`, now the instance pin)
 ];
 
 const giantsOver = (): string[] => {
@@ -63,7 +63,11 @@ describe('engineClassSize', () => {
   it('the frozen giants only ever shrink (none grew past its frozen size)', () => {
     // a frozen giant may leave the list by shrinking under the ceiling; it may
     // NEVER grow. Pin each giant's current line count as its ceiling.
-    const frozen = new Map<string, number>([['lib/engine/templates/templateStore/templateStore.ts', 1155]]);
+    //
+    // Re-pinned from 1155 to 1237 after the repo-wide Prettier adoption
+    // (singleQuote + printWidth 120) reflowed this file. That was a formatting
+    // change only, not code growth; the ceiling still forbids any further growth.
+    const frozen = new Map<string, number>([['lib/engine/templates/templateStore/templateStore.ts', 1237]]);
     const over: string[] = [];
     for (const [rel, ceiling] of frozen) {
       const lines = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split('\n').length;

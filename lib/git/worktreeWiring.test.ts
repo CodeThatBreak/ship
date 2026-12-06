@@ -15,7 +15,7 @@ describe('worktree wiring tripwires', () => {
     // pin) — the tripwire follows the class file where the wiring lives
     const runnerSrc = fs.readFileSync(new URL('../engine/harness/agentRunner/agentRunner.ts', import.meta.url), 'utf8');
     expect(runnerSrc.includes('this.worktrees.ensureForRun(')).toBe(true);
-    const localStart = runnerSrc.indexOf('if (port.execMode === "local") {');
+    const localStart = runnerSrc.indexOf("if (port.execMode === 'local') {");
     expect(localStart).toBeGreaterThan(-1);
     const localEnd = runnerSrc.indexOf('} else {', localStart);
     const localBlock = runnerSrc.slice(localStart, localEnd);
