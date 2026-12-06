@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { UsageRollup, UsageRollupModel } from "../../../../../types/flow";
+import type { UsageRollup, UsageRollupModel } from '../../../../../types/flow';
 
 /** The `usage` artifact payload fields the rollup consumes — narrowed out of
  *  the artifact's stored JSON (tolerant: a malformed row prices as nothing).
@@ -15,11 +15,9 @@ interface UsagePayloadLike {
   estimated: boolean;
 }
 
-const numOf = (value: unknown): number =>
-  typeof value === "number" && Number.isFinite(value) ? value : 0;
+const numOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
-const strOf = (value: unknown): string | undefined =>
-  typeof value === "string" && value ? value : undefined;
+const strOf = (value: unknown): string | undefined => (typeof value === 'string' && value ? value : undefined);
 
 /** Parse one stored artifact content into the payload shape — null when the
  *  row is not a usage payload or carries no usage facts at all (never
@@ -31,7 +29,7 @@ export const parseUsagePayload = (content: string): UsagePayloadLike | null => {
   } catch {
     return null;
   }
-  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const o = parsed as Record<string, unknown>;
   const inputTokens = numOf(o.inputTokens);
   const outputTokens = numOf(o.outputTokens);
@@ -84,7 +82,7 @@ export const sumUsageArtifacts = (contents: string[]): UsageRollup | null => {
     const payload = parseUsagePayload(content);
     if (!payload) continue;
     const cache = payload.cacheReadTokens + payload.cacheWriteTokens;
-    const modelKey = payload.model ?? "unknown";
+    const modelKey = payload.model ?? 'unknown';
     let entry = byModel.get(modelKey);
     if (!entry) {
       entry = emptyModel(modelKey);

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { ChangeRequest, GitHostResolver, Pipeline } from "../../../ports/gitHost";
+import type { ChangeRequest, GitHostResolver, Pipeline } from '../../../ports/gitHost';
 
 /**
  * Result of resolving the MR head pipeline against the MR head SHA. The
@@ -11,10 +11,10 @@ import type { ChangeRequest, GitHostResolver, Pipeline } from "../../../ports/gi
  * all (never happens on a non-error lookup from the loop).
  */
 export type HeadPipelineLookup =
-  | { kind: "ok"; pipe: Pipeline; mrState: string | null }
-  | { kind: "none"; mrState: string | null }
-  | { kind: "stale"; mrState: string | null }
-  | { kind: "error" };
+  | { kind: 'ok'; pipe: Pipeline; mrState: string | null }
+  | { kind: 'none'; mrState: string | null }
+  | { kind: 'stale'; mrState: string | null }
+  | { kind: 'error' };
 
 /**
  * Classify MR head pipeline lookup — API failures, missing pipeline, stale SHA,
@@ -26,32 +26,30 @@ export const classifyHeadPipeline = (
   cr: ChangeRequest | null,
   crFailed: boolean,
   pipe: Pipeline | null,
-  pipeFailed: boolean,
+  pipeFailed: boolean
 ): HeadPipelineLookup => {
-  if (crFailed) return { kind: "error" };
-  if (!cr) return { kind: "none", mrState: null };
-  if (!cr.headPipeline) return { kind: "none", mrState: cr.state };
-  if (pipeFailed || !pipe) return { kind: "error" };
-  if (cr.sha && pipe.sha && pipe.sha !== cr.sha) return { kind: "stale", mrState: cr.state };
-  return { kind: "ok", pipe, mrState: cr.state };
+  if (crFailed) return { kind: 'error' };
+  if (!cr) return { kind: 'none', mrState: null };
+  if (!cr.headPipeline) return { kind: 'none', mrState: cr.state };
+  if (pipeFailed || !pipe) return { kind: 'error' };
+  if (cr.sha && pipe.sha && pipe.sha !== cr.sha) return { kind: 'stale', mrState: cr.state };
+  return { kind: 'ok', pipe, mrState: cr.state };
 };
 
 /** A head that cannot be verified as current invalidates the watched id. */
 export const invalidateWatchedIdForHead = (
   headLookup: HeadPipelineLookup,
-  progress: { watchedId: number | null },
+  progress: { watchedId: number | null }
 ): boolean => {
-  if (headLookup.kind === "ok") return false;
+  if (headLookup.kind === 'ok') return false;
   if (progress.watchedId === null) return false;
   progress.watchedId = null;
   return true;
 };
 
 /** True when the gate should not auto-trigger a pipeline (grace or API backoff). */
-export const shouldDeferPipelineTrigger = (
-  head: HeadPipelineLookup,
-  inFixGrace: boolean,
-): boolean => head.kind === "error" || inFixGrace;
+export const shouldDeferPipelineTrigger = (head: HeadPipelineLookup, inFixGrace: boolean): boolean =>
+  head.kind === 'error' || inFixGrace;
 
 /**
  * Fetch + classify the MR's current head pipeline — the gate's single source
@@ -66,7 +64,7 @@ export const fetchHeadPipeline = async (
   hosts: GitHostResolver,
   repoUrl: string,
   executionMode: string | null | undefined,
-  mrIid: number,
+  mrIid: number
 ): Promise<HeadPipelineLookup> => {
   const host = await hosts.forRepo(repoUrl, executionMode);
   let crFailed = false;

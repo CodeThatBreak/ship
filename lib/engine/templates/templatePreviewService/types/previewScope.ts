@@ -1,3 +1,3 @@
-import "server-only";
+import 'server-only';
 
-export type PreviewScope = "context" | "response" | "delivery";
+export type PreviewScope = 'context' | 'response' | 'delivery';

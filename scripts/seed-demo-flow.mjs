@@ -17,18 +17,12 @@
  *     one manual step, one superseded-by-refine (gone)
  *   - a lifecycle event trail so the Activity tab tells the story
  */
-import { DEMO_FLOW_PLAN_V1, DEMO_FLOW_PLAN_V2 } from "./demoPlanFixtures.mjs";
-import {
-  deleteTaskDemoFlows,
-  minsAgo,
-  now,
-  openSeedPrisma,
-  uid,
-} from "./lib/seed-db.mjs";
+import { DEMO_FLOW_PLAN_V1, DEMO_FLOW_PLAN_V2 } from './demoPlanFixtures.mjs';
+import { deleteTaskDemoFlows, minsAgo, now, openSeedPrisma, uid } from './lib/seed-db.mjs';
 
-const TASK_ID = "demo-142";
-const FLOW_NAME = "DEMO-142 flow";
-const RESET = process.argv.includes("--reset");
+const TASK_ID = 'demo-142';
+const FLOW_NAME = 'DEMO-142 flow';
+const RESET = process.argv.includes('--reset');
 
 const { prisma } = openSeedPrisma();
 
@@ -69,18 +63,17 @@ const metaV2 = DEMO_FLOW_PLAN_V2.meta;
 
 // ── engine replicas (syncStepsFromPlan / markStepsDone from lib/engine/runtime/plan-step-store) ─
 async function syncStepsFromPlan(flowId, artifactId, steps) {
-  const existingAgent = await prisma.planStep.findMany({ where: { flowId, origin: "agent" } });
-  const byMetaId = new Map(existingAgent.filter((s) => s.metaId).map((s) => [s.metaId, s]));
+  const existingAgent = await prisma.planStep.findMany({ where: { flowId, origin: 'agent' } });
+  const byMetaId = new Map(existingAgent.filter(s => s.metaId).map(s => [s.metaId, s]));
   const seen = new Set();
   const ts = now();
-  let maxPos =
-    (await prisma.planStep.aggregate({ _max: { position: true }, where: { flowId } }))._max.position ?? -1;
+  let maxPos = (await prisma.planStep.aggregate({ _max: { position: true }, where: { flowId } }))._max.position ?? -1;
   for (const step of steps) {
     const metaId = step.id ?? null;
     const prev = metaId ? byMetaId.get(metaId) : undefined;
     if (prev) {
       seen.add(prev.id);
-      if (prev.status !== "done") {
+      if (prev.status !== 'done') {
         await prisma.planStep.update({
           where: { id: prev.id },
           data: {
@@ -97,7 +90,7 @@ async function syncStepsFromPlan(flowId, artifactId, steps) {
     } else {
       await prisma.planStep.create({
         data: {
-          id: uid("step_"),
+          id: uid('step_'),
           flowId,
           artifactId,
           metaId,
@@ -105,8 +98,8 @@ async function syncStepsFromPlan(flowId, artifactId, steps) {
           title: step.title,
           detail: step.detail ?? null,
           files: step.files ?? [],
-          status: "pending",
-          origin: "agent",
+          status: 'pending',
+          origin: 'agent',
           createdAt: ts,
           updatedAt: ts,
         },
@@ -125,17 +118,17 @@ async function setStepStatus(flowId, stepId, status, completedBy) {
     where: { id: stepId, flowId },
     data: {
       status,
-      completedBy: status === "done" ? completedBy ?? "manual" : null,
+      completedBy: status === 'done' ? (completedBy ?? 'manual') : null,
       updatedAt: now(),
     },
   });
 }
 async function markStepsDone(flowId, refs) {
-  const rows = await prisma.planStep.findMany({ where: { flowId, status: { not: "done" } } });
-  const want = new Set(refs.map((r) => r.trim().toLowerCase()));
+  const rows = await prisma.planStep.findMany({ where: { flowId, status: { not: 'done' } } });
+  const want = new Set(refs.map(r => r.trim().toLowerCase()));
   for (const s of rows) {
     if ((s.metaId && want.has(s.metaId.toLowerCase())) || want.has(s.title.trim().toLowerCase())) {
-      await setStepStatus(flowId, s.id, "done", "build");
+      await setStepStatus(flowId, s.id, 'done', 'build');
     }
   }
 }
@@ -149,58 +142,58 @@ async function reset() {
   await deleteTaskDemoFlows(
     prisma,
     TASK_ID,
-    flows.map((f) => f.id),
+    flows.map(f => f.id)
   );
 }
 
 if (RESET) {
   await reset();
-  console.log("demo reset done");
+  console.log('demo reset done');
   process.exit(0);
 }
 
 await reset();
 
 // ── task ───────────────────────────────────────────────────────────────────
-const repo = await prisma.repo.findFirst({ orderBy: { createdAt: "asc" } });
+const repo = await prisma.repo.findFirst({ orderBy: { createdAt: 'asc' } });
 await prisma.task.create({
   data: {
     id: TASK_ID,
-    type: "jira",
-    key: "DEMO-142",
-    summary: "Webhook delivery retries with exponential backoff",
+    type: 'jira',
+    key: 'DEMO-142',
+    summary: 'Webhook delivery retries with exponential backoff',
     description: PRD,
-    status: "In Progress",
-    issueType: "Story",
-    priority: "High",
+    status: 'In Progress',
+    issueType: 'Story',
+    priority: 'High',
     repoUrl: repo?.cloudUrl ?? null,
-    externalUrl: "https://jira.example.com/browse/DEMO-142",
+    externalUrl: 'https://jira.example.com/browse/DEMO-142',
     raw: JSON.stringify({ demo: true }),
     fields: {},
     syncedAt: now(),
   },
 });
-console.log("task DEMO-142 inserted");
+console.log('task DEMO-142 inserted');
 
 // ── flow (mirrors lib/engine/flow-engine.createFlow) ────────────────────────────────
-const flowId = uid("flow_");
+const flowId = uid('flow_');
 const ts0 = now();
 await prisma.flow.create({
   data: {
     id: flowId,
     taskId: TASK_ID,
     name: FLOW_NAME,
-    status: "active",
-    repoUrl: repo?.cloudUrl ?? "https://gitlab.example.com/acme/webapp",
+    status: 'active',
+    repoUrl: repo?.cloudUrl ?? 'https://gitlab.example.com/acme/webapp',
     repoId: repo?.id ?? null,
-    executionMode: "cloud",
+    executionMode: 'cloud',
     createdAt: ts0,
     updatedAt: ts0,
   },
 });
 const nodeIds = {};
-for (const key of ["plan", "build", "pipeline", "review", "resolve"]) {
-  const nid = uid("node_");
+for (const key of ['plan', 'build', 'pipeline', 'review', 'resolve']) {
+  const nid = uid('node_');
   nodeIds[key] = nid;
   await prisma.node.create({
     data: {
@@ -208,7 +201,7 @@ for (const key of ["plan", "build", "pipeline", "review", "resolve"]) {
       flowId,
       nodeKey: key,
       type: key,
-      status: "pending",
+      status: 'pending',
       createdAt: ts0,
       updatedAt: ts0,
     },
@@ -219,44 +212,46 @@ console.log(`flow created: ${flowId}`);
 const ev = (msg, m, nodeId = nodeIds.plan) =>
   prisma.event.create({
     data: {
-      id: uid("ev_"),
+      id: uid('ev_'),
       flowId,
       nodeId,
-      type: "lifecycle",
+      type: 'lifecycle',
       message: msg,
       createdAt: minsAgo(m),
     },
   });
 
 function savePlanArtifact(content, meta, version, m) {
-  return prisma.artifact.create({
-    data: {
-      id: uid("art_"),
-      nodeId: nodeIds.plan,
-      flowId,
-      kind: "plan",
-      version,
-      content,
-      meta: meta ?? null,
-      status: version === 2 ? "draft" : "superseded",
-      feedback:
-        version === 2
-          ? "The pieces are tightly coupled — keep them in one cohesive change. And the acceptance criteria require tests, add a step for them."
-          : null,
-      createdAt: minsAgo(m),
-    },
-  }).then((a) => a.id);
+  return prisma.artifact
+    .create({
+      data: {
+        id: uid('art_'),
+        nodeId: nodeIds.plan,
+        flowId,
+        kind: 'plan',
+        version,
+        content,
+        meta: meta ?? null,
+        status: version === 2 ? 'draft' : 'superseded',
+        feedback:
+          version === 2
+            ? 'The pieces are tightly coupled — keep them in one cohesive change. And the acceptance criteria require tests, add a step for them.'
+            : null,
+        createdAt: minsAgo(m),
+      },
+    })
+    .then(a => a.id);
 }
 
 // ── act 1: first draft ───────────────────────────────────────────────────────
 const artV1 = await savePlanArtifact(PLAN_V1, metaV1, 1, 47);
 await syncStepsFromPlan(flowId, artV1, metaV1.steps);
-await ev("plan v1 ready for review (7 steps)", 47);
+await ev('plan v1 ready for review (7 steps)', 47);
 
 // dev checked off the two "obvious" ones by hand while reading v1
-for (const mid of ["s1", "s2"]) {
+for (const mid of ['s1', 's2']) {
   const row = await prisma.planStep.findFirst({ where: { flowId, metaId: mid }, select: { id: true } });
-  await setStepStatus(flowId, row.id, "done", "manual");
+  await setStepStatus(flowId, row.id, 'done', 'manual');
   await prisma.planStep.update({
     where: { id: row.id },
     data: { createdAt: minsAgo(45), updatedAt: minsAgo(44) },
@@ -266,54 +261,56 @@ for (const mid of ["s1", "s2"]) {
 // ── act 2: refinement → v2 (s1/s2 stay done; s6 → s9; s8 added) ─────────────
 const artV2 = await savePlanArtifact(PLAN_V2, metaV2, 2, 30);
 await syncStepsFromPlan(flowId, artV2, metaV2.steps);
-await ev("plan v2 ready for review · 8 steps", 30);
+await ev('plan v2 ready for review · 8 steps', 30);
 
 // a trial build run on v2 reported two more steps done
-await markStepsDone(flowId, ["s3", "s4"]);
-for (const mid of ["s3", "s4"]) {
+await markStepsDone(flowId, ['s3', 's4']);
+for (const mid of ['s3', 's4']) {
   const row = await prisma.planStep.findFirst({ where: { flowId, metaId: mid }, select: { id: true } });
   await prisma.planStep.update({
     where: { id: row.id },
     data: { createdAt: minsAgo(28), updatedAt: minsAgo(12) },
   });
 }
-await ev("build checked off 2 plan steps: Exponential backoff schedule; Delivery executor", 12, nodeIds.build);
+await ev('build checked off 2 plan steps: Exponential backoff schedule; Delivery executor', 12, nodeIds.build);
 
 // ── act 3: the dev adds a step by hand ───────────────────────────────────────
 await prisma.planStep.create({
   data: {
-    id: uid("step_"),
+    id: uid('step_'),
     flowId,
     artifactId: artV2,
     metaId: null,
     position: 8,
-    title: "Update ops runbook with retry schedule & replay procedure",
+    title: 'Update ops runbook with retry schedule & replay procedure',
     detail: "So on-call knows what 'dead' means and how to replay.",
     files: null,
-    status: "pending",
-    origin: "user",
+    status: 'pending',
+    origin: 'user',
     createdAt: minsAgo(10),
     updatedAt: minsAgo(10),
   },
 });
-await ev("plan checklist edited (9 steps)", 10, null);
+await ev('plan checklist edited (9 steps)', 10, null);
 
 // ── final state: plan awaiting approval ──────────────────────────────────────
 await prisma.node.update({
   where: { id: nodeIds.plan },
   data: {
-    status: "awaiting_approval",
+    status: 'awaiting_approval',
     output: { latestArtifact: artV2, version: 2, steps: metaV2.steps },
     updatedAt: minsAgo(30),
   },
 });
 await prisma.flow.update({ where: { id: flowId }, data: { updatedAt: minsAgo(10) } });
 
-const final = await prisma.planStep.findMany({ where: { flowId }, orderBy: { position: "asc" } });
-console.log("\nchecklist state:");
+const final = await prisma.planStep.findMany({ where: { flowId }, orderBy: { position: 'asc' } });
+console.log('\nchecklist state:');
 for (const s of final) {
-  console.log(`  [${s.status === "done" ? "x" : " "}] ${s.metaId ?? "manual"}  ${s.title}` +
-    `${s.origin === "user" ? "  (manual)" : ""}${s.completedBy === "build" ? "  (by build)" : ""}`);
+  console.log(
+    `  [${s.status === 'done' ? 'x' : ' '}] ${s.metaId ?? 'manual'}  ${s.title}` +
+      `${s.origin === 'user' ? '  (manual)' : ''}${s.completedBy === 'build' ? '  (by build)' : ''}`
+  );
 }
 console.log(`\nopen http://localhost:3000/flows/${flowId}`);
 

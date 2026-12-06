@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import pg from "pg";
-import { config } from "../../../config";
-import { PROCESS_LOCK_KEY } from "./constants/processLockKey";
+import pg from 'pg';
+import { config } from '../../../config';
+import { PROCESS_LOCK_KEY } from './constants/processLockKey';
 
 /**
  * ProcessLock — the Postgres advisory lock that makes "keep one server
@@ -46,10 +46,7 @@ export class ProcessLock {
     const client = new pg.Client({ connectionString: config.db.url() });
     try {
       await client.connect();
-      const res = await client.query<{ ok: boolean }>(
-        "SELECT pg_try_advisory_lock($1) AS ok",
-        [PROCESS_LOCK_KEY],
-      );
+      const res = await client.query<{ ok: boolean }>('SELECT pg_try_advisory_lock($1) AS ok', [PROCESS_LOCK_KEY]);
       if (!res.rows[0]?.ok) {
         await client.end();
         return false;
@@ -74,7 +71,7 @@ export class ProcessLock {
     this.heldSince = null;
     if (!client) return;
     try {
-      await client.query("SELECT pg_advisory_unlock($1)", [PROCESS_LOCK_KEY]);
+      await client.query('SELECT pg_advisory_unlock($1)', [PROCESS_LOCK_KEY]);
     } finally {
       await client.end();
     }

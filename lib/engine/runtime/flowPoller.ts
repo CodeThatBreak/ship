@@ -1,26 +1,26 @@
-import "server-only";
+import 'server-only';
 
-import { Prisma } from "@prisma/client";
-import { db } from "../../db/app";
-import { FlowRow } from "../../db/rows";
-import { gitHostRegistry } from "../ports/gitHost";
-import { flowEngine } from "../flowEngine";
-import { templateStore } from "../templates/templateStore";
-import { worktreeManager } from "./worktreeLifecycle";
-import { Reconciler } from "./reconcile/reconciler";
-import { WaitStore } from "./waits/waitStore";
-import { JobQueue } from "./jobs/jobQueue";
-import { WebhookDeliveryHandler } from "./jobs/webhookDeliveryHandler";
-import { ScheduleFireHandler } from "./jobs/scheduleFireHandler";
-import { CancelHandler } from "./jobs/cancelHandler";
-import { MrCreateHandler } from "./jobs/mrCreateHandler";
-import { ProcessLock } from "./locks/processLock";
-import { JOB_KIND } from "./jobs/constants/jobVocabulary";
-import { scheduleFireDedupKey } from "./jobs/utils/jobDedupKeys";
-import { TRIGGER_SOURCE } from "./triggers/constants/triggerSources";
-import { isRealMrFlow } from "../utils/runMode";
-import { bounceQueuedCopy } from "./waits/constants/bounceCopy";
-import type { JobHandlers } from "./jobs/types/job";
+import { Prisma } from '@prisma/client';
+import { db } from '../../db/app';
+import { FlowRow } from '../../db/rows';
+import { gitHostRegistry } from '../ports/gitHost';
+import { flowEngine } from '../flowEngine';
+import { templateStore } from '../templates/templateStore';
+import { worktreeManager } from './worktreeLifecycle';
+import { Reconciler } from './reconcile/reconciler';
+import { WaitStore } from './waits/waitStore';
+import { JobQueue } from './jobs/jobQueue';
+import { WebhookDeliveryHandler } from './jobs/webhookDeliveryHandler';
+import { ScheduleFireHandler } from './jobs/scheduleFireHandler';
+import { CancelHandler } from './jobs/cancelHandler';
+import { MrCreateHandler } from './jobs/mrCreateHandler';
+import { ProcessLock } from './locks/processLock';
+import { JOB_KIND } from './jobs/constants/jobVocabulary';
+import { scheduleFireDedupKey } from './jobs/utils/jobDedupKeys';
+import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
+import { isRealMrFlow } from '../utils/runMode';
+import { bounceQueuedCopy } from './waits/constants/bounceCopy';
+import type { JobHandlers } from './jobs/types/job';
 
 /**
  * FlowPoller — the worker process's tick over active flows (step 03,
@@ -58,19 +58,28 @@ export class FlowPoller {
    *  engine's delegate (the SDLC chain's loop — the adopt path picks up the
    *  existing MR on a crashed creation). */
   private readonly mrCreates = new MrCreateHandler(flowEngine, this.jobs, (t, attempt, error) =>
-    flowEngine.chain.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error));
+    flowEngine.chain.runBuildCommitFix(
+      t.flowId,
+      t.buildKey,
+      t.branch,
+      attempt,
+      t.maxAttempts,
+      t.approvalRequired,
+      error
+    )
+  );
 
   private readonly handlers: JobHandlers = {
-    [JOB_KIND.WEBHOOK_DELIVERY]: async (job) => this.webhookDeliveries.handle(job),
-    [JOB_KIND.SCHEDULE_FIRE]: async (job) => this.scheduleFires.handle(job),
-    [JOB_KIND.CANCEL]: async (job) => this.cancels.handle(job),
-    [JOB_KIND.MR_CREATE]: async (job) => this.mrCreates.handle(job),
+    [JOB_KIND.WEBHOOK_DELIVERY]: async job => this.webhookDeliveries.handle(job),
+    [JOB_KIND.SCHEDULE_FIRE]: async job => this.scheduleFires.handle(job),
+    [JOB_KIND.CANCEL]: async job => this.cancels.handle(job),
+    [JOB_KIND.MR_CREATE]: async job => this.mrCreates.handle(job),
   };
 
   constructor(
     private readonly lock: ProcessLock,
     private readonly reconciler: Reconciler = new Reconciler(),
-    private readonly waits: WaitStore = flowEngine.waitsStore,
+    private readonly waits: WaitStore = flowEngine.waitsStore
   ) {}
 
   /** Start the tick loop (idempotent). One-time sweeps first: worktrees —
@@ -80,9 +89,9 @@ export class FlowPoller {
     this.started = true;
     // one-time worktree sweep (fire-and-forget): resume recorded removals,
     // prune, and reconcile workspaces/<flowId> dirs against the flows table
-    void worktreeManager.sweepWorktrees().catch((e: unknown) =>
-      console.warn(`worktree sweep failed: ${e instanceof Error ? e.message : e}`)
-    );
+    void worktreeManager
+      .sweepWorktrees()
+      .catch((e: unknown) => console.warn(`worktree sweep failed: ${e instanceof Error ? e.message : e}`));
     // NOTE (step 03): no wait re-arm pass — waits are durable
     // (`nodes.wait_until`); the first tick's sweep resumes them
     setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
@@ -113,8 +122,8 @@ export class FlowPoller {
       if (!this.loggedLockRefusal) {
         this.loggedLockRefusal = true;
         console.warn(
-          "[flow-poller] this process does not hold the writer lock — ticks idle " +
-            "(another worker owns the poller/reconciler; see /api/health)",
+          '[flow-poller] this process does not hold the writer lock — ticks idle ' +
+            '(another worker owns the poller/reconciler; see /api/health)'
         );
       }
       return;
@@ -124,38 +133,52 @@ export class FlowPoller {
     try {
       await this.waits.sweepDueWaits();
     } catch (e: unknown) {
-      this.logPhaseError("sweepDueWaits", e);
+      this.logPhaseError('sweepDueWaits', e);
     }
     try {
       await this.processTemplateSchedules();
     } catch (e: unknown) {
-      this.logPhaseError("processTemplateSchedules", e);
+      this.logPhaseError('processTemplateSchedules', e);
     }
     try {
       await this.jobs.sweepDue(this.handlers);
     } catch (e: unknown) {
-      this.logPhaseError("jobSweep", e);
+      this.logPhaseError('jobSweep', e);
     }
     try {
       await this.reconcileActiveFlows();
     } catch (e: unknown) {
-      this.logPhaseError("reconcileActiveFlows", e);
+      this.logPhaseError('reconcileActiveFlows', e);
     }
 
     const activeFlowIds = new Set(
-      (await db.prisma.flow.findMany({ where: { status: "active" }, select: { id: true } })).map((r) => r.id),
+      (await db.prisma.flow.findMany({ where: { status: 'active' }, select: { id: true } })).map(r => r.id)
     );
     const flows = await db.prisma.flow.findMany({
       where: {
-        status: "active",
+        status: 'active',
         OR: [{ mrIid: { not: null } }, { branches: { some: { mrIid: { not: null } } } }],
       },
       select: {
-        id: true, taskId: true, name: true, status: true, mrUrl: true, mrIid: true,
-        mrBranch: true, repoUrl: true, gitlabProjectId: true,
-        executionMode: true, repoId: true, templateId: true, templateGraph: true,
-        triggerPayload: true, worktreeDir: true, worktreeBranch: true, kind: true,
-        createdAt: true, updatedAt: true,
+        id: true,
+        taskId: true,
+        name: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        mrBranch: true,
+        repoUrl: true,
+        gitlabProjectId: true,
+        executionMode: true,
+        repoId: true,
+        templateId: true,
+        templateGraph: true,
+        triggerPayload: true,
+        worktreeDir: true,
+        worktreeBranch: true,
+        kind: true,
+        createdAt: true,
+        updatedAt: true,
       },
     });
     for (const f of flows) {
@@ -181,7 +204,7 @@ export class FlowPoller {
         }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
-        await db.emitEvent(f.id, null, "error", `poll: ${msg}`);
+        await db.emitEvent(f.id, null, 'error', `poll: ${msg}`);
       }
     }
     this.pruneCommentCounts(activeFlowIds);
@@ -189,7 +212,7 @@ export class FlowPoller {
 
   /** Reconciler pass over every active flow (idempotent, every tick). */
   private async reconcileActiveFlows(): Promise<void> {
-    const flows = await db.prisma.flow.findMany({ where: { status: "active" }, select: { id: true } });
+    const flows = await db.prisma.flow.findMany({ where: { status: 'active' }, select: { id: true } });
     for (const f of flows) {
       try {
         await this.reconciler.reconcileFlow(f.id);
@@ -202,7 +225,7 @@ export class FlowPoller {
   /** Drop comment-count dedup keys for flows that are no longer active MR pollers. */
   private pruneCommentCounts(activeFlowIds: Set<string>): void {
     for (const key of [...this.lastCommentCount.keys()]) {
-      const flowId = key.includes(":") ? key.slice(0, key.indexOf(":")) : key;
+      const flowId = key.includes(':') ? key.slice(0, key.indexOf(':')) : key;
       if (!activeFlowIds.has(flowId)) this.lastCommentCount.delete(key);
     }
   }
@@ -223,9 +246,15 @@ export class FlowPoller {
     for (const t of templates) {
       const due = t.scheduleNextAt ? t.scheduleNextAt.getTime() : NaN;
       if (Number.isNaN(due) || now < due) continue;
-      const trigger = (() => { try { return (t.trigger && typeof t.trigger === "object" ? t.trigger : {}) as Record<string, unknown>; } catch { return {}; } })();
-      const intervalMin = typeof trigger.interval_min === "number" && trigger.interval_min > 0
-        ? trigger.interval_min : 60;
+      const trigger = (() => {
+        try {
+          return (t.trigger && typeof t.trigger === 'object' ? t.trigger : {}) as Record<string, unknown>;
+        } catch {
+          return {};
+        }
+      })();
+      const intervalMin =
+        typeof trigger.interval_min === 'number' && trigger.interval_min > 0 ? trigger.interval_min : 60;
       await this.jobs.enqueue({
         kind: JOB_KIND.SCHEDULE_FIRE,
         dedupKey: scheduleFireDedupKey(t.id, due),
@@ -235,27 +264,31 @@ export class FlowPoller {
   }
 
   private async checkPipeline(f: FlowRow, mrIid: number, branchName?: string): Promise<void> {
-    const repoUrl = f.repoUrl ?? "";
+    const repoUrl = f.repoUrl ?? '';
     const host = await gitHostRegistry.forRepo(repoUrl);
     const cr = await host.getChangeRequest(repoUrl, mrIid).catch(() => null);
     const pipe = cr?.headPipeline;
     if (!pipe) return;
     const prev = branchName
       ? await db.prisma.event.findFirst({
-          where: { flowId: f.id, type: "pipeline", data: { path: ["branchName"], equals: branchName } },
-          orderBy: { createdAt: "desc" },
+          where: { flowId: f.id, type: 'pipeline', data: { path: ['branchName'], equals: branchName } },
+          orderBy: { createdAt: 'desc' },
           select: { data: true },
         })
       : await db.prisma.event.findFirst({
           where: {
-            flowId: f.id, type: "pipeline",
-            OR: [{ data: { path: ["branchName"], equals: Prisma.DbNull } }, { data: { path: ["branchName"], equals: "" } }],
+            flowId: f.id,
+            type: 'pipeline',
+            OR: [
+              { data: { path: ['branchName'], equals: Prisma.DbNull } },
+              { data: { path: ['branchName'], equals: '' } },
+            ],
           },
-          orderBy: { createdAt: "desc" },
+          orderBy: { createdAt: 'desc' },
           select: { data: true },
         });
-    const prevStatus = prev?.data && typeof prev.data === "object"
-      ? (prev.data as { status?: string }).status ?? null : null;
+    const prevStatus =
+      prev?.data && typeof prev.data === 'object' ? ((prev.data as { status?: string }).status ?? null) : null;
     if (pipe.status === prevStatus) return;
 
     // While the gate node is running it owns pipeline reporting (it watches the
@@ -263,20 +296,26 @@ export class FlowPoller {
     // to (re)trigger the gate on a fresh failure, so the two writers never
     // fight over the displayed status. The gate node is the one that waits on
     // the pipeline event (role lookup, not the "pipeline" key constant).
-    const gateKey = await templateStore.waitNodeKey(f.id, "pipeline");
+    const gateKey = await templateStore.waitNodeKey(f.id, 'pipeline');
     const gateStatus = gateKey
-      ? (await db.prisma.node.findFirst({
-          where: { flowId: f.id, nodeKey: gateKey },
-          select: { status: true },
-        }))?.status
+      ? (
+          await db.prisma.node.findFirst({
+            where: { flowId: f.id, nodeKey: gateKey },
+            select: { status: true },
+          })
+        )?.status
       : undefined;
-    if (gateStatus !== "running") {
+    if (gateStatus !== 'running') {
       // stamped with the owning gate node so the feed routes it (§3.3)
-      await db.emitEvent(f.id, null, "pipeline", `pipeline ${pipe.status}${branchName ? ` (${branchName})` : ""}`,
-        { status: pipe.status, id: pipe.id, branchName: branchName ?? undefined, nodeKey: gateKey ?? undefined });
+      await db.emitEvent(f.id, null, 'pipeline', `pipeline ${pipe.status}${branchName ? ` (${branchName})` : ''}`, {
+        status: pipe.status,
+        id: pipe.id,
+        branchName: branchName ?? undefined,
+        nodeKey: gateKey ?? undefined,
+      });
     }
 
-    if (pipe.status === "failed" && gateKey) {
+    if (pipe.status === 'failed' && gateKey) {
       // the pipeline gate owns fixes — trigger it; the gateway claim (step 06)
       // is the duplicate fence against the webhook path's identical trigger.
       // E-R1: a gateless flow keeps the useful status event above but gets NO
@@ -286,16 +325,12 @@ export class FlowPoller {
   }
 
   private async checkDiscussions(f: FlowRow, mrIid: number, branchName?: string): Promise<void> {
-    const repoUrl = f.repoUrl ?? "";
-    const comments = await (
-      await gitHostRegistry.forRepo(repoUrl)
-    )
-      .listComments(repoUrl, mrIid)
-      .catch(() => null);
+    const repoUrl = f.repoUrl ?? '';
+    const comments = await (await gitHostRegistry.forRepo(repoUrl)).listComments(repoUrl, mrIid).catch(() => null);
     if (!comments) return;
     const newOpen = await flowEngine.ingest.ingestComments(f.id, comments, mrIid);
     const openCount = await db.prisma.comment.count({
-      where: { flowId: f.id, status: "open", mrIid },
+      where: { flowId: f.id, status: 'open', mrIid },
     });
     if (newOpen > 0 && openCount > 0) {
       // debounce: each new open comment restarts the quiet period on the
@@ -308,24 +343,31 @@ export class FlowPoller {
         // F4 (review-standalone-flows.md): the announce names the WAITING
         // node (the shared node-neutral copy) — no debounced-comments
         // listener holds a wait ⇒ nothing was queued, no phantom announce
-        const waitingKey = await templateStore.waitNodeKey(f.id, "comments");
+        const waitingKey = await templateStore.waitNodeKey(f.id, 'comments');
         if (!waitingKey) return;
         const delayMs = await flowEngine.waitsStore.resolveDelayMs(f.id);
-        await db.emitEvent(f.id, null, "lifecycle",
-          `${openCount} open comment(s)${branchName ? ` (${branchName})` : ""} — ` +
-          bounceQueuedCopy(
-            waitingKey,
-            (await flowEngine.waitsStore.resolveScheduleClock(f.id)) ?? FlowPoller.clockIn(delayMs),
-            Math.round(delayMs / 60_000),
-          ),
-          { nodeKey: waitingKey });
+        await db.emitEvent(
+          f.id,
+          null,
+          'lifecycle',
+          `${openCount} open comment(s)${branchName ? ` (${branchName})` : ''} — ` +
+            bounceQueuedCopy(
+              waitingKey,
+              (await flowEngine.waitsStore.resolveScheduleClock(f.id)) ?? FlowPoller.clockIn(delayMs),
+              Math.round(delayMs / 60_000)
+            ),
+          { nodeKey: waitingKey }
+        );
       }
     }
   }
 
   /** Fallback clock text ("14:32") when the schedule wasn't readable. */
   private static clockIn(delayMs: number): string {
-    return new Date(Date.now() + delayMs).toLocaleTimeString("en-GB",
-      { hour: "2-digit", minute: "2-digit", hour12: false });
+    return new Date(Date.now() + delayMs).toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+    });
   }
 }

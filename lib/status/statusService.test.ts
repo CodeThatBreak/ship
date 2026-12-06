@@ -1,12 +1,12 @@
-import { beforeEach, describe, expect, it } from "vitest";
-import { FLOW_STATUS } from "@/constants/flow";
-import { RUN_MODE } from "@/constants/execution";
-import { assignTestDatabase, resetTestDatabase } from "../../tests/helpers/testDatabase";
-import { StatusService } from "./statusService";
+import { beforeEach, describe, expect, it } from 'vitest';
+import { FLOW_STATUS } from '@/constants/flow';
+import { RUN_MODE } from '@/constants/execution';
+import { assignTestDatabase, resetTestDatabase } from '../../tests/helpers/testDatabase';
+import { StatusService } from './statusService';
 
 assignTestDatabase();
 
-const { db } = await import("./../db/app");
+const { db } = await import('./../db/app');
 
 type TestFlowStatus = typeof FLOW_STATUS.ACTIVE | typeof FLOW_STATUS.DONE;
 type TestNodeStatus = typeof FLOW_STATUS.RUNNING | typeof FLOW_STATUS.PENDING;
@@ -26,11 +26,11 @@ const seedFlow = async ({
   mrUrl?: string | null;
   executionMode?: string;
 }) =>
-  db.prisma.$transaction(async (tx) => {
+  db.prisma.$transaction(async tx => {
     await tx.task.create({
       data: {
         id: taskId,
-        type: "generic",
+        type: 'generic',
         key: taskId.toUpperCase(),
         summary: `Summary for ${taskId}`,
       },
@@ -57,10 +57,10 @@ const seedNodes = async (
     status: TestNodeStatus;
     label?: string | null;
     createdAt: Date;
-  }[],
+  }[]
 ) =>
   db.prisma.node.createMany({
-    data: nodes.map((node) => ({
+    data: nodes.map(node => ({
       ...node,
       flowId,
       type: node.nodeKey,
@@ -68,12 +68,12 @@ const seedNodes = async (
     })),
   });
 
-describe("StatusService.snapshot", () => {
+describe('StatusService.snapshot', () => {
   beforeEach(async () => {
     await resetTestDatabase();
   });
 
-  it("returns zero activity for an empty database", async () => {
+  it('returns zero activity for an empty database', async () => {
     const service = new StatusService(db);
     const snap = await service.snapshot();
 
@@ -83,58 +83,58 @@ describe("StatusService.snapshot", () => {
     expect(snap.openMrCount).toBe(0);
   });
 
-  it("counts and lists every running node on active flows, not flows", async () => {
-    const earlier = new Date("2026-01-01T00:00:00.000Z");
-    const later = new Date("2026-01-02T00:00:00.000Z");
+  it('counts and lists every running node on active flows, not flows', async () => {
+    const earlier = new Date('2026-01-01T00:00:00.000Z');
+    const later = new Date('2026-01-02T00:00:00.000Z');
 
-    await seedFlow({ flowId: "flow-a", taskId: "task-a", updatedAt: earlier });
-    await seedFlow({ flowId: "flow-b", taskId: "task-b", updatedAt: later });
+    await seedFlow({ flowId: 'flow-a', taskId: 'task-a', updatedAt: earlier });
+    await seedFlow({ flowId: 'flow-b', taskId: 'task-b', updatedAt: later });
     await seedFlow({
-      flowId: "flow-mr",
-      taskId: "task-mr",
+      flowId: 'flow-mr',
+      taskId: 'task-mr',
       updatedAt: earlier,
-      mrUrl: "https://example.com/merge_requests/1",
+      mrUrl: 'https://example.com/merge_requests/1',
     });
     await seedFlow({
-      flowId: "flow-done",
-      taskId: "task-done",
+      flowId: 'flow-done',
+      taskId: 'task-done',
       status: FLOW_STATUS.DONE,
       updatedAt: later,
     });
 
-    await seedNodes("flow-a", [
+    await seedNodes('flow-a', [
       {
-        id: "node-a-plan",
-        nodeKey: "plan",
+        id: 'node-a-plan',
+        nodeKey: 'plan',
         status: FLOW_STATUS.RUNNING,
-        label: "Plan implementation",
+        label: 'Plan implementation',
         createdAt: later,
       },
       {
-        id: "node-a-build",
-        nodeKey: "build",
+        id: 'node-a-build',
+        nodeKey: 'build',
         status: FLOW_STATUS.RUNNING,
         createdAt: earlier,
       },
       {
-        id: "node-a-pending",
-        nodeKey: "review",
+        id: 'node-a-pending',
+        nodeKey: 'review',
         status: FLOW_STATUS.PENDING,
         createdAt: earlier,
       },
     ]);
-    await seedNodes("flow-b", [
+    await seedNodes('flow-b', [
       {
-        id: "node-b-review",
-        nodeKey: "review",
+        id: 'node-b-review',
+        nodeKey: 'review',
         status: FLOW_STATUS.RUNNING,
         createdAt: earlier,
       },
     ]);
-    await seedNodes("flow-done", [
+    await seedNodes('flow-done', [
       {
-        id: "node-done-build",
-        nodeKey: "build",
+        id: 'node-done-build',
+        nodeKey: 'build',
         status: FLOW_STATUS.RUNNING,
         createdAt: earlier,
       },
@@ -143,23 +143,17 @@ describe("StatusService.snapshot", () => {
     const snap = await new StatusService(db).snapshot();
 
     expect(snap.agentsRunning).toBe(3);
-    expect(snap.agents.map((agent) => agent.nodeId)).toEqual([
-      "node-b-review",
-      "node-a-build",
-      "node-a-plan",
-    ]);
+    expect(snap.agents.map(agent => agent.nodeId)).toEqual(['node-b-review', 'node-a-build', 'node-a-plan']);
     expect(snap.agents[2]).toMatchObject({
-      flowId: "flow-a",
-      taskKey: "TASK-A",
-      summary: "Summary for task-a",
-      node: "plan",
-      label: "Plan implementation",
+      flowId: 'flow-a',
+      taskKey: 'TASK-A',
+      summary: 'Summary for task-a',
+      node: 'plan',
+      label: 'Plan implementation',
       mode: RUN_MODE.CLOUD,
       status: FLOW_STATUS.ACTIVE,
     });
     expect(snap.openMrCount).toBe(1);
-    expect(snap.openMrs).toEqual([
-      expect.objectContaining({ flowId: "flow-mr", taskKey: "TASK-MR" }),
-    ]);
+    expect(snap.openMrs).toEqual([expect.objectContaining({ flowId: 'flow-mr', taskKey: 'TASK-MR' })]);
   });
 });

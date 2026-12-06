@@ -1,19 +1,19 @@
-"use client";
+'use client';
 /**
  * The builder's read-back (the mock's "Expression" block): the label with the
  * Edit-raw escape, the compiled JSONata on an inset surface, then the live
  * result — a loading pulse, an error with retry, or the value coloured by
  * truthiness with the context it evaluated against.
  */
-import { cn } from "@/lib/utils";
-import { Button } from "../../ui/button";
-import { PreviewLineSkeleton } from "./PreviewLineSkeleton";
-import type { PreviewState } from "./types";
+import { cn } from '@/lib/utils';
+import { Button } from '../../ui/button';
+import { PreviewLineSkeleton } from './PreviewLineSkeleton';
+import type { PreviewState } from './types';
 
 /** The result as display text (strings quoted, objects JSON). */
 const renderValue = (v: unknown): string => {
-  if (v === null) return "null";
-  if (typeof v === "string" || typeof v === "object") return JSON.stringify(v);
+  if (v === null) return 'null';
+  if (typeof v === 'string' || typeof v === 'object') return JSON.stringify(v);
   return String(v);
 };
 
@@ -38,12 +38,7 @@ export function ExpressionPanel({
     <div className="grid gap-1">
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11.5px] text-muted-foreground">Expression</span>
-        <Button
-          variant="link"
-          size="xs"
-          className="h-auto px-0 text-info"
-          onClick={onEditRaw}
-        >
+        <Button variant="link" size="xs" className="h-auto px-0 text-info" onClick={onEditRaw}>
           Edit raw
         </Button>
       </div>
@@ -59,25 +54,16 @@ export function ExpressionPanel({
           <p className="text-[11px] text-destructive m-0 flex items-center gap-1.5">
             <span>{state.error}</span>
             {retry && (
-              <Button
-                variant="link"
-                size="xs"
-                className="h-auto px-0 text-destructive"
-                onClick={retry}
-              >
+              <Button variant="link" size="xs" className="h-auto px-0 text-destructive" onClick={retry}>
                 retry
               </Button>
             )}
           </p>
-        ) : "value" in state ? (
+        ) : 'value' in state ? (
           <p className="text-[11px] text-muted-foreground m-0">
-            Result on{" "}
-            {state.source === "run" ? "the last run" : "sample data"}:{" "}
+            Result on {state.source === 'run' ? 'the last run' : 'sample data'}:{' '}
             <span
-              className={cn(
-                typeof state.value === "boolean" &&
-                  (state.value ? "text-success" : "text-destructive"),
-              )}
+              className={cn(typeof state.value === 'boolean' && (state.value ? 'text-success' : 'text-destructive'))}
             >
               {renderValue(state.value)}
             </span>

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * In-process registry of node attempts currently executing in this server.

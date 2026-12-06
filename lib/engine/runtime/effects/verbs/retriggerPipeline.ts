@@ -1,14 +1,14 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx } from "../../../nodes/shared/nodeSharedExports";
-import type { GitHostResolver } from "../../../ports/gitHost";
-import type { FactStore } from "../../../facts/factStore";
-import type { TransitionEvents } from "../../transitions/transitionEvents";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { FACT_KIND } from "../../../facts/types/facts";
-import type { EffectVerb } from "../constants/effectVerbs";
-import type { VerbCtx } from "./types/verbDescriptor";
-import { EffectContractViolation } from "./effectContractViolation";
+import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { GitHostResolver } from '../../../ports/gitHost';
+import type { FactStore } from '../../../facts/factStore';
+import type { TransitionEvents } from '../../transitions/transitionEvents';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { FACT_KIND } from '../../../facts/types/facts';
+import type { EffectVerb } from '../constants/effectVerbs';
+import type { VerbCtx } from './types/verbDescriptor';
+import { EffectContractViolation } from './effectContractViolation';
 
 /**
  * The `retrigger_pipeline` verb (task 17, design §4.2 use case 6): presses
@@ -43,9 +43,9 @@ export class RetriggerPipeline {
     /** the flow context loader (the engine's read model — call-time resolved) */
     private readonly ctxOf: (flowId: string) => Promise<FlowCtx>,
     /** the fact vocabulary read model (the established change request) */
-    private readonly facts: Pick<FactStore, "changeRequestFact">,
+    private readonly facts: Pick<FactStore, 'changeRequestFact'>,
     /** the typed event emission primitive (the feed's contract-violation kind) */
-    private readonly events: Pick<TransitionEvents, "emit">,
+    private readonly events: Pick<TransitionEvents, 'emit'>
   ) {}
 
   /** Run the verb. Returns `true` — the host accepted the retry, and the verb
@@ -57,7 +57,7 @@ export class RetriggerPipeline {
       throw await this.refuse(ctx, "the node's output records no pipeline id to retrigger");
     }
     const cr = await this.facts.changeRequestFact(ctx.flowId);
-    if (!cr) throw await this.refuse(ctx, "no run has established a change request yet");
+    if (!cr) throw await this.refuse(ctx, 'no run has established a change request yet');
     const flowCtx = await this.ctxOf(ctx.flowId);
     const repoUrl = flowCtx.flow.repoUrl;
     if (!repoUrl) {
@@ -79,7 +79,7 @@ export class RetriggerPipeline {
       ctx.nodeKey,
       EVENT_KIND.EFFECT_CONTRACT_VIOLATION,
       `${ctx.nodeKey}: ${violation.message}`,
-      { nodeKey: ctx.nodeKey, verb: this.verbId, fact: FACT_KIND.CHANGE_REQUEST },
+      { nodeKey: ctx.nodeKey, verb: this.verbId, fact: FACT_KIND.CHANGE_REQUEST }
     );
     return violation;
   }
@@ -88,6 +88,6 @@ export class RetriggerPipeline {
 /** The gate's recorded pipeline id — the pipeline output's `pipelineId` knob,
  *  null when the gate never saw a pipeline (or recorded a non-numeric one). */
 const recordedPipelineId = (output: Record<string, unknown> | null): number | null => {
-  const raw = output?.["pipelineId"];
-  return typeof raw === "number" && Number.isInteger(raw) && raw > 0 ? raw : null;
+  const raw = output?.['pipelineId'];
+  return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : null;
 };

@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { AGENT_OUTPUT_FORMAT } from "../../../constants/declarative";
-import type { AgentDef } from "../../schemas/declarativeSchemas";
-import { jsonSchemaToZod } from "../../../templates/jsonSchemaToZod";
+import { z } from 'zod';
+import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
+import type { AgentDef } from '../../schemas/declarativeSchemas';
+import { jsonSchemaToZod } from '../../../templates/jsonSchemaToZod';
 
 /**
  * No declared input contract (§3): the run input is inherited from the
@@ -44,7 +44,7 @@ export const agentOutputContract = (def: AgentDef, label: string): z.ZodType<Rec
   if (def.output !== AGENT_OUTPUT_FORMAT.JSON) {
     return z.object({ [AGENT_OUTPUT_FORMAT.MARKDOWN]: z.string() }) as unknown as z.ZodType<Record<string, unknown>>;
   }
-  if (def.output_schema && typeof def.output_schema === "object") {
+  if (def.output_schema && typeof def.output_schema === 'object') {
     return jsonSchemaToZod(def.output_schema, label);
   }
   return z.record(z.string(), z.unknown()) as unknown as z.ZodType<Record<string, unknown>>;

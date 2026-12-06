@@ -9,20 +9,14 @@
  * singleton (AGENTS.md §1 — never a real database). The imports hoist it —
  * dynamic imports keep the order.
  */
-import { testAll, testGet, testRun } from "@/tests/helpers/rawTestDb";
+import { testAll, testGet, testRun } from '@/tests/helpers/rawTestDb';
 import { beforeAll, describe, expect, it } from 'vitest';
-
 
 // the registry instantiates every builtin on first load — resolve its import
 // cycle from here (not from a mid-evaluation node class) so all classes are
 // fully initialized before plan-node is imported
 await import('../../registry');
-const {
-  PLAN_RESPONSE_JSON_SCHEMA,
-  PlanResponse,
-  withStepIds,
-  PlanInput,
-} = await import('./schema');
+const { PLAN_RESPONSE_JSON_SCHEMA, PlanResponse, withStepIds, PlanInput } = await import('./schema');
 const { PlanNode } = await import('./planNode');
 const { resolvePlanFailedRetryStatus, resolvePlanTurnPreviousStatus } = await import('./planRetryRevert');
 const { NODE_STATUS } = await import('../../../constants/nodeStatus');
@@ -102,12 +96,14 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     await testRun(
       `INSERT INTO flows (id, task_id, name, status, created_at, updated_at)
        VALUES ('flow-1','task_chat','plan chat contract test','active',$1,$2) ON CONFLICT DO NOTHING`,
-      db.now(), db.now()
+      db.now(),
+      db.now()
     );
     await testRun(
       `INSERT INTO nodes (id, flow_id, node_key, type, status, agent_id, created_at, updated_at)
        VALUES ('node-1','flow-1','plan','plan','awaiting_approval',NULL,$1,$2) ON CONFLICT DO NOTHING`,
-      db.now(), db.now()
+      db.now(),
+      db.now()
     );
   });
 
@@ -141,7 +137,12 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     prevRow?: { id: string; version: number; content: string; meta: unknown } | null;
   }) => {
     const observ = {
-      startAgentInputs: [] as unknown as { prompt: string; mode: string; followUpOn: string | null; model: string | null }[],
+      startAgentInputs: [] as unknown as {
+        prompt: string;
+        mode: string;
+        followUpOn: string | null;
+        model: string | null;
+      }[],
       labels: [] as string[],
       savedMetas: [] as (Record<string, unknown> | null)[],
       savedContents: [] as string[],
@@ -157,7 +158,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
           id: 'node-1',
           flowId,
           nodeKey: key,
-          status: opts.claimed != null ? 'running' : opts.status ?? 'awaiting_approval',
+          status: opts.claimed != null ? 'running' : (opts.status ?? 'awaiting_approval'),
           attemptId: opts.claimed ?? null,
           agentId: null,
           config: '{}',
@@ -171,12 +172,23 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       applyTransitionFenced: async (p: { toStatus?: string; patch?: Record<string, unknown> }) => {
         observ.nodePatches.push({ status: p.toStatus, ...(p.patch ?? {}) });
       },
-      applyTransition: async (_f: string, _k: string, _key: string, o?: { toStatus?: string; patch?: Record<string, unknown> }) => {
+      applyTransition: async (
+        _f: string,
+        _k: string,
+        _key: string,
+        o?: { toStatus?: string; patch?: Record<string, unknown> }
+      ) => {
         observ.nodePatches.push({ status: o?.toStatus, ...(o?.patch ?? {}) });
         return true;
       },
-      publishOutcome: async (p: { outcome: { status: string; output: Record<string, unknown>; agentId?: string | null } }) => {
-        observ.nodePatches.push({ status: p.outcome.status, output: p.outcome.output, agent_id: p.outcome.agentId ?? null });
+      publishOutcome: async (p: {
+        outcome: { status: string; output: Record<string, unknown>; agentId?: string | null };
+      }) => {
+        observ.nodePatches.push({
+          status: p.outcome.status,
+          output: p.outcome.output,
+          agent_id: p.outcome.agentId ?? null,
+        });
       },
       // REAL artifact persist (the isolated DB has task/flow/node rows seeded
       // below) so `persistPlan`'s checklist sync can write valid `plan_steps`
@@ -184,20 +196,34 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       async saveArtifact(nodeId: string, flowId: string, kind: string, content: string, meta?: unknown) {
         observ.savedMetas.push((meta ?? null) as Record<string, unknown> | null);
         observ.savedContents.push(content);
-        const prev = await testGet<{ v: number | null }>(`SELECT MAX(version) AS v FROM artifacts WHERE node_id=$1 AND kind=$2`, nodeId, kind);
+        const prev = await testGet<{ v: number | null }>(
+          `SELECT MAX(version) AS v FROM artifacts WHERE node_id=$1 AND kind=$2`,
+          nodeId,
+          kind
+        );
         const version = (prev?.v ?? 0) + 1;
         const id = `art_chat_${String(++chatArtifactSeq)}`;
         await testRun(
           `INSERT INTO artifacts (id,node_id,flow_id,kind,version,content,meta,status,created_at)
            VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,'draft',$8)`,
-          id, nodeId, flowId, kind, version, content, meta ? JSON.stringify(meta) : null, db.now()
+          id,
+          nodeId,
+          flowId,
+          kind,
+          version,
+          content,
+          meta ? JSON.stringify(meta) : null,
+          db.now()
         );
         const art = { id, version };
         observ.savedArts.push(art);
         return art;
       },
       latestArtifact: async () => (opts.prevRow === undefined ? prevPlanRow : opts.prevRow),
-      artifactsOfKind: async () => (opts.prevRow === undefined ? [{ id: 'art_1', version: 2, content: '# Plan document', meta: prevPlanRow.meta }] : []),
+      artifactsOfKind: async () =>
+        opts.prevRow === undefined
+          ? [{ id: 'art_1', version: 2, content: '# Plan document', meta: prevPlanRow.meta }]
+          : [],
       emitLifecycle: async (_flowId: string, _nodeId: string, message: string) => {
         observ.events.push(message);
       },
@@ -229,7 +255,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
         }));
       },
     } as unknown as AgentRunner;
-      const responses = [...opts.responses];
+    const responses = [...opts.responses];
     const node = new PlanNode(
       support as unknown as NodeSupport,
       runner as unknown as AgentRunner,
@@ -281,7 +307,10 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.events).toContain(`plan v${art.version} ready for review · 2 steps`);
     // the checklist synced from the plan payload (Id runs through the store's
     // real syncFromPlan into the live rows)
-    const checklist = await testAll<{ title: string }>(`SELECT title FROM plan_steps WHERE flow_id=$1 ORDER BY position`, 'flow-1');
+    const checklist = await testAll<{ title: string }>(
+      `SELECT title FROM plan_steps WHERE flow_id=$1 ORDER BY position`,
+      'flow-1'
+    );
     expect(checklist.map(r => r.title)).toEqual(['First', 'Second']);
   });
 
@@ -354,7 +383,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.events).toContain('plan update ignored — node done');
   });
 
-  it('the turn\'s OWN sendChat claim does not refuse the apply — the guard fences on the attempt (regression)', async () => {
+  it("the turn's OWN sendChat claim does not refuse the apply — the guard fences on the attempt (regression)", async () => {
     // the production timeline: sendChat claims (running + attempt) BEFORE the
     // turn dispatches, and the engine hands over the pre-claim status
     const { node, observ } = chatNode({
@@ -387,9 +416,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(reply).toBe('Answered: step 2 is blocked.');
     expect(observ.savedMetas).toHaveLength(0);
     // the revert wrote the pre-claim status back (the old bug wrote `running` here)
-    expect(observ.nodePatches).toContainEqual(
-      expect.objectContaining({ status: 'awaiting_approval' }),
-    );
+    expect(observ.nodePatches).toContainEqual(expect.objectContaining({ status: 'awaiting_approval' }));
     expect(observ.nodePatches.some(p => p.status === 'running')).toBe(false);
   });
 
@@ -443,17 +470,14 @@ describe('resolvePlanFailedRetryStatus — no recorded turn revert targets', () 
 
   it('honors a safe previousStatus over the artifact fallback', () => {
     expect(
-      resolvePlanFailedRetryStatus(
-        PlanInput.parse({ previousStatus: NODE_STATUS.AWAITING_APPROVAL }),
-        false,
-      ),
+      resolvePlanFailedRetryStatus(PlanInput.parse({ previousStatus: NODE_STATUS.AWAITING_APPROVAL }), false)
     ).toBe(NODE_STATUS.AWAITING_APPROVAL);
   });
 
   it('skips running/failed previousStatus and falls back to awaiting_approval when a plan exists', () => {
-    expect(
-      resolvePlanFailedRetryStatus(PlanInput.parse({ previousStatus: NODE_STATUS.RUNNING }), true),
-    ).toBe(NODE_STATUS.AWAITING_APPROVAL);
+    expect(resolvePlanFailedRetryStatus(PlanInput.parse({ previousStatus: NODE_STATUS.RUNNING }), true)).toBe(
+      NODE_STATUS.AWAITING_APPROVAL
+    );
   });
 });
 
@@ -462,14 +486,14 @@ describe('resolvePlanTurnPreviousStatus — revert target while claimed running'
     expect(
       resolvePlanTurnPreviousStatus(
         NODE_STATUS.RUNNING,
-        PlanInput.parse({ previousStatus: NODE_STATUS.AWAITING_APPROVAL }),
-      ),
+        PlanInput.parse({ previousStatus: NODE_STATUS.AWAITING_APPROVAL })
+      )
     ).toBe(NODE_STATUS.AWAITING_APPROVAL);
   });
 
   it('uses the live status when the node is not running', () => {
-    expect(
-      resolvePlanTurnPreviousStatus(NODE_STATUS.AWAITING_APPROVAL, PlanInput.parse({})),
-    ).toBe(NODE_STATUS.AWAITING_APPROVAL);
+    expect(resolvePlanTurnPreviousStatus(NODE_STATUS.AWAITING_APPROVAL, PlanInput.parse({}))).toBe(
+      NODE_STATUS.AWAITING_APPROVAL
+    );
   });
 });

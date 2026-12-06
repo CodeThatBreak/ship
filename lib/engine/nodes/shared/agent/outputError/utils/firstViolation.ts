@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { AgentOutputError } from "../agentOutputError";
+import type { AgentOutputError } from '../agentOutputError';
 
 /** The FIRST violation in plain words — the same headline a schema_mismatch
  *  run event shows (the empty case is genuinely possible: `agent_reported`). */

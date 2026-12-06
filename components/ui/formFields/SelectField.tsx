@@ -1,16 +1,10 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { FormField } from "./FormField";
-import type { SelectFieldOption, SelectFieldProps } from "@/types/formFields";
-import { getFormFieldControlProps } from "./utils/formFieldControlProps";
+import type { ReactNode } from 'react';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { FormField } from './FormField';
+import type { SelectFieldOption, SelectFieldProps } from '@/types/formFields';
+import { getFormFieldControlProps } from './utils/formFieldControlProps';
 
 /** The default option renderer: the label with the hint beside it in gray. */
 const defaultRenderOption = (option: SelectFieldOption): ReactNode => (
@@ -18,7 +12,7 @@ const defaultRenderOption = (option: SelectFieldOption): ReactNode => (
     {option.label}
     {option.hint != null && (
       <>
-        {" "}
+        {' '}
         <span className="text-xs text-muted-foreground">{option.hint}</span>
       </>
     )}
@@ -50,7 +44,7 @@ export function SelectField({
         items={items}
         disabled={fieldProps.disabled}
         required={fieldProps.required}
-        onValueChange={(nextValue) => {
+        onValueChange={nextValue => {
           if (nextValue !== null) {
             onValueChange(nextValue);
           }
@@ -60,12 +54,8 @@ export function SelectField({
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent align="start" className={contentClassName}>
-          {options.map((option) => (
-            <SelectItem
-              key={option.value}
-              value={option.value}
-              disabled={option.disabled}
-            >
+          {options.map(option => (
+            <SelectItem key={option.value} value={option.value} disabled={option.disabled}>
               {renderOption(option)}
             </SelectItem>
           ))}

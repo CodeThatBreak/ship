@@ -1,14 +1,14 @@
-"use client";
-import type { ReactNode } from "react";
-import { FLOW_ACTION } from "@/constants/flow";
-import { Alert } from "@/components/ui/alert";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { PIPELINE_STATUS, pipelineStatusVariant } from "../constants/pipelineStatus";
-import type { PanelActionFn } from "../types/artifactRenderer";
-import type { PipelineFixRunView, PipelineJobView } from "../utils/pipelinePayload";
-import { PipelineJobList } from "./PipelineJobList";
-import { PipelineFixRunList } from "./PipelineFixRunList";
+'use client';
+import type { ReactNode } from 'react';
+import { FLOW_ACTION } from '@/constants/flow';
+import { Alert } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { PIPELINE_STATUS, pipelineStatusVariant } from '../constants/pipelineStatus';
+import type { PanelActionFn } from '../types/artifactRenderer';
+import type { PipelineFixRunView, PipelineJobView } from '../utils/pipelinePayload';
+import { PipelineJobList } from './PipelineJobList';
+import { PipelineFixRunList } from './PipelineFixRunList';
 
 /** The pipeline gate's status/progress UI (task 18): the green banner and
  *  fix-run history promoted verbatim out of the built-in `PipelineView`
@@ -69,7 +69,7 @@ export const PipelineStatusBody = ({
     {showStatus && green && pipelineId && (
       <Alert className="bg-success/10 text-success mb-3.5">
         <span className="flex-1">
-          Pipeline #{pipelineId} is green{fixes ? ` after ${fixes} fix run${fixes > 1 ? "s" : ""}` : ""}.
+          Pipeline #{pipelineId} is green{fixes ? ` after ${fixes} fix run${fixes > 1 ? 's' : ''}` : ''}.
         </span>
       </Alert>
     )}
@@ -77,12 +77,10 @@ export const PipelineStatusBody = ({
       <div className="flex items-center gap-2 mb-3.5">
         <Badge
           className={pipelineStatusVariant(status)}
-          variant={status === PIPELINE_STATUS.FAILED ? "destructive" : undefined}
+          variant={status === PIPELINE_STATUS.FAILED ? 'destructive' : undefined}
         >
           <span className="size-1.5 rounded-full bg-current" />
-          {pipelineId === null
-            ? "No pipeline observed"
-            : `Pipeline #${pipelineId} · ${status}`}
+          {pipelineId === null ? 'No pipeline observed' : `Pipeline #${pipelineId} · ${status}`}
         </Badge>
       </div>
     )}

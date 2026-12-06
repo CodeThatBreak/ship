@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { EngineNodeStatus } from "../../../constants/nodeStatus";
-import type { TransitionKey } from "../../transitions/types/transitions";
-import type { TRIGGER_SOURCE } from "../constants/triggerSources";
+import type { EngineNodeStatus } from '../../../constants/nodeStatus';
+import type { TransitionKey } from '../../transitions/types/transitions';
+import type { TRIGGER_SOURCE } from '../constants/triggerSources';
 
 /** The trigger sources the gateway distinguishes (step 06). */
 export type TriggerSource = (typeof TRIGGER_SOURCE)[keyof typeof TRIGGER_SOURCE];
@@ -19,7 +19,7 @@ export type TriggerResult =
   | {
       readonly started: false;
       readonly skipped: true;
-      readonly reason: "skipped_duplicate_trigger";
+      readonly reason: 'skipped_duplicate_trigger';
     };
 
 /** The parameters the claim door takes: the trigger kind's declared

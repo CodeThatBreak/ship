@@ -8,41 +8,44 @@
  * replaying their recorded prompt; plan retries route through the chat-first
  * branch.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-const { flowEngine } = await import("../../lib/engine/flowEngine");
+const { flowEngine } = await import('../../lib/engine/flowEngine');
 
 /** The strip step — the retry service owns it (step 07 moved it off the facade). */
 const rebuild = (def: { key: string }, recorded: Record<string, unknown>): unknown =>
-  flowEngine.retries.rebuildRetryInput(def as unknown as Parameters<typeof flowEngine.retries.rebuildRetryInput>[0], recorded);
+  flowEngine.retries.rebuildRetryInput(
+    def as unknown as Parameters<typeof flowEngine.retries.rebuildRetryInput>[0],
+    recorded
+  );
 
-describe("retryNode prompt rebuild (step 05)", () => {
-  it("strips the recorded prompt keys for the built-in agent kinds", () => {
+describe('retryNode prompt rebuild (step 05)', () => {
+  it('strips the recorded prompt keys for the built-in agent kinds', () => {
     const recorded = {
-      prompt: "the frozen final prompt from the failed run",
+      prompt: 'the frozen final prompt from the failed run',
       promptIsBody: true,
-      prompt_source: "modal",
-      instructions: "focus on error handling",
-      model: "gpt-x",
+      prompt_source: 'modal',
+      instructions: 'focus on error handling',
+      model: 'gpt-x',
     };
-    for (const key of ["build", "review", "resolve", "pipeline"]) {
+    for (const key of ['build', 'review', 'resolve', 'pipeline']) {
       expect(rebuild({ key }, recorded)).toEqual({
-        instructions: "focus on error handling",
-        model: "gpt-x",
+        instructions: 'focus on error handling',
+        model: 'gpt-x',
       });
     }
   });
 
-  it("leaves the recorded input untouched for every other kind", () => {
+  it('leaves the recorded input untouched for every other kind', () => {
     const recorded = {
-      prompt: "the frozen final prompt from the failed run",
+      prompt: 'the frozen final prompt from the failed run',
       promptIsBody: false,
-      prompt_source: "config",
+      prompt_source: 'config',
       model: null,
     };
     // plan routes through the chat-first branch before this runs, and a
     // declarative agent template key keeps its recorded-prompt replay
-    for (const key of ["plan", "topic_agent_fixture"]) {
+    for (const key of ['plan', 'topic_agent_fixture']) {
       expect(rebuild({ key }, recorded)).toEqual(recorded);
     }
   });

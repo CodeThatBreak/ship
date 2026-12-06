@@ -10,70 +10,70 @@
  * never a real database). Imports hoist — dynamic imports keep the registry's
  * evaluation order.
  */
-import { describe, expect, it, vi, beforeEach, afterEach, beforeAll } from "vitest";
-import { uiCapabilities } from "./shared/capabilities";
+import { describe, expect, it, vi, beforeEach, afterEach, beforeAll } from 'vitest';
+import { uiCapabilities } from './shared/capabilities';
 
-import { assignTestDatabase, resetTestDatabase } from "@/tests/helpers/testDatabase";
+import { assignTestDatabase, resetTestDatabase } from '@/tests/helpers/testDatabase';
 
 assignTestDatabase();
 
 beforeAll(resetTestDatabase);
 
-await import("./registry");
-const { AgentTemplateNode } = await import("./kinds/agent/agentTemplateNode");
-const { ReviewNode } = await import("./kinds/review/reviewNode");
-const { ResolveNode } = await import("./kinds/resolve/resolveNode");
-const { PipelineNode } = await import("./kinds/pipeline/pipelineNode");
-const { BuildNode } = await import("./kinds/build/buildNode");
-const { PlanNode } = await import("./kinds/plan/planNode");
-const { gitHostRegistry } = await import("../ports/gitHost");
-const { db } = await import("../../db/app");
-const { branchStore } = await import("./kinds/build/branchStore");
-const { RESOLVE_CHAT_HINT } = await import("./kinds/resolve/constants/chatHint");
-const { PIPELINE_CHAT_HINT } = await import("./kinds/pipeline/constants/chatHint");
-const { BUILD_CHAT_HINT } = await import("./kinds/build/constants/chatHint");
-const { REVIEW_CHAT_HINT } = await import("./kinds/review/constants/chatHint");
-type FlowCtx = import("./shared/nodeSharedExports").FlowCtx;
-type FlowContextHelper = import("./shared/nodeSharedExports").FlowContextHelper;
-type NodeSupport = import("./shared/nodeSupport").NodeSupport;
-type NodeRow = import("../../db/rows").NodeRow;
-type AgentRunner = import("../harness/harnessExports").AgentRunner;
-type GitHostResolver = import("../ports/gitHost").GitHostResolver;
+await import('./registry');
+const { AgentTemplateNode } = await import('./kinds/agent/agentTemplateNode');
+const { ReviewNode } = await import('./kinds/review/reviewNode');
+const { ResolveNode } = await import('./kinds/resolve/resolveNode');
+const { PipelineNode } = await import('./kinds/pipeline/pipelineNode');
+const { BuildNode } = await import('./kinds/build/buildNode');
+const { PlanNode } = await import('./kinds/plan/planNode');
+const { gitHostRegistry } = await import('../ports/gitHost');
+const { db } = await import('../../db/app');
+const { branchStore } = await import('./kinds/build/branchStore');
+const { RESOLVE_CHAT_HINT } = await import('./kinds/resolve/constants/chatHint');
+const { PIPELINE_CHAT_HINT } = await import('./kinds/pipeline/constants/chatHint');
+const { BUILD_CHAT_HINT } = await import('./kinds/build/constants/chatHint');
+const { REVIEW_CHAT_HINT } = await import('./kinds/review/constants/chatHint');
+type FlowCtx = import('./shared/nodeSharedExports').FlowCtx;
+type FlowContextHelper = import('./shared/nodeSharedExports').FlowContextHelper;
+type NodeSupport = import('./shared/nodeSupport').NodeSupport;
+type NodeRow = import('../../db/rows').NodeRow;
+type AgentRunner = import('../harness/harnessExports').AgentRunner;
+type GitHostResolver = import('../ports/gitHost').GitHostResolver;
 
 // ── shared stubs ─────────────────────────────────────────────────────────────
 
 const ctx: FlowCtx = {
   flow: {
-    id: "flw_ft",
-    taskId: "task_ft",
-    name: "first turn",
-    status: "active",
-    executionMode: "cloud",
+    id: 'flw_ft',
+    taskId: 'task_ft',
+    name: 'first turn',
+    status: 'active',
+    executionMode: 'cloud',
     mrIid: 7,
-    mrBranch: "feature/x",
-    repoUrl: "https://gitlab.example/g/p",
+    mrBranch: 'feature/x',
+    repoUrl: 'https://gitlab.example/g/p',
   },
   task: {
-    id: "task_ft",
-    type: "generic",
-    key: "T-FT",
-    summary: "first turn contract",
+    id: 'task_ft',
+    type: 'generic',
+    key: 'T-FT',
+    summary: 'first turn contract',
     fields: {},
-    status: "open",
-    issueType: "story",
-    priority: "P2",
+    status: 'open',
+    issueType: 'story',
+    priority: 'P2',
   },
-  repo: { default_branch: "main" },
+  repo: { default_branch: 'main' },
 } as unknown as FlowCtx;
 
 /** Cloud-mode context helper — no worktree, no local git, a stubbed diff. */
 const ctxHelper = {
-  taskLabel: () => "story",
-  taskContext: () => "T-FT context",
-  execMode: () => "cloud",
+  taskLabel: () => 'story',
+  taskContext: () => 'T-FT context',
+  execMode: () => 'cloud',
   localPath: () => undefined,
   requireRunCwd: () => undefined,
-  makeDiff: async () => ({ raw: "diff raw", stat: "+1 -1" }),
+  makeDiff: async () => ({ raw: 'diff raw', stat: '+1 -1' }),
   // agent nodes now pin a base SHA by default (the diff fact is on by default);
   // a cloud stub has no local checkout to resolve it from
   baseShaOf: async () => null,
@@ -82,11 +82,11 @@ const ctxHelper = {
 
 const nodeRow = (over: Partial<NodeRow> = {}): NodeRow =>
   ({
-    id: "node_ft",
+    id: 'node_ft',
     flow_id: ctx.flow.id,
-    node_key: "review",
-    type: "review",
-    status: "pending",
+    node_key: 'review',
+    type: 'review',
+    status: 'pending',
     attempt_id: null,
     agent_id: null,
     agent_ref: null,
@@ -119,15 +119,15 @@ const stubRunner = (j: Journal, responses: string[]): AgentRunner =>
   ({
     startAgent: (_c: FlowCtx, input: unknown) => {
       j.startAgentInputs.push(input as never);
-      return Promise.resolve({ agentId: "agent_1", runId: "run_1" });
+      return Promise.resolve({ agentId: 'agent_1', runId: 'run_1' });
     },
     executeRun: (_c: FlowCtx, _n: string, start: () => Promise<unknown>, label: string) => {
       j.labels.push(label);
       return start().then(() => ({
         result: {
-          status: "finished",
+          status: 'finished',
           result: responses.shift(),
-          sessionId: "session_1",
+          sessionId: 'session_1',
           durationMs: 1,
           usage: null,
         },
@@ -145,23 +145,28 @@ const stubSupport = (j: Journal, node: NodeRow, opts: { openComments?: unknown[]
     },
     heartbeatLeases: () => {},
     // the step-02 authority delegates journal in the same patch shape
-    applyTransition: (_f: string, _k: string, _key: string, o?: { toStatus?: string; patch?: Record<string, unknown> }) => {
+    applyTransition: (
+      _f: string,
+      _k: string,
+      _key: string,
+      o?: { toStatus?: string; patch?: Record<string, unknown> }
+    ) => {
       j.nodePatches.push({ status: o?.toStatus, ...(o?.patch ?? {}) });
       return true;
     },
     publishOutcome: (p: { outcome: { status: string; output: Record<string, unknown>; agentId?: string | null } }) => {
       j.nodePatches.push({ status: p.outcome.status, output: p.outcome.output, agent_id: p.outcome.agentId ?? null });
     },
-    lastAgentId: () => "agent_1",
+    lastAgentId: () => 'agent_1',
     emit: () => {},
     emitLifecycle: () => {},
-    saveArtifact: () => ({ id: "art_stub_1" }),
+    saveArtifact: () => ({ id: 'art_stub_1' }),
     // the completion batch (step 06) runs its writes through the support
     // transaction — the stub executes the batch inline against the journal
     transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({}),
     setFlowBranch: () => {},
     latestArtifact: () => null,
-    nodeStatus: () => "running",
+    nodeStatus: () => 'running',
     branchMrIid: () => null,
     openComments: () => opts.openComments ?? [],
     // resolve effect application + prompt markers
@@ -175,8 +180,8 @@ const stubSupport = (j: Journal, node: NodeRow, opts: { openComments?: unknown[]
 /** The run input blobs execute()/markRunning recorded, parsed. */
 const recordedInputs = (j: Journal): Record<string, unknown>[] =>
   j.nodePatches
-    .filter((p) => typeof p.input === "string")
-    .map((p) => JSON.parse(p.input as string) as Record<string, unknown>);
+    .filter(p => typeof p.input === 'string')
+    .map(p => JSON.parse(p.input as string) as Record<string, unknown>);
 
 /**
  * Advance the resolve run past `detectCodeChange`'s re-check delay (a real
@@ -194,7 +199,7 @@ const withResolvedTimers = async (fn: () => Promise<string>): Promise<string> =>
       const settled = await Promise.race([
         pending.then(
           () => true,
-          () => true,
+          () => true
         ),
         vi.advanceTimersByTimeAsync(5_000).then(() => false),
       ]);
@@ -207,36 +212,30 @@ const withResolvedTimers = async (fn: () => Promise<string>): Promise<string> =>
 
 // ── capabilities ─────────────────────────────────────────────────────────────
 
-describe("capabilities — the composer-seam fields every agentic node publishes", () => {
-  it("promptNode + startLabel ride the serializable UI projection", () => {
-    for (const def of [
-      new PlanNode(),
-      new ReviewNode(),
-      new ResolveNode(),
-      new PipelineNode(),
-      new BuildNode(),
-    ]) {
+describe('capabilities — the composer-seam fields every agentic node publishes', () => {
+  it('promptNode + startLabel ride the serializable UI projection', () => {
+    for (const def of [new PlanNode(), new ReviewNode(), new ResolveNode(), new PipelineNode(), new BuildNode()]) {
       expect(def.capabilities.promptNode, def.key).toBe(def.key);
-      expect(typeof def.capabilities.startLabel, def.key).toBe("string");
+      expect(typeof def.capabilities.startLabel, def.key).toBe('string');
     }
   });
 });
 
 // ── review ──────────────────────────────────────────────────────────────────
 
-describe("ReviewNode chat", () => {
+describe('ReviewNode chat', () => {
   const make = (node: NodeRow, responses: string[]) => {
     const j = newJournal();
     const host = {
       getChanges: async () => ({
-        changes: [{ oldPath: "a.ts", newPath: "a.ts", diff: "@@ -1 +1 @@" }],
+        changes: [{ oldPath: 'a.ts', newPath: 'a.ts', diff: '@@ -1 +1 @@' }],
         truncated: false,
       }),
       createComment: async () => ({}),
       createInlineComment: async () => ({}),
       getChangeRequest: async () => ({
-        sha: "sha_before",
-        diffRefs: { baseSha: "b", startSha: "s", headSha: "h" },
+        sha: 'sha_before',
+        diffRefs: { baseSha: 'b', startSha: 's', headSha: 'h' },
       }),
     };
     const gitHosts = { forRepo: async () => host } as unknown as GitHostResolver;
@@ -244,56 +243,51 @@ describe("ReviewNode chat", () => {
     return { def, j };
   };
 
-  it("first turn on a never-run node: the message IS the prompt body (internal blocks re-append)", async () => {
-    const { def, j } = make(nodeRow(), ["hello"]);
-    await def.chat(ctx, "Focus on the auth module and check the error paths.");
-    expect(j.labels).toEqual(["review"]);
-    expect(j.startAgentInputs[0]?.mode).toBe("agent");
+  it('first turn on a never-run node: the message IS the prompt body (internal blocks re-append)', async () => {
+    const { def, j } = make(nodeRow(), ['hello']);
+    await def.chat(ctx, 'Focus on the auth module and check the error paths.');
+    expect(j.labels).toEqual(['review']);
+    expect(j.startAgentInputs[0]?.mode).toBe('agent');
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
     // the message rides the USER body...
-    expect(turn.prompt).toContain("Focus on the auth module and check the error paths.");
+    expect(turn.prompt).toContain('Focus on the auth module and check the error paths.');
     // ...and the run data re-appends after it (promptIsBody semantics)
-    expect(turn.prompt).toContain("T-FT context");
-    expect(turn.prompt).toContain("@@ -1 +1 @@");
+    expect(turn.prompt).toContain('T-FT context');
+    expect(turn.prompt).toContain('@@ -1 +1 @@');
   });
 
-  it("the recorded first-turn input blob is the prompt-body shape", async () => {
-    const { def, j } = make(nodeRow(), ["hello"]);
-    await def.chat(ctx, "Focus on the auth module.");
+  it('the recorded first-turn input blob is the prompt-body shape', async () => {
+    const { def, j } = make(nodeRow(), ['hello']);
+    await def.chat(ctx, 'Focus on the auth module.');
     expect(recordedInputs(j)[0]).toMatchObject({ promptIsBody: true, instructions: null });
   });
 
-  it("a failed node with no output is still a first turn (the retry is a fresh body run)", async () => {
-    const { def, j } = make(nodeRow({ status: "failed" }), ["hello"]);
-    await def.chat(ctx, "Retry the review with a stricter focus.");
-    expect((j.startAgentInputs[0] as unknown as { prompt: string }).prompt)
-      .toContain("Retry the review with a stricter focus.");
+  it('a failed node with no output is still a first turn (the retry is a fresh body run)', async () => {
+    const { def, j } = make(nodeRow({ status: 'failed' }), ['hello']);
+    await def.chat(ctx, 'Retry the review with a stricter focus.');
+    expect((j.startAgentInputs[0] as unknown as { prompt: string }).prompt).toContain(
+      'Retry the review with a stricter focus.'
+    );
     expect(recordedInputs(j)[0]).toMatchObject({ promptIsBody: true });
   });
 
-  it("second turn after a run: the message is the instructions refine, no prompt body", async () => {
-    const { def, j } = make(
-      nodeRow({ status: "done", output: { comments: 2 }, agentId: "agent_prev" }),
-      ["hello"],
-    );
-    await def.chat(ctx, "Focus on naming");
+  it('second turn after a run: the message is the instructions refine, no prompt body', async () => {
+    const { def, j } = make(nodeRow({ status: 'done', output: { comments: 2 }, agentId: 'agent_prev' }), ['hello']);
+    await def.chat(ctx, 'Focus on naming');
     expect(recordedInputs(j)[0]).toMatchObject({
-      instructions: "Focus on naming",
+      instructions: 'Focus on naming',
       promptIsBody: false,
     });
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
-    expect(turn.prompt).toContain("Extra review focus from the developer: Focus on naming");
-    expect(turn.prompt).toContain("@@ -1 +1 @@"); // diff run data still present
+    expect(turn.prompt).toContain('Extra review focus from the developer: Focus on naming');
+    expect(turn.prompt).toContain('@@ -1 +1 @@'); // diff run data still present
   });
 
-  it("B2: an unresolvable first turn answers the levers hint — no claim, no run", async () => {
+  it('B2: an unresolvable first turn answers the levers hint — no claim, no run', async () => {
     const j = newJournal();
-    const def = new ReviewNode(stubSupport(j, nodeRow()), stubRunner(j, ["hello"]), ctxHelper);
+    const def = new ReviewNode(stubSupport(j, nodeRow()), stubRunner(j, ['hello']), ctxHelper);
     // no flow MR and no branch fact with one — the resolver probe throws
-    const reply = await def.chat(
-      { ...ctx, flow: { ...ctx.flow, mrIid: null, mrBranch: null } },
-      "review it",
-    );
+    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null, mrBranch: null } }, 'review it');
     expect(reply).toBe(REVIEW_CHAT_HINT);
     expect(j.startAgentInputs).toHaveLength(0);
     expect(j.labels).toEqual([]);
@@ -304,33 +298,31 @@ describe("ReviewNode chat", () => {
 
 // ── resolve ─────────────────────────────────────────────────────────────────
 
-describe("ResolveNode chat", () => {
+describe('ResolveNode chat', () => {
   const openComment = () => ({
-    id: "c1",
-    discussion_id: "d1",
-    body: "Rename the badly named variable.",
-    file_path: "a.ts",
+    id: 'c1',
+    discussion_id: 'd1',
+    body: 'Rename the badly named variable.',
+    file_path: 'a.ts',
     line: 2,
   });
 
   /** The contract-shaped stub response the resolve step now requires (§3). */
   const contractResponse = () =>
     JSON.stringify({
-      summary: "rename done",
+      summary: 'rename done',
       codeChanged: false,
-      decisions: [{ id: "c1", action: "answered", reply: "renamed in the last commit", resolve: false }],
+      decisions: [{ id: 'c1', action: 'answered', reply: 'renamed in the last commit', resolve: false }],
     });
 
   // resolve's state capture and effect application go through the injected
   // gitHostResolver — point its registry default at a stub host for the test repo
   beforeEach(() => {
-    vi.spyOn(gitHostRegistry, "forRepo").mockResolvedValue(
-      {
-        getChangeRequest: async () => ({ sha: "sha_before" }),
-        replyToComment: async () => ({ id: "gl_note_1", author: "devflow-bot", createdAt: new Date().toISOString() }),
-        resolveComment: async () => {},
-      } as never,
-    );
+    vi.spyOn(gitHostRegistry, 'forRepo').mockResolvedValue({
+      getChangeRequest: async () => ({ sha: 'sha_before' }),
+      replyToComment: async () => ({ id: 'gl_note_1', author: 'devflow-bot', createdAt: new Date().toISOString() }),
+      resolveComment: async () => {},
+    } as never);
   });
   afterEach(() => {
     vi.restoreAllMocks();
@@ -341,50 +333,50 @@ describe("ResolveNode chat", () => {
     const def = new ResolveNode(
       stubSupport(j, node, { openComments: [openComment()] }),
       stubRunner(j, [contractResponse()]),
-      ctxHelper,
+      ctxHelper
     );
     return { def, j };
   };
 
-  it("first turn on a never-run node: the message IS the prompt body with the comments re-appended", async () => {
-    const { def, j } = make(nodeRow({ nodeKey: "resolve", type: "resolve" }));
-    const reply = await withResolvedTimers(() => def.chat(ctx, "Start with the auth files."));
-    expect(j.labels).toEqual(["resolve"]);
+  it('first turn on a never-run node: the message IS the prompt body with the comments re-appended', async () => {
+    const { def, j } = make(nodeRow({ nodeKey: 'resolve', type: 'resolve' }));
+    const reply = await withResolvedTimers(() => def.chat(ctx, 'Start with the auth files.'));
+    expect(j.labels).toEqual(['resolve']);
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
-    expect(turn.prompt).toContain("Start with the auth files.");
-    expect(turn.prompt).toContain("Rename the badly named variable."); // open-comments run data
+    expect(turn.prompt).toContain('Start with the auth files.');
+    expect(turn.prompt).toContain('Rename the badly named variable.'); // open-comments run data
     expect(recordedInputs(j)[0]).toMatchObject({ promptIsBody: true, instructions: null });
-    expect(reply).toBe("rename done");
+    expect(reply).toBe('rename done');
   });
 
-  it("second turn after a run: the message is the instructions refine", async () => {
+  it('second turn after a run: the message is the instructions refine', async () => {
     const { def, j } = make(
       nodeRow({
-        nodeKey: "resolve",
-        type: "resolve",
-        status: "done",
+        nodeKey: 'resolve',
+        type: 'resolve',
+        status: 'done',
         output: { resolved: 1 },
-        agentId: "agent_prev",
-      }),
+        agentId: 'agent_prev',
+      })
     );
-    await withResolvedTimers(() => def.chat(ctx, "Also improve naming"));
+    await withResolvedTimers(() => def.chat(ctx, 'Also improve naming'));
     expect(recordedInputs(j)[0]).toMatchObject({
-      instructions: "Also improve naming",
+      instructions: 'Also improve naming',
       promptIsBody: false,
     });
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
-    expect(turn.prompt).toContain("Developer instructions: Also improve naming");
+    expect(turn.prompt).toContain('Developer instructions: Also improve naming');
   });
 
-  it("C-R2: an unresolvable first turn answers with the levers hint — no claim, no run", async () => {
+  it('C-R2: an unresolvable first turn answers with the levers hint — no claim, no run', async () => {
     const j = newJournal();
     const def = new ResolveNode(
-      stubSupport(j, nodeRow({ nodeKey: "resolve", type: "resolve" })),
+      stubSupport(j, nodeRow({ nodeKey: 'resolve', type: 'resolve' })),
       stubRunner(j, [contractResponse()]),
-      ctxHelper,
+      ctxHelper
     );
     // no flow MR and no branch fact with one — the resolver probe throws
-    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null } }, "resolve it");
+    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null } }, 'resolve it');
     expect(reply).toBe(RESOLVE_CHAT_HINT);
     expect(j.startAgentInputs).toHaveLength(0);
     expect(j.labels).toEqual([]);
@@ -393,7 +385,7 @@ describe("ResolveNode chat", () => {
 
 // ── pipeline ────────────────────────────────────────────────────────────────
 
-describe("PipelineNode chat", () => {
+describe('PipelineNode chat', () => {
   /** The gate's git host: a failed head pipeline that goes green after the
    *  fix run — the fix run is what records the assembled prompt. A short poll
    *  interval keeps the post-fix grace re-read inside the test timeout. */
@@ -402,103 +394,114 @@ describe("PipelineNode chat", () => {
     let getPipelineCalls = 0;
     const router = { forRepo: async () => host } as unknown as GitHostResolver;
     const host = {
-      getChangeRequest: async () => ({ headPipeline: { id: 77, status: "failed" } }),
+      getChangeRequest: async () => ({ headPipeline: { id: 77, status: 'failed' } }),
       getPipeline: async () => {
         getPipelineCalls++;
-        return { id: 77, status: getPipelineCalls === 1 ? "failed" : "success" };
+        return { id: 77, status: getPipelineCalls === 1 ? 'failed' : 'success' };
       },
-      listPipelineJobs: async () => [{ id: 1, name: "test", status: "failed" }],
-      getJobTrace: async () => "boom — implementation error",
+      listPipelineJobs: async () => [{ id: 1, name: 'test', status: 'failed' }],
+      getJobTrace: async () => 'boom — implementation error',
     };
     const def = new PipelineNode(
       // make(node): the node row carries a short poll interval (the gate
       // sleeps one interval between the fix push and the head re-read)
       stubSupport(j, { ...node, config: { poll_interval_sec: 1 } } as NodeRow),
-      stubRunner(j, ["fixed the pipeline"]),
+      stubRunner(j, ['fixed the pipeline']),
       ctxHelper,
-      router,
+      router
     );
     return { def, j };
   };
 
-  it("first turn on a never-run gate: the message IS the fix-run prompt body", async () => {
-    const { def, j } = make(nodeRow({ nodeKey: "pipeline", type: "pipeline" }));
-    const reply = await def.chat(ctx, "Sketch a fix for the failing test job.");
-    expect(j.labels[0]).toContain("pipeline fix");
+  it('first turn on a never-run gate: the message IS the fix-run prompt body', async () => {
+    const { def, j } = make(nodeRow({ nodeKey: 'pipeline', type: 'pipeline' }));
+    const reply = await def.chat(ctx, 'Sketch a fix for the failing test job.');
+    expect(j.labels[0]).toContain('pipeline fix');
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
-    expect(turn.prompt).toContain("Sketch a fix for the failing test job.");
+    expect(turn.prompt).toContain('Sketch a fix for the failing test job.');
     // the gate's run data re-appends: the failed-pipeline rules + job logs
-    expect(turn.prompt).toContain("The CI/CD pipeline #77 failed on branch feature/x");
-    expect(turn.prompt).toContain("boom — implementation error");
-    expect(recordedInputs(j).some((r) => r.promptIsBody === true)).toBe(true);
-    expect(reply).toContain("succeeded");
+    expect(turn.prompt).toContain('The CI/CD pipeline #77 failed on branch feature/x');
+    expect(turn.prompt).toContain('boom — implementation error');
+    expect(recordedInputs(j).some(r => r.promptIsBody === true)).toBe(true);
+    expect(reply).toContain('succeeded');
   });
 
-  it("second turn after a run: the message is the guidance refine", async () => {
+  it('second turn after a run: the message is the guidance refine', async () => {
     const { def, j } = make(
       nodeRow({
-        nodeKey: "pipeline",
-        type: "pipeline",
-        status: "done",
-        output: { pipelineId: 77, status: "success", fixes: 0 },
+        nodeKey: 'pipeline',
+        type: 'pipeline',
+        status: 'done',
+        output: { pipelineId: 77, status: 'success', fixes: 0 },
         input: { branchName: null, pipelineId: null, message: null, prompt: null, promptIsBody: false, model: null },
-        agentId: "agent_prev",
-      }),
+        agentId: 'agent_prev',
+      })
     );
-    await def.chat(ctx, "Speed up the flaky test");
-    expect(recordedInputs(j).some((r) => r.message === "Speed up the flaky test")).toBe(true);
-    expect(j.labels[0]).toContain("pipeline fix");
+    await def.chat(ctx, 'Speed up the flaky test');
+    expect(recordedInputs(j).some(r => r.message === 'Speed up the flaky test')).toBe(true);
+    expect(j.labels[0]).toContain('pipeline fix');
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
-    expect(turn.prompt).toContain("Developer guidance: Speed up the flaky test");
+    expect(turn.prompt).toContain('Developer guidance: Speed up the flaky test');
   });
 
-  it("C5/J5: an adopted-only flow (branch-fact MR, no flow MR) runs the first turn", async () => {
+  it('C5/J5: an adopted-only flow (branch-fact MR, no flow MR) runs the first turn', async () => {
     // the flow's only MR lives in a branch-fact row — the resolver's unnamed
     // fallback (B2) reaches it, so the C5 probe must NOT refuse. The branch
     // row's FK needs its task + flow rows, so they are seeded here too.
-    const flowId = "flw_adopted_c5";
+    const flowId = 'flw_adopted_c5';
     await db.prisma.task.create({
       data: {
-        id: "task_adopted_c5", type: "generic", key: "T-ADOPT-C5", summary: "adopted only",
-        status: "open", issueType: "story", priority: "P2",
+        id: 'task_adopted_c5',
+        type: 'generic',
+        key: 'T-ADOPT-C5',
+        summary: 'adopted only',
+        status: 'open',
+        issueType: 'story',
+        priority: 'P2',
       },
     });
     await db.prisma.flow.create({
       data: {
-        id: flowId, taskId: "task_adopted_c5", name: "adopted only", status: "active",
-        executionMode: "cloud", repoUrl: ctx.flow.repoUrl, createdAt: new Date(), updatedAt: new Date(),
+        id: flowId,
+        taskId: 'task_adopted_c5',
+        name: 'adopted only',
+        status: 'active',
+        executionMode: 'cloud',
+        repoUrl: ctx.flow.repoUrl,
+        createdAt: new Date(),
+        updatedAt: new Date(),
       },
     });
-    await branchStore.upsert(flowId, "feat/adopted-c5", {
+    await branchStore.upsert(flowId, 'feat/adopted-c5', {
       mrIid: 51,
-      gitBranch: "feat/adopted-c5",
-      status: "done",
+      gitBranch: 'feat/adopted-c5',
+      status: 'done',
     });
-    const { def, j } = make(nodeRow({ nodeKey: "pipeline", type: "pipeline" }));
+    const { def, j } = make(nodeRow({ nodeKey: 'pipeline', type: 'pipeline' }));
     const reply = await def.chat(
       {
         ...ctx,
-        flow: { ...ctx.flow, id: flowId, taskId: "task_adopted_c5", mrIid: null, mrBranch: null },
+        flow: { ...ctx.flow, id: flowId, taskId: 'task_adopted_c5', mrIid: null, mrBranch: null },
       },
-      "Sketch a fix for the failing test job.",
+      'Sketch a fix for the failing test job.'
     );
-    expect(j.labels[0]).toContain("pipeline fix");
+    expect(j.labels[0]).toContain('pipeline fix');
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
-    expect(turn.prompt).toContain("Sketch a fix for the failing test job.");
-    expect(recordedInputs(j).some((r) => r.promptIsBody === true)).toBe(true);
-    expect(reply).toContain("succeeded");
+    expect(turn.prompt).toContain('Sketch a fix for the failing test job.');
+    expect(recordedInputs(j).some(r => r.promptIsBody === true)).toBe(true);
+    expect(reply).toContain('succeeded');
   });
 
-  it("H5: a first turn with no MR anywhere answers the levers hint — no claim, no run", async () => {
+  it('H5: a first turn with no MR anywhere answers the levers hint — no claim, no run', async () => {
     const j = newJournal();
     const def = new PipelineNode(
-      stubSupport(j, nodeRow({ nodeKey: "pipeline", type: "pipeline" })),
+      stubSupport(j, nodeRow({ nodeKey: 'pipeline', type: 'pipeline' })),
       stubRunner(j, []),
       ctxHelper,
-      { forRepo: async () => ({}) } as unknown as GitHostResolver,
+      { forRepo: async () => ({}) } as unknown as GitHostResolver
     );
     // no flow MR and no branch fact with one — the resolver probe throws
-    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null, mrBranch: null } }, "run now");
+    const reply = await def.chat({ ...ctx, flow: { ...ctx.flow, mrIid: null, mrBranch: null } }, 'run now');
     expect(reply).toBe(PIPELINE_CHAT_HINT);
     expect(j.startAgentInputs).toHaveLength(0);
     expect(j.labels).toEqual([]);
@@ -509,8 +512,8 @@ describe("PipelineNode chat", () => {
 
 // ── build ───────────────────────────────────────────────────────────────────
 
-describe("BuildNode chat", () => {
-  const planArtifact = { id: "art_plan_ft", version: 3, content: "# Approved plan\n\nlogins.", meta: "{}" };
+describe('BuildNode chat', () => {
+  const planArtifact = { id: 'art_plan_ft', version: 3, content: '# Approved plan\n\nlogins.', meta: '{}' };
 
   const make = (node: NodeRow) => {
     const j = newJournal();
@@ -518,39 +521,39 @@ describe("BuildNode chat", () => {
       latestArtifact: (...args: unknown[]) => unknown;
     };
     support.latestArtifact = (...args: unknown[]) =>
-      Promise.resolve((args[2] as { nodeType?: string })?.nodeType === "plan" ? planArtifact : null);
-    const def = new BuildNode(support as NodeSupport, stubRunner(j, ["built it"]), ctxHelper);
+      Promise.resolve((args[2] as { nodeType?: string })?.nodeType === 'plan' ? planArtifact : null);
+    const def = new BuildNode(support as NodeSupport, stubRunner(j, ['built it']), ctxHelper);
     return { def, j };
   };
 
-  it("first turn on a never-run node: the message is the build body (the approved plan rides the input blob)", async () => {
-    const { def, j } = make(nodeRow({ nodeKey: "build", type: "build" }));
-    await def.chat(ctx, "Start with the API routes.");
-    expect(j.labels).toEqual(["build"]);
+  it('first turn on a never-run node: the message is the build body (the approved plan rides the input blob)', async () => {
+    const { def, j } = make(nodeRow({ nodeKey: 'build', type: 'build' }));
+    await def.chat(ctx, 'Start with the API routes.');
+    expect(j.labels).toEqual(['build']);
     const turn = j.startAgentInputs[0] as unknown as { prompt: string };
     // the build template is body-only (plan + checklist render inside it), so
     // the chat body run replaces the body wholesale — exactly the config
     // prompt_body overshoot (promptIsBody semantics, no internal blocks)
-    expect(turn.prompt).toBe("Start with the API routes.");
+    expect(turn.prompt).toBe('Start with the API routes.');
     const recorded = recordedInputs(j)[0];
     // the approved plan + body + model recorded for retry fidelity
     expect(recorded).toMatchObject({
       promptIsBody: true,
-      plan: "# Approved plan\n\nlogins.",
-      prompt: "Start with the API routes.",
+      plan: '# Approved plan\n\nlogins.',
+      prompt: 'Start with the API routes.',
     });
   });
 
-  it("B2: a first turn with nothing materializable answers the levers hint — no claim, no run", async () => {
+  it('B2: a first turn with nothing materializable answers the levers hint — no claim, no run', async () => {
     const j = newJournal();
     // no plan artifact (the base stub's latestArtifact) and no build instance
     // `input_map` mapping — the materializability probe resolves null
-    const support = stubSupport(j, nodeRow({ nodeKey: "build", type: "build" })) as NodeSupport & {
+    const support = stubSupport(j, nodeRow({ nodeKey: 'build', type: 'build' })) as NodeSupport & {
       nodeByType: (...args: unknown[]) => unknown;
     };
     support.nodeByType = () => Promise.resolve(null);
     const def = new BuildNode(support as NodeSupport, stubRunner(j, []), ctxHelper);
-    const reply = await def.chat(ctx, "go");
+    const reply = await def.chat(ctx, 'go');
     expect(reply).toBe(BUILD_CHAT_HINT);
     expect(j.startAgentInputs).toHaveLength(0);
     expect(j.labels).toEqual([]);
@@ -558,129 +561,125 @@ describe("BuildNode chat", () => {
     expect(j.nodePatches).toEqual([]);
   });
 
-  it("second turn after a run: the message is the feedback refine", async () => {
+  it('second turn after a run: the message is the feedback refine', async () => {
     const { def, j } = make(
       nodeRow({
-        nodeKey: "build",
-        type: "build",
-        status: "awaiting_approval",
-        output: { branch: ctx.flow.mrBranch ?? "", latestArtifact: "art_diff" },
-        agentId: "agent_prev",
-      }),
+        nodeKey: 'build',
+        type: 'build',
+        status: 'awaiting_approval',
+        output: { branch: ctx.flow.mrBranch ?? '', latestArtifact: 'art_diff' },
+        agentId: 'agent_prev',
+      })
     );
-    await def.chat(ctx, "Please squash the commits");
+    await def.chat(ctx, 'Please squash the commits');
     const recorded = recordedInputs(j)[0];
-    expect(recorded).toMatchObject({ feedback: "Please squash the commits", prompt: null });
-    expect(removeUndefined(recorded)).not.toHaveProperty("promptIsBody", true);
+    expect(recorded).toMatchObject({ feedback: 'Please squash the commits', prompt: null });
+    expect(removeUndefined(recorded)).not.toHaveProperty('promptIsBody', true);
     const turn = j.startAgentInputs[0] as unknown as { prompt: string; followUpOn: string | null };
-    expect(turn.followUpOn).toBe("agent_prev");
-    expect(turn.prompt).toContain("Please squash the commits");
+    expect(turn.followUpOn).toBe('agent_prev');
+    expect(turn.prompt).toContain('Please squash the commits');
   });
 });
 
 // ── declarative agent ────────────────────────────────────────────────────────
 
-describe("AgentTemplateNode chat", () => {
+describe('AgentTemplateNode chat', () => {
   const make = (node: NodeRow, config: Record<string, unknown>, responses: string[]) => {
     const j = newJournal();
-    const def = new AgentTemplateNode(
-      { id: "nt_ft", name: "Test Agent", description: null, config },
-      "agent_ft",
-      { support: stubSupport(j, node), runner: stubRunner(j, responses), ctxHelper },
-    );
+    const def = new AgentTemplateNode({ id: 'nt_ft', name: 'Test Agent', description: null, config }, 'agent_ft', {
+      support: stubSupport(j, node),
+      runner: stubRunner(j, responses),
+      ctxHelper,
+    });
     return { def, j };
   };
 
   const turn = (j: Journal) => j.startAgentInputs[0] as unknown as { prompt: string; followUpOn: string | null };
 
-  it("first turn on a never-run node: the chat message IS the prompt body (body override, not a refine)", async () => {
-    const { def, j } = make(nodeRow({ nodeKey: "agent_ft", type: "agent" }), {}, ["analysis done"]);
-    const reply = await def.chat(ctx, "Run the auth analysis");
-    expect(j.labels).toContain("test agent");
-    expect(turn(j).prompt).toContain("Run the auth analysis");
+  it('first turn on a never-run node: the chat message IS the prompt body (body override, not a refine)', async () => {
+    const { def, j } = make(nodeRow({ nodeKey: 'agent_ft', type: 'agent' }), {}, ['analysis done']);
+    const reply = await def.chat(ctx, 'Run the auth analysis');
+    expect(j.labels).toContain('test agent');
+    expect(turn(j).prompt).toContain('Run the auth analysis');
     expect(recordedInputs(j)[0]).toMatchObject({
-      prompt: "Run the auth analysis",
-      prompt_source: "modal",
+      prompt: 'Run the auth analysis',
+      prompt_source: 'modal',
     });
-    expect(recordedInputs(j)[0]).not.toHaveProperty("feedback");
-    expect(reply).toBe("analysis done");
+    expect(recordedInputs(j)[0]).not.toHaveProperty('feedback');
+    expect(reply).toBe('analysis done');
   });
 
-  it("json output keeps the RESPONSE FORMAT contract directive on the first-turn body", async () => {
+  it('json output keeps the RESPONSE FORMAT contract directive on the first-turn body', async () => {
     const config = {
-      output: "json",
+      output: 'json',
       output_schema: {
-        type: "object",
-        properties: { cost: { type: "integer" } },
-        required: ["cost"],
+        type: 'object',
+        properties: { cost: { type: 'integer' } },
+        required: ['cost'],
       },
     };
-    const { def, j } = make(nodeRow({ nodeKey: "agent_ft", type: "agent" }), config, ['{"cost":1}']);
-    await def.chat(ctx, "Estimate the cost");
-    expect(turn(j).prompt).toContain("Estimate the cost");
-    expect(turn(j).prompt).toContain("RESPONSE FORMAT");
-    expect(recordedInputs(j)[0]).toMatchObject({ prompt_source: "modal" });
+    const { def, j } = make(nodeRow({ nodeKey: 'agent_ft', type: 'agent' }), config, ['{"cost":1}']);
+    await def.chat(ctx, 'Estimate the cost');
+    expect(turn(j).prompt).toContain('Estimate the cost');
+    expect(turn(j).prompt).toContain('RESPONSE FORMAT');
+    expect(recordedInputs(j)[0]).toMatchObject({ prompt_source: 'modal' });
   });
 
-  it("second turn after a run: the message is the feedback refine with a follow-up session", async () => {
+  it('second turn after a run: the message is the feedback refine with a follow-up session', async () => {
     const { def, j } = make(
       nodeRow({
-        nodeKey: "agent_ft",
-        type: "agent",
-        status: "done",
-        output: { markdown: "prior" },
-        agentId: "agent_prev",
+        nodeKey: 'agent_ft',
+        type: 'agent',
+        status: 'done',
+        output: { markdown: 'prior' },
+        agentId: 'agent_prev',
       }),
       {},
-      ["tightened"],
+      ['tightened']
     );
-    await def.chat(ctx, "Tighten the wording");
-    expect(recordedInputs(j)[0]).toMatchObject({ feedback: "Tighten the wording" });
-    expect(recordedInputs(j)[0]).not.toHaveProperty("prompt");
-    expect(recordedInputs(j)[0]).not.toHaveProperty("prompt_source");
-    expect(turn(j).followUpOn).toBe("agent_1");
-    expect(turn(j).prompt).toContain("Tighten the wording");
+    await def.chat(ctx, 'Tighten the wording');
+    expect(recordedInputs(j)[0]).toMatchObject({ feedback: 'Tighten the wording' });
+    expect(recordedInputs(j)[0]).not.toHaveProperty('prompt');
+    expect(recordedInputs(j)[0]).not.toHaveProperty('prompt_source');
+    expect(turn(j).followUpOn).toBe('agent_1');
+    expect(turn(j).prompt).toContain('Tighten the wording');
   });
 
-  it("a failed node with no output is still a first turn", async () => {
-    const { def, j } = make(
-      nodeRow({ nodeKey: "agent_ft", type: "agent", status: "failed" }),
-      {},
-      ["retried"],
-    );
-    await def.chat(ctx, "Retry the analysis");
-    expect(turn(j).prompt).toContain("Retry the analysis");
+  it('a failed node with no output is still a first turn', async () => {
+    const { def, j } = make(nodeRow({ nodeKey: 'agent_ft', type: 'agent', status: 'failed' }), {}, ['retried']);
+    await def.chat(ctx, 'Retry the analysis');
+    expect(turn(j).prompt).toContain('Retry the analysis');
     expect(recordedInputs(j)[0]).toMatchObject({
-      prompt: "Retry the analysis",
-      prompt_source: "modal",
+      prompt: 'Retry the analysis',
+      prompt_source: 'modal',
     });
   });
 
-  it("a failed node that already published output takes the refine path", async () => {
+  it('a failed node that already published output takes the refine path', async () => {
     const { def, j } = make(
       nodeRow({
-        nodeKey: "agent_ft",
-        type: "agent",
-        status: "failed",
-        output: { markdown: "partial" },
-        agentId: "agent_prev",
+        nodeKey: 'agent_ft',
+        type: 'agent',
+        status: 'failed',
+        output: { markdown: 'partial' },
+        agentId: 'agent_prev',
       }),
       {},
-      ["refined"],
+      ['refined']
     );
-    await def.chat(ctx, "Fix the partial output");
-    expect(recordedInputs(j)[0]).toMatchObject({ feedback: "Fix the partial output" });
-    expect(recordedInputs(j)[0]).not.toHaveProperty("prompt_source");
-    expect(turn(j).followUpOn).toBe("agent_1");
+    await def.chat(ctx, 'Fix the partial output');
+    expect(recordedInputs(j)[0]).toMatchObject({ feedback: 'Fix the partial output' });
+    expect(recordedInputs(j)[0]).not.toHaveProperty('prompt_source');
+    expect(turn(j).followUpOn).toBe('agent_1');
   });
 
-  it("capabilities: promptNode is the instance key and startLabel projects through uiCapabilities", () => {
-    const { def } = make(nodeRow({ nodeKey: "agent_ft", type: "agent" }), {}, []);
+  it('capabilities: promptNode is the instance key and startLabel projects through uiCapabilities', () => {
+    const { def } = make(nodeRow({ nodeKey: 'agent_ft', type: 'agent' }), {}, []);
     expect(def.capabilities.promptNode).toBe(def.key);
-    expect(def.key).toBe("agent_ft");
+    expect(def.key).toBe('agent_ft');
     const ui = uiCapabilities(def.capabilities);
     expect(ui).not.toBeNull();
-    expect(ui?.startLabel).toBe("Run agent");
+    expect(ui?.startLabel).toBe('Run agent');
     expect(ui?.promptNode).toBe(def.key);
   });
 });

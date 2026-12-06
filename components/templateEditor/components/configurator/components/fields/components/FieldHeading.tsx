@@ -1,6 +1,6 @@
-"use client";
+'use client';
 /** A field label with optional help, bound to its control when one is present. */
-import { Info } from "lucide-react";
+import { Info } from 'lucide-react';
 import { FieldLabel, FieldTitle } from '../../../../../../ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../../../ui/tooltip';
 import { promptEditorKeys } from '../../../../../configFieldLogic';
@@ -13,8 +13,8 @@ export function FieldHeading({
   htmlFor?: string;
 }) {
   const isPrompt = promptEditorKeys.has(field.key);
-  const help = field.help ??
-    (isPrompt ? "Type @ to insert an upstream variable — refs resolve at run time." : undefined);
+  const help =
+    field.help ?? (isPrompt ? 'Type @ to insert an upstream variable — refs resolve at run time.' : undefined);
   const label = isPrompt ? (
     <FieldTitle>{field.label}</FieldTitle>
   ) : (
@@ -36,9 +36,7 @@ export function FieldHeading({
           >
             <Info size={12} />
           </TooltipTrigger>
-          <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
-            {help}
-          </TooltipContent>
+          <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">{help}</TooltipContent>
         </Tooltip>
       )}
     </div>

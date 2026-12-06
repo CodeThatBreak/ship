@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** Cap for echoing an upstream response body into an error message. */
 const MAX_UPSTREAM_BODY_CHARS = 500;
@@ -10,7 +10,7 @@ export const redactSecretsInText = (text: string, secrets: readonly string[]): s
   let out = text;
   for (const secret of secrets) {
     if (secret.length < 4) continue;
-    out = out.split(secret).join("••••");
+    out = out.split(secret).join('••••');
   }
   return out;
 };

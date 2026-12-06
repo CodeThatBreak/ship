@@ -1,18 +1,23 @@
-"use client";
-import { useCallback, useState } from "react";
-import { KeyRound, Pencil, Trash2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { SECRET_MASK } from "../constants";
+'use client';
+import { useCallback, useState } from 'react';
+import { KeyRound, Pencil, Trash2 } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { SECRET_MASK } from '../constants';
 
 /**
  * One set secret: name (values are write-only, so only the mask badge shows)
  * plus an edit action and a two-step inline delete (the trash button flips
  * into Confirm/Cancel before the real delete fires).
  */
-export function SecretRow({ name, pending, onEdit, onDelete }: {
+export function SecretRow({
+  name,
+  pending,
+  onEdit,
+  onDelete,
+}: {
   name: string;
   pending?: boolean;
   onEdit: (name: string) => void;
@@ -33,11 +38,11 @@ export function SecretRow({ name, pending, onEdit, onDelete }: {
       <div className="flex-1 min-w-0">
         <div className="flex items-center gap-2 min-w-0">
           <span className="font-mono text-[13px] truncate leading-tight">{name}</span>
-          <Badge variant="outline" className="font-mono text-[10.5px] shrink-0">{SECRET_MASK}</Badge>
+          <Badge variant="outline" className="font-mono text-[10.5px] shrink-0">
+            {SECRET_MASK}
+          </Badge>
         </div>
-        <div className="mt-1 text-muted-foreground text-[11.5px] truncate">
-          referenced as {`{{secrets.${name}}}`}
-        </div>
+        <div className="mt-1 text-muted-foreground text-[11.5px] truncate">referenced as {`{{secrets.${name}}}`}</div>
       </div>
       <div className="flex items-center gap-0.5 shrink-0">
         {confirming ? (

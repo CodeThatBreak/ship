@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import type { AgentOutputRequest } from "./types/agentOutput";
-import type { NodeSupport } from "../nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { AGENT_OUTPUT_ERROR, AgentOutputError } from "../agent/outputError/outputErrorExports";
-import { RETRYABLE_OUTPUT_ERRORS } from "./constants/agentOutput";
+import type { AgentOutputRequest } from './types/agentOutput';
+import type { NodeSupport } from '../nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../agent/outputError/outputErrorExports';
+import { RETRYABLE_OUTPUT_ERRORS } from './constants/agentOutput';
 
 /**
  * The one agent-output pipeline (Invariant 6, engine overhaul step 05): every
@@ -57,7 +57,7 @@ export class AgentOutputPipeline {
             req,
             EVENT_KIND.OUTPUT_EXHAUSTED,
             `${req.label}: output contract still violated after ${req.budget} feedback retry(ies) (${e.code}) — failing`,
-            { code: e.code, budget: req.budget, issues: e.detail.issues },
+            { code: e.code, budget: req.budget, issues: e.detail.issues }
           );
           throw e;
         }
@@ -65,7 +65,7 @@ export class AgentOutputPipeline {
           req,
           EVENT_KIND.OUTPUT_RETRY,
           `${req.label}: output contract failed — retrying with feedback (${e.code})`,
-          { code: e.code, attempt: attempt + 1, budget: req.budget, issues: e.detail.issues },
+          { code: e.code, attempt: attempt + 1, budget: req.budget, issues: e.detail.issues }
         );
         text = await req.executeRetry(await req.retryPrompt(e, attempt + 1), attempt + 1);
         continue;
@@ -74,7 +74,12 @@ export class AgentOutputPipeline {
     }
   }
 
-  private async emit(req: AgentOutputRequest<unknown>, kind: string, message: string, data: Record<string, unknown>): Promise<void> {
+  private async emit(
+    req: AgentOutputRequest<unknown>,
+    kind: string,
+    message: string,
+    data: Record<string, unknown>
+  ): Promise<void> {
     await this.support.emit(req.ctx.flow.id, req.nodeId, kind, message, data);
   }
 }

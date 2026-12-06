@@ -1,13 +1,13 @@
-"use client";
-import { ListChecks, Pencil, Plus, Save, X } from "lucide-react";
-import type { PlanStepRow } from "@/types/flow";
-import { PLAN_STEP_STATUS } from "../../constants/planConstants";
-import { ACTION_TYPES } from "../../constants/action";
-import { PlanStepItem } from "./PlanStepItem";
-import { PlanStepDraftRow } from "./PlanStepDraftRow";
-import { usePlanStepDrafts } from "../../hooks/usePlanStepDrafts";
-import { usePlanAction } from "../../hooks/usePlanAction";
-import { Button } from "@/components/ui/button";
+'use client';
+import { ListChecks, Pencil, Plus, Save, X } from 'lucide-react';
+import type { PlanStepRow } from '@/types/flow';
+import { PLAN_STEP_STATUS } from '../../constants/planConstants';
+import { ACTION_TYPES } from '../../constants/action';
+import { PlanStepItem } from './PlanStepItem';
+import { PlanStepDraftRow } from './PlanStepDraftRow';
+import { usePlanStepDrafts } from '../../hooks/usePlanStepDrafts';
+import { usePlanAction } from '../../hooks/usePlanAction';
+import { Button } from '@/components/ui/button';
 import {
   Trace,
   TraceCollapsible,
@@ -17,8 +17,8 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "@/components/ui/trace";
-import { cn } from "@/lib/utils";
+} from '@/components/ui/trace';
+import { cn } from '@/lib/utils';
 
 /**
  * The editable structured-plan checklist, laid out per the shadcn ai-elements
@@ -44,12 +44,11 @@ export default function PlanSteps({
   className?: string;
 }) {
   const { onAction } = usePlanAction(flowId);
-  const { editing, drafts, startEdit, cancel, save, patch, addDraft, removeAt } =
-    usePlanStepDrafts(steps, onAction);
+  const { editing, drafts, startEdit, cancel, save, patch, addDraft, removeAt } = usePlanStepDrafts(steps, onAction);
 
   if (!steps.length && !editable) return null;
 
-  const done = steps.filter((s) => s.status === PLAN_STEP_STATUS.DONE).length;
+  const done = steps.filter(s => s.status === PLAN_STEP_STATUS.DONE).length;
   const allDone = steps.length > 0 && done === steps.length;
   const canToggle = Boolean(editable || highlight);
   const toggleStep = (s: PlanStepRow) =>
@@ -57,15 +56,12 @@ export default function PlanSteps({
       type: ACTION_TYPES.SET_PLAN_STEP,
       payload: {
         stepId: s.id,
-        status:
-          s.status === PLAN_STEP_STATUS.DONE
-            ? PLAN_STEP_STATUS.PENDING
-            : PLAN_STEP_STATUS.DONE,
+        status: s.status === PLAN_STEP_STATUS.DONE ? PLAN_STEP_STATUS.PENDING : PLAN_STEP_STATUS.DONE,
       },
     });
 
   return (
-    <Trace className={cn("min-w-0", className)}>
+    <Trace className={cn('min-w-0', className)}>
       <TraceCollapsible defaultOpen>
         {/* header row — action buttons render beside the trigger, not inside it */}
         <div className="flex w-full items-center justify-between gap-2">
@@ -74,13 +70,9 @@ export default function PlanSteps({
               <TraceIcon>
                 <ListChecks />
               </TraceIcon>
-              <TraceTitle className="text-sm font-semibold text-foreground">
-                Plan checklist
-              </TraceTitle>
+              <TraceTitle className="text-sm font-semibold text-foreground">Plan checklist</TraceTitle>
               {steps.length > 0 && (
-                <TraceDescription
-                  className={allDone ? "text-success/80" : undefined}
-                >
+                <TraceDescription className={allDone ? 'text-success/80' : undefined}>
                   {done}/{steps.length} done
                 </TraceDescription>
               )}
@@ -97,12 +89,7 @@ export default function PlanSteps({
                 <Button size="xs" variant="secondary" onClick={cancel}>
                   <X size={13} /> Cancel
                 </Button>
-                <Button
-                  size="xs"
-                  variant="default"
-                  onClick={save}
-                  disabled={!drafts.some((d) => d.title.trim())}
-                >
+                <Button size="xs" variant="default" onClick={save} disabled={!drafts.some(d => d.title.trim())}>
                   <Save size={13} /> Save steps
                 </Button>
               </>
@@ -114,13 +101,8 @@ export default function PlanSteps({
           {/* view mode */}
           {!editing && (
             <div className="grid gap-1 py-1">
-              {steps.map((s) => (
-                <PlanStepItem
-                  key={s.id}
-                  step={s}
-                  canToggle={canToggle}
-                  onToggle={toggleStep}
-                />
+              {steps.map(s => (
+                <PlanStepItem key={s.id} step={s} canToggle={canToggle} onToggle={toggleStep} />
               ))}
               {steps.length === 0 && (
                 <p className="text-xs text-muted-foreground py-1">
@@ -134,20 +116,9 @@ export default function PlanSteps({
           {editing && (
             <div className="grid gap-2.5">
               {drafts.map((d, i) => (
-                <PlanStepDraftRow
-                  key={d.clientId}
-                  draft={d}
-                  index={i}
-                  onPatch={patch}
-                  onRemove={removeAt}
-                />
+                <PlanStepDraftRow key={d.clientId} draft={d} index={i} onPatch={patch} onRemove={removeAt} />
               ))}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="justify-self-start"
-                onClick={addDraft}
-              >
+              <Button size="sm" variant="ghost" className="justify-self-start" onClick={addDraft}>
                 <Plus size={13} /> Add step
               </Button>
             </div>

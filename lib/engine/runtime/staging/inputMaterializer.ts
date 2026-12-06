@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { buildFlowContext } from "../../context/flowVariables";
-import { EVENT_KIND } from "../../constants/vocabulary";
-import type { FlowCtx } from "../../nodes/shared/nodeSharedExports";
-import { templateStore } from "../../templates/templateStore";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import type { StageRunnerHost } from "../flowEngineHost";
+import { buildFlowContext } from '../../context/flowVariables';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import { templateStore } from '../../templates/templateStore';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import type { StageRunnerHost } from '../flowEngineHost';
 
 /**
  * InputMaterializer — the staging cluster's input half: the upstream outputs
@@ -24,7 +24,7 @@ import type { StageRunnerHost } from "../flowEngineHost";
 export class InputMaterializer {
   constructor(
     private readonly host: StageRunnerHost,
-    private readonly events: TransitionEvents,
+    private readonly events: TransitionEvents
   ) {}
 
   /**
@@ -36,13 +36,14 @@ export class InputMaterializer {
    */
   async inheritedInput(flowId: string, nodeKey: string, ctx: FlowCtx): Promise<Record<string, unknown>> {
     const parents = ((await templateStore.graphForFlow(flowId))?.edges ?? [])
-      .filter((e) => e.kind === "next" && e.to === nodeKey)
-      .map((e) => e.from);
+      .filter(e => e.kind === 'next' && e.to === nodeKey)
+      .map(e => e.from);
     const nodesMap = (await buildFlowContext(ctx)).nodes;
     const out: Record<string, unknown> = {};
     const producers = new Map<string, string[]>();
     for (const p of parents) {
-      const output: Record<string, unknown> = (nodesMap[p] as { output?: Record<string, unknown> } | undefined)?.output ?? {};
+      const output: Record<string, unknown> =
+        (nodesMap[p] as { output?: Record<string, unknown> } | undefined)?.output ?? {};
       for (const key of Object.keys(output)) {
         out[key] = output[key];
         producers.set(key, [...(producers.get(key) ?? []), p]);
@@ -54,10 +55,14 @@ export class InputMaterializer {
     // overlap instead of guessing which value downstream consumed.
     const collisions = [...producers.entries()].filter(([, ps]) => ps.length > 1);
     if (collisions.length) {
-      const described = collisions.map(([key, ps]) => `${key} (${ps.join(", ")})`).join(", ");
-      await this.events.emit(flowId, nodeKey, EVENT_KIND.LOG,
+      const described = collisions.map(([key, ps]) => `${key} (${ps.join(', ')})`).join(', ');
+      await this.events.emit(
+        flowId,
+        nodeKey,
+        EVENT_KIND.LOG,
         `${nodeKey}: inherited-input collision — several upstream outputs share keys, last writer wins: ${described}`,
-        { nodeKey, collisions: collisions.map(([key, ps]) => ({ field: key, producers: ps })) });
+        { nodeKey, collisions: collisions.map(([key, ps]) => ({ field: key, producers: ps })) }
+      );
     }
     // split children (agent-node split plan §2.1): the own unit rides the run
     // input — `{{input.unit.*}}` — alongside any inherited parent outputs

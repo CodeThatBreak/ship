@@ -3,8 +3,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 
 export type FormValidationResult<Values, ValidationError> =
-  | { ok: true; values: Values }
-  | { ok: false; error: ValidationError };
+  { ok: true; values: Values } | { ok: false; error: ValidationError };
 
 export type UseFormStateOptions<Values extends Record<string, unknown>, ValidationError> = {
   initialValues: Values;
@@ -65,12 +64,15 @@ export function useFormState<Values extends Record<string, unknown>, ValidationE
     setSubmissionError(null);
   }, []);
 
-  const setValue = useCallback((key: string, value: unknown) => {
-    const nextValues = { ...valuesRef.current, [key]: value };
-    valuesRef.current = nextValues;
-    setValues(nextValues);
-    clearErrors();
-  }, [clearErrors]);
+  const setValue = useCallback(
+    (key: string, value: unknown) => {
+      const nextValues = { ...valuesRef.current, [key]: value };
+      valuesRef.current = nextValues;
+      setValues(nextValues);
+      clearErrors();
+    },
+    [clearErrors]
+  );
 
   const validateForm = useCallback((): FormValidationResult<Values, ValidationError> => {
     const result = validate(valuesRef.current);

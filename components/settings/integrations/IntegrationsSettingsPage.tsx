@@ -1,21 +1,21 @@
-"use client";
-import { useState } from "react";
-import { Cpu, GitBranch, ListTree, Link2, XCircle } from "lucide-react";
-import { GitTab } from "./GitTab";
-import { TaskTab } from "./TaskTab";
-import { HarnessTab } from "./HarnessTab";
-import { useSettingsPageError } from "../hooks/useSettingsPageError";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import { ControlledTabs } from "@/components/shared/ControlledTabs";
-import { TabsContent } from "@/components/ui/tabs";
-import { INTEGRATIONS_TAB, type IntegrationsTab } from "./constants/tabs";
+'use client';
+import { useState } from 'react';
+import { Cpu, GitBranch, ListTree, Link2, XCircle } from 'lucide-react';
+import { GitTab } from './GitTab';
+import { TaskTab } from './TaskTab';
+import { HarnessTab } from './HarnessTab';
+import { useSettingsPageError } from '../hooks/useSettingsPageError';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { TabsContent } from '@/components/ui/tabs';
+import { INTEGRATIONS_TAB, type IntegrationsTab } from './constants/tabs';
 
 const INTEGRATIONS_TABS = [
-  { value: INTEGRATIONS_TAB.GIT, label: "Git", icon: GitBranch },
-  { value: INTEGRATIONS_TAB.TASK, label: "Task", icon: ListTree },
-  { value: INTEGRATIONS_TAB.HARNESS, label: "Harness", icon: Cpu },
+  { value: INTEGRATIONS_TAB.GIT, label: 'Git', icon: GitBranch },
+  { value: INTEGRATIONS_TAB.TASK, label: 'Task', icon: ListTree },
+  { value: INTEGRATIONS_TAB.HARNESS, label: 'Harness', icon: Cpu },
 ] as const;
 
 /** Settings → Integrations client island — each tab owns its instance queries. */

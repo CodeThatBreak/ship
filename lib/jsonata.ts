@@ -7,4 +7,4 @@ export {
   lintJsonata,
   templateRefs,
   type EvalResult,
-} from "./jsonata/eval";
+} from './jsonata/eval';

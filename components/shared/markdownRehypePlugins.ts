@@ -1,19 +1,19 @@
-import rehypeSanitize, { defaultSchema } from "rehype-sanitize";
-import { harden } from "rehype-harden";
-import { defaultRehypePlugins } from "streamdown";
-import type { PluggableList } from "unified";
+import rehypeSanitize, { defaultSchema } from 'rehype-sanitize';
+import { harden } from 'rehype-harden';
+import { defaultRehypePlugins } from 'streamdown';
+import type { PluggableList } from 'unified';
 
 const sanitizeSchema = {
   ...defaultSchema,
-  clobberPrefix: "",
+  clobberPrefix: '',
   protocols: {
     ...defaultSchema.protocols,
-    href: [...(defaultSchema.protocols?.href ?? []), "tel", "streamdown"],
-    src: [...(defaultSchema.protocols?.src ?? []), "streamdown"],
+    href: [...(defaultSchema.protocols?.href ?? []), 'tel', 'streamdown'],
+    src: [...(defaultSchema.protocols?.src ?? []), 'streamdown'],
   },
   attributes: {
     ...defaultSchema.attributes,
-    code: [...(defaultSchema.attributes?.code ?? []), "metastring"],
+    code: [...(defaultSchema.attributes?.code ?? []), 'metastring'],
   },
 };
 
@@ -25,8 +25,8 @@ export const markdownRehypePlugins: PluggableList = [
     harden,
     {
       allowedImagePrefixes: [],
-      allowedLinkPrefixes: ["*"],
-      allowedProtocols: ["https", "mailto"],
+      allowedLinkPrefixes: ['*'],
+      allowedProtocols: ['https', 'mailto'],
       allowDataImages: false,
     },
   ],

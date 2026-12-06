@@ -1,31 +1,25 @@
-"use client";
-import { useCallback } from "react";
-import { boilerplateFor, NODE_KIND_DESCRIPTIONS } from "@/components/templateEditor/boilerplate";
+'use client';
+import { useCallback } from 'react';
+import { boilerplateFor, NODE_KIND_DESCRIPTIONS } from '@/components/templateEditor/boilerplate';
 import {
   KIND_ICONS,
   defaultNodeTrigger,
   nextDraftName,
   START_NODE_TEMPLATE_ID,
   uniqueKey,
-} from "@/components/templateEditor/draft";
-import { CATALOG_KEY } from "@/constants/nodeKind";
+} from '@/components/templateEditor/draft';
+import { CATALOG_KEY } from '@/constants/nodeKind';
 import {
   DEFAULT_NEW_NODE_NAME,
   DEFAULT_NODE_ICON,
   DRAFT_ID_PREFIX,
   EDITOR_NODE_KIND,
-} from "../../constants/editorGraph";
-import { EDITOR_MESSAGES } from "../../constants/editorMessages";
-import { placeNewNodeIntoLayout } from "./placeNewNodeIntoLayout";
-import type { DraftKind, EditorDraftContext, PlacementOpts } from "./types";
+} from '../../constants/editorGraph';
+import { EDITOR_MESSAGES } from '../../constants/editorMessages';
+import { placeNewNodeIntoLayout } from './placeNewNodeIntoLayout';
+import type { DraftKind, EditorDraftContext, PlacementOpts } from './types';
 
-export const useEditorNodePlacement = ({
-  machine,
-  layout,
-  builderApi,
-  drawers,
-  draftSeq,
-}: EditorDraftContext) => {
+export const useEditorNodePlacement = ({ machine, layout, builderApi, drawers, draftSeq }: EditorDraftContext) => {
   const { draftRef, apply, setNotice } = machine;
   const { setPositions } = layout;
   const { setNodeDrawer, setPlacedKey } = drawers;
@@ -36,11 +30,9 @@ export const useEditorNodePlacement = ({
       if (!cur) return null;
       const key = uniqueKey(opts.name || DEFAULT_NEW_NODE_NAME, cur.nodes);
       placeNewNodeIntoLayout(key, cur, builderApi, setPositions);
-      apply((d) => ({
+      apply(d => ({
         ...d,
-        pendingDefs: opts.draftDef
-          ? { ...d.pendingDefs, [opts.draftDef.draftId]: opts.draftDef }
-          : d.pendingDefs,
+        pendingDefs: opts.draftDef ? { ...d.pendingDefs, [opts.draftDef.draftId]: opts.draftDef } : d.pendingDefs,
         nodes: [
           ...d.nodes,
           {
@@ -65,26 +57,18 @@ export const useEditorNodePlacement = ({
       setNotice(EDITOR_MESSAGES.NODE_PLACED);
       return key;
     },
-    [draftRef, apply, builderApi, setPositions, setNotice, setNodeDrawer, setPlacedKey],
+    [draftRef, apply, builderApi, setPositions, setNotice, setNodeDrawer, setPlacedKey]
   );
 
   const addCatalogNode = useCallback(
-    (
-      nodeTemplateId: string,
-      isBuiltin: boolean,
-      catalogKey: string,
-      name: string,
-    ) => {
+    (nodeTemplateId: string, isBuiltin: boolean, catalogKey: string, name: string) => {
       const cur = draftRef.current;
       if (!cur) return;
-      if (isBuiltin && cur.nodes.some((n) => n.nodeTemplateId === nodeTemplateId)) {
+      if (isBuiltin && cur.nodes.some(n => n.nodeTemplateId === nodeTemplateId)) {
         setNotice(EDITOR_MESSAGES.duplicateCatalogNode(name));
         return;
       }
-      if (
-        catalogKey === CATALOG_KEY.START &&
-        cur.nodes.some((n) => n.nodeTemplateId === START_NODE_TEMPLATE_ID)
-      ) {
+      if (catalogKey === CATALOG_KEY.START && cur.nodes.some(n => n.nodeTemplateId === START_NODE_TEMPLATE_ID)) {
         setNotice(EDITOR_MESSAGES.START_NODE_ALREADY_PRESENT);
         return;
       }
@@ -97,7 +81,7 @@ export const useEditorNodePlacement = ({
         catalogKey,
       });
     },
-    [draftRef, addInstance, setNotice],
+    [draftRef, addInstance, setNotice]
   );
 
   const addKindNode = useCallback(
@@ -124,7 +108,7 @@ export const useEditorNodePlacement = ({
         },
       });
     },
-    [draftRef, addInstance, draftSeq],
+    [draftRef, addInstance, draftSeq]
   );
 
   return { addCatalogNode, addKindNode };

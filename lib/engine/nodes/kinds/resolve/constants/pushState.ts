@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The engine-verified push state of the resolve run's fix toward the remote MR
@@ -8,12 +8,12 @@ import "server-only";
  */
 export const PUSH_STATE = {
   /** the MR head on the host holds the fix */
-  PUSHED: "pushed",
+  PUSHED: 'pushed',
   /** the agent committed locally but the remote branch does not have the commits */
-  LOCAL_ONLY: "local_only",
+  LOCAL_ONLY: 'local_only',
   /** no code movement anywhere */
-  NONE: "none",
+  NONE: 'none',
   /** the MR state could not be verified — behaves as `none` for effects */
-  UNKNOWN: "unknown",
+  UNKNOWN: 'unknown',
 } as const;
 export type PushState = (typeof PUSH_STATE)[keyof typeof PUSH_STATE];

@@ -11,14 +11,14 @@
 /* eslint-disable @typescript-eslint/no-require-imports */
 // CJS is mandatory here: a --require hook runs before any module system
 // loads, so ESM/import syntax is not available to it.
-const Module = require("module");
-const path = require("path");
+const Module = require('module');
+const path = require('path');
 
-const ROOT = path.resolve(__dirname, "..", "node_modules", ".cache", "promptparity");
+const ROOT = path.resolve(__dirname, '..', 'node_modules', '.cache', 'promptparity');
 const origResolve = Module._resolveFilename;
 
 Module._resolveFilename = function (request, parent, ...rest) {
-  if (request.startsWith("@/")) {
+  if (request.startsWith('@/')) {
     request = path.join(ROOT, request.slice(2));
   }
   return origResolve.call(this, request, parent, ...rest);

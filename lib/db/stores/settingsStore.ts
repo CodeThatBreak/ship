@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { z } from "zod";
-import type { Database, QueryExecutor } from "../database";
+import type { z } from 'zod';
+import type { Database, QueryExecutor } from '../database';
 
 /** App-level settings (execution defaults, local agent options). */
 export class SettingsStore {
@@ -11,7 +11,7 @@ export class SettingsStore {
     key: string,
     schema: S,
     fallback: z.infer<S>,
-    tx?: QueryExecutor,
+    tx?: QueryExecutor
   ): Promise<z.infer<S>> {
     const row = await (tx ?? this.db.prisma).setting.findUnique({ where: { key } });
     if (!row) return fallback;

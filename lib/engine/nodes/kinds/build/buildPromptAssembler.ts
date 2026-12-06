@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { prompts } from "../../../prompts/promptLibrary";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { FlowContextHelper, FlowCtx } from "../../shared/nodeSharedExports";
-import { BuildRunSupport } from "./buildRunSupport";
-import { buildBuildPromptContext } from "./buildPromptContext";
+import { prompts } from '../../../prompts/promptLibrary';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import { BuildRunSupport } from './buildRunSupport';
+import { buildBuildPromptContext } from './buildPromptContext';
 
 /**
  * BuildPromptAssembler — the build kind's ONE prompt assembly path
@@ -26,7 +26,7 @@ import { buildBuildPromptContext } from "./buildPromptContext";
 export class BuildPromptAssembler {
   constructor(
     private readonly buildRun: BuildRunSupport,
-    private readonly ctxHelper: FlowContextHelper,
+    private readonly ctxHelper: FlowContextHelper
   ) {}
 
   /**
@@ -46,7 +46,7 @@ export class BuildPromptAssembler {
        *  the run builds on one — replaces the knob-derived branch the
        *  assembly would otherwise compute */
       branch?: string;
-    },
+    }
   ): Promise<{ configBody: string | null; assembly: ReturnType<typeof prompts.assemblePrompt> }> {
     // the caller's named branch wins (C1); otherwise the knob-derived branch.
     // The branch feeds the local-mode instruction wording only — it is NOT a

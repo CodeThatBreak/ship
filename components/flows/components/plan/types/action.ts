@@ -34,9 +34,4 @@ type SelectVersionAction = {
 };
 
 export type Action =
-  | RetryAction
-  | PlanCancelAction
-  | ApproveAction
-  | SetPlanStepAction
-  | UpdatePlanStepsAction
-  | SelectVersionAction;
+  RetryAction | PlanCancelAction | ApproveAction | SetPlanStepAction | UpdatePlanStepsAction | SelectVersionAction;

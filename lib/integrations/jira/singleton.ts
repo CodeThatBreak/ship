@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { getDb } from "../../db/dbAccess";
-import { JiraService } from "./service";
+import { getDb } from '../../db/dbAccess';
+import { JiraService } from './service';
 
 const createJiraService = (): JiraService => {
   let inner: JiraService | undefined;
@@ -11,9 +11,7 @@ const createJiraService = (): JiraService => {
         inner = new JiraService(getDb().jiraInstances);
       }
       const value = inner[prop];
-      return typeof value === "function"
-        ? (value as (...args: never[]) => unknown).bind(inner)
-        : value;
+      return typeof value === 'function' ? (value as (...args: never[]) => unknown).bind(inner) : value;
     },
   });
 };

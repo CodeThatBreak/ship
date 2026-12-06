@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { HostComment } from "../../ports/gitHost";
-import { COMMENT_STATUS } from "../../constants/vocabulary";
+import { db } from '../../../db/app';
+import type { HostComment } from '../../ports/gitHost';
+import { COMMENT_STATUS } from '../../constants/vocabulary';
 
 /**
  * MR comment upserts for git-host ingestion (flow engine webhook paths).
@@ -37,9 +37,9 @@ export class CommentStore {
         if (status === COMMENT_STATUS.OPEN) newOpen++;
       } else if (existing.status !== status) {
         if (
-          existing.status === COMMENT_STATUS.RESOLVED
-          && existing.resolvedBy === "agent"
-          && status === COMMENT_STATUS.OPEN
+          existing.status === COMMENT_STATUS.RESOLVED &&
+          existing.resolvedBy === 'agent' &&
+          status === COMMENT_STATUS.OPEN
         ) {
           continue;
         }

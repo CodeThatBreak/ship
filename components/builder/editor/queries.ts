@@ -1,13 +1,13 @@
-import { queryOptions } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import type { EditorRepoChoice, EditorTaskProvider } from "@/types/templateEditor";
+import { queryOptions } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import type { EditorRepoChoice, EditorTaskProvider } from '@/types/templateEditor';
 
 type ReposPayload = { repos?: EditorRepoChoice[] };
 
 const loadRepoChoices = async (): Promise<EditorRepoChoice[]> => {
-  const payload = await fetchJson<ReposPayload>("/api/repos");
-  return (payload.repos ?? []).map((r) => ({
+  const payload = await fetchJson<ReposPayload>('/api/repos');
+  return (payload.repos ?? []).map(r => ({
     id: r.id,
     name: r.name,
     localPath: r.localPath ?? null,
@@ -25,7 +25,7 @@ export const fetchRepoChoices = loadRepoChoices;
 type TaskProvidersPayload = { providers?: EditorTaskProvider[] };
 
 const loadTaskProviders = async (): Promise<EditorTaskProvider[]> => {
-  const payload = await fetchJson<TaskProvidersPayload>("/api/tasks/providers");
+  const payload = await fetchJson<TaskProvidersPayload>('/api/tasks/providers');
   return payload.providers ?? [];
 };
 

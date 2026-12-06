@@ -1,11 +1,11 @@
-import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from "react";
+import type { Dispatch, MutableRefObject, RefObject, SetStateAction } from 'react';
 import type { BuilderApi } from '@/components/templateEditor/components/builder/BuilderCanvas';
-import type { Draft } from "@/components/templateEditor/draft";
-import type { DraftNodeDef, EditorNode } from "@/components/templateEditor/types";
-import type { NodePositionsApi } from "@/components/templateEditor/hooks/useNodePositions";
-import type { TemplateDraftMachine } from "@/components/templateEditor/hooks/useTemplateDraft";
+import type { Draft } from '@/components/templateEditor/draft';
+import type { DraftNodeDef, EditorNode } from '@/components/templateEditor/types';
+import type { NodePositionsApi } from '@/components/templateEditor/hooks/useNodePositions';
+import type { TemplateDraftMachine } from '@/components/templateEditor/hooks/useTemplateDraft';
 
-import type { NodeKind } from "@/constants/nodeKind";
+import type { NodeKind } from '@/constants/nodeKind';
 
 /** Draft instance ids never collide within a session (monotonic). */
 export type DraftKind = NodeKind;
@@ -43,12 +43,7 @@ export interface EditorActionsApi {
   duplicateNode: (key: string) => void;
   addEdge: (from: string, to: string, branchLabel?: string | null) => void;
   tidyLayout: () => void;
-  addCatalogNode: (
-    nodeTemplateId: string,
-    isBuiltin: boolean,
-    catalogKey: string,
-    name: string,
-  ) => void;
+  addCatalogNode: (nodeTemplateId: string, isBuiltin: boolean, catalogKey: string, name: string) => void;
   addKindNode: (kind: DraftKind) => void;
 }
 

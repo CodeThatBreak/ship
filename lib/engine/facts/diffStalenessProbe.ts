@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
-import { db } from "../../db/app";
-import type { ArtifactRow } from "../../db/rows";
-import { localGit } from "../../git/local";
-import { ARTIFACT_KIND } from "../constants/vocabulary";
-import { DIFF_FACT_META } from "./constants/diffFactMeta";
-import type { DiffStaleness } from "./types/diffStaleness";
+import fs from 'fs';
+import path from 'path';
+import { db } from '../../db/app';
+import type { ArtifactRow } from '../../db/rows';
+import { localGit } from '../../git/local';
+import { ARTIFACT_KIND } from '../constants/vocabulary';
+import { DIFF_FACT_META } from './constants/diffFactMeta';
+import type { DiffStaleness } from './types/diffStaleness';
 
 /** The staleness read the artifact detail payload carries (Task 08) — the
  *  shape lives in `types/diffStaleness.ts` (class files are pure). */
@@ -29,11 +29,11 @@ export class DiffStalenessProbe {
   async describe(artifact: ArtifactRow): Promise<ArtifactRow & Partial<DiffStaleness>> {
     if (artifact.kind !== ARTIFACT_KIND.DIFF) return artifact;
     const meta = artifact.meta;
-    if (!meta || typeof meta !== "object" || Array.isArray(meta)) return artifact;
+    if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return artifact;
     const branch = meta[DIFF_FACT_META.BRANCH];
     const headSha = meta[DIFF_FACT_META.HEAD_SHA];
-    if (typeof branch !== "string" || !branch) return artifact;
-    if (typeof headSha !== "string" || !headSha) return artifact;
+    if (typeof branch !== 'string' || !branch) return artifact;
+    if (typeof headSha !== 'string' || !headSha) return artifact;
     const live = await this.liveHeadSha(artifact.flowId, branch);
     if (live == null) return artifact;
     return { ...artifact, branchHeadStale: live !== headSha };
@@ -56,7 +56,7 @@ export class DiffStalenessProbe {
     const repo = flow.repoId ? await db.repoById(flow.repoId) : null;
     const dirs = [flow.worktreeDir, repo?.localPath ?? null].filter((d): d is string => Boolean(d));
     for (const dir of dirs) {
-      if (!fs.existsSync(path.join(dir, ".git"))) continue;
+      if (!fs.existsSync(path.join(dir, '.git'))) continue;
       const sha = await localGit.resolveSha(dir, gitRef);
       if (sha) return sha;
     }

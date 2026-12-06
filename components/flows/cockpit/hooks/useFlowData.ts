@@ -1,8 +1,8 @@
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import type { FlowData } from "@/types/flow";
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import type { FlowData } from '@/types/flow';
 
 /**
  * The flow's live snapshot (§2.2 feature hook): the server loader's snapshot is

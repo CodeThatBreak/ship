@@ -1,22 +1,19 @@
-"use client";
-import { useCallback, useSyncExternalStore } from "react";
-import {
-  NOTIFICATION_TOGGLE_ACTION,
-  type NotificationToggleState,
-} from "../constants/nodeNotifications";
+'use client';
+import { useCallback, useSyncExternalStore } from 'react';
+import { NOTIFICATION_TOGGLE_ACTION, type NotificationToggleState } from '../constants/nodeNotifications';
 import {
   readNotificationPermission,
   requestNotificationPermission,
   SERVER_NOTIFICATION_PERMISSION,
   subscribeNotificationPermission,
-} from "../utils/desktopNotification";
+} from '../utils/desktopNotification';
 import {
   readNotificationPreference,
   SERVER_NOTIFICATION_PREFERENCE,
   subscribeNotificationPreference,
   writeNotificationPreference,
-} from "../utils/notificationPreference";
-import { notificationToggleAction, notificationToggleState } from "../utils/nodeCompletion";
+} from '../utils/notificationPreference';
+import { notificationToggleAction, notificationToggleState } from '../utils/nodeCompletion';
 
 export type DesktopNotificationToggle = {
   state: NotificationToggleState;
@@ -40,12 +37,12 @@ export const useDesktopNotificationToggle = (): DesktopNotificationToggle => {
   const enabled = useSyncExternalStore(
     subscribeNotificationPreference,
     readNotificationPreference,
-    () => SERVER_NOTIFICATION_PREFERENCE,
+    () => SERVER_NOTIFICATION_PREFERENCE
   );
   const permission = useSyncExternalStore(
     subscribeNotificationPermission,
     readNotificationPermission,
-    () => SERVER_NOTIFICATION_PERMISSION,
+    () => SERVER_NOTIFICATION_PERMISSION
   );
   const state = notificationToggleState(enabled, permission);
 

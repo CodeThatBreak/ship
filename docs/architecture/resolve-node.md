@@ -16,12 +16,12 @@ It is also composable on its own (see [`resolve-external-branch.md`](./resolve-e
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; a message re-runs the resolve with the text as developer `instructions`. |
-| `chatMode` | — | Not set; the generic `NodeChat` rail is used. |
-| `promptNode` | — | Not set; the prompt modal targets the node by key (`node=resolve`). |
-| `panelTitle` | `Comment resolution` | Panel header title. |
+| Field        | Value                | UI / engine effect                                                                           |
+| ------------ | -------------------- | -------------------------------------------------------------------------------------------- |
+| `refinable`  | `true`               | Chat rail is shown; a message re-runs the resolve with the text as developer `instructions`. |
+| `chatMode`   | —                    | Not set; the generic `NodeChat` rail is used.                                                |
+| `promptNode` | —                    | Not set; the prompt modal targets the node by key (`node=resolve`).                          |
+| `panelTitle` | `Comment resolution` | Panel header title.                                                                          |
 
 Engine-only (not serialized to UI):
 
@@ -87,11 +87,11 @@ Generic `NodeChat` → `ChatPanel`; sends go to `POST /api/flows/:id/chat` and r
 
 ### Async states
 
-| State | Behavior |
-|-------|----------|
-| Running | `PanelShell` `runningLabel`; footer actions hidden. |
+| State   | Behavior                                                             |
+| ------- | -------------------------------------------------------------------- |
+| Running | `PanelShell` `runningLabel`; footer actions hidden.                  |
 | Waiting | Clock line with the scheduled start; artifact area keeps prior runs. |
-| Empty | `GenericArtifact` empty text — "Nothing resolved yet." |
+| Empty   | `GenericArtifact` empty text — "Nothing resolved yet."               |
 
 ### Key files
 
@@ -150,22 +150,22 @@ No approval gate. A `done` run dispatches through the effect registry (`postTerm
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
-| `POST /api/flows/:id/action` (`resolve`) | `ResolveView` / `ReviewView` footers | Manual resolve run via `flowEngine.chain.triggerResolve` — the optional `branch` names a branch fact whose open MR the resolver adopts (the external-branch attach lever). Claims through the TriggerGateway — a busy chain loses the claim and answers `409 skipped_duplicate_trigger`. |
-| `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell` | Failed-run retry / cancel. |
-| `POST /api/flows/:id/chat` | `NodeChat` | Instructed resolve run (`{ nodeKey, content, model? }`); a first turn with nothing resolvable answers the levers hint (panel run dialog / run a build first) instead of the resolver's throw. |
-| `GET /api/flows/:id/comments` | `useFlowComments` (review panel) | Open/resolved state of the threads this node works on. |
-| `GET /api/flows/:id/prompt?node=resolve` | `useFlowChat` (chat-rail composer) | Live prompt preview (body + developer instructions; comment blocks are run data), prefilled into the composer. |
-| `POST /api/webhooks/gitlab` | GitLab | New MR comments queue the debounced resolve (`CommentIngestor` → `bounceCommentWaits`). |
+| Route                                             | Caller                               | Purpose                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------- | ------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/flows/:id/action` (`resolve`)          | `ResolveView` / `ReviewView` footers | Manual resolve run via `flowEngine.chain.triggerResolve` — the optional `branch` names a branch fact whose open MR the resolver adopts (the external-branch attach lever). Claims through the TriggerGateway — a busy chain loses the claim and answers `409 skipped_duplicate_trigger`. |
+| `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell`                         | Failed-run retry / cancel.                                                                                                                                                                                                                                                               |
+| `POST /api/flows/:id/chat`                        | `NodeChat`                           | Instructed resolve run (`{ nodeKey, content, model? }`); a first turn with nothing resolvable answers the levers hint (panel run dialog / run a build first) instead of the resolver's throw.                                                                                            |
+| `GET /api/flows/:id/comments`                     | `useFlowComments` (review panel)     | Open/resolved state of the threads this node works on.                                                                                                                                                                                                                                   |
+| `GET /api/flows/:id/prompt?node=resolve`          | `useFlowChat` (chat-rail composer)   | Live prompt preview (body + developer instructions; comment blocks are run data), prefilled into the composer.                                                                                                                                                                           |
+| `POST /api/webhooks/gitlab`                       | GitLab                               | New MR comments queue the debounced resolve (`CommentIngestor` → `bounceCommentWaits`).                                                                                                                                                                                                  |
 
 ### Flow actions
 
-| Action | When | Engine |
-|--------|------|--------|
+| Action    | When                               | Engine                                                                                |
+| --------- | ---------------------------------- | ------------------------------------------------------------------------------------- |
 | `resolve` | Run the fix agent on open comments | `flowEngine.chain.triggerResolve` → `sdlcChain.triggerResolve` (TriggerGateway claim) |
-| `retry` | Failed resolve run | `flowEngine.retryNode` |
-| `cancel` | Stuck run | `flowEngine.cancelNode` |
+| `retry`   | Failed resolve run                 | `flowEngine.retryNode`                                                                |
+| `cancel`  | Stuck run                          | `flowEngine.cancelNode`                                                               |
 
 ### Actions not used
 
@@ -204,9 +204,13 @@ One strict JSON contract (`ResolveAgentResponse` in `schema.ts`; the schema gene
   "summary": "<human run summary>",
   "codeChanged": "<self-report — the engine verifies>",
   "decisions": [
-    { "id": "gl_123", "action": "fixed|answered|wontfix|skipped",
+    {
+      "id": "gl_123",
+      "action": "fixed|answered|wontfix|skipped",
       "reply": "<posted to the thread; required for answered/wontfix>",
-      "resolve": true, "note": "<internal, never posted>" }
+      "resolve": true,
+      "note": "<internal, never posted>"
+    }
   ]
 }
 ```
@@ -217,14 +221,14 @@ Coverage is exact: one decision per presented comment id, no unknown ids, no dup
 
 The run's deliverable is code **on the MR**, not code in a worktree, so the verification produces a four-state `pushState`:
 
-| State | Meaning | Loop / resolution effect |
-|-------|---------|--------------------------|
-| `pushed` | The fix is on the remote MR head (MR-head SHA moved, or the engine's push landed) | Full resolution authority; `pushed = true` |
-| `local_only` | Local commits the remote branch lacks | Engine push first (the `BranchPusher` — failures classified by `classifyPushFailure`); on success → `pushed`. Rebase rejection: one bounded agent rebase turn then one re-push. Denied push: no fix turn — replies post, threads stay open, the explicit permission event. Infra push failure: replies post, threads stay open, `pushed = false`, next cycle's pre-run push flushes the backlog. A surviving hook/rebase rejection publishes a FAILED outcome carrying the output (replies, ledger, artifact survive). A deleted remote branch skips the push (never re-creates the ref). A concurrent push that is not this run's commits (local, uncontained head movement) leaves threads open with the explicit event. Hook rejection: one bounded agent fix turn then one re-push |
-| `none` | No code movement anywhere | A `fixed` decision closes only when its posted reply explicitly explains the code's state (agent-taken responsibility); `codeChanged` stays the informational self-report |
-| `unknown` | The MR head could not be read at all | Loud error event; nothing resolves on unverifiable facts; `pushed = false` |
+| State        | Meaning                                                                           | Loop / resolution effect                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------ | --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pushed`     | The fix is on the remote MR head (MR-head SHA moved, or the engine's push landed) | Full resolution authority; `pushed = true`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `local_only` | Local commits the remote branch lacks                                             | Engine push first (the `BranchPusher` — failures classified by `classifyPushFailure`); on success → `pushed`. Rebase rejection: one bounded agent rebase turn then one re-push. Denied push: no fix turn — replies post, threads stay open, the explicit permission event. Infra push failure: replies post, threads stay open, `pushed = false`, next cycle's pre-run push flushes the backlog. A surviving hook/rebase rejection publishes a FAILED outcome carrying the output (replies, ledger, artifact survive). A deleted remote branch skips the push (never re-creates the ref). A concurrent push that is not this run's commits (local, uncontained head movement) leaves threads open with the explicit event. Hook rejection: one bounded agent fix turn then one re-push |
+| `none`       | No code movement anywhere                                                         | A `fixed` decision closes only when its posted reply explicitly explains the code's state (agent-taken responsibility); `codeChanged` stays the informational self-report                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `unknown`    | The MR head could not be read at all                                              | Loud error event; nothing resolves on unverifiable facts; `pushed = false`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
-Cloud mode has no local path: `pushed` derives solely from MR-head movement — the cloud agent owns pushing (`startingRef` model). Uncommitted worktree changes are invisible by design; the contract prose tells the agent to *commit* its fixes.
+Cloud mode has no local path: `pushed` derives solely from MR-head movement — the cloud agent owns pushing (`startingRef` model). Uncommitted worktree changes are invisible by design; the contract prose tells the agent to _commit_ its fixes.
 
 ### Retries and guards
 
@@ -247,27 +251,27 @@ The loop edge is the downstream: seeded in `lib/db/templateSeeder.ts` as `resolv
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Node class / run lifecycle | `lib/engine/nodes/kinds/resolve/resolveNode.ts` |
-| Output contract (parse half) | `lib/engine/nodes/kinds/resolve/resolveContract.ts` |
-| Effect application (apply half) | `lib/engine/nodes/kinds/resolve/resolveEffects.ts` |
-| Input / output schemas | `lib/engine/nodes/kinds/resolve/schema.ts` |
-| Resolve prompt template | `lib/engine/nodes/kinds/resolve/promptTemplate.ts` (registered in `lib/engine/prompts/promptDefaults.ts`) |
-| Reply-to-discussion host port | `lib/engine/ports/gitHost.ts`, `lib/integrations/gitlab/client.ts` / `gitHost.ts` |
-| Debounced wait + quiet period | `lib/engine/runtime/waits/waitStore.ts` |
-| Comment polling + bounce | `lib/engine/runtime/flowPoller.ts` (`checkDiscussions`) |
-| Comment ingestion (webhook) | `lib/engine/runtime/commentIngestor.ts` |
-| Loop-edge condition + re-entry | `lib/db/templateSeeder.ts`, `lib/engine/runtime/staging/` (`ConditionEvaluator`, `LoopJoin`), `lib/engine/nodes/chains/sdlcEffects.ts` (`loopReentry` + the re-arm step) |
-| Standing listener (arm at flow start, re-arm after a cycle) | `lib/engine/runtime/waits/waitStore.ts` (`armEntryCommentWaits`, `rearmAfterCycle`), `lib/engine/runtime/transitions/constants/transitionTable.ts` (`rearmWait`) |
-| Push-failure classifier (denied / rebase / hook / infra) | `lib/engine/nodes/kinds/mergeRequest/utils/classifyPushFailure.ts`, `lib/engine/nodes/kinds/mergeRequest/constants/hookPatterns.ts` |
-| Engine push + bounded repair turns | `lib/engine/nodes/kinds/resolve/branchPusher.ts`, `lib/engine/nodes/kinds/resolve/constants/hookFix.ts` / `rebaseFix.ts` |
-| Failure-visibility copy | `lib/engine/nodes/kinds/resolve/utils/finishNotes.ts` |
-| MR-state gate + concurrent-push attribution | `lib/engine/nodes/kinds/resolve/resolveFinisher.ts` (`captureState`, `verifyPushState`), `lib/engine/nodes/kinds/resolve/constants/mrStates.ts` |
-| Containment / deleted-remote probes | `lib/git/local.ts` (`localHeadInRemoteBranch`, `remoteBranchExists`) |
-| Origin-only worktree adoption | `lib/git/worktrees.ts` (`createWorktree`, `switchWorktreeBranch`) |
-| Open/resolved comment rows | `lib/engine/nodes/shared/nodeSupport.ts` (`openComments`, `resolveComments`, `recordAgentReply`) |
-| Manual trigger (+ `branch` passthrough) | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerResolve`), `lib/schemas/flowActionBody.ts` |
-| Chat first-turn guard | `lib/engine/nodes/kinds/resolve/resolveNode.ts` (`chat`), `lib/engine/nodes/kinds/resolve/constants/chatHint.ts` |
-| Panel | `components/flows/panels/views/components/ResolveView.tsx` (footer opens the shared run dialog), `components/flows/panels/components/shared/BranchInputDialog.tsx` |
-| Queue clock | `components/flows/panels/utils/resolveClockLabel.ts` |
+| Concern                                                     | Location                                                                                                                                                                 |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Node class / run lifecycle                                  | `lib/engine/nodes/kinds/resolve/resolveNode.ts`                                                                                                                          |
+| Output contract (parse half)                                | `lib/engine/nodes/kinds/resolve/resolveContract.ts`                                                                                                                      |
+| Effect application (apply half)                             | `lib/engine/nodes/kinds/resolve/resolveEffects.ts`                                                                                                                       |
+| Input / output schemas                                      | `lib/engine/nodes/kinds/resolve/schema.ts`                                                                                                                               |
+| Resolve prompt template                                     | `lib/engine/nodes/kinds/resolve/promptTemplate.ts` (registered in `lib/engine/prompts/promptDefaults.ts`)                                                                |
+| Reply-to-discussion host port                               | `lib/engine/ports/gitHost.ts`, `lib/integrations/gitlab/client.ts` / `gitHost.ts`                                                                                        |
+| Debounced wait + quiet period                               | `lib/engine/runtime/waits/waitStore.ts`                                                                                                                                  |
+| Comment polling + bounce                                    | `lib/engine/runtime/flowPoller.ts` (`checkDiscussions`)                                                                                                                  |
+| Comment ingestion (webhook)                                 | `lib/engine/runtime/commentIngestor.ts`                                                                                                                                  |
+| Loop-edge condition + re-entry                              | `lib/db/templateSeeder.ts`, `lib/engine/runtime/staging/` (`ConditionEvaluator`, `LoopJoin`), `lib/engine/nodes/chains/sdlcEffects.ts` (`loopReentry` + the re-arm step) |
+| Standing listener (arm at flow start, re-arm after a cycle) | `lib/engine/runtime/waits/waitStore.ts` (`armEntryCommentWaits`, `rearmAfterCycle`), `lib/engine/runtime/transitions/constants/transitionTable.ts` (`rearmWait`)         |
+| Push-failure classifier (denied / rebase / hook / infra)    | `lib/engine/nodes/kinds/mergeRequest/utils/classifyPushFailure.ts`, `lib/engine/nodes/kinds/mergeRequest/constants/hookPatterns.ts`                                      |
+| Engine push + bounded repair turns                          | `lib/engine/nodes/kinds/resolve/branchPusher.ts`, `lib/engine/nodes/kinds/resolve/constants/hookFix.ts` / `rebaseFix.ts`                                                 |
+| Failure-visibility copy                                     | `lib/engine/nodes/kinds/resolve/utils/finishNotes.ts`                                                                                                                    |
+| MR-state gate + concurrent-push attribution                 | `lib/engine/nodes/kinds/resolve/resolveFinisher.ts` (`captureState`, `verifyPushState`), `lib/engine/nodes/kinds/resolve/constants/mrStates.ts`                          |
+| Containment / deleted-remote probes                         | `lib/git/local.ts` (`localHeadInRemoteBranch`, `remoteBranchExists`)                                                                                                     |
+| Origin-only worktree adoption                               | `lib/git/worktrees.ts` (`createWorktree`, `switchWorktreeBranch`)                                                                                                        |
+| Open/resolved comment rows                                  | `lib/engine/nodes/shared/nodeSupport.ts` (`openComments`, `resolveComments`, `recordAgentReply`)                                                                         |
+| Manual trigger (+ `branch` passthrough)                     | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerResolve`), `lib/schemas/flowActionBody.ts`                                                                               |
+| Chat first-turn guard                                       | `lib/engine/nodes/kinds/resolve/resolveNode.ts` (`chat`), `lib/engine/nodes/kinds/resolve/constants/chatHint.ts`                                                         |
+| Panel                                                       | `components/flows/panels/views/components/ResolveView.tsx` (footer opens the shared run dialog), `components/flows/panels/components/shared/BranchInputDialog.tsx`       |
+| Queue clock                                                 | `components/flows/panels/utils/resolveClockLabel.ts`                                                                                                                     |

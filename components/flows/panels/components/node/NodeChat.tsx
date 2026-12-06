@@ -1,14 +1,14 @@
-"use client";
+'use client';
 import ChatPanel from '@/components/chat/feed/ChatPanel';
 import ChatPanelSkeleton from '@/components/chat/feed/ChatPanelSkeleton';
 import { InlineError } from '@/components/shared/InlineError';
 import { FLOW_ACTION } from '@/constants/flow';
 import { PIPELINE_NODE_TYPE, PIPELINE_WATCH_MODE_LABEL } from '@/modules/pipelineConfig/constants/pipelineConfig';
 import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
-import { useNodePanel } from "../../context";
-import { useNodeChatBindings } from "../../hooks/useNodeChatBindings";
-import { useNodePromptPrefill } from "../../hooks/useNodePromptPrefill";
-import PromptWarningBanner from "./PromptWarningBanner";
+import { useNodePanel } from '../../context';
+import { useNodeChatBindings } from '../../hooks/useNodeChatBindings';
+import { useNodePromptPrefill } from '../../hooks/useNodePromptPrefill';
+import PromptWarningBanner from './PromptWarningBanner';
 
 /** The composer's copy while the node awaits its first run (the prompt preview/edit). */
 const FIRST_RUN_PLACEHOLDER = 'Review the prompt, then send to run';

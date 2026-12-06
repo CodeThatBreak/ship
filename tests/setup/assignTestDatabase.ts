@@ -1,4 +1,4 @@
-import { assignTestDatabase } from "../helpers/testDatabase";
+import { assignTestDatabase } from '../helpers/testDatabase';
 
 /**
  * `db`-project setup file: point `DATABASE_URL` at this worker's shard before

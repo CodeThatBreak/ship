@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The editing row: field name + the grouped source picker (raw JSONata as
  * the separated advanced item). The row keeps its edits local — nothing
@@ -6,8 +6,8 @@
  * without writing); the popover hugs the field's right edge so it fits the
  * narrow side panel.
  */
-import { useState } from "react";
-import { Check, Trash2 } from "lucide-react";
+import { useState } from 'react';
+import { Check, Trash2 } from 'lucide-react';
 import { Button } from '../../../../../../ui/button';
 import { Input } from '../../../../../../ui/input';
 import {
@@ -31,7 +31,7 @@ import {
 import { ExpressionInput } from '../../../../../conditionBuilder/conditionBuilderExports';
 
 /** the advanced picker item: raw JSONata typed into the expression box */
-const CUSTOM_SOURCE = "__custom__";
+const CUSTOM_SOURCE = '__custom__';
 
 export function EditRow({
   editing,
@@ -58,8 +58,8 @@ export function EditRow({
   const known = resolveMapExpr(expr, { upstream, taskFields, triggerFields });
   const custom = known == null;
   const trimmedName = name.trim();
-  const nameBad = trimmedName !== "" && !inputFieldNameOk(trimmedName);
-  const addable = trimmedName !== "" && !nameBad && expr.trim() !== "";
+  const nameBad = trimmedName !== '' && !inputFieldNameOk(trimmedName);
+  const addable = trimmedName !== '' && !nameBad && expr.trim() !== '';
   return (
     <div className="grid gap-1.5 px-3 py-2 bg-muted/30 first:rounded-t-lg last:rounded-b-lg">
       <div className="grid grid-cols-[minmax(0,150px)_1fr] gap-1.5 items-start">
@@ -70,7 +70,7 @@ export function EditRow({
             placeholder="field name"
             className="font-mono text-[12px]"
             aria-label="Field name"
-            onChange={(e) => setName(e.target.value)}
+            onChange={e => setName(e.target.value)}
           />
           {nameBad && (
             <p className="text-[10.5px] text-warning m-0">
@@ -81,31 +81,22 @@ export function EditRow({
         <div className="grid gap-1">
           <Select
             value={custom ? CUSTOM_SOURCE : expr.trim()}
-            onValueChange={(v) => setExpr(v && v !== CUSTOM_SOURCE ? v : "")}
+            onValueChange={v => setExpr(v && v !== CUSTOM_SOURCE ? v : '')}
           >
             <SelectTrigger
               className="w-full rounded-lg border-border bg-card font-mono text-[12px]"
               aria-label="Mapping source"
             >
-              <SelectValue placeholder="Pick a source…">
-                {custom ? "Custom expression" : undefined}
-              </SelectValue>
+              <SelectValue placeholder="Pick a source…">{custom ? 'Custom expression' : undefined}</SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {upstream.map((src) => (
+              {upstream.map(src => (
                 <SelectGroup key={src.key}>
                   <SelectLabel>Upstream: {src.label}</SelectLabel>
-                  {src.fields.map((f) => (
-                    <SelectItem
-                      key={`nodes.${src.key}.output.${f.name}`}
-                      value={`nodes.${src.key}.output.${f.name}`}
-                    >
+                  {src.fields.map(f => (
+                    <SelectItem key={`nodes.${src.key}.output.${f.name}`} value={`nodes.${src.key}.output.${f.name}`}>
                       <span className="font-mono text-[11.5px]">{f.name}</span>
-                      {f.type && (
-                        <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">
-                          {f.type}
-                        </span>
-                      )}
+                      {f.type && <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">{f.type}</span>}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -113,13 +104,11 @@ export function EditRow({
               {taskFields && taskFields.length > 0 && (
                 <SelectGroup>
                   <SelectLabel>Task context</SelectLabel>
-                  {taskFields.map((f) => (
+                  {taskFields.map(f => (
                     <SelectItem key={`task.${f.key}`} value={`task.${f.key}`}>
                       <span className="font-mono text-[11.5px]">{f.key}</span>
                       {f.label && f.label !== f.key && (
-                        <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">
-                          {f.label}
-                        </span>
+                        <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">{f.label}</span>
                       )}
                     </SelectItem>
                   ))}
@@ -128,16 +117,11 @@ export function EditRow({
               {triggerFields && triggerFields.length > 0 && (
                 <SelectGroup>
                   <SelectLabel>Trigger payload</SelectLabel>
-                  {triggerFields.map((f) => (
-                    <SelectItem
-                      key={`trigger.payload.${f.key}`}
-                      value={`trigger.payload.${f.key}`}
-                    >
+                  {triggerFields.map(f => (
+                    <SelectItem key={`trigger.payload.${f.key}`} value={`trigger.payload.${f.key}`}>
                       <span className="font-mono text-[11.5px]">{f.key}</span>
                       {f.label && f.label !== f.key && (
-                        <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">
-                          {f.label}
-                        </span>
+                        <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">{f.label}</span>
                       )}
                     </SelectItem>
                   ))}
@@ -145,12 +129,10 @@ export function EditRow({
               )}
               <SelectGroup>
                 <SelectLabel>Flow / Repo</SelectLabel>
-                {FLOW_REPO_FIELDS.map((f) => (
+                {FLOW_REPO_FIELDS.map(f => (
                   <SelectItem key={f.path} value={f.path}>
                     <span className="font-mono text-[11.5px]">{f.path}</span>
-                    <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">
-                      {f.label}
-                    </span>
+                    <span className="text-[9.5px] text-muted-foreground/70 ml-1.5">{f.label}</span>
                   </SelectItem>
                 ))}
               </SelectGroup>
@@ -165,9 +147,7 @@ export function EditRow({
               value={expr}
               autoFocus
               align="right"
-              varGroups={asJsonataGroups(conditionVarGroups(
-                buildVarGroups({ taskFields, triggerFields, upstream }),
-              ))}
+              varGroups={asJsonataGroups(conditionVarGroups(buildVarGroups({ taskFields, triggerFields, upstream })))}
               templateId={templateId}
               scope="context"
               rows={1}
@@ -182,7 +162,7 @@ export function EditRow({
           size="sm"
           className="h-7 px-2.5"
           disabled={!addable}
-          title={addable ? undefined : "Pick a field name and a source first"}
+          title={addable ? undefined : 'Pick a field name and a source first'}
           onClick={() => onCommit(name, expr)}
         >
           <Check size={12} /> Add mapping

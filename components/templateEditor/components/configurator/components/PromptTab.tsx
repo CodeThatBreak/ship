@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The node configurator's Prompt tab: every prompt-carrying config field of
  * the node, edited as the full prompt surface (body / output contract /
@@ -8,7 +8,7 @@
  * rows and the output contract from the contract's `prompt` sections;
  * declarative kinds edit their free-standing prompt (no split yet).
  */
-import { useEffect } from "react";
+import { useEffect } from 'react';
 import { Skeleton } from '../../../../ui/skeleton';
 import type { NodeContract } from '../../../types';
 import { promptEditorKeys, writeConfig } from '../../../configFieldLogic';
@@ -44,10 +44,10 @@ export function PromptTab({
 }) {
   const { invoke: onBodyChange, flush } = useDebouncedCallback(
     (fieldKey: string, v: unknown, extra?: Record<string, unknown>) =>
-      onChange((n) => ({
+      onChange(n => ({
         config: writeConfig(n.config, fieldKey, v, extra),
       })),
-    PROMPT_WRITE_DEBOUNCE_MS,
+    PROMPT_WRITE_DEBOUNCE_MS
   );
 
   useEffect(() => {
@@ -64,34 +64,35 @@ export function PromptTab({
     );
   }
   const defaults = (contract.config?.defaults ?? {}) as Record<string, unknown>;
-  const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? "";
-  const pipelineWatchMode = node.isBuiltin
-    && configKind === BUILTIN_CONFIG_KIND.PIPELINE
-    && isPipelineWatchMode({ ...defaults, ...node.config });
-  const fields = (contract.config?.fields ?? []).filter((f) => promptEditorKeys.has(f.key));
+  const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? '';
+  const pipelineWatchMode =
+    node.isBuiltin &&
+    configKind === BUILTIN_CONFIG_KIND.PIPELINE &&
+    isPipelineWatchMode({ ...defaults, ...node.config });
+  const fields = (contract.config?.fields ?? []).filter(f => promptEditorKeys.has(f.key));
   if (!fields.length) {
     return <p className="text-muted-foreground text-[13px]">This node has no prompt.</p>;
   }
-  const section: PromptTemplateSection | undefined = node.isBuiltin
-    ? contract.prompt?.[0]
-    : undefined;
-  const decisionSource = String(node.config?.source ?? defaults.source ?? "");
-  const gatedOff = (key: string) =>
-    contract.kind === "decision" && key === "question" && decisionSource !== "agent";
+  const section: PromptTemplateSection | undefined = node.isBuiltin ? contract.prompt?.[0] : undefined;
+  const decisionSource = String(node.config?.source ?? defaults.source ?? '');
+  const gatedOff = (key: string) => contract.kind === 'decision' && key === 'question' && decisionSource !== 'agent';
 
   return (
     <div className="grid gap-4">
       {pipelineWatchMode && (
-        <p role="note" className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px] text-muted-foreground m-0">
+        <p
+          role="note"
+          className="rounded-md border border-border bg-muted/40 px-3 py-2 text-[12px] text-muted-foreground m-0"
+        >
           Watch Mode is on. Fix prompts are saved for later, but no fix agent will run.
         </p>
       )}
-      {fields.map((f) => {
+      {fields.map(f => {
         if (gatedOff(f.key)) {
           return (
             <p key={f.key} className="text-[12px] text-muted-foreground m-0">
-              The decision&apos;s source is &ldquo;{decisionSource || "expression"}&rdquo; — no agent
-              prompt to configure. Switch the source to &ldquo;agent&rdquo; in the Config tab.
+              The decision&apos;s source is &ldquo;{decisionSource || 'expression'}&rdquo; — no agent prompt to
+              configure. Switch the source to &ldquo;agent&rdquo; in the Config tab.
             </p>
           );
         }

@@ -1,22 +1,22 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeRow } from "../../../../db/rows";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import type { AgentRunner } from "../../../harness/harnessExports";
-import { agentRunner } from "../../../harness/harnessExports";
-import { gitHostRegistry, type GitHostResolver, type HostJob } from "../../../ports/gitHost";
-import { RunSupersededError } from "../../../errors/runSupersededError";
-import { prompts } from "../../../prompts/promptLibrary";
-import { flowCtxHelper } from "../../shared/runContext";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
-import { nodeSupport } from "@/lib/composition/container";
-import { EVENT_KIND, ARTIFACT_KIND } from "../../../constants/vocabulary";
-import { hasRunUsage, runUsagePayload } from "../../../usage/runUsagePayload";
-import { FIX_PROMPT_KEY } from "./constants/waiting";
-import { fixCheckoutInstruction } from "./utils/fixInstructions";
-import { assembleFixLogs } from "./utils/fixLogs";
-import type { PipelineInput } from "./schema";
+import type { NodeRow } from '../../../../db/rows';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import type { AgentRunner } from '../../../harness/harnessExports';
+import { agentRunner } from '../../../harness/harnessExports';
+import { gitHostRegistry, type GitHostResolver, type HostJob } from '../../../ports/gitHost';
+import { RunSupersededError } from '../../../errors/runSupersededError';
+import { prompts } from '../../../prompts/promptLibrary';
+import { flowCtxHelper } from '../../shared/runContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { nodeSupport } from '@/lib/composition/container';
+import { EVENT_KIND, ARTIFACT_KIND } from '../../../constants/vocabulary';
+import { hasRunUsage, runUsagePayload } from '../../../usage/runUsagePayload';
+import { FIX_PROMPT_KEY } from './constants/waiting';
+import { fixCheckoutInstruction } from './utils/fixInstructions';
+import { assembleFixLogs } from './utils/fixLogs';
+import type { PipelineInput } from './schema';
 
 /**
  * GateFixRunner — the CI gate's fix-agent runs (step 05 decomposition of
@@ -34,7 +34,7 @@ export class GateFixRunner {
     private readonly support: NodeSupport = nodeSupport,
     private readonly runner: AgentRunner = agentRunner,
     private readonly ctxHelper: FlowContextHelper = flowCtxHelper,
-    private readonly gitHosts: GitHostResolver = gitHostRegistry,
+    private readonly gitHosts: GitHostResolver = gitHostRegistry
   ) {}
 
   /** Run the fix agent against a failed pipeline: fetch logs, prompt, execute. */
@@ -49,31 +49,31 @@ export class GateFixRunner {
     label: string;
   }): Promise<void> {
     const { ctx, node, input, pipelineId, mrBranch, attempt, maxFixAttempts, label } = args;
-    const repoUrl = ctx.flow.repoUrl ?? "";
+    const repoUrl = ctx.flow.repoUrl ?? '';
     const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
     const jobs = await host.listPipelineJobs(repoUrl, pipelineId);
-    const failed = jobs.filter((j: HostJob) => j.status === "failed");
+    const failed = jobs.filter((j: HostJob) => j.status === 'failed');
     // loud caps (step 05): every cap that bites is announced in-prompt AND
     // folded into ONE log event naming the caps — silent truncation is banned
-    const { logs, truncations } = await assembleFixLogs(failed, (job) =>
-      host.getJobTrace(repoUrl, job.id).catch(() => ""),
+    const { logs, truncations } = await assembleFixLogs(failed, job =>
+      host.getJobTrace(repoUrl, job.id).catch(() => '')
     );
     if (truncations.length > 0) {
       await this.support.emit(
         ctx.flow.id,
         node.id,
         EVENT_KIND.LOG,
-        `pipeline fix prompt logs truncated: ${truncations.join("; ")}`,
+        `pipeline fix prompt logs truncated: ${truncations.join('; ')}`
       );
     }
 
     const mode = this.ctxHelper.execMode(ctx);
     const vars = {
-      "run.branch": mrBranch ?? "",
-      "ci.pipelineId": String(pipelineId),
-      "run.checkoutNote": mode === "local" ? fixCheckoutInstruction(mrBranch) : "",
-      "dev.message": input.message ? `Developer guidance: ${input.message}` : "",
-      "ci.logs": logs || "(logs unavailable)",
+      'run.branch': mrBranch ?? '',
+      'ci.pipelineId': String(pipelineId),
+      'run.checkoutNote': mode === 'local' ? fixCheckoutInstruction(mrBranch) : '',
+      'dev.message': input.message ? `Developer guidance: ${input.message}` : '',
+      'ci.logs': logs || '(logs unavailable)',
     };
 
     // byte-parity rule (I7): internal-block whitespace is normalized inside
@@ -88,7 +88,7 @@ export class GateFixRunner {
       ctx.flow.id,
       node.id,
       `pipeline #${pipelineId} failed — fix run ${attempt}/${maxFixAttempts}`,
-      { pipelineId, attempt },
+      { pipelineId, attempt }
     );
 
     let run: Awaited<ReturnType<typeof this.runner.executeRun>>;
@@ -99,27 +99,27 @@ export class GateFixRunner {
         () =>
           this.runner.startAgent(ctx, {
             prompt,
-            mode: "agent",
+            mode: 'agent',
             name: `${label} fix ${ctx.task.key}`,
             startingRef: mrBranch ?? undefined,
             model: input.model,
           }),
-        `${label} fix`,
+        `${label} fix`
       );
     } catch (e) {
       if (e instanceof RunSupersededError) return;
       throw e;
     }
 
-    await this.support.transaction(async (tx) => {
+    await this.support.transaction(async tx => {
       await this.support.saveArtifact(
         node.id,
         ctx.flow.id,
         ARTIFACT_KIND.FIX,
-        run.result.result ?? "",
+        run.result.result ?? '',
         { pipelineId, attempt },
         undefined,
-        tx,
+        tx
       );
       if (hasRunUsage(run.usage)) {
         await this.support.saveArtifact(
@@ -129,7 +129,7 @@ export class GateFixRunner {
           JSON.stringify(runUsagePayload(run.usage)),
           undefined,
           undefined,
-          tx,
+          tx
         );
       }
     });
@@ -137,7 +137,7 @@ export class GateFixRunner {
       ctx.flow.id,
       node.id,
       `fix run ${attempt} pushed to ${mrBranch} — waiting for the new pipeline`,
-      { pipelineId },
+      { pipelineId }
     );
   }
 }

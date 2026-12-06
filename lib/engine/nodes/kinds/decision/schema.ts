@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import type { DecisionDef } from "../../schemas/declarativeSchemas";
+import { z } from 'zod';
+import type { DecisionDef } from '../../schemas/declarativeSchemas';
 
 /**
  * No declared input contract — the input is the previous node's output.
@@ -58,4 +58,3 @@ export const decisionModelOverride = (rawInput: Record<string, unknown>): string
   const parsed = z.string().trim().min(1).safeParse(rawInput.model);
   return parsed.success ? parsed.data : null;
 };
-

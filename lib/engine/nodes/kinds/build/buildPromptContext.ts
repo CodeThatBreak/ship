@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { untrustedData } from "../../../prompts/untrustedData";
-import type { PromptVars } from "../../../prompts/vars/promptVars";
-import { planSteps } from "../../../runtime/planStepStore";
-import type { FlowContextHelper, FlowCtx } from "../../shared/nodeSharedExports";
-import type { BuildRunSupport } from "./buildRunSupport";
+import { untrustedData } from '../../../prompts/untrustedData';
+import type { PromptVars } from '../../../prompts/vars/promptVars';
+import { planSteps } from '../../../runtime/planStepStore';
+import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { BuildRunSupport } from './buildRunSupport';
 
 /**
  * The build kind's prompt-vars builder (prompt-mechanism.md §3.3): ONE place
@@ -51,8 +51,8 @@ const checklistBlock = async (flowId: string): Promise<string> => {
         `\`\`\`json build-progress`,
         `{"completed":["s1","s2"]}`,
         `\`\`\``,
-      ].join("\n")
-    : "";
+      ].join('\n')
+    : '';
 };
 
 /**
@@ -64,23 +64,22 @@ export async function buildBuildPromptContext(
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
   buildRun: BuildRunSupport,
-  args: BuildPromptContextArgs,
+  args: BuildPromptContextArgs
 ): Promise<PromptVars> {
   const mode = ctxHelper.execMode(ctx);
   const ticketType = ctxHelper.taskLabel(ctx);
-  let implementNote = mode === "local"
-    ? `Implement the following approved plan for a ${ticketType} ticket. Your working directory is a git worktree already checked out on branch "${args.branch}" (fresh off the repo's default branch). Make the code changes, commit them to that branch, and push the branch to origin. Do NOT open a merge request, do not switch branches, and do not touch any checkout outside this directory.`
-    : `Implement the following approved plan for a ${ticketType} ticket. Make the code changes, commit them, and push to a feature branch. Do NOT open a merge request yet.`;
+  let implementNote =
+    mode === 'local'
+      ? `Implement the following approved plan for a ${ticketType} ticket. Your working directory is a git worktree already checked out on branch "${args.branch}" (fresh off the repo's default branch). Make the code changes, commit them to that branch, and push the branch to origin. Do NOT open a merge request, do not switch branches, and do not touch any checkout outside this directory.`
+      : `Implement the following approved plan for a ${ticketType} ticket. Make the code changes, commit them, and push to a feature branch. Do NOT open a merge request yet.`;
   implementNote += buildRun.setupAdvisory(args.setupNote);
 
   return {
-    "run.implementNote": implementNote,
-    "task.context": ctxHelper.taskContext(ctx),
+    'run.implementNote': implementNote,
+    'task.context': ctxHelper.taskContext(ctx),
     // the approved plan is authored by a previous agent run — untrusted data,
     // fenced (no cap exists today; none added)
-    "plan.approved": args.plan
-      ? untrustedData({ source: "approved plan", text: args.plan }).text
-      : "(no plan yet)",
-    "plan.checklist": await checklistBlock(ctx.flow.id),
+    'plan.approved': args.plan ? untrustedData({ source: 'approved plan', text: args.plan }).text : '(no plan yet)',
+    'plan.checklist': await checklistBlock(ctx.flow.id),
   };
 }

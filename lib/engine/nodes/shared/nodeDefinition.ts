@@ -1,29 +1,29 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import type { NodeRow } from "../../../db/rows";
-import type { AgentRunResult } from "../../ports/agentPort";
-import { flowCtxHelper } from "./runContext";
-import type { FlowContextHelper } from "./runContext/flowContextHelper";
-import type { FlowCtx } from "./runContext/types/flowContext";
-import type { NodeSupport } from "./nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import type { NodeCapabilities } from "./capabilities";
-import type { ConfigField } from "../../templates/nodeConfig";
-import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from "../../templates/nodeConfig";
-import { NODE_RUN_STATUS } from "../../../../constants/flow";
-import { NODE_DEFINITION_BRAND } from "./nodeDefinitionGuard";
-import { RunSupersededError } from "../../errors/runSupersededError";
-import type { RecoveryResult } from "./types/recovery";
-import type { ToolDescriptor } from "../../agentTools/types/tools";
-import { formatZodConfigError } from "./utils/formatZodConfigError";
-import { failOutputContract } from "./utils/failOutputContract";
-import type { ChainRole } from "./types/chainRole";
-import type { RunOutcome } from "./types/runOutcome";
-import type { NodeTriggerRun } from "./types/nodeTriggerRun";
-import { persistRunFacts } from "./nodeOutcomeFacts";
-import { persistRunUsage } from "./nodeOutcomeUsage";
-import { persistRunTranscript } from "./nodeOutcomeTranscript";
+import { z } from 'zod';
+import type { NodeRow } from '../../../db/rows';
+import type { AgentRunResult } from '../../ports/agentPort';
+import { flowCtxHelper } from './runContext';
+import type { FlowContextHelper } from './runContext/flowContextHelper';
+import type { FlowCtx } from './runContext/types/flowContext';
+import type { NodeSupport } from './nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import type { NodeCapabilities } from './capabilities';
+import type { ConfigField } from '../../templates/nodeConfig';
+import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../../templates/nodeConfig';
+import { NODE_RUN_STATUS } from '../../../../constants/flow';
+import { NODE_DEFINITION_BRAND } from './nodeDefinitionGuard';
+import { RunSupersededError } from '../../errors/runSupersededError';
+import type { RecoveryResult } from './types/recovery';
+import type { ToolDescriptor } from '../../agentTools/types/tools';
+import { formatZodConfigError } from './utils/formatZodConfigError';
+import { failOutputContract } from './utils/failOutputContract';
+import type { ChainRole } from './types/chainRole';
+import type { RunOutcome } from './types/runOutcome';
+import type { NodeTriggerRun } from './types/nodeTriggerRun';
+import { persistRunFacts } from './nodeOutcomeFacts';
+import { persistRunUsage } from './nodeOutcomeUsage';
+import { persistRunTranscript } from './nodeOutcomeTranscript';
 
 /**
  * A workflow node type. The class owns everything specific to the node:
@@ -60,7 +60,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   /** position in the workflow graph (ascending) */
   abstract readonly order: number;
   /** graph edges originating at this node: [target, kind] */
-  readonly edges: readonly (readonly [string, "next" | "loop"])[] = [];
+  readonly edges: readonly (readonly [string, 'next' | 'loop'])[] = [];
   /**
    * This kind opens a flow: it carries the template's start contract (what the
    * trigger payload must provide) and holds for the user when its contract has
@@ -122,7 +122,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * governs alone (today's behavior, byte-for-byte). A declared set can only
    * NARROW the kind's allowlist — the service enforces the intersection.
    */
-  declaredAgentTools(): readonly ToolDescriptor["name"][] | null {
+  declaredAgentTools(): readonly ToolDescriptor['name'][] | null {
     return null;
   }
 
@@ -184,10 +184,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   protected readonly support: NodeSupport;
   protected readonly ctxHelper: FlowContextHelper;
 
-  constructor(
-    support: NodeSupport = nodeSupport,
-    ctxHelper: FlowContextHelper = flowCtxHelper,
-  ) {
+  constructor(support: NodeSupport = nodeSupport, ctxHelper: FlowContextHelper = flowCtxHelper) {
     this.support = support;
     this.ctxHelper = ctxHelper;
   }
@@ -242,9 +239,8 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     // parse the snapshot before merging (merging it raw spread char-index
     // keys over the config and silently lost every snapshot knob).
     const raw: unknown = node.config;
-    const snapshot = typeof raw === "string"
-      ? parseConfigSnapshot(raw)
-      : parseConfigSnapshot(JSON.stringify(raw ?? null));
+    const snapshot =
+      typeof raw === 'string' ? parseConfigSnapshot(raw) : parseConfigSnapshot(JSON.stringify(raw ?? null));
     return mergeConfigLayers(this.defaultConfig(), await appLayerConfig(this.key), snapshot);
   }
 
@@ -325,7 +321,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   protected async applyOutcome(
     ctx: FlowCtx,
     outcome: RunOutcome,
-    opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null; outputSchema?: z.ZodType<O> },
+    opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null; outputSchema?: z.ZodType<O> }
   ): Promise<RunOutcome> {
     const node = await this.node(ctx);
     const attemptId = opts?.attemptId ?? node.attemptId;
@@ -333,18 +329,16 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
       if (node.attemptId !== attemptId) {
         throw new RunSupersededError(node.id, node.status, attemptId);
       }
-    } else if (opts?.fenceSuperseded && node.status !== "running") {
-      throw new RunSupersededError(node.id, node.status, "applyOutcome");
+    } else if (opts?.fenceSuperseded && node.status !== 'running') {
+      throw new RunSupersededError(node.id, node.status, 'applyOutcome');
     }
     // the central approval gate (node-trigger-approval-split-plan §3.1): ONE
     // policy normalizes every kind's successful outcome — a `done` holds at
     // `awaiting_approval` when the flow's gate is on. `failed` and explicit
     // domain waits (e.g. a decision's manual branch hold) pass unchanged.
-    const holds = outcome.status === NODE_RUN_STATUS.DONE
-      && await this.support.requiresApproval(ctx.flow.id, node.nodeKey);
-    const normalized: RunOutcome = holds
-      ? { ...outcome, status: NODE_RUN_STATUS.AWAITING_APPROVAL }
-      : outcome;
+    const holds =
+      outcome.status === NODE_RUN_STATUS.DONE && (await this.support.requiresApproval(ctx.flow.id, node.nodeKey));
+    const normalized: RunOutcome = holds ? { ...outcome, status: NODE_RUN_STATUS.AWAITING_APPROVAL } : outcome;
     // validation stays OUTSIDE the transaction (pure — nothing to batch).
     // A failed terminal carries no payload data (the failOutputContract
     // precedent — `publishOutcome` skips the contract for failed statuses
@@ -360,7 +354,12 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
           // Invariant 5: nothing is published unvalidated — a contract-violating
           // outcome maps to a failed node with a typed event (retriable), never
           // to the requested success terminal.
-          return await this.failOutputContract(ctx, node, e.issues.map((i) => `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`), { ...opts, attemptId });
+          return await this.failOutputContract(
+            ctx,
+            node,
+            e.issues.map(i => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`),
+            { ...opts, attemptId }
+          );
         }
         throw e;
       }
@@ -369,9 +368,17 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     // transcript + terminal + lifecycle event in ONE pure-DB transaction — a
     // crash leaves no partial state (the fact/usage/transcript side-channels
     // ride the same batch, Invariant F2).
-    await this.support.transaction(async (tx) => {
+    await this.support.transaction(async tx => {
       if (normalized.artifact) {
-        await this.support.saveArtifact(node.id, ctx.flow.id, normalized.artifact.kind, normalized.artifact.content, normalized.artifact.meta, undefined, tx);
+        await this.support.saveArtifact(
+          node.id,
+          ctx.flow.id,
+          normalized.artifact.kind,
+          normalized.artifact.content,
+          normalized.artifact.meta,
+          undefined,
+          tx
+        );
       }
       await persistRunFacts(ctx.flow.id, node.id, normalized, tx);
       if (normalized.usage) {
@@ -396,11 +403,14 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
       // a held outcome appends the generic lifecycle note (the per-kind event
       // stays the kind's own voice; the suffix matches the approval style the
       // kinds used before the gate moved here)
-      const event = holds
-        ? `${normalized.event} — awaiting approval`
-        : normalized.event;
-      await this.support.emitLifecycle(ctx.flow.id, node.id,
-        opts?.note ? `${event} (${opts.note})` : event, normalized.eventData, tx);
+      const event = holds ? `${normalized.event} — awaiting approval` : normalized.event;
+      await this.support.emitLifecycle(
+        ctx.flow.id,
+        node.id,
+        opts?.note ? `${event} (${opts.note})` : event,
+        normalized.eventData,
+        tx
+      );
     });
     return { ...normalized, output: validatedOutput as Record<string, unknown> };
   }
@@ -411,7 +421,12 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * `output_contract_violation` event with the per-path issues, then the
    * failed terminal. Retriable like any other failed node.
    */
-  private async failOutputContract(ctx: FlowCtx, node: NodeRow, issues: string[], opts?: { attemptId?: string | null; fenceSuperseded?: boolean }): Promise<RunOutcome> {
+  private async failOutputContract(
+    ctx: FlowCtx,
+    node: NodeRow,
+    issues: string[],
+    opts?: { attemptId?: string | null; fenceSuperseded?: boolean }
+  ): Promise<RunOutcome> {
     return failOutputContract(this.support, ctx, node, issues, opts);
   }
 
@@ -419,4 +434,3 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     return this.ctxHelper.makeDiff(ctx, branch, opts);
   }
 }
-

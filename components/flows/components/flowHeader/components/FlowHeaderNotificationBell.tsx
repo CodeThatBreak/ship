@@ -1,4 +1,4 @@
-"use client";
+'use client';
 import { Bell, BellOff, BellRing } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
@@ -17,8 +17,7 @@ export default function FlowHeaderNotificationBell() {
   const { state, toggle } = useDesktopNotificationToggle();
   const copy = NOTIFICATION_TOGGLE_COPY[state];
   const unavailable = state === NOTIFICATION_TOGGLE_STATE.UNSUPPORTED;
-  const muted =
-    state === NOTIFICATION_TOGGLE_STATE.OFF || state === NOTIFICATION_TOGGLE_STATE.BLOCKED;
+  const muted = state === NOTIFICATION_TOGGLE_STATE.OFF || state === NOTIFICATION_TOGGLE_STATE.BLOCKED;
   const Icon = muted ? BellOff : state === NOTIFICATION_TOGGLE_STATE.ON ? BellRing : Bell;
 
   return (

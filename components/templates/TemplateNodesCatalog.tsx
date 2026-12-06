@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * Template Nodes — the shared node catalog (§8) — the page's island. The
  * page's Server Component passed the first paint's rows in
@@ -11,21 +11,21 @@
  * The editor palette's Library section renders exactly the custom rows
  * managed here — this page is their single authoring surface.
  */
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Blocks, Plus, Trash2 } from "lucide-react";
-import { Alert, AlertAction } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
-import { ListSection } from "@/components/shared/ListSection";
-import { DataTable, type DataTableAction } from "@/components/shared/dataTable/DataTable";
-import { queryKeys } from "@/constants/queryKeys";
-import { apiFetch } from "@/hooks/localApiToken";
-import { useNodeList } from "./hooks/useNodeList";
-import { nodeColumns } from "./components/NodeColumns";
-import { NodeConfigureDialog } from "./components/NodeConfigureDialog";
-import type { NodeRow } from "./types";
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Blocks, Plus, Trash2 } from 'lucide-react';
+import { Alert, AlertAction } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
+import { ListSection } from '@/components/shared/ListSection';
+import { DataTable, type DataTableAction } from '@/components/shared/dataTable/DataTable';
+import { queryKeys } from '@/constants/queryKeys';
+import { apiFetch } from '@/hooks/localApiToken';
+import { useNodeList } from './hooks/useNodeList';
+import { nodeColumns } from './components/NodeColumns';
+import { NodeConfigureDialog } from './components/NodeConfigureDialog';
+import type { NodeRow } from './types';
 
 /** null = dialog closed; a row = configure it; `{ node: null }` = create */
 type Editing = { node: NodeRow | null } | null;
@@ -48,14 +48,14 @@ export function TemplateNodesCatalog() {
    *  refuses rows still referenced by template nodes — surface that). */
   const removeMutation = useMutation({
     mutationFn: async (n: NodeRow) => {
-      const res = await apiFetch(`/api/node-templates/${n.id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/node-templates/${n.id}`, { method: 'DELETE' });
       const payload = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok || payload?.error) {
         throw new Error(payload?.error ?? `Request failed (${res.status})`);
       }
     },
     onMutate: () => setPageError(null),
-    onError: (e) => setPageError(e.message),
+    onError: e => setPageError(e.message),
     onSettled: invalidate,
   });
 
@@ -66,11 +66,11 @@ export function TemplateNodesCatalog() {
       ? []
       : [
           {
-            label: "Configure",
+            label: 'Configure',
             onSelect: () => setEditing({ node: n }),
           },
           {
-            label: "Delete",
+            label: 'Delete',
             icon: <Trash2 size={13} />,
             destructive: true,
             disabled: removeMutation.isPending && removeMutation.variables?.id === n.id,
@@ -84,8 +84,8 @@ export function TemplateNodesCatalog() {
         <div>
           <h1 className="text-lg font-semibold tracking-tight m-0">Template nodes</h1>
           <p className="text-muted-foreground text-[12.5px] mt-1 mb-0 max-w-[60ch]">
-            Built-in SDLC nodes plus your reusable custom nodes — every
-            template&apos;s builder lists them under Library.
+            Built-in SDLC nodes plus your reusable custom nodes — every template&apos;s builder lists them under
+            Library.
           </p>
         </div>
         <Button onClick={() => setEditing({ node: null })} className="self-start sm:self-auto">
@@ -98,7 +98,8 @@ export function TemplateNodesCatalog() {
       {nodesQuery.isError && (
         <Alert variant="destructive" className="mb-4">
           <span className="flex-1">
-            Failed to load template nodes{nodesQuery.error?.message ? `: ${nodesQuery.error.message}` : ""}. Showing possibly stale rows.
+            Failed to load template nodes{nodesQuery.error?.message ? `: ${nodesQuery.error.message}` : ''}. Showing
+            possibly stale rows.
           </span>
           <AlertAction>
             <Button size="sm" variant="outline" onClick={() => void nodesQuery.refetch()}>
@@ -107,7 +108,11 @@ export function TemplateNodesCatalog() {
           </AlertAction>
         </Alert>
       )}
-      {pageError && <Alert variant="destructive" className="mb-4">{pageError}</Alert>}
+      {pageError && (
+        <Alert variant="destructive" className="mb-4">
+          {pageError}
+        </Alert>
+      )}
 
       <ListSection
         icon={<Blocks size={13} />}
@@ -122,30 +127,21 @@ export function TemplateNodesCatalog() {
           searchable
           searchPlaceholder="Search nodes…"
           pageSize={25}
-          initialSorting={[{ id: "updatedAt", desc: false }]}
+          initialSorting={[{ id: 'updatedAt', desc: false }]}
           emptyMessage="No nodes yet — add one to make it available in every template's builder."
         />
       </ListSection>
 
       {/* create / configure dialog: identity + the kind's definition */}
-      {editing && (
-        <NodeConfigureDialog
-          node={editing.node}
-          onClose={() => setEditing(null)}
-        />
-      )}
+      {editing && <NodeConfigureDialog node={editing.node} onClose={() => setEditing(null)} />}
 
       {/* delete confirm: styled confirm dialog, not the native confirm() */}
       <ConfirmDeleteDialog
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
-        title={`Delete node “${pendingDelete?.name ?? ""}”?`}
+        title={`Delete node “${pendingDelete?.name ?? ''}”?`}
         description="The node disappears from every template's Library. Nodes still placed in templates can't be deleted — remove them there first."
-        busy={
-          pendingDelete != null &&
-          removeMutation.isPending &&
-          removeMutation.variables?.id === pendingDelete.id
-        }
+        busy={pendingDelete != null && removeMutation.isPending && removeMutation.variables?.id === pendingDelete.id}
         confirmLabel="Delete node"
         onConfirm={() => pendingDelete && removeMutation.mutate(pendingDelete)}
       />

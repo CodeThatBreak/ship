@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { FLOW_ACTION } from "@/constants/flow";
+import { z } from 'zod';
+import { FLOW_ACTION } from '@/constants/flow';
 
 const planStepSchema = z.object({
   id: z.string().optional(),
@@ -10,7 +10,7 @@ const planStepSchema = z.object({
   files: z.array(z.string()).optional(),
 });
 
-export const flowActionBodySchema = z.discriminatedUnion("action", [
+export const flowActionBodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal(FLOW_ACTION.UPDATE_PLAN_STEPS),
     steps: z.array(planStepSchema),
@@ -18,7 +18,7 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal(FLOW_ACTION.SET_PLAN_STEP),
     stepId: z.string().min(1),
-    status: z.enum(["pending", "done"]),
+    status: z.enum(['pending', 'done']),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.PIPELINE),

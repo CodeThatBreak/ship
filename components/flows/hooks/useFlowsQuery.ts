@@ -1,8 +1,8 @@
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import { flowSummaries, type FlowSummary } from "@/types/flows";
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import { flowSummaries, type FlowSummary } from '@/types/flows';
 
 /** Payload of GET /api/flows (loosely-typed engine rows). */
 type FlowsPayload = { flows?: unknown[] };
@@ -20,7 +20,7 @@ export function useFlowsQuery(initialData: FlowSummary[]) {
   return useQuery({
     queryKey: queryKeys.flows.list,
     queryFn: async () => {
-      const payload = await fetchJson<FlowsPayload>("/api/flows");
+      const payload = await fetchJson<FlowsPayload>('/api/flows');
       return flowSummaries(payload.flows);
     },
     initialData,

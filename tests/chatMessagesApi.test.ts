@@ -4,34 +4,34 @@
  * `messages ?? []` guard never fires and `useFlowChatMessages` yields `{}`
  * instead of `[]`.
  */
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const listMessages = vi.hoisted(() => vi.fn(async () => [] as unknown[]));
 
-vi.mock("@/lib/db/app", () => ({
+vi.mock('@/lib/db/app', () => ({
   db: { listMessages: listMessages },
 }));
 
-import { GET } from "@/app/api/flows/[id]/chat/route";
+import { GET } from '@/app/api/flows/[id]/chat/route';
 
-describe("GET /api/flows/:id/chat", () => {
+describe('GET /api/flows/:id/chat', () => {
   beforeEach(() => listMessages.mockClear());
 
-  it("awaits listMessages and returns an array (empty when there are no messages)", async () => {
+  it('awaits listMessages and returns an array (empty when there are no messages)', async () => {
     listMessages.mockResolvedValueOnce([]);
-    const res = await GET(new Request("http://local/api/flows/f1/chat"), {
-      params: Promise.resolve({ id: "f1" }),
+    const res = await GET(new Request('http://local/api/flows/f1/chat'), {
+      params: Promise.resolve({ id: 'f1' }),
     });
-    expect(listMessages).toHaveBeenCalledWith("f1");
+    expect(listMessages).toHaveBeenCalledWith('f1');
     expect(await res.json()).toEqual({ messages: [] });
   });
 
-  it("passes decoded messages through unchanged", async () => {
+  it('passes decoded messages through unchanged', async () => {
     listMessages.mockResolvedValueOnce([
-      { id: "m1", role: "user", content: "hi", createdAt: "2026-01-01T00:00:00.000Z" },
+      { id: 'm1', role: 'user', content: 'hi', createdAt: '2026-01-01T00:00:00.000Z' },
     ]);
-    const res = await GET(new Request("http://local/api/flows/f1/chat"), {
-      params: Promise.resolve({ id: "f1" }),
+    const res = await GET(new Request('http://local/api/flows/f1/chat'), {
+      params: Promise.resolve({ id: 'f1' }),
     });
     const body = (await res.json()) as { messages: unknown[] };
     expect(body.messages).toHaveLength(1);

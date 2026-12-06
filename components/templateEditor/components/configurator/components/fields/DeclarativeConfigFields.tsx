@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * A declarative kind's full definition form (§8): every knob the runtime
  * class declares (`configFields`, delivered via /api/contracts) rendered
@@ -12,14 +12,14 @@
  * the agent's output schema only matters for json output and the decision's
  * prompt only for the agent source.
  */
-import type { ReactNode } from "react";
-import { NODE_KIND } from "@/constants/nodeKind";
+import type { ReactNode } from 'react';
+import { NODE_KIND } from '@/constants/nodeKind';
 import { groupConfigFields } from '../../../../configFieldGroups';
 import type { ConfigFieldGroupId } from '../../../../constants/configFieldGroups';
 import type { NodeContract } from '../../../../types';
-import { ConfigFieldRow } from "./components/ConfigFieldRow";
-import { ConfigFieldSection } from "./components/ConfigFieldSection";
-import { ConfigFieldsSkeleton } from "./components/ConfigFieldsSkeleton";
+import { ConfigFieldRow } from './components/ConfigFieldRow';
+import { ConfigFieldSection } from './components/ConfigFieldSection';
+import { ConfigFieldsSkeleton } from './components/ConfigFieldsSkeleton';
 import {
   companionTextOf,
   freeTextFields,
@@ -28,22 +28,19 @@ import {
   secretRefFields,
   secretRefOptions,
   writeConfig,
-} from "../../../../configFieldLogic";
+} from '../../../../configFieldLogic';
 import { PromptSectionField } from '../prompt/PromptSectionField';
 import { EffectsConfigFields } from './components/EffectsConfigFields';
 import { httpResponseVarGroups, type VarGroup } from '../../../../variables';
 
-type ContractField = NonNullable<NodeContract["config"]["fields"]>[number];
+type ContractField = NonNullable<NodeContract['config']['fields']>[number];
 
 /** The secret-refs knob's options ARE the configured secret names (task 15):
  *  the `multi` field's options come from the secrets list API (names only)
  *  — the same source the http kinds' `{{secrets.NAME}}` chips read — instead
  *  of a static vocabulary that could drift from Settings. */
-const withSecretRefOptions = (
-  field: ContractField,
-  secretNames: string[] | null,
-): ContractField =>
-  field.type === "multi" && secretRefFields.has(field.key)
+const withSecretRefOptions = (field: ContractField, secretNames: string[] | null): ContractField =>
+  field.type === 'multi' && secretRefFields.has(field.key)
     ? { ...field, options: secretRefOptions(secretNames) ?? field.options }
     : field;
 
@@ -93,23 +90,15 @@ export function DeclarativeConfigFields({
     return <ConfigFieldsSkeleton bleed={bleedSections} />;
   }
   if (!fields.length) {
-    return (
-      <p className="text-muted-foreground text-[13px]">
-        This node has no settings.
-      </p>
-    );
+    return <p className="text-muted-foreground text-[13px]">This node has no settings.</p>;
   }
   // the agent's output schema only matters when the output format is json —
   // an override output wins over the catalog default
-  const agentOutputJson =
-    kind === NODE_KIND.AGENT && (config.output ?? defaults.output) === "json";
+  const agentOutputJson = kind === NODE_KIND.AGENT && (config.output ?? defaults.output) === 'json';
   // the decision's source picks its fields: the prompt only matters for the
   // agent source, and the single global expression field is superseded by the
   // per-choice conditions edited inside the choices editor
-  const decisionSource =
-    kind === NODE_KIND.DECISION
-      ? String(config.source ?? defaults.source ?? "manual")
-      : undefined;
+  const decisionSource = kind === NODE_KIND.DECISION ? String(config.source ?? defaults.source ?? 'manual') : undefined;
   const isHttp = kind === NODE_KIND.HTTP;
   // the builder drawer's Config tab: prompt fields moved to the Prompt tab —
   // the create/configure dialog (no tabs) still renders them inline below
@@ -117,18 +106,11 @@ export function DeclarativeConfigFields({
   // Apply every visibility rule first, then group the surviving fields.
   const visibleFields = fields
     .filter(
-      (f) =>
-        !(f.key === "output_schema" && kind === NODE_KIND.AGENT) ||
-        agentOutputJson ||
-        config.output_schema != null,
+      f => !(f.key === 'output_schema' && kind === NODE_KIND.AGENT) || agentOutputJson || config.output_schema != null
     )
-    .filter((f) => !(kind === NODE_KIND.DECISION && f.key === "expression"))
-    .filter(
-      (f) =>
-        !(kind === NODE_KIND.DECISION && f.key === "question") ||
-        decisionSource === "agent",
-    )
-    .filter((f) => !hidden.has(f.key));
+    .filter(f => !(kind === NODE_KIND.DECISION && f.key === 'expression'))
+    .filter(f => !(kind === NODE_KIND.DECISION && f.key === 'question') || decisionSource === 'agent')
+    .filter(f => !hidden.has(f.key));
   if (visibleFields.length === 0) {
     return <p className="text-muted-foreground text-[13px]">This node has no settings.</p>;
   }
@@ -139,15 +121,13 @@ export function DeclarativeConfigFields({
     // the effects block: a nested { afterApproval, afterSuccess } object
     // with a closed checkbox vocabulary — no plain ConfigField row can
     // express it
-    if (f.key === "effects") {
+    if (f.key === 'effects') {
       return (
         <EffectsConfigFields
           key={f.key}
           field={f}
           value={config[f.key]}
-          onChange={(next) =>
-            onConfigChange(writeConfig(config, f.key, next))
-          }
+          onChange={next => onConfigChange(writeConfig(config, f.key, next))}
         />
       );
     }
@@ -159,15 +139,9 @@ export function DeclarativeConfigFields({
           key={f.key}
           field={f}
           value={config[f.key]}
-          varGroups={
-            f.key === "response_map"
-              ? httpResponseVarGroups()
-              : varGroups
-          }
+          varGroups={f.key === 'response_map' ? httpResponseVarGroups() : varGroups}
           invalidRefs={invalidRefs}
-          onBodyChange={(v, extra) =>
-            onConfigChange(writeConfig(config, f.key, v, extra))
-          }
+          onBodyChange={(v, extra) => onConfigChange(writeConfig(config, f.key, v, extra))}
         />
       );
     }
@@ -179,19 +153,17 @@ export function DeclarativeConfigFields({
         defaultValue={defaults[f.key]}
         companionText={companionTextOf(config, f.key, defaults[f.key])}
         decisionSource={decisionSource}
-        secrets={isHttp && secretFields.has(f.key) ? secretNames ?? undefined : undefined}
+        secrets={isHttp && secretFields.has(f.key) ? (secretNames ?? undefined) : undefined}
         varGroups={
-          f.key === "response_map"
+          f.key === 'response_map'
             ? httpResponseVarGroups()
-            : freeTextFields.has(f.key) || f.type === "choices" || f.type === "map"
+            : freeTextFields.has(f.key) || f.type === 'choices' || f.type === 'map'
               ? varGroups
               : undefined
         }
         invalidRefs={invalidRefs}
         templateId={templateId}
-        onChange={(v, extra) =>
-          onConfigChange(writeConfig(config, f.key, v, extra))
-        }
+        onChange={(v, extra) => onConfigChange(writeConfig(config, f.key, v, extra))}
       />
     );
   };

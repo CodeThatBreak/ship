@@ -1,5 +1,5 @@
-import type { PlanStepRow } from "@/types/flow";
-import type { PlanStepPayload } from "../types/planTypes";
+import type { PlanStepRow } from '@/types/flow';
+import type { PlanStepPayload } from '../types/planTypes';
 
 /** A plan-step row serialized as an editable draft form. */
 export interface PlanStepDraft {
@@ -15,12 +15,12 @@ const toDraft = (s: PlanStepRow): PlanStepDraft => ({
   clientId: s.id,
   id: s.id,
   title: s.title,
-  detail: s.detail ?? "",
-  files: (s.files ?? []).join(", "),
+  detail: s.detail ?? '',
+  files: (s.files ?? []).join(', '),
 });
 
 const newDraftClientId = (): string => {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
   return `draft-${Date.now()}-${Math.random().toString(36).slice(2)}`;
@@ -29,22 +29,22 @@ const newDraftClientId = (): string => {
 const emptyDraft = (): PlanStepDraft => ({
   clientId: newDraftClientId(),
   id: undefined,
-  title: "",
-  detail: "",
-  files: "",
+  title: '',
+  detail: '',
+  files: '',
 });
 
 const parseFiles = (s: string): string[] =>
   s
-    .split(",")
-    .map((f) => f.trim())
+    .split(',')
+    .map(f => f.trim())
     .filter(Boolean);
 
 /** Serialize the editable drafts into the update_plan_steps payload. */
 export function buildPayload(drafts: PlanStepDraft[]): PlanStepPayload[] {
   return drafts
-    .filter((d) => d.title.trim())
-    .map((d) => ({
+    .filter(d => d.title.trim())
+    .map(d => ({
       // Phase 3B: the plan-step row id rides the payload so a harmless
       // title/detail/files edit keeps the row instead of reading as remove + re-add.
       id: d.id,

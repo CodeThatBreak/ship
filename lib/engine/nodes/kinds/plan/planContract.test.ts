@@ -104,9 +104,7 @@ describe('PlanOutputContract.parse — the three standard failures', () => {
   });
 
   it('a valid plan parses through the whole contract', () => {
-    expect(
-      parse(JSON.stringify({ markdown: '# P', steps: [{ title: 'T', detail: '', files: [] }] }))
-    ).toEqual({
+    expect(parse(JSON.stringify({ markdown: '# P', steps: [{ title: 'T', detail: '', files: [] }] }))).toEqual({
       markdown: '# P',
       steps: [{ title: 'T', detail: '', files: [] }],
     });
@@ -151,6 +149,8 @@ describe('PlanOutputContract.applyTurnResult', () => {
 describe('PlanOutputContract.recoverOutcome — unified turns only', () => {
   it('returns null without planTurnKind on the recorded input', async () => {
     const { contract } = makeContract();
-    await expect(contract.recoverOutcome(ctx, node, { status: 'error', result: 'garbage' } as never)).resolves.toBeNull();
+    await expect(
+      contract.recoverOutcome(ctx, node, { status: 'error', result: 'garbage' } as never)
+    ).resolves.toBeNull();
   });
 });

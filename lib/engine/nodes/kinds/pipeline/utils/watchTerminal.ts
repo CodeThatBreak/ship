@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { RunOutcome } from "../../../shared/nodeSharedExports";
-import type { PipelineOutput } from "../schema";
+import type { RunOutcome } from '../../../shared/nodeSharedExports';
+import type { PipelineOutput } from '../schema';
 
 /**
  * The watch-mode terminal payload (pipeline-external-watch.md §E): a zero
@@ -23,9 +23,9 @@ export const watchTerminal = (
   branchName: string | null | undefined,
   timedOut: boolean,
   /** present only on the G4 release — the merged/closed host state */
-  mrState?: PipelineOutput["mrState"],
+  mrState?: PipelineOutput['mrState']
 ): RunOutcome => ({
-  status: "done",
+  status: 'done',
   output: {
     pipelineId,
     status,
@@ -36,8 +36,6 @@ export const watchTerminal = (
     watchOnly: true,
   } satisfies PipelineOutput,
   event,
-  eventData: timedOut
-    ? { timedOut: true }
-    : { pipelineId, ...(mrState ? { mrState } : {}) },
+  eventData: timedOut ? { timedOut: true } : { pipelineId, ...(mrState ? { mrState } : {}) },
   reply: event,
 });

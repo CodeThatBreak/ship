@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { HOOK_PATTERNS } from "../constants/hookPatterns";
+import { HOOK_PATTERNS } from '../constants/hookPatterns';
 
 /**
  * True when a push failure looks like a code/hook rejection rather than infra
@@ -8,5 +8,4 @@ import { HOOK_PATTERNS } from "../constants/hookPatterns";
  * classification reuses them verbatim so "repairable code state vs infra
  * failure" is decided the same way in both paths).
  */
-export const isHookRejection = (text: string): boolean =>
-  HOOK_PATTERNS.some((p) => p.test(text));
+export const isHookRejection = (text: string): boolean => HOOK_PATTERNS.some(p => p.test(text));

@@ -13,33 +13,33 @@
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
  */
-import { beforeAll, describe, expect, test } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
+import { beforeAll, describe, expect, test } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
 
 assignTestDatabase();
 
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
 
 beforeAll(resetTestDatabase);
 
-describe("edge condition output-key lint", () => {
-  test("an edge condition referencing a nonexistent output key is rejected", async () => {
+describe('edge condition output-key lint', () => {
+  test('an edge condition referencing a nonexistent output key is rejected', async () => {
     // the seeded triage agent publishes {severity, summary, suggested_fix};
     // the loop condition references a field outside that contract —
     // save/import rejects the template
     const badTemplate = {
-      name: "ovh bad edge condition",
-      trigger: { type: "manual", task_type: "jira" },
+      name: 'ovh bad edge condition',
+      trigger: { type: 'manual', task_type: 'jira' },
       nodes: [
-        { key: "triage", nodeTemplateId: "nt_st_triage", trigger: { type: "auto" } },
-        { key: "resolve", nodeTemplateId: "nt_resolve", trigger: { type: "debounced" } },
+        { key: 'triage', nodeTemplateId: 'nt_st_triage', trigger: { type: 'auto' } },
+        { key: 'resolve', nodeTemplateId: 'nt_resolve', trigger: { type: 'debounced' } },
       ],
       edges: [
         {
-          from: "triage",
-          to: "resolve",
-          kind: "loop" as const,
-          condition: "nodes.triage.output.doesNotExist = true",
+          from: 'triage',
+          to: 'resolve',
+          kind: 'loop' as const,
+          condition: 'nodes.triage.output.doesNotExist = true',
         },
       ],
     };
@@ -49,28 +49,28 @@ describe("edge condition output-key lint", () => {
 
   test("an edge condition inside the producing node's contract saves cleanly", async () => {
     const goodTemplate = {
-      name: "ovh good edge condition",
-      trigger: { type: "manual", task_type: "jira" },
+      name: 'ovh good edge condition',
+      trigger: { type: 'manual', task_type: 'jira' },
       nodes: [
         {
-          key: "builder",
-          nodeTemplateId: "nt_st_summarize",
-          trigger: { type: "auto" },
+          key: 'builder',
+          nodeTemplateId: 'nt_st_summarize',
+          trigger: { type: 'auto' },
           config: {
-            output: "json",
-            output_schema: { type: "object", properties: { pushed: { type: "boolean" } } },
+            output: 'json',
+            output_schema: { type: 'object', properties: { pushed: { type: 'boolean' } } },
           },
         },
-        { key: "pipeline", nodeTemplateId: "nt_pipeline", trigger: { type: "auto", wait_for: "pipeline" } },
+        { key: 'pipeline', nodeTemplateId: 'nt_pipeline', trigger: { type: 'auto', wait_for: 'pipeline' } },
       ],
       edges: [
-        { from: "builder", to: "pipeline", kind: "next" as const, label: null, condition: null },
+        { from: 'builder', to: 'pipeline', kind: 'next' as const, label: null, condition: null },
         {
-          from: "pipeline",
-          to: "builder",
-          kind: "loop" as const,
+          from: 'pipeline',
+          to: 'builder',
+          kind: 'loop' as const,
           label: null,
-          condition: "nodes.builder.output.pushed = true",
+          condition: 'nodes.builder.output.pushed = true',
         },
       ],
     };

@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { appLayerConfig, configString, mergeConfigLayers } from "../../../templates/nodeConfig";
-import type { NodeRow } from "../../../../db/rows";
-import type { NodeDefinition } from "../nodeDefinition";
-import type { ChatRefiner, Converser, PromptPreviewer } from "./types/nodeRoles";
+import { appLayerConfig, configString, mergeConfigLayers } from '../../../templates/nodeConfig';
+import type { NodeRow } from '../../../../db/rows';
+import type { NodeDefinition } from '../nodeDefinition';
+import type { ChatRefiner, Converser, PromptPreviewer } from './types/nodeRoles';
 
 /**
  * The role router (§T4): the ONE place dispatching a def's chat / converse /
@@ -27,20 +27,21 @@ export class NodeRoleRouter {
   chatRefinerOf(def: NodeDefinition): ChatRefiner | null {
     if (def.capabilities.refinable !== true) return null;
     const candidate = def as Partial<ChatRefiner>;
-    return typeof candidate.chat === "function" && typeof candidate.turn === "function"
+    return typeof candidate.chat === 'function' && typeof candidate.turn === 'function'
       ? (def as unknown as ChatRefiner)
       : null;
   }
 
   /** The conversational ("just chat", `chatOnly`) role — the agent-run tier provides it. */
   converserOf(def: NodeDefinition): Converser | null {
-    return typeof (def as Partial<Converser>).converse === "function" ? (def as unknown as Converser) : null;
+    return typeof (def as Partial<Converser>).converse === 'function' ? (def as unknown as Converser) : null;
   }
 
   /** The prompt-modal preview role — structural: only defs that publish a preview. */
   promptPreviewerOf(def: NodeDefinition): PromptPreviewer | null {
-    return typeof (def as Partial<PromptPreviewer>).previewPrompt === "function"
-      ? (def as unknown as PromptPreviewer) : null;
+    return typeof (def as Partial<PromptPreviewer>).previewPrompt === 'function'
+      ? (def as unknown as PromptPreviewer)
+      : null;
   }
 
   /**
@@ -54,7 +55,7 @@ export class NodeRoleRouter {
   }
 
   /** Convenience: the def's `prompt_body` knob for preview assembly. */
-  async previewBody(def: NodeDefinition, node: NodeRow | null, key = "prompt_body"): Promise<string | null> {
+  async previewBody(def: NodeDefinition, node: NodeRow | null, key = 'prompt_body'): Promise<string | null> {
     return configString(await this.previewConfig(def, node), key) ?? null;
   }
 }

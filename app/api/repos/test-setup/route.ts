@@ -1,13 +1,13 @@
-import { toErrorResponse } from "@/lib/errors";
-import { parseJson } from "@/lib/http/parse";
-import { repoTestSetupBodySchema } from "@/lib/schemas/repo";
-import { config } from "../../../../lib/config";
-import type { RepoDepOverrides } from "../../../../lib/git/depPolicy";
-import { worktreeSetup } from "../../../../lib/git/worktreeSetup";
-import type { WorktreeSetupProbeResult } from "../../../../lib/git/worktreeSetup";
+import { toErrorResponse } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { repoTestSetupBodySchema } from '@/lib/schemas/repo';
+import { config } from '../../../../lib/config';
+import type { RepoDepOverrides } from '../../../../lib/git/depPolicy';
+import { worktreeSetup } from '../../../../lib/git/worktreeSetup';
+import type { WorktreeSetupProbeResult } from '../../../../lib/git/worktreeSetup';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /**
  * POST /api/repos/test-setup — probe the worktree setup END-TO-END against the
@@ -51,13 +51,13 @@ export const POST = async (req: Request) => {
             base,
             baseDir: config.workspace.dir(),
             addTimeoutMs: body.worktreeTimeoutS ?? undefined,
-            onEvent: (message) => send({ type: "event", message }),
+            onEvent: message => send({ type: 'event', message }),
           });
-          send({ type: "result", result });
+          send({ type: 'result', result });
         } catch (e: unknown) {
           const msg = e instanceof Error ? e.message : String(e);
           const result: WorktreeSetupProbeResult = { ok: false, error: msg, actions: [], durationMs: 0 };
-          send({ type: "result", result });
+          send({ type: 'result', result });
         } finally {
           controller.close();
         }
@@ -65,6 +65,6 @@ export const POST = async (req: Request) => {
     },
   });
   return new Response(stream, {
-    headers: { "Content-Type": "application/x-ndjson", "Cache-Control": "no-store" },
+    headers: { 'Content-Type': 'application/x-ndjson', 'Cache-Control': 'no-store' },
   });
 };

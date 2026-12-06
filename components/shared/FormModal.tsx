@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { Modal } from "./Modal";
+import type { ReactNode } from 'react';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { Modal } from './Modal';
 
 const FORM_MODAL_WIDTH = {
-  sm: "max-w-[420px]! sm:max-w-[420px]!",
-  md: "max-w-[460px]! sm:max-w-[460px]!",
-  lg: "max-w-[560px]! sm:max-w-[560px]!",
+  sm: 'max-w-[420px]! sm:max-w-[420px]!',
+  md: 'max-w-[460px]! sm:max-w-[460px]!',
+  lg: 'max-w-[560px]! sm:max-w-[560px]!',
 } as const;
 
 export type FormModalWidth = keyof typeof FORM_MODAL_WIDTH;
@@ -18,7 +18,7 @@ export const FormModal = ({
   open,
   onClose,
   title,
-  width = "sm",
+  width = 'sm',
   submitLabel,
   submitIcon,
   canSubmit,

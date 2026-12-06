@@ -1,9 +1,9 @@
-"use client";
-import { useCallback, useMemo } from "react";
-import { useSettingsQuery } from "../../hooks/useSettingsQuery";
-import { usePatchSettings } from "../../general/hooks/usePatchSettings";
-import { LOCAL_AGENT } from "../constants";
-import type { LocalAgentField } from "../types";
+'use client';
+import { useCallback, useMemo } from 'react';
+import { useSettingsQuery } from '../../hooks/useSettingsQuery';
+import { usePatchSettings } from '../../general/hooks/usePatchSettings';
+import { LOCAL_AGENT } from '../constants';
+import type { LocalAgentField } from '../types';
 
 /**
  * Local-run execution settings for the connected harness. Saves through
@@ -30,11 +30,11 @@ export const useLocalAgentOptions = (onError: (message: string | null) => void) 
         { [LOCAL_AGENT.KEY]: { [field]: !options[field] } },
         {
           onSuccess: () => onError(null),
-          onError: (e) => onError(e.message),
-        },
+          onError: e => onError(e.message),
+        }
       );
     },
-    [options, patch, onError],
+    [options, patch, onError]
   );
 
   return { options, savingField, toggle };

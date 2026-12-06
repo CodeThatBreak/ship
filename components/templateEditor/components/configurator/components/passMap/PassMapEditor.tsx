@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The decision's pass-down variables — field → JSONata rows edited in place
  * (the `pass` instance override), extracted from ConfigFieldRow.tsx. Every
@@ -6,10 +6,10 @@
  * nodes attached to a branch address them as `{{input.<field>}}` with no
  * extra wiring; a row with a name but no expression writes nothing.
  */
-import { Plus } from "lucide-react";
+import { Plus } from 'lucide-react';
 import { Button } from '../../../../../ui/button';
 import { FieldTitle } from '../../../../../ui/field';
-import { PassMapRow } from "./components/PassMapRow";
+import { PassMapRow } from './components/PassMapRow';
 import { usePassMapRows } from './hooks/usePassMapRows';
 import { condVarGroups } from '../../../../configFieldLogic';
 import type { VarGroup } from '../../../../variables';
@@ -49,18 +49,12 @@ export function PassMapEditor({
           onRemove={removeRow}
         />
       ))}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        onClick={addRow}
-      >
+      <Button variant="outline" size="sm" className="self-start" onClick={addRow}>
         <Plus size={12} /> Add variable
       </Button>
       <p className="text-[11px] text-muted-foreground m-0">
-        Downstream nodes read these as{" "}
-        <code className="font-mono">{`{{input.<field>}}`}</code> — chosen /
-        rationale are passed automatically.
+        Downstream nodes read these as <code className="font-mono">{`{{input.<field>}}`}</code> — chosen / rationale are
+        passed automatically.
       </p>
     </div>
   );

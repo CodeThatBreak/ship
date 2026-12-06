@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { RUN_MODE, type RunMode } from "../../../../constants/execution";
-import { HARNESS_KEYS } from "../../constants/harnesses";
+import { RUN_MODE, type RunMode } from '../../../../constants/execution';
+import { HARNESS_KEYS } from '../../constants/harnesses';
 import type {
   AgentPort,
   AgentRunQuery,
@@ -10,8 +10,8 @@ import type {
   AgentStartSpec,
   AgentStarted,
   AgentStreamOutcome,
-} from "./types/agentPort";
-import type { AgentCall, FakeAgentIdentity } from "./types/fakeAgentPort";
+} from './types/agentPort';
+import type { AgentCall, FakeAgentIdentity } from './types/fakeAgentPort';
 
 /**
  * The in-memory scripted agent port (design §7 dry-run, task 27 — the test
@@ -51,10 +51,10 @@ export class FakeAgentPort implements AgentPort {
       kind: HARNESS_KEYS.DRY_RUN,
       harness: HARNESS_KEYS.DRY_RUN,
       execMode: RUN_MODE.DRY_RUN,
-    },
+    }
   ) {
     this.kind = identity.kind;
-    this.label = identity.label ?? "Dry-run agent";
+    this.label = identity.label ?? 'Dry-run agent';
     this.execMode = identity.execMode;
     this.harness = identity.harness;
   }
@@ -75,7 +75,7 @@ export class FakeAgentPort implements AgentPort {
 
   /** Every start() prompt so far, verbatim. */
   prompts(): string[] {
-    return this.calls.flatMap((c) => (c.kind === "start" ? [c.spec.prompt] : []));
+    return this.calls.flatMap(c => (c.kind === 'start' ? [c.spec.prompt] : []));
   }
 
   /** Runs cancelled via cancel() (reconcile-side effects use it). */
@@ -87,7 +87,7 @@ export class FakeAgentPort implements AgentPort {
     const next = this.outcomes.shift();
     if (next == null) {
       throw new Error(
-        "dry-run harness: no scripted agent outcome for this run — the simulation replays scripted results only",
+        'dry-run harness: no scripted agent outcome for this run — the simulation replays scripted results only'
       );
     }
     if (this.outcomes.length === 0) this.outcomes.push(next);
@@ -95,10 +95,10 @@ export class FakeAgentPort implements AgentPort {
   }
 
   async start(spec: AgentStartSpec): Promise<AgentStarted> {
-    this.calls.push({ kind: "start", spec });
+    this.calls.push({ kind: 'start', spec });
     if (spec.followUpOn != null) {
       this.calls.push({
-        kind: "followUp",
+        kind: 'followUp',
         runId: `run_fake_${this.counter + 1}`,
         agentId: spec.followUpOn,
         prompt: spec.prompt,
@@ -114,15 +114,15 @@ export class FakeAgentPort implements AgentPort {
   }
 
   async getRun(handle: { runId: string }): Promise<AgentRunQuery> {
-    if (this.runningForever) return { state: "running" };
+    if (this.runningForever) return { state: 'running' };
     if (this.cancelled.has(handle.runId)) {
-      return { state: "terminal", result: { status: "cancelled" } };
+      return { state: 'terminal', result: { status: 'cancelled' } };
     }
-    return { state: "terminal", result: this.nextOutcome() };
+    return { state: 'terminal', result: this.nextOutcome() };
   }
 
   async cancel(handle: { runId: string }): Promise<boolean> {
-    this.calls.push({ kind: "cancel", runId: handle.runId });
+    this.calls.push({ kind: 'cancel', runId: handle.runId });
     this.cancelled.add(handle.runId);
     return true;
   }

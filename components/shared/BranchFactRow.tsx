@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
-import { isFailedStatus, statusVariantOf } from "@/constants/flow";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+import type { ReactNode } from 'react';
+import { isFailedStatus, statusVariantOf } from '@/constants/flow';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 /**
  * One row of a branch fact (§2.4): the status badge, the branch's title/name,
@@ -37,11 +37,8 @@ export const BranchFactRow = ({
 }) => {
   return (
     <Card className="px-4 py-3 flex items-center gap-3 flex-wrap">
-      <Badge
-        className={statusVariantOf(status)}
-        variant={isFailedStatus(status) ? "destructive" : undefined}
-      >
-        {status.replace(/_/g, " ")}
+      <Badge className={statusVariantOf(status)} variant={isFailedStatus(status) ? 'destructive' : undefined}>
+        {status.replace(/_/g, ' ')}
       </Badge>
       <div className="flex-1 min-w-0">
         <span className="font-medium text-sm">{title ?? name}</span>

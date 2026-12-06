@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The schema-driven config field row (Phase 2 → 6): one `ConfigFieldRow`
  * per knob, dispatched through the field-renderer registry on the field
@@ -17,8 +17,8 @@
  * lookup is the only dispatch point) and the field-key vocabularies + pure
  * config helpers in `configFieldLogic.ts`, imported directly by consumers.
  */
-import { configFieldRendererFor } from "../utils/configFieldRenderers";
-import type { ConfigFieldProps } from "../types/configFieldProps";
+import { configFieldRendererFor } from '../utils/configFieldRenderers';
+import type { ConfigFieldProps } from '../types/configFieldProps';
 
 export const ConfigFieldRow = (props: ConfigFieldProps) => {
   const Renderer = configFieldRendererFor(props.field.type);

@@ -1,7 +1,7 @@
-"use client";
-import { useCallback, useMemo } from "react";
-import type { Harness, Settings } from "../../context";
-import { usePatchSettings } from "./usePatchSettings";
+'use client';
+import { useCallback, useMemo } from 'react';
+import type { Harness, Settings } from '../../context';
+import { usePatchSettings } from './usePatchSettings';
 
 /** Optional per-call callbacks, same shape TanStack `mutate` accepts. */
 type MutationHandlers = {
@@ -21,18 +21,14 @@ export function useDefaultMode(settings: Settings) {
   // memoized: `?? []` re-creates the fallback every render, which would churn
   // `saveHarness`'s identity below (react-hooks/exhaustive-deps §2.5)
   const harnesses = useMemo(() => settings.harnesses ?? [], [settings.harnesses]);
-  const selectedHarness =
-    harnesses.find((h) => h.key === settings.defaultHarness) ?? null;
+  const selectedHarness = harnesses.find(h => h.key === settings.defaultHarness) ?? null;
 
   /** Save one mode of one harness (chip click). */
   const saveMode = useCallback(
     (key: string, value: string, handlers?: MutationHandlers) => {
-      mutate(
-        { defaultHarness: key, defaultExecutionMode: value },
-        handlers,
-      );
+      mutate({ defaultHarness: key, defaultExecutionMode: value }, handlers);
     },
-    [mutate],
+    [mutate]
   );
 
   /** Pick the mode to persist when the harness changes: keep the current
@@ -41,26 +37,23 @@ export function useDefaultMode(settings: Settings) {
    *  key is written then. */
   const modeForHarness = useCallback(
     (h: Harness): string | null => {
-      if (h.modes.some((m) => m.value === settings.defaultExecutionMode && m.configured)) {
+      if (h.modes.some(m => m.value === settings.defaultExecutionMode && m.configured)) {
         return settings.defaultExecutionMode;
       }
-      return h.modes.find((m) => m.configured)?.value ?? null;
+      return h.modes.find(m => m.configured)?.value ?? null;
     },
-    [settings.defaultExecutionMode],
+    [settings.defaultExecutionMode]
   );
 
   /** Save a harness switch — harness + a usable mode, both in one PATCH. */
   const saveHarness = useCallback(
     (key: string, handlers?: MutationHandlers) => {
-      const h = harnesses.find((x) => x.key === key);
+      const h = harnesses.find(x => x.key === key);
       if (!h) return;
       const mode = modeForHarness(h);
-      mutate(
-        mode ? { defaultHarness: key, defaultExecutionMode: mode } : { defaultHarness: key },
-        handlers,
-      );
+      mutate(mode ? { defaultHarness: key, defaultExecutionMode: mode } : { defaultHarness: key }, handlers);
     },
-    [harnesses, modeForHarness, mutate],
+    [harnesses, modeForHarness, mutate]
   );
 
   return { harnesses, selectedHarness, saveMode, saveHarness, isPending: patch.isPending };

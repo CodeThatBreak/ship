@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../../db/app";
-import { branchStore } from "../../kinds/build/branchStore";
-import type { FlowCtx } from "../runContext/types/flowContext";
-import type { NodeSupport } from "../nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import { gitHostRegistry } from "../../../ports/gitHost";
-import type { GitHostResolver } from "../../../ports/gitHost/types/gitHostResolver";
-import { NO_MERGE_REQUEST_YET, OPEN_CR_STATES, noOpenMrMessage } from "./constants/resolveErrors";
+import { db } from '../../../../db/app';
+import { branchStore } from '../../kinds/build/branchStore';
+import type { FlowCtx } from '../runContext/types/flowContext';
+import type { NodeSupport } from '../nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import { gitHostRegistry } from '../../../ports/gitHost';
+import type { GitHostResolver } from '../../../ports/gitHost/types/gitHostResolver';
+import { NO_MERGE_REQUEST_YET, OPEN_CR_STATES, noOpenMrMessage } from './constants/resolveErrors';
 
 /**
  * MR iid + git branch for pipeline, review, resolve and MR creation.
@@ -26,13 +26,10 @@ export class MrTargetResolver {
     private readonly gitBranchOf = branchStore.gitBranch.bind(branchStore),
     private readonly latestBranchMrOf = branchStore.latestWithMr.bind(branchStore),
     private readonly hostFor: GitHostResolver = gitHostRegistry,
-    private readonly upsert = branchStore.upsert.bind(branchStore),
+    private readonly upsert = branchStore.upsert.bind(branchStore)
   ) {}
 
-  async resolve(
-    ctx: FlowCtx,
-    branchName?: string | null,
-  ): Promise<{ mrIid: number; mrBranch: string | null }> {
+  async resolve(ctx: FlowCtx, branchName?: string | null): Promise<{ mrIid: number; mrBranch: string | null }> {
     if (branchName) {
       return this.resolveNamedBranch(ctx, branchName);
     }
@@ -47,35 +44,30 @@ export class MrTargetResolver {
    */
   private async resolveNamedBranch(
     ctx: FlowCtx,
-    branchName: string,
+    branchName: string
   ): Promise<{ mrIid: number; mrBranch: string | null }> {
     const persisted = await this.gitBranchOf(ctx.flow.id, branchName);
     const mrIid = await this.support.branchMrIid(ctx.flow.id, branchName);
     if (mrIid) {
       return { mrIid, mrBranch: persisted ?? branchName };
     }
-    const repoUrl = ctx.flow.repoUrl ?? "";
+    const repoUrl = ctx.flow.repoUrl ?? '';
     const host = await this.hostFor.forRepo(repoUrl, ctx.flow.executionMode);
-    const open = (await host.listChangeRequestsByBranch(repoUrl, persisted ?? branchName)).filter(
-      (cr) => OPEN_CR_STATES.includes(cr.state),
+    const open = (await host.listChangeRequestsByBranch(repoUrl, persisted ?? branchName)).filter(cr =>
+      OPEN_CR_STATES.includes(cr.state)
     );
     if (!open.length) {
       throw new Error(noOpenMrMessage(branchName));
     }
-    const targetBranch = ctx.repo?.defaultBranch ?? "main";
-    const cr = open.find((candidate) => candidate.targetBranch === targetBranch) ?? open[0];
+    const targetBranch = ctx.repo?.defaultBranch ?? 'main';
+    const cr = open.find(candidate => candidate.targetBranch === targetBranch) ?? open[0];
     await this.upsert(ctx.flow.id, branchName, {
       gitBranch: cr.sourceBranch,
       mrIid: cr.number,
       mrUrl: cr.webUrl,
-      status: "done",
+      status: 'done',
     });
-    await db.emitEvent(
-      ctx.flow.id,
-      null,
-      "lifecycle",
-      `Change request adopted for branch ${branchName}: ${cr.webUrl}`,
-    );
+    await db.emitEvent(ctx.flow.id, null, 'lifecycle', `Change request adopted for branch ${branchName}: ${cr.webUrl}`);
     return { mrIid: cr.number, mrBranch: cr.sourceBranch };
   }
 

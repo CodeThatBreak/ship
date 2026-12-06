@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 import {
   Dialog,
@@ -7,8 +7,8 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-} from "@/components/ui/dialog";
-import { cn } from "@/lib/utils";
+} from '@/components/ui/dialog';
+import { cn } from '@/lib/utils';
 
 /**
  * Thin wrapper over the shadcn Dialog that keeps the legacy Modal API
@@ -32,15 +32,15 @@ export const Modal = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
+      onOpenChange={next => {
         if (!next) onClose();
       }}
     >
       <DialogContent
         className={cn(
-          "flex flex-col gap-0 p-0 w-full max-w-[720px] max-h-[85vh] mx-4",
-          "bg-card border-border rounded-lg shadow-2xl sm:max-w-[720px]",
-          className,
+          'flex flex-col gap-0 p-0 w-full max-w-[720px] max-h-[85vh] mx-4',
+          'bg-card border-border rounded-lg shadow-2xl sm:max-w-[720px]',
+          className
         )}
       >
         {title ? (

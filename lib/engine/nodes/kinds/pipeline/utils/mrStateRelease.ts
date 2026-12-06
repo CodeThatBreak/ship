@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { RunOutcome } from "../../../shared/nodeSharedExports";
-import { MERGED_MR_STATES } from "../../resolve/constants/mrStates";
-import type { PipelineOutput } from "../schema";
-import { watchTerminal } from "./watchTerminal";
+import type { RunOutcome } from '../../../shared/nodeSharedExports';
+import { MERGED_MR_STATES } from '../../resolve/constants/mrStates';
+import type { PipelineOutput } from '../schema';
+import { watchTerminal } from './watchTerminal';
 
 /**
  * The G4 MR-state release terminal (pipeline-external-watch.md §G4): a
@@ -24,18 +24,18 @@ export const mrStateRelease = (
   lastSeen: string | null,
   fixes: number,
   watchMode: boolean,
-  branchName: string | null | undefined,
+  branchName: string | null | undefined
 ): RunOutcome | null => {
-  const closedState = MERGED_MR_STATES.find((s) => s === mrState);
+  const closedState = MERGED_MR_STATES.find(s => s === mrState);
   if (!closedState) return null;
-  const [seenId, seenStatus = "unknown"] = lastSeen?.split(":") ?? [];
+  const [seenId, seenStatus = 'unknown'] = lastSeen?.split(':') ?? [];
   const watched = seenId == null ? null : Number(seenId);
   const msg = `MR !${mrIid} was ${closedState} — the gate releases with the recorded pipeline status`;
   if (watchMode) {
     return watchTerminal(watched, seenStatus, msg, branchName, false, closedState);
   }
   return {
-    status: "done",
+    status: 'done',
     output: {
       pipelineId: watched,
       status: seenStatus,

@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import type { EffectRegistry } from "../runtime/effects/effectRegistry";
-import type { ChainHost } from "../nodes/chains/types/chainHost";
-import type { SdlcChain } from "../nodes/chains/sdlcChain";
-import type { DeclarativeEffectsHost } from "../nodes/declarativeEffects";
-import type { WaitStore } from "../runtime/waits/waitStore";
-import { registerSdlcEffects } from "../nodes/chains/sdlcEffects";
-import { registerDeclarativeEffects } from "../nodes/declarativeEffects";
-import { verbRegistry } from "../runtime/effects/verbs/verbWiring";
+import type { EffectRegistry } from '../runtime/effects/effectRegistry';
+import type { ChainHost } from '../nodes/chains/types/chainHost';
+import type { SdlcChain } from '../nodes/chains/sdlcChain';
+import type { DeclarativeEffectsHost } from '../nodes/declarativeEffects';
+import type { WaitStore } from '../runtime/waits/waitStore';
+import { registerSdlcEffects } from '../nodes/chains/sdlcEffects';
+import { registerDeclarativeEffects } from '../nodes/declarativeEffects';
+import { verbRegistry } from '../runtime/effects/verbs/verbWiring';
 
 /**
  * The engine's boot registrations: the post-terminal effects are registered
@@ -26,7 +26,7 @@ export const registerRuntimeEffects = (
   effects: EffectRegistry,
   host: ChainHost & DeclarativeEffectsHost,
   chain: SdlcChain,
-  waits: Pick<WaitStore, "rearmAfterCycle">,
+  waits: Pick<WaitStore, 'rearmAfterCycle'>
 ): void => {
   registerSdlcEffects(effects, host, chain, waits);
   registerDeclarativeEffects(effects, verbRegistry, host);

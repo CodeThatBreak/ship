@@ -1,20 +1,20 @@
-import { beforeAll, describe, expect, it } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../../../tests/helpers/testDatabase";
+import { beforeAll, describe, expect, it } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/testDatabase';
 
 assignTestDatabase();
 
-const { db } = await import("../app");
+const { db } = await import('../app');
 
-describe("GitLabInstanceStore", () => {
+describe('GitLabInstanceStore', () => {
   beforeAll(async () => {
     await resetTestDatabase();
   });
 
-  it("lists and inserts gitlab_instances rows", async () => {
+  it('lists and inserts gitlab_instances rows', async () => {
     const inst = await db.gitlabInstances.add({
-      name: "corp",
-      baseUrl: "https://gitlab.example.com",
-      token: "secret",
+      name: 'corp',
+      baseUrl: 'https://gitlab.example.com',
+      token: 'secret',
     });
     expect(inst.id).toMatch(/^gli_/);
     expect(await db.gitlabInstances.listMeta()).toEqual([
@@ -25,6 +25,6 @@ describe("GitLabInstanceStore", () => {
         createdAt: inst.createdAt,
       },
     ]);
-    expect(await db.gitlabInstances.readToken(inst.id)).toBe("secret");
+    expect(await db.gitlabInstances.readToken(inst.id)).toBe('secret');
   });
 });

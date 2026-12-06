@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { NODE_RUN_STATUS } from "../../../../../constants/flow";
-import type { NodeRow } from "../../../../db/rows";
-import type { NodeSupport } from "../nodeSupport";
-import type { FlowCtx } from "../nodeSharedExports";
-import type { RunOutcome } from "../types/runOutcome";
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { NODE_RUN_STATUS } from '../../../../../constants/flow';
+import type { NodeRow } from '../../../../db/rows';
+import type { NodeSupport } from '../nodeSupport';
+import type { FlowCtx } from '../nodeSharedExports';
+import type { RunOutcome } from '../types/runOutcome';
 
 /**
  * The typed terminal for an outcome that violated the def's `outputSchema`
@@ -21,9 +21,9 @@ export const failOutputContract = async (
   ctx: FlowCtx,
   node: NodeRow,
   issues: string[],
-  opts?: { attemptId?: string | null; fenceSuperseded?: boolean },
+  opts?: { attemptId?: string | null; fenceSuperseded?: boolean }
 ): Promise<RunOutcome> => {
-  const message = `${node.nodeKey}: output contract violation — ${issues[0] ?? "the output did not satisfy its schema"}`;
+  const message = `${node.nodeKey}: output contract violation — ${issues[0] ?? 'the output did not satisfy its schema'}`;
   const failed: RunOutcome = {
     status: NODE_RUN_STATUS.FAILED,
     output: {},
@@ -32,11 +32,20 @@ export const failOutputContract = async (
     reply: message,
   };
   // the violation batch (step 06, Invariant 7): typed event + failed terminal + lifecycle in one tx
-  await support.transaction(async (tx) => {
-    await support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, { nodeKey: node.nodeKey, issues }, tx);
+  await support.transaction(async tx => {
+    await support.emit(
+      ctx.flow.id,
+      node.id,
+      EVENT_KIND.OUTPUT_CONTRACT_VIOLATION,
+      message,
+      { nodeKey: node.nodeKey, issues },
+      tx
+    );
     await support.publishOutcome({
-      flowId: ctx.flow.id, nodeKey: node.nodeKey, nodeId: node.id,
-      attemptId: opts?.fenceSuperseded ? opts.attemptId ?? undefined : undefined,
+      flowId: ctx.flow.id,
+      nodeKey: node.nodeKey,
+      nodeId: node.id,
+      attemptId: opts?.fenceSuperseded ? (opts.attemptId ?? undefined) : undefined,
       outcome: { status: failed.status, output: failed.output, agentId: await support.lastAgentId(node.id, tx) },
       tx,
     });

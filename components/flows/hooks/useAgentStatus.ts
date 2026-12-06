@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
 
 const STATUS_REFETCH_MS = 5000;
 
@@ -31,6 +31,6 @@ export type StatusPayload = {
 export const useAgentStatus = () =>
   useQuery({
     queryKey: queryKeys.status,
-    queryFn: () => fetchJson<StatusPayload>("/api/status"),
+    queryFn: () => fetchJson<StatusPayload>('/api/status'),
     refetchInterval: STATUS_REFETCH_MS,
   });

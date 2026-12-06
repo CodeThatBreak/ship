@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { EditorCatalogEntry } from "@/types/templateEditor";
-import type { NodeTemplateRow } from "../../../../db/rows";
+import type { EditorCatalogEntry } from '@/types/templateEditor';
+import type { NodeTemplateRow } from '../../../../db/rows';
 
 /** One node_templates row as the palette/editor API serializes it (locality included). */
 export const serializeNodeTemplate = (nt: NodeTemplateRow): EditorCatalogEntry => ({

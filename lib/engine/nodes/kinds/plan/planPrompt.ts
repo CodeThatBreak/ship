@@ -15,7 +15,7 @@ import type { PlanContextBlocks } from './planContext';
 export class PlanPromptBuilder {
   constructor(
     private readonly ctxHelper: FlowContextHelper,
-    private readonly context: PlanContextBlocks,
+    private readonly context: PlanContextBlocks
   ) {}
 
   /** Whole-plan / pre-publish conversation prompt (`plan_refine` assembly). */
@@ -41,9 +41,7 @@ export class PlanPromptBuilder {
       'plan.context': contextBlock,
     };
     if (input.prompt) {
-      return input.promptIsBody
-        ? prompts.assemblePrompt('plan', vars, { body: input.prompt }).final
-        : input.prompt;
+      return input.promptIsBody ? prompts.assemblePrompt('plan', vars, { body: input.prompt }).final : input.prompt;
     }
     return prompts.resolve('plan', vars);
   }

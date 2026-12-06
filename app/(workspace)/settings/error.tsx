@@ -1,15 +1,9 @@
-"use client";
+'use client';
 
-import { RouteError } from "@/components/shared/RouteError";
+import { RouteError } from '@/components/shared/RouteError';
 
 /** Settings error boundary (renders inside the sidebar shell). */
-export default function SettingsError({
-  error,
-  reset,
-}: {
-  error: Error & { digest?: string };
-  reset: () => void;
-}) {
+export default function SettingsError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
   return (
     <RouteError
       error={error}

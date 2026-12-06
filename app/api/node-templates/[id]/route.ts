@@ -1,12 +1,12 @@
-import { toErrorResponse } from "@/lib/errors";
-import { parseJson } from "@/lib/http/parse";
-import { nodeTemplatePatchBodySchema } from "@/lib/schemas/nodeTemplate";
-import { NextResponse } from "next/server";
-import { templateStore } from "../../../../lib/engine/templates/templateStore";
-import { invalidateDeclarativeDef } from "../../../../lib/engine/nodes/declarative";
+import { toErrorResponse } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { nodeTemplatePatchBodySchema } from '@/lib/schemas/nodeTemplate';
+import { NextResponse } from 'next/server';
+import { templateStore } from '../../../../lib/engine/templates/templateStore';
+import { invalidateDeclarativeDef } from '../../../../lib/engine/nodes/declarative';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /** Update a declarative node template, or promote a template-local row to the global Library. */
 export const PATCH = async (req: Request, { params }: { params: Promise<{ id: string }> }) => {

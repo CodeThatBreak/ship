@@ -1,18 +1,12 @@
-"use client";
-import { CircleAlert } from "lucide-react";
+'use client';
+import { CircleAlert } from 'lucide-react';
 
 /**
  * The graph-definition request's error chip (§2.8): the node cards render
  * from props alone — the initial loading state is the band's skeleton, this
  * only surfaces a failed request over whatever nodes are on screen.
  */
-export function GraphStatusChips({
-  isError,
-  onRetry,
-}: {
-  isError: boolean;
-  onRetry: () => void;
-}) {
+export function GraphStatusChips({ isError, onRetry }: { isError: boolean; onRetry: () => void }) {
   if (!isError) return null;
 
   return (

@@ -1,40 +1,32 @@
-import "server-only";
+import 'server-only';
 
-import type { z } from "zod";
-import { Prisma } from "@prisma/client";
-import { db } from "../../../db/app";
-import type { QueryExecutor } from "../../../db/database";
-import { CommentRow, NodeRow } from "../../../db/rows";
-import { ValidationError } from "../../../errors";
+import type { z } from 'zod';
+import { Prisma } from '@prisma/client';
+import { db } from '../../../db/app';
+import type { QueryExecutor } from '../../../db/database';
+import { CommentRow, NodeRow } from '../../../db/rows';
+import { ValidationError } from '../../../errors';
 import {
   ARTIFACT_STATUS,
   COMMENT_STATUS,
   EVENT_KIND,
   RESOLVED_BY_AGENT,
   RUN_AGENT_REF,
-} from "../../constants/vocabulary";
+} from '../../constants/vocabulary';
 
-import type { HostNote } from "../../ports/gitHost";
-import type { EngineNodeStatus } from "../../constants/nodeStatus";
-import type {
-  NodeOutcome,
-  TransitionKey,
-} from "../../runtime/transitions/types/transitions";
-import type { TransitionAuthority } from "../../runtime/transitions/nodeTransitions";
-import { parseNodeJsonPatch } from "./nodeSupport/utils/ormRows";
-import { loadStampedArtifactMeta } from "./nodeSupport/utils/dryRunArtifactMeta";
-import { stampNodeLease, stampRunLease } from "./nodeSupport/utils/leaseRows";
-import { commentRows, recordAgentReply, resolveComments } from "./nodeSupport/utils/commentRows";
-import { jsonInput, parseRow } from "@/lib/db/ormRowHelpers";
-import {
-  lastRunAgentId,
-  persistRunRows,
-  registerStartupRunRows,
-  setRunAgentIdRow,
-} from "./nodeSupport/utils/runRows";
-import type { NodeApprovalPolicy } from "../../runtime/triggers/nodeApprovalPolicy";
-import type { FlowCtx } from "./runContext/types/flowContext";
-import { evalNodeInputMap } from "./nodeSupport/utils/evalNodeInputMap";
+import type { HostNote } from '../../ports/gitHost';
+import type { EngineNodeStatus } from '../../constants/nodeStatus';
+import type { NodeOutcome, TransitionKey } from '../../runtime/transitions/types/transitions';
+import type { TransitionAuthority } from '../../runtime/transitions/nodeTransitions';
+import { parseNodeJsonPatch } from './nodeSupport/utils/ormRows';
+import { loadStampedArtifactMeta } from './nodeSupport/utils/dryRunArtifactMeta';
+import { stampNodeLease, stampRunLease } from './nodeSupport/utils/leaseRows';
+import { commentRows, recordAgentReply, resolveComments } from './nodeSupport/utils/commentRows';
+import { jsonInput, parseRow } from '@/lib/db/ormRowHelpers';
+import { lastRunAgentId, persistRunRows, registerStartupRunRows, setRunAgentIdRow } from './nodeSupport/utils/runRows';
+import type { NodeApprovalPolicy } from '../../runtime/triggers/nodeApprovalPolicy';
+import type { FlowCtx } from './runContext/types/flowContext';
+import { evalNodeInputMap } from './nodeSupport/utils/evalNodeInputMap';
 
 /**
  * Persistence helpers for node rows, artifacts, runs and flow-feed events —
@@ -58,7 +50,7 @@ export class NodeSupport {
     /** The central approval gate (node-trigger-approval-split-plan §3.1).
      *  Injected by the composition root; omitted only by direct test
      *  constructions, which then never hold. */
-    approvals?: NodeApprovalPolicy,
+    approvals?: NodeApprovalPolicy
   ) {
     this.approvals = approvals;
   }
@@ -117,8 +109,8 @@ export class NodeSupport {
    * fails loudly here instead of landing unfenced in the DB.
    */
   async setNode(id: string, patch: Record<string, unknown>): Promise<void> {
-    if ("status" in patch || "attempt_id" in patch) {
-      throw new ValidationError("node status writes go through the TransitionAuthority (declared transitions only)");
+    if ('status' in patch || 'attempt_id' in patch) {
+      throw new ValidationError('node status writes go through the TransitionAuthority (declared transitions only)');
     }
     const keys = Object.keys(patch);
     if (keys.length === 0) return;
@@ -158,7 +150,7 @@ export class NodeSupport {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {},
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
   ): Promise<boolean> {
     return this.transitions.apply(flowId, nodeKey, key, opts);
   }
@@ -189,7 +181,8 @@ export class NodeSupport {
     nodeKey: string;
     nodeId: string;
     attemptId?: string | null;
-    outcome: NodeOutcome; tx?: QueryExecutor;
+    outcome: NodeOutcome;
+    tx?: QueryExecutor;
     outputSchema?: z.ZodType<Record<string, unknown>>;
   }): Promise<void> {
     return this.transitions.publishOutcome(params);
@@ -199,7 +192,7 @@ export class NodeSupport {
   addMessage(
     flowId: string,
     nodeKey: string | null,
-    role: "user" | "assistant",
+    role: 'user' | 'assistant',
     content: string,
     thread?: string | null
   ): Promise<void> {
@@ -212,17 +205,22 @@ export class NodeSupport {
    * with no draft artifact. Joins the caller's tx when passed.
    */
   async saveArtifact(
-    nodeId: string, flowId: string, kind: string, content: string,
-    meta?: unknown, status = ARTIFACT_STATUS.DRAFT, tx?: QueryExecutor,
+    nodeId: string,
+    flowId: string,
+    kind: string,
+    content: string,
+    meta?: unknown,
+    status = ARTIFACT_STATUS.DRAFT,
+    tx?: QueryExecutor
   ): Promise<{ id: string; version: number }> {
-    return this.transaction(async (t) => {
+    return this.transaction(async t => {
       // dry-run provenance (task 27): every artifact a `dry-run` flow produces
       // is stamped `meta.dryRun: true` — the badge flag the renderer registry
       // reads — before the version lands
       const stamped = await loadStampedArtifactMeta(t, flowId, meta);
       const top = await t.artifact.findFirst({
         where: { nodeId, kind },
-        orderBy: { version: "desc" },
+        orderBy: { version: 'desc' },
         select: { version: true },
       });
       const version = (top?.version ?? 0) + 1;
@@ -230,7 +228,7 @@ export class NodeSupport {
         where: { nodeId, kind, status: ARTIFACT_STATUS.DRAFT },
         data: { status: ARTIFACT_STATUS.SUPERSEDED },
       });
-      const id = db.uid("art_");
+      const id = db.uid('art_');
       await t.artifact.create({
         data: {
           id,
@@ -262,7 +260,13 @@ export class NodeSupport {
   }
 
   /** Upgrade the placeholder run row (or close stale rows and insert fresh) — see `runRows`. */
-  async persistRun(flowId: string, nodeId: string, agentId: string, runId: string, apiToken?: string | null): Promise<string> {
+  async persistRun(
+    flowId: string,
+    nodeId: string,
+    agentId: string,
+    runId: string,
+    apiToken?: string | null
+  ): Promise<string> {
     return persistRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, agentId, runId, apiToken);
   }
 
@@ -297,7 +301,7 @@ export class NodeSupport {
   async latestArtifact(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string } = {},
+    opts: { nodeType?: string } = {}
   ): Promise<{ id: string; version: number; content: string; meta: unknown } | null> {
     return (await this.artifactsOfKind(flowId, kind, { ...opts, limit: 1 }))[0] ?? null;
   }
@@ -306,18 +310,18 @@ export class NodeSupport {
   async artifactsOfKind(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string; limit?: number } = {},
+    opts: { nodeType?: string; limit?: number } = {}
   ): Promise<{ id: string; version: number; content: string; meta: unknown }[]> {
     const found = await db.prisma.artifact.findMany({
       where: {
         kind,
         node: { flowId, ...(opts.nodeType ? { type: opts.nodeType } : {}) },
       },
-      orderBy: [{ version: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
       take: opts.limit ? Math.trunc(opts.limit) : undefined,
       select: { id: true, version: true, content: true, meta: true },
     });
-    return found.map((a) => ({ id: a.id, version: a.version, content: a.content, meta: a.meta }));
+    return found.map(a => ({ id: a.id, version: a.version, content: a.content, meta: a.meta }));
   }
 
   // ── branches ─────────────────────────────────────────────────────────────
@@ -405,12 +409,25 @@ export class NodeSupport {
   /** A flow-feed event of any type ("pipeline", "error", "log"); `tx` joins the
    *  caller's completion transaction (step 06, Invariant 7). Named lifecycle
    *  transitions go through `emitLifecycle`. */
-  emit(flowId: string, nodeId: string | null, type: string, message: string, data?: Record<string, unknown>, tx?: QueryExecutor): Promise<void> {
+  emit(
+    flowId: string,
+    nodeId: string | null,
+    type: string,
+    message: string,
+    data?: Record<string, unknown>,
+    tx?: QueryExecutor
+  ): Promise<void> {
     return db.emitEvent(flowId, nodeId, type, message, data, tx);
   }
 
   /** The lifecycle event: run transitions and state changes the UI trail is built from. */
-  emitLifecycle(flowId: string, nodeId: string | null, message: string, data?: Record<string, unknown>, tx?: QueryExecutor): Promise<void> {
+  emitLifecycle(
+    flowId: string,
+    nodeId: string | null,
+    message: string,
+    data?: Record<string, unknown>,
+    tx?: QueryExecutor
+  ): Promise<void> {
     return db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data, tx);
   }
 }

@@ -1,55 +1,65 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeRow } from "../../../../db/rows";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import { z } from "zod";
-import { gitHostRegistry, type ChangeRequest, type ChangeRequestDiffs, type GitHostResolver, type GitHostService } from "../../../ports/gitHost";
-import { prompts } from "../../../prompts/promptLibrary";
-import { untrustedData } from "../../../prompts/untrustedData";
-import { REVIEW_DIFF_CAP } from "../../../prompts/caps";
-import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from "./reviewPromptContext";
-import { AgentRunNode, nodeRoles, nodeSupport, type FlowCtx, type NodePromptPreview, type PromptPreviewParams, type RunOutcome } from "../../shared/nodeSharedExports";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { flowCtxHelper } from "../../shared/runContext";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import type { AgentRunner } from "../../../harness/harnessExports";
-import type { NodeCapabilities } from "../../shared/capabilities";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { ConfigField } from "../../../templates/nodeConfig";
-import { mcpSourcesSchema } from "../../../templates/schemas/mcpSources";
-import { configNumber, configString, mcpSourcesOf, mcpSourceConfigFields } from "../../../templates/nodeConfig";
-import { mrTargetResolver } from "../../shared/mrTargetResolver";
-import { ReviewConsumes, ReviewInput, ReviewOutput } from "./schema";
-import { isMrClosed } from "../resolve/constants/mrStates";
+import type { NodeRow } from '../../../../db/rows';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import { z } from 'zod';
 import {
-  parseReviewComments,
-  readPostedCommentHashes,
-  reviewCommentPostHash,
-} from "./reviewComments";
-import { mrStateGateOutcome } from "./utils/mrStateGateOutcome";
-import { REVIEW_CHAT_HINT } from "./constants/chatHint";
+  gitHostRegistry,
+  type ChangeRequest,
+  type ChangeRequestDiffs,
+  type GitHostResolver,
+  type GitHostService,
+} from '../../../ports/gitHost';
+import { prompts } from '../../../prompts/promptLibrary';
+import { untrustedData } from '../../../prompts/untrustedData';
+import { REVIEW_DIFF_CAP } from '../../../prompts/caps';
+import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from './reviewPromptContext';
+import {
+  AgentRunNode,
+  nodeRoles,
+  nodeSupport,
+  type FlowCtx,
+  type NodePromptPreview,
+  type PromptPreviewParams,
+  type RunOutcome,
+} from '../../shared/nodeSharedExports';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { flowCtxHelper } from '../../shared/runContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import type { AgentRunner } from '../../../harness/harnessExports';
+import type { NodeCapabilities } from '../../shared/capabilities';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import type { ConfigField } from '../../../templates/nodeConfig';
+import { mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
+import { configNumber, configString, mcpSourcesOf, mcpSourceConfigFields } from '../../../templates/nodeConfig';
+import { mrTargetResolver } from '../../shared/mrTargetResolver';
+import { ReviewConsumes, ReviewInput, ReviewOutput } from './schema';
+import { isMrClosed } from '../resolve/constants/mrStates';
+import { parseReviewComments, readPostedCommentHashes, reviewCommentPostHash } from './reviewComments';
+import { mrStateGateOutcome } from './utils/mrStateGateOutcome';
+import { REVIEW_CHAT_HINT } from './constants/chatHint';
 
 /** The review kind's node definition (§T3 chain review role, §T4 refinable): runs the AI review of the MR diff and declares the contract/config below. Definition only — execution lives in AgentRunNode + the kind's collaborators; this class never writes status directly. */
 export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
   readonly key = NODE_KEYS.REVIEW;
-  readonly label = "Review";
+  readonly label = 'Review';
   /** §T4: chat messages refine the review — re-run with them as extra focus.
    *  The first turn before a run is the review prompt itself (composer-as-prompt,
    *  plan's precedent): it carries the prompt body, later ones the extra focus. */
   override readonly capabilities: NodeCapabilities = {
-    panelTitle: "AI review",
+    panelTitle: 'AI review',
     refinable: true,
     promptNode: NODE_KEYS.REVIEW,
-    startLabel: "Run AI review",
+    startLabel: 'Run AI review',
   };
   /** Engine-dispatch metadata (§T3): the review kind occupies the chain's review role. */
   override readonly chainRole = NODE_KEYS.REVIEW;
   readonly promptKeys = [NODE_KEYS.REVIEW] as const;
   override readonly promptSections = [NODE_KEYS.REVIEW] as const;
   readonly order = 40;
-  override readonly edges = [[NODE_KEYS.RESOLVE, "next"]] as const;
+  override readonly edges = [[NODE_KEYS.RESOLVE, 'next']] as const;
 
   readonly inputSchema = ReviewInput;
   readonly outputSchema = ReviewOutput;
@@ -64,17 +74,27 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     /** cap the number of posted comments (0 = unlimited) */
     max_comments: z.number().int().min(0).default(0),
     /** inline per-file comments (today) or a single summary note */
-    comment_style: z.enum(["inline", "summary"]).default("inline"),
+    comment_style: z.enum(['inline', 'summary']).default('inline'),
     /** ambient MCP servers for agent runs (Cursor local.settingSources) */
     mcp_sources: mcpSourcesSchema,
   });
   override readonly configFields = [
-    { key: "prompt_body", label: "Prompt body", type: "text", help: "User-editable prompt body; internal contracts re-appended automatically." },
-    { key: "max_comments", label: "Max comments", type: "number", help: "Cap on posted comments (0 = unlimited)." },
     {
-      key: "comment_style", label: "Comment style", type: "select",
-      options: [{ value: "inline", label: "Inline" }, { value: "summary", label: "Summary" }],
-      help: "Inline per-file comments or one summary note.",
+      key: 'prompt_body',
+      label: 'Prompt body',
+      type: 'text',
+      help: 'User-editable prompt body; internal contracts re-appended automatically.',
+    },
+    { key: 'max_comments', label: 'Max comments', type: 'number', help: 'Cap on posted comments (0 = unlimited).' },
+    {
+      key: 'comment_style',
+      label: 'Comment style',
+      type: 'select',
+      options: [
+        { value: 'inline', label: 'Inline' },
+        { value: 'summary', label: 'Summary' },
+      ],
+      help: 'Inline per-file comments or one summary note.',
     },
     ...mcpSourceConfigFields,
   ] as const satisfies readonly ConfigField[];
@@ -85,7 +105,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     support: NodeSupport = nodeSupport,
     runner?: AgentRunner,
     ctxHelper: FlowContextHelper = flowCtxHelper,
-    gitHosts: GitHostResolver = gitHostRegistry,
+    gitHosts: GitHostResolver = gitHostRegistry
   ) {
     super(support, runner, ctxHelper);
     this.gitHosts = gitHosts;
@@ -101,7 +121,11 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
    * diff is run data — fetched at run time, so the preview shows the
    * contract/rules + ticket context with an empty `{{mr.diff}}` slot.
    */
-  async previewPrompt(ctx: FlowCtx, node: NodeRow | null, params: PromptPreviewParams): Promise<NodePromptPreview | null> {
+  async previewPrompt(
+    ctx: FlowCtx,
+    node: NodeRow | null,
+    params: PromptPreviewParams
+  ): Promise<NodePromptPreview | null> {
     const configBody = await nodeRoles.previewBody(this, node);
     const asm = previewReviewPrompt(ctx, this.ctxHelper, params, { body: configBody });
     return { templateKey: NODE_KEYS.REVIEW, configBody, assembly: asm };
@@ -110,14 +134,14 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
   async run(ctx: FlowCtx, input: ReviewInput, config: Record<string, unknown>): Promise<RunOutcome> {
     // the prompt-body knob folds into the per-run prompt override path
     if (!input.prompt) {
-      const body = configString(config, "prompt_body");
+      const body = configString(config, 'prompt_body');
       if (body) input = { ...input, prompt: body, promptIsBody: true } as ReviewInput;
     }
 
     const node = await this.node(ctx);
 
     const { mrIid, mrBranch } = await this.resolveMr(ctx, input.branchName);
-    const repoUrl = ctx.flow.repoUrl ?? "";
+    const repoUrl = ctx.flow.repoUrl ?? '';
     const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
 
     // D1: the CR is read BEFORE the diff (the inline path needs its diffRefs
@@ -125,38 +149,32 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     // `done` with ZERO agent spend (resolve F-R13); shaping: mrStateGateOutcome.
     const changeRequest = await host.getChangeRequest(repoUrl, mrIid);
     if (isMrClosed(changeRequest.state)) {
-      return await this.applyOutcome(ctx, mrStateGateOutcome(mrIid, input.branchName, (o) =>
-        this.outputSchema.parse(o),
-      ));
+      return await this.applyOutcome(
+        ctx,
+        mrStateGateOutcome(mrIid, input.branchName, o => this.outputSchema.parse(o))
+      );
     }
 
     const changes = await host.getChanges(repoUrl, mrIid);
-    const rawDiff = changes.changes
-      .map((c) => `--- ${c.oldPath}\n+++ ${c.newPath}\n${c.diff}`)
-      .join("\n");
+    const rawDiff = changes.changes.map(c => `--- ${c.oldPath}\n+++ ${c.newPath}\n${c.diff}`).join('\n');
     // untrusted host content rides the shared fence (cap value unchanged);
     // a cap that bites is loud in-prompt AND logged once here
-    const diff = rawDiff ? untrustedData({ source: "MR diff", text: rawDiff, cap: REVIEW_DIFF_CAP }) : null;
+    const diff = rawDiff ? untrustedData({ source: 'MR diff', text: rawDiff, cap: REVIEW_DIFF_CAP }) : null;
     if (diff?.truncated) {
       await this.support.emit(
         ctx.flow.id,
         node.id,
         EVENT_KIND.LOG,
-        `MR diff truncated to ${REVIEW_DIFF_CAP} of ${diff.originalLength} characters — the source material was capped`,
+        `MR diff truncated to ${REVIEW_DIFF_CAP} of ${diff.originalLength} characters — the source material was capped`
       );
     }
-    const diffText = diff?.text ?? "";
+    const diffText = diff?.text ?? '';
 
     const truncatedNote = changes.truncated
-      ? "Note: the MR diff from GitLab was truncated (large change set). Review what is present and call out that the diff may be incomplete.\n"
-      : "";
-    const instructions = [
-      truncatedNote,
-      reviewDevMessage(input.instructions),
-    ]
-      .filter(Boolean)
-      .join("");
-    const label = input.branchName ? `review (${input.branchName})` : "review";
+      ? 'Note: the MR diff from GitLab was truncated (large change set). Review what is present and call out that the diff may be incomplete.\n'
+      : '';
+    const instructions = [truncatedNote, reviewDevMessage(input.instructions)].filter(Boolean).join('');
+    const label = input.branchName ? `review (${input.branchName})` : 'review';
     // one vars object for both assembly paths — the task fields, the
     // developer's extra focus (`dev.message`) and the diff run data are the
     // canonical registry vars (`vars/promptVars.ts`); built by the kind's
@@ -167,8 +185,8 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     // PromptLibrary — no per-node collapse here, preview and run stay identical
     const prompt = input.prompt
       ? input.promptIsBody
-        // user edited the body only — re-attach the internal instructions + diff
-        ? prompts.assemblePrompt(NODE_KEYS.REVIEW, reviewVars, { body: input.prompt }).final
+        ? // user edited the body only — re-attach the internal instructions + diff
+          prompts.assemblePrompt(NODE_KEYS.REVIEW, reviewVars, { body: input.prompt }).final
         : input.prompt
       : prompts.resolve(NODE_KEYS.REVIEW, reviewVars);
 
@@ -176,20 +194,21 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
       input: { ...input, prompt },
       prompt,
       agent: {
-        mode: "agent",
+        mode: 'agent',
         name: `${label} ${ctx.task.key}`,
         startingRef: mrBranch ?? undefined,
         model: input.model,
         settingSources: mcpSourcesOf(config),
       },
       label,
-      finalize: async (result) => this.reviewOutcome(ctx, node, result, input, config, {
-        repoUrl,
-        mrIid,
-        host,
-        changes,
-        changeRequest,
-      }),
+      finalize: async result =>
+        this.reviewOutcome(ctx, node, result, input, config, {
+          repoUrl,
+          mrIid,
+          host,
+          changes,
+          changeRequest,
+        }),
     });
   }
 
@@ -214,23 +233,23 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
       host: GitHostService;
       changes: ChangeRequestDiffs;
       changeRequest: ChangeRequest;
-    },
+    }
   ): Promise<RunOutcome> {
     const { repoUrl, mrIid, host, changes, changeRequest } = hostCtx;
-    const parsed = parseReviewComments(result.result ?? "");
+    const parsed = parseReviewComments(result.result ?? '');
     if (parsed.warning) {
       // step 05: empty or unparseable output is a failed node — the agent
       // produced no reviewable result; publishing `done` with 0 comments
       // fabricated a success. A valid `[]` carries no warning: it is a clean
       // review with no findings and completes below with `comments: 0`.
-      await this.support.emit(ctx.flow.id, node.id, "log", parsed.warning);
+      await this.support.emit(ctx.flow.id, node.id, 'log', parsed.warning);
       const message = parsed.warning;
       return {
-        status: "failed" as const,
+        status: 'failed' as const,
         output: this.outputSchema.parse({ comments: 0, branchName: input.branchName ?? undefined }),
         artifact: {
-          kind: "review",
-          content: result.result ?? "",
+          kind: 'review',
+          content: result.result ?? '',
           meta: { posted: 0, branchName: input.branchName ?? undefined, mrIid },
         },
         event: message,
@@ -239,41 +258,33 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
       };
     }
 
-    const commentStyle = configString(config, "comment_style") === "summary" ? "summary" : "inline";
-    const prevArt = await this.support.latestArtifact(ctx.flow.id, "review", { nodeType: NODE_KEYS.REVIEW });
+    const commentStyle = configString(config, 'comment_style') === 'summary' ? 'summary' : 'inline';
+    const prevArt = await this.support.latestArtifact(ctx.flow.id, 'review', { nodeType: NODE_KEYS.REVIEW });
     const postedHashes = new Set(readPostedCommentHashes(prevArt?.meta));
-    const maxComments = configNumber(config, "max_comments", 0);
+    const maxComments = configNumber(config, 'max_comments', 0);
     const effective = maxComments > 0 ? parsed.comments.slice(0, maxComments) : parsed.comments;
 
     let posted = 0;
     const newHashes: string[] = [...postedHashes];
 
     const persistProgress = async () => {
-      await this.support.saveArtifact(
-        node.id,
-        ctx.flow.id,
-        "review",
-        result.result ?? "",
-        {
-          posted: newHashes.length,
-          postedHashes: newHashes,
-          mrIid,
-          branchName: input.branchName ?? undefined,
-        },
-      );
+      await this.support.saveArtifact(node.id, ctx.flow.id, 'review', result.result ?? '', {
+        posted: newHashes.length,
+        postedHashes: newHashes,
+        mrIid,
+        branchName: input.branchName ?? undefined,
+      });
     };
 
-    if (commentStyle === "summary") {
-      const pending = effective.filter(
-        (c) => !postedHashes.has(reviewCommentPostHash(mrIid, c, "summary")),
-      );
+    if (commentStyle === 'summary') {
+      const pending = effective.filter(c => !postedHashes.has(reviewCommentPostHash(mrIid, c, 'summary')));
       if (pending.length > 0) {
         const summary = pending
-          .map((c) => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ""}\` — ` : ""}${c.body}`)
-          .join("\n");
+          .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\` — ` : ''}${c.body}`)
+          .join('\n');
         await host.createComment(repoUrl, mrIid, `**AI Review**\n\n${summary}`);
         for (const c of pending) {
-          newHashes.push(reviewCommentPostHash(mrIid, c, "summary"));
+          newHashes.push(reviewCommentPostHash(mrIid, c, 'summary'));
         }
         posted = pending.length;
         await persistProgress();
@@ -284,33 +295,28 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         changes: changes.changes,
       };
       for (const c of effective) {
-        const hash = reviewCommentPostHash(mrIid, c, "inline");
+        const hash = reviewCommentPostHash(mrIid, c, 'inline');
         if (postedHashes.has(hash)) continue;
         const noteBody = `**AI Review**\n\n${c.body}`;
         const file = c.file?.trim();
         const line = c.line;
-        if (file && typeof line === "number" && line > 0) {
+        if (file && typeof line === 'number' && line > 0) {
           // step 05: an inline-post failure FAILS the node — the silent
           // MR-note fallback posted the comment in the wrong place and still
           // reported success. The ledger (persisted after every successful
           // post) makes the retry resume exactly where this run stopped.
           try {
-            await host.createInlineComment(
-              repoUrl,
-              mrIid,
-              { path: file, line, body: noteBody },
-              inlineContext,
-            );
+            await host.createInlineComment(repoUrl, mrIid, { path: file, line, body: noteBody }, inlineContext);
           } catch (e: unknown) {
             const detail = e instanceof Error ? e.message : String(e);
             const message = `inline review comment on ${file}:${line} failed: ${detail}`;
             await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.ERROR, message);
             return {
-              status: "failed" as const,
+              status: 'failed' as const,
               output: this.outputSchema.parse({ comments: posted, branchName: input.branchName ?? undefined }),
               artifact: {
-                kind: "review",
-                content: result.result ?? "",
+                kind: 'review',
+                content: result.result ?? '',
                 meta: { posted, postedHashes: newHashes, mrIid, branchName: input.branchName ?? undefined },
               },
               event: message,
@@ -329,11 +335,11 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     }
 
     return {
-      status: "done" as const,
+      status: 'done' as const,
       output: this.outputSchema.parse({ comments: posted, branchName: input.branchName ?? undefined }),
       artifact: {
-        kind: "review",
-        content: result.result ?? "",
+        kind: 'review',
+        content: result.result ?? '',
         meta: {
           posted,
           postedHashes: newHashes,
@@ -341,7 +347,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
           branchName: input.branchName ?? undefined,
         },
       },
-      event: `review complete${input.branchName ? ` (${input.branchName})` : ""}: ${posted} comment(s) posted`,
+      event: `review complete${input.branchName ? ` (${input.branchName})` : ''}: ${posted} comment(s) posted`,
       reply: result.result ?? `Posted ${posted} comment(s).`,
     };
   }
@@ -369,7 +375,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
       const outcome = await this.run(
         ctx,
         ReviewInput.parse({ prompt: content, promptIsBody: true, model: model ?? null }),
-        await this.nodeConfig(ctx),
+        await this.nodeConfig(ctx)
       );
       return outcome.reply;
     }
@@ -385,14 +391,14 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
    * host post, so a crash between the two can double-post one comment.
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== "finished") {
-      return { kind: "manual", reason: `the review run ended with ${result.status}` };
+    if (result.status !== 'finished') {
+      return { kind: 'manual', reason: `the review run ended with ${result.status}` };
     }
     try {
       const input = ReviewInput.parse(node.input ?? {});
       const config = await this.nodeConfig(ctx);
       const { mrIid } = await this.resolveMr(ctx, input.branchName);
-      const repoUrl = ctx.flow.repoUrl ?? "";
+      const repoUrl = ctx.flow.repoUrl ?? '';
       const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
       const changes = await host.getChanges(repoUrl, mrIid);
       const changeRequest = await host.getChangeRequest(repoUrl, mrIid);
@@ -404,9 +410,12 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         changeRequest,
       });
       await this.applyOutcome(ctx, outcome, { note: `recovered: ${note}` });
-      return { kind: "recovered" };
+      return { kind: 'recovered' };
     } catch (e: unknown) {
-      return { kind: "manual", reason: `re-running the review posting failed: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        kind: 'manual',
+        reason: `re-running the review posting failed: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
   }
 }

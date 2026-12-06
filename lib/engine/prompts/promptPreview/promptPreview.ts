@@ -1,38 +1,33 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { FlowRow, Task, NodeRow } from "../../../db/rows";
-import { parseRow, parseRows } from "@/lib/db/ormRowHelpers";
-import { PROMPT_SOURCES } from "../../nodes/shared/nodeSharedExports";
-import type { FlowCtx, NodeDefinition, PromptPreviewParams, PromptSource } from "../../nodes/shared/nodeSharedExports";
-import { nodeRoles } from "../../nodes/shared/nodeRoles";
-import { nodeRegistry } from "../../nodes/registry";
-import { prompts } from "../promptLibrary";
-import { sectionsOf } from "../promptLibrary/utils/sectionsOf";
-import type { PromptSections, PromptTemplate } from "../promptLibrary/types/promptLibrary";
-import { templateStore } from "../../templates/templateStore";
-import type {
-  AllPromptsResult,
-  PromptFailure,
-  PromptPreviewPayload,
-  PromptPreviewResult,
-} from "./types/promptPreview";
+import { db } from '../../../db/app';
+import { FlowRow, Task, NodeRow } from '../../../db/rows';
+import { parseRow, parseRows } from '@/lib/db/ormRowHelpers';
+import { PROMPT_SOURCES } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx, NodeDefinition, PromptPreviewParams, PromptSource } from '../../nodes/shared/nodeSharedExports';
+import { nodeRoles } from '../../nodes/shared/nodeRoles';
+import { nodeRegistry } from '../../nodes/registry';
+import { prompts } from '../promptLibrary';
+import { sectionsOf } from '../promptLibrary/utils/sectionsOf';
+import type { PromptSections, PromptTemplate } from '../promptLibrary/types/promptLibrary';
+import { templateStore } from '../../templates/templateStore';
+import type { AllPromptsResult, PromptFailure, PromptPreviewPayload, PromptPreviewResult } from './types/promptPreview';
 
 /** Prompt preview surface for the template editor (§1 read model): renders each node's effective prompt — source resolution, sections, live flow context — without executing anything. Read-only; never runs an agent or writes state. */
 export class PromptPreview {
   async previewFor(flowId: string, url: URL): Promise<PromptPreviewResult> {
-    const nodeKey = url.searchParams.get("node") ?? "";
+    const nodeKey = url.searchParams.get('node') ?? '';
     const params: PromptPreviewParams = {
-      instructions: url.searchParams.get("instructions") ?? undefined,
+      instructions: url.searchParams.get('instructions') ?? undefined,
     };
 
     const flowRow = await db.prisma.flow.findUnique({ where: { id: flowId } });
-    if (!flowRow) return this.notFound("flow not found");
+    if (!flowRow) return this.notFound('flow not found');
     const flow = parseRow(FlowRow, flowRow, `flow ${flowId}`);
     const taskRow = await db.prisma.task.findUnique({ where: { id: flow.taskId } });
-    if (!taskRow) return this.notFound("task not found");
+    if (!taskRow) return this.notFound('task not found');
     const task = parseRow(Task, taskRow, `task ${flow.taskId}`);
-    const repo = flow.repoId ? await db.repoById(flow.repoId) ?? null : null;
+    const repo = flow.repoId ? ((await db.repoById(flow.repoId)) ?? null) : null;
     const ctx: FlowCtx = { flow, task, repo };
 
     const nodeRow = await db.prisma.node.findUnique({ where: { flowId_nodeKey: { flowId, nodeKey } } });
@@ -52,7 +47,7 @@ export class PromptPreview {
       sections,
       templateKey: preview.templateKey,
       configBody: preview.configBody,
-      bodySource: preview.configBody != null ? "config" : "default",
+      bodySource: preview.configBody != null ? 'config' : 'default',
       appendsInternal: this.templateOf(preview.templateKey).internalBlocks.length > 0,
       ctx,
       nodeKey,
@@ -69,16 +64,20 @@ export class PromptPreview {
    */
   async allFor(flowId: string): Promise<AllPromptsResult> {
     const flowRow = await db.prisma.flow.findUnique({ where: { id: flowId } });
-    if (!flowRow) return this.notFound("flow not found");
+    if (!flowRow) return this.notFound('flow not found');
     const flow = parseRow(FlowRow, flowRow, `flow ${flowId}`);
     const taskRow = await db.prisma.task.findUnique({ where: { id: flow.taskId } });
-    if (!taskRow) return this.notFound("task not found");
+    if (!taskRow) return this.notFound('task not found');
     const task = parseRow(Task, taskRow, `task ${flow.taskId}`);
-    const repo = flow.repoId ? await db.repoById(flow.repoId) ?? null : null;
+    const repo = flow.repoId ? ((await db.repoById(flow.repoId)) ?? null) : null;
     const ctx: FlowCtx = { flow, task, repo };
 
     const prompts: Record<string, string> = {};
-    for (const node of parseRows(NodeRow, await db.prisma.node.findMany({ where: { flowId } }), `nodes of flow ${flowId}`)) {
+    for (const node of parseRows(
+      NodeRow,
+      await db.prisma.node.findMany({ where: { flowId } }),
+      `nodes of flow ${flowId}`
+    )) {
       const def = await this.defFor(flowId, node.nodeKey, node);
       const previewer = nodeRoles.promptPreviewerOf(def);
       const preview = previewer ? await previewer.previewPrompt(ctx, node, {}) : null;
@@ -107,7 +106,7 @@ export class PromptPreview {
     sections: PromptSections;
     templateKey: string;
     configBody: string | null;
-    bodySource: PromptPreviewPayload["bodySource"];
+    bodySource: PromptPreviewPayload['bodySource'];
     appendsInternal: boolean;
     ctx: FlowCtx;
     nodeKey: string;
@@ -116,24 +115,21 @@ export class PromptPreview {
     const nodeRow = await db.prisma.node.findUnique({
       where: { flowId_nodeKey: { flowId: input.ctx.flow.id, nodeKey: input.nodeKey } },
     });
-    const node = nodeRow
-      ? parseRow(NodeRow, nodeRow, `node ${input.nodeKey} of flow ${input.ctx.flow.id}`)
-      : null;
+    const node = nodeRow ? parseRow(NodeRow, nodeRow, `node ${input.nodeKey} of flow ${input.ctx.flow.id}`) : null;
     const recordedInput = node?.input ?? null;
     // the last run's prompt: what run N actually sent — every run records the
     // exact final text into nodes.input.prompt (build/step-build/review/
     // resolve/plan via execute(), agent kinds as the rendered prompt)
     const lastRun =
-      typeof recordedInput?.prompt === "string" && recordedInput.prompt.trim()
+      typeof recordedInput?.prompt === 'string' && recordedInput.prompt.trim()
         ? (recordedInput.prompt as string)
         : null;
     const recordedSource =
-      typeof recordedInput?.prompt_source === "string" && (PROMPT_SOURCES as readonly string[]).includes(recordedInput.prompt_source)
+      typeof recordedInput?.prompt_source === 'string' &&
+      (PROMPT_SOURCES as readonly string[]).includes(recordedInput.prompt_source)
         ? (recordedInput.prompt_source as PromptSource)
         : null;
-    const promptSource: PromptSource =
-      recordedSource ??
-      (input.configBody != null ? "config" : "default");
+    const promptSource: PromptSource = recordedSource ?? (input.configBody != null ? 'config' : 'default');
 
     // the why (step 05): when every non-run-data section of the current
     // resolution still appears verbatim in the recorded prompt, only the
@@ -141,15 +137,13 @@ export class PromptPreview {
     // itself moved (a template edit or a config body change) — and if
     // nothing diverges there is no reason to report
     const diverges = lastRun != null && lastRun !== input.sections.final;
-    const templateSections = [
-      input.sections.body,
-      input.sections.engineRules,
-      input.sections.outputContract,
-    ].filter((s) => s.trim());
+    const templateSections = [input.sections.body, input.sections.engineRules, input.sections.outputContract].filter(
+      s => s.trim()
+    );
     const divergesReason = diverges
-      ? templateSections.every((s) => lastRun.includes(s))
-        ? ("run-data" as const)
-        : ("template-edited" as const)
+      ? templateSections.every(s => lastRun.includes(s))
+        ? ('run-data' as const)
+        : ('template-edited' as const)
       : undefined;
 
     return {
@@ -158,7 +152,7 @@ export class PromptPreview {
       description: tpl.description,
       variables: tpl.variables,
       mode: tpl.mode,
-      source: "template",
+      source: 'template',
       appendsInternal: input.appendsInternal,
       // three-part sections
       bodySource: input.bodySource,
@@ -187,10 +181,10 @@ export class PromptPreview {
     return (
       prompts.getTemplate(templateKey) ?? {
         label: templateKey,
-        description: "",
+        description: '',
         variables: [],
-        mode: "agent",
-        userTemplate: "",
+        mode: 'agent',
+        userTemplate: '',
         internalBlocks: [],
       }
     );

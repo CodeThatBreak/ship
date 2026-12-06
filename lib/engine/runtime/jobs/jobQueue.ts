@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { Prisma } from "@prisma/client";
-import type { Database, QueryExecutor } from "../../../db/database";
-import { db } from "../../../db/app";
-import { EVENT_KIND } from "../../constants/vocabulary";
-import { JOB_LIMITS, JOB_STATUS, type JobKind } from "./constants/jobVocabulary";
-import type { JobHandlers, JobRecord } from "./types/job";
+import { Prisma } from '@prisma/client';
+import type { Database, QueryExecutor } from '../../../db/database';
+import { db } from '../../../db/app';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import { JOB_LIMITS, JOB_STATUS, type JobKind } from './constants/jobVocabulary';
+import type { JobHandlers, JobRecord } from './types/job';
 
 /**
  * JobQueue — durable, claimable background work (Invariant 7,
@@ -51,19 +51,19 @@ export class JobQueue {
     dedupKey?: string | null;
     runAt?: Date;
   }): Promise<{ id: string; deduplicated: boolean }> {
-    const id = this.database.uid("job_");
+    const id = this.database.uid('job_');
     const created = await this.database.prisma.job.createMany({
-      data: [{
-        id,
-        kind: input.kind,
-        flowId: input.flowId ?? null,
-        payload: input.payload === undefined
-          ? Prisma.DbNull
-          : (input.payload as Prisma.InputJsonValue),
-        status: JOB_STATUS.QUEUED,
-        dedupKey: input.dedupKey ?? null,
-        runAt: input.runAt ?? new Date(),
-      }],
+      data: [
+        {
+          id,
+          kind: input.kind,
+          flowId: input.flowId ?? null,
+          payload: input.payload === undefined ? Prisma.DbNull : (input.payload as Prisma.InputJsonValue),
+          status: JOB_STATUS.QUEUED,
+          dedupKey: input.dedupKey ?? null,
+          runAt: input.runAt ?? new Date(),
+        },
+      ],
       skipDuplicates: true,
     });
     return { id, deduplicated: created.count === 0 };
@@ -84,7 +84,7 @@ export class JobQueue {
   async reviveForRetry(dedupKey: string, kind: JobKind): Promise<string | null> {
     const job = await this.database.prisma.job.findFirst({
       where: { dedupKey, kind, status: JOB_STATUS.QUEUED },
-      orderBy: { createdAt: "desc" },
+      orderBy: { createdAt: 'desc' },
       select: { id: true },
     });
     if (!job) return null;
@@ -112,10 +112,11 @@ export class JobQueue {
    */
   async claimNext(kinds: readonly JobKind[]): Promise<JobRecord | null> {
     if (kinds.length === 0) return null;
-    const marks = kinds.map((_, i) => `$${i + 2}`).join(", ");
+    const marks = kinds.map((_, i) => `$${i + 2}`).join(', ');
     return (
-      await this.database.prisma.$queryRawUnsafe<JobRecord[]>(
-        `UPDATE jobs SET status=$1, lease_until = now() + make_interval(secs => $${kinds.length + 2}),
+      (
+        await this.database.prisma.$queryRawUnsafe<JobRecord[]>(
+          `UPDATE jobs SET status=$1, lease_until = now() + make_interval(secs => $${kinds.length + 2}),
           attempts = attempts + 1, updated_at = now()
        WHERE id = (
          SELECT id FROM jobs WHERE status='${JOB_STATUS.QUEUED}' AND run_at <= now()
@@ -124,11 +125,12 @@ export class JobQueue {
        )
        RETURNING id, kind, flow_id AS "flowId", payload, status, attempts,
           dedup_key AS "dedupKey", run_at AS "runAt"`,
-        JOB_STATUS.CLAIMED,
-        ...kinds,
-        JOB_LIMITS.LEASE_SECONDS,
-      )
-    )[0] ?? null;
+          JOB_STATUS.CLAIMED,
+          ...kinds,
+          JOB_LIMITS.LEASE_SECONDS
+        )
+      )[0] ?? null
+    );
   }
 
   /**
@@ -143,17 +145,19 @@ export class JobQueue {
    */
   async claimById(jobId: string): Promise<JobRecord | null> {
     return (
-      await this.database.prisma.$queryRawUnsafe<JobRecord[]>(
-        `UPDATE jobs SET status=$1, lease_until = now() + make_interval(secs => $2),
+      (
+        await this.database.prisma.$queryRawUnsafe<JobRecord[]>(
+          `UPDATE jobs SET status=$1, lease_until = now() + make_interval(secs => $2),
           attempts = attempts + 1, updated_at = now()
        WHERE id=$3 AND status='${JOB_STATUS.QUEUED}'
        RETURNING id, kind, flow_id AS "flowId", payload, status, attempts,
           dedup_key AS "dedupKey", run_at AS "runAt"`,
-        JOB_STATUS.CLAIMED,
-        JOB_LIMITS.LEASE_SECONDS,
-        jobId,
-      )
-    )[0] ?? null;
+          JOB_STATUS.CLAIMED,
+          JOB_LIMITS.LEASE_SECONDS,
+          jobId
+        )
+      )[0] ?? null
+    );
   }
 
   /**
@@ -167,10 +171,11 @@ export class JobQueue {
    */
   async reclaimExpired(kinds: readonly JobKind[]): Promise<JobRecord | null> {
     if (kinds.length === 0) return null;
-    const marks = kinds.map((_, i) => `$${i + 1}`).join(", ");
+    const marks = kinds.map((_, i) => `$${i + 1}`).join(', ');
     return (
-      await this.database.prisma.$queryRawUnsafe<JobRecord[]>(
-        `UPDATE jobs SET lease_until = now() + make_interval(secs => $${kinds.length + 2}),
+      (
+        await this.database.prisma.$queryRawUnsafe<JobRecord[]>(
+          `UPDATE jobs SET lease_until = now() + make_interval(secs => $${kinds.length + 2}),
           attempts = attempts + 1, updated_at = now()
        WHERE id = (
          SELECT id FROM jobs WHERE status='${JOB_STATUS.CLAIMED}' AND lease_until < now()
@@ -179,11 +184,12 @@ export class JobQueue {
        )
        RETURNING id, kind, flow_id AS "flowId", payload, status, attempts,
           dedup_key AS "dedupKey", run_at AS "runAt"`,
-        ...kinds,
-        JOB_LIMITS.MAX_ATTEMPTS,
-        JOB_LIMITS.LEASE_SECONDS,
-      )
-    )[0] ?? null;
+          ...kinds,
+          JOB_LIMITS.MAX_ATTEMPTS,
+          JOB_LIMITS.LEASE_SECONDS
+        )
+      )[0] ?? null
+    );
   }
 
   /**
@@ -218,20 +224,20 @@ export class JobQueue {
    * cap, then `failed` + a typed `error` event on the job's flow (console
    * when the job carries no flow — nothing else exists to attach it to).
    */
-  async fail(jobId: string, error: string): Promise<"requeued" | "failed"> {
+  async fail(jobId: string, error: string): Promise<'requeued' | 'failed'> {
     const job = await this.database.prisma.job.findUnique({
       where: { id: jobId },
       select: { attempts: true, kind: true, flowId: true },
     });
-    if (!job) return "failed";
+    if (!job) return 'failed';
     if (job.attempts < JOB_LIMITS.MAX_ATTEMPTS) {
       // backoff: base * 2^(attempts-1) — attempt 1 waits one base interval
       const backoffSeconds = JOB_LIMITS.BACKOFF_BASE_SECONDS * 2 ** (job.attempts - 1);
       await this.requeueWithBackoff(jobId, backoffSeconds);
-      return "requeued";
+      return 'requeued';
     }
     await this.finishFailed(jobId, job.kind, job.flowId, error);
-    return "failed";
+    return 'failed';
   }
 
   /**
@@ -246,7 +252,7 @@ export class JobQueue {
        WHERE id=$3 AND status='${JOB_STATUS.CLAIMED}'`,
       JOB_STATUS.QUEUED,
       backoffSeconds,
-      jobId,
+      jobId
     );
   }
 
@@ -260,8 +266,7 @@ export class JobQueue {
     const kinds = Object.keys(handlers) as JobKind[];
     let processed = 0;
     while (processed < JobQueue.SWEEP_MAX) {
-      const job = (await this.reclaimExpired(kinds))
-        ?? (await this.claimNext(kinds));
+      const job = (await this.reclaimExpired(kinds)) ?? (await this.claimNext(kinds));
       if (!job) break;
       processed++;
       try {
@@ -285,29 +290,28 @@ export class JobQueue {
    */
   private async failExhausted(kinds: readonly JobKind[]): Promise<void> {
     if (kinds.length === 0) return;
-    const marks = kinds.map((_, i) => `$${i + 1}`).join(", ");
-    const exhausted = await this.database.prisma.$queryRawUnsafe<{
-      id: string; kind: JobKind; flowId: string | null;
-    }[]>(
+    const marks = kinds.map((_, i) => `$${i + 1}`).join(', ');
+    const exhausted = await this.database.prisma.$queryRawUnsafe<
+      {
+        id: string;
+        kind: JobKind;
+        flowId: string | null;
+      }[]
+    >(
       `UPDATE jobs SET status=$${kinds.length + 1}, lease_until=NULL, dedup_key=NULL, updated_at=now()
        WHERE status='${JOB_STATUS.CLAIMED}' AND lease_until < now()
          AND attempts >= $${kinds.length + 2} AND kind IN (${marks})
        RETURNING id, kind, flow_id AS "flowId"`,
       ...kinds,
       JOB_STATUS.FAILED,
-      JOB_LIMITS.MAX_ATTEMPTS,
+      JOB_LIMITS.MAX_ATTEMPTS
     );
     for (const job of exhausted) {
-      await this.emitJobFailed(job.id, job.kind, job.flowId, "claim lease expired after the attempt budget");
+      await this.emitJobFailed(job.id, job.kind, job.flowId, 'claim lease expired after the attempt budget');
     }
   }
 
-  private async finishFailed(
-    jobId: string,
-    kind: JobKind,
-    flowId: string | null,
-    error: string,
-  ): Promise<void> {
+  private async finishFailed(jobId: string, kind: JobKind, flowId: string | null, error: string): Promise<void> {
     // terminal: free the dedup key too — a re-triggered intent for the same
     // target must be able to enqueue a fresh job (the failed row stays for
     // the audit trail)
@@ -318,12 +322,7 @@ export class JobQueue {
     await this.emitJobFailed(jobId, kind, flowId, error);
   }
 
-  private async emitJobFailed(
-    jobId: string,
-    kind: JobKind,
-    flowId: string | null,
-    error: string,
-  ): Promise<void> {
+  private async emitJobFailed(jobId: string, kind: JobKind, flowId: string | null, error: string): Promise<void> {
     const message = `job ${kind} (${jobId}) failed after ${JOB_LIMITS.MAX_ATTEMPTS} attempts: ${error}`;
     if (flowId) {
       await this.database.emitEvent(flowId, null, EVENT_KIND.ERROR, message);

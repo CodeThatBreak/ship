@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The central node approval gate (node-trigger-approval-split-plan §3.1): the

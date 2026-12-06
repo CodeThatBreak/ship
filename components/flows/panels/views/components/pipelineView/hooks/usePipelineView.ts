@@ -1,77 +1,53 @@
-"use client";
+'use client';
 
-import { useCallback, useMemo, useState } from "react";
-import { useNodePanel } from "@/components/flows/panels/context";
-import { FLOW_ACTION } from "@/constants/flow";
-import { useToggleVisibility } from "@/hooks/useToggleVisibility";
-import { PipelineConfigSchema } from "@/modules/pipelineConfig/schemas";
-import { isPipelineWatchMode } from "@/modules/pipelineConfig/pipelineMode";
-import { PIPELINE_TAB, type PipelineTab } from "@/components/flows/panels/views/constants/tabs";
-import { usePipelineConfigForm } from "../components/configDialog/hooks/usePipelineConfigForm";
-import { usePipelineInputForm } from "../components/inputDialog/hooks/usePipelineInputForm";
-import { PIPELINE_VIEW_PHASE } from "../constants/pipelineViewPhases";
-import { canRetriggerPipeline } from "../utils/canRetriggerPipeline";
-import { getCurrentPipelineOutput } from "../utils/currentPipelineOutput";
-import { hasFlowMr } from "../utils/flowMr";
-import { parsePipelineOutput } from "../utils/pipelineOutput";
-import { getPipelineBranchRequirement, getPipelineTargetBranch } from "../utils/pipelineTarget";
-import { getPipelineViewPhase } from "../utils/pipelineViewPhase";
+import { useCallback, useMemo, useState } from 'react';
+import { useNodePanel } from '@/components/flows/panels/context';
+import { FLOW_ACTION } from '@/constants/flow';
+import { useToggleVisibility } from '@/hooks/useToggleVisibility';
+import { PipelineConfigSchema } from '@/modules/pipelineConfig/schemas';
+import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
+import { PIPELINE_TAB, type PipelineTab } from '@/components/flows/panels/views/constants/tabs';
+import { usePipelineConfigForm } from '../components/configDialog/hooks/usePipelineConfigForm';
+import { usePipelineInputForm } from '../components/inputDialog/hooks/usePipelineInputForm';
+import { PIPELINE_VIEW_PHASE } from '../constants/pipelineViewPhases';
+import { canRetriggerPipeline } from '../utils/canRetriggerPipeline';
+import { getCurrentPipelineOutput } from '../utils/currentPipelineOutput';
+import { hasFlowMr } from '../utils/flowMr';
+import { parsePipelineOutput } from '../utils/pipelineOutput';
+import { getPipelineBranchRequirement, getPipelineTargetBranch } from '../utils/pipelineTarget';
+import { getPipelineViewPhase } from '../utils/pipelineViewPhase';
 
 /** State, target preservation, validation, and action wiring for PipelineView. */
 export function usePipelineView() {
-  const {
-    flow,
-    node,
-    action,
-    actionAsync,
-    actionPending,
-    resetAction,
-  } = useNodePanel();
+  const { flow, node, action, actionAsync, actionPending, resetAction } = useNodePanel();
   const [activeTab, setActiveTab] = useState<PipelineTab>(PIPELINE_TAB.RUNS);
   const [retriggerRequest, setRetriggerRequest] = useState<{
     outputKey: string;
     pipelineId: number;
   } | null>(null);
-  const {
-    isVisible: configOpen,
-    show: showConfig,
-    hide: hideConfig,
-  } = useToggleVisibility();
-  const {
-    isVisible: inputOpen,
-    show: showInput,
-    hide: hideInput,
-  } = useToggleVisibility();
+  const { isVisible: configOpen, show: showConfig, hide: hideConfig } = useToggleVisibility();
+  const { isVisible: inputOpen, show: showInput, hide: hideInput } = useToggleVisibility();
 
-  const config = useMemo(
-    () => PipelineConfigSchema.parse(node.config ?? {}),
-    [node.config],
-  );
-  const lastOutput = useMemo(
-    () => parsePipelineOutput(node.output),
-    [node.output],
-  );
+  const config = useMemo(() => PipelineConfigSchema.parse(node.config ?? {}), [node.config]);
+  const lastOutput = useMemo(() => parsePipelineOutput(node.output), [node.output]);
   const output = getCurrentPipelineOutput(node.status, lastOutput);
-  const outputKey = useMemo(() => output === null ? null : JSON.stringify(output), [output]);
+  const outputKey = useMemo(() => (output === null ? null : JSON.stringify(output)), [output]);
   const phase = getPipelineViewPhase(node.status, output);
   const targetBranch = getPipelineTargetBranch(node, lastOutput);
   const hasMr = hasFlowMr(flow);
   const branchRequirement = getPipelineBranchRequirement(flow, targetBranch);
   const canConfigure =
-    phase === PIPELINE_VIEW_PHASE.READY
-    || phase === PIPELINE_VIEW_PHASE.FAILED
-    || phase === PIPELINE_VIEW_PHASE.SUCCEEDED
-    || phase === PIPELINE_VIEW_PHASE.COMPLETED;
+    phase === PIPELINE_VIEW_PHASE.READY ||
+    phase === PIPELINE_VIEW_PHASE.FAILED ||
+    phase === PIPELINE_VIEW_PHASE.SUCCEEDED ||
+    phase === PIPELINE_VIEW_PHASE.COMPLETED;
 
   // A retrigger belongs to one recorded output. Ignore the local receipt once
   // the engine publishes a different output; never infer node success here.
-  const activeRetriggerRequest = retriggerRequest?.outputKey === outputKey
-    ? retriggerRequest
-    : null;
+  const activeRetriggerRequest = retriggerRequest?.outputKey === outputKey ? retriggerRequest : null;
   const canRetrigger = activeRetriggerRequest === null && canRetriggerPipeline(phase, output);
-  const retriggerMessage = activeRetriggerRequest === null
-    ? null
-    : `Retry requested for pipeline #${activeRetriggerRequest.pipelineId}.`;
+  const retriggerMessage =
+    activeRetriggerRequest === null ? null : `Retry requested for pipeline #${activeRetriggerRequest.pipelineId}.`;
 
   const configForm = usePipelineConfigForm({ config, onSaved: hideConfig });
   const onInputSaved = useCallback(() => {
@@ -130,7 +106,7 @@ export function usePipelineView() {
       }
       closeConfig();
     },
-    [closeConfig, openConfig],
+    [closeConfig, openConfig]
   );
 
   const openInput = useCallback(() => {
@@ -151,15 +127,16 @@ export function usePipelineView() {
       }
       closeInput();
     },
-    [closeInput, openInput],
+    [closeInput, openInput]
   );
 
   const runningLabel = isPipelineWatchMode(config)
-    ? "Watch Mode — recording CI status without automatic fixes; failures will not block the workflow…"
-    : "Waiting for a green pipeline — failures are fixed automatically…";
-  const isRerun = phase === PIPELINE_VIEW_PHASE.FAILED
-    || phase === PIPELINE_VIEW_PHASE.SUCCEEDED
-    || phase === PIPELINE_VIEW_PHASE.COMPLETED;
+    ? 'Watch Mode — recording CI status without automatic fixes; failures will not block the workflow…'
+    : 'Waiting for a green pipeline — failures are fixed automatically…';
+  const isRerun =
+    phase === PIPELINE_VIEW_PHASE.FAILED ||
+    phase === PIPELINE_VIEW_PHASE.SUCCEEDED ||
+    phase === PIPELINE_VIEW_PHASE.COMPLETED;
 
   return {
     node,

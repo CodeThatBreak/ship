@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx, NodeDefinition } from "../../nodes/shared/nodeSharedExports";
-import type { TransitionKey } from "../../runtime/transitions/types/transitions";
-import type { TriggerResult, TriggerSource } from "../../runtime/triggers/types/triggerGateway";
-import type { EffectCtx, EffectLifecycle } from "../../runtime/effects/types/nodeEffects";
+import type { FlowCtx, NodeDefinition } from '../../nodes/shared/nodeSharedExports';
+import type { TransitionKey } from '../../runtime/transitions/types/transitions';
+import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';
+import type { EffectCtx, EffectLifecycle } from '../../runtime/effects/types/nodeEffects';
 
 /**
  * The orchestrator surface {@link FlowApprovalService} drives — the engine
@@ -13,7 +13,12 @@ import type { EffectCtx, EffectLifecycle } from "../../runtime/effects/types/nod
  */
 export interface ApprovalHost {
   defOf(flowId: string, nodeKey: string): Promise<NodeDefinition>;
-  graph(flowId: string): Promise<{ edges: { kind: string; from: string; to: string }[]; byKey: Map<string, { trigger: { type: string; waitFor?: string } }> } | null>;
+  graph(
+    flowId: string
+  ): Promise<{
+    edges: { kind: string; from: string; to: string }[];
+    byKey: Map<string, { trigger: { type: string; waitFor?: string } }>;
+  } | null>;
   ctx(flowId: string): Promise<FlowCtx>;
   /** the TriggerGateway approval-style door (step 06) — the from-set is the
    *  duplicate fence; a lost approve emits the typed skip event */

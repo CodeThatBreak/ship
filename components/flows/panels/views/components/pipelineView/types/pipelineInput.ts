@@ -1,6 +1,6 @@
-import type { UseFormStateResult } from "@/hooks/useFormState";
+import type { UseFormStateResult } from '@/hooks/useFormState';
 
-export type PipelineInputFieldType = "text" | "textarea" | "number";
+export type PipelineInputFieldType = 'text' | 'textarea' | 'number';
 
 export interface PipelineInputField {
   key: string;
@@ -26,10 +26,7 @@ export interface PipelineInputFormError {
   message: string;
 }
 
-export type PipelineInputFormState = UseFormStateResult<
-  PipelineInputValues,
-  PipelineInputFormError
-> & {
+export type PipelineInputFormState = UseFormStateResult<PipelineInputValues, PipelineInputFormError> & {
   isSubmitting: boolean;
   branchRequired: boolean;
   branchDescription: string;

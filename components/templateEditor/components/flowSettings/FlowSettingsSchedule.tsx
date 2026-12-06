@@ -1,6 +1,6 @@
-"use client";
-import { useState } from "react";
-import { RefreshCw } from "lucide-react";
+'use client';
+import { useState } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { ConfigFieldSection } from '../configurator/components/fields/components/ConfigFieldSection';
 import { Field, FieldDescription, FieldLabel } from '../../../ui/field';
 import { Button } from '../../../ui/button';
@@ -10,15 +10,15 @@ import { SelectField } from '../../../ui/formFields/SelectField';
 import { SwitchField } from '../../../ui/formFields/SwitchField';
 import type { RepoOption } from './FlowSettings';
 
-const NO_REPO_BOUND_LABEL = "no repo bound";
-const NO_REPOS_LABEL = "no repos imported yet";
-const INTERVAL_ERROR = "Enter a positive number of minutes";
-const BOUND_REPO_LABEL = "Bound repo";
+const NO_REPO_BOUND_LABEL = 'no repo bound';
+const NO_REPOS_LABEL = 'no repos imported yet';
+const INTERVAL_ERROR = 'Enter a positive number of minutes';
+const BOUND_REPO_LABEL = 'Bound repo';
 /** The bound-repo hint, the field description in every repos-loading state. */
 const BOUND_REPO_HINT = (
   <>
-    Fires attach this repo. A webhook delivery can point at another registered
-    repo instead, pass <code className="font-mono">repo</code> in its payload.
+    Fires attach this repo. A webhook delivery can point at another registered repo instead, pass{' '}
+    <code className="font-mono">repo</code> in its payload.
   </>
 );
 
@@ -48,7 +48,7 @@ export const FlowSettingsSchedule = ({
   onRepoChange: (repoId: string) => void;
 }) => {
   const [intervalText, setIntervalText] = useState(() =>
-    intervalMin != null && intervalMin > 0 ? String(intervalMin) : "",
+    intervalMin != null && intervalMin > 0 ? String(intervalMin) : ''
   );
   const [intervalErr, setIntervalErr] = useState<string | null>(null);
 
@@ -84,7 +84,7 @@ export const FlowSettingsSchedule = ({
             min={1}
             disabled={readonly}
             error={intervalErr ?? undefined}
-            onChange={(raw) => {
+            onChange={raw => {
               setIntervalText(raw);
               commitInterval(raw);
             }}
@@ -93,11 +93,11 @@ export const FlowSettingsSchedule = ({
             <SelectField
               id="flow-bound-repo"
               label={BOUND_REPO_LABEL}
-              value={boundRepo?.id ?? ""}
+              value={boundRepo?.id ?? ''}
               disabled={readonly}
-              options={repos.map((r) => ({
+              options={repos.map(r => ({
                 value: r.id,
-                label: `${r.name}${r.localPath ? " (local)" : ""}`,
+                label: `${r.name}${r.localPath ? ' (local)' : ''}`,
               }))}
               onValueChange={onRepoChange}
               placeholder={NO_REPO_BOUND_LABEL}

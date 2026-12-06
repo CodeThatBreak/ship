@@ -1,22 +1,14 @@
-"use client";
-import { useMemo, useRef, useState } from "react";
-import { Textarea } from "../../ui/textarea";
-import { lintJsonata } from "@/lib/jsonata";
-import {
-  jsonataPathOptions,
-  type VarGroup,
-} from "../variables";
-import { LINT_DEBOUNCE_MS } from "./constants";
-import {
-  PathPopover,
-  handlePathPopoverKeyDown,
-  matchOptions,
-  tokenBefore,
-} from "./PathAutocomplete";
-import { PreviewLine } from "./PreviewLine";
-import { useDebouncedValue } from "./useDebouncedValue";
-import { useExpressionPreview } from "./useExpressionPreview";
-import type { PreviewScope } from "./types";
+'use client';
+import { useMemo, useRef, useState } from 'react';
+import { Textarea } from '../../ui/textarea';
+import { lintJsonata } from '@/lib/jsonata';
+import { jsonataPathOptions, type VarGroup } from '../variables';
+import { LINT_DEBOUNCE_MS } from './constants';
+import { PathPopover, handlePathPopoverKeyDown, matchOptions, tokenBefore } from './PathAutocomplete';
+import { PreviewLine } from './PreviewLine';
+import { useDebouncedValue } from './useDebouncedValue';
+import { useExpressionPreview } from './useExpressionPreview';
+import type { PreviewScope } from './types';
 
 export const ExpressionInput = ({
   value,
@@ -24,12 +16,12 @@ export const ExpressionInput = ({
   onBlur,
   varGroups,
   templateId,
-  scope = "context",
+  scope = 'context',
   placeholder,
   rows = 2,
   disabled,
   autoFocus,
-  align = "left",
+  align = 'left',
   showValid = false,
 }: {
   value: string;
@@ -42,14 +34,11 @@ export const ExpressionInput = ({
   rows?: number;
   disabled?: boolean;
   autoFocus?: boolean;
-  align?: "left" | "right";
+  align?: 'left' | 'right';
   /** show the "Valid expression" line while the JSONata lints clean */
   showValid?: boolean;
 }) => {
-  const options = useMemo(
-    () => jsonataPathOptions(varGroups ?? []),
-    [varGroups],
-  );
+  const options = useMemo(() => jsonataPathOptions(varGroups ?? []), [varGroups]);
   const ref = useRef<HTMLTextAreaElement>(null);
   const [caret, setCaret] = useState<number | null>(null);
   const [dismissed, setDismissed] = useState(false);
@@ -68,8 +57,7 @@ export const ExpressionInput = ({
   const { start, token } = tokenBefore(value, caret ?? value.length);
   const shown = matchOptions(options, token);
   const count = shown.length;
-  const panelOpen =
-    !dismissed && menuOpen && count > 0 && caret != null && token.length > 0;
+  const panelOpen = !dismissed && menuOpen && count > 0 && caret != null && token.length > 0;
 
   const pick = (path: string) => {
     if (caret == null) {
@@ -110,7 +98,7 @@ export const ExpressionInput = ({
             onBlur?.();
           }}
           onClick={() => setCaret(ref.current?.selectionStart ?? value.length)}
-          onChange={(e) => {
+          onChange={e => {
             onChange(e.target.value);
             const nextCaret = e.target.selectionStart ?? e.target.value.length;
             setCaret(nextCaret);
@@ -119,7 +107,7 @@ export const ExpressionInput = ({
             setMenuOpen(nextToken.length > 0);
             setHighlight(-1);
           }}
-          onKeyDown={(e) =>
+          onKeyDown={e =>
             handlePathPopoverKeyDown({
               e,
               count,
@@ -148,12 +136,8 @@ export const ExpressionInput = ({
           />
         )}
       </div>
-      {compileErr && (
-        <p className="text-[11px] text-destructive m-0">{compileErr}</p>
-      )}
-      {!compileErr && showValid && value.trim() && (
-        <p className="text-[11px] text-success m-0">Valid expression</p>
-      )}
+      {compileErr && <p className="text-[11px] text-destructive m-0">{compileErr}</p>}
+      {!compileErr && showValid && value.trim() && <p className="text-[11px] text-success m-0">Valid expression</p>}
       {!compileErr && <PreviewLine state={preview} retry={retryPreview} />}
     </div>
   );

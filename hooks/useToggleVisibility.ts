@@ -8,7 +8,7 @@ export function useToggleVisibility(initialVisible = false) {
 
   const show = useCallback(() => setIsVisible(true), []);
   const hide = useCallback(() => setIsVisible(false), []);
-  const toggle = useCallback(() => setIsVisible((visible) => !visible), []);
+  const toggle = useCallback(() => setIsVisible(visible => !visible), []);
 
   return { isVisible, show, hide, toggle };
 }

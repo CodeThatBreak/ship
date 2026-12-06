@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import type { ModelSelection } from "@cursor/sdk";
-import type { SDKSettingSource } from "../../../cursorSdk";
+import type { ModelSelection } from '@cursor/sdk';
+import type { SDKSettingSource } from '../../../cursorSdk';
 
 /** One local agent run, as `LocalAgentService` hands it to the host child. */
 export interface LocalAgentHostRunInput {
   prompt: string;
   cwd: string;
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   name?: string;
   /** already fast-pinned by the parent (`CursorAgentService.resolveModel`) */
   model?: ModelSelection;

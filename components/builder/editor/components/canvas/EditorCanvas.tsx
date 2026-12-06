@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The builder's middle surface: the node palette rail (its own data layer —
  * use-palette-catalog) plus the @xyflow/react canvas over the draft graph.
@@ -7,9 +7,9 @@
  */
 import NodePalette from '@/components/templateEditor/components/palette/NodePalette';
 import BuilderCanvas, { type BuilderApi } from '@/components/templateEditor/components/builder/BuilderCanvas';
-import type { NodeKind } from "@/constants/nodeKind";
-import type { EditorEdge, EditorNode } from "@/components/templateEditor/types";
-import type { CanvasPosition } from "@/components/templateEditor/draft";
+import type { NodeKind } from '@/constants/nodeKind';
+import type { EditorEdge, EditorNode } from '@/components/templateEditor/types';
+import type { CanvasPosition } from '@/components/templateEditor/draft';
 import type { BranchChoice } from '../../hooks/useInstanceContracts';
 
 export interface EditorCanvasProps {
@@ -45,12 +45,7 @@ export interface EditorCanvasProps {
   onUndo: () => void;
   onRedo: () => void;
   onPaneClick: () => void;
-  onAddCatalogNode: (
-    nodeTemplateId: string,
-    isBuiltin: boolean,
-    catalogKey: string,
-    name: string,
-  ) => void;
+  onAddCatalogNode: (nodeTemplateId: string, isBuiltin: boolean, catalogKey: string, name: string) => void;
   onAddKindNode: (kind: NodeKind) => void;
   onApi: (api: BuilderApi) => void;
 }

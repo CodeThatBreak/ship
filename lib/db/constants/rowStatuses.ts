@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Status vocabularies mirroring the PG enums in `prisma/schema.prisma`.

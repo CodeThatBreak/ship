@@ -30,7 +30,7 @@ import {
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 /** ISO 8601 timestamp string (raw queries surface timestamptz as Date — callers alias and convert). */
-const isoTs = z.union([z.string(), z.date().transform((d) => d.toISOString())]);
+const isoTs = z.union([z.string(), z.date().transform(d => d.toISOString())]);
 const isoTsNullable = isoTs.nullable();
 /** A JSONB payload of shape S (Prisma returns parsed values — no JSON.parse). */
 const jsonCol = <S extends z.ZodTypeAny>(schema: S) => schema.nullable();
@@ -424,4 +424,3 @@ export const HookDeliveryRow = z.object({
   createdAt: isoTs,
 });
 export type HookDeliveryRow = z.infer<typeof HookDeliveryRow>;
-

@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import { GATE_PROGRESS_ARTIFACT } from "./constants/waiting";
-import { GateProgressSchema } from "./schema";
-import type { GateProgress } from "./types/gateProgress";
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { GATE_PROGRESS_ARTIFACT } from './constants/waiting';
+import { GateProgressSchema } from './schema';
+import type { GateProgress } from './types/gateProgress';
 
 /**
  * GateProgressStore — the pipeline gate's durable wait progress (step 05,
@@ -26,7 +26,9 @@ export class GateProgressStore {
    * the resume path turns that into `{ kind: "manual" }` with the reason.
    */
   async load(ctx: FlowCtx): Promise<GateProgress | null> {
-    const art = await this.support.latestArtifact(ctx.flow.id, GATE_PROGRESS_ARTIFACT, { nodeType: NODE_KEYS.PIPELINE });
+    const art = await this.support.latestArtifact(ctx.flow.id, GATE_PROGRESS_ARTIFACT, {
+      nodeType: NODE_KEYS.PIPELINE,
+    });
     if (!art?.meta) return null;
     const parsed = GateProgressSchema.parse(art.meta);
     return {
@@ -48,7 +50,7 @@ export class GateProgressStore {
       ctx.flow.id,
       GATE_PROGRESS_ARTIFACT,
       JSON.stringify(progress),
-      GateProgressSchema.parse(progress),
+      GateProgressSchema.parse(progress)
     );
   }
 }

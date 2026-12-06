@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { FACT_KIND } from "../../../facts/types/facts";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { FlowContextHelper } from "../../shared/nodeSharedExports";
-import type { AgentDef } from "../../schemas/declarativeSchemas";
-import { composeAgentPrompt, renderAgentPrompt, resolveAgentModel } from "./agentPrompt";
-import { resolveStartingRef } from "./baseRefResolver";
-import { redactSecretValues, resolveSecretContext } from "./secretRefs";
+import { z } from 'zod';
+import { FACT_KIND } from '../../../facts/types/facts';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { AgentDef } from '../../schemas/declarativeSchemas';
+import { composeAgentPrompt, renderAgentPrompt, resolveAgentModel } from './agentPrompt';
+import { resolveStartingRef } from './baseRefResolver';
+import { redactSecretValues, resolveSecretContext } from './secretRefs';
 
 /** Everything a fresh agent run start needs, resolved once before the runner
  *  starts (the run/chat/executeRetry trio share the same seams — tasks 03,
@@ -21,7 +21,7 @@ export const prepareAgentStart = async (
   cfg: AgentDef,
   label: string,
   outputSchema: z.ZodType<Record<string, unknown>>,
-  ctxHelper: FlowContextHelper,
+  ctxHelper: FlowContextHelper
 ) => {
   const model = await resolveAgentModel(ctx, rawInput, cfg);
   // Task 15 (C1): the declared refs resolve ONCE per run — the values ride
@@ -38,9 +38,7 @@ export const prepareAgentStart = async (
   // commit it pointed at at run start (the ctxHelper's read-only seam, the
   // makeDiff sibling). Git I/O under the claim, never in a transaction;
   // skipped entirely when the def declares no `diff` fact (F4).
-  const baseSha = cfg.produces.includes(FACT_KIND.DIFF)
-    ? await ctxHelper.baseShaOf(ctx, startingRef)
-    : null;
+  const baseSha = cfg.produces.includes(FACT_KIND.DIFF) ? await ctxHelper.baseShaOf(ctx, startingRef) : null;
 
   const input: Record<string, unknown> = {
     ...rawInput,

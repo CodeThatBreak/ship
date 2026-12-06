@@ -1,7 +1,7 @@
-import Link from "next/link";
-import { Cloud, FolderGit2 } from "lucide-react";
-import { RUN_MODE } from "@/constants/execution";
-import type { AgentStatus } from "../hooks/useAgentStatus";
+import Link from 'next/link';
+import { Cloud, FolderGit2 } from 'lucide-react';
+import { RUN_MODE } from '@/constants/execution';
+import type { AgentStatus } from '../hooks/useAgentStatus';
 
 export const RunningAgentNode = ({ agent }: { agent: AgentStatus }) => {
   const label = agent.label ? agent.label : agent.node;

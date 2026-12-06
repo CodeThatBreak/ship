@@ -1,11 +1,9 @@
-"use client";
-import type { Harness } from "../../context";
-import { Button } from "@/components/ui/button";
-import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import { EXECUTION_MODE_META, INTEGRATIONS_HARNESS_HINT, MODE_FALLBACK_ICON } from "../constants";
+'use client';
+import type { Harness } from '../../context';
+import { Button } from '@/components/ui/button';
+import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { EXECUTION_MODE_META, INTEGRATIONS_HARNESS_HINT, MODE_FALLBACK_ICON } from '../constants';
 
 /**
  * The harness → execution-mode cascade, data-driven from `settings.harnesses`
@@ -13,7 +11,14 @@ import { EXECUTION_MODE_META, INTEGRATIONS_HARNESS_HINT, MODE_FALLBACK_ICON } fr
  * modes as button chips — a disabled chip means the mode isn't connected yet.
  * Both saves write `defaultHarness` + `defaultExecutionMode` together.
  */
-export const ModeCascade = ({ harnesses, selectedKey, savedMode, saving, onSaveHarness, onSaveMode }: {
+export const ModeCascade = ({
+  harnesses,
+  selectedKey,
+  savedMode,
+  saving,
+  onSaveHarness,
+  onSaveMode,
+}: {
   harnesses: Harness[];
   selectedKey: string | null;
   savedMode: string;
@@ -22,40 +27,40 @@ export const ModeCascade = ({ harnesses, selectedKey, savedMode, saving, onSaveH
   onSaveHarness: (key: string) => void;
   onSaveMode: (key: string, value: string) => void;
 }) => {
-  const selected = selectedKey
-    ? harnesses.find((h) => h.key === selectedKey) ?? null
-    : null;
+  const selected = selectedKey ? (harnesses.find(h => h.key === selectedKey) ?? null) : null;
   const modes = selected?.modes ?? [];
-  const configured = modes.filter((m) => m.configured);
-  const savedModeOffered = !!savedMode && modes.some((m) => m.value === savedMode);
+  const configured = modes.filter(m => m.configured);
+  const savedModeOffered = !!savedMode && modes.some(m => m.value === savedMode);
 
   return (
     <div>
       <Field>
         <FieldLabel htmlFor="settings-default-harness">Default harness &amp; mode for new flows</FieldLabel>
         <FieldDescription>Pick a harness, then how agents run by default.</FieldDescription>
-        <Select value={selectedKey} onValueChange={(v) => onSaveHarness(v ?? "")}>
+        <Select value={selectedKey} onValueChange={v => onSaveHarness(v ?? '')}>
           <SelectTrigger id="settings-default-harness" className="max-w-[280px]">
             <SelectValue placeholder="Select harness" />
           </SelectTrigger>
-        <SelectContent>
-          {harnesses.map((h) => (
-            <SelectItem key={h.key} value={h.key}>{h.label}</SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+          <SelectContent>
+            {harnesses.map(h => (
+              <SelectItem key={h.key} value={h.key}>
+                {h.label}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
       </Field>
 
       {selected && (
         <div className="flex gap-2 mt-2.5 flex-wrap">
-          {modes.map((m) => {
+          {modes.map(m => {
             const Meta = EXECUTION_MODE_META[m.value];
             const Icon = Meta?.icon ?? MODE_FALLBACK_ICON;
             return (
               <Button
                 key={m.value}
                 size="sm"
-                variant={m.configured ? (m.value === savedMode ? "default" : "outline") : "outline"}
+                variant={m.configured ? (m.value === savedMode ? 'default' : 'outline') : 'outline'}
                 disabled={!m.configured || saving}
                 onClick={() => onSaveMode(selected.key, m.value)}
               >
@@ -77,9 +82,7 @@ export const ModeCascade = ({ harnesses, selectedKey, savedMode, saving, onSaveH
       )}
 
       {!selected && harnesses.length > 0 && (
-        <p className="text-muted-foreground text-[12px] mt-2">
-          Pick a harness to choose how agents run.
-        </p>
+        <p className="text-muted-foreground text-[12px] mt-2">Pick a harness to choose how agents run.</p>
       )}
 
       {harnesses.length === 0 && (

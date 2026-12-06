@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_KEYS } from "../../constants/nodeKeys";
-import { PlanFinalizer } from "../kinds/plan/planFinalizer";
-import type { EffectRegistry } from "../../runtime/effects/effectRegistry";
-import type { WaitStore } from "../../runtime/waits/waitStore";
-import type { SdlcChain } from "./sdlcChain";
-import type { ChainHost } from "./types/chainHost";
+import { NODE_KEYS } from '../../constants/nodeKeys';
+import { PlanFinalizer } from '../kinds/plan/planFinalizer';
+import type { EffectRegistry } from '../../runtime/effects/effectRegistry';
+import type { WaitStore } from '../../runtime/waits/waitStore';
+import type { SdlcChain } from './sdlcChain';
+import type { ChainHost } from './types/chainHost';
 
 /**
  * The SDLC builtin chain expressed as effect registrations (step 07,
@@ -43,25 +43,25 @@ export const registerSdlcEffects = (
   registry: EffectRegistry,
   host: ChainHost,
   chain: SdlcChain,
-  waits: Pick<WaitStore, "rearmAfterCycle">,
+  waits: Pick<WaitStore, 'rearmAfterCycle'>
 ): void => {
   const planFinalizer = new PlanFinalizer(undefined, host);
   registry.register(NODE_KEYS.PLAN, {
-    afterSuccess: (ctx) => planFinalizer.finalize(ctx.flowId, ctx.nodeKey),
-    afterApproval: (ctx) => planFinalizer.finalize(ctx.flowId, ctx.nodeKey),
+    afterSuccess: ctx => planFinalizer.finalize(ctx.flowId, ctx.nodeKey),
+    afterApproval: ctx => planFinalizer.finalize(ctx.flowId, ctx.nodeKey),
   });
   registry.register(NODE_KEYS.PIPELINE, {
-    afterSuccess: async (ctx) => {
+    afterSuccess: async ctx => {
       await host.advanceFrom(ctx.flowId, ctx.nodeKey);
     },
   });
   registry.register(NODE_KEYS.REVIEW, {
-    afterSuccess: async (ctx) => {
+    afterSuccess: async ctx => {
       await host.advanceFrom(ctx.flowId, ctx.nodeKey);
     },
   });
   registry.register(NODE_KEYS.RESOLVE, {
-    loopReentry: async (ctx) => {
+    loopReentry: async ctx => {
       await host.advanceFrom(ctx.flowId, ctx.nodeKey);
       // the re-arm AFTER the advance: a loop-fired cycle reset the node to
       // pending (LoopJoin owns it — B6 skip); a falsy loop or a gateless
@@ -70,7 +70,7 @@ export const registerSdlcEffects = (
     },
   });
   registry.register(NODE_KEYS.BUILD, {
-    afterSuccess: (ctx) => chain.mrCreateSequence(ctx.flowId, ctx.nodeKey),
-    afterApproval: (ctx) => chain.mrCreateSequence(ctx.flowId, ctx.nodeKey),
+    afterSuccess: ctx => chain.mrCreateSequence(ctx.flowId, ctx.nodeKey),
+    afterApproval: ctx => chain.mrCreateSequence(ctx.flowId, ctx.nodeKey),
   });
 };

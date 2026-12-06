@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { PROMPT_VARS } from "./promptVars";
+import { describe, expect, it } from 'vitest';
+import { PROMPT_VARS } from './promptVars';
 
 /**
  * The canonical set pinned by `docs/engine-overhaul/prompt-mechanism.md`
@@ -7,32 +7,32 @@ import { PROMPT_VARS } from "./promptVars";
  * fail here instead of drifting into templates and call sites.
  */
 const DOC_VAR_NAMES = [
-  "task.context",
-  "task.key",
-  "task.summary",
-  "task.type",
-  "dev.message",
-  "plan.context",
-  "plan.approved",
-  "plan.checklist",
-  "mr.diff",
-  "mr.comments",
-  "run.branch",
-  "run.checkoutNote",
-  "run.implementNote",
-  "run.mode",
-  "run.setupNote",
-  "ci.logs",
-  "ci.pipelineId",
-  "engine.contract",
+  'task.context',
+  'task.key',
+  'task.summary',
+  'task.type',
+  'dev.message',
+  'plan.context',
+  'plan.approved',
+  'plan.checklist',
+  'mr.diff',
+  'mr.comments',
+  'run.branch',
+  'run.checkoutNote',
+  'run.implementNote',
+  'run.mode',
+  'run.setupNote',
+  'ci.logs',
+  'ci.pipelineId',
+  'engine.contract',
 ];
 
-describe("PROMPT_VARS — the canonical variable registry", () => {
+describe('PROMPT_VARS — the canonical variable registry', () => {
   it("registers exactly the doc's canonical set", () => {
     expect(Object.keys(PROMPT_VARS).sort()).toEqual([...DOC_VAR_NAMES].sort());
   });
 
-  it("every registered var has a non-empty label and description", () => {
+  it('every registered var has a non-empty label and description', () => {
     for (const def of Object.values(PROMPT_VARS)) {
       expect(def.label.trim().length).toBeGreaterThan(0);
       expect(def.description.trim().length).toBeGreaterThan(0);
@@ -45,17 +45,17 @@ describe("PROMPT_VARS — the canonical variable registry", () => {
     }
   });
 
-  it("engine.contract is internal + required; every other var is neither", () => {
-    expect(PROMPT_VARS["engine.contract"].internal).toBe(true);
-    expect(PROMPT_VARS["engine.contract"].required).toBe(true);
+  it('engine.contract is internal + required; every other var is neither', () => {
+    expect(PROMPT_VARS['engine.contract'].internal).toBe(true);
+    expect(PROMPT_VARS['engine.contract'].required).toBe(true);
     for (const [key, def] of Object.entries(PROMPT_VARS)) {
-      if (key === "engine.contract") continue;
+      if (key === 'engine.contract') continue;
       expect(def.internal).toBe(false);
       expect(def.required).toBe(false);
     }
   });
 
-  it("names are dotted family.name — lowerCamelCase after the family dot (§3.2, repo casing)", () => {
+  it('names are dotted family.name — lowerCamelCase after the family dot (§3.2, repo casing)', () => {
     for (const name of Object.keys(PROMPT_VARS)) {
       expect(name).toMatch(/^[a-z]+\.[a-z][a-zA-Z0-9]*$/);
     }

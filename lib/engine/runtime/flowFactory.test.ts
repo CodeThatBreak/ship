@@ -47,8 +47,7 @@ vi.mock('./flowFactory/utils/flowChildDeletes', () => ({
 import { FlowFactory } from './flowFactory';
 
 const txStub = { flow: { deleteMany: flowDeleteMany } };
-const makeFactory = (host: FlowFactoryHost): FlowFactory =>
-  new FlowFactory(host, {} as NodeStore);
+const makeFactory = (host: FlowFactoryHost): FlowFactory => new FlowFactory(host, {} as NodeStore);
 
 /** Wire the db mocks so a delete runs through, recording the call order. */
 const order: string[] = [];
@@ -79,8 +78,13 @@ beforeEach(() => {
 describe('FlowFactory.deleteFlow (deferred worktree removal)', () => {
   it('journals the removal before the row delete and runs it detached after', async () => {
     const target: RemovalTarget = {
-      flowId: 'flow_1', repoPath: '/hub', wtPath: '/ws/worktrees/flow_1', branch: 'mr/x',
-      deleteBranch: false, reason: 'flow deleted', recordId: 'wtrem_1',
+      flowId: 'flow_1',
+      repoPath: '/hub',
+      wtPath: '/ws/worktrees/flow_1',
+      branch: 'mr/x',
+      deleteBranch: false,
+      reason: 'flow deleted',
+      recordId: 'wtrem_1',
     };
     wireHappyPath(target);
 
@@ -116,7 +120,7 @@ describe('FlowFactory.deleteFlow (deferred worktree removal)', () => {
     flowFindUnique.mockResolvedValue(null);
 
     await expect(
-      makeFactory({ start: vi.fn(), cancelNode: vi.fn() }).deleteFlow('flow_missing'),
+      makeFactory({ start: vi.fn(), cancelNode: vi.fn() }).deleteFlow('flow_missing')
     ).rejects.toBeInstanceOf(NotFoundError);
     expect(journalFlowWorktreeRemoval).not.toHaveBeenCalled();
     expect(transaction).not.toHaveBeenCalled();

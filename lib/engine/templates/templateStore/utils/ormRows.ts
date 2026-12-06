@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import type { z } from "zod";
-import { FlowTemplateNodeRow, type TemplateNodeTrigger } from "../../../../db/rows";
-import type { TemplateEdgeSpec, TemplateNodeSpec } from "../../../types/template";
+import type { Prisma } from '@prisma/client';
+import type { z } from 'zod';
+import { FlowTemplateNodeRow, type TemplateNodeTrigger } from '../../../../db/rows';
+import type { TemplateEdgeSpec, TemplateNodeSpec } from '../../../types/template';
 
 /**
  * ORM-row helpers for the template store: the decode/payload semantics the
@@ -17,7 +17,7 @@ import type { TemplateEdgeSpec, TemplateNodeSpec } from "../../../types/template
 
 /** Parse a string-or-object JSON cell; malformed JSON falls back. */
 export const parseJson = <T>(raw: unknown, fallback: T): T => {
-  if (typeof raw !== "string") return raw as T ?? fallback;
+  if (typeof raw !== 'string') return (raw as T) ?? fallback;
   try {
     return JSON.parse(raw) as T;
   } catch {
@@ -32,7 +32,7 @@ export const parseJson = <T>(raw: unknown, fallback: T): T => {
  */
 export const jsonPayload = <S extends z.ZodType<Record<string, unknown> | null>>(
   schema: S,
-  raw: unknown,
+  raw: unknown
 ): Record<string, unknown> => {
   const value = parseJson<unknown>(raw, null);
   if (value == null) return {};
@@ -46,20 +46,20 @@ export const jsonPayload = <S extends z.ZodType<Record<string, unknown> | null>>
  *  `templates/nodeTrigger.ts`. */
 export const nodeTriggerFromRow = (o: Record<string, unknown>): TemplateNodeTrigger => {
   return {
-    type: typeof o.type === "string" ? o.type : "auto",
-    minutes: typeof o.minutes === "number" ? o.minutes : undefined,
+    type: typeof o.type === 'string' ? o.type : 'auto',
+    minutes: typeof o.minutes === 'number' ? o.minutes : undefined,
     // the stored payload keeps the snake_case `wait_for` key (client + seeder
     // format); the TS vocabulary field is camelCase
-    waitFor: typeof o.wait_for === "string" ? o.wait_for : undefined,
+    waitFor: typeof o.wait_for === 'string' ? o.wait_for : undefined,
     // the approval gate keeps its stored snake_case key (canonical contract,
     // node-trigger-approval-split plan §2)
-    wait_for_approval: typeof o.wait_for_approval === "boolean" ? o.wait_for_approval : undefined,
+    wait_for_approval: typeof o.wait_for_approval === 'boolean' ? o.wait_for_approval : undefined,
   };
 };
 
 /** A flow_template_nodes row (+ its node_template) as a runtime node spec. */
 export const templateNodeSpecFromRow = (
-  row: Prisma.FlowTemplateNodeGetPayload<{ include: { nodeTemplate: true } }>,
+  row: Prisma.FlowTemplateNodeGetPayload<{ include: { nodeTemplate: true } }>
 ): TemplateNodeSpec => {
   // Built-ins resolve their NodeDefinition by registry key; declarative
   // kinds (agent, …) resolve by the node_templates row id so the registry
@@ -71,7 +71,7 @@ export const templateNodeSpecFromRow = (
     nodeTemplateId: row.nodeTemplateId,
     catalogKind: row.nodeTemplate.kind,
     label: row.label ?? row.nodeTemplate.name,
-    joinMode: row.joinMode === "any" ? "any" : "all",
+    joinMode: row.joinMode === 'any' ? 'any' : 'all',
     config: jsonPayload(FlowTemplateNodeRow.shape.config, row.config),
     trigger: nodeTriggerFromRow(jsonPayload(FlowTemplateNodeRow.shape.trigger, row.trigger)),
     inputMap: jsonPayload(FlowTemplateNodeRow.shape.inputMap, row.inputMap),
@@ -90,7 +90,7 @@ export const templateEdgeSpecFromRow = (row: {
 }): TemplateEdgeSpec => ({
   from: row.fromKey,
   to: row.toKey,
-  kind: row.kind === "loop" ? "loop" : "next",
+  kind: row.kind === 'loop' ? 'loop' : 'next',
   label: row.label ?? null,
   condition: row.condition ?? null,
 });

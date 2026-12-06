@@ -1,7 +1,7 @@
-import type { LucideIcon } from "lucide-react";
-import type { ReactNode } from "react";
+import type { LucideIcon } from 'lucide-react';
+import type { ReactNode } from 'react';
 
-export type NodeActionTone = "default" | "success" | "error";
+export type NodeActionTone = 'default' | 'success' | 'error';
 
 export type NodeAction = {
   id: string;
@@ -9,7 +9,7 @@ export type NodeAction = {
   icon?: LucideIcon;
   disabled?: boolean;
   loading?: boolean;
-  variant?: "default" | "outline" | "secondary";
+  variant?: 'default' | 'outline' | 'secondary';
 };
 
 export type NodeActionStateProps = {

@@ -1,19 +1,19 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import type { BranchRow } from "../../../../db/rows";
-import { FACT_KIND } from "../../../facts/types/facts";
-import type { FactStore } from "../../../facts/factStore";
-import type { FlowCtx } from "../../../nodes/shared/nodeSharedExports";
-import type { MergeRequestService } from "../../../nodes/kinds/mergeRequest/mergeRequestExports";
-import type { TransitionEvents } from "../../transitions/transitionEvents";
-import { JOB_KIND } from "../../jobs/constants/jobVocabulary";
-import { JobQueue } from "../../jobs/jobQueue";
-import { mrCreateDedupKey } from "../../jobs/utils/jobDedupKeys";
-import type { EffectVerb } from "../constants/effectVerbs";
-import type { VerbCtx } from "./types/verbDescriptor";
-import { EffectContractViolation } from "./effectContractViolation";
+import type { Prisma } from '@prisma/client';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import type { BranchRow } from '../../../../db/rows';
+import { FACT_KIND } from '../../../facts/types/facts';
+import type { FactStore } from '../../../facts/factStore';
+import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { MergeRequestService } from '../../../nodes/kinds/mergeRequest/mergeRequestExports';
+import type { TransitionEvents } from '../../transitions/transitionEvents';
+import { JOB_KIND } from '../../jobs/constants/jobVocabulary';
+import { JobQueue } from '../../jobs/jobQueue';
+import { mrCreateDedupKey } from '../../jobs/utils/jobDedupKeys';
+import type { EffectVerb } from '../constants/effectVerbs';
+import type { VerbCtx } from './types/verbDescriptor';
+import { EffectContractViolation } from './effectContractViolation';
 
 /**
  * The `create_change_request` verb (task 11, design §4.2 — findings A4/F2):
@@ -52,9 +52,9 @@ export class CreateChangeRequest {
     /** the flow context loader (the engine's read model — call-time resolved) */
     private readonly ctxOf: (flowId: string) => Promise<FlowCtx>,
     /** the fact vocabulary read model (branch facts live in branch rows) */
-    private readonly facts: Pick<FactStore, "branchFacts">,
+    private readonly facts: Pick<FactStore, 'branchFacts'>,
     /** the typed event emission primitive (the feed's contract-violation kind) */
-    private readonly events: Pick<TransitionEvents, "emit">,
+    private readonly events: Pick<TransitionEvents, 'emit'>
   ) {}
 
   /** Run the verb. Returns `true` when the MR actually landed (or was
@@ -85,9 +85,7 @@ export class CreateChangeRequest {
     // the "Open PR" click — re-arms that SAME job for an immediate in-request
     // retry instead of being deduplicated into a no-op. A worker with a live
     // claim owns the dispatch in that case; defer to it.
-    const dispatchId = deduplicated
-      ? await jobs.reviveForRetry(dedupKey, JOB_KIND.MR_CREATE)
-      : jobId;
+    const dispatchId = deduplicated ? await jobs.reviveForRetry(dedupKey, JOB_KIND.MR_CREATE) : jobId;
     if (!dispatchId) return false; // a live intent owns this branch's MR
     const job = await jobs.claimById(dispatchId);
     if (!job) return false; // the worker sweep owns the dispatch
@@ -121,13 +119,13 @@ export class CreateChangeRequest {
   private async targetBranch(ctx: VerbCtx): Promise<string> {
     const rows = await this.facts.branchFacts(ctx.flowId);
     const requested = ctx.params?.branchName;
-    if (typeof requested === "string" && requested.length > 0) {
-      const named = rows.find((row) => row.name === requested);
+    if (typeof requested === 'string' && requested.length > 0) {
+      const named = rows.find(row => row.name === requested);
       if (!named) throw await this.refuse(ctx, `no branch fact named "${requested}" was established`);
       return named.name;
     }
     const latest = latestBranchFact(rows);
-    if (!latest) throw await this.refuse(ctx, "no run has established a branch fact yet");
+    if (!latest) throw await this.refuse(ctx, 'no run has established a branch fact yet');
     return latest.name;
   }
 
@@ -142,7 +140,7 @@ export class CreateChangeRequest {
       ctx.nodeKey,
       EVENT_KIND.EFFECT_CONTRACT_VIOLATION,
       `${ctx.nodeKey}: ${violation.message}`,
-      { nodeKey: ctx.nodeKey, verb: this.verbId, fact: FACT_KIND.BRANCH },
+      { nodeKey: ctx.nodeKey, verb: this.verbId, fact: FACT_KIND.BRANCH }
     );
     return violation;
   }
@@ -152,5 +150,5 @@ export class CreateChangeRequest {
  *  chronologically; `createdAt` breaks an exact tie). */
 const latestBranchFact = (rows: BranchRow[]): BranchRow | null =>
   [...rows].sort(
-    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || Date.parse(b.createdAt) - Date.parse(a.createdAt),
+    (a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt) || Date.parse(b.createdAt) - Date.parse(a.createdAt)
   )[0] ?? null;

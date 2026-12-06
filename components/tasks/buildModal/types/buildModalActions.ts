@@ -1,9 +1,6 @@
-import { BUILD_MODAL_ACTION } from "../constants/buildModalActions";
-import type { ExecutionMode } from "@/constants/execution";
-import type {
-  StartContractField,
-  StartContractValidationFailure,
-} from "@/modules/startContract/types";
+import { BUILD_MODAL_ACTION } from '../constants/buildModalActions';
+import type { ExecutionMode } from '@/constants/execution';
+import type { StartContractField, StartContractValidationFailure } from '@/modules/startContract/types';
 
 export type BuildModalAction =
   | {

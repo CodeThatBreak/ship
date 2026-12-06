@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { EffectRegistry } from "../../runtime/effects/effectRegistry";
+import type { EffectRegistry } from '../../runtime/effects/effectRegistry';
 
 /**
  * The orchestrator surface {@link FlowCancelService} drives — the engine's

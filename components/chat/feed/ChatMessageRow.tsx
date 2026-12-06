@@ -1,33 +1,23 @@
-"use client";
+'use client';
 
-import { BotIcon } from "lucide-react";
+import { BotIcon } from 'lucide-react';
 
-import { Markdown } from "@/components/shared/Markdown";
-import { Bubble, BubbleContent } from "@/components/ui/bubble";
-import { Button } from "@/components/ui/button";
-import {
-  Message,
-  MessageContent,
-  MessageFooter,
-} from "@/components/ui/message";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import type { ChatMessage } from "@/hooks/useFlowChat";
+import { Markdown } from '@/components/shared/Markdown';
+import { Bubble, BubbleContent } from '@/components/ui/bubble';
+import { Button } from '@/components/ui/button';
+import { Message, MessageContent, MessageFooter } from '@/components/ui/message';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { ChatMessage } from '@/hooks/useFlowChat';
 
 /** One chat turn: user turns as plain bubbles, agent turns as markdown with
  *  a copy action in the footer. */
 export default function ChatMessageRow({ msg }: { msg: ChatMessage }) {
-  if (msg.role === "user") {
+  if (msg.role === 'user') {
     return (
       <Message align="end">
         <MessageContent>
           <Bubble align="end" variant="muted">
-            <BubbleContent className="whitespace-pre-wrap">
-              {msg.content}
-            </BubbleContent>
+            <BubbleContent className="whitespace-pre-wrap">{msg.content}</BubbleContent>
           </Bubble>
         </MessageContent>
       </Message>
@@ -39,10 +29,7 @@ export default function ChatMessageRow({ msg }: { msg: ChatMessage }) {
       <MessageContent className="gap-2">
         <Markdown>{msg.content}</Markdown>
         <MessageFooter className="px-0">
-          <MessageActionButton
-            label="Copy"
-            onClick={() => navigator.clipboard.writeText(msg.content)}
-          >
+          <MessageActionButton label="Copy" onClick={() => navigator.clipboard.writeText(msg.content)}>
             <BotIcon />
           </MessageActionButton>
         </MessageFooter>
@@ -62,16 +49,7 @@ function MessageActionButton({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger
-        render={
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={label}
-            onClick={onClick}
-          />
-        }
-      >
+      <TooltipTrigger render={<Button variant="ghost" size="icon-xs" aria-label={label} onClick={onClick} />}>
         {children}
       </TooltipTrigger>
       <TooltipContent>

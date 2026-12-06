@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { Database, QueryExecutor } from "../../../db/database";
-import { EVENT_KIND, type EventKind } from "../../constants/vocabulary";
-import { TRANSITION_MESSAGES } from "./constants/transitionMessages";
-import type { TransitionRecord } from "./types/transitions";
+import { db } from '../../../db/app';
+import type { Database, QueryExecutor } from '../../../db/database';
+import { EVENT_KIND, type EventKind } from '../../constants/vocabulary';
+import { TRANSITION_MESSAGES } from './constants/transitionMessages';
+import type { TransitionRecord } from './types/transitions';
 
 /**
  * TransitionEvents — the one place that speaks about node status changes
@@ -24,13 +24,18 @@ export class TransitionEvents {
   async announcedTransition(record: TransitionRecord, detail?: string, tx?: QueryExecutor): Promise<void> {
     const template = TRANSITION_MESSAGES[record.key];
     if (template == null) return; // silent key — the call site owns richer context
-    const message = template
-      .replace("{nodeKey}", record.nodeKey)
-      .replace("{detail}", detail ?? "");
-    await this.emit(record.flowId, record.nodeKey, EVENT_KIND.LIFECYCLE, message, {
-      nodeKey: record.nodeKey,
-      transition: record.key,
-    }, tx);
+    const message = template.replace('{nodeKey}', record.nodeKey).replace('{detail}', detail ?? '');
+    await this.emit(
+      record.flowId,
+      record.nodeKey,
+      EVENT_KIND.LIFECYCLE,
+      message,
+      {
+        nodeKey: record.nodeKey,
+        transition: record.key,
+      },
+      tx
+    );
   }
 
   /** A lifecycle event addressed by node key (resolves the node id). */
@@ -38,18 +43,13 @@ export class TransitionEvents {
     flowId: string,
     nodeKey: string | null,
     message: string,
-    data?: Record<string, unknown>,
+    data?: Record<string, unknown>
   ): Promise<void> {
     await this.emit(flowId, nodeKey, EVENT_KIND.LIFECYCLE, message, data);
   }
 
   /** An error event addressed by node key. */
-  async error(
-    flowId: string,
-    nodeKey: string | null,
-    message: string,
-    data?: Record<string, unknown>,
-  ): Promise<void> {
+  async error(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void> {
     await this.emit(flowId, nodeKey, EVENT_KIND.ERROR, message, data);
   }
 
@@ -61,18 +61,14 @@ export class TransitionEvents {
     flowId: string,
     nodeKey: string | null,
     message: string,
-    data?: Record<string, unknown>,
+    data?: Record<string, unknown>
   ): Promise<void> {
     await this.emit(flowId, nodeKey, EVENT_KIND.MR_FAILED, message, data);
   }
 
   /** A not-yet-started node's config snapshot was edited in-flow (task 05) —
    *  the feed renders the changed keys off `data.changedKeys`. */
-  async configUpdated(
-    flowId: string,
-    nodeKey: string,
-    changedKeys: readonly string[],
-  ): Promise<void> {
+  async configUpdated(flowId: string, nodeKey: string, changedKeys: readonly string[]): Promise<void> {
     await this.emit(flowId, nodeKey, EVENT_KIND.CONFIG_UPDATED, `${nodeKey} config updated`, {
       nodeKey,
       changedKeys: [...changedKeys],
@@ -91,15 +87,15 @@ export class TransitionEvents {
     kind: EventKind,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor,
+    tx?: QueryExecutor
   ): Promise<void> {
     const nodeId = nodeKey
-      ? (
+      ? ((
           await this.database.prisma.node.findFirst({
             where: { flowId, nodeKey },
             select: { id: true },
           })
-        )?.id ?? null
+        )?.id ?? null)
       : null;
     await this.database.emitEvent(flowId, nodeId, kind, message, data, tx);
   }

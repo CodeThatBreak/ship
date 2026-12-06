@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { EdgeKind, NodeTemplateKind, PrismaClient } from "@prisma/client";
-import { Prisma } from "@prisma/client";
-import { SDLC_TEMPLATE_ID, NODE_KEYS } from "../engine/constants/nodeKeys";
+import type { EdgeKind, NodeTemplateKind, PrismaClient } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { SDLC_TEMPLATE_ID, NODE_KEYS } from '../engine/constants/nodeKeys';
 
 type NodeTemplateSeed = {
   readonly id: string;
@@ -76,12 +76,48 @@ export class TemplateSeeder {
     // ── Built-in node templates ─────────────────────────────────────────────
     const builtinNodeTemplates: readonly NodeTemplateSeed[] = [
       // id, key, name, description, icon
-      { id: "nt_start", key: NODE_KEYS.START, name: "Start", description: "The template's entry node — carries the branch trigger, then finishes immediately", icon: "Play" },
-      { id: "nt_plan", key: NODE_KEYS.PLAN, name: "Plan", description: "Plan the implementation on a planning agent", icon: "Compass" },
-      { id: "nt_build", key: NODE_KEYS.BUILD, name: "Build", description: "Implement the approved plan on an agent", icon: "Hammer" },
-      { id: "nt_pipeline", key: NODE_KEYS.PIPELINE, name: "Pipeline", description: "Wait for a green CI pipeline, fixing failures", icon: "Gauge" },
-      { id: "nt_review", key: NODE_KEYS.REVIEW, name: "Review", description: "AI review of the MR diff", icon: "ScanSearch" },
-      { id: "nt_resolve", key: NODE_KEYS.RESOLVE, name: "Resolve", description: "Address open MR comments", icon: "CheckCheck" },
+      {
+        id: 'nt_start',
+        key: NODE_KEYS.START,
+        name: 'Start',
+        description: "The template's entry node — carries the branch trigger, then finishes immediately",
+        icon: 'Play',
+      },
+      {
+        id: 'nt_plan',
+        key: NODE_KEYS.PLAN,
+        name: 'Plan',
+        description: 'Plan the implementation on a planning agent',
+        icon: 'Compass',
+      },
+      {
+        id: 'nt_build',
+        key: NODE_KEYS.BUILD,
+        name: 'Build',
+        description: 'Implement the approved plan on an agent',
+        icon: 'Hammer',
+      },
+      {
+        id: 'nt_pipeline',
+        key: NODE_KEYS.PIPELINE,
+        name: 'Pipeline',
+        description: 'Wait for a green CI pipeline, fixing failures',
+        icon: 'Gauge',
+      },
+      {
+        id: 'nt_review',
+        key: NODE_KEYS.REVIEW,
+        name: 'Review',
+        description: 'AI review of the MR diff',
+        icon: 'ScanSearch',
+      },
+      {
+        id: 'nt_resolve',
+        key: NODE_KEYS.RESOLVE,
+        name: 'Resolve',
+        description: 'Address open MR comments',
+        icon: 'CheckCheck',
+      },
     ];
     for (const node of builtinNodeTemplates) {
       await tx.nodeTemplate.upsert({
@@ -90,7 +126,7 @@ export class TemplateSeeder {
           id: node.id,
           key: node.key,
           name: node.name,
-          kind: "builtin",
+          kind: 'builtin',
           version: 1,
           description: node.description,
           icon: node.icon,
@@ -113,11 +149,11 @@ export class TemplateSeeder {
       await tx.flowTemplate.create({
         data: {
           id: SDLC_TEMPLATE_ID,
-          name: "SDLC loop",
-          description: "The built-in software development loop: plan → build → pipeline → review → resolve.",
+          name: 'SDLC loop',
+          description: 'The built-in software development loop: plan → build → pipeline → review → resolve.',
           version: 1,
           isBuiltin: true,
-          trigger: { type: "manual" },
+          trigger: { type: 'manual' },
           createdAt: now,
           updatedAt: now,
         },
@@ -127,21 +163,37 @@ export class TemplateSeeder {
       // preserve their pre-split hold-for-approval behavior
       // (node-trigger-approval-split plan §6.3/§8).
       const sdlcNodes: readonly FlowTemplateNodeSeed[] = [
-        { nodeKey: NODE_KEYS.PLAN, nodeTemplateId: `nt_${NODE_KEYS.PLAN}`, trigger: { type: "manual", wait_for_approval: true } },
-        { nodeKey: NODE_KEYS.BUILD, nodeTemplateId: `nt_${NODE_KEYS.BUILD}`, trigger: { type: "auto", wait_for_approval: true } },
-        { nodeKey: NODE_KEYS.PIPELINE, nodeTemplateId: `nt_${NODE_KEYS.PIPELINE}`, trigger: { type: "auto", wait_for: "pipeline" } },
-        { nodeKey: NODE_KEYS.REVIEW, nodeTemplateId: `nt_${NODE_KEYS.REVIEW}`, trigger: { type: "auto" } },
-        { nodeKey: NODE_KEYS.RESOLVE, nodeTemplateId: `nt_${NODE_KEYS.RESOLVE}`, trigger: { type: "debounced", minutes: 10, wait_for: "comments" } },
+        {
+          nodeKey: NODE_KEYS.PLAN,
+          nodeTemplateId: `nt_${NODE_KEYS.PLAN}`,
+          trigger: { type: 'manual', wait_for_approval: true },
+        },
+        {
+          nodeKey: NODE_KEYS.BUILD,
+          nodeTemplateId: `nt_${NODE_KEYS.BUILD}`,
+          trigger: { type: 'auto', wait_for_approval: true },
+        },
+        {
+          nodeKey: NODE_KEYS.PIPELINE,
+          nodeTemplateId: `nt_${NODE_KEYS.PIPELINE}`,
+          trigger: { type: 'auto', wait_for: 'pipeline' },
+        },
+        { nodeKey: NODE_KEYS.REVIEW, nodeTemplateId: `nt_${NODE_KEYS.REVIEW}`, trigger: { type: 'auto' } },
+        {
+          nodeKey: NODE_KEYS.RESOLVE,
+          nodeTemplateId: `nt_${NODE_KEYS.RESOLVE}`,
+          trigger: { type: 'debounced', minutes: 10, wait_for: 'comments' },
+        },
       ];
       await tx.flowTemplateNode.createMany({
-        data: sdlcNodes.map((node) => ({
+        data: sdlcNodes.map(node => ({
           id: `ftn_${node.nodeKey}`,
           templateId: SDLC_TEMPLATE_ID,
           nodeKey: node.nodeKey,
           nodeTemplateId: node.nodeTemplateId,
           label: null,
           trigger: node.trigger,
-          joinMode: "all",
+          joinMode: 'all',
           config: {},
           inputMap: {},
           createdAt: now,
@@ -153,14 +205,19 @@ export class TemplateSeeder {
       // (JSONata over the resolve output contract); a no-code fix ends the
       // cycle. Condition-less loop edges stay display metadata.
       const sdlcEdges: readonly FlowTemplateEdgeSeed[] = [
-        { from: NODE_KEYS.PLAN, to: NODE_KEYS.BUILD, kind: "next", condition: null },
-        { from: NODE_KEYS.BUILD, to: NODE_KEYS.PIPELINE, kind: "next", condition: null },
-        { from: NODE_KEYS.PIPELINE, to: NODE_KEYS.REVIEW, kind: "next", condition: null },
-        { from: NODE_KEYS.REVIEW, to: NODE_KEYS.RESOLVE, kind: "next", condition: null },
-        { from: NODE_KEYS.RESOLVE, to: NODE_KEYS.PIPELINE, kind: "loop", condition: "nodes.resolve.output.pushed = true" },
+        { from: NODE_KEYS.PLAN, to: NODE_KEYS.BUILD, kind: 'next', condition: null },
+        { from: NODE_KEYS.BUILD, to: NODE_KEYS.PIPELINE, kind: 'next', condition: null },
+        { from: NODE_KEYS.PIPELINE, to: NODE_KEYS.REVIEW, kind: 'next', condition: null },
+        { from: NODE_KEYS.REVIEW, to: NODE_KEYS.RESOLVE, kind: 'next', condition: null },
+        {
+          from: NODE_KEYS.RESOLVE,
+          to: NODE_KEYS.PIPELINE,
+          kind: 'loop',
+          condition: 'nodes.resolve.output.pushed = true',
+        },
       ];
       await tx.flowTemplateEdge.createMany({
-        data: sdlcEdges.map((edge) => ({
+        data: sdlcEdges.map(edge => ({
           id: `fte_${edge.from}_${edge.to}`,
           templateId: SDLC_TEMPLATE_ID,
           fromKey: edge.from,
@@ -186,7 +243,7 @@ export class TemplateSeeder {
           id: `fte_${NODE_KEYS.RESOLVE}_${NODE_KEYS.REVIEW}`,
           templateId: SDLC_TEMPLATE_ID,
           fromKey: NODE_KEYS.RESOLVE,
-          kind: "loop",
+          kind: 'loop',
         },
       });
       await tx.flowTemplateEdge.createMany({
@@ -194,17 +251,19 @@ export class TemplateSeeder {
         // `skipDuplicates` skips on any unique violation, exactly like the raw
         // statement did (an `upsert` keyed only on `id` would instead throw on
         // a composite-unique conflict).
-        data: [{
-          id: `fte_${NODE_KEYS.RESOLVE}_${NODE_KEYS.PIPELINE}`,
-          templateId: SDLC_TEMPLATE_ID,
-          fromKey: NODE_KEYS.RESOLVE,
-          toKey: NODE_KEYS.PIPELINE,
-          kind: "loop",
-          label: null,
-          condition: "nodes.resolve.output.pushed = true",
-          createdAt: now,
-          updatedAt: now,
-        }],
+        data: [
+          {
+            id: `fte_${NODE_KEYS.RESOLVE}_${NODE_KEYS.PIPELINE}`,
+            templateId: SDLC_TEMPLATE_ID,
+            fromKey: NODE_KEYS.RESOLVE,
+            toKey: NODE_KEYS.PIPELINE,
+            kind: 'loop',
+            label: null,
+            condition: 'nodes.resolve.output.pushed = true',
+            createdAt: now,
+            updatedAt: now,
+          },
+        ],
         skipDuplicates: true,
       });
     }
@@ -218,134 +277,181 @@ export class TemplateSeeder {
     // round-trips.
     const starterNodeTemplates: readonly StarterNodeSeed[] = [
       {
-        id: "nt_st_summarize", key: "docs_summary", kind: "agent", name: "Docs summarize", icon: "agent",
-        description: "Plan-mode agent that summarizes shipped work into markdown",
+        id: 'nt_st_summarize',
+        key: 'docs_summary',
+        kind: 'agent',
+        name: 'Docs summarize',
+        icon: 'agent',
+        description: 'Plan-mode agent that summarizes shipped work into markdown',
         config: {
-          mode: "plan", output: "markdown",
-          prompt: "Summarize the shipped work on task {{task.key}} — {{task.summary}}.\n"
-            + "Read the repo at {{repo.local_path}} and cover: user-facing changes,\n"
-            + "configuration surface, and gotchas. Write it as markdown.",
+          mode: 'plan',
+          output: 'markdown',
+          prompt:
+            'Summarize the shipped work on task {{task.key}} — {{task.summary}}.\n' +
+            'Read the repo at {{repo.local_path}} and cover: user-facing changes,\n' +
+            'configuration surface, and gotchas. Write it as markdown.',
         },
       },
       {
-        id: "nt_st_write_doc", key: "docs_write", kind: "script", name: "Docs write", icon: "Terminal",
+        id: 'nt_st_write_doc',
+        key: 'docs_write',
+        kind: 'script',
+        name: 'Docs write',
+        icon: 'Terminal',
         description: "Shell script that saves the mapped `doc` field into the repo's docs/",
         config: {
-          runtime: "shell",
-          script: "cat > docs/devflow-summary.md\nprintf '{\"written\":true}' > \"$DEVFLOW_OUTPUT\"",
-          cwd: "repo",
+          runtime: 'shell',
+          script: 'cat > docs/devflow-summary.md\nprintf \'{"written":true}\' > "$DEVFLOW_OUTPUT"',
+          cwd: 'repo',
           output_schema: {
-            type: "object",
-            required: ["written"],
-            properties: { written: { type: "boolean" } },
+            type: 'object',
+            required: ['written'],
+            properties: { written: { type: 'boolean' } },
           },
         },
       },
       {
-        id: "nt_st_release_notes", key: "release_notes", kind: "agent", name: "Release notes draft", icon: "agent",
-        description: "Plan-mode agent that drafts release notes from the task",
+        id: 'nt_st_release_notes',
+        key: 'release_notes',
+        kind: 'agent',
+        name: 'Release notes draft',
+        icon: 'agent',
+        description: 'Plan-mode agent that drafts release notes from the task',
         config: {
-          mode: "plan", output: "markdown",
-          prompt: "Draft release notes for task {{task.key}} ({{task.summary}}).\n"
-            + "Lead with user impact, then notable behavior changes and migrations. Under 200 words.",
+          mode: 'plan',
+          output: 'markdown',
+          prompt:
+            'Draft release notes for task {{task.key}} ({{task.summary}}).\n' +
+            'Lead with user impact, then notable behavior changes and migrations. Under 200 words.',
         },
       },
       {
-        id: "nt_st_ship_decision", key: "ship_decision", kind: "decision", name: "Ship decision", icon: "Split",
-        description: "Manual choice: send the draft out or drop it",
+        id: 'nt_st_ship_decision',
+        key: 'ship_decision',
+        kind: 'decision',
+        name: 'Ship decision',
+        icon: 'Split',
+        description: 'Manual choice: send the draft out or drop it',
         config: {
-          source: "manual",
+          source: 'manual',
           choices: [
-            { label: "send", description: "Good enough — notify the webhook" },
-            { label: "drop", description: "Not ready — skip the notify" },
+            { label: 'send', description: 'Good enough — notify the webhook' },
+            { label: 'drop', description: 'Not ready — skip the notify' },
           ],
         },
       },
       {
-        id: "nt_st_notify", key: "notify_slack", kind: "http", name: "Notify webhook", icon: "Send",
-        description: "Outbound HTTP notification ({{secrets.SLACK_WEBHOOK}} resolves at run time)",
+        id: 'nt_st_notify',
+        key: 'notify_slack',
+        kind: 'http',
+        name: 'Notify webhook',
+        icon: 'Send',
+        description: 'Outbound HTTP notification ({{secrets.SLACK_WEBHOOK}} resolves at run time)',
         config: {
-          url: "{{secrets.SLACK_WEBHOOK}}",
-          method: "POST",
-          body: "Release notes:\n\n{{nodes.release_notes.output.markdown}}",
+          url: '{{secrets.SLACK_WEBHOOK}}',
+          method: 'POST',
+          body: 'Release notes:\n\n{{nodes.release_notes.output.markdown}}',
         },
       },
       {
-        id: "nt_st_triage", key: "triage_agent", kind: "agent", name: "Sentry triage", icon: "agent",
-        description: "Plan-mode agent that triages a Sentry issue into structured JSON",
+        id: 'nt_st_triage',
+        key: 'triage_agent',
+        kind: 'agent',
+        name: 'Sentry triage',
+        icon: 'agent',
+        description: 'Plan-mode agent that triages a Sentry issue into structured JSON',
         config: {
-          mode: "plan", output: "json",
-          prompt: "Triage this Sentry issue: {{trigger.payload.issue.title}}\n\nStacktrace:\n{{trigger.payload.issue.stacktrace}}\n"
-            + "Task context: {{task.key}} — {{task.summary}}\n\n"
-            + "Scan the codebase for the likely cause, then output JSON: {severity, summary, suggested_fix}.",
+          mode: 'plan',
+          output: 'json',
+          prompt:
+            'Triage this Sentry issue: {{trigger.payload.issue.title}}\n\nStacktrace:\n{{trigger.payload.issue.stacktrace}}\n' +
+            'Task context: {{task.key}} — {{task.summary}}\n\n' +
+            'Scan the codebase for the likely cause, then output JSON: {severity, summary, suggested_fix}.',
           output_schema: {
-            type: "object",
-            required: ["severity", "summary"],
+            type: 'object',
+            required: ['severity', 'summary'],
             properties: {
-              severity: { type: "string", enum: ["low", "med", "high"] },
-              summary: { type: "string" },
-              suggested_fix: { type: "string" },
+              severity: { type: 'string', enum: ['low', 'med', 'high'] },
+              summary: { type: 'string' },
+              suggested_fix: { type: 'string' },
             },
           },
         },
       },
       {
-        id: "nt_st_worth_fixing", key: "worth_fixing", kind: "decision", name: "Worth fixing?", icon: "Split",
-        description: "Agent proposes; with the approval gate on the user disposes",
+        id: 'nt_st_worth_fixing',
+        key: 'worth_fixing',
+        kind: 'decision',
+        name: 'Worth fixing?',
+        icon: 'Split',
+        description: 'Agent proposes; with the approval gate on the user disposes',
         config: {
-          source: "agent",
-          question: "Given the triage result, is this issue worth an automated fix PR?",
+          source: 'agent',
+          question: 'Given the triage result, is this issue worth an automated fix PR?',
           choices: [
-            { label: "fix", description: "Real user-facing bug with a plausible localized fix" },
-            { label: "ignore", description: "Noise, duplicate, or too risky to auto-fix" },
+            { label: 'fix', description: 'Real user-facing bug with a plausible localized fix' },
+            { label: 'ignore', description: 'Noise, duplicate, or too risky to auto-fix' },
           ],
         },
       },
       {
-        id: "nt_st_open_pr", key: "open_pr", kind: "agent", name: "Open fix PR", icon: "Bot",
-        description: "Agent-mode run with repo access that fixes the triaged issue",
+        id: 'nt_st_open_pr',
+        key: 'open_pr',
+        kind: 'agent',
+        name: 'Open fix PR',
+        icon: 'Bot',
+        description: 'Agent-mode run with repo access that fixes the triaged issue',
         config: {
-          mode: "agent",
-          prompt: "Fix the issue: {{nodes.triage.output.suggested_fix}} — issue {{task.key}}.",
+          mode: 'agent',
+          prompt: 'Fix the issue: {{nodes.triage.output.suggested_fix}} — issue {{task.key}}.',
         },
       },
       {
-        id: "nt_st_triage_notify", key: "triage_notify", kind: "http", name: "Notify webhook", icon: "Send",
-        description: "Outbound notification with the triage summary (secrets resolve at run time)",
+        id: 'nt_st_triage_notify',
+        key: 'triage_notify',
+        kind: 'http',
+        name: 'Notify webhook',
+        icon: 'Send',
+        description: 'Outbound notification with the triage summary (secrets resolve at run time)',
         config: {
-          url: "{{secrets.SLACK_WEBHOOK}}",
-          method: "POST",
-          body: "{ \"text\": \"Triaged {{task.key}}: {{nodes.triage.output.summary}}\" }",
+          url: '{{secrets.SLACK_WEBHOOK}}',
+          method: 'POST',
+          body: '{ "text": "Triaged {{task.key}}: {{nodes.triage.output.summary}}" }',
         },
       },
       {
-        id: "nt_st_a11y_fix", key: "a11y_fix", kind: "agent", name: "A11y fix", icon: "Bot",
-        description: "Agent-mode run that fixes accessibility issues from a Jira ticket via the a11y-agent workflow",
+        id: 'nt_st_a11y_fix',
+        key: 'a11y_fix',
+        kind: 'agent',
+        name: 'A11y fix',
+        icon: 'Bot',
+        description: 'Agent-mode run that fixes accessibility issues from a Jira ticket via the a11y-agent workflow',
         config: {
-          mode: "agent",
-          output: "json",
-          mcp_sources: ["all"],
-          agent_tools: ["create_change_request"],
+          mode: 'agent',
+          output: 'json',
+          mcp_sources: ['all'],
+          agent_tools: ['create_change_request'],
           retry_budget: 1,
-          produces: ["branch", "diff"],
-          effects: { afterApproval: ["create_change_request"] },
-          prompt: "You are working on task \"{{task.key}} — {{task.summary}}\".\n\n"
-            + "Instructions:\n"
-            + "- Analyze Jira ticket {{task.key}}. Prefer atlassian-mcp `jira_get_issue`; "
-            + "if MCP is unavailable, ask the user to paste the ticket description in chat.\n"
-            + "- Act as a11y-agent. Read `.cursor/spr-agents/a11y-agent/a11y-agent.md`, then follow\n"
-            + "`.cursor/spr-agents/a11y-agent/workflows/a11y-fix-from-ticket.md` end to end\n"
-            + "- After you've made the changes, verify that the pre-commit hooks pass, "
-            + "there's no type error and commit.",
+          produces: ['branch', 'diff'],
+          effects: { afterApproval: ['create_change_request'] },
+          prompt:
+            'You are working on task "{{task.key}} — {{task.summary}}".\n\n' +
+            'Instructions:\n' +
+            '- Analyze Jira ticket {{task.key}}. Prefer atlassian-mcp `jira_get_issue`; ' +
+            'if MCP is unavailable, ask the user to paste the ticket description in chat.\n' +
+            '- Act as a11y-agent. Read `.cursor/spr-agents/a11y-agent/a11y-agent.md`, then follow\n' +
+            '`.cursor/spr-agents/a11y-agent/workflows/a11y-fix-from-ticket.md` end to end\n' +
+            "- After you've made the changes, verify that the pre-commit hooks pass, " +
+            "there's no type error and commit.",
           output_schema: {
-            type: "object",
-            required: ["branch", "branchName"],
+            type: 'object',
+            required: ['branch', 'branchName'],
             properties: {
-              branch: { type: "string" },
-              branchName: { type: "string" },
+              branch: { type: 'string' },
+              branchName: { type: 'string' },
             },
           },
-          output_schema_ts: "{ branch: string, branchName: string }",
+          output_schema_ts: '{ branch: string, branchName: string }',
         },
       },
     ];
@@ -373,89 +479,118 @@ export class TemplateSeeder {
 
     const starterTemplates: readonly StarterTemplateSeed[] = [
       {
-        id: "tpl_docs_generation",
-        name: "Docs generation",
-        description: "Summarize shipped work on a task into a docs page in the repo — starter: agent → script with input mapping.",
-        trigger: { type: "manual" },
+        id: 'tpl_docs_generation',
+        name: 'Docs generation',
+        description:
+          'Summarize shipped work on a task into a docs page in the repo — starter: agent → script with input mapping.',
+        trigger: { type: 'manual' },
         nodes: [
-          { key: "summarize", nodeTemplateId: "nt_st_summarize", trigger: { type: "auto" }, config: {}, inputMap: {} },
-          { key: "write_doc", nodeTemplateId: "nt_st_write_doc", trigger: { type: "auto" }, config: {}, inputMap: { doc: "nodes.summarize.output.markdown" } },
+          { key: 'summarize', nodeTemplateId: 'nt_st_summarize', trigger: { type: 'auto' }, config: {}, inputMap: {} },
+          {
+            key: 'write_doc',
+            nodeTemplateId: 'nt_st_write_doc',
+            trigger: { type: 'auto' },
+            config: {},
+            inputMap: { doc: 'nodes.summarize.output.markdown' },
+          },
         ],
-        edges: [
-          { from: "summarize", to: "write_doc", kind: "next", label: null },
-        ],
+        edges: [{ from: 'summarize', to: 'write_doc', kind: 'next', label: null }],
       },
       {
-        id: "tpl_release_notify",
-        name: "Release notes + notify",
-        description: "Draft release notes from a task, decide whether to ship them, and notify a webhook — starter: agent → decision (manual) → http.",
-        trigger: { type: "manual" },
-        nodes: [
-          { key: "release_notes", nodeTemplateId: "nt_st_release_notes", trigger: { type: "auto" }, config: {}, inputMap: {} },
-          { key: "ship_decision", nodeTemplateId: "nt_st_ship_decision", trigger: { type: "auto" }, config: {}, inputMap: {} },
-          { key: "notify", nodeTemplateId: "nt_st_notify", trigger: { type: "auto" }, config: {}, inputMap: {} },
-        ],
-        edges: [
-          { from: "release_notes", to: "ship_decision", kind: "next", label: null },
-          { from: "ship_decision", to: "notify", kind: "next", label: "send" },
-        ],
-      },
-      {
-        id: "tpl_sentry_triage",
-        name: "Sentry triage",
-        description: "Inbound-webhook triage: agent triages a Sentry issue, an agent-proposes / approval-disposes decision branches fix/ignore, Slack gets notified. Duplicate to bind a task type + repo.",
-        trigger: { type: "webhook", filter: "payload.event = 'issue.created'" },
+        id: 'tpl_release_notify',
+        name: 'Release notes + notify',
+        description:
+          'Draft release notes from a task, decide whether to ship them, and notify a webhook — starter: agent → decision (manual) → http.',
+        trigger: { type: 'manual' },
         nodes: [
           {
-            key: "triage", nodeTemplateId: "nt_st_triage", trigger: { type: "auto" }, config: {},
-            inputMap: { summary: "trigger.payload.issue.title", stack: "trigger.payload.issue.stacktrace" },
+            key: 'release_notes',
+            nodeTemplateId: 'nt_st_release_notes',
+            trigger: { type: 'auto' },
+            config: {},
+            inputMap: {},
+          },
+          {
+            key: 'ship_decision',
+            nodeTemplateId: 'nt_st_ship_decision',
+            trigger: { type: 'auto' },
+            config: {},
+            inputMap: {},
+          },
+          { key: 'notify', nodeTemplateId: 'nt_st_notify', trigger: { type: 'auto' }, config: {}, inputMap: {} },
+        ],
+        edges: [
+          { from: 'release_notes', to: 'ship_decision', kind: 'next', label: null },
+          { from: 'ship_decision', to: 'notify', kind: 'next', label: 'send' },
+        ],
+      },
+      {
+        id: 'tpl_sentry_triage',
+        name: 'Sentry triage',
+        description:
+          'Inbound-webhook triage: agent triages a Sentry issue, an agent-proposes / approval-disposes decision branches fix/ignore, Slack gets notified. Duplicate to bind a task type + repo.',
+        trigger: { type: 'webhook', filter: "payload.event = 'issue.created'" },
+        nodes: [
+          {
+            key: 'triage',
+            nodeTemplateId: 'nt_st_triage',
+            trigger: { type: 'auto' },
+            config: {},
+            inputMap: { summary: 'trigger.payload.issue.title', stack: 'trigger.payload.issue.stacktrace' },
           },
           // the declarative decision's approval hold (agent proposes, user
           // disposes) — the canonical gate shape (the legacy `type: "approval"`
           // behaved like auto + hold)
-          { key: "worth_fixing", nodeTemplateId: "nt_st_worth_fixing", trigger: { type: "auto", wait_for_approval: true }, config: {}, inputMap: {} },
-          { key: "open_pr", nodeTemplateId: "nt_st_open_pr", trigger: { type: "auto" }, config: {}, inputMap: {} },
-          { key: "notify", nodeTemplateId: "nt_st_triage_notify", trigger: { type: "auto" }, config: {}, inputMap: {} },
+          {
+            key: 'worth_fixing',
+            nodeTemplateId: 'nt_st_worth_fixing',
+            trigger: { type: 'auto', wait_for_approval: true },
+            config: {},
+            inputMap: {},
+          },
+          { key: 'open_pr', nodeTemplateId: 'nt_st_open_pr', trigger: { type: 'auto' }, config: {}, inputMap: {} },
+          { key: 'notify', nodeTemplateId: 'nt_st_triage_notify', trigger: { type: 'auto' }, config: {}, inputMap: {} },
         ],
         edges: [
-          { from: "triage", to: "worth_fixing", kind: "next", label: null },
-          { from: "worth_fixing", to: "open_pr", kind: "next", label: "fix" },
-          { from: "triage", to: "notify", kind: "next", label: null },
+          { from: 'triage', to: 'worth_fixing', kind: 'next', label: null },
+          { from: 'worth_fixing', to: 'open_pr', kind: 'next', label: 'fix' },
+          { from: 'triage', to: 'notify', kind: 'next', label: null },
         ],
       },
       {
-        id: "tpl_a11y_fixer",
-        name: "A11y fixer",
-        description: "Fix accessibility issues from a Jira ticket via the a11y-agent workflow, then run pipeline → review → resolve.",
-        trigger: { type: "manual", taskType: "jira" },
+        id: 'tpl_a11y_fixer',
+        name: 'A11y fixer',
+        description:
+          'Fix accessibility issues from a Jira ticket via the a11y-agent workflow, then run pipeline → review → resolve.',
+        trigger: { type: 'manual', taskType: 'jira' },
         nodes: [
-          { key: "a11y_fix", nodeTemplateId: "nt_st_a11y_fix", trigger: { type: "auto" }, config: {}, inputMap: {} },
+          { key: 'a11y_fix', nodeTemplateId: 'nt_st_a11y_fix', trigger: { type: 'auto' }, config: {}, inputMap: {} },
           {
-            key: "pipeline",
-            nodeTemplateId: "nt_pipeline",
-            trigger: { type: "auto", wait_for: "pipeline" },
+            key: 'pipeline',
+            nodeTemplateId: 'nt_pipeline',
+            trigger: { type: 'auto', wait_for: 'pipeline' },
             config: {},
             inputMap: {},
           },
-          { key: "review", nodeTemplateId: "nt_review", trigger: { type: "auto" }, config: {}, inputMap: {} },
+          { key: 'review', nodeTemplateId: 'nt_review', trigger: { type: 'auto' }, config: {}, inputMap: {} },
           {
-            key: "resolve",
-            nodeTemplateId: "nt_resolve",
-            trigger: { type: "debounced", minutes: 10, wait_for: "comments" },
+            key: 'resolve',
+            nodeTemplateId: 'nt_resolve',
+            trigger: { type: 'debounced', minutes: 10, wait_for: 'comments' },
             config: {},
             inputMap: {},
           },
         ],
         edges: [
-          { from: "a11y_fix", to: "pipeline", kind: "next", label: null },
-          { from: "pipeline", to: "review", kind: "next", label: null },
-          { from: "review", to: "resolve", kind: "next", label: null },
+          { from: 'a11y_fix', to: 'pipeline', kind: 'next', label: null },
+          { from: 'pipeline', to: 'review', kind: 'next', label: null },
+          { from: 'review', to: 'resolve', kind: 'next', label: null },
           {
-            from: "resolve",
-            to: "pipeline",
-            kind: "loop",
+            from: 'resolve',
+            to: 'pipeline',
+            kind: 'loop',
             label: null,
-            condition: "nodes.resolve.output.pushed = true",
+            condition: 'nodes.resolve.output.pushed = true',
           },
         ],
       },
@@ -479,14 +614,14 @@ export class TemplateSeeder {
         },
       });
       await tx.flowTemplateNode.createMany({
-        data: template.nodes.map((node) => ({
+        data: template.nodes.map(node => ({
           id: `ftn_${template.id.slice(4)}_${node.key}`,
           templateId: template.id,
           nodeKey: node.key,
           nodeTemplateId: node.nodeTemplateId,
           label: null,
           trigger: node.trigger,
-          joinMode: "all",
+          joinMode: 'all',
           config: node.config,
           inputMap: node.inputMap,
           x: null,
@@ -496,8 +631,8 @@ export class TemplateSeeder {
         })),
       });
       await tx.flowTemplateEdge.createMany({
-        data: template.edges.map((edge) => ({
-          id: `fte_${template.id.slice(4)}_${edge.from}_${edge.to}${edge.label ? `_${edge.label}` : ""}`,
+        data: template.edges.map(edge => ({
+          id: `fte_${template.id.slice(4)}_${edge.from}_${edge.to}${edge.label ? `_${edge.label}` : ''}`,
           templateId: template.id,
           fromKey: edge.from,
           toKey: edge.to,

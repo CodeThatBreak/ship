@@ -115,9 +115,11 @@ describe('WorktreeManager worktree branch persistence', () => {
 
     await mgr.ensureFlowWorktree(flowCtx, 'bugfix/requested');
 
-    expect(updateFlow).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ worktreeBranch: 'bugfix/actual' }),
-    }));
+    expect(updateFlow).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ worktreeBranch: 'bugfix/actual' }),
+      })
+    );
   });
 });
 
@@ -125,9 +127,10 @@ describe('WorktreeManager journaling + detached removal (flow deletion)', () => 
   it('journalFlowWorktreeRemoval delegates to the remover', async () => {
     const journalFlowWorktreeRemoval = vi.fn(async () => null);
     const mgr = new WorktreeManager(
-      activity, depSetup,
+      activity,
+      depSetup,
       { journalFlowWorktreeRemoval } as unknown as WorktreeRemover,
-      sweeper,
+      sweeper
     );
 
     await mgr.journalFlowWorktreeRemoval('flow-1', { reason: 'flow deleted' });
@@ -137,13 +140,13 @@ describe('WorktreeManager journaling + detached removal (flow deletion)', () => 
 
   it('runJournaledRemovals starts each target and returns void — the caller never waits', async () => {
     const removeWorktreeDir = vi.fn(async () => true);
-    const mgr = new WorktreeManager(
-      activity, depSetup,
-      { removeWorktreeDir } as unknown as WorktreeRemover,
-      sweeper,
-    );
+    const mgr = new WorktreeManager(activity, depSetup, { removeWorktreeDir } as unknown as WorktreeRemover, sweeper);
     const target = {
-      flowId: 'flow-1', repoPath: null, wtPath: '/worktrees/flow-1', branch: null, recordId: 'wtrem_1',
+      flowId: 'flow-1',
+      repoPath: null,
+      wtPath: '/worktrees/flow-1',
+      branch: null,
+      recordId: 'wtrem_1',
     };
 
     const returned = mgr.runJournaledRemovals([target]);
@@ -151,7 +154,7 @@ describe('WorktreeManager journaling + detached removal (flow deletion)', () => 
     expect(returned).toBeUndefined(); // fire-and-forget: nothing to await
     expect(removeWorktreeDir).toHaveBeenCalledWith(target); // started immediately
 
-    await new Promise((resolve) => setImmediate(resolve));
+    await new Promise(resolve => setImmediate(resolve));
     expect(removeWorktreeDir).toHaveBeenCalledTimes(1); // exactly once, still detached
   });
 
@@ -160,19 +163,13 @@ describe('WorktreeManager journaling + detached removal (flow deletion)', () => 
     const removeWorktreeDir = vi.fn(async () => {
       throw new Error('boom');
     });
-    const mgr = new WorktreeManager(
-      activity, depSetup,
-      { removeWorktreeDir } as unknown as WorktreeRemover,
-      sweeper,
-    );
+    const mgr = new WorktreeManager(activity, depSetup, { removeWorktreeDir } as unknown as WorktreeRemover, sweeper);
     try {
       mgr.runJournaledRemovals([
         { flowId: 'flow-1', repoPath: null, wtPath: '/worktrees/flow-1', branch: null, recordId: 'wtrem_1' },
       ]);
-      await new Promise((resolve) => setImmediate(resolve));
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('deferred removal of /worktrees/flow-1 failed: boom'),
-      );
+      await new Promise(resolve => setImmediate(resolve));
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('deferred removal of /worktrees/flow-1 failed: boom'));
     } finally {
       warn.mockRestore();
     }

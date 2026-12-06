@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { FLOW_STATUS } from "@/constants/flow";
-import { RUN_MODE } from "@/constants/execution";
-import { db, type Database } from "../db/app";
+import { FLOW_STATUS } from '@/constants/flow';
+import { RUN_MODE } from '@/constants/execution';
+import { db, type Database } from '../db/app';
 
 export type StatusSnapshot = {
   agents: {
@@ -36,7 +36,7 @@ export class StatusService {
     // Active flows own the MR summary; only their running nodes own agent badges.
     const flows = await this.database.prisma.flow.findMany({
       where: { status: FLOW_STATUS.ACTIVE },
-      orderBy: { updatedAt: "desc" },
+      orderBy: { updatedAt: 'desc' },
       select: {
         id: true,
         executionMode: true,
@@ -46,14 +46,14 @@ export class StatusService {
         task: { select: { key: true, summary: true } },
         nodes: {
           where: { status: FLOW_STATUS.RUNNING },
-          orderBy: [{ createdAt: "asc" }, { nodeKey: "asc" }],
+          orderBy: [{ createdAt: 'asc' }, { nodeKey: 'asc' }],
           select: { id: true, nodeKey: true, label: true },
         },
       },
     });
 
-    const agents = flows.flatMap((flow) =>
-      flow.nodes.map((node) => ({
+    const agents = flows.flatMap(flow =>
+      flow.nodes.map(node => ({
         nodeId: node.id,
         flowId: flow.id,
         taskKey: flow.task.key,
@@ -63,13 +63,13 @@ export class StatusService {
         mode: flow.executionMode,
         status: flow.status,
         mrOpen: Boolean(flow.mrUrl),
-      })),
+      }))
     );
 
     const runsRunning = await this.database.prisma.run.count({ where: { status: FLOW_STATUS.RUNNING } });
     const repoCount = await this.database.prisma.repo.count();
 
-    const openMrs = flows.flatMap((flow) =>
+    const openMrs = flows.flatMap(flow =>
       flow.mrUrl && flow.executionMode !== RUN_MODE.DRY_RUN
         ? [
             {
@@ -80,7 +80,7 @@ export class StatusService {
               mrIid: flow.mrIid,
             },
           ]
-        : [],
+        : []
     );
 
     return {

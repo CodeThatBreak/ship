@@ -1,9 +1,9 @@
-import { NextResponse } from "next/server";
-import { db } from "@/lib/db/app";
-import { writerLockHeld } from "@/lib/engine/runtime/locks/utils/writerLockStatus";
+import { NextResponse } from 'next/server';
+import { db } from '@/lib/db/app';
+import { writerLockHeld } from '@/lib/engine/runtime/locks/utils/writerLockStatus';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /**
  * Liveness + writer-lock probe (engine overhaul step 03): `writer` is shared

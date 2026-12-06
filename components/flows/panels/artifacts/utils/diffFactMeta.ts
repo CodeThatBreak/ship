@@ -1,10 +1,5 @@
-import type { ArtifactPayload } from "../types/artifactPayload";
-import {
-  DIFF_ALT_PROJECTION,
-  DIFF_ATTRIBUTION,
-  DIFF_FACT_META,
-  type DiffAttribution,
-} from "../constants/diffFactMeta";
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { DIFF_ALT_PROJECTION, DIFF_ATTRIBUTION, DIFF_FACT_META, type DiffAttribution } from '../constants/diffFactMeta';
 
 /** The diff fact's meta as the renderer reads it (Task 08). */
 export interface DiffFactMetaView {
@@ -29,9 +24,9 @@ export interface DiffFactMetaView {
  */
 export const diffFactMetaOf = (artifact: ArtifactPayload): DiffFactMetaView | null => {
   const meta = artifact.meta;
-  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
   const branch = meta[DIFF_FACT_META.BRANCH];
-  if (typeof branch !== "string" || !branch) return null;
+  if (typeof branch !== 'string' || !branch) return null;
   const attributionRaw = meta[DIFF_FACT_META.ATTRIBUTION];
   const attribution: DiffAttribution =
     attributionRaw === DIFF_ATTRIBUTION.AGENT ? DIFF_ATTRIBUTION.AGENT : DIFF_ATTRIBUTION.ALL;
@@ -46,16 +41,15 @@ export const diffFactMetaOf = (artifact: ArtifactPayload): DiffFactMetaView | nu
 };
 
 /** The raw string a meta key holds, null for anything else. */
-const stringValue = (value: unknown): string | null =>
-  typeof value === "string" && value ? value : null;
+const stringValue = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
 /** The alternate projection when its shape reads back whole; null otherwise. */
-const altProjectionOf = (value: unknown): DiffFactMetaView["alt"] => {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+const altProjectionOf = (value: unknown): DiffFactMetaView['alt'] => {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const attributionRaw = (value as Record<string, unknown>)[DIFF_ALT_PROJECTION.ATTRIBUTION];
   if (attributionRaw !== DIFF_ATTRIBUTION.AGENT && attributionRaw !== DIFF_ATTRIBUTION.ALL) return null;
   const raw = (value as Record<string, unknown>)[DIFF_ALT_PROJECTION.RAW];
-  if (typeof raw !== "string" || !raw) return null;
+  if (typeof raw !== 'string' || !raw) return null;
   const stat = (value as Record<string, unknown>)[DIFF_ALT_PROJECTION.STAT];
-  return { attribution: attributionRaw, raw, stat: typeof stat === "string" ? stat : "" };
+  return { attribution: attributionRaw, raw, stat: typeof stat === 'string' ? stat : '' };
 };

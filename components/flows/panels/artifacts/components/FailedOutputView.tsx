@@ -1,8 +1,8 @@
-"use client";
-import { AlertTriangle } from "lucide-react";
-import { PlainArtifact } from "./PlainArtifact";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import { parseFailedOutputPayload } from "../utils/failedOutputPayload";
+'use client';
+import { AlertTriangle } from 'lucide-react';
+import { PlainArtifact } from './PlainArtifact';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { parseFailedOutputPayload } from '../utils/failedOutputPayload';
 
 /**
  * The `failed_output` artifact renderer (Task 20, use case 8e): the exact bad
@@ -23,14 +23,16 @@ export const FailedOutputView = ({ artifact }: { artifact: ArtifactPayload }) =>
         <AlertTriangle size={12} /> Failed output
         <span className="normal-case tracking-normal text-destructive">{failure.code}</span>
         {failure.budget > 0 && (
-          <span className="normal-case tracking-normal">{failure.budget} feedback {failure.budget === 1 ? "retry" : "retries"} spent</span>
+          <span className="normal-case tracking-normal">
+            {failure.budget} feedback {failure.budget === 1 ? 'retry' : 'retries'} spent
+          </span>
         )}
       </div>
       {failure.issues.length > 0 && (
         <ul className="grid gap-1 m-0 mb-2 p-0 list-none text-[12.5px]">
-          {failure.issues.map((issue) => (
+          {failure.issues.map(issue => (
             <li key={`${issue.path}:${issue.message}`} className="flex gap-2 items-baseline">
-              <span className="font-mono text-[11px] text-muted-foreground shrink-0">{issue.path || "root"}</span>
+              <span className="font-mono text-[11px] text-muted-foreground shrink-0">{issue.path || 'root'}</span>
               <span className="text-destructive">{issue.message}</span>
             </li>
           ))}

@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_KEYS } from "../../constants/nodeKeys";
-import { EFFECT_VERB, type EffectVerb } from "../../runtime/effects/constants/effectVerbs";
+import { NODE_KEYS } from '../../constants/nodeKeys';
+import { EFFECT_VERB, type EffectVerb } from '../../runtime/effects/constants/effectVerbs';
 
 /**
  * The panel verb door's built-in verbs (task 17): verbs the door offers on a

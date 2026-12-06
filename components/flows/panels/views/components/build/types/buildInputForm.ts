@@ -1,6 +1,6 @@
-import type { UseFormStateResult } from "@/hooks/useFormState";
+import type { UseFormStateResult } from '@/hooks/useFormState';
 
-export type BuildInputFieldType = "text" | "textarea";
+export type BuildInputFieldType = 'text' | 'textarea';
 
 export interface BuildInputField {
   key: string;
@@ -23,9 +23,6 @@ export interface BuildInputFormError {
   message: string;
 }
 
-export type BuildInputFormState = UseFormStateResult<
-  BuildInputValues,
-  BuildInputFormError
-> & {
+export type BuildInputFormState = UseFormStateResult<BuildInputValues, BuildInputFormError> & {
   isSubmitting: boolean;
 };

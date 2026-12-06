@@ -1,26 +1,26 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { EVENT_KIND } from "../../constants/vocabulary";
-import { isNodeTerminalSuccess } from "../transitions/constants/statusSets";
-import { InputContractError } from "../../errors/inputContractError";
-import { buildFlowContext, type FlowContextMap } from "../../context/flowVariables";
-import { evalInputMapOver } from "./utils/evalInputMap";
-import type { FlowCtx } from "../../nodes/shared/nodeSharedExports";
-import { templateStore, type TemplateGraph } from "../../templates/templateStore";
-import { EffectRegistry } from "../effects/effectRegistry";
-import { EFFECT_LIFECYCLE } from "../effects/constants/effectLifecycles";
-import type { EffectCtx } from "../effects/types/nodeEffects";
-import { TRIGGER_SOURCE } from "../triggers/constants/triggerSources";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import type { StageRunnerHost } from "../flowEngineHost";
-import type { WaitStore } from "../waits/waitStore";
-import type { TriggerSource } from "../triggers/types/triggerGateway";
-import type { ContractPipeline } from "../contractPipeline";
-import { ConditionEvaluator } from "./conditionEvaluator";
-import { InputMaterializer } from "./inputMaterializer";
-import { LoopJoin } from "./loopJoin";
-import { DEFAULT_LOOP_JOIN_DESCRIPTOR } from "./constants/loopJoin";
+import { NODE_STATUS } from '../../constants/nodeStatus';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import { isNodeTerminalSuccess } from '../transitions/constants/statusSets';
+import { InputContractError } from '../../errors/inputContractError';
+import { buildFlowContext, type FlowContextMap } from '../../context/flowVariables';
+import { evalInputMapOver } from './utils/evalInputMap';
+import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import { templateStore, type TemplateGraph } from '../../templates/templateStore';
+import { EffectRegistry } from '../effects/effectRegistry';
+import { EFFECT_LIFECYCLE } from '../effects/constants/effectLifecycles';
+import type { EffectCtx } from '../effects/types/nodeEffects';
+import { TRIGGER_SOURCE } from '../triggers/constants/triggerSources';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import type { StageRunnerHost } from '../flowEngineHost';
+import type { WaitStore } from '../waits/waitStore';
+import type { TriggerSource } from '../triggers/types/triggerGateway';
+import type { ContractPipeline } from '../contractPipeline';
+import { ConditionEvaluator } from './conditionEvaluator';
+import { InputMaterializer } from './inputMaterializer';
+import { LoopJoin } from './loopJoin';
+import { DEFAULT_LOOP_JOIN_DESCRIPTOR } from './constants/loopJoin';
 
 /**
  * StageRunner — the engine's stage orchestrator (today's EdgeActivator,
@@ -49,7 +49,7 @@ export class StageRunner {
     private readonly waits: WaitStore,
     private readonly events: TransitionEvents,
     private readonly effects: EffectRegistry,
-    private readonly contracts: ContractPipeline,
+    private readonly contracts: ContractPipeline
   ) {
     this.conditions = new ConditionEvaluator(host, events);
     this.inputs = new InputMaterializer(host, events);
@@ -68,20 +68,21 @@ export class StageRunner {
   async advanceFrom(flowId: string, fromKey: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) return;
-    const outgoing = g.edges.filter((e) => e.kind !== "loop" || e.condition?.trim())
-      .filter((e) => e.from === fromKey);
+    const outgoing = g.edges.filter(e => e.kind !== 'loop' || e.condition?.trim()).filter(e => e.from === fromKey);
     if (!outgoing.length) return;
 
     const fromSpec = g.byKey.get(fromKey);
     const fromNtKind = fromSpec ? await this.conditions.nodeKind(g, fromSpec) : null;
-    const chosen = fromNtKind === "decision" ? await this.conditions.decisionChosen(flowId, fromKey) : null;
-    const ctx = fromNtKind !== "decision" && outgoing.some((e) => e.condition?.trim())
-      ? await buildFlowContext(await this.host.ctx(flowId)) : null;
+    const chosen = fromNtKind === 'decision' ? await this.conditions.decisionChosen(flowId, fromKey) : null;
+    const ctx =
+      fromNtKind !== 'decision' && outgoing.some(e => e.condition?.trim())
+        ? await buildFlowContext(await this.host.ctx(flowId))
+        : null;
 
     for (const e of outgoing) {
       const target = g.byKey.get(e.to);
       if (!target) continue;
-      if (!(await this.conditions.edgeActive(flowId, e, { decision: fromNtKind === "decision", chosen, ctx }))) {
+      if (!(await this.conditions.edgeActive(flowId, e, { decision: fromNtKind === 'decision', chosen, ctx }))) {
         await this.conditions.resolveInactiveTarget(flowId, g, e.to);
         continue;
       }
@@ -89,7 +90,7 @@ export class StageRunner {
       // loop-edge re-entry: the declared join ({ when, resets }) resets the
       // target and its downstream success-terminal path so the cycle runs
       // again — the descriptor, not ad-hoc status writes (step 07 task 5)
-      if (e.kind === "loop") {
+      if (e.kind === 'loop') {
         await this.loopJoin.enter(flowId, g, e.to, { ...DEFAULT_LOOP_JOIN_DESCRIPTOR, when: e.condition ?? null });
       }
       await this.startNodeStage(flowId, target.key);
@@ -129,34 +130,39 @@ export class StageRunner {
   async startNodeStage(
     flowId: string,
     nodeKey: string,
-    opts: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource } = {},
+    opts: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource } = {}
   ): Promise<void> {
     const status = await this.host.nodeStatus(flowId, nodeKey);
-    if (opts.resumeWaiting ? status !== "waiting" : status !== "pending") return;
+    if (opts.resumeWaiting ? status !== 'waiting' : status !== 'pending') return;
     const spec = (await this.graph(flowId))?.byKey.get(nodeKey);
-    const tt = spec?.trigger.type ?? "auto";
+    const tt = spec?.trigger.type ?? 'auto';
     const wait = spec?.trigger.waitFor;
-    if (tt === "manual") return;
-    if (tt === "debounced") {
+    if (tt === 'manual') return;
+    if (tt === 'debounced') {
       // a debounced node holds at `waiting` until its event source's quiet
       // period elapses (the generic wait-timer machinery fires it); without a
       // source it never auto-starts (the SDLC scheduler drives it)
       if (!opts.resumeWaiting) {
-        if (wait === "comments") {
-          await this.waits.armNodeWait(flowId, nodeKey, wait, await this.waits.debounceMinutesForNode(flowId, nodeKey, spec));
+        if (wait === 'comments') {
+          await this.waits.armNodeWait(
+            flowId,
+            nodeKey,
+            wait,
+            await this.waits.debounceMinutesForNode(flowId, nodeKey, spec)
+          );
         }
         return;
       }
     }
-    if (!opts.resumeWaiting && tt === "auto") {
+    if (!opts.resumeWaiting && tt === 'auto') {
       // wait_for event sources gate eligibility (§6) — the pipeline source is
       // the built-in gate (it runs its own wait loop when it runs)
-      if (wait === "webhook" || wait === "timer") {
+      if (wait === 'webhook' || wait === 'timer') {
         await this.waits.armNodeWait(flowId, nodeKey, wait, spec?.trigger.minutes ?? null);
         return;
       }
     }
-    const claimKey = opts.resumeWaiting ? "resumeWait" : "runFromPending";
+    const claimKey = opts.resumeWaiting ? 'resumeWait' : 'runFromPending';
     // the gateway claim is the duplicate fence (step 06): an auto/resume
     // start that loses the race emits the typed skip event (source-tagged)
     // instead of the old silent ConflictError swallow
@@ -191,7 +197,7 @@ export class StageRunner {
       // declared stageError: running → failed, attempt cleared — silently
       // skipped when the node already moved on (the error event carries the
       // failure detail)
-      await this.host.setNodeStatus(flowId, nodeKey, "stageError");
+      await this.host.setNodeStatus(flowId, nodeKey, 'stageError');
       return;
     }
     await this.postTerminal(flowId, nodeKey, opts.source);
@@ -213,7 +219,7 @@ export class StageRunner {
   async postTerminal(flowId: string, nodeKey: string, source?: TriggerSource): Promise<void> {
     const status = await this.host.nodeStatus(flowId, nodeKey);
     const defKey = (await this.host.defOf(flowId, nodeKey)).key;
-    if (isNodeTerminalSuccess(status ?? "")) {
+    if (isNodeTerminalSuccess(status ?? '')) {
       const ctx = this.effectCtx(flowId, nodeKey, defKey, status, source);
       if (await this.effects.run(EFFECT_LIFECYCLE.AFTER_SUCCESS, ctx)) return;
       if (await this.effects.run(EFFECT_LIFECYCLE.LOOP_REENTRY, ctx)) return;
@@ -221,10 +227,7 @@ export class StageRunner {
       return;
     }
     if (status === NODE_STATUS.FAILED) {
-      await this.effects.run(
-        EFFECT_LIFECYCLE.AFTER_FAILURE,
-        this.effectCtx(flowId, nodeKey, defKey, status, source),
-      );
+      await this.effects.run(EFFECT_LIFECYCLE.AFTER_FAILURE, this.effectCtx(flowId, nodeKey, defKey, status, source));
     }
   }
 
@@ -262,8 +265,11 @@ export class StageRunner {
       this.contracts.validateInput(def, mapped, { inputMap: spec?.inputMap });
     } catch (e: unknown) {
       if (e instanceof InputContractError) {
-        await this.events.emit(flowId, nodeKey, EVENT_KIND.INPUT_CONTRACT_VIOLATION, e.message,
-          { nodeKey, field: e.missingField, ...(e.producerKey != null ? { producer: e.producerKey } : {}) });
+        await this.events.emit(flowId, nodeKey, EVENT_KIND.INPUT_CONTRACT_VIOLATION, e.message, {
+          nodeKey,
+          field: e.missingField,
+          ...(e.producerKey != null ? { producer: e.producerKey } : {}),
+        });
       }
       throw e;
     }
@@ -284,7 +290,7 @@ export class StageRunner {
     nodeKey: string,
     rawInput: unknown,
     ctxMap?: FlowContextMap,
-    inputMap?: Record<string, unknown>,
+    inputMap?: Record<string, unknown>
   ): Promise<unknown> {
     return evalInputMapOver({
       nodeKey,
@@ -301,7 +307,7 @@ export class StageRunner {
     nodeKey: string,
     defKey: string,
     status: string | null,
-    source?: TriggerSource,
+    source?: TriggerSource
   ): EffectCtx {
     return {
       flowId,

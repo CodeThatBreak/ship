@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { AgentToolExecutor, AgentToolName } from "./types/tools";
+import type { AgentToolExecutor, AgentToolName } from './types/tools';
 
 /**
  * The agent-tools registry (step 08, Invariant 10): the name → executor map

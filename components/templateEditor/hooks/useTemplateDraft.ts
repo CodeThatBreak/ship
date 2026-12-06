@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The editor's draft state machine (§8 Phase 5): the in-memory template graph
  * the canvas and drawers edit, mirrored in a ref so undo/redo and the
@@ -6,10 +6,10 @@
  * render, plus the structural undo/redo snapshots and the "unsaved changes"
  * meta (dirty flag + transient notice) that travel with every edit.
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Draft } from "../draft";
-import { resolveEditorNodePatch, type EditorNodePatch } from "../types";
-import { planDraftHistoryAfterMutation } from "../utils/draftHistory";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { Draft } from '../draft';
+import { resolveEditorNodePatch, type EditorNodePatch } from '../types';
+import { planDraftHistoryAfterMutation } from '../utils/draftHistory';
 
 export interface UndoRedoOptions {
   /** a structural snapshot may invalidate the open drawers' targets (a node
@@ -42,10 +42,7 @@ export interface TemplateDraftMachine {
   editGenerationRef: React.RefObject<number>;
 }
 
-export function useTemplateDraft(
-  initial: Draft | null,
-  opts: UndoRedoOptions = {},
-): TemplateDraftMachine {
+export function useTemplateDraft(initial: Draft | null, opts: UndoRedoOptions = {}): TemplateDraftMachine {
   const [draft, setDraftState] = useState<Draft | null>(initial);
   /** the draft mirrored in a ref — undo/redo and the keyboard handler read the
    *  live value even from closures that outlive a render */
@@ -54,15 +51,11 @@ export function useTemplateDraft(
   const bumpEditGeneration = useCallback(() => {
     editGenerationRef.current += 1;
   }, []);
-  const setDraft = useCallback(
-    (next: Draft | null | ((cur: Draft | null) => Draft | null)) => {
-      const resolved =
-        typeof next === "function" ? next(draftRef.current) : next;
-      draftRef.current = resolved;
-      setDraftState(resolved);
-    },
-    [],
-  );
+  const setDraft = useCallback((next: Draft | null | ((cur: Draft | null) => Draft | null)) => {
+    const resolved = typeof next === 'function' ? next(draftRef.current) : next;
+    draftRef.current = resolved;
+    setDraftState(resolved);
+  }, []);
   const [dirty, setDirty] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -91,7 +84,7 @@ export function useTemplateDraft(
       onHistoryJump.current?.();
       syncUndoFlags();
     },
-    [setDraft, syncUndoFlags, bumpEditGeneration],
+    [setDraft, syncUndoFlags, bumpEditGeneration]
   );
 
   const undo = useCallback(() => {
@@ -123,17 +116,14 @@ export function useTemplateDraft(
       editGenerationRef.current = 0;
       setDirty(false);
     },
-    [setDraft, syncUndoFlags],
+    [setDraft, syncUndoFlags]
   );
 
   const apply = useCallback(
     (nextOrUpdater: Draft | ((cur: Draft) => Draft)) => {
       const cur = draftRef.current;
       if (!cur) return;
-      const next =
-        typeof nextOrUpdater === "function"
-          ? nextOrUpdater(cur)
-          : nextOrUpdater;
+      const next = typeof nextOrUpdater === 'function' ? nextOrUpdater(cur) : nextOrUpdater;
       const planned = planDraftHistoryAfterMutation(
         cur,
         next,
@@ -142,7 +132,7 @@ export function useTemplateDraft(
           redo: redoStack.current,
           lastSnapAt: lastSnapAt.current,
         },
-        Date.now(),
+        Date.now()
       );
       undoStack.current = planned.undo;
       redoStack.current = planned.redo;
@@ -153,41 +143,33 @@ export function useTemplateDraft(
       bumpEditGeneration();
       syncUndoFlags();
     },
-    [setDraft, syncUndoFlags, bumpEditGeneration],
+    [setDraft, syncUndoFlags, bumpEditGeneration]
   );
 
   const patchNode = useCallback(
     (key: string, patch: EditorNodePatch) => {
-      apply((cur) => ({
+      apply(cur => ({
         ...cur,
-        nodes: cur.nodes.map((p) =>
-          p.key === key ? resolveEditorNodePatch(p, patch) : p,
-        ),
+        nodes: cur.nodes.map(p => (p.key === key ? resolveEditorNodePatch(p, patch) : p)),
       }));
     },
-    [apply],
+    [apply]
   );
 
   // ⌘Z / Ctrl+Z (and ⇧ for redo) — skipped while typing so text fields keep
   // their native undo, and inert on read-only built-ins
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== 'z') return;
       const el = e.target as HTMLElement | null;
-      if (
-        el &&
-        (el.tagName === "INPUT" ||
-          el.tagName === "TEXTAREA" ||
-          el.isContentEditable)
-      )
-        return;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
       e.preventDefault();
       if (draftRef.current?.template.isBuiltin) return;
       if (e.shiftKey) redo();
       else undo();
     };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
   }, [undo, redo]);
 
   // unsaved-changes guard: reload / tab close asks before discarding the draft
@@ -195,10 +177,10 @@ export function useTemplateDraft(
     if (!dirty) return;
     const onBeforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
-      e.returnValue = "";
+      e.returnValue = '';
     };
-    window.addEventListener("beforeunload", onBeforeUnload);
-    return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [dirty]);
 
   return useMemo(
@@ -219,18 +201,6 @@ export function useTemplateDraft(
       setNotice,
       editGenerationRef,
     }),
-    [
-      draft,
-      setDraft,
-      apply,
-      patchNode,
-      replaceDraft,
-      undo,
-      redo,
-      canUndo,
-      canRedo,
-      dirty,
-      notice,
-    ],
+    [draft, setDraft, apply, patchNode, replaceDraft, undo, redo, canUndo, canRedo, dirty, notice]
   );
 }

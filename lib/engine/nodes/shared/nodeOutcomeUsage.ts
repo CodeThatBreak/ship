@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { engineParts } from "@/lib/composition/container";
-import type { QueryExecutor } from "../../../db/database";
-import { ARTIFACT_KIND } from "../../constants/vocabulary";
-import type { RunUsagePayload } from "../../usage/runUsagePayload";
+import { engineParts } from '@/lib/composition/container';
+import type { QueryExecutor } from '../../../db/database';
+import { ARTIFACT_KIND } from '../../constants/vocabulary';
+import type { RunUsagePayload } from '../../usage/runUsagePayload';
 
 /**
  * The usage side-channel's persistence (Task 21, Invariant F2): a finished
@@ -12,7 +12,12 @@ import type { RunUsagePayload } from "../../usage/runUsagePayload";
  * sibling). The payload is pure data by the time it reaches `applyOutcome`;
  * no I/O happens here, only the artifact insert.
  */
-export const persistRunUsage = async (flowId: string, nodeId: string, usage: RunUsagePayload, tx: QueryExecutor): Promise<void> => {
+export const persistRunUsage = async (
+  flowId: string,
+  nodeId: string,
+  usage: RunUsagePayload,
+  tx: QueryExecutor
+): Promise<void> => {
   await engineParts.nodeSupport.saveArtifact(
     nodeId,
     flowId,
@@ -20,6 +25,6 @@ export const persistRunUsage = async (flowId: string, nodeId: string, usage: Run
     JSON.stringify(usage),
     undefined,
     undefined,
-    tx,
+    tx
   );
 };

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { BranchNamer } from "./branchNamer/branchNamer";
+import { BranchNamer } from './branchNamer/branchNamer';
 
 /**
  * Shared branch namer (decision Q9 — plain module const, stateless): the

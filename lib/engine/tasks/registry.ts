@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { TaskProviderRegistry } from "./registry/taskProviderRegistry";
+import { TaskProviderRegistry } from './registry/taskProviderRegistry';
 
 /**
  * The single source of truth for task types — the registry pin. The

@@ -1,20 +1,16 @@
-import "server-only";
+import 'server-only';
 
-import { resolveAgentRunModel } from "../../../modelSpec";
-import { settingString } from "../../../schemas/settingValues";
-import {
-  type AgentPort,
-  type AgentRunResult,
-  type AgentStartSpec,
-} from "../../ports/agentPort";
-import type { FlowContextHelper } from "../../nodes/shared/runContext/flowContextHelper";
-import type { FlowCtx } from "../../nodes/shared/runContext/types/flowContext";
-import type { NodeSupport } from "../../nodes/shared/nodeSupport";
-import { engineParts } from "@/lib/composition/container";
-import { StreamBuffer } from "../streamBuffer";
-import { ToolPairer } from "../toolPairer";
-import { TranscriptCapture } from "../../transcript/transcriptCapture";
-import type { ToolEmitFn } from "../types/toolEmitFn";
+import { resolveAgentRunModel } from '../../../modelSpec';
+import { settingString } from '../../../schemas/settingValues';
+import { type AgentPort, type AgentRunResult, type AgentStartSpec } from '../../ports/agentPort';
+import type { FlowContextHelper } from '../../nodes/shared/runContext/flowContextHelper';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import type { NodeSupport } from '../../nodes/shared/nodeSupport';
+import { engineParts } from '@/lib/composition/container';
+import { StreamBuffer } from '../streamBuffer';
+import { ToolPairer } from '../toolPairer';
+import { TranscriptCapture } from '../../transcript/transcriptCapture';
+import type { ToolEmitFn } from '../types/toolEmitFn';
 import type {
   AgentPortRegistry,
   AgentRunnerDatabase,
@@ -24,12 +20,12 @@ import type {
   ExecuteRunResult,
   Started,
   WorktreeRunManager,
-} from "../types/agentRunTypes";
-import type { UsageTracker } from "../usageTracker/usageTracker";
-import type { RunCostSummary } from "../types/runCostSummary";
-import { RunSupersededError } from "../../errors/runSupersededError";
-import { EVENT_KIND, RUN_STATUS, SETTING_KEY } from "../../constants/vocabulary";
-import { NODE_LEASE_HEARTBEAT_MS } from "../../constants/leases";
+} from '../types/agentRunTypes';
+import type { UsageTracker } from '../usageTracker/usageTracker';
+import type { RunCostSummary } from '../types/runCostSummary';
+import { RunSupersededError } from '../../errors/runSupersededError';
+import { EVENT_KIND, RUN_STATUS, SETTING_KEY } from '../../constants/vocabulary';
+import { NODE_LEASE_HEARTBEAT_MS } from '../../constants/leases';
 
 /**
  * Starts and supervises agent runs on the flow's configured runtime (a vendor
@@ -44,7 +40,7 @@ export class AgentRunner {
     private readonly database: AgentRunnerDatabase,
     private readonly appConfig: AppConfig,
     private readonly ports: AgentPortRegistry,
-    private readonly worktrees: WorktreeRunManager,
+    private readonly worktrees: WorktreeRunManager
   ) {}
 
   /** Start an agent run on the flow's configured runtime (port by exec mode). */
@@ -54,10 +50,10 @@ export class AgentRunner {
     // Model resolution: per-run → settings → env; local runs always pin a concrete id.
     const model = resolveAgentRunModel(
       input.model,
-      await this.database.getSetting(SETTING_KEY.DEFAULT_MODEL, settingString, ""),
+      await this.database.getSetting(SETTING_KEY.DEFAULT_MODEL, settingString, ''),
       this.appConfig.defaultModel(),
       mode,
-      port.fallbackModels,
+      port.fallbackModels
     );
     const spec: AgentStartSpec = {
       prompt: input.prompt,
@@ -71,7 +67,7 @@ export class AgentRunner {
       settingSources: input.settingSources?.length ? input.settingSources : undefined,
       env: input.env,
     };
-    if (port.execMode === "local") {
+    if (port.execMode === 'local') {
       // worktree-aware cwd: the flow's worktree when it has one, else the
       // registered checkout (the hub). Nodes pass input.cwd to pin a
       // freshly-created worktree before the flow row read would see it.
@@ -91,7 +87,7 @@ export class AgentRunner {
       // builder / the refine append — never appended again in the harness.
     } else {
       spec.repos = ctx.flow.repoUrl
-        ? [{ url: ctx.flow.repoUrl, startingRef: input.startingRef ?? ctx.repo?.defaultBranch ?? "main" }]
+        ? [{ url: ctx.flow.repoUrl, startingRef: input.startingRef ?? ctx.repo?.defaultBranch ?? 'main' }]
         : undefined;
     }
     return port.start(spec);
@@ -106,15 +102,15 @@ export class AgentRunner {
     nodeId: string,
     start: () => Promise<Started>,
     label: string,
-    options?: ExecuteRunOptions,
+    options?: ExecuteRunOptions
   ): Promise<ExecuteRunResult> {
     const { flow } = ctx;
     const mode = this.ctxHelper.execMode(ctx);
     const port: AgentPort = await this.ports.forMode(mode);
     const ownsNodeStatus = options?.ownsNodeStatus !== false;
     const attemptAtStart =
-      options?.attemptId
-      ?? (await this.database.prisma.node.findUnique({ where: { id: nodeId }, select: { attemptId: true } }))?.attemptId;
+      options?.attemptId ??
+      (await this.database.prisma.node.findUnique({ where: { id: nodeId }, select: { attemptId: true } }))?.attemptId;
     // step 08 (Invariant 10): the claim-minted capability token rides the
     // startup run row — durable truth the agent-tools endpoint validates
     // against (the in-process registry is only the claim→row carrier).
@@ -126,132 +122,159 @@ export class AgentRunner {
     const { agentId, runId } = await start();
     try {
       await this.support.persistRun(flow.id, nodeId, agentId, runId, apiToken);
-      const runRowId = (await this.database.prisma.run.findFirst({ where: { runRef: runId }, select: { id: true } }))?.id;
+      const runRowId = (await this.database.prisma.run.findFirst({ where: { runRef: runId }, select: { id: true } }))
+        ?.id;
       if (!runRowId) throw new Error(`run row missing after persist for ${runId}`);
-    const startedWhileRunning = attemptAtStart != null;
-    await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.LIFECYCLE, `${label} started (${mode})`, { agentId, runId, run_id: runId, mode });
-
-    // durable liveness (step 03): while the stream is pending, heartbeat the
-    // node + run leases so a reconciler in another process (the worker) sees
-    // this stage as alive — the loop below can legitimately run for minutes
-    // between callbacks, so liveness cannot hang off stream events
-    const leaseHeartbeat = setInterval(() => {
-      void this.support.heartbeatLeases(nodeId, runId).catch(() => {});
-    }, NODE_LEASE_HEARTBEAT_MS);
-
-    const stream = new StreamBuffer(flow.id, nodeId, runId);
-    // task 22 (use case 8c): the transcript capture rides the SAME seam the
-    // tool events stream through — every terminal emit records one capped,
-    // token-redacted entry; the payload rides the outcome side-channel and
-    // persists inside the terminal batch (F2, the usage-capture pattern).
-    const transcript = new TranscriptCapture(apiToken);
-    const emitTool: ToolEmitFn = async (name, status, callId, args, result, startedAtMs) => {
-      transcript.observe(name, status, args, startedAtMs);
-      await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.TOOL, `${name}: ${status}`, {
-        run_id: runId, callId, name, status,
-        args: args != null ? JSON.stringify(args) : undefined,
-        result,
-        durationMs: startedAtMs != null ? Date.now() - startedAtMs : undefined,
+      const startedWhileRunning = attemptAtStart != null;
+      await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.LIFECYCLE, `${label} started (${mode})`, {
+        agentId,
+        runId,
+        run_id: runId,
+        mode,
       });
-    };
-    const pairTool = new ToolPairer(emitTool);
 
-    let result: AgentRunResult | undefined;
-    let costSummary: RunCostSummary = {};
-    let streamError: unknown;
-    const callbacks = {
-      onStatus: async (s: string) => await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.STATUS, `run ${s}`, { run_id: runId }),
-      onAssistant: (t: string) => stream.push("assistant", t),
-      onThinking: (t: string) => stream.push("thinking", t),
-      onTool: (name: string, status: string, args: unknown, callId: string | undefined, extra: { result?: unknown } | undefined) => {
-        stream.flushBeforeTool();
-        return port.execMode === "local"
-          ? pairTool.handle(name, status, args, callId, extra)
-          : emitTool(name, status, callId ?? `${name}_${Date.now().toString(36)}`, args,
-              extra?.result == null ? undefined : typeof extra.result === "string" ? extra.result : JSON.stringify(extra.result));
-      },
-    };
-    try {
+      // durable liveness (step 03): while the stream is pending, heartbeat the
+      // node + run leases so a reconciler in another process (the worker) sees
+      // this stage as alive — the loop below can legitimately run for minutes
+      // between callbacks, so liveness cannot hang off stream events
+      const leaseHeartbeat = setInterval(() => {
+        void this.support.heartbeatLeases(nodeId, runId).catch(() => {});
+      }, NODE_LEASE_HEARTBEAT_MS);
+
+      const stream = new StreamBuffer(flow.id, nodeId, runId);
+      // task 22 (use case 8c): the transcript capture rides the SAME seam the
+      // tool events stream through — every terminal emit records one capped,
+      // token-redacted entry; the payload rides the outcome side-channel and
+      // persists inside the terminal batch (F2, the usage-capture pattern).
+      const transcript = new TranscriptCapture(apiToken);
+      const emitTool: ToolEmitFn = async (name, status, callId, args, result, startedAtMs) => {
+        transcript.observe(name, status, args, startedAtMs);
+        await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.TOOL, `${name}: ${status}`, {
+          run_id: runId,
+          callId,
+          name,
+          status,
+          args: args != null ? JSON.stringify(args) : undefined,
+          result,
+          durationMs: startedAtMs != null ? Date.now() - startedAtMs : undefined,
+        });
+      };
+      const pairTool = new ToolPairer(emitTool);
+
+      let result: AgentRunResult | undefined;
+      let costSummary: RunCostSummary = {};
+      let streamError: unknown;
+      const callbacks = {
+        onStatus: async (s: string) =>
+          await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.STATUS, `run ${s}`, { run_id: runId }),
+        onAssistant: (t: string) => stream.push('assistant', t),
+        onThinking: (t: string) => stream.push('thinking', t),
+        onTool: (
+          name: string,
+          status: string,
+          args: unknown,
+          callId: string | undefined,
+          extra: { result?: unknown } | undefined
+        ) => {
+          stream.flushBeforeTool();
+          return port.execMode === 'local'
+            ? pairTool.handle(name, status, args, callId, extra)
+            : emitTool(
+                name,
+                status,
+                callId ?? `${name}_${Date.now().toString(36)}`,
+                args,
+                extra?.result == null
+                  ? undefined
+                  : typeof extra.result === 'string'
+                    ? extra.result
+                    : JSON.stringify(extra.result)
+              );
+        },
+      };
       try {
-        const out = await port.stream({ agentId, runId }, callbacks);
-        result = out.result;
-        if (out.sessionId) await this.support.setRunAgentId(runId, out.sessionId);
         try {
-          costSummary = await this.usage.captureRunUsage({
-            runRowId,
-            result,
-            runId,
-            port,
-            cloudAgentId: port.execMode === "cloud" ? agentId : undefined,
-          });
-        } catch (usageErr) {
-          console.error("[agent-runner] usage capture failed", usageErr);
+          const out = await port.stream({ agentId, runId }, callbacks);
+          result = out.result;
+          if (out.sessionId) await this.support.setRunAgentId(runId, out.sessionId);
+          try {
+            costSummary = await this.usage.captureRunUsage({
+              runRowId,
+              result,
+              runId,
+              port,
+              cloudAgentId: port.execMode === 'cloud' ? agentId : undefined,
+            });
+          } catch (usageErr) {
+            console.error('[agent-runner] usage capture failed', usageErr);
+          }
+        } catch (e) {
+          streamError = e;
+        } finally {
+          stream.flushAll();
         }
-      } catch (e) {
-        streamError = e;
       } finally {
-        stream.flushAll();
+        clearInterval(leaseHeartbeat);
+        const runRowStatus = result?.status === RUN_STATUS.FINISHED ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR;
+        // api_token cleared with the run close (step 08): the agent is done —
+        // its capability token must not outlive the run it was minted for.
+        // updateMany keeps the raw write's no-op-on-missing-row semantics.
+        await this.database.prisma.run.updateMany({
+          where: { runRef: runId },
+          data: { status: runRowStatus, leaseUntil: null, apiToken: null, updatedAt: new Date() },
+        });
       }
-    } finally {
-      clearInterval(leaseHeartbeat);
-      const runRowStatus = result?.status === RUN_STATUS.FINISHED ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR;
-      // api_token cleared with the run close (step 08): the agent is done —
-      // its capability token must not outlive the run it was minted for.
-      // updateMany keeps the raw write's no-op-on-missing-row semantics.
-      await this.database.prisma.run.updateMany({
-        where: { runRef: runId },
-        data: { status: runRowStatus, leaseUntil: null, apiToken: null, updatedAt: new Date() },
-      });
-    }
 
-    if (streamError) throw streamError;
-    if (!result) {
-      throw new Error(`${label} ended without a result`);
-    }
-
-    const durationMs = costSummary.durationMs ?? result.durationMs ?? Date.now() - startedAt;
-    if (costSummary.durationMs == null) {
-      await this.usage.persistUsage(runRowId, { durationMs });
-    }
-
-    if (result.status !== RUN_STATUS.FINISHED) {
-      await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.ERROR, `${label} ended with ${result.status}`, { run_id: runId });
-      throw new Error(`${label} ended with status ${result.status}`);
-    }
-
-    const ownsNodeStatus = options?.ownsNodeStatus !== false;
-    if (ownsNodeStatus && startedWhileRunning && attemptAtStart) {
-      const nodeNow = await this.database.prisma.node.findUnique({
-        where: { id: nodeId },
-        select: { attemptId: true, status: true },
-      });
-      if (nodeNow?.attemptId !== attemptAtStart) {
-        await this.database.emitEvent(
-          flow.id,
-          nodeId,
-          EVENT_KIND.LIFECYCLE,
-          `${label} result arrived after the node was already ${nodeNow?.status ?? "unknown"} — ignoring`,
-          { run_id: runId },
-        );
-        throw new RunSupersededError(nodeId, nodeNow?.status ?? "unknown", runId);
+      if (streamError) throw streamError;
+      if (!result) {
+        throw new Error(`${label} ended without a result`);
       }
-    }
 
-    await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.LIFECYCLE, `${label} finished`, {
-      run_id: runId,
-      durationMs,
-      tokens: costSummary.tokens,
-      cost: costSummary.costCents != null ? Math.round(costSummary.costCents) / 100 : undefined,
-      costCents: costSummary.costCents != null ? Math.round(costSummary.costCents) : undefined,
-      estimated: costSummary.estimated || undefined,
-      model: costSummary.model,
-    });
-    const transcriptPayload = transcript.payload();
-    return {
-      result,
-      usage: costSummary,
-      ...(transcriptPayload ? { transcript: transcriptPayload } : {}),
-    };
+      const durationMs = costSummary.durationMs ?? result.durationMs ?? Date.now() - startedAt;
+      if (costSummary.durationMs == null) {
+        await this.usage.persistUsage(runRowId, { durationMs });
+      }
+
+      if (result.status !== RUN_STATUS.FINISHED) {
+        await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.ERROR, `${label} ended with ${result.status}`, {
+          run_id: runId,
+        });
+        throw new Error(`${label} ended with status ${result.status}`);
+      }
+
+      const ownsNodeStatus = options?.ownsNodeStatus !== false;
+      if (ownsNodeStatus && startedWhileRunning && attemptAtStart) {
+        const nodeNow = await this.database.prisma.node.findUnique({
+          where: { id: nodeId },
+          select: { attemptId: true, status: true },
+        });
+        if (nodeNow?.attemptId !== attemptAtStart) {
+          await this.database.emitEvent(
+            flow.id,
+            nodeId,
+            EVENT_KIND.LIFECYCLE,
+            `${label} result arrived after the node was already ${nodeNow?.status ?? 'unknown'} — ignoring`,
+            { run_id: runId }
+          );
+          throw new RunSupersededError(nodeId, nodeNow?.status ?? 'unknown', runId);
+        }
+      }
+
+      await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.LIFECYCLE, `${label} finished`, {
+        run_id: runId,
+        durationMs,
+        tokens: costSummary.tokens,
+        cost: costSummary.costCents != null ? Math.round(costSummary.costCents) / 100 : undefined,
+        costCents: costSummary.costCents != null ? Math.round(costSummary.costCents) : undefined,
+        estimated: costSummary.estimated || undefined,
+        model: costSummary.model,
+      });
+      const transcriptPayload = transcript.payload();
+      return {
+        result,
+        usage: costSummary,
+        ...(transcriptPayload ? { transcript: transcriptPayload } : {}),
+      };
     } finally {
       if (port.hasActiveRun(runId)) {
         port.releaseActiveRun(runId);

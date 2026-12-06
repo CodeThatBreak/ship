@@ -1,5 +1,5 @@
-import { FAST_OFF, FAST_ON, FAST_PARAM, LOCAL_DEFAULT_MODEL } from "../constants/models";
-import type { RunMode } from "../constants/execution";
+import { FAST_OFF, FAST_ON, FAST_PARAM, LOCAL_DEFAULT_MODEL } from '../constants/models';
+import type { RunMode } from '../constants/execution';
 
 /**
  * Model spec strings: "<model-id>" or "<model-id>[param=value,param=value]".
@@ -15,16 +15,16 @@ export function parseModelSpec(raw: string | undefined | null): ModelSelection |
   if (!spec) return undefined;
   const m = spec.match(/^([^[]+?)\s*(?:\[(.*)\])?$/);
   const base = (m?.[1] ?? spec).trim();
-  const params = (m?.[2] ?? "")
-    .split(",")
-    .map((p) => p.trim())
+  const params = (m?.[2] ?? '')
+    .split(',')
+    .map(p => p.trim())
     .filter(Boolean)
-    .map((kv) => {
-      const eq = kv.indexOf("=");
-      if (eq < 0) return { id: kv.trim(), value: "" };
+    .map(kv => {
+      const eq = kv.indexOf('=');
+      if (eq < 0) return { id: kv.trim(), value: '' };
       return { id: kv.slice(0, eq).trim(), value: kv.slice(eq + 1).trim() };
     })
-    .filter((p) => p.id);
+    .filter(p => p.id);
   return { id: base, ...(params.length ? { params } : {}) };
 }
 
@@ -52,16 +52,19 @@ export type CatalogModel = {
 
 /** The wire format the engine carries: "<id>" or "<id>[param=value,…]". */
 export function composeModelChoice(choice: ModelChoice | null | undefined): string {
-  if (!choice?.id) return "";
+  if (!choice?.id) return '';
   const body = Object.entries(choice.params ?? {})
-    .filter(([, v]) => v !== "")
+    .filter(([, v]) => v !== '')
     .map(([k, v]) => `${k}=${v}`)
-    .join(",");
+    .join(',');
   return body ? `${choice.id}[${body}]` : choice.id;
 }
 
 export function composeModelSpec(id: string, params?: ModelParamValue[]): string {
-  const body = (params ?? []).filter((p) => p.id).map((p) => `${p.id}=${p.value}`).join(",");
+  const body = (params ?? [])
+    .filter(p => p.id)
+    .map(p => `${p.id}=${p.value}`)
+    .join(',');
   return body ? `${id}[${body}]` : id;
 }
 
@@ -78,8 +81,7 @@ export function composeModelSpec(id: string, params?: ModelParamValue[]): string
 export function normalizeModelSpec(raw: string): string {
   const parsed = parseModelSpec(raw);
   if (!parsed) return raw;
-  const usable = (p: ModelParamValue): boolean =>
-    !(p.id === FAST_PARAM && p.value !== FAST_ON && p.value !== FAST_OFF);
+  const usable = (p: ModelParamValue): boolean => !(p.id === FAST_PARAM && p.value !== FAST_ON && p.value !== FAST_OFF);
   return composeModelSpec(parsed.id, (parsed.params ?? []).filter(usable));
 }
 
@@ -93,14 +95,14 @@ export function resolveAgentRunModel(
   settingsDefault: string,
   envDefault: string,
   execMode: RunMode,
-  fallbackModels: readonly string[] = [],
+  fallbackModels: readonly string[] = []
 ): string | undefined {
   const requested = perRun?.trim() || settingsDefault.trim() || envDefault.trim();
-  if (requested && requested !== "auto") return requested;
-  if (execMode !== "local") return undefined;
-  const fromPort = fallbackModels.find((m) => {
+  if (requested && requested !== 'auto') return requested;
+  if (execMode !== 'local') return undefined;
+  const fromPort = fallbackModels.find(m => {
     const id = m.trim();
-    return id.length > 0 && id !== "auto";
+    return id.length > 0 && id !== 'auto';
   });
   return fromPort?.trim() || LOCAL_DEFAULT_MODEL;
 }

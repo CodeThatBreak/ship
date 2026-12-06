@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { ConflictError } from "../../../../errors";
-import type { EffectVerb } from "../constants/effectVerbs";
-import type { FactKind } from "../../../facts/types/facts";
+import { ConflictError } from '../../../../errors';
+import type { EffectVerb } from '../constants/effectVerbs';
+import type { FactKind } from '../../../facts/types/facts';
 
 /**
  * Thrown when a declared effect verb cannot run because the fact it requires
@@ -18,11 +18,9 @@ export class EffectContractViolation extends ConflictError {
   constructor(
     readonly verb: EffectVerb,
     readonly fact: FactKind,
-    detail?: string,
+    detail?: string
   ) {
-    super(
-      `effect verb "${verb}" requires a "${fact}" fact${detail ? ` — ${detail}` : ""}`,
-    );
+    super(`effect verb "${verb}" requires a "${fact}" fact${detail ? ` — ${detail}` : ''}`);
     this.name = new.target.name;
   }
 }

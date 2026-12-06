@@ -1,11 +1,7 @@
-"use client";
+'use client';
 /** Collapsed-by-default request example for a webhook-triggered node. */
-import { ChevronRight } from "lucide-react";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '../../../../ui/collapsible';
+import { ChevronRight } from 'lucide-react';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '../../../../ui/collapsible';
 import {
   CodeBlock,
   CodeBlockActions,
@@ -15,28 +11,12 @@ import {
   CodeBlockTitle,
 } from '../../../../ui/code-block';
 
-export function WebhookRequestExample({
-  fields,
-}: {
-  fields: { key: string; type: string }[];
-}) {
+export function WebhookRequestExample({ fields }: { fields: { key: string; type: string }[] }) {
   const sampleValue = (type: string): unknown =>
-    type === "number"
-      ? 0
-      : type === "boolean"
-        ? true
-        : type === "object"
-          ? {}
-          : type === "array"
-            ? []
-            : "…";
+    type === 'number' ? 0 : type === 'boolean' ? true : type === 'object' ? {} : type === 'array' ? [] : '…';
   const body = fields.length
-    ? JSON.stringify(
-        Object.fromEntries(fields.map((field) => [field.key, sampleValue(field.type)])),
-        null,
-        2,
-      )
-    : "{}";
+    ? JSON.stringify(Object.fromEntries(fields.map(field => [field.key, sampleValue(field.type)])), null, 2)
+    : '{}';
   const curl = `curl -X POST /api/hooks/{hook_id} \\
   -H "webhook-id: demo-delivery-1" \\
   -H "webhook-timestamp: $(date +%s)" \\

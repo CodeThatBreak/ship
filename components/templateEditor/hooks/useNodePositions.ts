@@ -1,17 +1,17 @@
-"use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+'use client';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 
-import type { JsonErrorBody } from "@/hooks/fetchJson";
-import { apiFetch } from "@/hooks/localApiToken";
-import { queryKeys } from "@/constants/queryKeys";
-import type { TemplateEditorDetail } from "@/types/templateEditor";
+import type { JsonErrorBody } from '@/hooks/fetchJson';
+import { apiFetch } from '@/hooks/localApiToken';
+import { queryKeys } from '@/constants/queryKeys';
+import type { TemplateEditorDetail } from '@/types/templateEditor';
 
-import type { CanvasPosition } from "../layout";
+import type { CanvasPosition } from '../layout';
 
 const POSITIONS_SAVE_DEBOUNCE_MS = 700;
 
-export type LayoutSync = "idle" | "pending" | "saved" | "error";
+export type LayoutSync = 'idle' | 'pending' | 'saved' | 'error';
 export type PositionsMap = Record<string, CanvasPosition>;
 
 export interface NodePositionsApi {
@@ -22,15 +22,14 @@ export interface NodePositionsApi {
   layoutSync: LayoutSync;
 }
 
-export const layoutSyncFromPatchOk = (ok: boolean): "saved" | "error" =>
-  ok ? "saved" : "error";
+export const layoutSyncFromPatchOk = (ok: boolean): 'saved' | 'error' => (ok ? 'saved' : 'error');
 
 export const mergePositionsIntoDetail = (
   detail: TemplateEditorDetail,
-  positions: PositionsMap,
+  positions: PositionsMap
 ): TemplateEditorDetail => ({
   ...detail,
-  nodes: detail.nodes.map((n) => {
+  nodes: detail.nodes.map(n => {
     const pos = positions[n.key];
     if (!pos) return n;
     return { ...n, x: pos.x, y: pos.y };
@@ -49,24 +48,19 @@ export const mergePositionsIntoDetail = (
 export function mergePositionsIntoDetailCache(
   queryClient: QueryClient,
   templateId: string,
-  positions: PositionsMap,
+  positions: PositionsMap
 ): void {
   const key = queryKeys.templates.detail(templateId);
   const updatedAt = queryClient.getQueryState(key)?.dataUpdatedAt;
-  queryClient.setQueryData<TemplateEditorDetail>(
-    key,
-    (cur) => (cur ? mergePositionsIntoDetail(cur, positions) : cur),
-    { updatedAt },
-  );
+  queryClient.setQueryData<TemplateEditorDetail>(key, cur => (cur ? mergePositionsIntoDetail(cur, positions) : cur), {
+    updatedAt,
+  });
 }
 
-async function patchTemplatePositions(
-  templateId: string,
-  positions: PositionsMap,
-): Promise<void> {
+async function patchTemplatePositions(templateId: string, positions: PositionsMap): Promise<void> {
   const res = await apiFetch(`/api/templates/${templateId}`, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ positions }),
   });
   if (!res.ok) {
@@ -78,11 +72,11 @@ async function patchTemplatePositions(
 export const useNodePositions = (
   templateId: string,
   readOnly: boolean,
-  initial?: PositionsMap | null,
+  initial?: PositionsMap | null
 ): NodePositionsApi => {
   const queryClient = useQueryClient();
   const [positions, setPositionsState] = useState<PositionsMap>(initial ?? {});
-  const [layoutSync, setLayoutSync] = useState<LayoutSync>("idle");
+  const [layoutSync, setLayoutSync] = useState<LayoutSync>('idle');
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const latest = useRef<PositionsMap>(initial ?? {});
   const readOnlyRef = useRef(readOnly);
@@ -90,24 +84,21 @@ export const useNodePositions = (
 
   const saveMutation = useMutation({
     mutationFn: (snapshot: PositionsMap) => patchTemplatePositions(templateId, snapshot),
-    onMutate: () => setLayoutSync("pending"),
+    onMutate: () => setLayoutSync('pending'),
     onSuccess: (_data, snapshot) => {
-      setLayoutSync("saved");
+      setLayoutSync('saved');
       mergePositionsIntoDetailCache(queryClient, templateId, snapshot);
     },
-    onError: () => setLayoutSync("error"),
+    onError: () => setLayoutSync('error'),
   });
 
-  const setPositions = useCallback(
-    (next: PositionsMap | ((cur: PositionsMap) => PositionsMap)) => {
-      setPositionsState((cur) => {
-        const resolved = typeof next === "function" ? next(cur) : next;
-        latest.current = resolved;
-        return resolved;
-      });
-    },
-    [],
-  );
+  const setPositions = useCallback((next: PositionsMap | ((cur: PositionsMap) => PositionsMap)) => {
+    setPositionsState(cur => {
+      const resolved = typeof next === 'function' ? next(cur) : next;
+      latest.current = resolved;
+      return resolved;
+    });
+  }, []);
 
   const flushPendingSave = useCallback(() => {
     if (saveTimer.current) {
@@ -117,11 +108,11 @@ export const useNodePositions = (
     if (readOnlyRef.current) return;
     const snapshot = latest.current;
     void apiFetch(`/api/templates/${templateId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ positions: snapshot }),
       keepalive: true,
-    }).then((res) => {
+    }).then(res => {
       if (res.ok) mergePositionsIntoDetailCache(queryClient, templateId, snapshot);
     });
   }, [queryClient, templateId]);
@@ -130,13 +121,13 @@ export const useNodePositions = (
     () => () => {
       flushPendingSave();
     },
-    [flushPendingSave],
+    [flushPendingSave]
   );
 
   const schedulePositionsSave = useCallback(() => {
     if (readOnly) return;
     if (saveTimer.current) clearTimeout(saveTimer.current);
-    setLayoutSync("pending");
+    setLayoutSync('pending');
     saveTimer.current = setTimeout(() => {
       saveTimer.current = null;
       saveMutation.mutate(latest.current);
@@ -156,6 +147,6 @@ export const useNodePositions = (
       scheduleSave: schedulePositionsSave,
       layoutSync,
     }),
-    [positions, setPositions, resetPositions, schedulePositionsSave, layoutSync],
+    [positions, setPositions, resetPositions, schedulePositionsSave, layoutSync]
   );
 };

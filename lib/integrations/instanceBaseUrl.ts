@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { ValidationError } from "../errors";
-import { assertIntegrationBaseUrl, SsrfError } from "../net/ssrfGuard";
-import { baseUrlOverrideRequiresToken } from "./instanceCredentialPolicy";
+import { ValidationError } from '../errors';
+import { assertIntegrationBaseUrl, SsrfError } from '../net/ssrfGuard';
+import { baseUrlOverrideRequiresToken } from './instanceCredentialPolicy';
 
 export const validateInstanceBaseUrl = async (baseUrl: string): Promise<string> => {
   try {
@@ -16,9 +16,9 @@ export const validateInstanceBaseUrl = async (baseUrl: string): Promise<string> 
 export const assertInstanceBaseUrlOverride = (
   storedBaseUrl: string,
   requestedBaseUrl: string | undefined,
-  requestedToken: string | undefined,
+  requestedToken: string | undefined
 ): void => {
   if (baseUrlOverrideRequiresToken(storedBaseUrl, requestedBaseUrl, requestedToken)) {
-    throw new ValidationError("token is required when overriding baseUrl");
+    throw new ValidationError('token is required when overriding baseUrl');
   }
 };

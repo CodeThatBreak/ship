@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The node configurator's upstream variable vocabulary: one query per
  * upstream node instance's contract, resolved in parallel — the variable
@@ -6,16 +6,16 @@
  * the start node's contract is declared per instance, so its published
  * variables differ between start instances.
  */
-import { useMemo } from "react";
-import { useQueries } from "@tanstack/react-query";
-import type { EditorEdge, EditorNode, NodeContract } from "../../../types";
-import { nodeContractRequest, nodeLabel } from "../../../types";
-import { nodeContractQueryOptions } from "../../../queries";
-import { schemaRows } from "../../../variables";
+import { useMemo } from 'react';
+import { useQueries } from '@tanstack/react-query';
+import type { EditorEdge, EditorNode, NodeContract } from '../../../types';
+import { nodeContractRequest, nodeLabel } from '../../../types';
+import { nodeContractQueryOptions } from '../../../queries';
+import { schemaRows } from '../../../variables';
 
 /** The edge kind that carries execution flow — the only kind whose source
  *  publishes into the next node's input (loop edges re-trigger instead). */
-export const NEXT_EDGE_KIND = "next";
+export const NEXT_EDGE_KIND = 'next';
 
 /** An edge arriving at the configured node, with the source node resolved. */
 export interface IncomingLink {
@@ -52,10 +52,8 @@ export function useUpstreamGroups(incoming?: IncomingLink[]): UpstreamGroup[] {
   }, [incoming]);
 
   const contracts = useQueries({
-    queries: sources.map((src) =>
-      nodeContractQueryOptions(nodeContractRequest(src)),
-    ),
-    combine: (results) => {
+    queries: sources.map(src => nodeContractQueryOptions(nodeContractRequest(src))),
+    combine: results => {
       const byKey: Record<string, NodeContract | null> = {};
       sources.forEach((src, i) => {
         byKey[cacheKeyOf(src)] = results[i]?.data ?? null;

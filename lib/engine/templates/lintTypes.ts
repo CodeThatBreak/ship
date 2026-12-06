@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Shared shapes for the template-lint rule modules (`lintTemplate` and the

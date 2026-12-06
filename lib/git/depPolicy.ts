@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import crypto from "crypto";
-import fs from "fs";
-import path from "path";
+import crypto from 'crypto';
+import fs from 'fs';
+import path from 'path';
 
 /**
  * The dependency-setup policy layer (pure — no db/engine imports; repo tree
@@ -15,7 +15,7 @@ import path from "path";
  *  2. recognized ecosystem rules (manifest+lockfile pairs)
  *  3. nothing recognizable → none
  */
-export type DepStrategy = "clone" | "store-install" | "install" | "command" | "none";
+export type DepStrategy = 'clone' | 'store-install' | 'install' | 'command' | 'none';
 
 export interface DepPolicy {
   strategy: DepStrategy;
@@ -46,10 +46,10 @@ export interface RepoDepOverrides {
  * Default untracked-config sync: config surfaces the worktree needs but git
  * doesn't carry. Overridable per repo via `syncPaths`.
  */
-export const DEFAULT_SYNC_GLOBS = [".env*", "*.rc"];
+export const DEFAULT_SYNC_GLOBS = ['.env*', '*.rc'];
 
 /** Warm-build caches copied from the hub when present (best-effort; misses fine). */
-export const COMMON_CACHE_DIRS = [".turbo", ".nx", ".next", "target", "__pycache__"];
+export const COMMON_CACHE_DIRS = ['.turbo', '.nx', '.next', 'target', '__pycache__'];
 
 /** Default bounded execution for a dep-setup command (10 min). */
 export const DEFAULT_SETUP_TIMEOUT_MS = 600_000;
@@ -57,29 +57,29 @@ export const DEFAULT_SETUP_TIMEOUT_MS = 600_000;
 // ── glob matching (dot-inclusive so `.env*`/`*.rc` reach dotfiles) ──────────
 
 function globToRegExp(glob: string): RegExp {
-  const g = glob.trim().replace(/\/+$/, "");
-  let re = "";
+  const g = glob.trim().replace(/\/+$/, '');
+  let re = '';
   for (let i = 0; i < g.length; i++) {
     const c = g[i];
-    if (c === "*") {
-      if (g[i + 1] === "*") {
-        re += "[\\s\\S]*";
+    if (c === '*') {
+      if (g[i + 1] === '*') {
+        re += '[\\s\\S]*';
         i++;
-        if (g[i + 1] === "/") i++; // "a/**" matches a's children, not "a" itself
+        if (g[i + 1] === '/') i++; // "a/**" matches a's children, not "a" itself
       } else {
-        re += "[^/]*";
+        re += '[^/]*';
       }
-    } else if (c === "?") {
-      re += "[^/]";
+    } else if (c === '?') {
+      re += '[^/]';
     } else {
-      re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+      re += c.replace(/[.+^${}()|[\]\\]/g, '\\$&');
     }
   }
   return new RegExp(`^${re}$`);
 }
 
 // directories never walked for config/shared matching
-const SKIP_WALK_DIRS = new Set([".git", "node_modules"]);
+const SKIP_WALK_DIRS = new Set(['.git', 'node_modules']);
 
 /**
  * Base class for an ecosystem rule in the strategy table: each rule decides
@@ -104,39 +104,41 @@ abstract class EcosystemRule {
  * worktree lockfile hashes match) and falls back otherwise.
  */
 class NodeRule extends EcosystemRule {
-  readonly name = "node";
+  readonly name = 'node';
 
   /** One row per package manager: lockfile + reproducible frozen install. */
   private static readonly LOCKFILES: { pm: string; lockfile: string; frozenInstall: (hubPath: string) => string }[] = [
-    { pm: "pnpm", lockfile: "pnpm-lock.yaml", frozenInstall: () => "pnpm install --frozen-lockfile" },
-    { pm: "npm", lockfile: "package-lock.json", frozenInstall: () => "npm ci" },
+    { pm: 'pnpm', lockfile: 'pnpm-lock.yaml', frozenInstall: () => 'pnpm install --frozen-lockfile' },
+    { pm: 'npm', lockfile: 'package-lock.json', frozenInstall: () => 'npm ci' },
     {
-      pm: "yarn",
-      lockfile: "yarn.lock",
-      frozenInstall: (hubPath) =>
-        fs.existsSync(path.join(hubPath, ".yarnrc.yml")) ? "yarn install --immutable" : "yarn install --frozen-lockfile",
+      pm: 'yarn',
+      lockfile: 'yarn.lock',
+      frozenInstall: hubPath =>
+        fs.existsSync(path.join(hubPath, '.yarnrc.yml'))
+          ? 'yarn install --immutable'
+          : 'yarn install --frozen-lockfile',
     },
-    { pm: "bun", lockfile: "bun.lock", frozenInstall: () => "bun install --frozen-lockfile" },
-    { pm: "bun", lockfile: "bun.lockb", frozenInstall: () => "bun install --frozen-lockfile" },
+    { pm: 'bun', lockfile: 'bun.lock', frozenInstall: () => 'bun install --frozen-lockfile' },
+    { pm: 'bun', lockfile: 'bun.lockb', frozenInstall: () => 'bun install --frozen-lockfile' },
   ];
 
   applies(hubPath: string): boolean {
-    return this.exists(hubPath, "package.json");
+    return this.exists(hubPath, 'package.json');
   }
 
   policy(hubPath: string): DepPolicy {
-    const row = NodeRule.LOCKFILES.find((r) => this.exists(hubPath, r.lockfile));
+    const row = NodeRule.LOCKFILES.find(r => this.exists(hubPath, r.lockfile));
     if (!row) {
       // package.json without a lockfile: no reproducible frozen install —
       // v0 stays out (the agent self-repairs; add a row when a story needs it).
-      return { strategy: "none", source: "node:manifest-without-lockfile" };
+      return { strategy: 'none', source: 'node:manifest-without-lockfile' };
     }
     return {
-      strategy: "clone",
-      depDirs: ["node_modules"],
+      strategy: 'clone',
+      depDirs: ['node_modules'],
       lockfile: row.lockfile,
       fallback: {
-        strategy: "install",
+        strategy: 'install',
         command: row.frozenInstall(hubPath),
         timeoutMs: DEFAULT_SETUP_TIMEOUT_MS,
         source: `node:${row.pm}:frozen-install`,
@@ -162,22 +164,19 @@ export class DepPolicyResolver {
     // stories land.
   ];
 
-  resolve(input: {
-    hubPath: string;
-    overrides?: RepoDepOverrides | null;
-  }): DepPolicy {
+  resolve(input: { hubPath: string; overrides?: RepoDepOverrides | null }): DepPolicy {
     const overrides = input.overrides ?? {};
     // 1. per-repo overrides win over everything — odd repos are configuration
     if (overrides.skipInstall) {
-      return { strategy: "none", source: "override:skip_install" };
+      return { strategy: 'none', source: 'override:skip_install' };
     }
     const installCommand = overrides.installCommand?.trim();
     if (installCommand) {
       return {
-        strategy: "command",
+        strategy: 'command',
         command: installCommand,
         timeoutMs: DEFAULT_SETUP_TIMEOUT_MS,
-        source: "override:install_command",
+        source: 'override:install_command',
       };
     }
     // 2. recognized ecosystem rules
@@ -185,7 +184,7 @@ export class DepPolicyResolver {
       if (rule.applies(input.hubPath)) return rule.policy(input.hubPath);
     }
     // 3. nothing recognizable
-    return { strategy: "none", source: "no recognized manifest+lockfile" };
+    return { strategy: 'none', source: 'no recognized manifest+lockfile' };
   }
 
   // ── path-list / glob helpers (shared with the setup executor) ────────────
@@ -193,7 +192,10 @@ export class DepPolicyResolver {
   /** Split a free-form path-list field (`syncPaths` / `sharedDirs`). */
   parsePathList(raw: string | null | undefined): string[] {
     if (!raw) return [];
-    return raw.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
+    return raw
+      .split(/[\s,;]+/)
+      .map(s => s.trim())
+      .filter(Boolean);
   }
 
   /** Effective config-sync globs: the per-repo override, else the defaults. */
@@ -206,23 +208,19 @@ export class DepPolicyResolver {
    * Expand globs against a tree into concrete relative paths (files and
    * directories). Bounded walk: skips .git/node_modules, depth 4, 5000 entries.
    */
-  expandSyncPaths(
-    treePath: string,
-    globs: string[],
-    opts: { maxDepth?: number; maxEntries?: number } = {}
-  ): string[] {
-    const regexes = globs.map(globToRegExp).filter((r) => r.source !== "^$");
+  expandSyncPaths(treePath: string, globs: string[], opts: { maxDepth?: number; maxEntries?: number } = {}): string[] {
+    const regexes = globs.map(globToRegExp).filter(r => r.source !== '^$');
     if (!regexes.length) return [];
     const maxDepth = opts.maxDepth ?? 4;
     const maxEntries = opts.maxEntries ?? 5000;
     const out: string[] = [];
     let seen = 0;
-    const matches = (rel: string) => regexes.some((re) => re.test(rel));
+    const matches = (rel: string) => regexes.some(re => re.test(rel));
     const walk = (rel: string, depth: number): void => {
       if (depth > maxDepth || seen > maxEntries) return;
       let entries: fs.Dirent[];
       try {
-        entries = fs.readdirSync(path.join(treePath, rel || "."), { withFileTypes: true });
+        entries = fs.readdirSync(path.join(treePath, rel || '.'), { withFileTypes: true });
       } catch {
         return;
       }
@@ -237,14 +235,14 @@ export class DepPolicyResolver {
         if (isDir) walk(r, depth + 1);
       }
     };
-    walk("", 0);
+    walk('', 0);
     return out;
   }
 
   /** Lockfile fingerprint used by the executor's clone gate (sha256 of bytes). */
   hashFile(p: string): string | null {
     try {
-      return crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex");
+      return crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
     } catch {
       return null;
     }

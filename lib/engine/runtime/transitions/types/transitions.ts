@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { EngineNodeStatus } from "../../../constants/nodeStatus";
-import type { TRANSITION_TABLE } from "../constants/transitionTable";
+import type { EngineNodeStatus } from '../../../constants/nodeStatus';
+import type { TRANSITION_TABLE } from '../constants/transitionTable';
 
 /**
  * Who may fire a declared transition (step-02 spec): the actor metadata the
@@ -9,7 +9,7 @@ import type { TRANSITION_TABLE } from "../constants/transitionTable";
  * Step 08 adds `"agent"` — the running agent failing its own node
  * (`report_failure` through the agent-tools endpoint).
  */
-export type TransitionActor = "trigger" | "effect" | "reconcile" | "user" | "system" | "agent";
+export type TransitionActor = 'trigger' | 'effect' | 'reconcile' | 'user' | 'system' | 'agent';
 
 /**
  * One declared edge of the node state machine (target-architecture §2):
@@ -60,5 +60,10 @@ export interface TransitionRecord {
  * holder's state read back so the skip event can name who holds the node.
  */
 export type TriggerClaim =
-  | { claimed: true; attemptId: string; nodeId: string; /** step 08: the paired capability token (Invariant 10) */ apiToken: string }
+  | {
+      claimed: true;
+      attemptId: string;
+      nodeId: string;
+      /** step 08: the paired capability token (Invariant 10) */ apiToken: string;
+    }
   | { claimed: false; status: string | null; holderAttemptId: string | null };

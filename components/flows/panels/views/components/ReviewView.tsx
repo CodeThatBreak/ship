@@ -1,29 +1,29 @@
-"use client";
+'use client';
 
-import { useCallback, useMemo, useState } from "react";
-import { ScanSearch, CheckCheck, MessageSquare, CircleAlert, Gauge } from "lucide-react";
-import { TabsContent } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { EmptyHint } from "@/components/shared/EmptyHint";
-import { PanelShell } from "../../components/shell/PanelShell";
-import { useNodePanel } from "../../context";
-import { useFlowComments } from "../../../hooks/useFlowComments";
-import { BranchInputDialog } from "../../components/shared/BranchInputDialog";
-import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
-import { buildThreads } from "../../review/utils/buildThreads";
-import { ThreadList } from "../../review/components/ThreadList";
-import { ThreadListSkeleton } from "../../review/components/ThreadListSkeleton";
-import { hasMrCoverage, hasResolveNode } from "../utils/reviewPanelGuards";
-import { REVIEW_DIALOG_COPY } from "../constants/reviewDialogCopy";
-import { REVIEW_TAB, type ReviewTab } from "../constants/tabs";
-import { ControlledTabs } from "@/components/shared/ControlledTabs";
-import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
-import { UsageArtifact } from "./tabs/UsageArtifact";
+import { useCallback, useMemo, useState } from 'react';
+import { ScanSearch, CheckCheck, MessageSquare, CircleAlert, Gauge } from 'lucide-react';
+import { TabsContent } from '@/components/ui/tabs';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { EmptyHint } from '@/components/shared/EmptyHint';
+import { PanelShell } from '../../components/shell/PanelShell';
+import { useNodePanel } from '../../context';
+import { useFlowComments } from '../../../hooks/useFlowComments';
+import { BranchInputDialog } from '../../components/shared/BranchInputDialog';
+import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
+import { buildThreads } from '../../review/utils/buildThreads';
+import { ThreadList } from '../../review/components/ThreadList';
+import { ThreadListSkeleton } from '../../review/components/ThreadListSkeleton';
+import { hasMrCoverage, hasResolveNode } from '../utils/reviewPanelGuards';
+import { REVIEW_DIALOG_COPY } from '../constants/reviewDialogCopy';
+import { REVIEW_TAB, type ReviewTab } from '../constants/tabs';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { PANEL_TABS_LIST_CLASS } from '../../constants/tabs';
+import { UsageArtifact } from './tabs/UsageArtifact';
 
 const REVIEW_TABS = [
-  { value: REVIEW_TAB.COMMENTS, label: "Comments", icon: MessageSquare },
-  { value: REVIEW_TAB.USAGE, label: "Usage", icon: Gauge },
+  { value: REVIEW_TAB.COMMENTS, label: 'Comments', icon: MessageSquare },
+  { value: REVIEW_TAB.USAGE, label: 'Usage', icon: Gauge },
 ] as const;
 
 export default function ReviewView() {
@@ -38,7 +38,7 @@ export default function ReviewView() {
   const comments = useMemo(() => commentsQuery.data ?? [], [commentsQuery.data]);
 
   const threads = useMemo(() => buildThreads(comments), [comments]);
-  const openThreads = threads.filter((t) => t.open && t.resolvable);
+  const openThreads = threads.filter(t => t.open && t.resolvable);
 
   const running = node.status === FLOW_STATUS.RUNNING;
   const commentIssue = commentsQuery.isLoading || commentsQuery.isError;
@@ -54,12 +54,20 @@ export default function ReviewView() {
       });
       setDialogOpen(false);
     },
-    [actionAsync, model, resetAction],
+    [actionAsync, model, resetAction]
   );
 
   const runReviewButton = (
     <Button onClick={() => setDialogOpen(true)} disabled={running}>
-      {running ? <><Spinner /> Reviewing…</> : <><ScanSearch size={14} /> Run AI review</>}
+      {running ? (
+        <>
+          <Spinner /> Reviewing…
+        </>
+      ) : (
+        <>
+          <ScanSearch size={14} /> Run AI review
+        </>
+      )}
     </Button>
   );
 
@@ -67,13 +75,13 @@ export default function ReviewView() {
     <>
       <span className="text-xs text-muted-foreground">
         {openThreads.length > 0
-          ? `${openThreads.length} open thread${openThreads.length > 1 ? "s" : ""} to resolve.`
-          : "No open threads — the MR is clean."}
+          ? `${openThreads.length} open thread${openThreads.length > 1 ? 's' : ''} to resolve.`
+          : 'No open threads — the MR is clean.'}
       </span>
       <div className="flex-1" />
       {openThreads.length > 0 && hasResolveNode(flow) && (
         <Button onClick={() => action(FLOW_ACTION.RESOLVE, { model: model || undefined })}>
-          <CheckCheck size={14} /> Resolve {openThreads.length} open comment{openThreads.length > 1 ? "s" : ""}
+          <CheckCheck size={14} /> Resolve {openThreads.length} open comment{openThreads.length > 1 ? 's' : ''}
         </Button>
       )}
       {runReviewButton}

@@ -9,48 +9,48 @@
  * the approval uses (covered at the seam by
  * `tests/engine-overhaul/panelVerbAction.test.ts`).
  */
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { describe, expect, it } from "vitest";
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { describe, expect, it } from 'vitest';
 
-import { GenericDeclarativePanel } from "@/components/flows/panels/components/node/GenericDeclarativePanel";
-import { NodePanelContext, type NodePanelContextValue } from "@/components/flows/panels/context";
-import { FLOW_STATUS } from "@/constants/flow";
-import type { BranchRow, FlowData, Node } from "@/types/flow";
+import { GenericDeclarativePanel } from '@/components/flows/panels/components/node/GenericDeclarativePanel';
+import { NodePanelContext, type NodePanelContextValue } from '@/components/flows/panels/context';
+import { FLOW_STATUS } from '@/constants/flow';
+import type { BranchRow, FlowData, Node } from '@/types/flow';
 
 const branchRow: BranchRow = {
-  id: "branch-1",
-  flowId: "flow-1",
-  name: "changelog/2026-47",
-  title: "Release changelog",
-  status: "done",
+  id: 'branch-1',
+  flowId: 'flow-1',
+  name: 'changelog/2026-47',
+  title: 'Release changelog',
+  status: 'done',
   order: 0,
 };
 
 const node: Node = {
-  id: "node-1",
-  nodeKey: "changelog",
-  type: "custom_def_key",
-  kind: "custom_kind",
+  id: 'node-1',
+  nodeKey: 'changelog',
+  type: 'custom_def_key',
+  kind: 'custom_kind',
   status: FLOW_STATUS.DONE,
-  capabilities: { panelTitle: "Changelog bot" },
-  config: { prompt: "Summarize the release" },
+  capabilities: { panelTitle: 'Changelog bot' },
+  config: { prompt: 'Summarize the release' },
   artifacts: [],
 };
 
 const flow: FlowData = {
-  id: "flow-1",
-  name: "Release changelog",
-  status: "running",
+  id: 'flow-1',
+  name: 'Release changelog',
+  status: 'running',
   branches: [branchRow],
   task: {
-    key: "REL-1",
-    summary: "Changelog",
-    status: "done",
-    issueType: "task",
-    priority: "medium",
-    externalUrl: "",
+    key: 'REL-1',
+    summary: 'Changelog',
+    status: 'done',
+    issueType: 'task',
+    priority: 'medium',
+    externalUrl: '',
   },
   nodes: [node],
 };
@@ -65,7 +65,7 @@ const contextFor = (nodeOverride: Partial<Node>, flowOverride: Partial<FlowData>
   resetAction: () => undefined,
   retryAction: () => undefined,
   events: [],
-  model: "",
+  model: '',
   modelChoice: null,
   setModelChoice: () => undefined,
 });
@@ -76,32 +76,30 @@ const renderPanel = (context: NodePanelContextValue): string => {
     createElement(
       QueryClientProvider,
       { client: queryClient },
-      createElement(NodePanelContext.Provider, { value: context }, createElement(GenericDeclarativePanel)),
-    ),
+      createElement(NodePanelContext.Provider, { value: context }, createElement(GenericDeclarativePanel))
+    )
   );
 };
 
-describe("generic declarative panel — Open PR affordance (task 12)", () => {
-  it("offers Open PR when a branch fact exists and the node is terminal", () => {
+describe('generic declarative panel — Open PR affordance (task 12)', () => {
+  it('offers Open PR when a branch fact exists and the node is terminal', () => {
     const html = renderPanel(contextFor({}));
-    expect(html).toContain("Open PR");
+    expect(html).toContain('Open PR');
   });
 
-  it("offers Open PR from the approved and failed terminals too", () => {
-    expect(renderPanel(contextFor({ status: FLOW_STATUS.APPROVED }))).toContain("Open PR");
-    expect(renderPanel(contextFor({ status: FLOW_STATUS.FAILED }))).toContain("Open PR");
+  it('offers Open PR from the approved and failed terminals too', () => {
+    expect(renderPanel(contextFor({ status: FLOW_STATUS.APPROVED }))).toContain('Open PR');
+    expect(renderPanel(contextFor({ status: FLOW_STATUS.FAILED }))).toContain('Open PR');
   });
 
-  it("offers no Open PR without a branch fact (the verb would refuse loudly)", () => {
+  it('offers no Open PR without a branch fact (the verb would refuse loudly)', () => {
     const html = renderPanel(contextFor({}, { branches: [] }));
-    expect(html).not.toContain("Open PR");
+    expect(html).not.toContain('Open PR');
   });
 
-  it("offers no Open PR while the run is live — the run owns the branch", () => {
-    expect(renderPanel(contextFor({ status: FLOW_STATUS.RUNNING }))).not.toContain("Open PR");
-    expect(
-      renderPanel(contextFor({ status: FLOW_STATUS.AWAITING_APPROVAL })),
-    ).not.toContain("Open PR");
-    expect(renderPanel(contextFor({ status: FLOW_STATUS.PENDING }))).not.toContain("Open PR");
+  it('offers no Open PR while the run is live — the run owns the branch', () => {
+    expect(renderPanel(contextFor({ status: FLOW_STATUS.RUNNING }))).not.toContain('Open PR');
+    expect(renderPanel(contextFor({ status: FLOW_STATUS.AWAITING_APPROVAL }))).not.toContain('Open PR');
+    expect(renderPanel(contextFor({ status: FLOW_STATUS.PENDING }))).not.toContain('Open PR');
   });
 });

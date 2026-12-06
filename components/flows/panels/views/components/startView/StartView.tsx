@@ -7,10 +7,7 @@ import { FLOW_ACTION } from '@/constants/flow';
 import { StartViewContent } from './components/StartViewContent';
 import { StartValuesDialog } from './components/startViewDialog/StartValuesDialog';
 import { useStartValuesDialog } from './components/startViewDialog/hooks/useStartValuesDialog';
-import {
-  START_VIEW_CTA_ACTION,
-  type StartViewCtaAction,
-} from './constants/startViewCta';
+import { START_VIEW_CTA_ACTION, type StartViewCtaAction } from './constants/startViewCta';
 import { START_VIEW_CONTENT_VARIANT, START_VIEW_PHASE } from './constants/startViewPhases';
 import { buildStartViewActions } from './utils/getStartActions';
 import { getStartViewPhase } from './utils/startViewPhase';
@@ -37,11 +34,7 @@ export default function StartViewPanel() {
   } = useStartValuesDialog();
 
   const output = node.output ?? {};
-  const phase = getStartViewPhase(
-    node.status,
-    Object.keys(output).length > 0,
-    node.trigger?.type,
-  );
+  const phase = getStartViewPhase(node.status, Object.keys(output).length > 0, node.trigger?.type);
 
   const actions = buildStartViewActions({
     phase,

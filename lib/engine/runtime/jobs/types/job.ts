@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { JobKind, JobStatus } from "../constants/jobVocabulary";
-import type { FlowCtx } from "../../../nodes/shared/nodeSharedExports";
-import type { EngineNodeStatus } from "../../../constants/nodeStatus";
-import type { TransitionKey } from "../../transitions/types/transitions";
+import type { JobKind, JobStatus } from '../constants/jobVocabulary';
+import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { EngineNodeStatus } from '../../../constants/nodeStatus';
+import type { TransitionKey } from '../../transitions/types/transitions';
 
 /** What a webhook dispatch did — the routes echo it, the worker sweep ignores it. */
 export type WebhookDispatchResult = {
@@ -56,7 +56,7 @@ export type MrCreateEngine = {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts?: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string },
+    opts?: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string }
   ): Promise<boolean>;
 };
 

@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { Prisma } from "@prisma/client";
-import { db } from "../../../../../db/app";
-import { CommentRow } from "../../../../../db/rows";
-import { COMMENT_STATUS, RESOLVED_BY_AGENT } from "../../../../constants/vocabulary";
-import type { HostNote } from "../../../../ports/gitHost";
-import { parseRows } from "@/lib/db/ormRowHelpers";
+import { Prisma } from '@prisma/client';
+import { db } from '../../../../../db/app';
+import { CommentRow } from '../../../../../db/rows';
+import { COMMENT_STATUS, RESOLVED_BY_AGENT } from '../../../../constants/vocabulary';
+import type { HostNote } from '../../../../ports/gitHost';
+import { parseRows } from '@/lib/db/ormRowHelpers';
 
 /**
  * The comment-row read/write helpers behind `NodeSupport`'s comment section
@@ -19,9 +19,9 @@ import { parseRows } from "@/lib/db/ormRowHelpers";
 export const commentRows = async (where: Prisma.CommentWhereInput): Promise<CommentRow[]> => {
   const found = await db.prisma.comment.findMany({
     where,
-    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+    orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
   });
-  return parseRows(CommentRow, found, "comments");
+  return parseRows(CommentRow, found, 'comments');
 };
 
 /**

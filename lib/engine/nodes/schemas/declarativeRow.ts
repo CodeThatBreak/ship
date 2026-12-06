@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
 /**
  * The `node_templates` row a declarative def hydrates from — the boundary

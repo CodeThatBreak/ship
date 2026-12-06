@@ -70,23 +70,21 @@ export function PanelErrorAlert({
             </div>
           )}
           {onDismiss && (
-            <Button
-              type="button"
-              size="xs"
-              variant="ghost"
-              className="mt-2 text-destructive"
-              onClick={onDismiss}
-            >
+            <Button type="button" size="xs" variant="ghost" className="mt-2 text-destructive" onClick={onDismiss}>
               <X size={12} /> Dismiss
             </Button>
           )}
         </>
       }
-      action={onRetry ? {
-        label: 'Retry',
-        onClick: onRetry,
-        disabled: retryPending,
-      } : undefined}
+      action={
+        onRetry
+          ? {
+              label: 'Retry',
+              onClick: onRetry,
+              disabled: retryPending,
+            }
+          : undefined
+      }
       className="mb-6"
     />
   );

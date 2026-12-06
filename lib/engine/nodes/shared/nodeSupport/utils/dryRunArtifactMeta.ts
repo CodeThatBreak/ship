@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import { RUN_MODE } from "../../../../../../constants/execution";
-import { ARTIFACT_META } from "../../../../constants/artifactMeta";
+import type { Prisma } from '@prisma/client';
+import { RUN_MODE } from '../../../../../../constants/execution';
+import { ARTIFACT_META } from '../../../../constants/artifactMeta';
 
 /**
  * The dry-run provenance stamp (task 27, design §7): an artifact produced by
@@ -13,12 +13,12 @@ import { ARTIFACT_META } from "../../../../constants/artifactMeta";
 export const loadStampedArtifactMeta = async (
   tx: Prisma.TransactionClient,
   flowId: string,
-  meta: unknown,
+  meta: unknown
 ): Promise<unknown> => {
   const flow = await tx.flow.findUnique({ where: { id: flowId }, select: { executionMode: true } });
   if (flow?.executionMode !== RUN_MODE.DRY_RUN) return meta;
   if (meta == null) return { [ARTIFACT_META.DRY_RUN]: true };
-  if (typeof meta === "object" && !Array.isArray(meta)) {
+  if (typeof meta === 'object' && !Array.isArray(meta)) {
     return { ...(meta as Record<string, unknown>), [ARTIFACT_META.DRY_RUN]: true };
   }
   return meta;

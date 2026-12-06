@@ -1,9 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type {
-  CreateChangeRequestInput,
-  InlineCommentInput,
-} from "./gitHost";
+import type { CreateChangeRequestInput, InlineCommentInput } from './gitHost';
 
 /**
  * The scripted fake git host's test-facing vocabulary — the write-call log
@@ -12,15 +9,15 @@ import type {
  * instance carries.
  */
 export type GitHostCall =
-  | { kind: "createChangeRequest"; input: CreateChangeRequestInput; repoUrl: string }
-  | { kind: "createPipeline"; ref: string; repoUrl: string }
-  | { kind: "createCRPipeline"; crNumber: number; repoUrl: string }
-  | { kind: "createComment"; crNumber: number; body: string; repoUrl: string }
-  | { kind: "createInlineComment"; crNumber: number; input: InlineCommentInput; repoUrl: string }
-  | { kind: "resolveComment"; crNumber: number; threadId: string; resolved: boolean; repoUrl: string }
-  | { kind: "replyToComment"; crNumber: number; threadId: string; body: string; repoUrl: string }
-  | { kind: "retryPipeline"; pipelineId: number; repoUrl: string }
-  | { kind: "playJob"; jobId: number; repoUrl: string };
+  | { kind: 'createChangeRequest'; input: CreateChangeRequestInput; repoUrl: string }
+  | { kind: 'createPipeline'; ref: string; repoUrl: string }
+  | { kind: 'createCRPipeline'; crNumber: number; repoUrl: string }
+  | { kind: 'createComment'; crNumber: number; body: string; repoUrl: string }
+  | { kind: 'createInlineComment'; crNumber: number; input: InlineCommentInput; repoUrl: string }
+  | { kind: 'resolveComment'; crNumber: number; threadId: string; resolved: boolean; repoUrl: string }
+  | { kind: 'replyToComment'; crNumber: number; threadId: string; body: string; repoUrl: string }
+  | { kind: 'retryPipeline'; pipelineId: number; repoUrl: string }
+  | { kind: 'playJob'; jobId: number; repoUrl: string };
 
 /**
  * The registry identity of a fake git host instance. The dry-run harness

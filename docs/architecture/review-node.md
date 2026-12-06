@@ -16,12 +16,12 @@ The review node runs an AI reviewer over the merge request diff and posts the fi
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; a message re-runs the review with the text as extra `instructions` focus. |
-| `chatMode` | — | Not set; the generic `NodeChat` rail is used. |
-| `promptNode` | — | Not set; the prompt preview targets the node by key (`node=review`). |
-| `panelTitle` | `AI review` | Panel header title. |
+| Field        | Value       | UI / engine effect                                                                            |
+| ------------ | ----------- | --------------------------------------------------------------------------------------------- |
+| `refinable`  | `true`      | Chat rail is shown; a message re-runs the review with the text as extra `instructions` focus. |
+| `chatMode`   | —           | Not set; the generic `NodeChat` rail is used.                                                 |
+| `promptNode` | —           | Not set; the prompt preview targets the node by key (`node=review`).                          |
+| `panelTitle` | `AI review` | Panel header title.                                                                           |
 
 Engine-only (not serialized to UI):
 
@@ -85,12 +85,12 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 
 ### Async states
 
-| State | Behavior |
-|-------|----------|
-| Comments loading | `ThreadListSkeleton` rows inside `PanelShell`. |
-| Comments error | Inline destructive message with a retry button (`commentsQuery.refetch()`). |
-| Empty | `EmptyHint` — "No MR comments yet. Run an AI review, or wait for reviewers / the webhook." |
-| Running | `PanelShell` `runningLabel`; footer review button shows a spinner. |
+| State            | Behavior                                                                                   |
+| ---------------- | ------------------------------------------------------------------------------------------ |
+| Comments loading | `ThreadListSkeleton` rows inside `PanelShell`.                                             |
+| Comments error   | Inline destructive message with a retry button (`commentsQuery.refetch()`).                |
+| Empty            | `EmptyHint` — "No MR comments yet. Run an AI review, or wait for reviewers / the webhook." |
+| Running          | `PanelShell` `runningLabel`; footer review button shows a spinner.                         |
 
 ### Key files
 
@@ -143,23 +143,23 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
-| `POST /api/flows/:id/action` (`review`) | `ReviewView` footer / prompt modal | Manual review run via `flowEngine.triggerReview` (rejects while the chain is busy; claims the node from `pending`/`failed`; optional `branch` names an external MR — a template with no review node throws the typed `NotFoundError`). |
-| `POST /api/flows/:id/action` (`resolve`) | `ReviewView` footer | Sends open threads to the resolve node (rendered only when the graph has one). |
-| `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell` | Failed-run retry / cancel. |
-| `POST /api/flows/:id/chat` | `NodeChat` | Focused re-review (`{ nodeKey, content, model? }`). |
-| `GET /api/flows/:id/comments` | `useFlowComments` | Ingested MR comments for the thread list (`CommentService.listForFlow`). |
-| `GET /api/flows/:id/prompt?node=review` | `useFlowChat` (chat-rail composer) | Live prompt preview (contract + rules + ticket context, empty diff slot), prefilled into the composer. |
-| `POST /api/webhooks/gitlab` | GitLab | MR comment events → `CommentIngestor.handleHostEvent` → `commentStore.ingest`. |
+| Route                                             | Caller                             | Purpose                                                                                                                                                                                                                                |
+| ------------------------------------------------- | ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/flows/:id/action` (`review`)           | `ReviewView` footer / prompt modal | Manual review run via `flowEngine.triggerReview` (rejects while the chain is busy; claims the node from `pending`/`failed`; optional `branch` names an external MR — a template with no review node throws the typed `NotFoundError`). |
+| `POST /api/flows/:id/action` (`resolve`)          | `ReviewView` footer                | Sends open threads to the resolve node (rendered only when the graph has one).                                                                                                                                                         |
+| `POST /api/flows/:id/action` (`retry` / `cancel`) | `PanelShell`                       | Failed-run retry / cancel.                                                                                                                                                                                                             |
+| `POST /api/flows/:id/chat`                        | `NodeChat`                         | Focused re-review (`{ nodeKey, content, model? }`).                                                                                                                                                                                    |
+| `GET /api/flows/:id/comments`                     | `useFlowComments`                  | Ingested MR comments for the thread list (`CommentService.listForFlow`).                                                                                                                                                               |
+| `GET /api/flows/:id/prompt?node=review`           | `useFlowChat` (chat-rail composer) | Live prompt preview (contract + rules + ticket context, empty diff slot), prefilled into the composer.                                                                                                                                 |
+| `POST /api/webhooks/gitlab`                       | GitLab                             | MR comment events → `CommentIngestor.handleHostEvent` → `commentStore.ingest`.                                                                                                                                                         |
 
 ### Flow actions
 
-| Action | When | Engine |
-|--------|------|--------|
+| Action   | When                                                                         | Engine                                                 |
+| -------- | ---------------------------------------------------------------------------- | ------------------------------------------------------ |
 | `review` | Run / re-run the AI review (optional `branch` — the standalone attach lever) | `flowEngine.triggerReview` → `sdlcChain.triggerReview` |
-| `retry` | Failed review run | `flowEngine.retryNode` |
-| `cancel` | Stuck run | `flowEngine.cancelNode` |
+| `retry`  | Failed review run                                                            | `flowEngine.retryNode`                                 |
+| `cancel` | Stuck run                                                                    | `flowEngine.cancelNode`                                |
 
 ### Actions not used
 
@@ -193,7 +193,7 @@ No approval gate — a `done` review calls `advanceFrom('review')`, which activa
 The contract block requires a JSON array only, no prose:
 
 ```json
-[{"file": "path", "line": 12, "body": "comment"}]
+[{ "file": "path", "line": 12, "body": "comment" }]
 ```
 
 Validated by `reviewCommentItemSchema` (`file` / `line` optional, `body` non-empty). "If none, return `[]`."
@@ -217,22 +217,22 @@ Validated by `reviewCommentItemSchema` (`file` / `line` optional, `body` non-emp
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Node class / run lifecycle (incl. the MR-state gate) | `lib/engine/nodes/kinds/review/reviewNode.ts` |
-| MR-state gate outcome + copy | `lib/engine/nodes/kinds/review/utils/mrStateGateOutcome.ts`, `lib/engine/nodes/kinds/review/constants/mrStateGate.ts`, vocabulary `lib/engine/nodes/kinds/resolve/constants/mrStates.ts` |
-| Chat first-turn hint | `lib/engine/nodes/kinds/review/constants/chatHint.ts` (`REVIEW_CHAT_HINT`) |
-| Comment parsing + post hashes | `lib/engine/nodes/kinds/review/reviewComments.ts` |
-| Input / output schemas | `lib/engine/nodes/kinds/review/schema.ts` |
-| Review prompt template | `lib/engine/prompts/promptDefaults.ts` (`review`) |
-| MR target resolution (+ external-branch adoption) | `lib/engine/nodes/shared/mrTargetResolver/mrTargetResolver.ts` |
-| Comment ingestion (webhook) | `lib/engine/runtime/commentIngestor.ts` |
-| Comment persistence | `lib/engine/runtime/commentStore.ts` |
-| Comment read API | `lib/comments/commentService.ts`, `app/api/flows/[id]/comments/route.ts` |
-| Manual trigger (+ `branch` lever, typed `NotFoundError`) | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerReview`), schema `lib/schemas/flowActionBody.ts` |
-| Panel (run dialog, coverage flag, resolve guard) | `components/flows/panels/views/components/ReviewView.tsx`, `components/flows/panels/components/shared/BranchInputDialog.tsx`, `components/flows/panels/views/utils/reviewPanelGuards.ts` |
-| Entry-shape lint | `lib/engine/templates/graphStructure.ts` (`lintEntryReviewBranchSource`, `ENTRY_REVIEW_BRANCH_MESSAGE`) |
-| Neutral bounce copy | `lib/engine/runtime/waits/constants/bounceCopy.ts`, `lib/engine/runtime/flowPoller.ts` (`checkDiscussions`) |
-| Thread grouping | `components/flows/panels/review/utils/buildThreads.ts` |
-| Comments polling hook | `components/flows/hooks/useFlowComments.ts` |
-| Standalone plan (design record) | [`review-standalone-flows.md`](./review-standalone-flows.md) |
+| Concern                                                  | Location                                                                                                                                                                                 |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node class / run lifecycle (incl. the MR-state gate)     | `lib/engine/nodes/kinds/review/reviewNode.ts`                                                                                                                                            |
+| MR-state gate outcome + copy                             | `lib/engine/nodes/kinds/review/utils/mrStateGateOutcome.ts`, `lib/engine/nodes/kinds/review/constants/mrStateGate.ts`, vocabulary `lib/engine/nodes/kinds/resolve/constants/mrStates.ts` |
+| Chat first-turn hint                                     | `lib/engine/nodes/kinds/review/constants/chatHint.ts` (`REVIEW_CHAT_HINT`)                                                                                                               |
+| Comment parsing + post hashes                            | `lib/engine/nodes/kinds/review/reviewComments.ts`                                                                                                                                        |
+| Input / output schemas                                   | `lib/engine/nodes/kinds/review/schema.ts`                                                                                                                                                |
+| Review prompt template                                   | `lib/engine/prompts/promptDefaults.ts` (`review`)                                                                                                                                        |
+| MR target resolution (+ external-branch adoption)        | `lib/engine/nodes/shared/mrTargetResolver/mrTargetResolver.ts`                                                                                                                           |
+| Comment ingestion (webhook)                              | `lib/engine/runtime/commentIngestor.ts`                                                                                                                                                  |
+| Comment persistence                                      | `lib/engine/runtime/commentStore.ts`                                                                                                                                                     |
+| Comment read API                                         | `lib/comments/commentService.ts`, `app/api/flows/[id]/comments/route.ts`                                                                                                                 |
+| Manual trigger (+ `branch` lever, typed `NotFoundError`) | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerReview`), schema `lib/schemas/flowActionBody.ts`                                                                                         |
+| Panel (run dialog, coverage flag, resolve guard)         | `components/flows/panels/views/components/ReviewView.tsx`, `components/flows/panels/components/shared/BranchInputDialog.tsx`, `components/flows/panels/views/utils/reviewPanelGuards.ts` |
+| Entry-shape lint                                         | `lib/engine/templates/graphStructure.ts` (`lintEntryReviewBranchSource`, `ENTRY_REVIEW_BRANCH_MESSAGE`)                                                                                  |
+| Neutral bounce copy                                      | `lib/engine/runtime/waits/constants/bounceCopy.ts`, `lib/engine/runtime/flowPoller.ts` (`checkDiscussions`)                                                                              |
+| Thread grouping                                          | `components/flows/panels/review/utils/buildThreads.ts`                                                                                                                                   |
+| Comments polling hook                                    | `components/flows/hooks/useFlowComments.ts`                                                                                                                                              |
+| Standalone plan (design record)                          | [`review-standalone-flows.md`](./review-standalone-flows.md)                                                                                                                             |

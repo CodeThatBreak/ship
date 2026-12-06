@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx } from "../nodes/shared/nodeSharedExports";
-import { branchStore } from "../nodes/kinds/build/branchStore";
-import { db } from "../../db/app";
-import type { BranchStatus } from "../../db/constants/rowStatuses";
+import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import { branchStore } from '../nodes/kinds/build/branchStore';
+import { db } from '../../db/app';
+import type { BranchStatus } from '../../db/constants/rowStatuses';
 
 /**
  * The flow context map (§3 input mapping): the single variable universe every
@@ -41,21 +41,21 @@ export async function buildFlowContext(ctx: FlowCtx): Promise<FlowContextMap> {
     // db.all is the raw row — the output column is a JSON TEXT blob
     nodes[r.nodeKey] = { output: parseJsonObject(r.output) };
   }
-  const branches: FlowContextMap["branches"] = {};
+  const branches: FlowContextMap['branches'] = {};
   for (const b of await branchStore.list(ctx.flow.id)) {
-    branches[b.name] = { mr_iid: b.mrIid, mr_url: b.mrUrl ?? "", status: b.status };
+    branches[b.name] = { mr_iid: b.mrIid, mr_url: b.mrUrl ?? '', status: b.status };
   }
   let payload: unknown = ctx.flow.triggerPayload ?? null;
-  if (typeof payload === "string") payload = parseJsonObject(payload);
+  if (typeof payload === 'string') payload = parseJsonObject(payload);
   return {
     task: taskContextOf(ctx),
     repo: {
-      cloud_url: ctx.repo?.cloudUrl ?? ctx.flow.repoUrl ?? "",
-      local_path: ctx.repo?.localPath ?? "",
+      cloud_url: ctx.repo?.cloudUrl ?? ctx.flow.repoUrl ?? '',
+      local_path: ctx.repo?.localPath ?? '',
     },
     flow: {
-      mr_url: ctx.flow.mrUrl ?? "",
-      mr_branch: ctx.flow.mrBranch ?? "",
+      mr_url: ctx.flow.mrUrl ?? '',
+      mr_branch: ctx.flow.mrBranch ?? '',
       mr_iid: ctx.flow.mrIid,
     },
     branches,
@@ -72,18 +72,18 @@ export async function buildFlowContext(ctx: FlowCtx): Promise<FlowContextMap> {
  */
 function taskContextOf(ctx: FlowCtx): Record<string, unknown> {
   const t = ctx.task;
-  const fields = t.fields && typeof t.fields === "object" ? t.fields : {};
+  const fields = t.fields && typeof t.fields === 'object' ? t.fields : {};
   return {
     key: t.key,
     summary: t.summary,
-    description: t.description ?? "",
-    status: t.status ?? "",
-    priority: t.priority ?? "",
-    issue_type: t.issueType ?? "",
-    repo_url: t.repoUrl ?? "",
-    parent_key: t.parentKey ?? "",
-    url: t.externalUrl ?? "",
-    type: t.type ?? "",
+    description: t.description ?? '',
+    status: t.status ?? '',
+    priority: t.priority ?? '',
+    issue_type: t.issueType ?? '',
+    repo_url: t.repoUrl ?? '',
+    parent_key: t.parentKey ?? '',
+    url: t.externalUrl ?? '',
+    type: t.type ?? '',
     ...fields,
   };
 }
@@ -91,8 +91,8 @@ function taskContextOf(ctx: FlowCtx): Record<string, unknown> {
 /** Defensive JSON-object parse for raw TEXT columns ({} when absent/invalid). */
 function parseJsonObject(raw: unknown): unknown {
   if (raw == null) return {};
-  if (typeof raw === "object") return raw;
-  if (typeof raw !== "string" || !raw.trim()) return {};
+  if (typeof raw === 'object') return raw;
+  if (typeof raw !== 'string' || !raw.trim()) return {};
   try {
     return JSON.parse(raw);
   } catch {

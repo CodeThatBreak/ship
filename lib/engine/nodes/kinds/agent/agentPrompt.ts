@@ -1,17 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { AGENT_OUTPUT_FORMAT } from "../../../constants/declarative";
-import {
-  PROMPT_SOURCE,
-  TemplateRenderer,
-  type FlowCtx,
-  type PromptSource,
-} from "../../shared/nodeSharedExports";
-import { AgentOutputError } from "../../shared/agent/outputError/outputErrorExports";
-import { buildFlowContext } from "../../../context/flowVariables";
-import { untrustedData } from "../../../prompts/untrustedData";
-import type { AgentDef } from "../../schemas/declarativeSchemas";
+import { z } from 'zod';
+import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
+import { PROMPT_SOURCE, TemplateRenderer, type FlowCtx, type PromptSource } from '../../shared/nodeSharedExports';
+import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
+import { buildFlowContext } from '../../../context/flowVariables';
+import { untrustedData } from '../../../prompts/untrustedData';
+import type { AgentDef } from '../../schemas/declarativeSchemas';
 
 /**
  * The agent kind's prompt assembly (§3.11 `<kind>-prompt.ts`): the ONE place
@@ -28,11 +23,8 @@ import type { AgentDef } from "../../schemas/declarativeSchemas";
  * schema has no schema block: the contract is just "one JSON object" (the
  * record contract's semantics).
  */
-export const agentContractDirective = (
-  cfg: AgentDef,
-  outputSchema: z.ZodType<Record<string, unknown>>,
-): string => {
-  const hasSchema = cfg.output_schema != null && typeof cfg.output_schema === "object";
+export const agentContractDirective = (cfg: AgentDef, outputSchema: z.ZodType<Record<string, unknown>>): string => {
+  const hasSchema = cfg.output_schema != null && typeof cfg.output_schema === 'object';
   return AgentOutputError.directive(hasSchema ? z.toJSONSchema(outputSchema) : null);
 };
 
@@ -45,7 +37,7 @@ export const agentContractDirective = (
 export const composeAgentPrompt = (
   body: string,
   cfg: AgentDef,
-  outputSchema: z.ZodType<Record<string, unknown>>,
+  outputSchema: z.ZodType<Record<string, unknown>>
 ): string => {
   if (cfg.output !== AGENT_OUTPUT_FORMAT.JSON) return body;
   return TemplateRenderer.compose(body)
@@ -83,12 +75,12 @@ export const renderAgentPrompt = async (
   rawInput: Record<string, unknown>,
   cfg: AgentDef,
   label: string,
-  opts?: { resolveSecret?: (name: string) => string | null | undefined },
+  opts?: { resolveSecret?: (name: string) => string | null | undefined }
 ): Promise<{ body: string; source: PromptSource }> => {
   const { prompt: inputPrompt, model: _, ...inheritedInput } = rawInput;
   void _;
 
-  const promptBody = typeof inputPrompt === "string" ? inputPrompt.trim() : "";
+  const promptBody = typeof inputPrompt === 'string' ? inputPrompt.trim() : '';
   const template = promptBody || cfg.prompt;
 
   if (!template.trim()) {
@@ -96,17 +88,19 @@ export const renderAgentPrompt = async (
   }
   // The flow variable universe is async (it reads the nodes' outputs) —
   // awaited, never spread as a promise
-  const promptWithoutContract = TemplateRenderer.render(template, {
-    ...(await buildFlowContext(ctx)),
-    input: Object.fromEntries(
-      Object.entries(inheritedInput).map(([field, value]) => [
-        field,
-        typeof value === "string" && value
-          ? untrustedData({ source: `input.${field}`, text: value }).text
-          : value,
-      ]),
-    ),
-  }, { label, ...opts });
+  const promptWithoutContract = TemplateRenderer.render(
+    template,
+    {
+      ...(await buildFlowContext(ctx)),
+      input: Object.fromEntries(
+        Object.entries(inheritedInput).map(([field, value]) => [
+          field,
+          typeof value === 'string' && value ? untrustedData({ source: `input.${field}`, text: value }).text : value,
+        ])
+      ),
+    },
+    { label, ...opts }
+  );
 
   // the run record's input.prompt is the RENDERED final prompt — the exact
   // text the agent receives (nodes.config.prompt stays the un-rendered source
@@ -131,9 +125,8 @@ export const renderAgentPrompt = async (
 export const renderAgentFeedback = async (
   ctx: FlowCtx,
   content: string,
-  opts?: { resolveSecret?: (name: string) => string | null | undefined },
-): Promise<string> =>
-  TemplateRenderer.render(content, await buildFlowContext(ctx), opts);
+  opts?: { resolveSecret?: (name: string) => string | null | undefined }
+): Promise<string> => TemplateRenderer.render(content, await buildFlowContext(ctx), opts);
 
 /**
  * Model resolution: the run input's `model` overrides the config's, and
@@ -144,11 +137,11 @@ export const renderAgentFeedback = async (
 export const resolveAgentModel = async (
   ctx: FlowCtx,
   rawInput: Record<string, unknown>,
-  cfg: AgentDef,
+  cfg: AgentDef
 ): Promise<string | null> => {
   const { model: inputModel } = rawInput;
 
-  const runModel = typeof inputModel === "string" && inputModel.trim() ? inputModel.trim() : null;
+  const runModel = typeof inputModel === 'string' && inputModel.trim() ? inputModel.trim() : null;
   const modelTemplate = runModel ?? cfg.model ?? null;
   return modelTemplate ? TemplateRenderer.render(modelTemplate, await buildFlowContext(ctx)).trim() : null;
 };

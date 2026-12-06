@@ -1,15 +1,15 @@
-import { FLOW_ACTION } from "@/constants/flow";
-import { toErrorResponse } from "@/lib/errors";
-import { parseJson } from "@/lib/http/parse";
-import { flowActionBodySchema, type FlowActionBody } from "@/lib/schemas/flowActionBody";
-import { NextResponse } from "next/server";
-import { flowEngine } from "../../../../../lib/engine/flowEngine";
-import { diffRefresh } from "../../../../../lib/engine/flow/diffRefresh";
-import { EFFECT_VERB } from "../../../../../lib/engine/runtime/effects/constants/effectVerbs";
-import type { TriggerResult } from "../../../../../lib/engine/runtime/triggers/types/triggerGateway";
+import { FLOW_ACTION } from '@/constants/flow';
+import { toErrorResponse } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { flowActionBodySchema, type FlowActionBody } from '@/lib/schemas/flowActionBody';
+import { NextResponse } from 'next/server';
+import { flowEngine } from '../../../../../lib/engine/flowEngine';
+import { diffRefresh } from '../../../../../lib/engine/flow/diffRefresh';
+import { EFFECT_VERB } from '../../../../../lib/engine/runtime/effects/constants/effectVerbs';
+import type { TriggerResult } from '../../../../../lib/engine/runtime/triggers/types/triggerGateway';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<TriggerResult | undefined> => {
   switch (body.action) {
@@ -20,7 +20,15 @@ const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<Tri
       await flowEngine.planStepEdits.setPlanStepStatus(flowId, body.stepId, body.status);
       return undefined;
     case FLOW_ACTION.PIPELINE:
-      return flowEngine.chain.triggerPipelineGate(flowId, body.pipelineId, body.model, undefined, body.branch, body.message, body.nodeKey);
+      return flowEngine.chain.triggerPipelineGate(
+        flowId,
+        body.pipelineId,
+        body.model,
+        undefined,
+        body.branch,
+        body.message,
+        body.nodeKey
+      );
     case FLOW_ACTION.RESOLVE:
       return flowEngine.chain.triggerResolve(flowId, body.model, undefined, body.branch);
     case FLOW_ACTION.REVIEW:

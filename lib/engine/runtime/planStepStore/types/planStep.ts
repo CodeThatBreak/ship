@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 export interface PlanStepInput {
   id?: string; // agent-emitted steps: the planner's meta_id; editor payloads: the plan_steps row id
@@ -23,4 +23,4 @@ export interface PlanStepRow {
   updatedAt: string;
 }
 
-export type PlanStepDelegate = import("@prisma/client").Prisma.PlanStepDelegate;
+export type PlanStepDelegate = import('@prisma/client').Prisma.PlanStepDelegate;

@@ -108,10 +108,7 @@ export class PlanOutputContract {
     // attempt owns the node now — cancelled/retried mid-turn) or the node
     // sits in a non-allowed status (approved, done, …) — the conservative
     // default, never a silent mid-run mutation.
-    const ownsClaim =
-      status === FLOW_STATUS.RUNNING &&
-      node.attemptId != null &&
-      nodeNow.attemptId === node.attemptId;
+    const ownsClaim = status === FLOW_STATUS.RUNNING && node.attemptId != null && nodeNow.attemptId === node.attemptId;
     if (!ownsClaim && !PLAN_APPLY_ALLOWED.has(status)) {
       await this.support.emitLifecycle(ctx.flow.id, nodeNow.id, planUpdateIgnoredEvent(status));
       throw new PlanApplyRefusedError(planRefusedReply(reply, planRefusalReason(status)));
@@ -151,7 +148,8 @@ export class PlanOutputContract {
    * through the generated directive.
    */
   turnRetryPrompt(failure: AgentOutputError): string {
-    const extra = 'Whole/pre-publish turns: a single JSON object with "reply" and optionally "plan" when changing the plan document.';
+    const extra =
+      'Whole/pre-publish turns: a single JSON object with "reply" and optionally "plan" when changing the plan document.';
     return TemplateRenderer.compose(retryFeedbackBody(failure, { extraInstruction: extra }))
       .addBlankLine()
       .addBlankLine()
@@ -177,7 +175,7 @@ export class PlanOutputContract {
         label: args.label,
         text,
         budget: args.retryBudget,
-        validate: async (t) => {
+        validate: async t => {
           try {
             return await this.applyTurnResult(ctx, node, turnKind, userMessage, t);
           } catch (e: unknown) {
@@ -187,8 +185,8 @@ export class PlanOutputContract {
             throw e;
           }
         },
-        retryPrompt: (failure) => this.turnRetryPrompt(failure),
-        executeRetry: async (prompt) => {
+        retryPrompt: failure => this.turnRetryPrompt(failure),
+        executeRetry: async prompt => {
           const retry = await this.runner.executeRun(
             ctx,
             node.id,
@@ -244,19 +242,18 @@ export class PlanOutputContract {
    * Replay a finished unified turn from the recorded run snapshot + agent text.
    * Returns null when the snapshot or response cannot be applied.
    */
-  async recoverTurnOutcome(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, input: PlanInput): Promise<RunOutcome | null> {
+  async recoverTurnOutcome(
+    ctx: FlowCtx,
+    node: NodeRow,
+    result: AgentRunResult,
+    input: PlanInput
+  ): Promise<RunOutcome | null> {
     if (result.status !== 'finished') return null;
     const turnKind = input.planTurnKind;
     if (!turnKind) return null;
 
     try {
-      const applied = await this.applyTurnResult(
-        ctx,
-        node,
-        turnKind,
-        input.turnUserMessage ?? '',
-        result.result ?? ''
-      );
+      const applied = await this.applyTurnResult(ctx, node, turnKind, input.turnUserMessage ?? '', result.result ?? '');
       return applied.outcome;
     } catch {
       return null;
@@ -264,7 +261,12 @@ export class PlanOutputContract {
   }
 
   /** Unified-turn recovery only — no legacy `run()` replay. */
-  async recoverOutcome(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, input?: PlanInput): Promise<RunOutcome | null> {
+  async recoverOutcome(
+    ctx: FlowCtx,
+    node: NodeRow,
+    result: AgentRunResult,
+    input?: PlanInput
+  ): Promise<RunOutcome | null> {
     if (!input?.planTurnKind) return null;
     return this.recoverTurnOutcome(ctx, node, result, input);
   }

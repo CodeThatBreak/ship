@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { redactCapabilityToken } from "../agentTools/utils/toolsPromptBlock";
-import { isToolCallEnd } from "../harness/utils/toolCallStatus";
-import { TRANSCRIPT_CALL_CAP, TRANSCRIPT_SUMMARY_CAP } from "./constants/transcriptCaps";
-import type { TranscriptCall, TranscriptPayload } from "./transcriptPayload";
+import { redactCapabilityToken } from '../agentTools/utils/toolsPromptBlock';
+import { isToolCallEnd } from '../harness/utils/toolCallStatus';
+import { TRANSCRIPT_CALL_CAP, TRANSCRIPT_SUMMARY_CAP } from './constants/transcriptCaps';
+import type { TranscriptCall, TranscriptPayload } from './transcriptPayload';
 
 /**
  * The run's tool-call collector (task 22, use case 8c): the AgentRunner feeds

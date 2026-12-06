@@ -1,4 +1,4 @@
-import type { PromptVarDef } from "./promptVarDef";
+import type { PromptVarDef } from './promptVarDef';
 
 /**
  * The canonical prompt-variable registry (`docs/engine-overhaul/
@@ -11,147 +11,150 @@ import type { PromptVarDef } from "./promptVarDef";
  * section) renders from these same defs in client components (§3.7).
  */
 export const PROMPT_VARS = {
-  "task.context": {
-    name: "task.context",
-    label: "Task context",
-    description: "The fenced, opaque task block assembled from the task row — key, title, status and the full description handed to the agent in one block.",
-    group: "task",
+  'task.context': {
+    name: 'task.context',
+    label: 'Task context',
+    description:
+      'The fenced, opaque task block assembled from the task row — key, title, status and the full description handed to the agent in one block.',
+    group: 'task',
     required: false,
     internal: false,
   },
-  "task.key": {
-    name: "task.key",
-    label: "Task key",
+  'task.key': {
+    name: 'task.key',
+    label: 'Task key',
     description: "The task's tracking key (e.g. DEMO-142) from the task row.",
-    group: "task",
+    group: 'task',
     required: false,
     internal: false,
   },
-  "task.summary": {
-    name: "task.summary",
-    label: "Task summary",
+  'task.summary': {
+    name: 'task.summary',
+    label: 'Task summary',
     description: "The task's one-line summary from the task row.",
-    group: "task",
+    group: 'task',
     required: false,
     internal: false,
   },
-  "task.type": {
-    name: "task.type",
-    label: "Task type",
-    description: "The ticket type (e.g. bug, feature) from the task row.",
-    group: "task",
+  'task.type': {
+    name: 'task.type',
+    label: 'Task type',
+    description: 'The ticket type (e.g. bug, feature) from the task row.',
+    group: 'task',
     required: false,
     internal: false,
   },
-  "dev.message": {
-    name: "dev.message",
-    label: "Developer message",
-    description: "What the developer typed this turn — chat guidance, feedback or instructions — provided by the node.",
-    group: "dev",
+  'dev.message': {
+    name: 'dev.message',
+    label: 'Developer message',
+    description: 'What the developer typed this turn — chat guidance, feedback or instructions — provided by the node.',
+    group: 'dev',
     required: false,
     internal: false,
   },
-  "plan.context": {
-    name: "plan.context",
-    label: "Plan context",
+  'plan.context': {
+    name: 'plan.context',
+    label: 'Plan context',
     description: "The plan-family assembled context: the task block plus the developer's hand edits to the checklist.",
-    group: "plan",
+    group: 'plan',
     required: false,
     internal: false,
   },
-  "plan.approved": {
-    name: "plan.approved",
-    label: "Approved plan",
+  'plan.approved': {
+    name: 'plan.approved',
+    label: 'Approved plan',
     description: "The approved plan document the build implements, taken from the plan node's output.",
-    group: "plan",
+    group: 'plan',
     required: false,
     internal: false,
   },
-  "plan.checklist": {
-    name: "plan.checklist",
-    label: "Plan checklist",
+  'plan.checklist': {
+    name: 'plan.checklist',
+    label: 'Plan checklist',
     description: "The current plan checklist (including developer hand edits) from the plan node's checklist state.",
-    group: "plan",
+    group: 'plan',
     required: false,
     internal: false,
   },
-  "mr.diff": {
-    name: "mr.diff",
-    label: "MR diff",
-    description: "The merge-request diff fetched from the git host for this run.",
-    group: "mr",
+  'mr.diff': {
+    name: 'mr.diff',
+    label: 'MR diff',
+    description: 'The merge-request diff fetched from the git host for this run.',
+    group: 'mr',
     required: false,
     internal: false,
   },
-  "mr.comments": {
-    name: "mr.comments",
-    label: "MR comments",
-    description: "The open merge-request review comments fetched from the git host.",
-    group: "mr",
+  'mr.comments': {
+    name: 'mr.comments',
+    label: 'MR comments',
+    description: 'The open merge-request review comments fetched from the git host.',
+    group: 'mr',
     required: false,
     internal: false,
   },
-  "run.branch": {
-    name: "run.branch",
-    label: "Run branch",
-    description: "The working branch the engine computed for this run.",
-    group: "run",
+  'run.branch': {
+    name: 'run.branch',
+    label: 'Run branch',
+    description: 'The working branch the engine computed for this run.',
+    group: 'run',
     required: false,
     internal: false,
   },
-  "run.checkoutNote": {
-    name: "run.checkoutNote",
-    label: "Checkout note",
-    description: "Engine-computed instruction to fetch and check out the fix branch (local-mode fix runs); empty otherwise.",
-    group: "run",
+  'run.checkoutNote': {
+    name: 'run.checkoutNote',
+    label: 'Checkout note',
+    description:
+      'Engine-computed instruction to fetch and check out the fix branch (local-mode fix runs); empty otherwise.',
+    group: 'run',
     required: false,
     internal: false,
   },
-  "run.implementNote": {
-    name: "run.implementNote",
-    label: "Implement note",
-    description: "Engine-computed implementation directive for the build run — mode-dependent working instructions plus the setup advisory.",
-    group: "run",
+  'run.implementNote': {
+    name: 'run.implementNote',
+    label: 'Implement note',
+    description:
+      'Engine-computed implementation directive for the build run — mode-dependent working instructions plus the setup advisory.',
+    group: 'run',
     required: false,
     internal: false,
   },
-  "run.mode": {
-    name: "run.mode",
-    label: "Run mode",
-    description: "The execution mode (local/remote) the engine computed for this run.",
-    group: "run",
+  'run.mode': {
+    name: 'run.mode',
+    label: 'Run mode',
+    description: 'The execution mode (local/remote) the engine computed for this run.',
+    group: 'run',
     required: false,
     internal: false,
   },
-  "run.setupNote": {
-    name: "run.setupNote",
-    label: "Run setup note",
-    description: "An engine-computed per-run advisory (worktree/checkout setup), present only when the event happened.",
-    group: "run",
+  'run.setupNote': {
+    name: 'run.setupNote',
+    label: 'Run setup note',
+    description: 'An engine-computed per-run advisory (worktree/checkout setup), present only when the event happened.',
+    group: 'run',
     required: false,
     internal: false,
   },
-  "ci.logs": {
-    name: "ci.logs",
-    label: "CI logs",
-    description: "The failed job logs fetched from the CI/CD pipeline host.",
-    group: "ci",
+  'ci.logs': {
+    name: 'ci.logs',
+    label: 'CI logs',
+    description: 'The failed job logs fetched from the CI/CD pipeline host.',
+    group: 'ci',
     required: false,
     internal: false,
   },
-  "ci.pipelineId": {
-    name: "ci.pipelineId",
-    label: "Pipeline id",
-    description: "The id of the failed CI/CD pipeline, from the pipeline host.",
-    group: "ci",
+  'ci.pipelineId': {
+    name: 'ci.pipelineId',
+    label: 'Pipeline id',
+    description: 'The id of the failed CI/CD pipeline, from the pipeline host.',
+    group: 'ci',
     required: false,
     internal: false,
   },
-  "engine.contract": {
-    name: "engine.contract",
-    label: "Output contract directive",
-    description: "The schema-generated output-contract directive, rendered only inside locked contract blocks.",
-    group: "engine",
+  'engine.contract': {
+    name: 'engine.contract',
+    label: 'Output contract directive',
+    description: 'The schema-generated output-contract directive, rendered only inside locked contract blocks.',
+    group: 'engine',
     required: true,
     internal: true,
   },

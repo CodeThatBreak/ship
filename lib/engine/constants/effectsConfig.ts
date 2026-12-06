@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { ConfigField } from "../templates/nodeConfig";
+import type { ConfigField } from '../templates/nodeConfig';
 
 /**
  * The declarative `effects` knob every declarative kind declares. It is a
@@ -11,9 +11,9 @@ import type { ConfigField } from "../templates/nodeConfig";
  * the editor writes at save time.
  */
 export const EFFECTS_CONFIG_FIELD: ConfigField = {
-  key: "effects",
-  label: "Effects",
-  type: "json",
+  key: 'effects',
+  label: 'Effects',
+  type: 'json',
   help:
     "Checked: the engine opens a merge request from this node's branch fact when its output is approved. " +
     "Unchecked: no automatic MR is opened — the panel's manual MR action is still available once the branch fact exists.",

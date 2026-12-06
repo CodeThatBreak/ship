@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import Link from "next/link";
-import { FolderGit2, GitMerge, Loader2, Bot, CircleAlert } from "lucide-react";
-import { Skeleton } from "@/components/ui/skeleton";
-import { useAgentStatus } from "../hooks/useAgentStatus";
-import { RunningAgentNode } from "./RunningAgentNode";
-import { cn } from "@/lib/utils";
+import Link from 'next/link';
+import { FolderGit2, GitMerge, Loader2, Bot, CircleAlert } from 'lucide-react';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useAgentStatus } from '../hooks/useAgentStatus';
+import { RunningAgentNode } from './RunningAgentNode';
+import { cn } from '@/lib/utils';
 
 const STATUS_BAR_CLASS_NAME =
-  "flex h-7 shrink-0 items-center gap-3 border-t border-border bg-background/85 px-3 text-[11px] text-muted-foreground backdrop-blur select-none";
+  'flex h-7 shrink-0 items-center gap-3 border-t border-border bg-background/85 px-3 text-[11px] text-muted-foreground backdrop-blur select-none';
 
 /**
  * IDE-style status bar pinned to the bottom of the workspace shell.
@@ -44,22 +44,14 @@ export function StatusBar() {
     <footer className={STATUS_BAR_CLASS_NAME}>
       {/* ── left: running agent nodes ─────────────────────────────────────── */}
       <span className="inline-flex min-w-0 items-center gap-1.5">
-        {busy ? (
-          <Loader2 size={12} className="animate-spin text-success" />
-        ) : (
-          <Bot size={12} className="opacity-60" />
-        )}
-        <span className={cn(busy && "font-medium text-success")}>
-          {running === 0
-            ? "No agents running"
-            : `${running} agent${running !== 1 ? "s" : ""} running`}
+        {busy ? <Loader2 size={12} className="animate-spin text-success" /> : <Bot size={12} className="opacity-60" />}
+        <span className={cn(busy && 'font-medium text-success')}>
+          {running === 0 ? 'No agents running' : `${running} agent${running !== 1 ? 's' : ''} running`}
         </span>
-        {agents.slice(0, 2).map((agent) => (
+        {agents.slice(0, 2).map(agent => (
           <RunningAgentNode key={agent.nodeId} agent={agent} />
         ))}
-        {agents.length > 2 && (
-          <span className="hidden sm:inline">+{agents.length - 2} more</span>
-        )}
+        {agents.length > 2 && <span className="hidden sm:inline">+{agents.length - 2} more</span>}
       </span>
 
       <span className="flex-1" />
@@ -69,9 +61,9 @@ export function StatusBar() {
         <span className="inline-flex items-center gap-1.5">
           <GitMerge size={11} className="text-violet-400" />
           <span>
-            {mrs} MR{mrs !== 1 ? "s" : ""} open
+            {mrs} MR{mrs !== 1 ? 's' : ''} open
           </span>
-          {status.openMrs.slice(0, 2).map((mr) => (
+          {status.openMrs.slice(0, 2).map(mr => (
             <Link
               key={mr.flowId}
               href={`/flows/${mr.flowId}`}
@@ -82,10 +74,7 @@ export function StatusBar() {
           ))}
         </span>
       )}
-      <span
-        className="hidden items-center gap-1.5 md:inline-flex"
-        title="Registered repositories"
-      >
+      <span className="hidden items-center gap-1.5 md:inline-flex" title="Registered repositories">
         <FolderGit2 size={11} />
         {status.repoCount} repos
       </span>

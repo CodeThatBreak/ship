@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { FALLBACK_TIMESTAMP_TOLERANCE_SEC } from "../constants/hookVerification";
+import { FALLBACK_TIMESTAMP_TOLERANCE_SEC } from '../constants/hookVerification';
 
 /** Unix seconds within the standardwebhooks tolerance window. */
 export const fallbackTimestampOk = (raw: string): boolean => {

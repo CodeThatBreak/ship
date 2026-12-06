@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import jsonata from "jsonata";
+import jsonata from 'jsonata';
 
 /**
  * Static `nodes.<key>.output.<field>` reference extraction from raw JSONata
@@ -24,16 +24,16 @@ export interface NodeOutputRef {
 const MAX_AST_DEPTH = 64;
 
 const isLooseStep = (step: unknown): boolean => {
-  const type = step && typeof step === "object" ? (step as { type?: unknown }).type : null;
-  return type === "wildcard" || type === "descendant";
+  const type = step && typeof step === 'object' ? (step as { type?: unknown }).type : null;
+  return type === 'wildcard' || type === 'descendant';
 };
 
 /** A name step's string value (`name` steps; bracket literals arrive as
  *  `string` steps — the parser normalizes plain ones, but stay tolerant). */
 const nameStepValue = (step: unknown): string | null => {
-  if (!step || typeof step !== "object") return null;
+  if (!step || typeof step !== 'object') return null;
   const s = step as { type?: unknown; value?: unknown };
-  if ((s.type === "name" || s.type === "string") && typeof s.value === "string") return s.value;
+  if ((s.type === 'name' || s.type === 'string') && typeof s.value === 'string') return s.value;
   return null;
 };
 
@@ -46,11 +46,11 @@ const isNameStep = (step: unknown, value: string): boolean => nameStepValue(step
  */
 const collectPathRefs = (steps: unknown[], out: Map<string, NodeOutputRef>): void => {
   for (let i = 0; i + 3 < steps.length; i++) {
-    if (!isNameStep(steps[i], "nodes")) continue;
+    if (!isNameStep(steps[i], 'nodes')) continue;
     if (isLooseStep(steps[i + 1])) continue; // any node key — free-pass
     const nodeKey = nameStepValue(steps[i + 1]);
     if (nodeKey == null) continue;
-    if (!isNameStep(steps[i + 2], "output")) continue;
+    if (!isNameStep(steps[i + 2], 'output')) continue;
     if (isLooseStep(steps[i + 3])) continue; // any field — free-pass
     const field = nameStepValue(steps[i + 3]);
     if (field == null) continue;
@@ -59,13 +59,13 @@ const collectPathRefs = (steps: unknown[], out: Map<string, NodeOutputRef>): voi
 };
 
 const visit = (node: unknown, depth: number, out: Map<string, NodeOutputRef>): void => {
-  if (node == null || typeof node !== "object" || depth > MAX_AST_DEPTH) return;
+  if (node == null || typeof node !== 'object' || depth > MAX_AST_DEPTH) return;
   if (Array.isArray(node)) {
     for (const item of node) visit(item, depth + 1, out);
     return;
   }
   const rec = node as Record<string, unknown>;
-  if (rec.type === "path" && Array.isArray(rec.steps)) collectPathRefs(rec.steps, out);
+  if (rec.type === 'path' && Array.isArray(rec.steps)) collectPathRefs(rec.steps, out);
   for (const value of Object.values(rec)) visit(value, depth + 1, out);
 };
 

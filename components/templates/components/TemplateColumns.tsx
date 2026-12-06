@@ -1,11 +1,11 @@
-import type { ColumnDef } from "@tanstack/react-table";
-import Link from "next/link";
-import { Workflow } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { FLOW_TRIGGER_TYPE } from "@/components/templateEditor/constants";
-import { fmtDate } from "@/lib/format";
-import { nodeCountLabel } from "../constants";
-import type { TemplateRow } from "../types";
+import type { ColumnDef } from '@tanstack/react-table';
+import Link from 'next/link';
+import { Workflow } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { FLOW_TRIGGER_TYPE } from '@/components/templateEditor/constants';
+import { fmtDate } from '@/lib/format';
+import { nodeCountLabel } from '../constants';
+import type { TemplateRow } from '../types';
 
 /**
  * The gallery's table columns (static — hoisted, no per-render identity).
@@ -13,8 +13,8 @@ import type { TemplateRow } from "../types";
  */
 export const templateColumns: ColumnDef<TemplateRow>[] = [
   {
-    accessorKey: "name",
-    header: "Template",
+    accessorKey: 'name',
+    header: 'Template',
     cell: ({ row }) => {
       const t = row.original;
       return (
@@ -23,23 +23,19 @@ export const templateColumns: ColumnDef<TemplateRow>[] = [
             <span className="inline-grid size-6 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
               <Workflow size={12} />
             </span>
-            <span className="truncate text-[13px] font-medium group-hover/name:underline">
-              {t.name}
-            </span>
+            <span className="truncate text-[13px] font-medium group-hover/name:underline">{t.name}</span>
           </Link>
           {t.description && (
-            <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">
-              {t.description}
-            </p>
+            <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">{t.description}</p>
           )}
         </div>
       );
     },
   },
   {
-    id: "type",
-    accessorFn: (t) => (Boolean(t.isBuiltin) ? "built-in" : "custom"),
-    header: "Type",
+    id: 'type',
+    accessorFn: t => (Boolean(t.isBuiltin) ? 'built-in' : 'custom'),
+    header: 'Type',
     cell: ({ row }) =>
       Boolean(row.original.isBuiltin) ? (
         <Badge className="bg-info/10 text-info">built-in</Badge>
@@ -48,18 +44,18 @@ export const templateColumns: ColumnDef<TemplateRow>[] = [
       ),
   },
   {
-    id: "trigger",
-    accessorFn: (t) => FLOW_TRIGGER_TYPE[String(t.trigger?.type ?? "manual")] ?? "manual / webhook",
-    header: "Trigger",
+    id: 'trigger',
+    accessorFn: t => FLOW_TRIGGER_TYPE[String(t.trigger?.type ?? 'manual')] ?? 'manual / webhook',
+    header: 'Trigger',
     cell: ({ row }) => (
       <Badge variant="outline" className="text-[11px]">
-        {FLOW_TRIGGER_TYPE[String(row.original.trigger?.type ?? "manual")] ?? "manual / webhook"}
+        {FLOW_TRIGGER_TYPE[String(row.original.trigger?.type ?? 'manual')] ?? 'manual / webhook'}
       </Badge>
     ),
   },
   {
-    accessorKey: "nodeCount",
-    header: "Nodes",
+    accessorKey: 'nodeCount',
+    header: 'Nodes',
     cell: ({ row }) => (
       <Badge variant="outline" className="text-[11px]">
         {nodeCountLabel(row.original.nodeCount)}
@@ -67,12 +63,10 @@ export const templateColumns: ColumnDef<TemplateRow>[] = [
     ),
   },
   {
-    accessorKey: "updatedAt",
-    header: "Updated",
+    accessorKey: 'updatedAt',
+    header: 'Updated',
     cell: ({ row }) => (
-      <span className="text-[12px] text-muted-foreground">
-        {fmtDate(row.original.updatedAt) || "—"}
-      </span>
+      <span className="text-[12px] text-muted-foreground">{fmtDate(row.original.updatedAt) || '—'}</span>
     ),
     // default view: built-ins pinned first, newest within each group
     sortingFn: (a, b) => {

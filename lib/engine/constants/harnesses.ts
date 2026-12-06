@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The port harness keys the engine registers itself (§2.7 — domain values
@@ -15,7 +15,7 @@ export const HARNESS_KEYS = {
    * are selected by the `dry-run` execution mode, never by resolution
    * surgery on the real ports.
    */
-  DRY_RUN: "dry-run",
+  DRY_RUN: 'dry-run',
 } as const;
 
 export type HarnessKey = (typeof HARNESS_KEYS)[keyof typeof HARNESS_KEYS];

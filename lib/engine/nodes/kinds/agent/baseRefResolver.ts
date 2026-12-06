@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { buildFlowContext } from "../../../context/flowVariables";
-import type { AgentDef } from "../../schemas/declarativeSchemas";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import { TemplateRenderer } from "../../shared/nodeSharedExports";
+import { buildFlowContext } from '../../../context/flowVariables';
+import type { AgentDef } from '../../schemas/declarativeSchemas';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import { TemplateRenderer } from '../../shared/nodeSharedExports';
 
 /**
  * The ONE starting-ref resolver for the agent kind (Task 03, finding E2):
@@ -15,12 +15,12 @@ import { TemplateRenderer } from "../../shared/nodeSharedExports";
  * a flow without an MR branch starts undefined (the runner's default).
  */
 export const resolveStartingRef = async (ctx: FlowCtx, cfg: AgentDef): Promise<string | undefined> => {
-  const declared = typeof cfg.base_ref === "string" ? cfg.base_ref.trim() : "";
+  const declared = typeof cfg.base_ref === 'string' ? cfg.base_ref.trim() : '';
   if (declared) {
     const rendered = TemplateRenderer.render(declared, await buildFlowContext(ctx)).trim();
     if (rendered) return rendered;
   }
   const mrBranch = ctx.flow.mrBranch;
-  if (mrBranch == null || mrBranch === "") return undefined;
+  if (mrBranch == null || mrBranch === '') return undefined;
   return mrBranch;
 };

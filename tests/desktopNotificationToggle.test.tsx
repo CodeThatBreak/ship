@@ -93,12 +93,8 @@ describe('desktop notification bridge', () => {
   it('shows one notification when permission is granted', () => {
     const { constructed } = installNotificationApi('granted');
 
-    expect(showDesktopNotification({ title: 'a11y_fix finished', body: 'done', tag: 'n1' })).toBe(
-      true,
-    );
-    expect(constructed).toEqual([
-      { title: 'a11y_fix finished', options: { body: 'done', tag: 'n1' } },
-    ]);
+    expect(showDesktopNotification({ title: 'a11y_fix finished', body: 'done', tag: 'n1' })).toBe(true);
+    expect(constructed).toEqual([{ title: 'a11y_fix finished', options: { body: 'done', tag: 'n1' } }]);
   });
 });
 
@@ -166,4 +162,3 @@ describe('useDesktopNotificationToggle', () => {
     expect(screen.getByRole('button')).toHaveTextContent('prompt');
   });
 });
-

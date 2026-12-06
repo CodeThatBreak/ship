@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { Database } from "../../../../db/database";
-import { ConflictError } from "../../../../errors";
-import type { EngineNodeStatus } from "../../../constants/nodeStatus";
-import { RunSupersededError } from "../../../errors/runSupersededError";
+import type { Database } from '../../../../db/database';
+import { ConflictError } from '../../../../errors';
+import type { EngineNodeStatus } from '../../../constants/nodeStatus';
+import { RunSupersededError } from '../../../errors/runSupersededError';
 
 /**
  * Distinguish a superseded attempt from an undeclared from-state after a
@@ -16,14 +16,14 @@ export const supersededOrConflict = async (
   nodeId: string,
   attemptId: string,
   from: readonly EngineNodeStatus[],
-  nodeKey: string,
+  nodeKey: string
 ): Promise<never> => {
   const node = await database.prisma.node.findUnique({
     where: { id: nodeId },
     select: { attemptId: true, status: true },
   });
   if (!node || node.attemptId !== attemptId) {
-    throw new RunSupersededError(nodeId, node?.status ?? "unknown", attemptId);
+    throw new RunSupersededError(nodeId, node?.status ?? 'unknown', attemptId);
   }
-  throw new ConflictError(`Node ${nodeKey} is not in ${from.join("/")}`);
+  throw new ConflictError(`Node ${nodeKey} is not in ${from.join('/')}`);
 };

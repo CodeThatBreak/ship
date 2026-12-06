@@ -1,17 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
-import { db } from "../../../db/app";
-import {
-  containsPath,
-  samePath,
-  worktreeBranchName,
-  worktrees,
-} from "../../../git/worktrees";
-import { workspacePaths } from "../../../git/workspacePaths";
-import type { WorktreeRemover } from "./worktreeRemover";
-import { realpathOrResolve } from "./utils/realpathOrResolve";
+import fs from 'fs';
+import path from 'path';
+import { db } from '../../../db/app';
+import { containsPath, samePath, worktreeBranchName, worktrees } from '../../../git/worktrees';
+import { workspacePaths } from '../../../git/workspacePaths';
+import type { WorktreeRemover } from './worktreeRemover';
+import { realpathOrResolve } from './utils/realpathOrResolve';
 
 /**
  * WorktreeSweeper — the one-time startup sweep (runs from the poller's lazy
@@ -38,7 +33,7 @@ export class WorktreeSweeper {
 
   async sweepWorktrees(): Promise<void> {
     // 1. resume recorded removals
-    for (const rec of await db.prisma.worktreeRemoval.findMany({ orderBy: { createdAt: "asc" } })) {
+    for (const rec of await db.prisma.worktreeRemoval.findMany({ orderBy: { createdAt: 'asc' } })) {
       try {
         await this.remover.removeWorktreeDir({
           flowId: rec.flowId,
@@ -46,7 +41,7 @@ export class WorktreeSweeper {
           wtPath: rec.path,
           branch: rec.branch,
           deleteBranch: !!rec.deleteBranch,
-          reason: rec.reason ?? "interrupted removal (resumed at startup)",
+          reason: rec.reason ?? 'interrupted removal (resumed at startup)',
           recordId: rec.id,
         });
       } catch (e: unknown) {
@@ -70,31 +65,49 @@ export class WorktreeSweeper {
           handled.add(realpathOrResolve(wt.path));
           const flowId = path.basename(wt.path);
           const flow = await db.prisma.flow.findUnique({
-            where: { id: flowId }, select: { id: true, status: true, worktreeDir: true, worktreeBranch: true } });
+            where: { id: flowId },
+            select: { id: true, status: true, worktreeDir: true, worktreeBranch: true },
+          });
           const branch = worktreeBranchName(wt);
           if (!flow) {
             await this.remover.removeWorktreeDir({
-              flowId, repoPath: repo.localPath, wtPath: wt.path, branch,
-              deleteBranch: true, reason: "flow no longer exists",
+              flowId,
+              repoPath: repo.localPath,
+              wtPath: wt.path,
+              branch,
+              deleteBranch: true,
+              reason: 'flow no longer exists',
             });
-          } else if (flow.status !== "active") {
+          } else if (flow.status !== 'active') {
             await this.remover.removeWorktreeDir({
-              flowId, repoPath: repo.localPath, wtPath: wt.path, branch,
-              deleteBranch: true, reason: `flow is ${flow.status}`,
+              flowId,
+              repoPath: repo.localPath,
+              wtPath: wt.path,
+              branch,
+              deleteBranch: true,
+              reason: `flow is ${flow.status}`,
             });
           } else if (flow.worktreeDir && !samePath(flow.worktreeDir, wt.path)) {
             await this.remover.removeWorktreeDir({
-              flowId, repoPath: repo.localPath, wtPath: wt.path, branch,
-              deleteBranch: true, reason: "flow points at a different worktree",
+              flowId,
+              repoPath: repo.localPath,
+              wtPath: wt.path,
+              branch,
+              deleteBranch: true,
+              reason: 'flow points at a different worktree',
             });
           } else if (!flow.worktreeDir) {
             // crash between create and the column write — adopt the worktree
-            await db.prisma.flow.update({ where: { id: flow.id },
-              data: { worktreeDir: wt.path, worktreeBranch: branch, updatedAt: new Date() } });
+            await db.prisma.flow.update({
+              where: { id: flow.id },
+              data: { worktreeDir: wt.path, worktreeBranch: branch, updatedAt: new Date() },
+            });
           } else if (flow.worktreeBranch !== branch) {
             // backfill older bindings and reconcile branch switches made outside DevFlow
-            await db.prisma.flow.update({ where: { id: flow.id },
-              data: { worktreeBranch: branch, updatedAt: new Date() } });
+            await db.prisma.flow.update({
+              where: { id: flow.id },
+              data: { worktreeBranch: branch, updatedAt: new Date() },
+            });
           }
         }
       } catch (e: unknown) {
@@ -112,7 +125,7 @@ export class WorktreeSweeper {
     }
     for (const name of entries) {
       const dir = path.join(wsDir, name);
-      const dotGit = path.join(dir, ".git");
+      const dotGit = path.join(dir, '.git');
       try {
         if (!fs.lstatSync(dotGit).isFile()) continue; // full clone (cloud diff dir) — not a worktree
       } catch {
@@ -120,7 +133,7 @@ export class WorktreeSweeper {
       }
       if (handled.has(realpathOrResolve(dir))) continue;
       const flow = await db.prisma.flow.findUnique({ where: { id: name }, select: { status: true } });
-      if (flow && flow.status === "active") continue; // conservative: an active flow may still adopt it
+      if (flow && flow.status === 'active') continue; // conservative: an active flow may still adopt it
       try {
         fs.rmSync(dir, { recursive: true, force: true });
       } catch (e: unknown) {

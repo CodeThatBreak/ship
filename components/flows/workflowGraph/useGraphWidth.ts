@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from 'react';
 
 /** Measure the graph surface so dagre can distribute ranks across available width. */
 export function useGraphWidth<T extends HTMLElement>(enabled: boolean) {
@@ -16,9 +16,9 @@ export function useGraphWidth<T extends HTMLElement>(enabled: boolean) {
 
     const updateWidth = () => setWidth(element.getBoundingClientRect().width);
     updateWidth();
-    if (typeof ResizeObserver === "undefined") return;
+    if (typeof ResizeObserver === 'undefined') return;
 
-    const observer = new ResizeObserver((entries) => {
+    const observer = new ResizeObserver(entries => {
       const entry = entries[0];
       if (entry) setWidth(entry.contentRect.width);
     });

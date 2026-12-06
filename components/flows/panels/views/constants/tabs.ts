@@ -1,24 +1,24 @@
-import { ARTIFACT_KIND } from "../../artifacts/constants/artifactKinds";
+import { ARTIFACT_KIND } from '../../artifacts/constants/artifactKinds';
 
 /** The built-in panels' primary views. Order matches each tab strip. */
 export const PIPELINE_TAB = {
-  RUNS: "runs",
+  RUNS: 'runs',
   USAGE: ARTIFACT_KIND.USAGE,
 } as const;
 
 export const REVIEW_TAB = {
-  COMMENTS: "comments",
+  COMMENTS: 'comments',
   USAGE: ARTIFACT_KIND.USAGE,
 } as const;
 
 export const RESOLVE_TAB = {
-  RESULT: "result",
+  RESULT: 'result',
   USAGE: ARTIFACT_KIND.USAGE,
 } as const;
 
 export const BUILD_TAB = {
   DIFF: ARTIFACT_KIND.DIFF,
-  STEPS: "steps",
+  STEPS: 'steps',
   USAGE: ARTIFACT_KIND.USAGE,
 } as const;
 

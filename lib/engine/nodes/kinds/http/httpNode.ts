@@ -1,23 +1,23 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import type { NodeRow } from "../../../../db/rows";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import { TemplateRenderer, type FlowCtx, type RunOutcome } from "../../shared/nodeSharedExports";
-import { DeclarativeNode } from "../../shared/declarativeNode";
-import { buildFlowContext } from "../../../context/flowVariables";
-import { evalJsonata } from "@/lib/jsonata/eval";
-import { HttpDefSchema, type HttpDef } from "../../schemas/declarativeSchemas";
-import { allowlistResponseHeaders, capSerializedPayload } from "../../shared/payloadDigest";
-import { secretStore } from "../../../secretStore";
-import { settingsService } from "@/lib/settings/settingsService";
-import { guardedRequest } from "../../../../net/ssrfGuard";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { EFFECTS_CONFIG_FIELD } from "../../../constants/effectsConfig";
-import { HttpDefaultOutput, HttpFreeOutput, HttpRunInput } from "./schema";
-import { redactResponseBody } from "./utils/redactResponseBody";
-import { safeDigest } from "./utils/safeDigest";
+import { z } from 'zod';
+import type { NodeRow } from '../../../../db/rows';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import { TemplateRenderer, type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
+import { DeclarativeNode } from '../../shared/declarativeNode';
+import { buildFlowContext } from '../../../context/flowVariables';
+import { evalJsonata } from '@/lib/jsonata/eval';
+import { HttpDefSchema, type HttpDef } from '../../schemas/declarativeSchemas';
+import { allowlistResponseHeaders, capSerializedPayload } from '../../shared/payloadDigest';
+import { secretStore } from '../../../secretStore';
+import { settingsService } from '@/lib/settings/settingsService';
+import { guardedRequest } from '../../../../net/ssrfGuard';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
+import { HttpDefaultOutput, HttpFreeOutput, HttpRunInput } from './schema';
+import { redactResponseBody } from './utils/redactResponseBody';
+import { safeDigest } from './utils/safeDigest';
 
 /**
  * The declarative outbound-HTTP node (§4.4): one runtime class per
@@ -43,25 +43,34 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
   override readonly inheritsParentInput = true;
 
   override readonly configFields = [
-    { key: "url", label: "URL", type: "string" as const, help: "{{vars}} and {{secrets.NAME}} allowed" },
+    { key: 'url', label: 'URL', type: 'string' as const, help: '{{vars}} and {{secrets.NAME}} allowed' },
     {
-      key: "method", label: "Method", type: "select" as const,
-      options: ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD"].map((m) => ({ value: m, label: m })),
+      key: 'method',
+      label: 'Method',
+      type: 'select' as const,
+      options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].map(m => ({ value: m, label: m })),
     },
-    { key: "headers", label: "Headers", type: "json" as const, help: "JSON object of header name → value" },
-    { key: "body", label: "Body", type: "text" as const, help: "Sent as-is ({{...}} interpolated) — set the Content-Type header for JSON" },
-    { key: "timeout_ms", label: "Timeout (ms)", type: "number" as const },
-    { key: "response_map", label: "Response map", type: "text" as const, help: "Optional JSONata over {status, ok, body, headers} — must yield an object stored as the node output" },
+    { key: 'headers', label: 'Headers', type: 'json' as const, help: 'JSON object of header name → value' },
+    {
+      key: 'body',
+      label: 'Body',
+      type: 'text' as const,
+      help: 'Sent as-is ({{...}} interpolated) — set the Content-Type header for JSON',
+    },
+    { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const },
+    {
+      key: 'response_map',
+      label: 'Response map',
+      type: 'text' as const,
+      help: 'Optional JSONata over {status, ok, body, headers} — must yield an object stored as the node output',
+    },
     EFFECTS_CONFIG_FIELD,
   ];
 
   declare readonly def: HttpDef;
 
-  constructor(
-    tmpl: { id: string; name: string; description: string | null; config: unknown },
-    instanceKey?: string,
-  ) {
-    super(tmpl, instanceKey, HttpDefSchema.parse(tmpl.config ?? {}), "http");
+  constructor(tmpl: { id: string; name: string; description: string | null; config: unknown }, instanceKey?: string) {
+    super(tmpl, instanceKey, HttpDefSchema.parse(tmpl.config ?? {}), 'http');
     this.inputSchema = HttpRunInput;
     // a `response_map` reshapes the fixed response contract — the mapped
     // output must still be an object (mapResponse enforces it at run time)
@@ -71,13 +80,13 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
   /** The default http contract — response_map may reshape it at run time. */
   override outputContract(): unknown {
     return {
-      type: "object",
-      description: "Default contract — response_map may reshape it",
+      type: 'object',
+      description: 'Default contract — response_map may reshape it',
       properties: {
-        status: { type: "number" },
-        ok: { type: "boolean" },
+        status: { type: 'number' },
+        ok: { type: 'boolean' },
         body: {},
-        headers: { type: "object" },
+        headers: { type: 'object' },
       },
     };
   }
@@ -93,10 +102,13 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
    *  manual (the fixed recovery ABI), the retry re-runs the call. */
   async recover(_ctx: FlowCtx, _node: NodeRow, result: AgentRunResult, _note: string): Promise<RecoveryResult> {
     void _note;
-    if (result.status !== "finished") {
-      return { kind: "manual", reason: `the http run ended with ${result.status}` };
+    if (result.status !== 'finished') {
+      return { kind: 'manual', reason: `the http run ended with ${result.status}` };
     }
-    return { kind: "manual", reason: "a completed http run's response cannot be re-materialized — retry re-runs the call" };
+    return {
+      kind: 'manual',
+      reason: "a completed http run's response cannot be re-materialized — retry re-runs the call",
+    };
   }
 
   // ── internals ─────────────────────────────────────────────────────────────
@@ -121,7 +133,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       const url = TemplateRenderer.renderUrl(cfg.url, vars, renderOpts);
       const headers: Record<string, string> = {};
       for (const [k, v] of Object.entries(cfg.headers ?? {})) {
-        const rendered = TemplateRenderer.render(typeof v === "string" ? v : JSON.stringify(v), vars, renderOpts);
+        const rendered = TemplateRenderer.render(typeof v === 'string' ? v : JSON.stringify(v), vars, renderOpts);
         if (/[\r\n]/.test(rendered)) {
           throw new Error(`${this.label}: header "${k}" value must not contain CR or LF`);
         }
@@ -141,20 +153,24 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       // secret-echo closure (step 04, task 8): redact the RAW body BEFORE
       // parsing/deriving anything — the default output, the response_map
       // input, the artifact digest and the reply all carry the redacted text.
-      const rawBody = await redactResponseBody(res.body, (s) => secretStore.redact(s));
+      const rawBody = await redactResponseBody(res.body, s => secretStore.redact(s));
 
       // parse the body: JSON when the content type says so, text otherwise
-      const contentType = res.headers["content-type"] ?? "";
+      const contentType = res.headers['content-type'] ?? '';
       let parsedBody: unknown = rawBody;
-      if (contentType.includes("json")) {
+      if (contentType.includes('json')) {
         try {
           parsedBody = JSON.parse(rawBody);
         } catch {
           // keep as text — but say so: a JSON-typed body that failed to parse
           // is a producer surprise worth a trail line
-          await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.LOG,
+          await this.support.emit(
+            ctx.flow.id,
+            node.id,
+            EVENT_KIND.LOG,
             `${this.label}: response body declared content-type "${contentType}" but was not valid JSON — kept as text`,
-            { contentType });
+            { contentType }
+          );
         }
       }
       const defaultOutput = {
@@ -165,15 +181,18 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       };
       const output = await this.mapResponse(cfg, defaultOutput);
 
-      await this.support.emitLifecycle(ctx.flow.id, node.id,
-        `${this.label}: ${cfg.method} → ${res.status}${res.ok ? "" : " (not ok)"}`,
-        { url: await secretStore.redact(url) });
+      await this.support.emitLifecycle(
+        ctx.flow.id,
+        node.id,
+        `${this.label}: ${cfg.method} → ${res.status}${res.ok ? '' : ' (not ok)'}`,
+        { url: await secretStore.redact(url) }
+      );
 
       return await this.applyOutcome(ctx, await this.finish(ctx, rawInput, output, res, defaultOutput));
     } catch (e: unknown) {
       const msg = await this.renderErr(e instanceof Error ? e.message : String(e));
       return await this.applyOutcome(ctx, {
-        status: "failed",
+        status: 'failed',
         output: {},
         event: `${this.label} failed`,
         eventData: { error: msg },
@@ -192,9 +211,10 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     if (!r.ok) {
       throw new Error(`${this.label}: response_map failed — ${r.error}`);
     }
-    if (!r.value || typeof r.value !== "object" || Array.isArray(r.value)) {
+    if (!r.value || typeof r.value !== 'object' || Array.isArray(r.value)) {
       throw new Error(
-        `${this.label}: response_map must yield an object for the node output (got ${r.value === undefined ? "no match" : typeof r.value})`);
+        `${this.label}: response_map must yield an object for the node output (got ${r.value === undefined ? 'no match' : typeof r.value})`
+      );
     }
     return r.value as Record<string, unknown>;
   }
@@ -204,7 +224,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     rawInput: Record<string, unknown>,
     output: Record<string, unknown>,
     res: { status: number; headers: Record<string, string> },
-    defaultOutput: Record<string, unknown>,
+    defaultOutput: Record<string, unknown>
   ): Promise<RunOutcome> {
     void ctx;
     void rawInput;
@@ -214,12 +234,12 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     // successful outcome when the flow's gate is on — the kind always returns
     // `done` for a valid response
     return {
-      status: "done",
+      status: 'done',
       output: validated as Record<string, unknown>,
-      artifact: { kind: "json", content: JSON.stringify(artifactBody, null, 2) },
+      artifact: { kind: 'json', content: JSON.stringify(artifactBody, null, 2) },
       event: `${this.label} responded ${res.status}`,
       eventData: { status: res.status },
-      reply: "```json\n" + JSON.stringify(artifactBody, null, 2) + "\n```",
+      reply: '```json\n' + JSON.stringify(artifactBody, null, 2) + '\n```',
     };
   }
 
@@ -228,8 +248,11 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
   }
 }
 
-import { declarativeKindRegistry } from "../../declarativeRegistry";
-import type { NodeDefinition } from "../../shared/nodeDefinition";
+import { declarativeKindRegistry } from '../../declarativeRegistry';
+import type { NodeDefinition } from '../../shared/nodeDefinition';
 
-declarativeKindRegistry.register("http", HttpDefSchema, (row, inst) =>
-  new HttpTemplateNode(row, inst) as NodeDefinition<unknown, Record<string, unknown>>);
+declarativeKindRegistry.register(
+  'http',
+  HttpDefSchema,
+  (row, inst) => new HttpTemplateNode(row, inst) as NodeDefinition<unknown, Record<string, unknown>>
+);

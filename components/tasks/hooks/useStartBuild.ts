@@ -1,9 +1,6 @@
-"use client";
-import { useMutation } from "@tanstack/react-query";
-import {
-  executeStartBuild,
-  type StartBuildArgs,
-} from "../utils/executeStartBuild";
+'use client';
+import { useMutation } from '@tanstack/react-query';
+import { executeStartBuild, type StartBuildArgs } from '../utils/executeStartBuild';
 
 export type { StartBuildArgs };
 

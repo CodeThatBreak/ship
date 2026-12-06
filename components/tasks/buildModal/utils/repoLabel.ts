@@ -1,4 +1,4 @@
-import type { RepoSummary } from "@/types/tasks";
+import type { RepoSummary } from '@/types/tasks';
 
 export function hostOf(url: string): string {
   try {

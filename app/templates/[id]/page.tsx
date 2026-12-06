@@ -7,20 +7,16 @@
  * over the root layout's QueryClientProvider); ALL editor interactivity
  * lives behind the client boundary in components/builder/.
  */
-import { notFound } from "next/navigation";
-import { dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { makeServerQueryClient } from "@/constants/queryClient";
-import { loadEditorBoot } from "@/loaders/templates";
+import { notFound } from 'next/navigation';
+import { dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { makeServerQueryClient } from '@/constants/queryClient';
+import { loadEditorBoot } from '@/loaders/templates';
 import { TemplateEditor } from '@/components/builder/editor/EditorPage';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
-export default async function TemplateEditorRoute({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function TemplateEditorRoute({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const boot = await loadEditorBoot(id);
   if (!boot) notFound();

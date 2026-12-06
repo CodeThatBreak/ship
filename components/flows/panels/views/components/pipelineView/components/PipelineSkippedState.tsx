@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { SkipForward } from "lucide-react";
+import { SkipForward } from 'lucide-react';
 
 /** A non-taken gate has no result to interpret and no valid run actions. */
 export function PipelineSkippedState() {

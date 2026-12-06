@@ -1,9 +1,14 @@
-import "server-only";
+import 'server-only';
 
-import type { AgentRunResult } from "../../../ports/agentPort";
-import type { AgentDef } from "../../schemas/declarativeSchemas";
-import { FACT_KIND, type BranchFactInput, type DiffCapturePayload, type DiffFactInput } from "../../../facts/types/facts";
-import { DIFF_UNAVAILABLE_CONTENT } from "../../../facts/constants/diffCapture";
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { AgentDef } from '../../schemas/declarativeSchemas';
+import {
+  FACT_KIND,
+  type BranchFactInput,
+  type DiffCapturePayload,
+  type DiffFactInput,
+} from '../../../facts/types/facts';
+import { DIFF_UNAVAILABLE_CONTENT } from '../../../facts/constants/diffCapture';
 
 /**
  * The fact intents a finished agent run carries (Task 07): the run's
@@ -63,17 +68,20 @@ export const agentFactIntents = async (
   result: AgentRunResult,
   cfg: AgentDef,
   captureDiff: DiffCaptureFn,
-  options: AgentFactIntentOptions = {},
+  options: AgentFactIntentOptions = {}
 ): Promise<AgentFactIntents | null> => {
   const branches: BranchFactInput[] = [];
   const diffs: DiffFactInput[] = [];
   // Reported branches are a set, not a list: a run that pushed the same ref
   // twice must not pay for two captures or publish two facts for it.
-  const reported = [...new Set((result.git?.branches ?? [])
-    .map((entry) => entry?.branch)
-    .filter((name): name is string => typeof name === "string" && name.length > 0))];
-  const declaresFacts =
-    cfg.produces.includes(FACT_KIND.BRANCH) || cfg.produces.includes(FACT_KIND.DIFF);
+  const reported = [
+    ...new Set(
+      (result.git?.branches ?? [])
+        .map(entry => entry?.branch)
+        .filter((name): name is string => typeof name === 'string' && name.length > 0)
+    ),
+  ];
+  const declaresFacts = cfg.produces.includes(FACT_KIND.BRANCH) || cfg.produces.includes(FACT_KIND.DIFF);
   let branchNames = reported;
   if (!branchNames.length && declaresFacts && options.resolveLocalBranch) {
     let local: string | null = null;
@@ -101,7 +109,7 @@ export const agentFactIntents = async (
       diffs.push({
         branch: name,
         raw: captured?.raw ?? DIFF_UNAVAILABLE_CONTENT,
-        stat: captured?.stat ?? "",
+        stat: captured?.stat ?? '',
         ...(captured?.baseSha ? { baseSha: captured.baseSha } : {}),
         ...(captured?.headSha ? { headSha: captured.headSha } : {}),
         ...(captured?.attribution ? { attribution: captured.attribution } : {}),

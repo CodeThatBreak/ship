@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { ACTIVITY_GROUP } from "@/constants/events";
-import { NODE_LEASE_SECONDS } from "../../constants/leases";
+import { db } from '../../../db/app';
+import { ACTIVITY_GROUP } from '@/constants/events';
+import { NODE_LEASE_SECONDS } from '../../constants/leases';
 
 /**
  * WorktreeActivity — lifecycle-event attribution and the warm-up lease
@@ -32,7 +32,7 @@ export class WorktreeActivity {
   async lifecycleData(
     flowId: string,
     nodeId: string | null | undefined,
-    extra?: Record<string, unknown>,
+    extra?: Record<string, unknown>
   ): Promise<Record<string, unknown> | undefined> {
     const nodeKey = await this.nodeKeyFor(flowId, nodeId);
     if (!nodeKey && !extra) return undefined;
@@ -73,7 +73,7 @@ export class WorktreeActivity {
       `UPDATE nodes SET lease_until = now() + make_interval(secs => $1) WHERE id=$2 AND flow_id=$3`,
       NODE_LEASE_SECONDS,
       nodeId,
-      flowId,
+      flowId
     );
   }
 }

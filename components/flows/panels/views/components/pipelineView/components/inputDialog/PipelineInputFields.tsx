@@ -1,37 +1,27 @@
-"use client";
+'use client';
 
-import { NumberField } from "@/components/ui/formFields/NumberField";
-import { TextAreaField } from "@/components/ui/formFields/TextAreaField";
-import { TextField } from "@/components/ui/formFields/TextField";
-import { PIPELINE_INPUT_FIELDS } from "../../constants/pipelineInputFields";
-import type {
-  PipelineInputField,
-  PipelineInputFormState,
-} from "../../types/pipelineInput";
+import { NumberField } from '@/components/ui/formFields/NumberField';
+import { TextAreaField } from '@/components/ui/formFields/TextAreaField';
+import { TextField } from '@/components/ui/formFields/TextField';
+import { PIPELINE_INPUT_FIELDS } from '../../constants/pipelineInputFields';
+import type { PipelineInputField, PipelineInputFormState } from '../../types/pipelineInput';
 
-function fieldError(
-  form: PipelineInputFormState,
-  field: string,
-): string | undefined {
-  return form.validationError?.field === field
-    ? form.validationError.message
-    : undefined;
+function fieldError(form: PipelineInputFormState, field: string): string | undefined {
+  return form.validationError?.field === field ? form.validationError.message : undefined;
 }
 
 function fieldValue(form: PipelineInputFormState, field: PipelineInputField): string {
   const value = form.values[field.key];
-  return typeof value === "string" ? value : "";
+  return typeof value === 'string' ? value : '';
 }
 
 export function PipelineInputFields({ form }: { form: PipelineInputFormState }) {
-  const fields = PIPELINE_INPUT_FIELDS.filter(
-    (field) => field.key !== "message" || form.showFixGuidance,
-  );
+  const fields = PIPELINE_INPUT_FIELDS.filter(field => field.key !== 'message' || form.showFixGuidance);
 
   return (
     <>
-      {fields.map((field) => {
-        const isBranch = field.key === "branch";
+      {fields.map(field => {
+        const isBranch = field.key === 'branch';
         const shared = {
           id: `pipeline-input-${field.key}`,
           name: field.key,
@@ -42,24 +32,24 @@ export function PipelineInputFields({ form }: { form: PipelineInputFormState }) 
           disabled: form.isSubmitting,
           error: fieldError(form, field.key),
         };
-        if (field.type === "textarea") {
+        if (field.type === 'textarea') {
           return (
             <TextAreaField
               key={field.key}
               {...shared}
               value={fieldValue(form, field)}
-              onChange={(value) => form.setValue(field.key, value)}
+              onChange={value => form.setValue(field.key, value)}
               rows={4}
             />
           );
         }
-        if (field.type === "number") {
+        if (field.type === 'number') {
           return (
             <NumberField
               key={field.key}
               {...shared}
               value={fieldValue(form, field)}
-              onChange={(value) => form.setValue(field.key, value)}
+              onChange={value => form.setValue(field.key, value)}
               min={field.min}
               max={field.max}
               step={field.step}
@@ -71,7 +61,7 @@ export function PipelineInputFields({ form }: { form: PipelineInputFormState }) 
             key={field.key}
             {...shared}
             value={fieldValue(form, field)}
-            onChange={(value) => form.setValue(field.key, value)}
+            onChange={value => form.setValue(field.key, value)}
             inputClassName="font-mono text-xs"
           />
         );

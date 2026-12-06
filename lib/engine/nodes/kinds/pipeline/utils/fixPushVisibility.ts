@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { Pipeline } from "../../../../ports/gitHost";
-import type { FlowCtx } from "../../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../../shared/nodeSupport";
-import type { GateProgress } from "../types/gateProgress";
+import type { Pipeline } from '../../../../ports/gitHost';
+import type { FlowCtx } from '../../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../../shared/nodeSupport';
+import type { GateProgress } from '../types/gateProgress';
 
 /**
  * F9 fix-push visibility (pipeline-external-watch.md): a grace end while the
@@ -19,12 +19,12 @@ export const emitFixHeadNotMoved = async (
   ctx: FlowCtx,
   node: { id: string },
   progress: GateProgress,
-  head: Pipeline | null,
+  head: Pipeline | null
 ): Promise<void> => {
   if (progress.fixWaitStart == null || head == null || !progress.fixedIds.includes(head.id)) return;
   await support.emitLifecycle(
     ctx.flow.id,
     node.id,
-    `fix run ${progress.fixes} did not move the MR head — its push may have failed`,
+    `fix run ${progress.fixes} did not move the MR head — its push may have failed`
   );
 };

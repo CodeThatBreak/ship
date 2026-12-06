@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { cursorAgent } from "../cursorSdk";
-import { cursorClient } from "./client";
-import { cursorCredentials } from "./credentials";
-import { CURSOR_LIST_DISCOUNT, CURSOR_RATE_OVERRIDES } from "./pricing";
+import { cursorAgent } from '../cursorSdk';
+import { cursorClient } from './client';
+import { cursorCredentials } from './credentials';
+import { CURSOR_LIST_DISCOUNT, CURSOR_RATE_OVERRIDES } from './pricing';
 import type {
   AgentPort,
   AgentRunHandle,
@@ -14,16 +14,16 @@ import type {
   AgentStreamCallbacks,
   AgentStreamOutcome,
   CatalogModel,
-} from "../../engine/ports/agentPort";
+} from '../../engine/ports/agentPort';
 /**
  * Cloud agent port: wraps the Cursor cloud client (durable run handles —
  * agent id + run id survive restarts, so runs re-attach and bill usage).
  */
 export class CursorCloudAgentPort implements AgentPort {
-  readonly kind = "cursor-cloud";
-  readonly label = "Cursor cloud";
-  readonly execMode = "cloud" as const;
-  readonly harness = "cursor";
+  readonly kind = 'cursor-cloud';
+  readonly label = 'Cursor cloud';
+  readonly execMode = 'cloud' as const;
+  readonly harness = 'cursor';
   readonly fallbackModels: readonly string[] = [];
   readonly listDiscount = CURSOR_LIST_DISCOUNT;
   readonly rateOverrides = CURSOR_RATE_OVERRIDES;
@@ -52,17 +52,17 @@ export class CursorCloudAgentPort implements AgentPort {
   }
 
   async stream(handle: AgentRunHandle, callbacks: AgentStreamCallbacks = {}): Promise<AgentStreamOutcome> {
-    const agentId = handle.agentId ?? "";
+    const agentId = handle.agentId ?? '';
     const result: AgentRunResult = await cursorClient.streamRun(agentId, handle.runId, callbacks);
     return { result };
   }
 
   getRun(handle: AgentRunHandle) {
-    return cursorClient.getRun(handle.agentId ?? "", handle.runId);
+    return cursorClient.getRun(handle.agentId ?? '', handle.runId);
   }
 
   async cancel(handle: AgentRunHandle): Promise<boolean> {
-    return cursorClient.cancelRun(handle.agentId ?? "", handle.runId);
+    return cursorClient.cancelRun(handle.agentId ?? '', handle.runId);
   }
 
   hasActiveRun(runId: string): boolean {
@@ -74,7 +74,7 @@ export class CursorCloudAgentPort implements AgentPort {
   }
 
   async getUsage(handle: AgentRunHandle): Promise<AgentRunUsage | null> {
-    const u = await cursorClient.getRunUsage(handle.agentId ?? "", handle.runId);
+    const u = await cursorClient.getRunUsage(handle.agentId ?? '', handle.runId);
     if (!u) return null;
     return {
       inputTokens: u.inputTokens,
@@ -99,7 +99,7 @@ export class CursorCloudAgentPort implements AgentPort {
     const configured = await cursorCredentials.isStored();
     return {
       configured,
-      detail: configured ? undefined : "Cursor API key is not set — add it in Settings → Integrations → Harness",
+      detail: configured ? undefined : 'Cursor API key is not set — add it in Settings → Integrations → Harness',
     };
   }
 }

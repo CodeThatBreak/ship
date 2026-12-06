@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import type { ChainRole, FlowCtx } from "../../shared/nodeSharedExports";
-import type { EngineNodeStatus } from "../../../constants/nodeStatus";
-import type { EffectCtx } from "../../../runtime/effects/types/nodeEffects";
-import type { EffectLifecycle } from "../../../runtime/effects/constants/effectLifecycles";
-import type { TransitionKey } from "../../../runtime/transitions/types/transitions";
-import type { TriggerResult, TriggerSource } from "../../../runtime/triggers/types/triggerGateway";
+import type { ChainRole, FlowCtx } from '../../shared/nodeSharedExports';
+import type { EngineNodeStatus } from '../../../constants/nodeStatus';
+import type { EffectCtx } from '../../../runtime/effects/types/nodeEffects';
+import type { EffectLifecycle } from '../../../runtime/effects/constants/effectLifecycles';
+import type { TransitionKey } from '../../../runtime/transitions/types/transitions';
+import type { TriggerResult, TriggerSource } from '../../../runtime/triggers/types/triggerGateway';
 
 /** The engine surface the chain drives — the generic orchestration primitives. */
 export interface ChainHost {
@@ -13,7 +13,12 @@ export interface ChainHost {
   bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
   runNode(flowId: string, nodeKey: string, rawInput: unknown, deliveryPayload?: unknown): Promise<string>;
   /** keyed delegate to the transition authority (declared from→to set) */
-  setNodeStatus(flowId: string, nodeKey: string, key: TransitionKey, opts?: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string }): Promise<boolean>;
+  setNodeStatus(
+    flowId: string,
+    nodeKey: string,
+    key: TransitionKey,
+    opts?: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string }
+  ): Promise<boolean>;
   claimNode(flowId: string, nodeKey: string, key: TransitionKey): Promise<string>;
   nodeStatus(flowId: string, nodeKey: string): Promise<string | null>;
   nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>>;

@@ -14,12 +14,12 @@ The built-in build node turns the single approved plan into code: one build run 
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; a message reruns the build with the text as `feedback` (the `build_refine` prompt). |
-| `chatMode` | — | Generic `NodeChat` rail (refine / converse toggle). |
-| `promptNode` | `build` | Prompt preview reads `previewPrompt` via `GET /prompt?node=build` directly. |
-| `panelTitle` | `Code changes` | Panel header title. |
+| Field        | Value          | UI / engine effect                                                                                      |
+| ------------ | -------------- | ------------------------------------------------------------------------------------------------------- |
+| `refinable`  | `true`         | Chat rail is shown; a message reruns the build with the text as `feedback` (the `build_refine` prompt). |
+| `chatMode`   | —              | Generic `NodeChat` rail (refine / converse toggle).                                                     |
+| `promptNode` | `build`        | Prompt preview reads `previewPrompt` via `GET /prompt?node=build` directly.                             |
+| `panelTitle` | `Code changes` | Panel header title.                                                                                     |
 
 Engine-only (not serialized to UI):
 
@@ -143,20 +143,20 @@ The build composes into standalone (non-SDLC) templates; the details live in [`b
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
-| `POST /api/flows/:id/action` | `BuildView` | All actions below. |
-| `POST /api/flows/:id/chat` | `NodeChat` | Refine / converse turns → `BuildNode.chat`. |
-| `GET /api/flows/:id/prompt?node=build` | Prompt preview (`useFlowPrompt`) | `previewPrompt` assembly (same path as `run`). |
-| `GET /api/flows/worktree-status` | `useWorktreeStatus` (flows list) | Per-flow worktree `dirty` / `ahead` / `behind` for local flows. |
-| `GET /api/flows/:id` | Flow snapshot | Flow-level MR fields and `planSteps` checklist state; generic branch facts remain available to declarative panels. |
+| Route                                  | Caller                           | Purpose                                                                                                            |
+| -------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/flows/:id/action`           | `BuildView`                      | All actions below.                                                                                                 |
+| `POST /api/flows/:id/chat`             | `NodeChat`                       | Refine / converse turns → `BuildNode.chat`.                                                                        |
+| `GET /api/flows/:id/prompt?node=build` | Prompt preview (`useFlowPrompt`) | `previewPrompt` assembly (same path as `run`).                                                                     |
+| `GET /api/flows/worktree-status`       | `useWorktreeStatus` (flows list) | Per-flow worktree `dirty` / `ahead` / `behind` for local flows.                                                    |
+| `GET /api/flows/:id`                   | Flow snapshot                    | Flow-level MR fields and `planSteps` checklist state; generic branch facts remain available to declarative panels. |
 
 ### Flow actions
 
-| Action | When | Engine |
-|--------|------|--------|
-| `approve_node` | Diff held for the approval gate | Generic approve transition → the `afterApproval` MR-create sequence; no branch parameter. |
-| `retry` / `cancel` | Failed / stuck run | Standard node lifecycle. |
+| Action             | When                            | Engine                                                                                    |
+| ------------------ | ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `approve_node`     | Diff held for the approval gate | Generic approve transition → the `afterApproval` MR-create sequence; no branch parameter. |
+| `retry` / `cancel` | Failed / stuck run              | Standard node lifecycle.                                                                  |
 
 ### Actions not used
 
@@ -205,13 +205,13 @@ Whole build: free-form reply plus completed step ids reported through the authen
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Build def (run / refine / recover) | `lib/engine/nodes/kinds/build/buildNode.ts` |
-| Shared branch/worktree/diff machinery | `lib/engine/nodes/kinds/build/buildRunSupport.ts` |
-| Input/output + trigger payload schemas | `lib/engine/nodes/kinds/build/schema.ts` |
-| Generic branch-fact rows (not plan branches) | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts` |
-| MR-create effect (both lifecycles) | `lib/engine/nodes/chains/sdlcChain.ts` (`mrCreateSequence`), `lib/engine/nodes/chains/sdlcEffects.ts` |
-| Gate-off MR-less reconcile revert | `lib/engine/runtime/reconcile/doneHandler.ts` |
-| Panel / chat rail | `components/flows/panels/views/components/BuildView.tsx`, `panels/components/node/NodeChat.tsx` |
-| Worktree status route + hook | `app/api/flows/worktree-status/route.ts`, `components/flows/hooks/useWorktreeStatus.ts` |
+| Concern                                      | Location                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Build def (run / refine / recover)           | `lib/engine/nodes/kinds/build/buildNode.ts`                                                           |
+| Shared branch/worktree/diff machinery        | `lib/engine/nodes/kinds/build/buildRunSupport.ts`                                                     |
+| Input/output + trigger payload schemas       | `lib/engine/nodes/kinds/build/schema.ts`                                                              |
+| Generic branch-fact rows (not plan branches) | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts`                                             |
+| MR-create effect (both lifecycles)           | `lib/engine/nodes/chains/sdlcChain.ts` (`mrCreateSequence`), `lib/engine/nodes/chains/sdlcEffects.ts` |
+| Gate-off MR-less reconcile revert            | `lib/engine/runtime/reconcile/doneHandler.ts`                                                         |
+| Panel / chat rail                            | `components/flows/panels/views/components/BuildView.tsx`, `panels/components/node/NodeChat.tsx`       |
+| Worktree status route + hook                 | `app/api/flows/worktree-status/route.ts`, `components/flows/hooks/useWorktreeStatus.ts`               |

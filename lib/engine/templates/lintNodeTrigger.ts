@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { parseNodeTrigger } from "./nodeTrigger";
-import type { LintProblem } from "@/types/templateLint";
+import { parseNodeTrigger } from './nodeTrigger';
+import type { LintProblem } from '@/types/templateLint';
 
 /**
  * Validate a node trigger mapping against the FULL canonical contract
@@ -15,12 +15,7 @@ import type { LintProblem } from "@/types/templateLint";
  * message under the per-node context the other lint rules use. A nullish
  * trigger stays lint-clean (the parser treats an absent `type` as `auto`).
  */
-export const lintNodeTrigger = (
-  where: string,
-  raw: unknown,
-  problems: LintProblem[],
-  nodeKey: string,
-): void => {
+export const lintNodeTrigger = (where: string, raw: unknown, problems: LintProblem[], nodeKey: string): void => {
   if (raw == null) return;
   try {
     parseNodeTrigger(raw);

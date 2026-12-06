@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { LiveTask } from "../../types/taskProvider";
+import type { LiveTask } from '../../types/taskProvider';
 
 export type LiveTaskFeedMeta = {
   configured: boolean;
@@ -14,5 +14,4 @@ export type LiveTaskFeedMeta = {
 };
 
 export type LiveTaskFeedResult =
-  | { ok: true; tasks: LiveTask[]; meta: LiveTaskFeedMeta }
-  | { ok: false; status: number; error: string };
+  { ok: true; tasks: LiveTask[]; meta: LiveTaskFeedMeta } | { ok: false; status: number; error: string };

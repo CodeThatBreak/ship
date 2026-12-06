@@ -5,10 +5,10 @@
  * the node list), so the footer and the comment inbox stop assuming the
  * SDLC chain around the review node.
  */
-import type { FlowData } from "@/types/flow";
+import type { FlowData } from '@/types/flow';
 
 /** The resolve node's builtin def key (the panel factory's `PANEL_BY_TYPE` key). */
-export const RESOLVE_NODE_TYPE = "resolve";
+export const RESOLVE_NODE_TYPE = 'resolve';
 
 /**
  * The flow has any MR the review can target: the flow-level MR **or** any
@@ -16,13 +16,11 @@ export const RESOLVE_NODE_TYPE = "resolve";
  * only MR is an adopted branch fact).
  */
 export const hasMrCoverage = (flow: FlowData): boolean =>
-  flow.mrIid !== undefined ||
-  (flow.branches ?? []).some((b) => b.mrIid !== undefined);
+  flow.mrIid !== undefined || (flow.branches ?? []).some(b => b.mrIid !== undefined);
 
 /**
  * The flow's graph actually contains a resolve node (H4) — the review
  * footer's resolve button dispatches an action that throws without one, so
  * the chain affordance renders only when the chain exists.
  */
-export const hasResolveNode = (flow: FlowData): boolean =>
-  flow.nodes.some((n) => n.type === RESOLVE_NODE_TYPE);
+export const hasResolveNode = (flow: FlowData): boolean => flow.nodes.some(n => n.type === RESOLVE_NODE_TYPE);

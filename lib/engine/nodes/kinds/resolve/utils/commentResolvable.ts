@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { CommentRow } from "../../../../../db/rows";
+import type { CommentRow } from '../../../../../db/rows';
 
 /**
  * Whether a comment row participates in the resolve loop: parsed from the
@@ -16,5 +16,5 @@ export const commentResolvable = (row: CommentRow): boolean => {
   } catch {
     parsed = {};
   }
-  return typeof parsed.resolvable === "boolean" ? parsed.resolvable : true;
+  return typeof parsed.resolvable === 'boolean' ? parsed.resolvable : true;
 };

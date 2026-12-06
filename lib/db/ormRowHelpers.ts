@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import type { z } from "zod";
-import { RowDecodeError, rowIdFromRaw } from "./rowDecodeError";
+import type { Prisma } from '@prisma/client';
+import type { z } from 'zod';
+import { RowDecodeError, rowIdFromRaw } from './rowDecodeError';
 
 /**
  * Shared ORM-row decode helpers — the row semantics the raw era got from the
@@ -38,13 +38,13 @@ export const parseRowTolerant = <S extends z.ZodTypeAny>(schema: S, row: unknown
 export const parseRows = <S extends z.ZodTypeAny>(
   schema: S,
   rowList: readonly unknown[],
-  source?: string,
+  source?: string
 ): z.infer<S>[] => {
   const decoded: z.infer<S>[] = [];
   for (const row of rowList) {
     const result = schema.safeParse(row);
     if (!result.success) {
-      console.error("[rows] skipping undecodable row", {
+      console.error('[rows] skipping undecodable row', {
         source,
         rowId: rowIdFromRaw(row),
         issues: result.error.issues,

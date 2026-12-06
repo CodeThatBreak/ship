@@ -1,12 +1,12 @@
-"use client";
+'use client';
 /**
  * The "@" variable popover (presentational): the grouped, filtered list and
  * its highlight — ownership of the Tiptap wiring stays in the hook, this only
  * renders it and reports picks / hovers back.
  */
-import { Fragment } from "react";
+import { Fragment } from 'react';
 import { ScrollArea } from '../../../../../../ui/scroll-area';
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 import { varGroupAccent } from '../../../../../variables';
 import type { VarItem } from '../hooks/useVariablePopup';
 
@@ -52,31 +52,22 @@ export function VariablePopup({
           return (
             <Fragment key={`${item.group.id}:${item.field.insert}:${i}`}>
               {header && (
-                <div
-                  className={cn(
-                    "flex items-baseline gap-1.5 px-2 pb-0.5 pt-1.5",
-                    i === 0 && "pt-1",
-                  )}
-                >
-                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">
-                    {item.group.title}
-                  </span>
+                <div className={cn('flex items-baseline gap-1.5 px-2 pb-0.5 pt-1.5', i === 0 && 'pt-1')}>
+                  <span className="text-[10px] uppercase tracking-wider text-muted-foreground">{item.group.title}</span>
                   {item.group.origin && (
-                    <span className="text-[9.5px] text-muted-foreground/70 truncate">
-                      {item.group.origin}
-                    </span>
+                    <span className="text-[9.5px] text-muted-foreground/70 truncate">{item.group.origin}</span>
                   )}
                 </div>
               )}
               <button
-                onMouseDown={(e) => {
+                onMouseDown={e => {
                   e.preventDefault();
                   onInsert(item);
                 }}
                 onMouseEnter={() => onHover(i)}
                 className={cn(
-                  "w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors",
-                  i === highlight ? "bg-accent text-accent-foreground" : "hover:bg-muted/60",
+                  'w-full flex items-start gap-2 rounded-lg px-2 py-1.5 text-left text-[12px] transition-colors',
+                  i === highlight ? 'bg-accent text-accent-foreground' : 'hover:bg-muted/60'
                 )}
               >
                 <div className="min-w-0 flex-1">
@@ -87,10 +78,7 @@ export function VariablePopup({
                     )}
                     <span className="flex-1" />
                     <code
-                      className={cn(
-                        "font-mono text-[9.5px] truncate max-w-[150px]",
-                        varGroupAccent(item.group.id),
-                      )}
+                      className={cn('font-mono text-[9.5px] truncate max-w-[150px]', varGroupAccent(item.group.id))}
                     >
                       {item.field.insert}
                     </code>

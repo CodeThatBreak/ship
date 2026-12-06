@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { AgentPortRegistry } from "./agentPort/agentPortRegistry";
-import type { CatalogModel } from "../../modelSpec";
-import type { SettingSource } from "../templates/schemas/mcpSources";
+import { AgentPortRegistry } from './agentPort/agentPortRegistry';
+import type { CatalogModel } from '../../modelSpec';
+import type { SettingSource } from '../templates/schemas/mcpSources';
 
 /**
  * Agent-runner port surface — the neutral surface engine + API code drives
@@ -24,7 +24,7 @@ import type { SettingSource } from "../templates/schemas/mcpSources";
  */
 export const agentPortRegistry = new AgentPortRegistry();
 
-export type { AgentRunLookupError, AgentRunTimeoutError, AgentRunWorkspaceError } from "./agentErrors";
+export type { AgentRunLookupError, AgentRunTimeoutError, AgentRunWorkspaceError } from './agentErrors';
 export type { SettingSource };
 export type { CatalogModel };
 export type {
@@ -38,4 +38,4 @@ export type {
   AgentStreamCallbacks,
   AgentStreamOutcome,
   PricingEntry,
-} from "./agentPort/types/agentPort";
+} from './agentPort/types/agentPort';

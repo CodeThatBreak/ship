@@ -1,6 +1,6 @@
-"use client";
-import { useCallback, useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
+'use client';
+import { useCallback, useEffect, useState } from 'react';
+import { usePathname } from 'next/navigation';
 
 /**
  * Scoped action error for one settings sub-route — cleared on navigation so

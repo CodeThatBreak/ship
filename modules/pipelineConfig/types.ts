@@ -1,13 +1,9 @@
-import type { z } from "zod";
-import type { PipelineConfigSchema } from "./schemas";
+import type { z } from 'zod';
+import type { PipelineConfigSchema } from './schemas';
 
 export type PipelineConfig = z.infer<typeof PipelineConfigSchema>;
 
-export type PipelineConfigFieldType =
-  | "boolean"
-  | "number"
-  | "string"
-  | "text";
+export type PipelineConfigFieldType = 'boolean' | 'number' | 'string' | 'text';
 
 export interface PipelineConfigField {
   key: string;
@@ -37,5 +33,4 @@ export interface PipelineConfigFormError {
 }
 
 export type PipelineConfigFormParseResult =
-  | { ok: true; values: PipelineConfig }
-  | { ok: false; error: PipelineConfigFormError };
+  { ok: true; values: PipelineConfig } | { ok: false; error: PipelineConfigFormError };

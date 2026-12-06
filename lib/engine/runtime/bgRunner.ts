@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { RunSupersededError } from "../errors/runSupersededError";
-import type { EngineParts } from "../../composition/container";
+import { db } from '../../db/app';
+import { RunSupersededError } from '../errors/runSupersededError';
+import type { EngineParts } from '../../composition/container';
 
 /**
  * BgRunner — the engine's fire-and-forget runner for stage/step background
@@ -21,7 +21,7 @@ import type { EngineParts } from "../../composition/container";
 export class BgRunner {
   constructor(
     private readonly parts: EngineParts,
-    private readonly touch: (flowId: string) => Promise<void>,
+    private readonly touch: (flowId: string) => Promise<void>
   ) {}
 
   run(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void {

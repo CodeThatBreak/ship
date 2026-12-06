@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { gitHostRegistry } from "../engine/ports/gitHost";
-import { FakeGitHost } from "../engine/ports/gitHost/fakeGitHost";
-import { GitLabHostService } from "../integrations/gitlab/gitHost";
-import { gitLab } from "../integrations/gitlab/singleton";
+import { gitHostRegistry } from '../engine/ports/gitHost';
+import { FakeGitHost } from '../engine/ports/gitHost/fakeGitHost';
+import { GitLabHostService } from '../integrations/gitlab/gitHost';
+import { gitLab } from '../integrations/gitlab/singleton';
 
 let wired = false;
 

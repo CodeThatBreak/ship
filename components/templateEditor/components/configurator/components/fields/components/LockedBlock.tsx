@@ -1,6 +1,6 @@
-"use client";
-import { ChevronDown } from "lucide-react";
-import { cn } from "@/lib/utils";
+'use client';
+import { ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
 /**
  * One collapsible reference block (built-in body / locked rules / contract /
@@ -32,7 +32,10 @@ export function LockedBlock({
         onClick={onToggle}
         aria-expanded={open}
       >
-        <ChevronDown size={13} className={cn("text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
+        <ChevronDown
+          size={13}
+          className={cn('text-muted-foreground transition-transform shrink-0', open && 'rotate-180')}
+        />
         <span className="text-[11.5px] font-medium text-muted-foreground">{title}</span>
         {badge && <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">{badge}</span>}
         <span className="ml-auto text-[11px] text-muted-foreground">{text.length.toLocaleString()} chars</span>
@@ -42,8 +45,8 @@ export function LockedBlock({
           {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
           <pre
             className={cn(
-              "text-[11.5px] font-mono leading-relaxed whitespace-pre-wrap m-0 max-h-56 overflow-y-auto rounded-lg px-2.5 py-2 bg-muted/40",
-              muted ? "text-foreground/80" : "text-muted-foreground",
+              'text-[11.5px] font-mono leading-relaxed whitespace-pre-wrap m-0 max-h-56 overflow-y-auto rounded-lg px-2.5 py-2 bg-muted/40',
+              muted ? 'text-foreground/80' : 'text-muted-foreground'
             )}
           >
             {text}

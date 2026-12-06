@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { EffectVerb } from "../../runtime/effects/constants/effectVerbs";
-import type { VerbCtx } from "../../runtime/effects/verbs/types/verbDescriptor";
+import type { EffectVerb } from '../../runtime/effects/constants/effectVerbs';
+import type { VerbCtx } from '../../runtime/effects/verbs/types/verbDescriptor';
 
 /**
  * The verb-run seam the tool dispatches through (the `VerbRegistry.run`

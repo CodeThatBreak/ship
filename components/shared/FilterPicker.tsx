@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { Plus, X } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+import { Plus, X } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,8 +13,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { cn } from "@/lib/utils";
+} from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 
 /**
  * GitLab-style filter picker: one input-shaped box that holds the applied
@@ -47,8 +47,7 @@ export function FilterPicker({
   placeholder?: string;
   className?: string;
 }) {
-  const setFilter = (key: string, value: string) =>
-    onFiltersChange({ ...filters, [key]: value });
+  const setFilter = (key: string, value: string) => onFiltersChange({ ...filters, [key]: value });
 
   const removeFilter = (key: string) => {
     const next = { ...filters };
@@ -56,22 +55,21 @@ export function FilterPicker({
     onFiltersChange(next);
   };
 
-  const valueLabel = (def: FilterDef, value: string) =>
-    def.values.find((v) => v.value === value)?.label ?? value;
+  const valueLabel = (def: FilterDef, value: string) => def.values.find(v => v.value === value)?.label ?? value;
 
-  const addable = defs.filter((d) => d.values.length > 0);
+  const addable = defs.filter(d => d.values.length > 0);
 
   return (
     <div
       className={cn(
-        "flex items-center gap-1.5 flex-wrap h-8 min-w-[280px] max-w-full rounded-lg border border-border bg-input/50 px-1.5 py-0.5 transition-[color,box-shadow] duration-200 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30",
-        className,
+        'flex items-center gap-1.5 flex-wrap h-8 min-w-[280px] max-w-full rounded-lg border border-border bg-input/50 px-1.5 py-0.5 transition-[color,box-shadow] duration-200 focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/30',
+        className
       )}
     >
       {/* applied filter tokens */}
       {defs
-        .filter((d) => filters[d.key])
-        .map((def) => (
+        .filter(d => filters[d.key])
+        .map(def => (
           <span
             key={def.key}
             className="inline-flex h-6 items-center gap-1 rounded-lg bg-muted pl-2 pr-1 text-[11.5px] font-medium"
@@ -94,9 +92,9 @@ export function FilterPicker({
       {/* free text */}
       <Input
         value={text}
-        onChange={(e) => onTextChange(e.target.value)}
-        placeholder={placeholder ?? "Search…"}
-        aria-label={placeholder ?? "Search…"}
+        onChange={e => onTextChange(e.target.value)}
+        placeholder={placeholder ?? 'Search…'}
+        aria-label={placeholder ?? 'Search…'}
         className="h-6 min-w-[90px] flex-1 border-0 bg-transparent px-0 text-[13px] focus-visible:border-transparent focus-visible:ring-0"
       />
 
@@ -125,13 +123,13 @@ export function FilterPicker({
                   <DropdownMenuSubTrigger>{def.label}</DropdownMenuSubTrigger>
                   <DropdownMenuSubContent className="min-w-[140px]">
                     <DropdownMenuRadioGroup
-                      value={filters[def.key] ?? ""}
-                      onValueChange={(v) => {
+                      value={filters[def.key] ?? ''}
+                      onValueChange={v => {
                         if (!v) removeFilter(def.key);
                         else setFilter(def.key, v);
                       }}
                     >
-                      {def.values.map((v) => (
+                      {def.values.map(v => (
                         <DropdownMenuRadioItem key={v.value} value={v.value}>
                           {v.label}
                         </DropdownMenuRadioItem>

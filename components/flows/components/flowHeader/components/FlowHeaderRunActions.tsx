@@ -4,11 +4,7 @@ import { FLOW_STATUS } from '@/constants/flow';
 import { FLOW_HEADER_TEXT } from '../constants/flowHeader';
 import type { FlowHeaderRunActionsProps } from '../types/flowHeader';
 
-export default function FlowHeaderRunActions({
-  flow,
-  onStopRun,
-  stopPending,
-}: FlowHeaderRunActionsProps) {
+export default function FlowHeaderRunActions({ flow, onStopRun, stopPending }: FlowHeaderRunActionsProps) {
   const canStopRun = flow.nodes.some(node => node.status === FLOW_STATUS.RUNNING);
 
   return (

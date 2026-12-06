@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The finalize/recovery contracts between the resolve def and its finisher
@@ -6,8 +6,8 @@ import "server-only";
  * pipeline needs around the agent result. Behavior lives in the finisher —
  * these are the shared shapes only.
  */
-import type { NodeRow, CommentRow } from "../../../../../db/rows";
-import type { mcpSourcesOf } from "../../../../templates/nodeConfig";
+import type { NodeRow, CommentRow } from '../../../../../db/rows';
+import type { mcpSourcesOf } from '../../../../templates/nodeConfig';
 
 /** MR head + raw CR state + local branch fingerprint before a run (null when unusable). */
 export interface CapturedState {

@@ -8,76 +8,68 @@
  * so unknown keys would never persist anyway.
  */
 
-import {
-  NODE_KIND,
-  type NodeKind,
-} from "@/constants/nodeKind";
+import { NODE_KIND, type NodeKind } from '@/constants/nodeKind';
 
 /** @deprecated Prefer {@link NodeKind} from `@/constants/node-kind`. */
 export type NodeTemplateKind = NodeKind;
 
-export const NODE_TEMPLATE_KINDS: NodeKind[] = [
-  NODE_KIND.AGENT,
-  NODE_KIND.DECISION,
-  NODE_KIND.HTTP,
-  NODE_KIND.SCRIPT,
-];
+export const NODE_TEMPLATE_KINDS: NodeKind[] = [NODE_KIND.AGENT, NODE_KIND.DECISION, NODE_KIND.HTTP, NODE_KIND.SCRIPT];
 
 /** Boilerplate display description per kind (the create dialog / palette seed). */
 export const NODE_KIND_DESCRIPTIONS: Record<NodeKind, string> = {
-  agent: "Agent run — reusable from the Library once saved",
-  decision: "Branch pick — reusable from the Library once saved",
-  http: "HTTP request — reusable from the Library once saved",
-  script: "Script run — reusable from the Library once saved",
+  agent: 'Agent run — reusable from the Library once saved',
+  decision: 'Branch pick — reusable from the Library once saved',
+  http: 'HTTP request — reusable from the Library once saved',
+  script: 'Script run — reusable from the Library once saved',
 };
 
 /** A working starter definition per kind. Copy per node — never share
  *  references (the forms mutate their copies' arrays/objects in place). */
 export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
   agent: {
-    mode: "plan",
+    mode: 'plan',
     prompt: [
       'You are working on task "{{task.key}} — {{task.summary}}".',
-      "",
-      "Task description:",
-      "{{task.description}}",
-      "",
-      "Instructions:",
+      '',
+      'Task description:',
+      '{{task.description}}',
+      '',
+      'Instructions:',
       "1. <what this agent should do — the previous node's output arrives as the run input; reference its fields as {{input.<field>}}>",
-      "",
-      "Return your result as markdown.",
-    ].join("\n"),
+      '',
+      'Return your result as markdown.',
+    ].join('\n'),
     model: null,
-    output: "markdown",
+    output: 'markdown',
   },
   decision: {
-    source: "manual",
-    question: "",
+    source: 'manual',
+    question: '',
     choices: [
-      { label: "yes", description: "proceed" },
-      { label: "no", description: "stop here" },
+      { label: 'yes', description: 'proceed' },
+      { label: 'no', description: 'stop here' },
     ],
     pass: {},
   },
   http: {
-    url: "https://api.example.com/v1/resource",
-    method: "GET",
-    headers: { Accept: "application/json" },
+    url: 'https://api.example.com/v1/resource',
+    method: 'GET',
+    headers: { Accept: 'application/json' },
     body: null,
     timeout_ms: 30_000,
     response_map: null,
   },
   script: {
-    runtime: "shell",
+    runtime: 'shell',
     script: [
-      "#!/usr/bin/env bash",
-      "set -euo pipefail",
-      "",
-      "# stdin: the mapped input JSON — $DEVFLOW_INPUT holds it too",
-      "",
+      '#!/usr/bin/env bash',
+      'set -euo pipefail',
+      '',
+      '# stdin: the mapped input JSON — $DEVFLOW_INPUT holds it too',
+      '',
       "echo 'todo'",
-    ].join("\n"),
-    cwd: "repo",
+    ].join('\n'),
+    cwd: 'repo',
     timeout_ms: 120_000,
     env: [],
     output_schema: null,

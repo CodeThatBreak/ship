@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import { db } from "../../../../../db/app";
-import type { QueryExecutor } from "../../../../../db/database";
-import { RUN_AGENT_REF, RUN_STATUS } from "../../../../constants/vocabulary";
-import { RUN_LEASE_SECONDS } from "../../../../constants/leases";
+import type { Prisma } from '@prisma/client';
+import { db } from '../../../../../db/app';
+import type { QueryExecutor } from '../../../../../db/database';
+import { RUN_AGENT_REF, RUN_STATUS } from '../../../../constants/vocabulary';
+import { RUN_LEASE_SECONDS } from '../../../../constants/leases';
 
 /**
  * Run-row bookkeeping for node support: the placeholder-run claim, the
@@ -14,10 +14,7 @@ import { RUN_LEASE_SECONDS } from "../../../../constants/leases";
  */
 
 /** The NodeSupport transaction seam (opens a tx, or joins the caller's). */
-type TransactionFn = <T>(
-  fn: (tx: Prisma.TransactionClient) => Promise<T>,
-  tx?: Prisma.TransactionClient,
-) => Promise<T>;
+type TransactionFn = <T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, tx?: Prisma.TransactionClient) => Promise<T>;
 
 /**
  * Placeholder run row for the current attempt — written at the start of
@@ -30,18 +27,18 @@ export const registerStartupRunRows = async (
   flowId: string,
   nodeId: string,
   attemptId: string,
-  apiToken?: string | null,
+  apiToken?: string | null
 ): Promise<void> => {
   const existing = await db.prisma.run.findFirst({
     where: { nodeId, status: RUN_STATUS.RUNNING },
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: 'desc' },
     select: { agentRef: true, runRef: true },
   });
   if (existing?.agentRef === RUN_AGENT_REF.PENDING && existing.runRef === attemptId) {
     return;
   }
   // close-prior-runs UPDATE + placeholder INSERT in ONE tx (step 06, Invariant 7)
-  await transaction(async (t) => {
+  await transaction(async t => {
     await t.run.updateMany({
       where: { nodeId, status: RUN_STATUS.RUNNING },
       data: { status: RUN_STATUS.ERROR, leaseUntil: null, updatedAt: new Date() },
@@ -49,7 +46,7 @@ export const registerStartupRunRows = async (
     // api_token (step 08): the claim-minted capability token rides the startup row.
     await t.run.create({
       data: {
-        id: db.uid("run_"),
+        id: db.uid('run_'),
         flowId,
         nodeId,
         agentRef: RUN_AGENT_REF.PENDING,
@@ -79,7 +76,7 @@ export const persistRunRows = async (
   nodeId: string,
   agentId: string,
   runId: string,
-  apiToken?: string | null,
+  apiToken?: string | null
 ): Promise<string> => {
   const node = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { attemptId: true } });
   const attemptId = node?.attemptId;
@@ -116,12 +113,12 @@ export const persistRunRows = async (
   // close out any prior `running` rows for this node — they're stale (their
   // process died with a previous server/run) and would otherwise be picked up
   // as the "latest running run" by reconcile; close + insert in ONE tx (step 06, Invariant 7)
-  return transaction(async (t) => {
+  return transaction(async t => {
     await t.run.updateMany({
       where: { nodeId, status: RUN_STATUS.RUNNING },
       data: { status: RUN_STATUS.ERROR, updatedAt: new Date() },
     });
-    const id = db.uid("run_");
+    const id = db.uid('run_');
     await t.run.create({
       data: {
         id,
@@ -146,7 +143,7 @@ export const persistRunRows = async (
 export const lastRunAgentId = async (nodeId: string, tx?: QueryExecutor): Promise<string | null> => {
   const row = await (tx ?? db.prisma).run.findFirst({
     where: { nodeId, agentRef: { not: RUN_AGENT_REF.PENDING } },
-    orderBy: { createdAt: "desc" },
+    orderBy: { createdAt: 'desc' },
     select: { agentRef: true },
   });
   return row?.agentRef ?? null;

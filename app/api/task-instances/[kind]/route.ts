@@ -1,12 +1,12 @@
-import { toErrorResponse } from "@/lib/errors";
-import { parseJson } from "@/lib/http/parse";
-import { validateNewTaskInstanceBaseUrl } from "@/lib/integrations/instanceRouteValidation";
-import { taskInstanceCreateBodySchema } from "@/lib/schemas/integrationInstance";
-import { NextResponse } from "next/server";
-import { taskRegistry } from "../../../../lib/engine/tasks/registry";
+import { toErrorResponse } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { validateNewTaskInstanceBaseUrl } from '@/lib/integrations/instanceRouteValidation';
+import { taskInstanceCreateBodySchema } from '@/lib/schemas/integrationInstance';
+import { NextResponse } from 'next/server';
+import { taskRegistry } from '../../../../lib/engine/tasks/registry';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /**
  * Instance registry of one task provider (Settings → Integrations → Task):

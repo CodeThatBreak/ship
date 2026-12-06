@@ -48,10 +48,10 @@ Typed lookup/timeout/workspace errors drive reconcile decisions — `AgentRunQue
 
 No direct HTTP surface — nodes consume the harness through `AgentRunNode.execute()` / `converse()`. Indirect surfaces:
 
-| Route | Harness role |
-|-------|--------------|
-| `GET /api/models` | Model catalog via the selected port's `listCatalog` |
-| `GET /api/settings` | Port `status()` health (configured / detail) |
+| Route                       | Harness role                                        |
+| --------------------------- | --------------------------------------------------- |
+| `GET /api/models`           | Model catalog via the selected port's `listCatalog` |
+| `GET /api/settings`         | Port `status()` health (configured / detail)        |
 | `GET /api/flows/:id/events` | The normalized event stream written by `executeRun` |
 
 ## Data model
@@ -68,18 +68,18 @@ No direct HTTP surface — nodes consume the harness through `AgentRunNode.execu
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Port interface + registry | `lib/engine/ports/agentPort.ts` |
-| Port errors | `lib/engine/ports/agentErrors.ts` |
-| Run supervision | `lib/engine/harness/agentRunner.ts` |
-| Stream buffering | `lib/engine/harness/streamBuffer.ts` |
-| Tool-call pairing | `lib/engine/harness/toolPairer.ts` |
-| Usage/cost | `lib/engine/harness/usageTracker.ts`, `pricingSource.ts` |
-| Cloud provider | `lib/integrations/cursor/agentPort.ts`, `client.ts` |
-| Local provider | `lib/integrations/localAgent/agentPort.ts`, `agent.ts` |
+| Concern                          | Location                                                                         |
+| -------------------------------- | -------------------------------------------------------------------------------- |
+| Port interface + registry        | `lib/engine/ports/agentPort.ts`                                                  |
+| Port errors                      | `lib/engine/ports/agentErrors.ts`                                                |
+| Run supervision                  | `lib/engine/harness/agentRunner.ts`                                              |
+| Stream buffering                 | `lib/engine/harness/streamBuffer.ts`                                             |
+| Tool-call pairing                | `lib/engine/harness/toolPairer.ts`                                               |
+| Usage/cost                       | `lib/engine/harness/usageTracker.ts`, `pricingSource.ts`                         |
+| Cloud provider                   | `lib/integrations/cursor/agentPort.ts`, `client.ts`                              |
+| Local provider                   | `lib/integrations/localAgent/agentPort.ts`, `agent.ts`                           |
 | Local agent host (per-run child) | `lib/integrations/localAgent/host/localAgentHost.ts`, `worker/agentHost/main.ts` |
-| Host env scrub + IPC protocol | `lib/integrations/localAgent/host/agentHostEnv.ts`, `agentHostMessages.ts` |
-| SDK message → event dispatch | `lib/integrations/utils/sdkMessageDispatch.ts` |
-| Shared SDK runtime | `lib/integrations/cursorSdk.ts` |
-| Model specs | `lib/modelSpec.ts` |
+| Host env scrub + IPC protocol    | `lib/integrations/localAgent/host/agentHostEnv.ts`, `agentHostMessages.ts`       |
+| SDK message → event dispatch     | `lib/integrations/utils/sdkMessageDispatch.ts`                                   |
+| Shared SDK runtime               | `lib/integrations/cursorSdk.ts`                                                  |
+| Model specs                      | `lib/modelSpec.ts`                                                               |

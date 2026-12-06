@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
-import { InstanceCardSkeleton } from "./InstanceCard";
-import { InstanceListError } from "./InstanceListError";
+import type { ReactNode } from 'react';
+import { InstanceCardSkeleton } from './InstanceCard';
+import { InstanceListError } from './InstanceListError';
 
 const DEFAULT_SKELETON_COUNT = 3;
 

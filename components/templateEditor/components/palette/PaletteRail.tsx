@@ -3,7 +3,7 @@
  * vertical label.
  */
 import { Button } from '../../../ui/button';
-import { PanelLeftOpen } from "lucide-react";
+import { PanelLeftOpen } from 'lucide-react';
 
 export function PaletteRail({ onOpen }: { onOpen: () => void }) {
   return (

@@ -1,18 +1,18 @@
-"use client";
-import { useState } from "react";
-import { Check, CircleAlert, Clock, Copy, Loader2, type LucideIcon } from "lucide-react";
-import type { FlowData, Node } from "@/types/flow";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { apiFetch } from "@/hooks/localApiToken";
+'use client';
+import { useState } from 'react';
+import { Check, CircleAlert, Clock, Copy, Loader2, type LucideIcon } from 'lucide-react';
+import type { FlowData, Node } from '@/types/flow';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { apiFetch } from '@/hooks/localApiToken';
 
-type CopyState = "idle" | "loading" | "copied" | "error";
+type CopyState = 'idle' | 'loading' | 'copied' | 'error';
 
 const COPY_LABEL: Record<CopyState, string> = {
-  idle: "Copy curl example",
-  loading: "Copying…",
-  copied: "Copied",
-  error: "Copy failed — retry",
+  idle: 'Copy curl example',
+  loading: 'Copying…',
+  copied: 'Copied',
+  error: 'Copy failed — retry',
 };
 
 const COPY_ICON: Record<CopyState, LucideIcon> = {
@@ -30,34 +30,34 @@ const COPY_ICON: Record<CopyState, LucideIcon> = {
  * buried in run logs.
  */
 export function WaitBanner({ flow, node }: { flow?: FlowData; node: Node }) {
-  const [copyState, setCopyState] = useState<CopyState>("idle");
-  const hook = (flow?.hooks ?? []).find((h) => h.nodeKey === node.nodeKey);
+  const [copyState, setCopyState] = useState<CopyState>('idle');
+  const hook = (flow?.hooks ?? []).find(h => h.nodeKey === node.nodeKey);
   const hookPath = hook ? `/api/hooks/${hook.id}` : null;
 
   const loadSecret = async (): Promise<string> => {
-    if (!hook) throw new Error("No webhook is available to copy.");
+    if (!hook) throw new Error('No webhook is available to copy.');
     const res = await apiFetch(`/api/hooks/${hook.id}/secret`);
-    if (!res.ok) throw new Error("The webhook secret could not be loaded.");
+    if (!res.ok) throw new Error('The webhook secret could not be loaded.');
     const body = (await res.json()) as { secret?: unknown };
-    if (typeof body.secret !== "string" || !body.secret) {
-      throw new Error("The webhook secret is unavailable.");
+    if (typeof body.secret !== 'string' || !body.secret) {
+      throw new Error('The webhook secret is unavailable.');
     }
     return body.secret;
   };
 
   const copyCurl = async (): Promise<void> => {
-    if (!hookPath || copyState === "loading") return;
-    setCopyState("loading");
+    if (!hookPath || copyState === 'loading') return;
+    setCopyState('loading');
     try {
       const secret = await loadSecret();
-      if (!navigator.clipboard) throw new Error("Clipboard access is unavailable.");
+      if (!navigator.clipboard) throw new Error('Clipboard access is unavailable.');
       const url = `${window.location.origin}${hookPath}`;
       await navigator.clipboard.writeText(
-        `curl -X POST ${url} -H "content-type: application/json" -H "webhook-id: demo-delivery-1" -H "webhook-timestamp: $(date +%s)" -H "x-devflow-secret: ${secret}" -d '{"ping":true}'`,
+        `curl -X POST ${url} -H "content-type: application/json" -H "webhook-id: demo-delivery-1" -H "webhook-timestamp: $(date +%s)" -H "x-devflow-secret: ${secret}" -d '{"ping":true}'`
       );
-      setCopyState("copied");
+      setCopyState('copied');
     } catch {
-      setCopyState("error");
+      setCopyState('error');
     }
   };
 
@@ -71,8 +71,8 @@ export function WaitBanner({ flow, node }: { flow?: FlowData; node: Node }) {
         {hook && hookPath && (
           <>
             <br />
-            POST to <code className="font-mono text-foreground">{hookPath}</code>
-            {" "}· secret <code className="font-mono text-foreground">{hook.secret}</code>
+            POST to <code className="font-mono text-foreground">{hookPath}</code> · secret{' '}
+            <code className="font-mono text-foreground">{hook.secret}</code>
           </>
         )}
       </span>
@@ -81,10 +81,10 @@ export function WaitBanner({ flow, node }: { flow?: FlowData; node: Node }) {
           size="sm"
           variant="ghost"
           onClick={() => void copyCurl()}
-          disabled={copyState === "loading"}
+          disabled={copyState === 'loading'}
           aria-live="polite"
         >
-          <CopyIcon size={12} className={copyState === "loading" ? "animate-spin" : undefined} />
+          <CopyIcon size={12} className={copyState === 'loading' ? 'animate-spin' : undefined} />
           {COPY_LABEL[copyState]}
         </Button>
       )}

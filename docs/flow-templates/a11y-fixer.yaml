@@ -12,7 +12,7 @@ trigger:
 nodes:
   - key: a11y_fix
     type: agent
-    trigger: {type: auto}
+    trigger: { type: auto }
     config:
       mode: agent
       output: json
@@ -34,9 +34,9 @@ nodes:
         type: object
         required: [branch, branchName]
         properties:
-          branch: {type: string}
-          branchName: {type: string}
-      output_schema_ts: "{ branch: string, branchName: string }"
+          branch: { type: string }
+          branchName: { type: string }
+      output_schema_ts: '{ branch: string, branchName: string }'
   - key: pipeline
     type: builtin/pipeline
     trigger:
@@ -44,7 +44,7 @@ nodes:
       wait_for: pipeline
   - key: review
     type: builtin/review
-    trigger: {type: auto}
+    trigger: { type: auto }
   - key: resolve
     type: builtin/resolve
     trigger:
@@ -55,4 +55,4 @@ edges:
   - [a11y_fix, pipeline]
   - [pipeline, review]
   - [review, resolve]
-  - [resolve, pipeline, {kind: loop, condition: 'nodes.resolve.output.pushed = true'}]
+  - [resolve, pipeline, { kind: loop, condition: 'nodes.resolve.output.pushed = true' }]

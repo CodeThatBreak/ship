@@ -1,12 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import type { Database } from "../../../db/database";
-import { EVENT_KIND } from "../../constants/vocabulary";
-import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from "../constants/agentTools";
-import type { AgentToolAuth, AgentToolCall, AgentToolExecutor } from "../types/tools";
-import type { TransitionAuthority } from "../../runtime/transitions/nodeTransitions";
-import { ConflictError } from "../../../errors";
-import { RunSupersededError } from "../../errors/runSupersededError";
+import type { Database } from '../../../db/database';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../constants/agentTools';
+import type { AgentToolAuth, AgentToolCall, AgentToolExecutor } from '../types/tools';
+import type { TransitionAuthority } from '../../runtime/transitions/nodeTransitions';
+import { ConflictError } from '../../../errors';
+import { RunSupersededError } from '../../errors/runSupersededError';
 
 /**
  * `report_failure` (step 08, Invariant 10) — all agent kinds: the bounded
@@ -22,18 +22,18 @@ export class ReportFailureTool implements AgentToolExecutor {
 
   constructor(
     private readonly transitions: TransitionAuthority,
-    private readonly database: Database,
+    private readonly database: Database
   ) {}
 
   async execute(auth: AgentToolAuth, call: AgentToolCall): Promise<unknown> {
-    const reason = call.reason ?? "";
+    const reason = call.reason ?? '';
     const already = await this.database.prisma.event.findFirst({
       where: {
         nodeId: auth.nodeId,
         type: EVENT_KIND.AGENT_REPORTED_FAILURE,
         // the event's JSONB payload carries the attempt token (the durable
         // one-call-per-attempt fence)
-        data: { path: ["attemptId"], equals: auth.attemptId },
+        data: { path: ['attemptId'], equals: auth.attemptId },
       },
       select: { id: true },
     });
@@ -46,7 +46,7 @@ export class ReportFailureTool implements AgentToolExecutor {
         nodeKey: auth.nodeKey,
         nodeId: auth.nodeId,
         attemptId: auth.attemptId,
-        key: "agentReportedFailure",
+        key: 'agentReportedFailure',
       });
     } catch (e: unknown) {
       // the attempt lost the node between auth and the terminal write — the
@@ -67,7 +67,7 @@ export class ReportFailureTool implements AgentToolExecutor {
         runId: auth.runRowId,
         reason,
         ...(call.detail != null ? { detail: call.detail } : {}),
-      },
+      }
     );
     return { reported: true };
   }

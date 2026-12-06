@@ -1,9 +1,9 @@
-import { QueryClient, dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { loadNodeCatalog } from "@/loaders/templates";
-import { TemplateNodesCatalog } from "@/components/templates/TemplateNodesCatalog";
-import { queryKeys } from "@/constants/queryKeys";
+import { QueryClient, dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { loadNodeCatalog } from '@/loaders/templates';
+import { TemplateNodesCatalog } from '@/components/templates/TemplateNodesCatalog';
+import { queryKeys } from '@/constants/queryKeys';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 const catalogQueryDefaults = {
   staleTime: 30_000,

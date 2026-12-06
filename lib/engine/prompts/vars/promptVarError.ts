@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The typed error for prompt-variable strictness (prompt-mechanism.md §3.5):
@@ -14,20 +14,16 @@ import "server-only";
 export class PromptVarError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "PromptVarError";
+    this.name = 'PromptVarError';
   }
 
   /** A `required` registry var was missing or empty when its token rendered. */
   static requiredMissing(name: string, nodeKey: string): PromptVarError {
-    return new PromptVarError(
-      `required prompt variable {{${name}}} was not provided for the ${nodeKey} prompt`,
-    );
+    return new PromptVarError(`required prompt variable {{${name}}} was not provided for the ${nodeKey} prompt`);
   }
 
   /** An unregistered token appeared in engine-authored prompt text. */
   static unknownToken(name: string, nodeKey: string): PromptVarError {
-    return new PromptVarError(
-      `unknown prompt variable {{${name}}} in engine-authored prompt text (${nodeKey})`,
-    );
+    return new PromptVarError(`unknown prompt variable {{${name}}} in engine-authored prompt text (${nodeKey})`);
   }
 }

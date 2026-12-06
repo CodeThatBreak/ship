@@ -1,33 +1,33 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { Prisma } from "@prisma/client";
-import { Task } from "../../db/rows";
-import { NotFoundError, ValidationError } from "../../errors";
-import { NODE_STATUS } from "../constants/nodeStatus";
-import { nodeRegistry } from "../nodes/registry";
-import { hasAutoEntryPosition } from "./flowFactory/utils/entryPositionStart";
-import { worktreeManager } from "./worktreeLifecycle";
-import { deleteFlowChildRows } from "./flowFactory/utils/flowChildDeletes";
-import { parseRow } from "@/lib/db/ormRowHelpers";
-import type { NodeStore } from "./nodeStore";
-import type { RemovalTarget } from "./worktreeLifecycle/types/removalTarget";
-import { parseStartContract, validateAgainstContract } from "@/modules/startContract/utils";
-import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from "../templates/templateStore";
-import type { FlowFactoryHost } from "./flowEngineHost";
-import { resolveRunMode } from "../utils/runMode";
-import type { CreateFlowOptions } from "./types/flowFactory";
+import { db } from '../../db/app';
+import { Prisma } from '@prisma/client';
+import { Task } from '../../db/rows';
+import { NotFoundError, ValidationError } from '../../errors';
+import { NODE_STATUS } from '../constants/nodeStatus';
+import { nodeRegistry } from '../nodes/registry';
+import { hasAutoEntryPosition } from './flowFactory/utils/entryPositionStart';
+import { worktreeManager } from './worktreeLifecycle';
+import { deleteFlowChildRows } from './flowFactory/utils/flowChildDeletes';
+import { parseRow } from '@/lib/db/ormRowHelpers';
+import type { NodeStore } from './nodeStore';
+import type { RemovalTarget } from './worktreeLifecycle/types/removalTarget';
+import { parseStartContract, validateAgainstContract } from '@/modules/startContract/utils';
+import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from '../templates/templateStore';
+import type { FlowFactoryHost } from './flowEngineHost';
+import { resolveRunMode } from '../utils/runMode';
+import type { CreateFlowOptions } from './types/flowFactory';
 
 /** Flow creation and template-triggered starts. */
 export class FlowFactory {
-  private static readonly REPO_DELIVERY_KEY = "repo";
-  private static readonly EXEC_MODE_DELIVERY_KEY = "execution_mode";
-  private static readonly EXEC_MODE_DELIVERY_ALIAS = "harness";
-  private static readonly EXEC_MODE_VALUES = ["local", "cloud"] as const;
+  private static readonly REPO_DELIVERY_KEY = 'repo';
+  private static readonly EXEC_MODE_DELIVERY_KEY = 'execution_mode';
+  private static readonly EXEC_MODE_DELIVERY_ALIAS = 'harness';
+  private static readonly EXEC_MODE_VALUES = ['local', 'cloud'] as const;
 
   constructor(
     private readonly host: FlowFactoryHost,
-    private readonly nodeStore: NodeStore,
+    private readonly nodeStore: NodeStore
   ) {}
 
   /** Delete a flow tree: cancel active nodes, journal + background-drop the worktrees, delete the child tables in FK-safe order. */
@@ -55,7 +55,7 @@ export class FlowFactory {
     // durable waits die with the rows: cancelNode moved every running/waiting
     // node out of `waiting` (clearing wait_until), and the child-table delete
     // below removes the node rows entirely
-    await db.transaction(async (tx) => {
+    await db.transaction(async tx => {
       for (const fid of ids) {
         await deleteFlowChildRows(tx, fid);
       }
@@ -80,39 +80,49 @@ export class FlowFactory {
    * resolve listener's UI-create half, resolve-external-branch.md B1) —
    * all-manual entry templates wait for the user.
    */
-  async create(taskId: string, repoUrl: string, name?: string, opts: CreateFlowOptions = {}, tx?: Prisma.TransactionClient): Promise<string> {
+  async create(
+    taskId: string,
+    repoUrl: string,
+    name?: string,
+    opts: CreateFlowOptions = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<string> {
     const taskRow = await db.prisma.task.findUnique({ where: { id: taskId } });
-    if (!taskRow) throw new NotFoundError("task", taskId);
+    if (!taskRow) throw new NotFoundError('task', taskId);
     const task = parseRow(Task, taskRow, `task ${taskId}`);
     const repo = opts.repoId ? await db.repoById(opts.repoId) : undefined;
     if (repo) repoUrl = repo.cloudUrl;
-    const executionMode = opts.executionMode != null ? resolveRunMode(opts.executionMode) : "cloud";
-    if (executionMode === "local" && !repo?.localPath) {
-      throw new ValidationError(
-        "Local mode requires a repo registered on the Settings page with a local path.",
-      );
+    const executionMode = opts.executionMode != null ? resolveRunMode(opts.executionMode) : 'cloud';
+    if (executionMode === 'local' && !repo?.localPath) {
+      throw new ValidationError('Local mode requires a repo registered on the Settings page with a local path.');
     }
     const templateId = opts.templateId ?? SDLC_TEMPLATE_ID;
     const graph = await templateStore.graph(templateId);
-    if (!graph) throw new NotFoundError("flow template", templateId);
-    const declaredType = typeof graph.flowTrigger.taskType === "string" ? graph.flowTrigger.taskType : null;
+    if (!graph) throw new NotFoundError('flow template', templateId);
+    const declaredType = typeof graph.flowTrigger.taskType === 'string' ? graph.flowTrigger.taskType : null;
     if (declaredType && task.type !== declaredType) {
       throw new ValidationError(
         `task ${task.key} is a "${task.type}" task but template "${(await templateStore.flowTemplate(templateId))?.name ?? templateId}" ` +
-        `declares "${declaredType}" task context — pick a ${declaredType} task or change the template's task type`,
+          `declares "${declaredType}" task context — pick a ${declaredType} task or change the template's task type`
       );
     }
 
-    const id = db.uid("flow_");
+    const id = db.uid('flow_');
     const ts = db.now();
-    await db.transaction(async (exec) => {
+    await db.transaction(async exec => {
       await exec.flow.create({
         data: {
-          id, taskId, name: name ?? `${task.key} flow`, status: "active",
-          repoUrl, repoId: repo?.id ?? null, executionMode,
+          id,
+          taskId,
+          name: name ?? `${task.key} flow`,
+          status: 'active',
+          repoUrl,
+          repoId: repo?.id ?? null,
+          executionMode,
           templateId: graph.templateId,
           triggerPayload: opts.triggerPayload != null ? (opts.triggerPayload as never) : Prisma.DbNull,
-          createdAt: new Date(ts), updatedAt: new Date(ts),
+          createdAt: new Date(ts),
+          updatedAt: new Date(ts),
         },
       });
       await this.nodeStore.insertSnapshots(id, graph, { provisionWebhookHooks: true, ts }, exec);
@@ -133,69 +143,73 @@ export class FlowFactory {
 
   async startFromTemplate(templateId: string, payload: unknown, opts: { taskId?: string } = {}): Promise<string> {
     const t = await templateStore.flowTemplate(templateId);
-    if (!t) throw new NotFoundError("template", templateId);
+    if (!t) throw new NotFoundError('template', templateId);
     const trigger = (await templateStore.graph(templateId))?.flowTrigger ?? {};
-    const taskType = typeof trigger.taskType === "string" ? trigger.taskType : NO_TASK_TYPE;
-    const body = payload && typeof payload === "object" && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>) : {};
+    const taskType = typeof trigger.taskType === 'string' ? trigger.taskType : NO_TASK_TYPE;
+    const body =
+      payload && typeof payload === 'object' && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
     const deliveryRepoRaw: unknown = body[FlowFactory.REPO_DELIVERY_KEY];
-    const deliveryRepo = typeof deliveryRepoRaw === "string" ? deliveryRepoRaw.trim() : "";
+    const deliveryRepo = typeof deliveryRepoRaw === 'string' ? deliveryRepoRaw.trim() : '';
     const rawMode =
-      typeof body[FlowFactory.EXEC_MODE_DELIVERY_KEY] === "string"
+      typeof body[FlowFactory.EXEC_MODE_DELIVERY_KEY] === 'string'
         ? (body[FlowFactory.EXEC_MODE_DELIVERY_KEY] as string).trim().toLowerCase()
-        : typeof body[FlowFactory.EXEC_MODE_DELIVERY_ALIAS] === "string"
+        : typeof body[FlowFactory.EXEC_MODE_DELIVERY_ALIAS] === 'string'
           ? (body[FlowFactory.EXEC_MODE_DELIVERY_ALIAS] as string).trim().toLowerCase()
-          : "";
+          : '';
     const deliveryMode = (FlowFactory.EXEC_MODE_VALUES as readonly string[]).includes(rawMode)
-      ? (rawMode as "local" | "cloud") : undefined;
-    let repoId = typeof trigger.repoId === "string" ? trigger.repoId : "";
+      ? (rawMode as 'local' | 'cloud')
+      : undefined;
+    let repoId = typeof trigger.repoId === 'string' ? trigger.repoId : '';
     if (deliveryRepo) {
-      const deliveryRepoRow = await db.repoById(deliveryRepo)
-        ?? await db.repoByCloudUrl(deliveryRepo)
-        ?? (await db.listRepos()).find((r) => r.name === deliveryRepo);
+      const deliveryRepoRow =
+        (await db.repoById(deliveryRepo)) ??
+        (await db.repoByCloudUrl(deliveryRepo)) ??
+        (await db.listRepos()).find(r => r.name === deliveryRepo);
       if (!deliveryRepoRow) {
         throw new Error(
           `the delivery's "${FlowFactory.REPO_DELIVERY_KEY}" doesn't match a registered repo — ` +
-          `use the repo's id, URL or name`);
+            `use the repo's id, URL or name`
+        );
       }
       repoId = deliveryRepoRow.id;
     }
     if (!repoId) {
       throw new Error(
         `template "${t.name}" has no repo binding — schedule fires and webhook ` +
-        `deliveries auto-create flows, so either bind a repo in the template ` +
-        `editor's flow settings or pass "${FlowFactory.REPO_DELIVERY_KEY}" in the payload`);
+          `deliveries auto-create flows, so either bind a repo in the template ` +
+          `editor's flow settings or pass "${FlowFactory.REPO_DELIVERY_KEY}" in the payload`
+      );
     }
-    let taskId = typeof opts.taskId === "string" ? opts.taskId.trim() : "";
+    let taskId = typeof opts.taskId === 'string' ? opts.taskId.trim() : '';
     if (taskId) {
       const existing = await db.prisma.task.findUnique({ where: { id: taskId }, select: { type: true } });
-      if (!existing) throw new NotFoundError("task", taskId);
+      if (!existing) throw new NotFoundError('task', taskId);
       if (existing.type !== taskType) {
         throw new Error(
-          `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context — pick a ${taskType} task or change the template's task type`);
+          `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context — pick a ${taskType} task or change the template's task type`
+        );
       }
     } else {
       const latest = await db.prisma.task.findFirst({
         where: { type: taskType },
-        orderBy: { syncedAt: "desc" },
+        orderBy: { syncedAt: 'desc' },
         select: { id: true },
       });
       if (!latest) {
         throw new Error(
-          `template "${t.name}" runs on ${taskType} tasks but none are imported yet — import one on the task import screen first`);
+          `template "${t.name}" runs on ${taskType} tasks but none are imported yet — import one on the task import screen first`
+        );
       }
       taskId = latest.id;
     }
     const taskRow = await db.prisma.task.findUnique({ where: { id: taskId } });
-    if (!taskRow) throw new NotFoundError("task", taskId);
+    if (!taskRow) throw new NotFoundError('task', taskId);
     const task = parseRow(Task, taskRow, `task ${taskId}`);
     const repo = await db.repoById(repoId);
     if (!repo) {
-      throw new ValidationError(
-        "the template's bound repo no longer exists — rebind in the template editor",
-      );
+      throw new ValidationError("the template's bound repo no longer exists — rebind in the template editor");
     }
-    const startSpec = (await templateStore.graph(templateId))?.nodes.find((n) => n.defKey === nodeRegistry.entryKey());
+    const startSpec = (await templateStore.graph(templateId))?.nodes.find(n => n.defKey === nodeRegistry.entryKey());
     const contractFields = startSpec ? parseStartContract(startSpec.config) : [];
     if (contractFields.length) {
       const contractPayload: Record<string, unknown> = { ...body };
@@ -209,12 +223,17 @@ export class FlowFactory {
     }
     const id = await this.create(taskId, repo.cloudUrl, `${t.name} · ${new Date().toISOString()}`, {
       repoId,
-      executionMode: deliveryMode ?? (repo.localPath ? "local" : "cloud"),
+      executionMode: deliveryMode ?? (repo.localPath ? 'local' : 'cloud'),
       templateId,
       triggerPayload: payload,
       autoStart: true,
     });
-    await db.emitEvent(id, null, "lifecycle", `flow auto-created from the "${t.name}" template by a trigger — ${taskType} task ${task.key}`);
+    await db.emitEvent(
+      id,
+      null,
+      'lifecycle',
+      `flow auto-created from the "${t.name}" template by a trigger — ${taskType} task ${task.key}`
+    );
     return id;
   }
 }

@@ -19,13 +19,15 @@ import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { mcpSourcesOf } from '../../../templates/nodeConfig';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
-import { flowCtxHelper, type FlowContextHelper, type NodeSupport, type NodeTriggerRun } from '../../shared/nodeSharedExports';
+import {
+  flowCtxHelper,
+  type FlowContextHelper,
+  type NodeSupport,
+  type NodeTriggerRun,
+} from '../../shared/nodeSharedExports';
 import { nodeSupport } from '@/lib/composition/container';
 import { PlanInput, PlanOutput } from './schema';
-import {
-  AgentOutputError,
-  AGENT_OUTPUT_ERROR,
-} from '../../shared/agent/outputError/outputErrorExports';
+import { AgentOutputError, AGENT_OUTPUT_ERROR } from '../../shared/agent/outputError/outputErrorExports';
 import { firstViolation } from '../../shared/agent/outputError/utils/firstViolation';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { RecoveryResult } from '../../shared/types/recovery';
@@ -133,7 +135,9 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
    */
   async run(ctx: FlowCtx, input: PlanInput, config: Record<string, unknown>): Promise<RunOutcome> {
     if (!input.autoStart) {
-      throw new Error('the plan node runs only from its triggerRuns-materialized auto-start input — chat turns go through POST /api/flows/:id/chat');
+      throw new Error(
+        'the plan node runs only from its triggerRuns-materialized auto-start input — chat turns go through POST /api/flows/:id/chat'
+      );
     }
     if (!input.prompt) {
       throw new Error('the plan auto-start input carries no materialized prompt');
@@ -181,11 +185,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
    * Unified plan send (docs/architecture/plan-unified-turns.md): pre-publish or
    * whole-plan turns through one envelope + apply path.
    */
-  override async turn(
-    ctx: FlowCtx,
-    content: string,
-    opts?: ChatTurnOpts
-  ): Promise<string> {
+  override async turn(ctx: FlowCtx, content: string, opts?: ChatTurnOpts): Promise<string> {
     const config = this.parseRunConfig(await this.nodeConfig(ctx));
     const node = await this.node(ctx);
     const model = opts?.model ?? null;
@@ -197,20 +197,24 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     if (!latest) {
       const bootstrapInput = planBootstrapTurnInput(content);
 
-      return (await this.runPlanTurn(ctx, content, {
-        ...base,
-        turnKind: PlanTurnKind.PrePublish,
-        label: PLAN_CHAT_LABEL,
-        prompt: await this.prompt.whole(ctx, node, bootstrapInput),
-      })).reply;
+      return (
+        await this.runPlanTurn(ctx, content, {
+          ...base,
+          turnKind: PlanTurnKind.PrePublish,
+          label: PLAN_CHAT_LABEL,
+          prompt: await this.prompt.whole(ctx, node, bootstrapInput),
+        })
+      ).reply;
     }
 
-    return (await this.runPlanTurn(ctx, content, {
-      ...base,
-      turnKind: PlanTurnKind.Whole,
-      label: PLAN_CHAT_LABEL,
-      prompt: await this.prompt.refineTurn(ctx, content),
-    })).reply;
+    return (
+      await this.runPlanTurn(ctx, content, {
+        ...base,
+        turnKind: PlanTurnKind.Whole,
+        label: PLAN_CHAT_LABEL,
+        prompt: await this.prompt.refineTurn(ctx, content),
+      })
+    ).reply;
   }
 
   private async runPlanTurn(
@@ -231,10 +235,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     const priorInput = PlanInput.safeParse(node.input ?? {});
     const previousStatus =
       opts.previousStatus ??
-      resolvePlanTurnPreviousStatus(
-        node.status ?? "pending",
-        priorInput.success ? priorInput.data : null,
-      );
+      resolvePlanTurnPreviousStatus(node.status ?? 'pending', priorInput.success ? priorInput.data : null);
     const attemptId = node.attemptId;
     // One source of truth for the main agent id (step 05): the runs table via
     // `lastAgentId` — the node-row `agent_id` mirror lags the run row, so it
@@ -301,14 +302,19 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
       if (previousStatus == null) {
         throw new Error('chat turn cannot revert without a pre-claim status');
       }
-      await this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', previousStatus), agentId ? { agent_id: agentId } : {});
+      await this.revertChat(
+        ctx,
+        node,
+        attemptId,
+        toStatusOf('chatRevert', previousStatus),
+        agentId ? { agent_id: agentId } : {}
+      );
       return { reply: applied.reply, outcome: null };
     } catch (e: unknown) {
       if (e instanceof RunSupersededError) {
         return { reply: '', outcome: null };
       }
-      const revert = (status: string) =>
-        this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', status));
+      const revert = (status: string) => this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', status));
       if (e instanceof AgentOutputError && e.code === AGENT_OUTPUT_ERROR.AGENT_REPORTED) {
         await revert(previousStatus ?? 'awaiting_approval');
         return { reply: e.detail.reported?.reason ?? e.detail.message, outcome: null };
@@ -331,12 +337,17 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     node: NodeRow,
     attemptId: string | null,
     toStatus: EngineNodeStatus,
-    patch: Record<string, unknown> = {},
+    patch: Record<string, unknown> = {}
   ): Promise<void> {
     if (attemptId) {
       await this.support.applyTransitionFenced({
-        flowId: ctx.flow.id, nodeKey: node.nodeKey, nodeId: node.id, attemptId,
-        key: 'chatRevert', toStatus, patch,
+        flowId: ctx.flow.id,
+        nodeKey: node.nodeKey,
+        nodeId: node.id,
+        attemptId,
+        key: 'chatRevert',
+        toStatus,
+        patch,
       });
     } else {
       await this.support.applyTransition(ctx.flow.id, node.nodeKey, 'chatRevert', { toStatus, patch });
@@ -352,7 +363,10 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     try {
       recorded = this.inputSchema.parse(node.input ?? {});
     } catch (e: unknown) {
-      return { kind: 'manual', reason: `the recorded plan turn input is unparseable: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        kind: 'manual',
+        reason: `the recorded plan turn input is unparseable: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
 
     if (!recorded.planTurnKind) {
@@ -373,12 +387,21 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         // reply-only recovered turn: revert through the declared chatRevert
         const previousStatus = recorded.previousStatus ?? 'awaiting_approval';
         const agentId = await this.support.lastAgentId(node.id);
-        await this.revertChat(ctx, node, null, toStatusOf('chatRevert', previousStatus), agentId ? { agent_id: agentId } : {});
+        await this.revertChat(
+          ctx,
+          node,
+          null,
+          toStatusOf('chatRevert', previousStatus),
+          agentId ? { agent_id: agentId } : {}
+        );
         await this.support.emitLifecycle(ctx.flow.id, node.id, `recovered: ${note} (reply-only turn)`);
       }
       return { kind: 'recovered' };
     } catch (e: unknown) {
-      return { kind: 'manual', reason: `replaying the recorded plan turn failed: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        kind: 'manual',
+        reason: `replaying the recorded plan turn failed: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
   }
 
@@ -389,7 +412,11 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
    * plan body (config knob or default) with the ticket vars. Refinements are
    * conversation turns (`chat()`), so this always serves the `plan` template.
    */
-  async previewPrompt(ctx: FlowCtx, node: NodeRow | null, _params: PromptPreviewParams): Promise<NodePromptPreview | null> {
+  async previewPrompt(
+    ctx: FlowCtx,
+    node: NodeRow | null,
+    _params: PromptPreviewParams
+  ): Promise<NodePromptPreview | null> {
     void _params;
     const configBody = await nodeRoles.previewBody(this, node);
     const asm = prompts.assemblePrompt(

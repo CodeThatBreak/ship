@@ -11,23 +11,23 @@
  *
  * Runs against the isolated dockerized Postgres test database (AGENTS.md §1).
  */
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
+import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
 
 assignTestDatabase();
 
-const { db } = await import("@/lib/db/app");
-const { flowEngine } = await import("@/lib/engine/flowEngine");
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
-const { TRIGGER_SOURCE } = await import("@/lib/engine/runtime/triggers/constants/triggerSources");
-const { ERROR_CODE } = await import("@/lib/errors");
-const { FLOW_ACTION } = await import("@/constants/flow");
-const { FlowHarness } = await import("@/tests/helpers/flowHarness");
-const { registerFakeGitHost } = await import("@/tests/helpers/fakeGitHost");
-const { POST } = await import("@/app/api/flows/[id]/action/route");
+const { db } = await import('@/lib/db/app');
+const { flowEngine } = await import('@/lib/engine/flowEngine');
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
+const { TRIGGER_SOURCE } = await import('@/lib/engine/runtime/triggers/constants/triggerSources');
+const { ERROR_CODE } = await import('@/lib/errors');
+const { FLOW_ACTION } = await import('@/constants/flow');
+const { FlowHarness } = await import('@/tests/helpers/flowHarness');
+const { registerFakeGitHost } = await import('@/tests/helpers/fakeGitHost');
+const { POST } = await import('@/app/api/flows/[id]/action/route');
 
-let harness: import("@/tests/helpers/flowHarness").FlowHarness;
+let harness: import('@/tests/helpers/flowHarness').FlowHarness;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -43,22 +43,25 @@ afterEach(() => {
 const callAction = (flowId: string, body: unknown): Promise<Response> =>
   POST(
     new Request(`http://localhost/api/flows/${flowId}/action`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }),
-    { params: Promise.resolve({ id: flowId }) },
+    { params: Promise.resolve({ id: flowId }) }
   );
 
 describe("the pipeline action's branch lever (H1)", () => {
-  it("pipeline + branch: the route claims the gate and the run input carries branchName", async () => {
+  it('pipeline + branch: the route claims the gate and the run input carries branchName', async () => {
     // a manual-trigger gate: a cold flow the user attaches to explicitly
     // (J3/J4 — an auto gate would have started at creation, J1)
-    const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-    const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'manual' } }],
+      []
+    );
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+    const postTerminal = vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
-    const res = await callAction(flowId, { action: FLOW_ACTION.PIPELINE, branch: "feat/external" });
+    const res = await callAction(flowId, { action: FLOW_ACTION.PIPELINE, branch: 'feat/external' });
     expect(res.status).toBe(200);
 
     // the background run carries the branch into the gate input
@@ -66,67 +69,76 @@ describe("the pipeline action's branch lever (H1)", () => {
     await vi.waitFor(() => expect(postTerminal).toHaveBeenCalledTimes(1));
     const [calledFlowId, nodeKey, input] = runNode.mock.calls[0] ?? [];
     expect(calledFlowId).toBe(flowId);
-    expect(nodeKey).toBe("pipeline");
+    expect(nodeKey).toBe('pipeline');
     expect(input).toMatchObject({
-      branchName: "feat/external",
+      branchName: 'feat/external',
       pipelineId: null,
       message: null,
       model: null,
     });
     // the claim went through the gateway's transition door
-    const claims = flowEngine.transitions.records(flowId).filter((r) => r.key === "manualStage");
+    const claims = flowEngine.transitions.records(flowId).filter(r => r.key === 'manualStage');
     expect(claims).toHaveLength(1);
     expect(postTerminal).toHaveBeenCalledTimes(1);
   });
 
-  it("pipeline + nodeKey routes the action to the selected pipeline instance", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
-    const gateKey = vi.spyOn(flowEngine, "gateKey");
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-    const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+  it('pipeline + nodeKey routes the action to the selected pipeline instance', async () => {
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'manual' } }],
+      []
+    );
+    const gateKey = vi.spyOn(flowEngine, 'gateKey');
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+    const postTerminal = vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
     const res = await callAction(flowId, {
       action: FLOW_ACTION.PIPELINE,
-      nodeKey: "pipeline",
+      nodeKey: 'pipeline',
     });
     expect(res.status).toBe(200);
 
     await vi.waitFor(() => expect(runNode).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(postTerminal).toHaveBeenCalledTimes(1));
     expect(gateKey).not.toHaveBeenCalled();
-    expect(runNode.mock.calls[0]?.[1]).toBe("pipeline");
-    expect(postTerminal).toHaveBeenCalledWith(flowId, "pipeline");
+    expect(runNode.mock.calls[0]?.[1]).toBe('pipeline');
+    expect(postTerminal).toHaveBeenCalledWith(flowId, 'pipeline');
 
-    const claims = flowEngine.transitions.records(flowId).filter((r) => r.key === "manualStage");
+    const claims = flowEngine.transitions.records(flowId).filter(r => r.key === 'manualStage');
     expect(claims).toHaveLength(1);
-    expect(claims[0]).toMatchObject({ nodeKey: "pipeline", actor: "user" });
+    expect(claims[0]).toMatchObject({ nodeKey: 'pipeline', actor: 'user' });
   });
 
-  it("pipeline rejects an explicitly selected non-pipeline node before any claim", async () => {
-    const flowId = await harness.seedInlineFlow([
-      { key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } },
-      { key: "build", def: "nt_build", trigger: { type: "manual" } },
-    ], []);
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
+  it('pipeline rejects an explicitly selected non-pipeline node before any claim', async () => {
+    const flowId = await harness.seedInlineFlow(
+      [
+        { key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'manual' } },
+        { key: 'build', def: 'nt_build', trigger: { type: 'manual' } },
+      ],
+      []
+    );
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
 
-    const res = await callAction(flowId, { action: FLOW_ACTION.PIPELINE, nodeKey: "build" });
+    const res = await callAction(flowId, { action: FLOW_ACTION.PIPELINE, nodeKey: 'build' });
     expect(res.status).toBe(400);
     const body: unknown = await res.json();
     expect(body).toMatchObject({
       code: ERROR_CODE.INVALID_INPUT,
-      error: expect.stringContaining("not a pipeline node"),
+      error: expect.stringContaining('not a pipeline node'),
     });
     expect(runNode).not.toHaveBeenCalled();
-    expect(flowEngine.transitions.records(flowId).filter((r) => r.key === "manualStage")).toHaveLength(0);
+    expect(flowEngine.transitions.records(flowId).filter(r => r.key === 'manualStage')).toHaveLength(0);
   });
 
   it.each([TRIGGER_SOURCE.POLLER, TRIGGER_SOURCE.WEBHOOK])(
-    "omitting nodeKey preserves the gateKey fallback for %s callers",
-    async (source) => {
-      const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
-      const gateKey = vi.spyOn(flowEngine, "gateKey");
-      const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-      const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+    'omitting nodeKey preserves the gateKey fallback for %s callers',
+    async source => {
+      const flowId = await harness.seedInlineFlow(
+        [{ key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'manual' } }],
+        []
+      );
+      const gateKey = vi.spyOn(flowEngine, 'gateKey');
+      const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+      const postTerminal = vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
       const result = await flowEngine.chain.triggerPipelineGate(flowId, undefined, undefined, source);
       expect(result.started).toBe(true);
@@ -135,45 +147,51 @@ describe("the pipeline action's branch lever (H1)", () => {
       await vi.waitFor(() => expect(postTerminal).toHaveBeenCalledTimes(1));
       expect(gateKey).toHaveBeenCalledOnce();
       expect(gateKey).toHaveBeenCalledWith(flowId);
-      expect(runNode.mock.calls[0]?.[1]).toBe("pipeline");
-      const claims = flowEngine.transitions.records(flowId).filter((r) => r.key === "manualStage");
+      expect(runNode.mock.calls[0]?.[1]).toBe('pipeline');
+      const claims = flowEngine.transitions.records(flowId).filter(r => r.key === 'manualStage');
       expect(claims).toHaveLength(1);
-      expect(claims[0]?.nodeKey).toBe("pipeline");
-    },
+      expect(claims[0]?.nodeKey).toBe('pipeline');
+    }
   );
 
-  it("pipeline + message passes developer direction into the gate input", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-    const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+  it('pipeline + message passes developer direction into the gate input', async () => {
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'manual' } }],
+      []
+    );
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+    const postTerminal = vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
     const res = await callAction(flowId, {
       action: FLOW_ACTION.PIPELINE,
-      message: "Fix the flaky integration test first.",
+      message: 'Fix the flaky integration test first.',
     });
     expect(res.status).toBe(200);
 
     await vi.waitFor(() => expect(runNode).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(postTerminal).toHaveBeenCalledTimes(1));
     expect(runNode.mock.calls[0]?.[2]).toMatchObject({
-      message: "Fix the flaky integration test first.",
+      message: 'Fix the flaky integration test first.',
     });
   });
 
-  it("pipeline without nodeKey or branch keeps the gate fallback and null branch input", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "pipeline", def: "nt_pipeline", trigger: { type: "manual" } }], []);
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-    const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+  it('pipeline without nodeKey or branch keeps the gate fallback and null branch input', async () => {
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'manual' } }],
+      []
+    );
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+    const postTerminal = vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
     const res = await callAction(flowId, { action: FLOW_ACTION.PIPELINE });
     expect(res.status).toBe(200);
 
     await vi.waitFor(() => expect(runNode).toHaveBeenCalledTimes(1));
     await vi.waitFor(() => expect(postTerminal).toHaveBeenCalledTimes(1));
-    expect(runNode.mock.calls[0]?.[1]).toBe("pipeline");
+    expect(runNode.mock.calls[0]?.[1]).toBe('pipeline');
     expect(runNode.mock.calls[0]?.[2]).toMatchObject({ branchName: null });
-    const claims = flowEngine.transitions.records(flowId).filter((r) => r.key === "manualStage");
+    const claims = flowEngine.transitions.records(flowId).filter(r => r.key === 'manualStage');
     expect(claims).toHaveLength(1);
-    expect(claims[0]?.nodeKey).toBe("pipeline");
+    expect(claims[0]?.nodeKey).toBe('pipeline');
   });
 });

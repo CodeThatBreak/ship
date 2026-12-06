@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { BranchStore } from "./branchStore/branchStore";
+import { BranchStore } from './branchStore/branchStore';
 
 /**
  * Shared branch store (decision Q9 — plain module const): branch rows are

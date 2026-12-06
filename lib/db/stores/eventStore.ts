@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { EventRow } from "../rows";
-import type { Database, QueryExecutor } from "../database";
+import { EventRow } from '../rows';
+import type { Database, QueryExecutor } from '../database';
 
 /** Append-only event log (drives the live activity feed + polling). */
 export class EventStore {
@@ -10,14 +10,14 @@ export class EventStore {
   async listEvents(flowId: string, after: string, limit: number) {
     const rows = await this.db.prisma.event.findMany({
       where: { flowId, id: { gt: after } },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       take: limit,
     });
     const decoded: EventRow[] = [];
     for (const raw of rows) {
       const result = EventRow.safeParse(raw);
       if (result.success) decoded.push(result.data);
-      else console.error("[rows] skipping undecodable row", { rowId: raw.id, issues: result.error.issues });
+      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
     }
     return decoded;
   }
@@ -25,14 +25,14 @@ export class EventStore {
   async listEventsTail(flowId: string, limit: number) {
     const rows = await this.db.prisma.event.findMany({
       where: { flowId },
-      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
     const decoded: EventRow[] = [];
     for (const raw of rows) {
       const result = EventRow.safeParse(raw);
       if (result.success) decoded.push(result.data);
-      else console.error("[rows] skipping undecodable row", { rowId: raw.id, issues: result.error.issues });
+      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
     }
     return decoded.reverse();
   }
@@ -43,11 +43,11 @@ export class EventStore {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor,
+    tx?: QueryExecutor
   ): Promise<void> {
     await (tx ?? this.db.prisma).event.create({
       data: {
-        id: this.db.uid("ev_"),
+        id: this.db.uid('ev_'),
         flowId,
         nodeId,
         type,

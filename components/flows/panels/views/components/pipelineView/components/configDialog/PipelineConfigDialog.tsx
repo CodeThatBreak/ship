@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import { AlertTriangle } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+import { AlertTriangle } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -10,11 +10,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
-import type { PipelineConfigFormState } from "../../types/pipelineConfigDialog";
-import { PipelineConfigFields } from "./PipelineConfigFields";
+} from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Spinner } from '@/components/ui/spinner';
+import type { PipelineConfigFormState } from '../../types/pipelineConfigDialog';
+import { PipelineConfigFields } from './PipelineConfigFields';
 
 export interface PipelineConfigDialogProps {
   open: boolean;
@@ -24,24 +24,20 @@ export interface PipelineConfigDialogProps {
 
 function formError(form: PipelineConfigFormState): string | null {
   if (form.submissionError) return form.submissionError;
-  if (form.validationError?.field === "form") {
+  if (form.validationError?.field === 'form') {
     return form.validationError.message;
   }
   return null;
 }
 
-export function PipelineConfigDialog({
-  open,
-  onOpenChange,
-  form,
-}: PipelineConfigDialogProps) {
+export function PipelineConfigDialog({ open, onOpenChange, form }: PipelineConfigDialogProps) {
   const error = formError(form);
   const disabled = form.isSubmitting;
 
   return (
     <Dialog
       open={open}
-      onOpenChange={(nextOpen) => {
+      onOpenChange={nextOpen => {
         if (!disabled) onOpenChange(nextOpen);
       }}
     >
@@ -53,7 +49,7 @@ export function PipelineConfigDialog({
           noValidate
           className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
           aria-busy={disabled}
-          onSubmit={(event) => {
+          onSubmit={event => {
             event.preventDefault();
             void form.submit();
           }}
@@ -78,12 +74,7 @@ export function PipelineConfigDialog({
           </ScrollArea>
 
           <DialogFooter className="border-t border-border px-5 py-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" disabled={disabled} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={disabled}>

@@ -1,12 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeRow } from "../../../../db/rows";
-import { z } from "zod";
-import { localGit } from "../../../../git/local";
-import { gitHostRegistry, type GitHostResolver } from "../../../ports/gitHost";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import { prompts } from "../../../prompts/promptLibrary";
+import type { NodeRow } from '../../../../db/rows';
+import { z } from 'zod';
+import { localGit } from '../../../../git/local';
+import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import { prompts } from '../../../prompts/promptLibrary';
 import {
   AgentRunNode,
   flowCtxHelper,
@@ -17,46 +17,46 @@ import {
   type NodePromptPreview,
   type PromptPreviewParams,
   type RunOutcome,
-} from "../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import type { AgentRunner } from "../../../harness/harnessExports";
-import { agentRunner } from "../../../harness/harnessExports";
-import { AgentOutputError } from "../../shared/agent/outputError/outputErrorExports";
-import type { NodeCapabilities } from "../../shared/capabilities";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { ConfigField } from "../../../templates/nodeConfig";
-import { mcpSourcesSchema } from "../../../templates/schemas/mcpSources";
-import { configString, mcpSourcesOf, mcpSourceConfigFields } from "../../../templates/nodeConfig";
-import { mrTargetResolver } from "../../shared/mrTargetResolver";
-import { worktreeManager } from "../../../runtime/worktreeLifecycle";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { isMrClosed } from "./constants/mrStates";
-import { RECHECK_MS } from "./constants/runFacts";
-import { RESOLVE_CHAT_HINT } from "./constants/chatHint";
-import { MR_MERGED_BEFORE_EVENT, MR_MERGED_BEFORE_REPLY } from "./utils/finishNotes";
-import { ResolveConsumes, ResolveInput, ResolveOutput, RESOLVE_RESPONSE_JSON_SCHEMA } from "./schema";
-import { ResolveOutputContract } from "./resolveContract";
-import { ResolveFinisher } from "./resolveFinisher";
+} from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import type { AgentRunner } from '../../../harness/harnessExports';
+import { agentRunner } from '../../../harness/harnessExports';
+import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
+import type { NodeCapabilities } from '../../shared/capabilities';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import type { ConfigField } from '../../../templates/nodeConfig';
+import { mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
+import { configString, mcpSourcesOf, mcpSourceConfigFields } from '../../../templates/nodeConfig';
+import { mrTargetResolver } from '../../shared/mrTargetResolver';
+import { worktreeManager } from '../../../runtime/worktreeLifecycle';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { isMrClosed } from './constants/mrStates';
+import { RECHECK_MS } from './constants/runFacts';
+import { RESOLVE_CHAT_HINT } from './constants/chatHint';
+import { MR_MERGED_BEFORE_EVENT, MR_MERGED_BEFORE_REPLY } from './utils/finishNotes';
+import { ResolveConsumes, ResolveInput, ResolveOutput, RESOLVE_RESPONSE_JSON_SCHEMA } from './schema';
+import { ResolveOutputContract } from './resolveContract';
+import { ResolveFinisher } from './resolveFinisher';
 
 /** The resolve kind's node definition (§T3 chain resolve role, §T4 refinable): a debounced quiet-period re-resolution of review comments, driven by the declared contract/config below. Definition only — execution lives in the kind's collaborators (finisher, effects); this class never runs the agent itself. */
 export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
   readonly key = NODE_KEYS.RESOLVE;
-  readonly label = "Resolve";
+  readonly label = 'Resolve';
   /** §T4: chat messages refine the resolve — re-run with them as instructions.
    *  The first turn before a run carries the resolve prompt body (composer-as-
    *  prompt, plan's precedent); later ones the instructions. */
   override readonly capabilities: NodeCapabilities = {
-    panelTitle: "Comment resolution",
+    panelTitle: 'Comment resolution',
     refinable: true,
     promptNode: NODE_KEYS.RESOLVE,
-    startLabel: "Resolve comments",
+    startLabel: 'Resolve comments',
   };
   /** Engine-dispatch metadata (§T3): the resolve kind occupies the chain's resolve role. */
   override readonly chainRole = NODE_KEYS.RESOLVE;
   readonly promptKeys = [NODE_KEYS.RESOLVE] as const;
   override readonly promptSections = [NODE_KEYS.RESOLVE] as const;
   readonly order = 50;
-  override readonly edges = [[NODE_KEYS.PIPELINE, "loop"]] as const;
+  override readonly edges = [[NODE_KEYS.PIPELINE, 'loop']] as const;
 
   readonly inputSchema = ResolveInput;
   readonly outputSchema = ResolveOutput;
@@ -71,8 +71,18 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     mcp_sources: mcpSourcesSchema,
   });
   override readonly configFields = [
-    { key: "prompt_body", label: "Prompt body", type: "text", help: "User-editable prompt body; internal contracts re-appended automatically." },
-    { key: "quiet_minutes", label: "Quiet period (min)", type: "number", help: "Minutes of comment quiet before the debounced resolve fires. Empty = 10." },
+    {
+      key: 'prompt_body',
+      label: 'Prompt body',
+      type: 'text',
+      help: 'User-editable prompt body; internal contracts re-appended automatically.',
+    },
+    {
+      key: 'quiet_minutes',
+      label: 'Quiet period (min)',
+      type: 'number',
+      help: 'Minutes of comment quiet before the debounced resolve fires. Empty = 10.',
+    },
     ...mcpSourceConfigFields,
   ] as const satisfies readonly ConfigField[];
 
@@ -86,7 +96,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     runner: AgentRunner = agentRunner,
     ctxHelper: FlowContextHelper = flowCtxHelper,
     gitHosts: GitHostResolver = gitHostRegistry,
-    recheckMs: number = RECHECK_MS,
+    recheckMs: number = RECHECK_MS
   ) {
     super(support, runner, ctxHelper);
     this.contract = new ResolveOutputContract();
@@ -100,22 +110,26 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
    * (run data, computed at run time). Pre-MR flows (the composer's bulk read
    * renders this preview) keep the flow's configured branch.
    */
-  async previewPrompt(ctx: FlowCtx, node: NodeRow | null, params: PromptPreviewParams): Promise<NodePromptPreview | null> {
+  async previewPrompt(
+    ctx: FlowCtx,
+    node: NodeRow | null,
+    params: PromptPreviewParams
+  ): Promise<NodePromptPreview | null> {
     const configBody = await nodeRoles.previewBody(this, node);
     const mrBranch = ctx.flow.mrIid
       ? (await mrTargetResolver.resolve(ctx, null)).mrBranch
-      : ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
+      : (ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx));
     const contractDirective = AgentOutputError.directive(RESOLVE_RESPONSE_JSON_SCHEMA);
     const asm = prompts.assemblePrompt(
       NODE_KEYS.RESOLVE,
       {
-        "run.branch": mrBranch ?? undefined,
-        "dev.message": params.instructions ? `Developer instructions: ${params.instructions}` : "",
-        "mr.comments": "",
-        "engine.contract": contractDirective,
-        "run.setupNote": "",
+        'run.branch': mrBranch ?? undefined,
+        'dev.message': params.instructions ? `Developer instructions: ${params.instructions}` : '',
+        'mr.comments': '',
+        'engine.contract': contractDirective,
+        'run.setupNote': '',
       },
-      { body: configBody },
+      { body: configBody }
     );
     return { templateKey: NODE_KEYS.RESOLVE, configBody, assembly: asm };
   }
@@ -125,20 +139,20 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     if (!repoUrl) {
       // G17: fail loudly instead of falling back to an empty repoUrl that the
       // host registry and pushes would then silently consume
-      throw new Error("resolve needs a repository URL — the flow has no repo configured");
+      throw new Error('resolve needs a repository URL — the flow has no repo configured');
     }
     const node = await this.node(ctx);
     const { mrIid, mrBranch } = await mrTargetResolver.resolve(ctx, rawInput.branchName);
 
     const mode = this.ctxHelper.execMode(ctx);
-    const label = rawInput.branchName ? `resolve (${rawInput.branchName})` : "resolve";
+    const label = rawInput.branchName ? `resolve (${rawInput.branchName})` : 'resolve';
     const settingSources = mcpSourcesOf(config);
 
     // the prompt-body knob folds into the per-run prompt override path —
     // rebuilt through the schema (G16: no mutation, no cast)
     let input = ResolveInput.parse(rawInput);
     if (!input.prompt) {
-      const body = configString(config, "prompt_body");
+      const body = configString(config, 'prompt_body');
       if (body) input = ResolveInput.parse({ ...input, prompt: body, promptIsBody: true });
     }
 
@@ -147,10 +161,10 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
       // no effects run — every count is zero and `pushed` stays false: nothing
       // was verified on the remote MR head
       return await this.applyOutcome(ctx, {
-        status: "done",
+        status: 'done',
         output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
-        event: "no open comments",
-        reply: "No open comments.",
+        event: 'no open comments',
+        reply: 'No open comments.',
       });
     }
 
@@ -163,7 +177,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     // already read at capture, so the gate is free)
     if (isMrClosed(before.mrState)) {
       return await this.applyOutcome(ctx, {
-        status: "done",
+        status: 'done',
         output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
         event: MR_MERGED_BEFORE_EVENT,
         reply: MR_MERGED_BEFORE_REPLY,
@@ -173,7 +187,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     let worktree: string | null = null;
     let setupNote: string | null = null;
     let flushedPush = false;
-    if (mode === "local" && mrBranch) {
+    if (mode === 'local' && mrBranch) {
       // comment fixes run in the flow's worktree (same tree the build used;
       // ensure is a no-op/reuse when it already exists with mrBranch checked out)
       const binding = await worktreeManager.ensureFlowWorktree(ctx, mrBranch, { nodeId: node.id });
@@ -185,7 +199,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
       const lp = this.ctxHelper.localPath(ctx);
       if (lp) {
         const ahead = await localGit
-          .localBranchState(lp, mrBranch, ctx.repo?.defaultBranch ?? "main")
+          .localBranchState(lp, mrBranch, ctx.repo?.defaultBranch ?? 'main')
           .catch(() => null);
         if (ahead && ahead.unpushedAhead > 0) {
           // F-R10: the flush is best-effort — classified emit happens inside
@@ -208,10 +222,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
       }
     }
 
-    const presented = this.contract.presentComments(
-      open,
-      await this.support.agentReplies(ctx.flow.id, mrIid),
-    );
+    const presented = this.contract.presentComments(open, await this.support.agentReplies(ctx.flow.id, mrIid));
     // the loud-cap contract: a cap that bit is announced to the agent in-prompt
     // AND logged once here, naming what was capped
     if (presented.truncations.length > 0) {
@@ -219,31 +230,30 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
         ctx.flow.id,
         node.id,
         EVENT_KIND.LOG,
-        `resolve prompt comment data truncated: ${presented.truncations.join("; ")}`,
+        `resolve prompt comment data truncated: ${presented.truncations.join('; ')}`
       );
     }
     const contractDirective = AgentOutputError.directive(RESOLVE_RESPONSE_JSON_SCHEMA);
 
     // byte-parity rule (I7): internal-block whitespace is normalized inside
     // PromptLibrary — one assembly for the default and the prompt-body path
-    const prompt = prompts
-      .assemblePrompt(
-        NODE_KEYS.RESOLVE,
-        {
-          "run.branch": mrBranch ?? undefined,
-          "dev.message": input.instructions ? `Developer instructions: ${input.instructions}` : "",
-          "mr.comments": presented.text,
-          "engine.contract": contractDirective,
-          "run.setupNote": setupNote ?? "",
-        },
-        input.prompt ? { body: input.prompt } : {},
-      ).final;
+    const prompt = prompts.assemblePrompt(
+      NODE_KEYS.RESOLVE,
+      {
+        'run.branch': mrBranch ?? undefined,
+        'dev.message': input.instructions ? `Developer instructions: ${input.instructions}` : '',
+        'mr.comments': presented.text,
+        'engine.contract': contractDirective,
+        'run.setupNote': setupNote ?? '',
+      },
+      input.prompt ? { body: input.prompt } : {}
+    ).final;
 
     return this.execute(ctx, {
       input: { ...input, prompt },
       prompt,
       agent: {
-        mode: "agent",
+        mode: 'agent',
         name: `${label} ${ctx.task.key}`,
         startingRef: mrBranch ?? undefined,
         cwd: worktree ?? undefined,
@@ -251,7 +261,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
         settingSources,
       },
       label,
-      finalize: (result) =>
+      finalize: result =>
         this.finisher.finish(ctx, input, result, {
           node,
           repoUrl,
@@ -292,7 +302,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
       const outcome = await this.run(
         ctx,
         ResolveInput.parse({ prompt: content, promptIsBody: true, model: model ?? null }),
-        await this.nodeConfig(ctx),
+        await this.nodeConfig(ctx)
       );
       return outcome.reply;
     }
@@ -308,23 +318,26 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
    * seam emits — never an empty-ledger re-apply of already-applied effects).
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== "finished") {
-      return { kind: "manual", reason: `the resolve run ended with ${result.status}` };
+    if (result.status !== 'finished') {
+      return { kind: 'manual', reason: `the resolve run ended with ${result.status}` };
     }
     try {
       const repoUrl = ctx.flow.repoUrl;
-      if (!repoUrl) return { kind: "manual", reason: "the flow has no repository URL" };
+      if (!repoUrl) return { kind: 'manual', reason: 'the flow has no repository URL' };
       const outcome = await this.finisher.recoverOutcome(
         ctx,
         node,
         result,
         repoUrl,
-        mcpSourcesOf(await this.nodeConfig(ctx)),
+        mcpSourcesOf(await this.nodeConfig(ctx))
       );
       await this.applyOutcome(ctx, outcome, { note: `recovered: ${note}` });
-      return { kind: "recovered" };
+      return { kind: 'recovered' };
     } catch (e: unknown) {
-      return { kind: "manual", reason: `replaying the resolve run failed: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        kind: 'manual',
+        reason: `replaying the resolve run failed: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
   }
 }

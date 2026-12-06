@@ -30,16 +30,16 @@ export type WorktreeStatus = {
 };
 
 function str(v: unknown): string {
-  return typeof v === "string" ? v : "";
+  return typeof v === 'string' ? v : '';
 }
 
 function optStr(v: unknown): string | undefined {
-  return typeof v === "string" && v ? v : undefined;
+  return typeof v === 'string' && v ? v : undefined;
 }
 
 /** The list row selects the task relation as `{ key, summary }` (Prisma row). */
 function taskOf(v: unknown): { key: string; summary: string } {
-  if (typeof v !== "object" || v === null || Array.isArray(v)) return { key: "", summary: "" };
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return { key: '', summary: '' };
   const t = v as Record<string, unknown>;
   return { key: str(t.key), summary: str(t.summary) };
 }
@@ -67,7 +67,5 @@ export function flowSummary(row: Record<string, unknown>): FlowSummary {
 /** Narrow a list of engine flow rows, dropping rows without an id. */
 export function flowSummaries(rows: readonly unknown[] | undefined): FlowSummary[] {
   if (!Array.isArray(rows)) return [];
-  return rows
-    .map((r) => flowSummary(r as Record<string, unknown>))
-    .filter((f) => f.id);
+  return rows.map(r => flowSummary(r as Record<string, unknown>)).filter(f => f.id);
 }

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** Typed error for node-trigger parse failures — the canonical trigger parser
  *  (`nodeTrigger.ts`) throws it for any payload violating the trigger contract
@@ -7,6 +7,6 @@ import "server-only";
 export class NodeTriggerError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "NodeTriggerError";
+    this.name = 'NodeTriggerError';
   }
 }

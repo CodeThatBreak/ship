@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { ToolDescriptor } from "../agentTools/types/tools";
-import type { SettingSource } from "../templates/schemas/mcpSources";
+import type { ToolDescriptor } from '../agentTools/types/tools';
+import type { SettingSource } from '../templates/schemas/mcpSources';
 
 /**
  * Task 16 (design C2): the recorded effective tool/MCP policy — the `env`
@@ -13,7 +13,7 @@ import type { SettingSource } from "../templates/schemas/mcpSources";
  */
 
 /** The recorded-input blob key the policy rides (sibling of `prompt`/`prompt_source`). */
-export const TOOL_POLICY_INPUT_KEY = "tool_policy";
+export const TOOL_POLICY_INPUT_KEY = 'tool_policy';
 
 /**
  * The ambient setting layers a cloud runtime always loads — project/team/
@@ -21,13 +21,13 @@ export const TOOL_POLICY_INPUT_KEY = "tool_policy";
  * servers sit outside the `SettingSource` vocabulary). The `mcp_sources` knob
  * is local-runtime only: the cloud adapter never forwards it.
  */
-export const CLOUD_AMBIENT_SETTING_SOURCES: readonly SettingSource[] = ["project", "team", "plugins"];
+export const CLOUD_AMBIENT_SETTING_SOURCES: readonly SettingSource[] = ['project', 'team', 'plugins'];
 
 /** The effective tool/MCP policy one run ran under. */
 export interface RecordedToolPolicy {
   /** The engine tools the run's prompt block advertised AND the agent-tools
    *  endpoint enforces — the `agentTools()` ∩ declared seam (Invariant 10). */
-  tools: ToolDescriptor["name"][];
+  tools: ToolDescriptor['name'][];
   /** The ambient setting layers the runtime loaded: cloud = its fixed ambient
    *  set; local = the requested layers (empty = the SDK default, inline only). */
   settingSources: SettingSource[];

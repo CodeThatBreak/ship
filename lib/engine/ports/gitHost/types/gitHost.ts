@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 export type ChangeRequestDiffs = {
   changes: { oldPath: string; newPath: string; diff: string }[];
@@ -41,7 +41,7 @@ export interface ChangeRequest {
 /** Host context for posting a review comment on a specific diff line. */
 export type InlineCommentPositionContext = {
   diffRefs: ChangeRequestDiffRefs | null | undefined;
-  changes: ChangeRequestDiffs["changes"];
+  changes: ChangeRequestDiffs['changes'];
 };
 
 export type InlineCommentInput = {
@@ -119,14 +119,14 @@ export interface CreateChangeRequestInput {
 /** A normalized webhook delivery from a git host. */
 export type HostWebhookEvent =
   | {
-      kind: "cr_comment";
+      kind: 'cr_comment';
       projectId: number;
       projectUrl: string;
       crNumber: number;
       comment: HostComment;
     }
   | {
-      kind: "pipeline";
+      kind: 'pipeline';
       projectId: number;
       projectUrl: string;
       /** null for non-CR pipeline events */
@@ -161,7 +161,7 @@ export interface GitHostClient {
   createInlineComment(
     crNumber: number,
     input: InlineCommentInput,
-    positionContext: InlineCommentPositionContext,
+    positionContext: InlineCommentPositionContext
   ): Promise<unknown>;
   resolveComment(crNumber: number, threadId: string, resolved?: boolean): Promise<unknown>;
   /** Post a note into an existing discussion thread; returns the created note. */
@@ -233,7 +233,7 @@ export interface GitHostService {
     repoUrl: string,
     crNumber: number,
     input: InlineCommentInput,
-    positionContext: InlineCommentPositionContext,
+    positionContext: InlineCommentPositionContext
   ): Promise<unknown>;
   resolveComment(repoUrl: string, crNumber: number, threadId: string, resolved?: boolean): Promise<unknown>;
   /** Post a note into an existing discussion thread; returns the created note. */

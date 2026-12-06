@@ -34,7 +34,7 @@ import { planBootstrapTurnInput } from './utils/bootstrapTurnInput';
 export class PlanTriggerPlanner {
   constructor(
     private readonly support: NodeSupport = nodeSupport,
-    private readonly prompt: PlanPromptBuilder,
+    private readonly prompt: PlanPromptBuilder
   ) {}
 
   /**
@@ -45,16 +45,18 @@ export class PlanTriggerPlanner {
   async triggerRuns(ctx: FlowCtx, node: NodeRow, body: string | null): Promise<NodeTriggerRun[]> {
     await this.assertTaskContext(ctx, node);
     const materialized = await this.prompt.whole(ctx, node, planBootstrapTurnInput(body));
-    return [{
-      input: {
-        prompt: materialized,
-        promptIsBody: false,
-        autoStart: true,
-        planTurnKind: PlanTurnKind.PrePublish,
-        turnUserMessage: body,
-        previousStatus: NODE_STATUS.PENDING,
+    return [
+      {
+        input: {
+          prompt: materialized,
+          promptIsBody: false,
+          autoStart: true,
+          planTurnKind: PlanTurnKind.PrePublish,
+          turnUserMessage: body,
+          previousStatus: NODE_STATUS.PENDING,
+        },
       },
-    }];
+    ];
   }
 
   /**

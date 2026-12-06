@@ -1,33 +1,24 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import {
-  ArtifactRow,
-  BranchRow,
-  FlowRow,
-  HookRow,
-  NodeRow,
-  PlanStepRow,
-  RunRow,
-  Task,
-} from "../../db/rows";
-import type { FlowData, Node as FlowNode } from "@/types/flow";
-import { declarativeDef } from "../nodes/declarative";
-import { nodeRegistry } from "../nodes/registry";
-import { uiCapabilities } from "../nodes/shared/capabilities";
-import type { ChainRole, FlowCtx } from "../nodes/shared/nodeSharedExports";
-import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from "../templates/nodeConfig";
-import { hookStore } from "./hookStore";
-import { maskHookSecret } from "./hookStore/utils/maskHookSecret";
-import { parseRowTolerant, parseRows } from "@/lib/db/ormRowHelpers";
-import { ArtifactListRow, buildNodeTemplateIndex, toFlowArtifact, toFlowTask } from "./flowReadModel/utils/ormRows";
-import { triggerSnapshotOf } from "./flowReadModel/utils/triggerSnapshot";
-import { sumUsageArtifacts } from "./flowReadModel/utils/usageRollup";
-import { templateStore, type TemplateGraph } from "../templates/templateStore";
-import { NotFoundError } from "../../errors";
-import { accumulateRunRow, emptyRunTokenBucket } from "../utils/runTokenRollup";
-import { ARTIFACT_KIND } from "../constants/vocabulary";
-import type { WaitStore } from "./waits/waitStore";
+import { db } from '../../db/app';
+import { ArtifactRow, BranchRow, FlowRow, HookRow, NodeRow, PlanStepRow, RunRow, Task } from '../../db/rows';
+import type { FlowData, Node as FlowNode } from '@/types/flow';
+import { declarativeDef } from '../nodes/declarative';
+import { nodeRegistry } from '../nodes/registry';
+import { uiCapabilities } from '../nodes/shared/capabilities';
+import type { ChainRole, FlowCtx } from '../nodes/shared/nodeSharedExports';
+import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../templates/nodeConfig';
+import { hookStore } from './hookStore';
+import { maskHookSecret } from './hookStore/utils/maskHookSecret';
+import { parseRowTolerant, parseRows } from '@/lib/db/ormRowHelpers';
+import { ArtifactListRow, buildNodeTemplateIndex, toFlowArtifact, toFlowTask } from './flowReadModel/utils/ormRows';
+import { triggerSnapshotOf } from './flowReadModel/utils/triggerSnapshot';
+import { sumUsageArtifacts } from './flowReadModel/utils/usageRollup';
+import { templateStore, type TemplateGraph } from '../templates/templateStore';
+import { NotFoundError } from '../../errors';
+import { accumulateRunRow, emptyRunTokenBucket } from '../utils/runTokenRollup';
+import { ARTIFACT_KIND } from '../constants/vocabulary';
+import type { WaitStore } from './waits/waitStore';
 
 /** Flow list/detail read model — batched ORM reads, artifact bodies lazy-loaded via GET /api/artifacts/:id. */
 export class FlowReadModel {
@@ -43,8 +34,8 @@ export class FlowReadModel {
       RunRow,
       await db.prisma.run.findMany({
         where: { flowId: id },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      }),
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
     );
     const nodeCosts = new Map<string, ReturnType<typeof emptyRunTokenBucket>>();
     for (const r of runs) {
@@ -62,29 +53,31 @@ export class FlowReadModel {
     // runs — every stored version is one run's usage, so the sum is the
     // flow's true token/cost spend, queryable per model
     const usage = sumUsageArtifacts(
-      (await db.prisma.artifact.findMany({
-        where: { node: { flowId: id }, kind: ARTIFACT_KIND.USAGE },
-        select: { content: true },
-      })).map((r) => r.content),
+      (
+        await db.prisma.artifact.findMany({
+          where: { node: { flowId: id }, kind: ARTIFACT_KIND.USAGE },
+          select: { content: true },
+        })
+      ).map(r => r.content)
     );
 
     const branches = parseRows(
       BranchRow,
       await db.prisma.branch.findMany({
         where: { flowId: id },
-        orderBy: [{ order: "asc" }, { createdAt: "asc" }],
-      }),
+        orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+      })
     );
     const steps = parseRows(
       PlanStepRow,
       await db.prisma.planStep.findMany({
         where: { flowId: id },
-        orderBy: [{ position: "asc" }, { createdAt: "asc" }],
-      }),
-    ).map((s) => ({ ...s, files: s.files ?? [] }));
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      })
+    ).map(s => ({ ...s, files: s.files ?? [] }));
 
     /** rows.ts rows and the UI read model both use camelCase keys. */
-    const stepsEnriched = steps.map((s) => ({
+    const stepsEnriched = steps.map(s => ({
       id: s.id,
       flowId: s.flowId,
       artifactId: s.artifactId,
@@ -99,27 +92,26 @@ export class FlowReadModel {
     }));
 
     const graph = await templateStore.graphForFlow(id);
-    const order = graph?.nodes.map((n) => n.key) ?? nodeRegistry.order();
+    const order = graph?.nodes.map(n => n.key) ?? nodeRegistry.order();
     const ntRows = await db.prisma.nodeTemplate.findMany({
       select: { id: true, key: true, name: true, kind: true, icon: true, isBuiltin: true },
     });
     const ntOf = buildNodeTemplateIndex(ntRows);
 
-    const nodeRows = parseRows(
-      NodeRow,
-      await db.prisma.node.findMany({ where: { flowId: id } }),
-    ).sort((a, b) => order.indexOf(a.nodeKey) - order.indexOf(b.nodeKey));
+    const nodeRows = parseRows(NodeRow, await db.prisma.node.findMany({ where: { flowId: id } })).sort(
+      (a, b) => order.indexOf(a.nodeKey) - order.indexOf(b.nodeKey)
+    );
 
     const artifactsByNodeId = new Map<string, ArtifactRow[]>();
     if (nodeRows.length) {
-      const nodeIds = nodeRows.map((n) => n.id);
+      const nodeIds = nodeRows.map(n => n.id);
       const allArtifacts = parseRows(
         ArtifactListRow,
         await db.prisma.artifact.findMany({
           where: { nodeId: { in: nodeIds } },
-          orderBy: [{ kind: "asc" }, { version: "asc" }],
-        }),
-      ).map((a): ArtifactRow => ({ ...a, content: "" }));
+          orderBy: [{ kind: 'asc' }, { version: 'asc' }],
+        })
+      ).map((a): ArtifactRow => ({ ...a, content: '' }));
       for (const art of allArtifacts) {
         const list = artifactsByNodeId.get(art.nodeId);
         if (list) list.push(art);
@@ -139,7 +131,7 @@ export class FlowReadModel {
       startValues: flow.triggerPayload ?? undefined,
       cost: flowCost,
       usage: usage ?? undefined,
-      branches: branches.map((b) => ({
+      branches: branches.map(b => ({
         id: b.id,
         flowId: b.flowId,
         name: b.name,
@@ -155,46 +147,63 @@ export class FlowReadModel {
       hooks: (await hookStore.hooksForFlow(id)).flatMap((h: HookRow) =>
         h.flowId == null
           ? []
-          : [{ id: h.id, flowId: h.flowId, nodeKey: h.nodeKey, secret: maskHookSecret(h.secret), filter: h.filter }],
+          : [{ id: h.id, flowId: h.flowId, nodeKey: h.nodeKey, secret: maskHookSecret(h.secret), filter: h.filter }]
       ),
-      nodes: await Promise.all(nodeRows.map(async (n): Promise<FlowNode> => {
-        const nt = ntOf(n.type);
-        const def = nodeRegistry.maybe(n.type)
-          ?? (nt?.isBuiltin ? nodeRegistry.maybe(nt.key) : undefined)
-          ?? await declarativeDef(n.type, n.nodeKey);
-        const cost = nodeCosts.get(n.id) ?? { totalCents: 0, tokens: 0, runs: [] };
-        return {
-          id: n.id,
-          nodeKey: n.nodeKey,
-          type: n.type,
-          status: n.status,
-          agentId: n.agentId,
-          label: n.label,
-          templateName: nt?.name ?? null,
-          kind: nt?.kind ?? null,
-          icon: nt?.icon ?? null,
-          config: n.config,
-          capabilities: uiCapabilities(def?.capabilities),
-          trigger: triggerSnapshotOf(graph?.byKey.get(n.nodeKey)?.trigger),
-          joinMode: n.joinMode,
-          input: n.input,
-          output: n.output,
-          artifacts: (artifactsByNodeId.get(n.id) ?? []).map(toFlowArtifact),
-          cost,
-        };
-      })),
+      nodes: await Promise.all(
+        nodeRows.map(async (n): Promise<FlowNode> => {
+          const nt = ntOf(n.type);
+          const def =
+            nodeRegistry.maybe(n.type) ??
+            (nt?.isBuiltin ? nodeRegistry.maybe(nt.key) : undefined) ??
+            (await declarativeDef(n.type, n.nodeKey));
+          const cost = nodeCosts.get(n.id) ?? { totalCents: 0, tokens: 0, runs: [] };
+          return {
+            id: n.id,
+            nodeKey: n.nodeKey,
+            type: n.type,
+            status: n.status,
+            agentId: n.agentId,
+            label: n.label,
+            templateName: nt?.name ?? null,
+            kind: nt?.kind ?? null,
+            icon: nt?.icon ?? null,
+            config: n.config,
+            capabilities: uiCapabilities(def?.capabilities),
+            trigger: triggerSnapshotOf(graph?.byKey.get(n.nodeKey)?.trigger),
+            joinMode: n.joinMode,
+            input: n.input,
+            output: n.output,
+            artifacts: (artifactsByNodeId.get(n.id) ?? []).map(toFlowArtifact),
+            cost,
+          };
+        })
+      ),
     };
   }
 
   async list() {
     const flows = await db.prisma.flow.findMany({
-      orderBy: { updatedAt: "desc" },
+      orderBy: { updatedAt: 'desc' },
       select: {
-        id: true, taskId: true, name: true, status: true, mrUrl: true, mrIid: true,
-        mrBranch: true, repoUrl: true, gitlabProjectId: true,
-        executionMode: true, repoId: true, templateId: true, templateGraph: true,
-        triggerPayload: true, worktreeDir: true, worktreeBranch: true, kind: true,
-        createdAt: true, updatedAt: true,
+        id: true,
+        taskId: true,
+        name: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        mrBranch: true,
+        repoUrl: true,
+        gitlabProjectId: true,
+        executionMode: true,
+        repoId: true,
+        templateId: true,
+        templateGraph: true,
+        triggerPayload: true,
+        worktreeDir: true,
+        worktreeBranch: true,
+        kind: true,
+        createdAt: true,
+        updatedAt: true,
         task: { select: { key: true, summary: true } },
       },
     });
@@ -217,7 +226,7 @@ export class FlowReadModel {
     if (!flow) throw new NotFoundError('flow', flowId);
     const task = parseRowTolerant(Task, await db.prisma.task.findUnique({ where: { id: flow.taskId } }));
     if (!task) throw new NotFoundError('task', flow.taskId);
-    const repo = flow.repoId ? (await db.repoById(flow.repoId) ?? null) : null;
+    const repo = flow.repoId ? ((await db.repoById(flow.repoId)) ?? null) : null;
     return { flow, task, repo };
   }
 
@@ -225,10 +234,7 @@ export class FlowReadModel {
   async keysOfType(flowId: string, defKey: string): Promise<string[]> {
     const g = await this.graph(flowId);
     if (g) return g.nodes.filter(n => n.defKey === defKey).map(n => n.key);
-    const nodeRows = parseRows(
-      NodeRow,
-      await db.prisma.node.findMany({ where: { flowId } }),
-    );
+    const nodeRows = parseRows(NodeRow, await db.prisma.node.findMany({ where: { flowId } }));
     return nodeRows.filter(n => n.type === defKey).map(n => n.nodeKey);
   }
 
@@ -266,7 +272,7 @@ export class FlowReadModel {
     if (!kinds.length) return undefined;
     const artifact = await db.prisma.artifact.findFirst({
       where: { node: { flowId }, kind: { in: [...kinds] } },
-      orderBy: { version: "desc" },
+      orderBy: { version: 'desc' },
     });
     const parsed = artifact ? parseRowTolerant(ArtifactRow, artifact) : undefined;
     return parsed as unknown as T | undefined;
@@ -277,7 +283,9 @@ export class FlowReadModel {
   async gateKey(flowId: string): Promise<string | null> {
     const source = nodeRegistry.all().find(d => d.waitForKind);
     if (!source?.waitForKind) return null;
-    return (await templateStore.waitNodeKey(flowId, source.waitForKind)) ?? (await this.firstKeyOfType(flowId, source.key));
+    return (
+      (await templateStore.waitNodeKey(flowId, source.waitForKind)) ?? (await this.firstKeyOfType(flowId, source.key))
+    );
   }
 
   /**
@@ -289,22 +297,24 @@ export class FlowReadModel {
    * field).
    */
   async flowNodeInput(flowId: string, nodeKey: string): Promise<Record<string, unknown> | null> {
-    const raw = (await db.prisma.node.findUnique({
-      where: { flowId_nodeKey: { flowId, nodeKey } },
-      select: { input: true },
-    }))?.input;
+    const raw = (
+      await db.prisma.node.findUnique({
+        where: { flowId_nodeKey: { flowId, nodeKey } },
+        select: { input: true },
+      })
+    )?.input;
     if (raw == null) return null;
-    if (typeof raw === "string") {
+    if (typeof raw === 'string') {
       try {
         const parsed: unknown = JSON.parse(raw);
-        return parsed != null && typeof parsed === "object" && !Array.isArray(parsed)
+        return parsed != null && typeof parsed === 'object' && !Array.isArray(parsed)
           ? (parsed as Record<string, unknown>)
           : null;
       } catch {
         return null;
       }
     }
-    if (typeof raw !== "object" || Array.isArray(raw)) return null;
+    if (typeof raw !== 'object' || Array.isArray(raw)) return null;
     return raw as Record<string, unknown>;
   }
 
@@ -315,7 +325,7 @@ export class FlowReadModel {
     if (spec) return spec.defKey;
     const node = parseRowTolerant(
       NodeRow,
-      await db.prisma.node.findUnique({ where: { flowId_nodeKey: { flowId, nodeKey } } }),
+      await db.prisma.node.findUnique({ where: { flowId_nodeKey: { flowId, nodeKey } } })
     );
     return node?.type ?? nodeKey;
   }
@@ -323,10 +333,12 @@ export class FlowReadModel {
   /** The node instance's own config snapshot (nodes.config JSONB; legacy
    *  string-encoded rows still parse). */
   async flowNodeConfig(flowId: string, nodeKey: string): Promise<Record<string, unknown>> {
-    const raw = (await db.prisma.node.findUnique({
-      where: { flowId_nodeKey: { flowId, nodeKey } },
-      select: { config: true },
-    }))?.config;
+    const raw = (
+      await db.prisma.node.findUnique({
+        where: { flowId_nodeKey: { flowId, nodeKey } },
+        select: { config: true },
+      })
+    )?.config;
     if (raw == null) return {};
     if (typeof raw === 'string') return parseConfigSnapshot(raw);
     if (typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
@@ -337,6 +349,10 @@ export class FlowReadModel {
   async nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>> {
     const def = await nodeRegistry.resolve(await this.defKeyOf(flowId, nodeKey), nodeKey);
     const appKey = await this.defKeyOf(flowId, nodeKey);
-    return mergeConfigLayers(def.defaultConfig(), await appLayerConfig(appKey), await this.flowNodeConfig(flowId, nodeKey));
+    return mergeConfigLayers(
+      def.defaultConfig(),
+      await appLayerConfig(appKey),
+      await this.flowNodeConfig(flowId, nodeKey)
+    );
   }
 }

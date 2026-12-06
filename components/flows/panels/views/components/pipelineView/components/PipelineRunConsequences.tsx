@@ -1,7 +1,7 @@
-"use client";
+'use client';
 
-import type { PipelineConfig } from "@/modules/pipelineConfig/types";
-import { getPipelineRunConsequences } from "../utils/pipelineConsequences";
+import type { PipelineConfig } from '@/modules/pipelineConfig/types';
+import { getPipelineRunConsequences } from '../utils/pipelineConsequences';
 
 export function PipelineRunConsequences({ config }: { config: PipelineConfig }) {
   const consequences = getPipelineRunConsequences(config);
@@ -12,7 +12,7 @@ export function PipelineRunConsequences({ config }: { config: PipelineConfig }) 
         What this run can do
       </h3>
       <ul className="m-0 grid list-disc gap-1 pl-5 text-[13px] text-muted-foreground">
-        {consequences.map((consequence) => (
+        {consequences.map(consequence => (
           <li key={consequence}>{consequence}</li>
         ))}
       </ul>

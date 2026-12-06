@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { jsonSchemaToZod } from "../../../templates/jsonSchemaToZod";
+import { z } from 'zod';
+import { jsonSchemaToZod } from '../../../templates/jsonSchemaToZod';
 
 /**
  * No declared input contract — the input is the previous node's output.
@@ -17,7 +17,7 @@ export const ScriptRunInput = z.record(z.string(), z.unknown()) as z.ZodType<Rec
  * script without a declared schema is an output-contract violation).
  */
 export const scriptOutputContract = (outputSchema: unknown, label: string): z.ZodType<Record<string, unknown>> => {
-  if (outputSchema && typeof outputSchema === "object") {
+  if (outputSchema && typeof outputSchema === 'object') {
     return jsonSchemaToZod(outputSchema, label);
   }
   return z.record(z.string(), z.unknown()) as unknown as z.ZodType<Record<string, unknown>>;

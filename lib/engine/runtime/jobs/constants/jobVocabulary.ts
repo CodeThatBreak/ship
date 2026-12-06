@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The `jobs` table vocabulary (engine overhaul step 03, Invariant 7 —
@@ -19,20 +19,20 @@ import "server-only";
  *    is healed by the re-claim's adopt path
  */
 export const JOB_KIND = {
-  WEBHOOK_DELIVERY: "webhook_delivery",
-  SCHEDULE_FIRE: "schedule_fire",
-  WAIT_FIRE: "wait_fire",
-  CANCEL: "cancel",
-  MR_CREATE: "mr_create",
+  WEBHOOK_DELIVERY: 'webhook_delivery',
+  SCHEDULE_FIRE: 'schedule_fire',
+  WAIT_FIRE: 'wait_fire',
+  CANCEL: 'cancel',
+  MR_CREATE: 'mr_create',
 } as const;
 
 export type JobKind = (typeof JOB_KIND)[keyof typeof JOB_KIND];
 
 export const JOB_STATUS = {
-  QUEUED: "queued",
-  CLAIMED: "claimed",
-  DONE: "done",
-  FAILED: "failed",
+  QUEUED: 'queued',
+  CLAIMED: 'claimed',
+  DONE: 'done',
+  FAILED: 'failed',
 } as const;
 
 export type JobStatus = (typeof JOB_STATUS)[keyof typeof JOB_STATUS];

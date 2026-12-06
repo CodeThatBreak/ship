@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { EFFECT_KEY_ANY, EFFECT_LIFECYCLE, type EffectLifecycle } from "./constants/effectLifecycles";
-import type { EffectCtx, EffectHandler, NodeEffects } from "./types/nodeEffects";
+import { EFFECT_KEY_ANY, EFFECT_LIFECYCLE, type EffectLifecycle } from './constants/effectLifecycles';
+import type { EffectCtx, EffectHandler, NodeEffects } from './types/nodeEffects';
 
 /**
  * EffectRegistry — the single mechanism for "what happens after Y finishes"
@@ -44,7 +44,7 @@ export class EffectRegistry {
       if (!handler) continue;
       const key = this.keyOf(defKey, lifecycle);
       const existing = this.registry.get(key) ?? [];
-      if (existing.some((h) => h === handler)) {
+      if (existing.some(h => h === handler)) {
         throw new Error(`duplicate effect registration: ${defKey} · ${lifecycle}`);
       }
       this.registry.set(key, [...existing, handler]);
@@ -96,11 +96,11 @@ export class EffectRegistry {
   entries(): Array<{ defKey: string; lifecycle: EffectLifecycle }> {
     const out: Array<{ defKey: string; lifecycle: EffectLifecycle }> = [];
     for (const [key, handlers] of this.registry.entries()) {
-      const [defKey, lifecycle] = key.split("\n") as [string, EffectLifecycle];
+      const [defKey, lifecycle] = key.split('\n') as [string, EffectLifecycle];
       for (let i = 0; i < handlers.length; i++) out.push({ defKey, lifecycle });
     }
     return out.sort((a, b) =>
-      a.defKey === b.defKey ? a.lifecycle.localeCompare(b.lifecycle) : a.defKey.localeCompare(b.defKey),
+      a.defKey === b.defKey ? a.lifecycle.localeCompare(b.lifecycle) : a.defKey.localeCompare(b.defKey)
     );
   }
 

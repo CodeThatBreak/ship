@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { RunCostSummary } from "../harness/types/runCostSummary";
+import type { RunCostSummary } from '../harness/types/runCostSummary';
 
 /**
  * The `usage` artifact's payload (Task 21, use case 8d): one finished run's
@@ -26,14 +26,12 @@ export interface RunUsagePayload {
 /** A summary carries usage facts when any token or cost figure is present —
  * a duration-only capture (the `!u` path) establishes no artifact. Undefined
  * (a run result that reported no summary at all) carries none either. */
-export const hasRunUsage = (
-  summary?: RunCostSummary,
-): summary is RunCostSummary =>
-  summary?.inputTokens != null
-  || summary?.outputTokens != null
-  || summary?.cacheReadTokens != null
-  || summary?.cacheWriteTokens != null
-  || summary?.costCents != null;
+export const hasRunUsage = (summary?: RunCostSummary): summary is RunCostSummary =>
+  summary?.inputTokens != null ||
+  summary?.outputTokens != null ||
+  summary?.cacheReadTokens != null ||
+  summary?.cacheWriteTokens != null ||
+  summary?.costCents != null;
 
 /** Map the capture's summary onto the artifact payload (undefined fields
  * stay absent — the persisted JSON carries only what the run reported). */

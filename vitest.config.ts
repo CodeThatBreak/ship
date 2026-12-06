@@ -1,8 +1,8 @@
-import { readFileSync, readdirSync } from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
-import { testShardCount } from "./tests/helpers/testShards";
+import { readFileSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { defineConfig } from 'vitest/config';
+import { testShardCount } from './tests/helpers/testShards';
 
 /**
  * Unit tests for lib/ (server-only modules). "server-only" throws outside a
@@ -27,15 +27,15 @@ import { testShardCount } from "./tests/helpers/testShards";
  * The file lists are computed once per run, so `vitest --watch` needs a restart
  * to pick up a brand-new test file (an existing file's edits are watched).
  */
-const repoRoot = fileURLToPath(new URL(".", import.meta.url));
-const TEST_DIRS = ["lib", "tests"];
+const repoRoot = fileURLToPath(new URL('.', import.meta.url));
+const TEST_DIRS = ['lib', 'tests'];
 const DB_HELPER_IMPORT = /helpers\/(testDatabase|rawTestDb)/;
 
 const SHARDS = testShardCount();
 const SHARDED = SHARDS > 1;
 
 const collectTestFiles = (dir: string): string[] =>
-  readdirSync(path.join(repoRoot, dir), { withFileTypes: true }).flatMap((entry) => {
+  readdirSync(path.join(repoRoot, dir), { withFileTypes: true }).flatMap(entry => {
     const rel = path.join(dir, entry.name);
     if (entry.isDirectory()) return collectTestFiles(rel);
     return /\.test\.tsx?$/.test(entry.name) ? [rel] : [];
@@ -43,30 +43,29 @@ const collectTestFiles = (dir: string): string[] =>
 
 const testFiles = TEST_DIRS.flatMap(collectTestFiles);
 
-const usesSharedDb = (file: string): boolean =>
-  DB_HELPER_IMPORT.test(readFileSync(path.join(repoRoot, file), "utf8"));
+const usesSharedDb = (file: string): boolean => DB_HELPER_IMPORT.test(readFileSync(path.join(repoRoot, file), 'utf8'));
 
 const dbTestFiles = testFiles.filter(usesSharedDb);
-const unitTestFiles = testFiles.filter((file) => !usesSharedDb(file));
+const unitTestFiles = testFiles.filter(file => !usesSharedDb(file));
 
 export default defineConfig({
   // component tests import .tsx panels; tsconfig's `jsx: preserve` otherwise
   // leaves JSX in the source and Vite's import analysis rejects it
-  oxc: { jsx: { runtime: "automatic" } },
+  oxc: { jsx: { runtime: 'automatic' } },
   resolve: {
     alias: {
-      "server-only": fileURLToPath(new URL("./tests/server-only-stub.ts", import.meta.url)),
+      'server-only': fileURLToPath(new URL('./tests/server-only-stub.ts', import.meta.url)),
       // mirror tsconfig's `@/*` → `./*`
-      "@": fileURLToPath(new URL(".", import.meta.url)),
+      '@': fileURLToPath(new URL('.', import.meta.url)),
     },
   },
   test: {
-    environment: "node",
+    environment: 'node',
     projects: [
       {
         extends: true,
         test: {
-          name: "unit",
+          name: 'unit',
           include: unitTestFiles,
           // Sharded runs share one task group with `db`, and a group has a
           // single worker count — pin both to the shard count so they overlap.
@@ -76,15 +75,15 @@ export default defineConfig({
       {
         extends: true,
         test: {
-          name: "db",
+          name: 'db',
           include: dbTestFiles,
           // Point DATABASE_URL at the worker's shard before the test file's
           // static imports can pin the Prisma client to the base database.
-          setupFiles: [fileURLToPath(new URL("./tests/setup/assignTestDatabase.ts", import.meta.url))],
+          setupFiles: [fileURLToPath(new URL('./tests/setup/assignTestDatabase.ts', import.meta.url))],
           // Push the Prisma schema into the dockerized test database once per
           // run, then provision the per-worker copies. Per-file cleanup is
           // `truncateAll` (tests/helpers/testDatabase.ts).
-          globalSetup: [fileURLToPath(new URL("./tests/globalSetup.ts", import.meta.url))],
+          globalSetup: [fileURLToPath(new URL('./tests/globalSetup.ts', import.meta.url))],
           // Sharded: each worker owns a database, so files parallelize. Fallback
           // (explicit TEST_DATABASE_URL): one shared database, one file at a
           // time (`fileParallelism: false` forces maxWorkers = 1 in vitest v5).

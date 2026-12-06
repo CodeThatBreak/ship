@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { pinnedProcessService } from "../../composition/processServices";
-import { WorktreeManager } from "./worktreeLifecycle/worktreeManager";
+import { pinnedProcessService } from '../../composition/processServices';
+import { WorktreeManager } from './worktreeLifecycle/worktreeManager';
 
 /**
  * Process pin for the worktree lifecycle services (decision Q9). The
@@ -18,4 +18,4 @@ import { WorktreeManager } from "./worktreeLifecycle/worktreeManager";
  * Must-never: never move the pin into the class file (class files are pure —
  * classFilePurity arch test); never re-pin under a different key.
  */
-export const worktreeManager = pinnedProcessService("worktreeManager", () => new WorktreeManager());
+export const worktreeManager = pinnedProcessService('worktreeManager', () => new WorktreeManager());

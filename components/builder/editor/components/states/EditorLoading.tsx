@@ -5,7 +5,7 @@
  * node chips. Rendered by the route's loading.tsx and again inline while
  * the client island waits for a detail refetch that has no data.
  */
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from '@/components/ui/skeleton';
 
 export function EditorLoading() {
   return (

@@ -1,14 +1,11 @@
 // @vitest-environment jsdom
 
-import "@/tests/setupDom";
-import { render, screen, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
-import NodeChat from "@/components/flows/panels/components/node/NodeChat";
-import {
-  NodePanelContext,
-  type NodePanelContextValue,
-} from "@/components/flows/panels/context";
-import type { FlowData, Node } from "@/types/flow";
+import '@/tests/setupDom';
+import { render, screen, within } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import NodeChat from '@/components/flows/panels/components/node/NodeChat';
+import { NodePanelContext, type NodePanelContextValue } from '@/components/flows/panels/context';
+import type { FlowData, Node } from '@/types/flow';
 
 /**
  * The composer's §3.5 advisory (prompt-mechanism P3/U4): a USER-edited prompt
@@ -22,15 +19,15 @@ const { useNodePromptMock, chatPanelMock } = vi.hoisted(() => ({
   chatPanelMock: vi.fn(),
 }));
 
-vi.mock("@/hooks/useFlowChat", () => ({ useNodePrompt: useNodePromptMock }));
-vi.mock("@/components/flows/panels/hooks/useNodeChatBindings", () => ({
+vi.mock('@/hooks/useFlowChat', () => ({ useNodePrompt: useNodePromptMock }));
+vi.mock('@/components/flows/panels/hooks/useNodeChatBindings', () => ({
   useNodeChatBindings: () => ({
     busy: false,
     nodeKeysByNodeId: {},
     nodeStatusByNodeId: {},
   }),
 }));
-vi.mock("@/components/chat/feed/ChatPanel", () => ({
+vi.mock('@/components/chat/feed/ChatPanel', () => ({
   default: (props: {
     initialDraft?: string;
     placeholder?: string;
@@ -51,27 +48,27 @@ vi.mock("@/components/chat/feed/ChatPanel", () => ({
 }));
 
 const node: Node = {
-  id: "node-review",
-  nodeKey: "review",
-  type: "review",
-  status: "pending",
+  id: 'node-review',
+  nodeKey: 'review',
+  type: 'review',
+  status: 'pending',
   config: {},
-  capabilities: { refinable: true, promptNode: "review", startLabel: "Start review" },
+  capabilities: { refinable: true, promptNode: 'review', startLabel: 'Start review' },
   artifacts: [],
 };
 
 const flow: FlowData = {
-  id: "flow-review",
-  name: "Review flow",
-  status: "active",
+  id: 'flow-review',
+  name: 'Review flow',
+  status: 'active',
   nodes: [node],
   task: {
-    key: "DEV-2",
-    summary: "Review",
-    status: "In Progress",
-    issueType: "Story",
-    priority: "High",
-    externalUrl: "",
+    key: 'DEV-2',
+    summary: 'Review',
+    status: 'In Progress',
+    issueType: 'Story',
+    priority: 'High',
+    externalUrl: '',
   },
 };
 
@@ -86,7 +83,7 @@ function context(): NodePanelContextValue {
     resetAction: vi.fn(),
     retryAction: vi.fn(),
     events: [],
-    model: "model-x",
+    model: 'model-x',
     modelChoice: null,
     setModelChoice: vi.fn(),
   };
@@ -96,20 +93,20 @@ function renderNodeChat() {
   return render(
     <NodePanelContext.Provider value={context()}>
       <NodeChat />
-    </NodePanelContext.Provider>,
+    </NodePanelContext.Provider>
   );
 }
 
-describe("NodeChat prompt warnings (§3.5 advisory)", () => {
+describe('NodeChat prompt warnings (§3.5 advisory)', () => {
   beforeEach(() => {
     chatPanelMock.mockClear();
   });
 
-  it("renders the non-blocking banner with the warning lines when the preview reports warnings", () => {
+  it('renders the non-blocking banner with the warning lines when the preview reports warnings', () => {
     useNodePromptMock.mockReturnValue({
       data: {
-        prompt: "Check {{foo}} please",
-        warnings: ["unknown prompt variable {{foo}} in the prompt body"],
+        prompt: 'Check {{foo}} please',
+        warnings: ['unknown prompt variable {{foo}} in the prompt body'],
       },
       isLoading: false,
       error: null,
@@ -118,18 +115,16 @@ describe("NodeChat prompt warnings (§3.5 advisory)", () => {
 
     renderNodeChat();
 
-    const banner = screen.getByRole("note", { name: "Prompt check" });
-    expect(
-      within(banner).getByText("unknown prompt variable {{foo}} in the prompt body"),
-    ).toBeInTheDocument();
+    const banner = screen.getByRole('note', { name: 'Prompt check' });
+    expect(within(banner).getByText('unknown prompt variable {{foo}} in the prompt body')).toBeInTheDocument();
     // advisory only — the composer still prefills and the send stays available
-    expect(screen.getByRole("textbox", { name: "Message" })).toHaveValue("Check {{foo}} please");
-    expect(screen.getByRole("button", { name: "Start review" })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Check {{foo}} please');
+    expect(screen.getByRole('button', { name: 'Start review' })).toBeInTheDocument();
   });
 
-  it("renders nothing when the preview has no warnings — no reserved space", () => {
+  it('renders nothing when the preview has no warnings — no reserved space', () => {
     useNodePromptMock.mockReturnValue({
-      data: { prompt: "Clean body", warnings: [] },
+      data: { prompt: 'Clean body', warnings: [] },
       isLoading: false,
       error: null,
       refetch: vi.fn(),
@@ -137,11 +132,11 @@ describe("NodeChat prompt warnings (§3.5 advisory)", () => {
 
     renderNodeChat();
 
-    expect(screen.queryByRole("note", { name: "Prompt check" })).not.toBeInTheDocument();
-    expect(screen.getByRole("textbox", { name: "Message" })).toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Prompt check' })).not.toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Message' })).toBeInTheDocument();
   });
 
-  it("keeps the loading skeleton unchanged — the banner waits for the loaded data", () => {
+  it('keeps the loading skeleton unchanged — the banner waits for the loaded data', () => {
     useNodePromptMock.mockReturnValue({
       data: undefined,
       isLoading: true,
@@ -152,21 +147,21 @@ describe("NodeChat prompt warnings (§3.5 advisory)", () => {
     const view = renderNodeChat();
 
     expect(view.container.querySelector('[data-slot="skeleton"]')).not.toBeNull();
-    expect(screen.queryByRole("note", { name: "Prompt check" })).not.toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Prompt check' })).not.toBeInTheDocument();
   });
 
-  it("keeps the failed read blocking with its retry — no advisory on top of an error", () => {
+  it('keeps the failed read blocking with its retry — no advisory on top of an error', () => {
     useNodePromptMock.mockReturnValue({
       data: undefined,
       isLoading: false,
-      error: new Error("prompt read failed"),
+      error: new Error('prompt read failed'),
       refetch: vi.fn(),
     });
 
     renderNodeChat();
 
-    expect(screen.getByRole("alert")).toHaveTextContent("prompt read failed");
-    expect(screen.getByRole("button", { name: "Retry" })).toBeInTheDocument();
-    expect(screen.queryByRole("note", { name: "Prompt check" })).not.toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent('prompt read failed');
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Prompt check' })).not.toBeInTheDocument();
   });
 });

@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import { LOCAL_API } from "../../constants/localApi";
-import { ensureLocalApiToken, localApiToken } from "./token";
+import { LOCAL_API } from '../../constants/localApi';
+import { ensureLocalApiToken, localApiToken } from './token';
 
-describe("localApiToken", () => {
-  it("returns a stable hex token for the process", () => {
+describe('localApiToken', () => {
+  it('returns a stable hex token for the process', () => {
     ensureLocalApiToken();
     const first = localApiToken();
     const second = localApiToken();

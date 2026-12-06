@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { asResultText } from "./utils/asResultText";
-import { isToolCallEnd } from "./utils/toolCallStatus";
-import type { ToolEmitFn } from "./types/toolEmitFn";
+import { asResultText } from './utils/asResultText';
+import { isToolCallEnd } from './utils/toolCallStatus';
+import type { ToolEmitFn } from './types/toolEmitFn';
 
 // ── tool-call pairing for local mode (FIFO unmatched-start per name) ─────────
 
@@ -23,9 +23,10 @@ export class ToolPairer {
       const q = this.unmatched.get(name);
       if (callId) {
         const q2 = this.unmatched.get(name) ?? [];
-        const idx = q2.findIndex((p) => p.callId === callId);
+        const idx = q2.findIndex(p => p.callId === callId);
         const start = idx >= 0 ? q2.splice(idx, 1)[0] : undefined;
-        if (q2.length) this.unmatched.set(name, q2); else this.unmatched.delete(name);
+        if (q2.length) this.unmatched.set(name, q2);
+        else this.unmatched.delete(name);
         this.emit(name, status, callId, args, resultText, start?.startedAt);
         return;
       }

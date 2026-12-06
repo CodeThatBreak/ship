@@ -31,7 +31,7 @@ After the `refs/heads/<branch>` check fails, BEFORE the create-new path:
    origin attempt; a failed fetch just means the probe below misses).
 2. **Remote-ref probe**: `refExists(repoPath, "refs/remotes/origin/" + branch)`:
    - present → `gitWorktreeAdd(repoPath, ["--track", "-b", branch, dir, "origin/" + branch],
-     input.addTimeoutMs)` — a LOCAL branch with the external branch's NAME, tracking the
+input.addTimeoutMs)` — a LOCAL branch with the external branch's NAME, tracking the
      remote, carrying its commits. Return
      `{ dir, branch, headBranch: branch, base: "origin/<branch>", reused: false }`.
    - absent → the existing create-new path, byte-unchanged (a genuinely new branch still
@@ -52,10 +52,10 @@ After the `refs/heads/<branch>` check fails, BEFORE the create-new path:
 After the `refs/heads/<branch>` checkout attempt fails:
 
 1. Best-effort fetch from the worktree dir (`git -C dir fetch origin --end-of-options
-   <branch>`, bounded, catch — the worktree shares the hub's object database and remote
+<branch>`, bounded, catch — the worktree shares the hub's object database and remote
    config).
 2. `refExists(dir, "refs/remotes/origin/" + branch)` → `checkout --track -b <branch>
-   --end-of-options origin/<branch>` (options before the rev; the `--end-of-options` guard
+--end-of-options origin/<branch>` (options before the rev; the `--end-of-options` guard
    matches the file's existing checkout shape). Return `{ headBranch: branch, switched: true }`.
 3. absent → the existing create-new switch path, byte-unchanged.
 
@@ -63,7 +63,7 @@ After the `refs/heads/<branch>` checkout attempt fails:
 
 - `lib/git/worktrees.ts` stays PURE (no db/engine imports; the fetch is a plain bounded git
   op like the file's other git calls). File is ~703 lines but `tests/architecture/
-  engineClassSize.test.ts` only gates `lib/engine/**` — no ceiling applies here; keep the
+engineClassSize.test.ts` only gates `lib/engine/**` — no ceiling applies here; keep the
   addition tight anyway (~25 lines).
 - No new npm dependencies, no raw SQL, no behavior change for existing paths (branch-exists
   checkout and create-new-off-base are byte-identical).
@@ -75,13 +75,14 @@ After the `refs/heads/<branch>` checkout attempt fails:
 - Do not implement Phase 4 (ResolveView branch input, doc flips).
 
 ### 5. Tests — `lib/git/worktrees.test.ts` (the fake-GitRunner dispatch-table convention;
+
 no real repos in this layer — `local.test.ts`'s `fakeGit`/`failingFakeGit` pattern)
 
 - **D-R1 create**: `refs/heads/<branch>` missing + fetch succeeds + `refs/remotes/origin/
-  <branch>` resolves → the `worktree add` call carries `["--track", "-b", branch, dir,
-  "origin/" + branch]` and NOT `--no-track`/`<base>` — the checkout targets the remote
+<branch>` resolves → the `worktree add` call carries `["--track", "-b", branch, dir,
+"origin/" + branch]` and NOT `--no-track`/`<base>` — the checkout targets the remote
   branch's commits, never a fresh branch off base; result `{ base: "origin/<branch>",
-  headBranch: branch, reused: false }`; no `branch.<branch>.base` config write.
+headBranch: branch, reused: false }`; no `branch.<branch>.base` config write.
 - **fetch failure degrades to today's behavior**: fetch throws + no remote ref → the
   create-new path (`--no-track -b ... <base>`) runs, unchanged.
 - **genuinely new branch unchanged**: no remote ref either → create-new path, `base`
@@ -91,7 +92,7 @@ no real repos in this layer — `local.test.ts`'s `fakeGit`/`failingFakeGit` pat
   when the local branch exists).
 - **D-R2 switch**: local branch missing + remote ref present → `checkout` carries
   `["--track", "-b", branch, ..., "origin/" + branch]`; `{ headBranch: branch,
-  switched: true }`.
+switched: true }`.
 - **switch fetch failure**: remote ref absent → the create-new switch path unchanged.
 - **D-R3 pin (no spurious flush on an adopted branch)**: at the `localBranchState` level
   (`lib/git/local.test.ts` conventions), a branch whose `origin/<branch>` exists with 0

@@ -12,8 +12,7 @@ export type NotificationPermissionState = NotificationPermission | 'unsupported'
 export const SERVER_NOTIFICATION_PREFERENCE = NODE_NOTIFICATION_PREFERENCE_DEFAULT;
 export const SERVER_NOTIFICATION_PERMISSION: NotificationPermissionState = 'unsupported';
 
-const hasNotificationApi = (): boolean =>
-  typeof window !== 'undefined' && 'Notification' in window;
+const hasNotificationApi = (): boolean => typeof window !== 'undefined' && 'Notification' in window;
 
 /** Listeners that re-read the permission after this tab prompts for it — the
  *  browser fires no event for a permission change, so the prompt is the only
@@ -52,8 +51,7 @@ export const requestNotificationPermission = async (): Promise<NotificationPermi
 };
 
 /** True when the browser will actually surface an alert right now. */
-export const canShowDesktopNotification = (): boolean =>
-  readNotificationPermission() === 'granted';
+export const canShowDesktopNotification = (): boolean => readNotificationPermission() === 'granted';
 
 /**
  * Show one desktop notification through the browser's own notification
@@ -63,11 +61,7 @@ export const canShowDesktopNotification = (): boolean =>
  * Returns false when the browser won't show it (permission revoked after the
  * bell said yes), so callers can stay silent rather than throw mid-render.
  */
-export const showDesktopNotification = (input: {
-  title: string;
-  body: string;
-  tag: string;
-}): boolean => {
+export const showDesktopNotification = (input: { title: string; body: string; tag: string }): boolean => {
   if (!canShowDesktopNotification()) return false;
   try {
     const notification = new Notification(input.title, {

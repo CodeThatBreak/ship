@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** Pending declarative defs from the template editor save payload. */
 export interface DraftNodeTemplateInput {

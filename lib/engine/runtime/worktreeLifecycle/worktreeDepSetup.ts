@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { db, type Repo } from "../../../db/app";
-import { depPolicies, type RepoDepOverrides } from "../../../git/depPolicy";
-import { worktreeSetup } from "../../../git/worktreeSetup";
-import type { FlowCtx } from "../../nodes/shared/runContext/types/flowContext";
-import type { WorktreeActivity } from "./worktreeActivity";
+import { db, type Repo } from '../../../db/app';
+import { depPolicies, type RepoDepOverrides } from '../../../git/depPolicy';
+import { worktreeSetup } from '../../../git/worktreeSetup';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import type { WorktreeActivity } from './worktreeActivity';
 
 /**
  * WorktreeDepSetup — runs the repo's dependency-setup policy inside a freshly
@@ -40,12 +40,16 @@ export class WorktreeDepSetup {
       hubPath: target.hub,
       overrides,
     });
-    await db.emitEvent(ctx.flow.id, target.nodeId, "lifecycle",
+    await db.emitEvent(
+      ctx.flow.id,
+      target.nodeId,
+      'lifecycle',
       `setting up worktree deps (${policy.source})…`,
       await this.activity.lifecycleData(ctx.flow.id, target.nodeId, {
         policy: policy.source,
         strategy: policy.strategy,
-      }));
+      })
+    );
     await this.activity.touchNode(ctx.flow.id, target.nodeId);
     const note = (err: string) => `worktree deps setup failed: ${err}`;
     try {
@@ -56,23 +60,39 @@ export class WorktreeDepSetup {
         syncGlobs: depPolicies.resolveSyncGlobs(overrides),
         sharedDirs: depPolicies.parsePathList(overrides.sharedDirs),
         setupCommand: overrides.setupCommand ?? null,
-        onEvent: async (message) => {
-          await db.emitEvent(ctx.flow.id, target.nodeId, "log", message,
-            await this.activity.lifecycleData(ctx.flow.id, target.nodeId));
+        onEvent: async message => {
+          await db.emitEvent(
+            ctx.flow.id,
+            target.nodeId,
+            'log',
+            message,
+            await this.activity.lifecycleData(ctx.flow.id, target.nodeId)
+          );
           await this.activity.touchNode(ctx.flow.id, target.nodeId);
         },
       });
       const message = result.ok
-        ? `worktree deps ready${result.actions.length ? `: ${result.actions.join("; ")}` : ""}`
-        : note(result.error ?? "unknown error");
-      await db.emitEvent(ctx.flow.id, target.nodeId, result.ok ? "lifecycle" : "error", message,
-        await this.activity.lifecycleData(ctx.flow.id, target.nodeId, { actions: result.actions }));
+        ? `worktree deps ready${result.actions.length ? `: ${result.actions.join('; ')}` : ''}`
+        : note(result.error ?? 'unknown error');
+      await db.emitEvent(
+        ctx.flow.id,
+        target.nodeId,
+        result.ok ? 'lifecycle' : 'error',
+        message,
+        await this.activity.lifecycleData(ctx.flow.id, target.nodeId, { actions: result.actions })
+      );
       await this.activity.touchNode(ctx.flow.id, target.nodeId);
       return result.ok ? null : message;
     } catch (e: unknown) {
       // the executor reports failures as results — a throw here is a bug
       const msg = e instanceof Error ? e.message : String(e);
-      await db.emitEvent(ctx.flow.id, target.nodeId, "error", note(msg), await this.activity.lifecycleData(ctx.flow.id, target.nodeId));
+      await db.emitEvent(
+        ctx.flow.id,
+        target.nodeId,
+        'error',
+        note(msg),
+        await this.activity.lifecycleData(ctx.flow.id, target.nodeId)
+      );
       return note(msg);
     }
   }

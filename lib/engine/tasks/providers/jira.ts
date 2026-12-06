@@ -1,27 +1,24 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { JiraInstance, Task } from "../../../db/rows";
-import { jsonInput } from "@/lib/db/ormRowHelpers";
-import { UpstreamError, ValidationError } from "../../../errors";
-import { baseUrlOverrideRequiresToken } from "../../../integrations/instanceCredentialPolicy";
+import { db } from '../../../db/app';
+import type { JiraInstance, Task } from '../../../db/rows';
+import { jsonInput } from '@/lib/db/ormRowHelpers';
+import { UpstreamError, ValidationError } from '../../../errors';
+import { baseUrlOverrideRequiresToken } from '../../../integrations/instanceCredentialPolicy';
 import { truncateUpstreamBody } from '../../ports/utils/upstreamErrorText';
-import { AdfRenderer } from "../../../integrations/jira/adfRenderer";
-import { jiraAuthHeaders, jiraMyselfPath, jiraSearchPath, type JiraAuthMode } from "../../../integrations/jira/apiProfile";
-import { JIRA_HTTP_TIMEOUT_MS } from "../../../integrations/jira/constants";
-import { jira } from "../../../integrations/jira/singleton";
-import { maskToken } from "../../../integrations/jira/service";
+import { AdfRenderer } from '../../../integrations/jira/adfRenderer';
 import {
-  TaskProvider,
-} from "../taskProvider";
-import type {
-  LiveTask,
-  LiveTaskFilters,
-  ProviderInstance,
-  TaskField,
-  TaskInstanceStore,
-} from "../types/taskProvider";
-import type { JiraIssue } from "./jira/types/jiraIssue";
+  jiraAuthHeaders,
+  jiraMyselfPath,
+  jiraSearchPath,
+  type JiraAuthMode,
+} from '../../../integrations/jira/apiProfile';
+import { JIRA_HTTP_TIMEOUT_MS } from '../../../integrations/jira/constants';
+import { jira } from '../../../integrations/jira/singleton';
+import { maskToken } from '../../../integrations/jira/service';
+import { TaskProvider } from '../taskProvider';
+import type { LiveTask, LiveTaskFilters, ProviderInstance, TaskField, TaskInstanceStore } from '../types/taskProvider';
+import type { JiraIssue } from './jira/types/jiraIssue';
 
 /**
  * The Jira task provider — moved verbatim from lib/integrations/jira.ts
@@ -40,18 +37,18 @@ import type { JiraIssue } from "./jira/types/jiraIssue";
  * full description, …) through the `Task` transform.
  */
 export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore {
-  readonly kind = "jira";
-  readonly label = "Jira";
+  readonly kind = 'jira';
+  readonly label = 'Jira';
 
   /** The {{task.*}} vocabulary this type exposes (Phase-3 lint vocabulary). */
   readonly contextFields: TaskField[] = [
-    { key: "key", label: "Key", type: "string", required: true },
-    { key: "summary", label: "Summary", type: "string", required: true },
-    { key: "description", label: "Description", type: "string" },
-    { key: "status", label: "Status", type: "string" },
-    { key: "priority", label: "Priority", type: "string" },
-    { key: "issue_type", label: "Issue type", type: "string" },
-    { key: "repo_url", label: "Repo URL", type: "string" },
+    { key: 'key', label: 'Key', type: 'string', required: true },
+    { key: 'summary', label: 'Summary', type: 'string', required: true },
+    { key: 'description', label: 'Description', type: 'string' },
+    { key: 'status', label: 'Status', type: 'string' },
+    { key: 'priority', label: 'Priority', type: 'string' },
+    { key: 'issue_type', label: 'Issue type', type: 'string' },
+    { key: 'repo_url', label: 'Repo URL', type: 'string' },
   ];
 
   override async configured(): Promise<boolean> {
@@ -61,7 +58,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
   /** The issue's external deep link (stored link wins; instance baseUrl as fallback). */
   override async externalUrl(task: Task): Promise<string> {
     const inst = await jira.active();
-    return task.externalUrl || `${inst?.baseUrl ?? ""}/browse/${task.key}`;
+    return task.externalUrl || `${inst?.baseUrl ?? ''}/browse/${task.key}`;
   }
 
   /** ── instance registry (Settings → Integrations → Task) ────────────────── */
@@ -73,25 +70,43 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
   async instances(): Promise<ProviderInstance[]> {
     const list = await jira.listInstances();
     return list.map(({ id, name, baseUrl, email }) => ({
-      id, name, baseUrl, email, tokenMasked: "••••",
+      id,
+      name,
+      baseUrl,
+      email,
+      tokenMasked: '••••',
     }));
   }
 
-  async addInstance(input: { name?: string | null; baseUrl: string; email?: string; token: string }): Promise<ProviderInstance> {
+  async addInstance(input: {
+    name?: string | null;
+    baseUrl: string;
+    email?: string;
+    token: string;
+  }): Promise<ProviderInstance> {
     const inst = await jira.addInstance({
       name: input.name ?? undefined,
       baseUrl: input.baseUrl,
-      email: input.email ?? "",
+      email: input.email ?? '',
       token: input.token,
     });
-    return { id: inst.id, name: inst.name, baseUrl: inst.baseUrl, email: inst.email, tokenMasked: maskToken(inst.token) };
+    return {
+      id: inst.id,
+      name: inst.name,
+      baseUrl: inst.baseUrl,
+      email: inst.email,
+      tokenMasked: maskToken(inst.token),
+    };
   }
 
-  async updateInstance(id: string, input: { name?: string | null; baseUrl?: string; email?: string; token?: string }): Promise<void> {
+  async updateInstance(
+    id: string,
+    input: { name?: string | null; baseUrl?: string; email?: string; token?: string }
+  ): Promise<void> {
     const existing = await jira.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+      throw new ValidationError('token is required when overriding baseUrl');
     }
     await jira.updateInstance(id, {
       name: input.name,
@@ -112,7 +127,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     const existing = await jira.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+      throw new ValidationError('token is required when overriding baseUrl');
     }
     return jira.testInstance(
       input.baseUrl ?? existing.baseUrl,
@@ -130,7 +145,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     const jql = this.jqlFor(filters);
     const issues = await this.fetchByJql(jql);
     const withParents = await this.expandParents(issues);
-    return withParents.map((issue) => this.toLive(issue));
+    return withParents.map(issue => this.toLive(issue));
   }
 
   /**
@@ -141,36 +156,30 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
    * them alongside the matched issues as top-level container rows.
    */
   private async expandParents(issues: JiraIssue[]): Promise<JiraIssue[]> {
-    const byKey = new Map(issues.map((i) => [i.key, i]));
-    let frontier = issues
-      .map((i) => i.parentKey)
-      .filter((k) => k && !byKey.has(k));
+    const byKey = new Map(issues.map(i => [i.key, i]));
+    let frontier = issues.map(i => i.parentKey).filter(k => k && !byKey.has(k));
     for (let depth = 0; depth < 5 && frontier.length; depth++) {
-      const batch = [...new Set(frontier)].filter((k) => !byKey.has(k)).slice(0, 50);
+      const batch = [...new Set(frontier)].filter(k => !byKey.has(k)).slice(0, 50);
       if (!batch.length) break;
-      const parents = await this.fetchByJql(
-        `key in (${batch.map((k) => JSON.stringify(k)).join(",")})`,
-      );
+      const parents = await this.fetchByJql(`key in (${batch.map(k => JSON.stringify(k)).join(',')})`);
       if (!parents.length) break;
       for (const p of parents) byKey.set(p.key, p);
-      frontier = parents.map((p) => p.parentKey);
+      frontier = parents.map(p => p.parentKey);
     }
     return [...byKey.values()];
   }
 
   /** Structured filters → JQL. No filters = your assigned, not-done issues. */
   private jqlFor({ assignee, statusCategory, text }: LiveTaskFilters): string {
-    const parts: string[] = [
-      assignee === "any" ? "assignee IS NOT EMPTY" : "assignee = currentUser()",
-    ];
+    const parts: string[] = [assignee === 'any' ? 'assignee IS NOT EMPTY' : 'assignee = currentUser()'];
     if (!statusCategory && !text?.trim()) {
       // default view: only open work
-      parts.push("statusCategory != Done");
+      parts.push('statusCategory != Done');
     } else if (statusCategory) {
       parts.push(`statusCategory = ${JSON.stringify(statusCategory)}`);
     }
     if (text?.trim()) parts.push(`text ~ ${JSON.stringify(text.trim())}`);
-    return `${parts.join(" AND ")} ORDER BY updated DESC`;
+    return `${parts.join(' AND ')} ORDER BY updated DESC`;
   }
 
   /** Store one live task in the `tasks` table (idempotent on key). */
@@ -212,15 +221,18 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
 
   private async headers(): Promise<HeadersInit> {
     const inst = await jira.active();
-    if (!inst) return { Accept: "application/json" };
+    if (!inst) return { Accept: 'application/json' };
     return jiraAuthHeaders(inst, await jira.authMode(inst));
   }
 
-  private async normalize(issue: { id: string | number; key: string; fields?: Record<string, unknown> }): Promise<JiraIssue> {
+  private async normalize(issue: {
+    id: string | number;
+    key: string;
+    fields?: Record<string, unknown>;
+  }): Promise<JiraIssue> {
     const f = issue.fields ?? {};
-    const descText =
-      typeof f.description === "string" ? f.description : AdfRenderer.toText(f.description);
-    const summary = typeof f.summary === "string" ? f.summary : "";
+    const descText = typeof f.description === 'string' ? f.description : AdfRenderer.toText(f.description);
+    const summary = typeof f.summary === 'string' ? f.summary : '';
     const statusObj = f.status as { name?: string } | undefined;
     const typeObj = f.issuetype as { name?: string } | undefined;
     const priorityObj = f.priority as { name?: string } | undefined;
@@ -231,11 +243,11 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       key: issue.key,
       summary,
       description: descText,
-      status: statusObj?.name ?? "",
-      issueType: typeObj?.name ?? "",
-      priority: priorityObj?.name ?? "",
-      externalUrl: `${inst?.baseUrl ?? ""}/browse/${issue.key}`,
-      parentKey: parentObj?.key ?? "",
+      status: statusObj?.name ?? '',
+      issueType: typeObj?.name ?? '',
+      priority: priorityObj?.name ?? '',
+      externalUrl: `${inst?.baseUrl ?? ''}/browse/${issue.key}`,
+      parentKey: parentObj?.key ?? '',
       raw: issue,
     };
   }
@@ -245,7 +257,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     if (!inst) return [];
     const mode = await jira.authMode(inst);
     const url = `${inst.baseUrl}${jiraSearchPath(mode)}?jql=${encodeURIComponent(
-      jql,
+      jql
     )}&maxResults=50&fields=summary,description,status,issuetype,priority,parent`;
     const res = await fetch(url, {
       headers: await this.headers(),
@@ -254,7 +266,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     if (!res.ok) {
       throw new UpstreamError(
         `Jira search failed (${res.status}): ${truncateUpstreamBody(await res.text())}`,
-        res.status,
+        res.status
       );
     }
     const data = (await res.json()) as { issues?: unknown[] };
@@ -270,10 +282,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
   }
 
   /** Jira search can return 200 with an empty list when auth is invalid — verify /myself. */
-  private async assertAuthenticated(
-    inst: JiraInstance,
-    mode: JiraAuthMode,
-  ): Promise<void> {
+  private async assertAuthenticated(inst: JiraInstance, mode: JiraAuthMode): Promise<void> {
     const myselfRes = await fetch(`${inst.baseUrl}${jiraMyselfPath(mode)}`, {
       headers: await this.headers(),
       signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
@@ -281,7 +290,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     if (myselfRes.ok) return;
     throw new UpstreamError(
       `Jira authentication failed (${myselfRes.status}): ${truncateUpstreamBody(await myselfRes.text())}`,
-      myselfRes.status,
+      myselfRes.status
     );
   }
 
@@ -311,22 +320,24 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       return existing.id;
     }
     await db.prisma.task.createMany({
-      data: [{
-        id: db.uid("task_"),
-        key: issue.key,
-        summary: issue.summary,
-        description: issue.description,
-        status: issue.status,
-        issueType: issue.issueType,
-        priority: issue.priority,
-        repoUrl: null,
-        parentKey: issue.parentKey || null,
-        externalUrl: issue.externalUrl,
-        raw: JSON.stringify(issue.raw),
-        fields: jsonInput(fields),
-        type: "jira",
-        syncedAt: ts,
-      }],
+      data: [
+        {
+          id: db.uid('task_'),
+          key: issue.key,
+          summary: issue.summary,
+          description: issue.description,
+          status: issue.status,
+          issueType: issue.issueType,
+          priority: issue.priority,
+          repoUrl: null,
+          parentKey: issue.parentKey || null,
+          externalUrl: issue.externalUrl,
+          raw: JSON.stringify(issue.raw),
+          fields: jsonInput(fields),
+          type: 'jira',
+          syncedAt: ts,
+        },
+      ],
       skipDuplicates: true,
     });
     const row = await db.prisma.task.findFirst({ where: { key: issue.key }, select: { id: true } });

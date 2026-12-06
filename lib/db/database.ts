@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma, PrismaClient } from "@prisma/client";
-import type { z } from "zod";
-import { AtRestCipher } from "./atRestCipher";
-import { IntegrationSecretStore } from "./integrationSecretStore";
+import type { Prisma, PrismaClient } from '@prisma/client';
+import type { z } from 'zod';
+import { AtRestCipher } from './atRestCipher';
+import { IntegrationSecretStore } from './integrationSecretStore';
 import {
   EventStore,
   GitLabInstanceStore,
@@ -11,12 +11,12 @@ import {
   MessageStore,
   RepoStore,
   SettingsStore,
-} from "./stores/storeExports";
-import { bindDatabase } from "./dbAccess";
-import { wireGitHostBuiltins } from "./wireGitHostBuiltins";
+} from './stores/storeExports';
+import { bindDatabase } from './dbAccess';
+import { wireGitHostBuiltins } from './wireGitHostBuiltins';
 
-import type { Repo } from "./rows";
-export type { Repo } from "./rows";
+import type { Repo } from './rows';
+export type { Repo } from './rows';
 
 /** Options a caller can pass to raw queries — inside a transaction, the tx client. */
 export type QueryExecutor = PrismaClient | Prisma.TransactionClient;
@@ -72,26 +72,23 @@ export class Database {
    * join the transaction. Never await network/agent/git I/O inside the
    * callback (same rule as the better-sqlite3 era, now enforced by types).
    */
-  transaction<T>(
-    fn: (tx: Prisma.TransactionClient) => Promise<T>,
-    tx?: Prisma.TransactionClient,
-  ): Promise<T> {
+  transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, tx?: Prisma.TransactionClient): Promise<T> {
     if (tx) return fn(tx);
-    return this.prisma.$transaction((inner) => fn(inner));
+    return this.prisma.$transaction(inner => fn(inner));
   }
 
   now(): string {
     return new Date().toISOString();
   }
 
-  uid(prefix = ""): string {
+  uid(prefix = ''): string {
     const ms = Date.now();
     if (ms !== this.uidLastMs) {
       this.uidLastMs = ms;
       this.uidSeqInMs = 0;
     }
     const seq = this.uidSeqInMs++;
-    const seqPart = seq.toString(36).padStart(4, "0");
+    const seqPart = seq.toString(36).padStart(4, '0');
     const entropy = Math.random().toString(36).slice(2, 6);
     return `${prefix}${ms.toString(36)}${seqPart}${entropy}`;
   }
@@ -99,9 +96,9 @@ export class Database {
   addMessage(
     flowId: string,
     nodeKey: string | null,
-    role: "user" | "assistant",
+    role: 'user' | 'assistant',
     content: string,
-    thread?: string | null,
+    thread?: string | null
   ): Promise<void> {
     return this.messageStore.addMessage(flowId, nodeKey, role, content, thread);
   }
@@ -124,7 +121,7 @@ export class Database {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor,
+    tx?: QueryExecutor
   ): Promise<void> {
     return this.eventStore.emitEvent(flowId, nodeId, type, message, data, tx);
   }
@@ -133,7 +130,7 @@ export class Database {
     key: string,
     schema: S,
     fallback: z.infer<S>,
-    tx?: QueryExecutor,
+    tx?: QueryExecutor
   ): Promise<z.infer<S>> {
     return this.settingsStore.getSetting(key, schema, fallback, tx);
   }
@@ -158,7 +155,7 @@ export class Database {
     return this.repoStore.normalizeRepoUrl(url);
   }
 
-  upsertRepo(input: Parameters<RepoStore["upsertRepo"]>[0]): Promise<Repo> {
+  upsertRepo(input: Parameters<RepoStore['upsertRepo']>[0]): Promise<Repo> {
     return this.repoStore.upsertRepo(input);
   }
 
@@ -171,5 +168,5 @@ export class Database {
   }
 }
 
-export { DatabaseMigrationError } from "./databaseMigrationError";
-export { TemplateSeeder } from "./templateSeeder";
+export { DatabaseMigrationError } from './databaseMigrationError';
+export { TemplateSeeder } from './templateSeeder';

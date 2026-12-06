@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { allowlistResponseHeaders, capSerializedPayload } from "../../../shared/payloadDigest";
+import { allowlistResponseHeaders, capSerializedPayload } from '../../../shared/payloadDigest';
 
 /** Artifact digest capping oversized bodies (headers + a body summary). */
 export const safeDigest = (o: Record<string, unknown>): Record<string, unknown> => {

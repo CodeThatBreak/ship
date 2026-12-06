@@ -1,13 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import {
-  AGENT_ERROR_ENVELOPE_EXAMPLE,
-  AGENT_ERROR_ENVELOPE_KEY,
-  type AgentOutputErrorCode,
-} from "./constants";
-import { AgentErrorEnvelopeSchema, AgentOutputErrorDetailSchema } from "./schema";
-import type { AgentOutputErrorDetail, AgentOutputErrorInput, AgentReportedError } from "./types";
-import { responseExcerpt } from "./utils/responseExcerpt";
+import { AGENT_ERROR_ENVELOPE_EXAMPLE, AGENT_ERROR_ENVELOPE_KEY, type AgentOutputErrorCode } from './constants';
+import { AgentErrorEnvelopeSchema, AgentOutputErrorDetailSchema } from './schema';
+import type { AgentOutputErrorDetail, AgentOutputErrorInput, AgentReportedError } from './types';
+import { responseExcerpt } from './utils/responseExcerpt';
 
 /**
  * The standard error for agent output-contract failures: a node whose declared
@@ -32,7 +28,7 @@ export class AgentOutputError extends Error {
 
   constructor(input: AgentOutputErrorInput) {
     super(input.message);
-    this.name = "AgentOutputError";
+    this.name = 'AgentOutputError';
     this.code = input.code;
     this.detail = AgentOutputErrorDetailSchema.parse({
       code: input.code,
@@ -62,11 +58,12 @@ export class AgentOutputError extends Error {
    * array contracts; the schema block and the error-envelope instruction are
    * identical for both.
    */
-  static directive(outputSchema: unknown, shape: "object" | "array" = "object"): string {
-    const noun = shape === "array" ? "array" : "object";
-    const schemaBlock = outputSchema == null
-      ? ""
-      : `\n  2. It must satisfy this JSON Schema:\n${JSON.stringify(outputSchema, null, 2).replace(/^/gm, "     ")}\n`;
+  static directive(outputSchema: unknown, shape: 'object' | 'array' = 'object'): string {
+    const noun = shape === 'array' ? 'array' : 'object';
+    const schemaBlock =
+      outputSchema == null
+        ? ''
+        : `\n  2. It must satisfy this JSON Schema:\n${JSON.stringify(outputSchema, null, 2).replace(/^/gm, '     ')}\n`;
     return (
       `RESPONSE FORMAT\n` +
       `  1. Your entire response must be exactly one JSON ${noun} — no prose before or after.\n` +

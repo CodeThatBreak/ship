@@ -1,12 +1,12 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../../../tests/helpers/testDatabase";
-import { ValidationError } from "../../errors";
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/testDatabase';
+import { ValidationError } from '../../errors';
 
 assignTestDatabase();
 
-const { importTemplateYaml } = await import("./templateYaml");
-const { templateStore } = await import("./templateStore");
-const { db } = await import("../../db/app");
+const { importTemplateYaml } = await import('./templateYaml');
+const { templateStore } = await import('./templateStore');
+const { db } = await import('../../db/app');
 
 const miniYaml = `
 name: Draft save test
@@ -18,39 +18,39 @@ nodes:
 edges: []
 `;
 
-describe("TemplateStore transactions", () => {
+describe('TemplateStore transactions', () => {
   beforeAll(async () => {
     await resetTestDatabase();
   });
 
-  it("saveWithDrafts leaves no draft rows when update fails (CR-050)", async () => {
-    const { id } = await importTemplateYaml(templateStore, miniYaml, { namePrefix: "save-drafts" });
+  it('saveWithDrafts leaves no draft rows when update fails (CR-050)', async () => {
+    const { id } = await importTemplateYaml(templateStore, miniYaml, { namePrefix: 'save-drafts' });
     const before = await db.prisma.nodeTemplate.count({ where: { templateId: id } });
 
-    const spy = vi.spyOn(templateStore, "update").mockImplementation(() => {
-      throw new ValidationError("simulated save failure");
+    const spy = vi.spyOn(templateStore, 'update').mockImplementation(() => {
+      throw new ValidationError('simulated save failure');
     });
     try {
       await expect(() =>
         templateStore.saveWithDrafts(id, {
           nodes: [
             {
-              key: "agent1",
-              nodeTemplateId: "draft:1",
-              trigger: { type: "auto" },
+              key: 'agent1',
+              nodeTemplateId: 'draft:1',
+              trigger: { type: 'auto' },
             },
           ],
           edges: [],
           newNodeTemplates: [
             {
-              draftId: "draft:1",
-              name: "Inline agent",
-              kind: "agent",
-              config: { prompt: "hello" },
+              draftId: 'draft:1',
+              name: 'Inline agent',
+              kind: 'agent',
+              config: { prompt: 'hello' },
             },
           ],
-        }),
-      ).rejects.toThrow("simulated save failure");
+        })
+      ).rejects.toThrow('simulated save failure');
     } finally {
       spy.mockRestore();
     }
@@ -59,12 +59,12 @@ describe("TemplateStore transactions", () => {
     expect(after).toBe(before);
   });
 
-  it("failed YAML import does not delete a reused pre-existing node template (CR-067)", async () => {
-    const agentConfig = { prompt: "reuse me", model: "test" };
+  it('failed YAML import does not delete a reused pre-existing node template (CR-067)', async () => {
+    const agentConfig = { prompt: 'reuse me', model: 'test' };
     const existing = await templateStore.ensureNodeTemplate({
-      key: "reuse_agent",
-      name: "Reuse agent",
-      kind: "agent",
+      key: 'reuse_agent',
+      name: 'Reuse agent',
+      kind: 'agent',
       config: agentConfig,
     });
     expect(existing.created).toBe(true);
@@ -87,10 +87,8 @@ edges:
   - [reuse_agent, missing_target]
 `;
 
-    await expect(() => importTemplateYaml(templateStore, badYaml, { namePrefix: "cr067" })).rejects.toThrow();
+    await expect(() => importTemplateYaml(templateStore, badYaml, { namePrefix: 'cr067' })).rejects.toThrow();
     expect((await templateStore.nodeTemplate(existing.id))?.id).toBe(existing.id);
-    expect(
-      await db.prisma.flowTemplate.count({ where: { name: { startsWith: "cr067 — Broken import" } } }),
-    ).toBe(0);
+    expect(await db.prisma.flowTemplate.count({ where: { name: { startsWith: 'cr067 — Broken import' } } })).toBe(0);
   });
 });

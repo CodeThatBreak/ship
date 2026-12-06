@@ -157,10 +157,10 @@ Domain values must come from named constants. Domain values are: status values, 
 ```ts
 // constants/flow.ts
 export const FLOW_STATUS = {
-  IDLE: "idle",
-  RUNNING: "running",
-  DONE: "done",
-  FAILED: "failed",
+  IDLE: 'idle',
+  RUNNING: 'running',
+  DONE: 'done',
+  FAILED: 'failed',
 } as const;
 export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
 ```
@@ -236,19 +236,19 @@ export function getFlowTitle(flow: Flow): string {
 
 When your task touches a file, fix violations of this section in the lines you touch. For anything larger or outside your task, do not fix it silently: flag it in the PR description.
 
-| Bad practice                                                | Fix                                           |
-| ----------------------------------------------------------- | --------------------------------------------- |
-| Inline object, array or function props to memoized children | `useCallback`, `useMemo` or hoist             |
-| `useEffect` copying props into state                        | Derive during render, or `key` reset          |
-| Missing or suppressed deps                                  | Fix deps, restructure if it causes loops      |
-| `any` types                                                 | Proper types                                  |
-| Computable state stored as state                            | Derive it                                     |
-| Magic strings or numbers                                    | Named constants                               |
-| Data fetching in leaf components                            | Lift to hook or container, use TanStack Query |
-| Hooks or browser APIs in a non-`"use client"` file          | Add directive or split server and client      |
-| Conditional hooks or hooks after early returns              | Reorder                                       |
-| `??` / `?.` fallbacks hiding missing data                   | Early guard clause, fail loudly (see 2.9)     |
-| Barrel or `index.ts` re-export imports                      | Import the concrete defining module           |
+| Bad practice                                                 | Fix                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------- |
+| Inline object, array or function props to memoized children  | `useCallback`, `useMemo` or hoist                     |
+| `useEffect` copying props into state                         | Derive during render, or `key` reset                  |
+| Missing or suppressed deps                                   | Fix deps, restructure if it causes loops              |
+| `any` types                                                  | Proper types                                          |
+| Computable state stored as state                             | Derive it                                             |
+| Magic strings or numbers                                     | Named constants                                       |
+| Data fetching in leaf components                             | Lift to hook or container, use TanStack Query         |
+| Hooks or browser APIs in a non-`"use client"` file           | Add directive or split server and client              |
+| Conditional hooks or hooks after early returns               | Reorder                                               |
+| `??` / `?.` fallbacks hiding missing data                    | Early guard clause, fail loudly (see 2.9)             |
+| Barrel or `index.ts` re-export imports                       | Import the concrete defining module                   |
 | Hand-rolled labeled input, help text, or inline-error layout | Use the matching `components/ui/formFields` component |
 
 ### 2.11 Reusable Form Fields

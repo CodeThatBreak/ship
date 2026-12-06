@@ -1,14 +1,14 @@
-import { NextResponse } from "next/server";
-import { hookStore } from "../../../../lib/engine/runtime/hookStore";
-import { JobQueue } from "@/lib/engine/runtime/jobs/jobQueue";
-import { WebhookDeliveryHandler } from "@/lib/engine/runtime/jobs/webhookDeliveryHandler";
-import { JOB_KIND } from "@/lib/engine/runtime/jobs/constants/jobVocabulary";
-import { hookDeliveryDedupKey } from "@/lib/engine/runtime/jobs/utils/jobDedupKeys";
-import { evalJsonata, jsonataTruthy } from "@/lib/jsonata/eval";
-import { readCappedUtf8Body, RequestBodyTooLargeError } from "@/lib/net/readCappedBody";
+import { NextResponse } from 'next/server';
+import { hookStore } from '../../../../lib/engine/runtime/hookStore';
+import { JobQueue } from '@/lib/engine/runtime/jobs/jobQueue';
+import { WebhookDeliveryHandler } from '@/lib/engine/runtime/jobs/webhookDeliveryHandler';
+import { JOB_KIND } from '@/lib/engine/runtime/jobs/constants/jobVocabulary';
+import { hookDeliveryDedupKey } from '@/lib/engine/runtime/jobs/utils/jobDedupKeys';
+import { evalJsonata, jsonataTruthy } from '@/lib/jsonata/eval';
+import { readCappedUtf8Body, RequestBodyTooLargeError } from '@/lib/net/readCappedBody';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /** §6: 1 MB payload cap. */
 const MAX_PAYLOAD_BYTES = 1_000_000;
@@ -40,14 +40,14 @@ const MAX_PAYLOAD_BYTES = 1_000_000;
 export async function POST(req: Request, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const hook = await hookStore.hook(id);
-  if (!hook) return NextResponse.json({ error: "unknown hook" }, { status: 404 });
+  if (!hook) return NextResponse.json({ error: 'unknown hook' }, { status: 404 });
 
   let raw: string;
   try {
     raw = await readCappedUtf8Body(req, MAX_PAYLOAD_BYTES);
   } catch (e: unknown) {
     if (e instanceof RequestBodyTooLargeError) {
-      return NextResponse.json({ error: "payload too large (1 MB cap)" }, { status: 413 });
+      return NextResponse.json({ error: 'payload too large (1 MB cap)' }, { status: 413 });
     }
     throw e;
   }
@@ -56,12 +56,18 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!v.ok) return NextResponse.json({ error: v.reason }, { status: 401 });
 
   let payload: unknown;
-  try { payload = raw.trim() ? JSON.parse(raw) : {}; } catch { payload = raw; }
+  try {
+    payload = raw.trim() ? JSON.parse(raw) : {};
+  } catch {
+    payload = raw;
+  }
   // the JSONata filter sees the delivery body and the request headers — its
   // result is only ever the boolean drop decision, never persisted
   if (hook.filter) {
     const headers: Record<string, string> = {};
-    req.headers.forEach((val, key) => { headers[key] = val; });
+    req.headers.forEach((val, key) => {
+      headers[key] = val;
+    });
     const r = await evalJsonata(hook.filter, { payload, headers });
     if (!r.ok) return NextResponse.json({ error: `hook filter failed — ${r.error}` }, { status: 400 });
     if (!jsonataTruthy(r.value)) {
@@ -72,13 +78,13 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   // write-ahead journal: enqueue, then claim — whoever wins the claim
   // dispatches exactly once (a retried delivery re-enqueues into the same row)
   const jobs = new JobQueue();
-  const webhookId = req.headers.get("webhook-id") ?? "";
+  const webhookId = req.headers.get('webhook-id') ?? '';
   const { id: jobId, deduplicated } = await jobs.enqueue({
     kind: JOB_KIND.WEBHOOK_DELIVERY,
     flowId: hook.flowId,
     dedupKey: webhookId ? hookDeliveryDedupKey(hook.id, webhookId) : null,
     payload: {
-      source: "hook",
+      source: 'hook',
       hookId: hook.id,
       templateId: hook.templateId,
       flowId: hook.flowId,

@@ -282,11 +282,7 @@ async function main(): Promise<void> {
     try {
       const previewer = nodeRoles.promptPreviewerOf(def);
       const preview = previewer
-        ? await previewer.previewPrompt(
-            ctx,
-            (await zodGet(NodeRow, NODE_BY_KEY, flow, nodeKey)) ?? null,
-            {}
-          )
+        ? await previewer.previewPrompt(ctx, (await zodGet(NodeRow, NODE_BY_KEY, flow, nodeKey)) ?? null, {})
         : null;
       previewFinal = preview?.assembly.final ?? null;
     } catch {
@@ -308,11 +304,14 @@ async function main(): Promise<void> {
     }
     const specPrompt = capturedSpecs[specStart] ?? null;
 
-    const recorded = (await rawGet<{ input: Record<string, unknown> | null }>(
-      `SELECT input FROM nodes WHERE flow_id=$1 AND node_key=$2`,
-      flow,
-      nodeKey
-    ))?.input ?? null;
+    const recorded =
+      (
+        await rawGet<{ input: Record<string, unknown> | null }>(
+          `SELECT input FROM nodes WHERE flow_id=$1 AND node_key=$2`,
+          flow,
+          nodeKey
+        )
+      )?.input ?? null;
     const recordedPrompt = typeof recorded?.prompt === 'string' && recorded.prompt ? recorded.prompt : null;
 
     const recordedSent = recordedPrompt != null && specPrompt != null && recordedPrompt === specPrompt;
@@ -405,11 +404,14 @@ async function main(): Promise<void> {
         runError = e instanceof Error ? e.message : String(e);
       }
       const specPrompt = capturedSpecs[specStart] ?? null;
-      const recorded = (await rawGet<{ input: Record<string, unknown> | null }>(
-        `SELECT input FROM nodes WHERE flow_id=$1 AND node_key=$2`,
-        flowId,
-        'parity-agent'
-      ))?.input ?? null;
+      const recorded =
+        (
+          await rawGet<{ input: Record<string, unknown> | null }>(
+            `SELECT input FROM nodes WHERE flow_id=$1 AND node_key=$2`,
+            flowId,
+            'parity-agent'
+          )
+        )?.input ?? null;
       const recordedPrompt = typeof recorded?.prompt === 'string' && recorded.prompt ? recorded.prompt : null;
       const recordedSent = recordedPrompt != null && specPrompt != null && recordedPrompt === specPrompt;
       const promptSource = typeof recorded?.prompt_source === 'string' ? recorded.prompt_source : null;

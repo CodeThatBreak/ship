@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The template gallery (§8) — the Templates page's island. The page's Server
  * Component passed the first paint's rows in (`initialTemplates`); this
@@ -12,26 +12,26 @@
  *    dialog owns that surface;
  *  - starters' open action is labeled "Preview" (they're read-only).
  */
-import { useRouter } from "next/navigation";
-import { useState } from "react";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Workflow } from "lucide-react";
-import { Copy, Download, Trash2, Webhook } from "lucide-react";
-import { Alert, AlertAction } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
-import { ListSection } from "@/components/shared/ListSection";
-import { DataTable, type DataTableAction } from "@/components/shared/dataTable/DataTable";
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Workflow } from 'lucide-react';
+import { Copy, Download, Trash2, Webhook } from 'lucide-react';
+import { Alert, AlertAction } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
+import { ListSection } from '@/components/shared/ListSection';
+import { DataTable, type DataTableAction } from '@/components/shared/dataTable/DataTable';
 import { WebhookPayloadDialog } from '@/components/templateEditor/components/webhook/WebhookPayloadDialog';
-import { queryKeys } from "@/constants/queryKeys";
-import { postJson } from "@/hooks/fetchJson";
-import { apiFetch } from "@/hooks/localApiToken";
-import { useTemplateList } from "./hooks/useTemplateList";
-import { templateColumns } from "./components/TemplateColumns";
-import { GalleryHeader } from "./components/GalleryHeader";
-import { ImportTemplateDialog, type ImportDraft } from "./components/ImportTemplateDialog";
-import type { TemplateRow } from "./types";
+import { queryKeys } from '@/constants/queryKeys';
+import { postJson } from '@/hooks/fetchJson';
+import { apiFetch } from '@/hooks/localApiToken';
+import { useTemplateList } from './hooks/useTemplateList';
+import { templateColumns } from './components/TemplateColumns';
+import { GalleryHeader } from './components/GalleryHeader';
+import { ImportTemplateDialog, type ImportDraft } from './components/ImportTemplateDialog';
+import type { TemplateRow } from './types';
 
 /** Row actions for one template — DataTable renders the first upfront and
  *  pushes the rest into the ⋯ overflow menu (built-ins are read-only, so
@@ -45,25 +45,25 @@ function getTemplateActions(
     onDuplicate: () => void;
     onPickPayload: () => void;
     onPickDelete: () => void;
-  },
+  }
 ): DataTableAction<TemplateRow>[] {
   const builtin = Boolean(t.isBuiltin);
   return [
-    { label: builtin ? "Preview" : "Open", onSelect: ctx.onOpen },
+    { label: builtin ? 'Preview' : 'Open', onSelect: ctx.onOpen },
     {
-      label: "Duplicate",
+      label: 'Duplicate',
       icon: <Copy size={13} />,
       disabled: ctx.busyDuplicate,
       onSelect: ctx.onDuplicate,
     },
     {
-      label: "Copy webhook payload",
+      label: 'Copy webhook payload',
       icon: <Webhook size={13} />,
-      title: "Copy webhook payload — pick the repo + harness the delivery pins",
+      title: 'Copy webhook payload — pick the repo + harness the delivery pins',
       onSelect: ctx.onPickPayload,
     },
     {
-      label: "Export YAML",
+      label: 'Export YAML',
       icon: <Download size={13} />,
       href: () => `/api/templates/${t.id}/export`,
     },
@@ -71,7 +71,7 @@ function getTemplateActions(
       ? []
       : [
           {
-            label: "Delete",
+            label: 'Delete',
             icon: <Trash2 size={13} />,
             destructive: true,
             disabled: ctx.busyDelete,
@@ -90,7 +90,7 @@ export function TemplateGallery() {
   const [importing, setImporting] = useState(false);
   /** the import dialog's YAML draft + in-dialog error — kept here so the
    *  paste box survives the dialog unmounting between opens */
-  const [importDraft, setImportDraft] = useState<ImportDraft>({ yaml: "", error: null });
+  const [importDraft, setImportDraft] = useState<ImportDraft>({ yaml: '', error: null });
   /** the template behind the styled delete confirm (was the native confirm) */
   const [pendingDelete, setPendingDelete] = useState<TemplateRow | null>(null);
   /** the template behind the copy-webhook-payload dialog (harness/repo pick) */
@@ -104,13 +104,13 @@ export function TemplateGallery() {
   /** A1: "New template" creates an *Untitled flow* instantly and opens the
    *  editor — the name is edited in the editor's Flow settings, not here. */
   const createMutation = useMutation({
-    mutationFn: () => postJson<{ id: string }>("/api/templates", JSON.stringify({})),
+    mutationFn: () => postJson<{ id: string }>('/api/templates', JSON.stringify({})),
     onMutate: () => setPageError(null),
     onSuccess: ({ id }) => {
       invalidate();
       router.push(`/templates/${id}`);
     },
-    onError: (e) => setPageError(e.message),
+    onError: e => setPageError(e.message),
   });
 
   /** Duplicate = export YAML + import (exercises the round-trip path). */
@@ -119,28 +119,25 @@ export function TemplateGallery() {
       const res = await fetch(`/api/templates/${t.id}/export`);
       if (!res.ok) throw new Error(`Export failed (${res.status})`);
       const yaml = await res.text();
-      return postJson<{ id: string }>(
-        "/api/templates/import",
-        JSON.stringify({ yaml, namePrefix: "Copy" }),
-      );
+      return postJson<{ id: string }>('/api/templates/import', JSON.stringify({ yaml, namePrefix: 'Copy' }));
     },
     onSuccess: ({ id }) => router.push(`/templates/${id}`),
     onMutate: () => setPageError(null),
-    onError: (e) => setPageError(e.message),
+    onError: e => setPageError(e.message),
     onSettled: invalidate,
   });
 
   /** The confirm's destructive action (A2): delete, then refresh. */
   const removeMutation = useMutation({
     mutationFn: async (t: TemplateRow) => {
-      const res = await apiFetch(`/api/templates/${t.id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/templates/${t.id}`, { method: 'DELETE' });
       const payload = (await res.json().catch(() => null)) as { error?: string } | null;
       if (!res.ok || payload?.error) {
         throw new Error(payload?.error ?? `Request failed (${res.status})`);
       }
     },
     onMutate: () => setPageError(null),
-    onError: (e) => setPageError(e.message),
+    onError: e => setPageError(e.message),
     onSettled: invalidate,
   });
 
@@ -160,7 +157,8 @@ export function TemplateGallery() {
       {templatesQuery.isError && (
         <Alert variant="destructive" className="mb-4">
           <span className="flex-1">
-            Failed to load templates{templatesQuery.error?.message ? `: ${templatesQuery.error.message}` : ""}. Showing possibly stale rows.
+            Failed to load templates{templatesQuery.error?.message ? `: ${templatesQuery.error.message}` : ''}. Showing
+            possibly stale rows.
           </span>
           <AlertAction>
             <Button size="sm" variant="outline" onClick={() => void templatesQuery.refetch()}>
@@ -169,7 +167,11 @@ export function TemplateGallery() {
           </AlertAction>
         </Alert>
       )}
-      {pageError && <Alert variant="destructive" className="mb-4">{pageError}</Alert>}
+      {pageError && (
+        <Alert variant="destructive" className="mb-4">
+          {pageError}
+        </Alert>
+      )}
 
       <ListSection
         icon={<Workflow size={13} />}
@@ -179,7 +181,7 @@ export function TemplateGallery() {
       >
         <DataTable
           columns={templateColumns}
-          getActions={(t) =>
+          getActions={t =>
             getTemplateActions(t, {
               busyDuplicate: rowBusy(duplicateMutation, t),
               busyDelete: rowBusy(removeMutation, t),
@@ -193,7 +195,7 @@ export function TemplateGallery() {
           searchable
           searchPlaceholder="Search templates…"
           pageSize={25}
-          initialSorting={[{ id: "updatedAt", desc: false }]}
+          initialSorting={[{ id: 'updatedAt', desc: false }]}
           emptyMessage="No templates yet — duplicate a starter or create one."
         />
       </ListSection>
@@ -203,22 +205,18 @@ export function TemplateGallery() {
       <ImportTemplateDialog
         open={importing}
         draft={importDraft}
-        onDraftChange={(patch) => setImportDraft((d) => ({ ...d, ...patch }))}
+        onDraftChange={patch => setImportDraft(d => ({ ...d, ...patch }))}
         onClose={() => setImporting(false)}
-        onImported={(id) => router.push(`/templates/${id}`)}
+        onImported={id => router.push(`/templates/${id}`)}
       />
 
       {/* copy webhook payload (gallery table action): pick repo + harness,
           preview + copy the delivery body (the reserved repo/execution_mode
           keys + the start contract's input params) */}
       <WebhookPayloadDialog
-        key={payloadTarget?.id ?? "none"}
+        key={payloadTarget?.id ?? 'none'}
         template={payloadTarget}
-        defaultRepoId={
-          typeof payloadTarget?.trigger?.repo_id === "string"
-            ? payloadTarget.trigger.repo_id
-            : null
-        }
+        defaultRepoId={typeof payloadTarget?.trigger?.repo_id === 'string' ? payloadTarget.trigger.repo_id : null}
         onClose={() => setPayloadTarget(null)}
       />
 
@@ -227,7 +225,7 @@ export function TemplateGallery() {
       <ConfirmDeleteDialog
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
-        title={`Delete template “${pendingDelete?.name ?? ""}”?`}
+        title={`Delete template “${pendingDelete?.name ?? ''}”?`}
         description="The template and its graph are removed. Instances on running flows snapshot at creation and are unaffected."
         busy={pendingDelete != null && rowBusy(removeMutation, pendingDelete)}
         confirmLabel="Delete template"

@@ -1,10 +1,6 @@
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import {
-  FLOW_HEADER_CLASSES,
-  FLOW_HEADER_STATUS_TONE_CLASS,
-  FLOW_HEADER_TEXT,
-} from '../constants/flowHeader';
+import { FLOW_HEADER_CLASSES, FLOW_HEADER_STATUS_TONE_CLASS, FLOW_HEADER_TEXT } from '../constants/flowHeader';
 import type { FlowHeaderTaskIdentityProps } from '../types/flowHeader';
 
 export default function FlowHeaderTaskIdentity({ flow }: FlowHeaderTaskIdentityProps) {

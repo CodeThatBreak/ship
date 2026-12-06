@@ -45,9 +45,9 @@ Two layers run before any save or import (and live via `lintDraft` for the edito
 
 - **`lintGraphStructure`** (`graphStructure.ts`) — pure structural rules: node key format/uniqueness, built-in instances must use their catalog key, edges reference known nodes, no self-edges or duplicates, branch labels only on decision out-edges (and each must match a declared choice), decision branches gate on labels rather than conditions, and no cycles among `next` edges (re-entry is a `loop` edge's job).
 - **`lintTemplate`** (`templateLint.ts`) — semantic checks against output contracts (`outputFieldsFor` derives addressable fields per kind: agent `output_schema` keys or `markdown`, decision `chosen`/`rationale` + pass fields, the start node's declared contract); the trigger contract is validated in the same pass (`lintNodeTrigger` → the canonical `parseNodeTrigger`), so unknown start modes, bad `minutes` / `wait_for` / `wait_for_approval` values, and the rejected debounced + approval combination reject the save with the parser's own message:
- - Every `{{ref}}` in prompts/URLs/bodies/questions resolves: roots are `task.*` (checked against the template's `trigger.task_type` provider `contextFields`), `repo.*`, `flow.*`, `trigger.payload.*`, `nodes.<key>.output.*` (checked against the referenced node's contract), `input.*` (the upstream parents' merged contracts plus `input_map` field names), and `secrets.*` (http nodes only — values never persist).
- - JSONata compiles in `input_map`, decision `pass` maps and expression-sourced choice conditions, http `response_map`, and edge conditions.
- - **Edge/loop-condition output keys** (engine overhaul step 04) — every `nodes.<key>.output.<field>` referenced by an edge or loop condition must exist in the producing node's published output contract (`lib/jsonata/nodeOutputRefs.ts` walks the compiled JSONata AST; unknown node or field rejects the save — the seeded `resolve → pipeline` loop condition is a checked reference, not a floating string).
+- Every `{{ref}}` in prompts/URLs/bodies/questions resolves: roots are `task.*` (checked against the template's `trigger.task_type` provider `contextFields`), `repo.*`, `flow.*`, `trigger.payload.*`, `nodes.<key>.output.*` (checked against the referenced node's contract), `input.*` (the upstream parents' merged contracts plus `input_map` field names), and `secrets.*` (http nodes only — values never persist).
+- JSONata compiles in `input_map`, decision `pass` maps and expression-sourced choice conditions, http `response_map`, and edge conditions.
+- **Edge/loop-condition output keys** (engine overhaul step 04) — every `nodes.<key>.output.<field>` referenced by an edge or loop condition must exist in the producing node's published output contract (`lib/jsonata/nodeOutputRefs.ts` walks the compiled JSONata AST; unknown node or field rejects the save — the seeded `resolve → pipeline` loop condition is a checked reference, not a floating string).
 
 Problems carry machine coordinates (`nodeKey` / `edgeIndex`) so the canvas can badge the offending element; the store throws the joined message on save/import.
 
@@ -77,22 +77,22 @@ flowchart LR
 
 ### HTTP
 
-| Route | Purpose |
-|-------|---------|
-| `GET /api/templates` | Gallery rows with node counts (hidden child templates excluded) |
-| `POST /api/templates` | Create a blank template (starts with a `start` node) |
-| `GET /api/templates/[id]` | Full editor payload (`editorPayload`: meta, hook, nodes, edges) |
-| `PATCH /api/templates/[id]` | Meta patch, wholesale graph save (`saveWithDrafts`), or positions-only drag sync |
-| `DELETE /api/templates/[id]` | Delete (built-ins and in-use templates refused) |
-| `GET /api/templates/[id]/export` | YAML download; 409 while unsaved `draft:` nodes exist |
-| `POST /api/templates/import` | Import YAML (`{ yaml, namePrefix? }`) in one transaction; returns the new id plus created node-template ids |
-| `POST /api/templates/[id]/validate` | Live lint of an editor draft (structured `LintProblem[]`) |
-| `POST /api/templates/[id]/preview` | JSONata preview (`{ expr, scope }` → value + `run`/`sample` source) |
-| `GET /api/node-templates` | Builder palette catalog (`paletteCatalog`: built-ins + Library + template-local) |
-| `POST /api/node-templates` | Create a declarative node template (auto-named when omitted) |
-| `PATCH /api/node-templates/[id]` | Update, or `add_to_library: true` to promote a template-local row |
-| `DELETE /api/node-templates/[id]` | Delete when unreferenced |
-| `GET /api/graph` | Graph payload for a flow or template (node order, meta, edges, edge specs) |
+| Route                               | Purpose                                                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `GET /api/templates`                | Gallery rows with node counts (hidden child templates excluded)                                             |
+| `POST /api/templates`               | Create a blank template (starts with a `start` node)                                                        |
+| `GET /api/templates/[id]`           | Full editor payload (`editorPayload`: meta, hook, nodes, edges)                                             |
+| `PATCH /api/templates/[id]`         | Meta patch, wholesale graph save (`saveWithDrafts`), or positions-only drag sync                            |
+| `DELETE /api/templates/[id]`        | Delete (built-ins and in-use templates refused)                                                             |
+| `GET /api/templates/[id]/export`    | YAML download; 409 while unsaved `draft:` nodes exist                                                       |
+| `POST /api/templates/import`        | Import YAML (`{ yaml, namePrefix? }`) in one transaction; returns the new id plus created node-template ids |
+| `POST /api/templates/[id]/validate` | Live lint of an editor draft (structured `LintProblem[]`)                                                   |
+| `POST /api/templates/[id]/preview`  | JSONata preview (`{ expr, scope }` → value + `run`/`sample` source)                                         |
+| `GET /api/node-templates`           | Builder palette catalog (`paletteCatalog`: built-ins + Library + template-local)                            |
+| `POST /api/node-templates`          | Create a declarative node template (auto-named when omitted)                                                |
+| `PATCH /api/node-templates/[id]`    | Update, or `add_to_library: true` to promote a template-local row                                           |
+| `DELETE /api/node-templates/[id]`   | Delete when unreferenced                                                                                    |
+| `GET /api/graph`                    | Graph payload for a flow or template (node order, meta, edges, edge specs)                                  |
 
 ### YAML format
 
@@ -119,20 +119,20 @@ flowchart LR
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Design-time store | `lib/engine/templates/templateStore.ts` |
-| Shared template types | `lib/engine/types/template.ts` |
-| YAML import/export | `lib/engine/templates/templateYaml.ts` |
-| Semantic lint + output contracts | `lib/engine/templates/templateLint.ts` |
-| Structural graph rules | `lib/engine/templates/graphStructure.ts` |
-| Config knobs (MCP sources) | `lib/engine/templates/nodeConfig.ts` |
-| Expression preview | `lib/engine/templates/templatePreviewService.ts` |
-| Flow graph snapshot | `lib/engine/templates/flowGraphSnapshot.ts` |
-| Builtin + starter seeding | `lib/db/templateSeeder.ts` |
-| Graph API service | `lib/engine/graph/graphService.ts`, `app/api/graph/route.ts` |
-| Request schemas | `lib/schemas/nodeTemplate.ts` |
-| Template routes | `app/api/templates/route.ts`, `[id]/route.ts`, `[id]/export/route.ts`, `import/route.ts`, `[id]/validate/route.ts`, `[id]/preview/route.ts` |
-| Node-template routes | `app/api/node-templates/route.ts`, `[id]/route.ts` |
-| Gallery + catalog UI | `app/(workspace)/templates/page.tsx`, `components/templates/TemplateGallery.tsx` |
-| Editor UI | `app/templates/[id]/page.tsx`, `components/builder/editor/EditorPage.tsx`, `components/templateEditor/` |
+| Concern                          | Location                                                                                                                                    |
+| -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Design-time store                | `lib/engine/templates/templateStore.ts`                                                                                                     |
+| Shared template types            | `lib/engine/types/template.ts`                                                                                                              |
+| YAML import/export               | `lib/engine/templates/templateYaml.ts`                                                                                                      |
+| Semantic lint + output contracts | `lib/engine/templates/templateLint.ts`                                                                                                      |
+| Structural graph rules           | `lib/engine/templates/graphStructure.ts`                                                                                                    |
+| Config knobs (MCP sources)       | `lib/engine/templates/nodeConfig.ts`                                                                                                        |
+| Expression preview               | `lib/engine/templates/templatePreviewService.ts`                                                                                            |
+| Flow graph snapshot              | `lib/engine/templates/flowGraphSnapshot.ts`                                                                                                 |
+| Builtin + starter seeding        | `lib/db/templateSeeder.ts`                                                                                                                  |
+| Graph API service                | `lib/engine/graph/graphService.ts`, `app/api/graph/route.ts`                                                                                |
+| Request schemas                  | `lib/schemas/nodeTemplate.ts`                                                                                                               |
+| Template routes                  | `app/api/templates/route.ts`, `[id]/route.ts`, `[id]/export/route.ts`, `import/route.ts`, `[id]/validate/route.ts`, `[id]/preview/route.ts` |
+| Node-template routes             | `app/api/node-templates/route.ts`, `[id]/route.ts`                                                                                          |
+| Gallery + catalog UI             | `app/(workspace)/templates/page.tsx`, `components/templates/TemplateGallery.tsx`                                                            |
+| Editor UI                        | `app/templates/[id]/page.tsx`, `components/builder/editor/EditorPage.tsx`, `components/templateEditor/`                                     |

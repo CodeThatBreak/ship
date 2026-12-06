@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Minimal in-memory TTL cache for runtime-fetched external data (e.g. live
@@ -10,14 +10,11 @@ const DEFAULT_MAX_ENTRIES = 500;
 const STALE_RETAIN_TTL_MULTIPLIER = 2;
 
 export class TtlCache<V> {
-  private entries = new Map<
-    string,
-    { value: V; storedAt: number; expiresAt: number }
-  >();
+  private entries = new Map<string, { value: V; storedAt: number; expiresAt: number }>();
 
   constructor(
     readonly ttlMs: number = 60_000,
-    private readonly maxEntries: number = DEFAULT_MAX_ENTRIES,
+    private readonly maxEntries: number = DEFAULT_MAX_ENTRIES
   ) {}
 
   /** Fresh value, or undefined when absent/expired. */
@@ -29,9 +26,7 @@ export class TtlCache<V> {
   }
 
   /** Entry whether fresh or stale — callers decide what to do with the age. */
-  entry(
-    key: string,
-  ): { value: V; storedAt: number; expiresAt: number; stale: boolean } | undefined {
+  entry(key: string): { value: V; storedAt: number; expiresAt: number; stale: boolean } | undefined {
     const e = this.entries.get(key);
     if (!e) return undefined;
     return { ...e, stale: Date.now() >= e.expiresAt };

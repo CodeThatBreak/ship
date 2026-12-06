@@ -1,6 +1,6 @@
-import type { ExecutionMode } from "@/constants/execution";
-import type { LiveTask, RepoSummary, TemplateOption } from "@/types/tasks";
-import type { StartContractValidationFailure } from "@/modules/startContract/types";
+import type { ExecutionMode } from '@/constants/execution';
+import type { LiveTask, RepoSummary, TemplateOption } from '@/types/tasks';
+import type { StartContractValidationFailure } from '@/modules/startContract/types';
 
 export interface BuildModalDefaults {
   defaultMode: ExecutionMode;

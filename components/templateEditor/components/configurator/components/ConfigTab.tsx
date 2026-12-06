@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The node configurator's Config tab: built-ins get the schema-driven config
  * form from their `configFields` (prompt fields excluded — the Prompt tab has
@@ -6,9 +6,9 @@
  * overrides through the shared DeclarativeConfigFields form. Http nodes get
  * the {{secrets.NAME}} vocabulary read from the shared settings query.
  */
-import { useQuery } from "@tanstack/react-query";
-import { RefreshCw } from "lucide-react";
-import { NODE_KIND } from "@/constants/nodeKind";
+import { useQuery } from '@tanstack/react-query';
+import { RefreshCw } from 'lucide-react';
+import { NODE_KIND } from '@/constants/nodeKind';
 import { Button } from '../../../../ui/button';
 import { settingsQueryOptions } from '../../../../settings/queries';
 import type { EditorNode, NodeContract } from '../../../types';
@@ -56,8 +56,7 @@ export function ConfigTab({
   // Task 15: declarative knobs whose options ARE the secret names (the agent
   // kind's `secret_refs`) read the same list.
   const isHttp = node.kind === NODE_KIND.HTTP;
-  const needsSecretNames =
-    isHttp || (contract?.config?.fields ?? []).some((f) => secretRefFields.has(f.key));
+  const needsSecretNames = isHttp || (contract?.config?.fields ?? []).some(f => secretRefFields.has(f.key));
   const secretsQuery = useQuery({
     ...settingsQueryOptions(),
     enabled: needsSecretNames,
@@ -65,37 +64,26 @@ export function ConfigTab({
   const secretNames = needsSecretNames ? (secretsQuery.data?.secrets ?? null) : null;
   // the read failed — surface it with a retry (otherwise the chips/options just
   // vanish) — rendered in both the declarative and builtin branches
-  const secretsError = needsSecretNames && secretsQuery.isError ? (
-    <p className="text-[11px] text-destructive m-0 flex items-center gap-2">
-      Couldn&apos;t load the configured secrets.
-      <Button
-        variant="outline"
-        size="xs"
-        onClick={() => void secretsQuery.refetch()}
-      >
-        <RefreshCw size={12} /> Retry
-      </Button>
-    </p>
-  ) : null;
-  const hasNoSecrets =
-    needsSecretNames &&
-    secretsQuery.isSuccess &&
-    secretNames !== null &&
-    secretNames.length === 0;
+  const secretsError =
+    needsSecretNames && secretsQuery.isError ? (
+      <p className="text-[11px] text-destructive m-0 flex items-center gap-2">
+        Couldn&apos;t load the configured secrets.
+        <Button variant="outline" size="xs" onClick={() => void secretsQuery.refetch()}>
+          <RefreshCw size={12} /> Retry
+        </Button>
+      </p>
+    ) : null;
+  const hasNoSecrets = needsSecretNames && secretsQuery.isSuccess && secretNames !== null && secretNames.length === 0;
   const noSecretsNotice = hasNoSecrets ? (
     <p className="text-[11px] text-muted-foreground m-0">
       No secrets configured. Add them under Settings to use secret references.
     </p>
   ) : null;
-  const secretsNoticeGroupId = isHttp
-    ? CONFIG_FIELD_GROUP.REQUEST
-    : CONFIG_FIELD_GROUP.TOOLS;
+  const secretsNoticeGroupId = isHttp ? CONFIG_FIELD_GROUP.REQUEST : CONFIG_FIELD_GROUP.TOOLS;
 
   // no upstream yet (unconnected node or an entry): the inherit hint
   const inheritHint = !hasUpstream ? (
-    <p className="text-[11px] text-muted-foreground m-0">
-      Connect a node to inherit its outputs as variables.
-    </p>
+    <p className="text-[11px] text-muted-foreground m-0">Connect a node to inherit its outputs as variables.</p>
   ) : null;
   // declarative kinds: the catalog definition IS the config — the shared
   // DeclarativeConfigFields form (also the Template Nodes create dialog's)
@@ -108,7 +96,7 @@ export function ConfigTab({
         {secretsError}
         <DeclarativeConfigFields
           key={`${node.key}:${node.nodeTemplateId}`}
-          kind={node.kind ?? ""}
+          kind={node.kind ?? ''}
           config={node.config ?? {}}
           contract={contract}
           secretNames={secretNames}
@@ -119,7 +107,7 @@ export function ConfigTab({
           bleedSections
           secretsNotice={noSecretsNotice}
           secretsNoticeGroupId={secretsNoticeGroupId}
-          onConfigChange={(config) => onChange({ config })}
+          onConfigChange={config => onChange({ config })}
         />
       </div>
     );
@@ -129,16 +117,14 @@ export function ConfigTab({
   // knob has no override (e.g. the MCP sources field shows the node's
   // all-sources default checked before anything was picked)
   const defaults = (contract?.config?.defaults ?? {}) as Record<string, unknown>;
-  const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? "";
+  const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? '';
   const isPipeline = configKind === BUILTIN_CONFIG_KIND.PIPELINE;
   const maxFixAttemptsField = isPipeline
-    ? fields.find((field) => field.key === PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS)
+    ? fields.find(field => field.key === PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS)
     : undefined;
   // Prompt fields moved to the Prompt tab; the pipeline budget is composed
   // with Watch Mode instead of rendered as an independent numeric row.
-  const nonPromptFields = fields.filter((f) =>
-    !promptEditorKeys.has(f.key) && f.key !== maxFixAttemptsField?.key
-  );
+  const nonPromptFields = fields.filter(f => !promptEditorKeys.has(f.key) && f.key !== maxFixAttemptsField?.key);
   const groups = groupConfigFields(configKind, nonPromptFields);
   return (
     <div className="grid gap-5">
@@ -147,29 +133,17 @@ export function ConfigTab({
       {nonPromptFields.length === 0 && !contract && <ConfigFieldsSkeleton bleed />}
       {nonPromptFields.length === 0 && contract && (
         <p className="text-muted-foreground text-[13px]">
-          {fields.length > 0
-            ? "Configurable prompt fields are under Prompt."
-            : "This node has no settings."}
+          {fields.length > 0 ? 'Configurable prompt fields are under Prompt.' : 'This node has no settings.'}
         </p>
       )}
       {groups.length > 0 && (
         <div className="grid">
           {groups.map((group, index) => (
-            <ConfigFieldSection
-              key={`${node.key}:${group.id}`}
-              title={group.title}
-              defaultOpen={index === 0}
-              bleed
-            >
+            <ConfigFieldSection key={`${node.key}:${group.id}`} title={group.title} defaultOpen={index === 0} bleed>
               {isPipeline && group.id === CONFIG_FIELD_GROUP.CI_BEHAVIOR && maxFixAttemptsField && (
-                <PipelinePolicyFields
-                  node={node}
-                  field={maxFixAttemptsField}
-                  defaults={defaults}
-                  onChange={onChange}
-                />
+                <PipelinePolicyFields node={node} field={maxFixAttemptsField} defaults={defaults} onChange={onChange} />
               )}
-              {group.fields.map((f) => (
+              {group.fields.map(f => (
                 <ConfigFieldRow
                   key={`${node.key}:${f.key}`}
                   field={f}
@@ -179,9 +153,7 @@ export function ConfigTab({
                   varGroups={freeTextFields.has(f.key) ? varGroups : undefined}
                   invalidRefs={invalidRefs}
                   templateId={templateId}
-                  onChange={(v, extra) =>
-                    onChange({ config: writeConfig(node.config, f.key, v, extra) })
-                  }
+                  onChange={(v, extra) => onChange({ config: writeConfig(node.config, f.key, v, extra) })}
                 />
               ))}
               {group.id === secretsNoticeGroupId && noSecretsNotice}

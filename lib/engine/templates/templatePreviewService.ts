@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { TemplatePreviewService } from "./templatePreviewService/templatePreviewService";
+import { TemplatePreviewService } from './templatePreviewService/templatePreviewService';
 
 /**
  * Process pin for the template preview service (decision Q9). The

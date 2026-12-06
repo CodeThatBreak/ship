@@ -1,15 +1,15 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { NODE_KEYS } from "../../constants/nodeKeys";
-import { GATE_PROGRESS_ARTIFACT } from "../../nodes/kinds/pipeline/constants/waiting";
-import { GateProgressSchema } from "../../nodes/kinds/pipeline/schema";
-import type { AgentToolAuth, AgentToolExecutor } from "../types/tools";
-import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from "../constants/agentTools";
-import type { NodeStore } from "../../runtime/nodeStore";
-import type { PlanStepStore } from "../../runtime/planStepStore/planStepStore";
-import type { NodeSupport } from "../../nodes/shared/nodeSupport";
+import { db } from '../../../db/app';
+import { NODE_STATUS } from '../../constants/nodeStatus';
+import { NODE_KEYS } from '../../constants/nodeKeys';
+import { GATE_PROGRESS_ARTIFACT } from '../../nodes/kinds/pipeline/constants/waiting';
+import { GateProgressSchema } from '../../nodes/kinds/pipeline/schema';
+import type { AgentToolAuth, AgentToolExecutor } from '../types/tools';
+import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../constants/agentTools';
+import type { NodeStore } from '../../runtime/nodeStore';
+import type { PlanStepStore } from '../../runtime/planStepStore/planStepStore';
+import type { NodeSupport } from '../../nodes/shared/nodeSupport';
 
 /**
  * `read_flow_state` (step 08, Invariant 10): the prompt-snapshot facts the
@@ -24,7 +24,7 @@ export class ReadFlowStateTool implements AgentToolExecutor {
   constructor(
     private readonly nodeStore: NodeStore,
     private readonly planSteps: PlanStepStore,
-    private readonly support: NodeSupport,
+    private readonly support: NodeSupport
   ) {}
 
   async execute(auth: AgentToolAuth): Promise<unknown> {
@@ -36,7 +36,7 @@ export class ReadFlowStateTool implements AgentToolExecutor {
     return {
       nodes,
       openSteps: steps,
-      openComments: comments.map((c) => ({
+      openComments: comments.map(c => ({
         id: c.id,
         mrIid: c.mrIid,
         author: c.author,
@@ -54,16 +54,16 @@ export class ReadFlowStateTool implements AgentToolExecutor {
     const rows = await db.prisma.node.findMany({
       where: { flowId },
       select: { nodeKey: true, status: true },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: 'asc' },
     });
-    return rows.map((n) => ({ key: n.nodeKey, status: n.status }));
+    return rows.map(n => ({ key: n.nodeKey, status: n.status }));
   }
 
   /** Open checklist steps — the same "not done" filter `finalizeBuild` gates on. */
   private async openSteps(flowId: string) {
     return (await this.planSteps.list(flowId))
-      .filter((s) => s.status !== "done")
-      .map((s) => ({ id: s.metaId ?? s.id, rowId: s.id, title: s.title, detail: s.detail, status: s.status }));
+      .filter(s => s.status !== 'done')
+      .map(s => ({ id: s.metaId ?? s.id, rowId: s.id, title: s.title, detail: s.detail, status: s.status }));
   }
 
   /** The pipeline gate's live state: the node's published output plus the
@@ -76,7 +76,7 @@ export class ReadFlowStateTool implements AgentToolExecutor {
     if (rows.length === 0) return [];
     const art = await this.support.latestArtifact(flowId, GATE_PROGRESS_ARTIFACT, { nodeType: NODE_KEYS.PIPELINE });
     const gate = art ? GateProgressSchema.safeParse(art.meta) : null;
-    return rows.map((row) => ({
+    return rows.map(row => ({
       nodeKey: row.nodeKey,
       status: row.status,
       output: (row.output ?? null) as Record<string, unknown> | null,

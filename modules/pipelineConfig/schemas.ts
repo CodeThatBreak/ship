@@ -1,8 +1,5 @@
-import { z } from "zod";
-import {
-  PIPELINE_CONFIG_DEFAULTS,
-  PIPELINE_CONFIG_KEY,
-} from "./constants/pipelineConfig";
+import { z } from 'zod';
+import { PIPELINE_CONFIG_DEFAULTS, PIPELINE_CONFIG_KEY } from './constants/pipelineConfig';
 
 /** One client-safe schema for template, in-flow, and server-side validation. */
 export const PipelineConfigSchema = z.object({

@@ -13,7 +13,7 @@ Set the default mode and local-agent options (auto-approve tools, sandbox, timeo
 
 ## Settings page (`/settings`)
 
-- **Agent execution** — default cloud/local mode + local SDK options (auto-approve tools, sandbox, timeout), plus the **default model** for agent runs (list comes from the Cursor API when a key is configured, with a built-in fallback list otherwise; per-run overrides on each node's run buttons and in the *Edit prompt & run* dialog). `DEFAULT_MODEL` env remains the final fallback. Also the **comment-resolution quiet period**: how long after the last new MR comment the Resolve node auto-starts (default 10 min; set the node's `quiet_minutes` config to change it). The resolve always waits for the pipeline step to pass first, regardless of this delay.
+- **Agent execution** — default cloud/local mode + local SDK options (auto-approve tools, sandbox, timeout), plus the **default model** for agent runs (list comes from the Cursor API when a key is configured, with a built-in fallback list otherwise; per-run overrides on each node's run buttons and in the _Edit prompt & run_ dialog). `DEFAULT_MODEL` env remains the final fallback. Also the **comment-resolution quiet period**: how long after the last new MR comment the Resolve node auto-starts (default 10 min; set the node's `quiet_minutes` config to change it). The resolve always waits for the pipeline step to pass first, regardless of this delay.
 - **Repositories** — registry of your repos: `name`, `cloudUrl` (any GitLab domain), `localPath` (needed for local mode + local diffs), `defaultBranch`. Local paths are validated (must be a git repo).
 - **Git host instances** — one entry per self-hosted GitLab domain (`base_url` + PAT with `api` scope). DevFlow picks the token whose domain matches each repo's cloud URL for API calls, MRs, CI polling, comments, and cloning. Each instance has a **Test** button to verify auth. (GitLab is the first registered git host; the settings UI reads host metadata from `GET /api/git-hosts`.)
 
@@ -99,18 +99,19 @@ the refine. Open the flow and try toggling / editing steps — it's all live dat
 
 Infrastructure only — integration credentials (GitLab, Jira, Cursor) live in the DB via **Settings → Integrations** (Git / Task / Harness tabs). See `.env.example`.
 
-| Key | What |
-|---|---|
-| `DATABASE_URL` | Postgres connection string. Dev default: the dockerized `postgresql://devflow:devflow@localhost:5432/devflow`; production `next start` uses `postgresql://devflow:devflow@localhost:5432/devflow_prod` when unset. Run `npm run db:migrate` against it once |
-| `WORKSPACE_DIR` | Directory for clones and local-agent worktrees (default `./workspaces`; `~` expands) |
-| `DEFAULT_MODEL` | Optional last-resort default model id when settings do not specify one |
-| `GITLAB_WEBHOOK_SECRET` | Shared secret for `POST /api/webhooks/gitlab` (required unless `GITLAB_WEBHOOK_ALLOW_UNSIGNED=1`) |
-| `GITLAB_WEBHOOK_ALLOW_UNSIGNED` | Set to `1` to accept unsigned GitLab webhooks when the secret is unset (local dev only) |
-| `SERVER_PUBLIC_URL` | Optional public base URL agents reach this server on (e.g. `https://devflow.example.com`). When set, running agents get the step-08 self-repair tools (`read_flow_state`, `claim_checklist_progress`, `report_failure`) advertised in their prompt, authenticated by a per-attempt capability token. Cloud agents cannot reach `localhost` — unset, the feature stays off and builds report progress via the prose fence as before |
+| Key                             | What                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                  | Postgres connection string. Dev default: the dockerized `postgresql://devflow:devflow@localhost:5432/devflow`; production `next start` uses `postgresql://devflow:devflow@localhost:5432/devflow_prod` when unset. Run `npm run db:migrate` against it once                                                                                                                                                                        |
+| `WORKSPACE_DIR`                 | Directory for clones and local-agent worktrees (default `./workspaces`; `~` expands)                                                                                                                                                                                                                                                                                                                                               |
+| `DEFAULT_MODEL`                 | Optional last-resort default model id when settings do not specify one                                                                                                                                                                                                                                                                                                                                                             |
+| `GITLAB_WEBHOOK_SECRET`         | Shared secret for `POST /api/webhooks/gitlab` (required unless `GITLAB_WEBHOOK_ALLOW_UNSIGNED=1`)                                                                                                                                                                                                                                                                                                                                  |
+| `GITLAB_WEBHOOK_ALLOW_UNSIGNED` | Set to `1` to accept unsigned GitLab webhooks when the secret is unset (local dev only)                                                                                                                                                                                                                                                                                                                                            |
+| `SERVER_PUBLIC_URL`             | Optional public base URL agents reach this server on (e.g. `https://devflow.example.com`). When set, running agents get the step-08 self-repair tools (`read_flow_state`, `claim_checklist_progress`, `report_failure`) advertised in their prompt, authenticated by a per-attempt capability token. Cloud agents cannot reach `localhost` — unset, the feature stays off and builds report progress via the prose fence as before |
 
 ### GitLab webhook (for live CI + comment triggers)
 
 Project → **Settings → Webhooks**:
+
 - URL: `https://<this-app-host>/api/webhooks/gitlab`
 - Secret token: your `GITLAB_WEBHOOK_SECRET`
 - Triggers: **Comments**, **Merge request events**, **Pipeline events**
@@ -122,7 +123,7 @@ Project → **Settings → Webhooks**:
 1. Register your repos (and GitLab / Jira / Cursor instances) on **Settings**.
 2. On the **Tasks** home page (`/`), use **Refresh** to load assigned issues from the configured task provider (Jira first). Materialize a row when you start a build.
 3. Pick a repo + execution mode (☁ Cloud / 💻 Local) for the task on the home page, click **▶ Build** → a flow is created.
-4. In the **Plan** node: *Generate plan* → refine with feedback (each creates a new version) → **Approve plan** (the SDLC template ships the approval gates on; switch them off per node in the template editor for a fully automatic run).
+4. In the **Plan** node: _Generate plan_ → refine with feedback (each creates a new version) → **Approve plan** (the SDLC template ships the approval gates on; switch them off per node in the template editor for a fully automatic run).
 5. In **Build**: review the diff → **Approve & create MR** (automatic when the build's approval gate is off) — the MR is created (push-hook rejections are fixed by an agent in-place), then the **Pipeline** gate waits for green CI, fixing failures itself.
 6. From there the loop is automatic: review/agent comments → Resolve → pipeline gate re-check → back to Review, until the MR is clean.
 
@@ -133,7 +134,7 @@ compose the built-in nodes with your own — **agent** (prompt, plan or agent mo
 markdown/JSON out), **decision** (expression / manual pick / agent classifier with
 branch edges), **http** (outbound call, `{{secrets.NAME}}` interpolated at run
 time, SSRF-guarded), and **script** (shell / node / python via execa) — into
-reusable flows, editable as UI *and* config-as-code (YAML import/export).
+reusable flows, editable as UI _and_ config-as-code (YAML import/export).
 
 - **Gallery** (`/templates`) — starters pinned on top (SDLC loop, docs generation,
   release notes + notify, Sentry triage), duplicate to customize, delete, and
@@ -163,7 +164,6 @@ Seeds two complete flows on DEMO-201: one where the decision picked **send**
 (draw → decision card → notify), one where it picked **drop** (the notify branch
 ends **skipped**) — open them to see the template-derived graph, the decision
 outputs, and the taken-edge highlight without any agent runs.
-
 
 ## Architecture
 
@@ -313,15 +313,15 @@ workspaces/             per-flow dirs: git worktrees for local agent runs (Phase
 
 ### Ports & adapters (the integration boundary)
 
-`lib/engine/ports/` defines what an integration *is* to the engine — neutral
+`lib/engine/ports/` defines what an integration _is_ to the engine — neutral
 names (change request, pipeline, comment, agent run), no vendor types. Each
 integration ships an adapter under `lib/integrations/` and registers itself:
 
-| Port | Adapters | Registry | Consumed by |
-|---|---|---|---|
-| `GitHostClient` / `GitHostService` | `integrations/gitlab` | `gitHostRegistry` (per-repo client routing, webhook normalization) | pipeline/review/resolve nodes, poller, merge-request service, `/api/webhooks/*`, `/api/git-hosts` + `host-instances` |
-| `AgentPort` | `integrations/cursor`, `integrations/local-agent` | agent-runner registry (exec-mode key) | `agent-runner.ts`, `/api/models`, settings + model-selector metadata, usage tracker |
-| `TaskProvider` | `tasks/providers/jira` (+ `contextFields`, `externalUrl`) | `taskRegistry` | flow context (`{{task.*}}`), task sync/import, lint universe |
+| Port                               | Adapters                                                  | Registry                                                           | Consumed by                                                                                                          |
+| ---------------------------------- | --------------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `GitHostClient` / `GitHostService` | `integrations/gitlab`                                     | `gitHostRegistry` (per-repo client routing, webhook normalization) | pipeline/review/resolve nodes, poller, merge-request service, `/api/webhooks/*`, `/api/git-hosts` + `host-instances` |
+| `AgentPort`                        | `integrations/cursor`, `integrations/local-agent`         | agent-runner registry (exec-mode key)                              | `agent-runner.ts`, `/api/models`, settings + model-selector metadata, usage tracker                                  |
+| `TaskProvider`                     | `tasks/providers/jira` (+ `contextFields`, `externalUrl`) | `taskRegistry`                                                     | flow context (`{{task.*}}`), task sync/import, lint universe                                                         |
 
 Adding an integration = one adapter file + one `register()` line; engine, UI,
 and DB never learn the vendor's names.

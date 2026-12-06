@@ -1,11 +1,6 @@
-import { LoaderCircleIcon } from "lucide-react";
+import { LoaderCircleIcon } from 'lucide-react';
 
-import {
-  Trace,
-  TraceIcon,
-  TraceLine,
-  TraceTitle,
-} from "@/components/ui/trace";
+import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace';
 
 /** Pending indicator shown while the node's agent owes us a chat reply. */
 export default function PendingRow({ nodeLabel }: { nodeLabel: string }) {
@@ -15,7 +10,7 @@ export default function PendingRow({ nodeLabel }: { nodeLabel: string }) {
         <TraceIcon>
           <LoaderCircleIcon className="animate-spin" />
         </TraceIcon>
-        <TraceTitle>{nodeLabel || "Agent"} is working…</TraceTitle>
+        <TraceTitle>{nodeLabel || 'Agent'} is working…</TraceTitle>
       </TraceLine>
     </Trace>
   );

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The engine's shared artifact-meta keys (§2.7) — the server side of the
@@ -11,5 +11,5 @@ export const ARTIFACT_META = {
    *  run's side effects were simulated on the fake ports, so every renderer
    *  shows the provenance badge and the output is never mistaken for a real
    *  artifact (use case 8h, finding D1). */
-  DRY_RUN: "dryRun",
+  DRY_RUN: 'dryRun',
 } as const;

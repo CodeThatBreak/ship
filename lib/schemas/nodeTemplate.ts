@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
-const declarativeNodeKinds = ["agent", "decision", "http", "script"] as const;
+const declarativeNodeKinds = ['agent', 'decision', 'http', 'script'] as const;
 
 export const nodeTemplateCreateBodySchema = z.object({
   key: z.string().optional(),

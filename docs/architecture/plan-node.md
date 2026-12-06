@@ -18,12 +18,12 @@ See **`docs/architecture/plan-unified-turns.md`** for the full contract.
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; messages invoke `PlanNode.turn()`. |
-| `chatMode` | `'plan'` | `resolveNodePanel` mounts **`PlanNodeChat`** instead of generic **`NodeChat`**. |
-| `promptNode` | `plan` | Prompt preview/read targets the plan template (`GET /prompt?node=plan`). |
-| `panelTitle` | `Implementation plan` | Chat rail heading. |
+| Field        | Value                 | UI / engine effect                                                              |
+| ------------ | --------------------- | ------------------------------------------------------------------------------- |
+| `refinable`  | `true`                | Chat rail is shown; messages invoke `PlanNode.turn()`.                          |
+| `chatMode`   | `'plan'`              | `resolveNodePanel` mounts **`PlanNodeChat`** instead of generic **`NodeChat`**. |
+| `promptNode` | `plan`                | Prompt preview/read targets the plan template (`GET /prompt?node=plan`).        |
+| `panelTitle` | `Implementation plan` | Chat rail heading.                                                              |
 
 Engine-only (not serialized to UI):
 
@@ -87,18 +87,18 @@ flowchart LR
 
 ### Chat rail (`PlanNodeChat` + hooks)
 
-| Piece | Role |
-|-------|------|
+| Piece                 | Role                                                                         |
+| --------------------- | ---------------------------------------------------------------------------- |
 | **`usePlanComposer`** | Prompt prefill source via **`usePlanChatAction`** (one bulk `GET /prompts`). |
-| **`ChatPanel`** | Single feed; **`useChatComposer`** → **`POST /chat`**. |
+| **`ChatPanel`**       | Single feed; **`useChatComposer`** → **`POST /chat`**.                       |
 
 ### Async states
 
-| State | Behavior |
-|-------|----------|
-| Prompt load | `isPromptsLoading` from bulk `GET /prompts` before showing the rail. |
-| Chat sending | `useChatComposer` pending + flow `busy` / `current_node`. |
-| Panel plan content | Empty hints when no artifact selected. |
+| State              | Behavior                                                             |
+| ------------------ | -------------------------------------------------------------------- |
+| Prompt load        | `isPromptsLoading` from bulk `GET /prompts` before showing the rail. |
+| Chat sending       | `useChatComposer` pending + flow `busy` / `current_node`.            |
+| Panel plan content | Empty hints when no artifact selected.                               |
 
 ### Key files
 
@@ -135,20 +135,20 @@ Collaborators: **`PlanStore`**, **`PlanContextBlocks`**, **`PlanPromptBuilder`**
 
 ### HTTP
 
-| Route | Purpose |
-|-------|---------|
-| `GET /api/flows/:id/prompt?node=plan` | Plan template body (composer prefill) |
-| `GET /api/flows/:id/prompts` | Bulk prompt bodies (`useFetchAllNodePrompt`) |
-| **`POST /api/flows/:id/chat`** | **All plan agent turns** — body `{ nodeKey, content, model? }` |
-| `POST /api/flows/:id/action` | Checklist, approve, retry/cancel (not plan generation) |
+| Route                                 | Purpose                                                        |
+| ------------------------------------- | -------------------------------------------------------------- |
+| `GET /api/flows/:id/prompt?node=plan` | Plan template body (composer prefill)                          |
+| `GET /api/flows/:id/prompts`          | Bulk prompt bodies (`useFetchAllNodePrompt`)                   |
+| **`POST /api/flows/:id/chat`**        | **All plan agent turns** — body `{ nodeKey, content, model? }` |
+| `POST /api/flows/:id/action`          | Checklist, approve, retry/cancel (not plan generation)         |
 
 ### Flow actions (plan-relevant)
 
-| Action | When |
-|--------|------|
-| **`approve_node`** | User approves the held plan (generic action, plan node's key) |
-| **`update_plan_steps`** / **`set_plan_step`** | Checklist editor |
-| **`retry`** / **`cancel`** | Failed/stuck agent |
+| Action                                        | When                                                          |
+| --------------------------------------------- | ------------------------------------------------------------- |
+| **`approve_node`**                            | User approves the held plan (generic action, plan node's key) |
+| **`update_plan_steps`** / **`set_plan_step`** | Checklist editor                                              |
+| **`retry`** / **`cancel`**                    | Failed/stuck agent                                            |
 
 **`run_node`** on the plan node is **rejected** (`FlowManualRunService` → use POST /chat or the auto-start path). There is no **`refine_plan`** action.
 

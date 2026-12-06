@@ -1,16 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { Database } from "../../../db/database";
-import { EVENT_KIND } from "../../constants/vocabulary";
-import { TransitionAuthority } from "../transitions/nodeTransitions";
-import { TransitionEvents } from "../transitions/transitionEvents";
-import type {
-  TriggerClaimParams,
-  TriggerResult,
-  TriggerSource,
-  TriggerTransitionParams,
-} from "./types/triggerGateway";
+import { db } from '../../../db/app';
+import type { Database } from '../../../db/database';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import { TransitionAuthority } from '../transitions/nodeTransitions';
+import { TransitionEvents } from '../transitions/transitionEvents';
+import type { TriggerClaimParams, TriggerResult, TriggerSource, TriggerTransitionParams } from './types/triggerGateway';
 
 /**
  * TriggerGateway — the single claim door for every trigger entry point
@@ -37,7 +32,7 @@ export class TriggerGateway {
   constructor(
     private readonly transitions: TransitionAuthority,
     private readonly events: TransitionEvents,
-    private readonly database: Database = db,
+    private readonly database: Database = db
   ) {}
 
   /**
@@ -55,7 +50,7 @@ export class TriggerGateway {
       status: claim.status,
       holderAttemptId: claim.holderAttemptId,
     });
-    return { started: false, skipped: true, reason: "skipped_duplicate_trigger" };
+    return { started: false, skipped: true, reason: 'skipped_duplicate_trigger' };
   }
 
   /**
@@ -77,7 +72,7 @@ export class TriggerGateway {
       status: node?.status ?? null,
       holderAttemptId: null,
     });
-    return { started: false, skipped: true, reason: "skipped_duplicate_trigger" };
+    return { started: false, skipped: true, reason: 'skipped_duplicate_trigger' };
   }
 
   /**
@@ -89,11 +84,11 @@ export class TriggerGateway {
     nodeKey: string,
     source: TriggerSource,
     key: string,
-    holder: { status: string | null; holderAttemptId: string | null },
+    holder: { status: string | null; holderAttemptId: string | null }
   ): Promise<void> {
     const where = holder.status
-      ? `node is ${holder.status}${holder.holderAttemptId ? ` (attempt ${holder.holderAttemptId})` : ""}`
-      : "node is gone";
+      ? `node is ${holder.status}${holder.holderAttemptId ? ` (attempt ${holder.holderAttemptId})` : ''}`
+      : 'node is gone';
     await this.events.emit(
       flowId,
       nodeKey,
@@ -105,7 +100,7 @@ export class TriggerGateway {
         trigger: key,
         status: holder.status,
         holderAttemptId: holder.holderAttemptId,
-      },
+      }
     );
   }
 }

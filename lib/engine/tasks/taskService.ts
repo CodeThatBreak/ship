@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { TaskService } from "./taskService/taskService";
-import { db } from "@/lib/db/app";
-import { taskRegistry } from "./registry";
+import { TaskService } from './taskService/taskService';
+import { db } from '@/lib/db/app';
+import { taskRegistry } from './registry';
 
 /**
  * Shared task service pin (stateless, db-injected — decision Q9). The

@@ -1,17 +1,17 @@
-import { ARTIFACT_KIND } from "./constants/artifactKinds";
-import { DiffView } from "./components/DiffView";
-import { FailedOutputView } from "./components/FailedOutputView";
-import { GenericArtifactFallback } from "./components/GenericArtifactFallback";
-import { JsonArtifact } from "./components/JsonArtifact";
-import { MarkdownArtifact } from "./components/MarkdownArtifact";
-import { PipelineStatusView } from "./components/PipelineStatusView";
-import { PlanArtifactView } from "./components/PlanArtifactView";
-import { ResolveArtifactView } from "./components/ResolveArtifactView";
-import { ReviewArtifactView } from "./components/ReviewArtifactView";
-import { TranscriptView } from "./components/TranscriptView";
-import { UsageView } from "./components/UsageView";
-import { withDryRunBadge } from "./utils/withDryRunBadge";
-import type { ArtifactRenderer } from "./types/artifactRenderer";
+import { ARTIFACT_KIND } from './constants/artifactKinds';
+import { DiffView } from './components/DiffView';
+import { FailedOutputView } from './components/FailedOutputView';
+import { GenericArtifactFallback } from './components/GenericArtifactFallback';
+import { JsonArtifact } from './components/JsonArtifact';
+import { MarkdownArtifact } from './components/MarkdownArtifact';
+import { PipelineStatusView } from './components/PipelineStatusView';
+import { PlanArtifactView } from './components/PlanArtifactView';
+import { ResolveArtifactView } from './components/ResolveArtifactView';
+import { ReviewArtifactView } from './components/ReviewArtifactView';
+import { TranscriptView } from './components/TranscriptView';
+import { UsageView } from './components/UsageView';
+import { withDryRunBadge } from './utils/withDryRunBadge';
+import type { ArtifactRenderer } from './types/artifactRenderer';
 
 /**
  * The only artifact-kind dispatch point: rendering keys off `artifact.kind`,
@@ -38,12 +38,11 @@ const registryRenderers: Record<string, ArtifactRenderer> = {
 };
 
 export const artifactRenderers: Record<string, ArtifactRenderer> = Object.fromEntries(
-  Object.entries(registryRenderers).map(([kind, renderer]) => [kind, withDryRunBadge(renderer)]),
+  Object.entries(registryRenderers).map(([kind, renderer]) => [kind, withDryRunBadge(renderer)])
 );
 
 /** An unregistered kind still renders — as the existing `<pre>` fallback. */
 export const fallbackArtifactRenderer: ArtifactRenderer = GenericArtifactFallback;
 
 /** The renderer for one kind: built-in when registered, the `<pre>` otherwise. */
-export const rendererForKind = (kind: string): ArtifactRenderer =>
-  artifactRenderers[kind] ?? fallbackArtifactRenderer;
+export const rendererForKind = (kind: string): ArtifactRenderer => artifactRenderers[kind] ?? fallbackArtifactRenderer;

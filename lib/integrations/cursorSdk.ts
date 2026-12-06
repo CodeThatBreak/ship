@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import {
   Agent,
@@ -11,14 +11,14 @@ import {
   type SDKModel,
   type SettingSource as SdkSettingSource,
   type TokenUsage,
-} from "@cursor/sdk";
-import fs from "fs";
-import { FAST_OFF, FAST_ON, FAST_PARAM } from "../../constants/models";
-import { pinnedProcessService } from "../composition/processServices";
-import { cursorCredentials } from "./cursor/credentials";
-import { AgentRunLookupError } from "../engine/ports/agentErrors";
-import type { AgentRunQuery } from "../engine/ports/agentPort";
-import { dispatchSdkMessage, type StreamCallbacks } from "./utils/sdkMessageDispatch";
+} from '@cursor/sdk';
+import fs from 'fs';
+import { FAST_OFF, FAST_ON, FAST_PARAM } from '../../constants/models';
+import { pinnedProcessService } from '../composition/processServices';
+import { cursorCredentials } from './cursor/credentials';
+import { AgentRunLookupError } from '../engine/ports/agentErrors';
+import type { AgentRunQuery } from '../engine/ports/agentPort';
+import { dispatchSdkMessage, type StreamCallbacks } from './utils/sdkMessageDispatch';
 
 // ── shared vocabulary (SDK-native shapes, re-exported for the engine) ───────
 export type { TokenUsage };
@@ -39,7 +39,7 @@ export type Run = SdkRun;
 
 export interface CreateRunInput {
   prompt: string;
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   name?: string;
   model?: ModelSelection;
   repos?: { url: string; startingRef?: string }[];
@@ -61,7 +61,7 @@ export interface StartedRun {
   run: Run;
 }
 
-const TERMINAL_STATUSES = new Set(["finished", "error", "cancelled"]);
+const TERMINAL_STATUSES = new Set(['finished', 'error', 'cancelled']);
 
 /**
  * Cloud Cursor agent integration: one service over the @cursor/sdk `Agent`
@@ -85,15 +85,13 @@ export class CursorAgentService {
   /** The stored Cursor API key — public so the local path can hand it to its child process. */
   async apiKey(): Promise<string> {
     const key = await cursorCredentials.apiKey();
-    if (!key) throw new Error("Cursor API key not set — add it in Settings → Integrations → Harness");
+    if (!key) throw new Error('Cursor API key not set — add it in Settings → Integrations → Harness');
     return key;
   }
 
   /** True when the SDK can run at all (Node >= 22.13 and an API key is set). */
   async available(): Promise<boolean> {
-    const [maj, min] = process.versions.node
-      .split(".")
-      .map((n) => parseInt(n, 10));
+    const [maj, min] = process.versions.node.split('.').map(n => parseInt(n, 10));
     const nodeOk = maj > 22 || (maj === 22 && min >= 13);
     return nodeOk && (await cursorCredentials.isStored());
   }
@@ -102,7 +100,7 @@ export class CursorAgentService {
   async listModels(): Promise<string[] | null> {
     const catalog = await this.listCatalog();
     if (!catalog) return null;
-    const ids = catalog.map((m) => m.id).filter(Boolean);
+    const ids = catalog.map(m => m.id).filter(Boolean);
     return ids.length ? ids : null;
   }
 
@@ -114,10 +112,7 @@ export class CursorAgentService {
    */
   async listCatalog(): Promise<SDKModel[] | null> {
     const now = Date.now();
-    if (
-      this.modelCache &&
-      now - this.modelCache.at < CursorAgentService.MODEL_TTL_MS
-    ) {
+    if (this.modelCache && now - this.modelCache.at < CursorAgentService.MODEL_TTL_MS) {
       return this.modelCache.models;
     }
     try {
@@ -156,23 +151,18 @@ export class CursorAgentService {
    * the run.
    */
   async resolveModel(model: ModelSelection): Promise<ModelSelection> {
-    const fastValue = model.params?.find((p) => p.id.trim() === FAST_PARAM)?.value.trim();
+    const fastValue = model.params?.find(p => p.id.trim() === FAST_PARAM)?.value.trim();
     if (fastValue === FAST_ON || fastValue === FAST_OFF) return model;
     const catalog = await this.listCatalog();
-    const entry = catalog?.find(
-      (m) => m.id === model.id || (m.aliases ?? []).includes(model.id),
-    );
-    const declaresFast = !!entry && (
-      Boolean(entry.parameters?.some((p) => p.id.trim() === FAST_PARAM)) ||
-      (entry.variants ?? []).some((v) => v.params.some((p) => p.id.trim() === FAST_PARAM))
-    );
+    const entry = catalog?.find(m => m.id === model.id || (m.aliases ?? []).includes(model.id));
+    const declaresFast =
+      !!entry &&
+      (Boolean(entry.parameters?.some(p => p.id.trim() === FAST_PARAM)) ||
+        (entry.variants ?? []).some(v => v.params.some(p => p.id.trim() === FAST_PARAM)));
     if (!declaresFast) return model;
     return {
       ...model,
-      params: [
-        ...(model.params ?? []).filter((p) => p.id.trim() !== FAST_PARAM),
-        { id: FAST_PARAM, value: FAST_OFF },
-      ],
+      params: [...(model.params ?? []).filter(p => p.id.trim() !== FAST_PARAM), { id: FAST_PARAM, value: FAST_OFF }],
     };
   }
 
@@ -183,9 +173,7 @@ export class CursorAgentService {
    * Local runs live behind the per-run agent host child process instead
    * (`lib/integrations/localAgent/host/localAgentHost.ts`).
    */
-  async createRun(
-    input: CreateRunInput,
-  ): Promise<{ agentId: string; runId: string }> {
+  async createRun(input: CreateRunInput): Promise<{ agentId: string; runId: string }> {
     const apiKey = await this.apiKey();
     // fast mode defaults OFF — pinned before the selection reaches the
     // runtime (the SDK would otherwise fall through to the fast variant)
@@ -211,12 +199,7 @@ export class CursorAgentService {
       };
       if (input.customSubagents?.length) {
         opts.agents = Object.fromEntries(
-          input.customSubagents
-            .slice(0, 20)
-            .map((s) => [
-              s.name,
-              { description: s.instructions, prompt: s.instructions },
-            ]),
+          input.customSubagents.slice(0, 20).map(s => [s.name, { description: s.instructions, prompt: s.instructions }])
         );
       }
       agent = await Agent.create(opts);
@@ -245,14 +228,14 @@ export class CursorAgentService {
       this.releaseRun(runId);
       return true;
     }
-    if (!agentId?.startsWith("bc-")) return false;
+    if (!agentId?.startsWith('bc-')) return false;
     try {
       const run = await Agent.getRun(runId, {
-        runtime: "cloud",
+        runtime: 'cloud',
         agentId,
         apiKey: await this.apiKey(),
       });
-      if (run.status !== "running") return false;
+      if (run.status !== 'running') return false;
       await run.cancel();
       return true;
     } catch {
@@ -269,10 +252,7 @@ export class CursorAgentService {
   }
 
   /** Stream a run to completion, invoking callbacks per SDKMessage. */
-  async streamRun(
-    runId: string,
-    cb: StreamCallbacks = {},
-  ): Promise<{ result: AgentRunResult; agentId: string }> {
+  async streamRun(runId: string, cb: StreamCallbacks = {}): Promise<{ result: AgentRunResult; agentId: string }> {
     const started = this.runs.get(runId);
     if (!started) throw new Error(`unknown run ${runId} (server restarted?)`);
     try {
@@ -288,7 +268,7 @@ export class CursorAgentService {
    * completion. Does not touch the in-process registry.
    */
   async pumpRun(run: Run, cb: StreamCallbacks = {}): Promise<AgentRunResult> {
-    cb.onStatus?.("RUNNING");
+    cb.onStatus?.('RUNNING');
     const done = run.wait();
     try {
       for await (const msg of run.stream()) {
@@ -303,33 +283,25 @@ export class CursorAgentService {
   // ── inspection & recovery (reconcile) ─────────────────────────────────────
 
   /** Fetch a run's terminal result without streaming (cloud or local). */
-  async getRun(
-    agentId: string,
-    runId: string,
-    cwd?: string,
-  ): Promise<AgentRunQuery> {
+  async getRun(agentId: string, runId: string, cwd?: string): Promise<AgentRunQuery> {
     try {
-      if (agentId.startsWith("bc-")) {
+      if (agentId.startsWith('bc-')) {
         const run = await Agent.getRun(runId, {
-          runtime: "cloud",
+          runtime: 'cloud',
           agentId,
           apiKey: await this.apiKey(),
         });
-        if (run.status === "running") return { state: "running" };
-        return { state: "terminal", result: await run.wait() };
+        if (run.status === 'running') return { state: 'running' };
+        return { state: 'terminal', result: await run.wait() };
       }
-      const run = await Agent.getRun(runId, { runtime: "local", cwd });
-      if (run.status === "running") return { state: "running" };
-      return { state: "terminal", result: await run.wait() };
+      const run = await Agent.getRun(runId, { runtime: 'local', cwd });
+      if (run.status === 'running') return { state: 'running' };
+      return { state: 'terminal', result: await run.wait() };
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
       return {
-        state: "unavailable",
-        error: new AgentRunLookupError(
-          `Could not load run ${runId}: ${message}`,
-          runId,
-          agentId,
-        ),
+        state: 'unavailable',
+        error: new AgentRunLookupError(`Could not load run ${runId}: ${message}`, runId, agentId),
       };
     }
   }
@@ -339,29 +311,21 @@ export class CursorAgentService {
    * or null when it already reached a terminal state. The returned handle can
    * be pumped via pumpRun.
    */
-  async reattachRun(
-    agentId: string,
-    runId: string,
-    cwd?: string,
-  ): Promise<Run | null> {
+  async reattachRun(agentId: string, runId: string, cwd?: string): Promise<Run | null> {
     try {
-      if (agentId.startsWith("bc-")) {
+      if (agentId.startsWith('bc-')) {
         const run = await Agent.getRun(runId, {
-          runtime: "cloud",
+          runtime: 'cloud',
           agentId,
           apiKey: await this.apiKey(),
         });
-        return run.status === "running" ? run : null;
+        return run.status === 'running' ? run : null;
       }
-      const run = await Agent.getRun(runId, { runtime: "local", cwd });
-      return run.status === "running" && run.supports("stream") ? run : null;
+      const run = await Agent.getRun(runId, { runtime: 'local', cwd });
+      return run.status === 'running' && run.supports('stream') ? run : null;
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
-      throw new AgentRunLookupError(
-        `Could not re-attach to run ${runId}: ${message}`,
-        runId,
-        agentId,
-      );
+      throw new AgentRunLookupError(`Could not re-attach to run ${runId}: ${message}`, runId, agentId);
     }
   }
 
@@ -374,17 +338,17 @@ export class CursorAgentService {
   async inspectLocalRun(
     agentId: string,
     runId: string,
-    cwd: string,
+    cwd: string
   ): Promise<{ completed: boolean; text: string } | null> {
     if (!fs.existsSync(cwd)) return null;
     try {
-      const run = await Agent.getRun(runId, { runtime: "local", cwd });
-      if (run.status === "running") return { completed: false, text: "" };
+      const run = await Agent.getRun(runId, { runtime: 'local', cwd });
+      if (run.status === 'running') return { completed: false, text: '' };
       if (!TERMINAL_STATUSES.has(run.status)) return null;
       const result = await run.wait();
       return {
-        completed: run.status === "finished",
-        text: result.result ?? "",
+        completed: run.status === 'finished',
+        text: result.result ?? '',
       };
     } catch {
       return null;
@@ -400,7 +364,7 @@ export class CursorAgentService {
    */
   async getRunUsage(
     agentId: string,
-    runId: string,
+    runId: string
   ): Promise<{
     usage: TokenUsage;
     cost?: { rawCostCents: number; chargedCents: number };
@@ -410,15 +374,13 @@ export class CursorAgentService {
         apiKey: await this.apiKey(),
         runId,
       });
-      const entry = res.runs.find((r) => r.runId === runId) ?? res.runs[0];
-      if (!entry)
-        return res.usage ? { usage: res.usage, cost: res.cost } : null;
+      const entry = res.runs.find(r => r.runId === runId) ?? res.runs[0];
+      if (!entry) return res.usage ? { usage: res.usage, cost: res.cost } : null;
       return { usage: entry.usage, cost: entry.cost ?? res.cost };
     } catch {
       return null;
     }
   }
-
 }
 
 /**
@@ -427,7 +389,4 @@ export class CursorAgentService {
  * streams and cancels against; per-module-graph copies would disagree about
  * which runs this process still owns.
  */
-export const cursorAgent = pinnedProcessService(
-  "cursorAgent",
-  () => new CursorAgentService(),
-);
+export const cursorAgent = pinnedProcessService('cursorAgent', () => new CursorAgentService());

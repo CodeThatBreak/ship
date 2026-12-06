@@ -17,21 +17,23 @@ export interface FailedOutputPayloadView {
 }
 
 export const parseFailedOutputPayload = (meta: unknown): FailedOutputPayloadView | null => {
-  if (meta == null || typeof meta !== "object" || Array.isArray(meta)) return null;
+  if (meta == null || typeof meta !== 'object' || Array.isArray(meta)) return null;
   const o = meta as Record<string, unknown>;
-  const code = typeof o.code === "string" && o.code ? o.code : null;
+  const code = typeof o.code === 'string' && o.code ? o.code : null;
   const issues = (Array.isArray(o.issues) ? o.issues : [])
-    .filter((issue): issue is Record<string, unknown> => issue != null && typeof issue === "object" && !Array.isArray(issue))
-    .map((issue) => ({
-      path: typeof issue.path === "string" ? issue.path : "",
-      message: typeof issue.message === "string" ? issue.message : "",
+    .filter(
+      (issue): issue is Record<string, unknown> => issue != null && typeof issue === 'object' && !Array.isArray(issue)
+    )
+    .map(issue => ({
+      path: typeof issue.path === 'string' ? issue.path : '',
+      message: typeof issue.message === 'string' ? issue.message : '',
     }))
-    .filter((issue) => issue.message);
+    .filter(issue => issue.message);
   // no code and no violations → not a failed-output ledger → the raw fallback
   if (code == null && issues.length === 0) return null;
   return {
-    code: code ?? "schema_mismatch",
-    budget: typeof o.budget === "number" && Number.isFinite(o.budget) ? o.budget : 0,
+    code: code ?? 'schema_mismatch',
+    budget: typeof o.budget === 'number' && Number.isFinite(o.budget) ? o.budget : 0,
     issues,
   };
 };

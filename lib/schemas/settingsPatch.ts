@@ -1,10 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
-const secretsPatch = z
-  .record(z.string(), z.union([z.string(), z.null()]))
-  .optional();
+const secretsPatch = z.record(z.string(), z.union([z.string(), z.null()])).optional();
 
 const localAgentPatch = z
   .object({
@@ -19,7 +17,7 @@ export const settingsPatchBodySchema = (allowedHarnesses: readonly string[]) =>
     .object({
       cursorApiKey: z.string().optional(),
       defaultHarness: z.string().min(1).optional(),
-      defaultExecutionMode: z.enum(["cloud", "local"]).optional(),
+      defaultExecutionMode: z.enum(['cloud', 'local']).optional(),
       defaultModel: z.string().optional(),
       localAgent: localAgentPatch,
       secrets: secretsPatch,
@@ -29,9 +27,9 @@ export const settingsPatchBodySchema = (allowedHarnesses: readonly string[]) =>
       if (body.defaultHarness === undefined) return;
       if (!allowedHarnesses.includes(body.defaultHarness)) {
         ctx.addIssue({
-          code: "custom",
-          message: `defaultHarness must be one of: ${allowedHarnesses.join(", ")}`,
-          path: ["defaultHarness"],
+          code: 'custom',
+          message: `defaultHarness must be one of: ${allowedHarnesses.join(', ')}`,
+          path: ['defaultHarness'],
         });
       }
     });

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Push-rejection signatures that mark an MR-creation failure as repairable code
@@ -34,8 +34,4 @@ export const DENIED_PATTERNS = [
 ];
 
 /** Remote-ahead rejections (`classifyPushFailure`'s `rebase` class) — pinned against captured git output. */
-export const REBASE_PATTERNS = [
-  /non-fast-forward/i,
-  /tip of your current branch is behind/i,
-  /fetch first/i,
-];
+export const REBASE_PATTERNS = [/non-fast-forward/i, /tip of your current branch is behind/i, /fetch first/i];

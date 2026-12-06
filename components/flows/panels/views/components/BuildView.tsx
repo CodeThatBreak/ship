@@ -58,11 +58,7 @@ export default function BuildView() {
       </span>
       <div className="flex-1" />
       {model.canStartBuild && (
-        <Button
-          onClick={() => setInputOpen(true)}
-          disabled={actionPending}
-          aria-label={BUILD_FOOTER_COPY.startBuild}
-        >
+        <Button onClick={() => setInputOpen(true)} disabled={actionPending} aria-label={BUILD_FOOTER_COPY.startBuild}>
           <Play size={14} /> {BUILD_FOOTER_COPY.startBuild}
         </Button>
       )}
@@ -104,13 +100,7 @@ export default function BuildView() {
           </TabsContent>
         </ControlledTabs>
       </PanelShell>
-      {inputOpen && (
-        <BuildInputDialog
-          open={inputOpen}
-          onOpenChange={setInputOpen}
-          form={inputForm}
-        />
-      )}
+      {inputOpen && <BuildInputDialog open={inputOpen} onOpenChange={setInputOpen} form={inputForm} />}
     </>
   );
 }

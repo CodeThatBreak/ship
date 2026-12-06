@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * A trailing-edge debounced callback (no new deps): the latest call's args
  * wait `delay` ms of quiet, then fire. The callback identity is stable —
@@ -12,7 +12,7 @@
  * network stays cold). On unmount the pending call flushes first, so the
  * typed tail survives closing the drawer or switching tabs mid-burst.
  */
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef } from 'react';
 
 export type DebouncedCallback<Args extends unknown[]> = {
   invoke: (...args: Args) => void;
@@ -22,7 +22,7 @@ export type DebouncedCallback<Args extends unknown[]> = {
 
 export function useDebouncedCallback<Args extends unknown[]>(
   fn: (...args: Args) => void,
-  delay: number,
+  delay: number
 ): DebouncedCallback<Args> {
   const fnRef = useRef(fn);
   fnRef.current = fn;
@@ -56,7 +56,7 @@ export function useDebouncedCallback<Args extends unknown[]>(
         fnRef.current(...args);
       }, delay);
     },
-    [delay],
+    [delay]
   );
 
   return { invoke, flush };

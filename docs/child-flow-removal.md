@@ -10,17 +10,17 @@ Status: proposed. Owner: TBD. Last updated: 2026-11-26.
 
 ## Scope in numbers
 
-| Bucket | Files | LOC |
-|---|---:|---:|
-| `lib/engine/runtime/fanout/` | 25 | 3,158 |
-| `lib/engine/runtime/split/` | 22 | 1,894 |
-| `lib/engine/runtime/subflow/` | 10 | 576 |
-| `lib/engine/nodes/kinds/subflow/` | — | 149 |
-| Split source/consumer helpers + node ports | ~9 | ~430 |
-| Fanout lint + merge-recovery + step-build def | 5 | 745 |
-| Seed scripts + split fixture harness | 3 | 1,562 |
-| Purpose-built frontend files | ~11 | ~1,120 |
-| **Full-file deletions (subtotal)** | **~85** | **~9,600** |
+| Bucket                                        |   Files |        LOC |
+| --------------------------------------------- | ------: | ---------: |
+| `lib/engine/runtime/fanout/`                  |      25 |      3,158 |
+| `lib/engine/runtime/split/`                   |      22 |      1,894 |
+| `lib/engine/runtime/subflow/`                 |      10 |        576 |
+| `lib/engine/nodes/kinds/subflow/`             |       — |        149 |
+| Split source/consumer helpers + node ports    |      ~9 |       ~430 |
+| Fanout lint + merge-recovery + step-build def |       5 |        745 |
+| Seed scripts + split fixture harness          |       3 |      1,562 |
+| Purpose-built frontend files                  |     ~11 |     ~1,120 |
+| **Full-file deletions (subtotal)**            | **~85** | **~9,600** |
 
 Plus **~1,500 lines of embedded branches across ~35 shared files** (engine boot, flow engine, factories, read model, transitions, contracts, node defs, graph/cockpit/plan/template-editor/builder components, constants) and **~1,500+ lines of architecture docs** to rewrite or delete.
 
@@ -125,7 +125,7 @@ Per AGENTS.md §1, ask before touching `prisma/schema.prisma`; land changes via 
 
 ### Schema exceptions
 
-- **Keep `flows.trigger_payload`.** It is written by the generic `create()` path (`flowFactory.ts:103`) and read by `startNode.ts:56`; `seed-custom-flow.mjs` writes `{}` and `stageRunner.ts:316` uses it for declarative delivery payloads. It is a general start-payload channel, not child-flow-specific. Removing it would be a separate change to the start-payload feature. Only the child-flow *aliases* (`plan`/`step`/`siblings`/`unit`) are removed in Phase 3.
+- **Keep `flows.trigger_payload`.** It is written by the generic `create()` path (`flowFactory.ts:103`) and read by `startNode.ts:56`; `seed-custom-flow.mjs` writes `{}` and `stageRunner.ts:316` uses it for declarative delivery payloads. It is a general start-payload channel, not child-flow-specific. Removing it would be a separate change to the start-payload feature. Only the child-flow _aliases_ (`plan`/`step`/`siblings`/`unit`) are removed in Phase 3.
 - `FlowTemplate.hidden` stays — it is a generic gallery flag, not exclusive to the hidden step-build template.
 
 Exit: a fresh `prisma migrate dev` + `npm run check` + `npm run build` pass against a clean demo DB.

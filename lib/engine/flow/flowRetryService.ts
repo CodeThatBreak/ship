@@ -1,22 +1,19 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { NodeRow } from "../../db/rows";
-import { NotFoundError, ValidationError } from "../../errors";
-import { NODE_KEYS } from "../constants/nodeKeys";
-import { parseRow } from "@/lib/db/ormRowHelpers";
-import { PlanInput } from "../nodes/kinds/plan/schema";
-import {
-  PLAN_CHAT_READY_LIFECYCLE,
-  resolvePlanFailedRetryStatus,
-} from "../nodes/kinds/plan/planRetryRevert";
-import { nodeRoles } from "../nodes/shared/nodeRoles";
-import { TRIGGER_SOURCE } from "../runtime/triggers/constants/triggerSources";
-import { templateStore } from "../templates/templateStore";
-import { PROMPT_REBUILD_RETRY_KEYS, RECORDED_PROMPT_KEYS } from "./constants/retryPromptRebuild";
-import type { RetryHost } from "./types/retryHost";
-import type { NodeDefinition } from "../nodes/shared/nodeSharedExports";
-import type { TriggerResult } from "../runtime/triggers/types/triggerGateway";
+import { db } from '../../db/app';
+import { NodeRow } from '../../db/rows';
+import { NotFoundError, ValidationError } from '../../errors';
+import { NODE_KEYS } from '../constants/nodeKeys';
+import { parseRow } from '@/lib/db/ormRowHelpers';
+import { PlanInput } from '../nodes/kinds/plan/schema';
+import { PLAN_CHAT_READY_LIFECYCLE, resolvePlanFailedRetryStatus } from '../nodes/kinds/plan/planRetryRevert';
+import { nodeRoles } from '../nodes/shared/nodeRoles';
+import { TRIGGER_SOURCE } from '../runtime/triggers/constants/triggerSources';
+import { templateStore } from '../templates/templateStore';
+import { PROMPT_REBUILD_RETRY_KEYS, RECORDED_PROMPT_KEYS } from './constants/retryPromptRebuild';
+import type { RetryHost } from './types/retryHost';
+import type { NodeDefinition } from '../nodes/shared/nodeSharedExports';
+import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
 
 /**
  * FlowRetryService — the retry paths carved out of the FlowEngine facade
@@ -60,7 +57,13 @@ export class FlowRetryService {
     const chainKeys = (await templateStore.chainNodeKeys(flowId)).includes(nodeKey)
       ? await templateStore.chainNodeKeys(flowId)
       : undefined;
-    const result = await this.host.claimTrigger({ flowId, nodeKey, source: TRIGGER_SOURCE.UI, key: 'retry', chainKeys });
+    const result = await this.host.claimTrigger({
+      flowId,
+      nodeKey,
+      source: TRIGGER_SOURCE.UI,
+      key: 'retry',
+      chainKeys,
+    });
     if (!result.started) return result;
     await this.host.emitLifecycle(flowId, nodeKey, `retrying ${nodeKey}`);
     this.host.bg(flowId, nodeKey, async () => {
@@ -120,13 +123,7 @@ export class FlowRetryService {
       const chatResponse = await chatRefiner.turn(await this.host.ctx(flowId), turnMessage, {
         model: recorded.model ?? undefined,
       });
-      await db.addMessage(
-        flowId,
-        nodeKey,
-        'assistant',
-        chatResponse || 'Done.',
-        null
-      );
+      await db.addMessage(flowId, nodeKey, 'assistant', chatResponse || 'Done.', null);
     });
     return result;
   }

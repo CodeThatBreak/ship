@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
 // ── input / output schemas ───────────────────────────────────────────────────
 export const BuildInput = z
@@ -22,8 +22,8 @@ export const BuildInput = z
     feedback: z.string().nullable().default(null),
     model: z.string().nullable().default(null),
   })
-  .refine((v) => v.feedback != null || (v.plan != null && v.plan.length > 0), {
-    message: "plan is required for a build (or pass feedback for a refine)",
+  .refine(v => v.feedback != null || (v.plan != null && v.plan.length > 0), {
+    message: 'plan is required for a build (or pass feedback for a refine)',
   });
 export type BuildInput = z.infer<typeof BuildInput>;
 
@@ -55,7 +55,6 @@ export const BuildConsumes = z
     plan: z.string().min(1).nullable().optional(),
     feedback: z.string().min(1).nullable().optional(),
   })
-  .refine(
-    (v) => v.plan != null || v.feedback != null,
-    { message: "a build run carries its plan or commit-fix feedback" },
-  );
+  .refine(v => v.plan != null || v.feedback != null, {
+    message: 'a build run carries its plan or commit-fix feedback',
+  });

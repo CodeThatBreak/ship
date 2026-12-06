@@ -1,4 +1,4 @@
-import type { MrComment } from "../../../hooks/useFlowComments";
+import type { MrComment } from '../../../hooks/useFlowComments';
 
 export type ThreadNote = MrComment;
 
@@ -27,7 +27,7 @@ export const buildThreads = (comments: MrComment[]): ReviewThread[] => {
     notes.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
     const root = notes[0];
     const replies = notes.slice(1);
-    const open = root.status === "open";
+    const open = root.status === 'open';
     threads.push({
       id,
       root,

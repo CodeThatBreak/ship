@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { pinnedProcessService } from "../../composition/processServices";
-import { DeclarativeKindRegistry } from "./declarativeRegistry/declarativeKindRegistry";
-import { DeclarativeDefCache } from "./declarativeRegistry/declarativeDefCache";
+import { pinnedProcessService } from '../../composition/processServices';
+import { DeclarativeKindRegistry } from './declarativeRegistry/declarativeKindRegistry';
+import { DeclarativeDefCache } from './declarativeRegistry/declarativeDefCache';
 
 /** Declarative row/type shapes live beside the classes (`declarativeRegistry/types`). */
-export type { DeclarativeRow } from "./declarativeRegistry/types/declarativeRow";
+export type { DeclarativeRow } from './declarativeRegistry/types/declarativeRow';
 
 /** Shared declarative kind registry (decision Q9, plain module const): the
  *  registrations are static side-effect imports (`declarativeWiring.ts`) —
@@ -24,7 +24,4 @@ export const declarativeKindRegistry = new DeclarativeKindRegistry();
  * of re-reading the row. The DeclarativeDefCache class lives in
  * `declarativeRegistry/declarativeDefCache.ts`.
  */
-export const declarativeDefCache = pinnedProcessService(
-  "declarativeDefCache",
-  () => new DeclarativeDefCache(),
-);
+export const declarativeDefCache = pinnedProcessService('declarativeDefCache', () => new DeclarativeDefCache());

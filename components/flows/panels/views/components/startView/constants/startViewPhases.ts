@@ -1,4 +1,4 @@
-import type { PanelContentVariant } from "@/components/flows/panels/components/shell/PanelShell";
+import type { PanelContentVariant } from '@/components/flows/panels/components/shell/PanelShell';
 
 /**
  * The Start view's closed phase vocabulary (§2.7): the single status key the
@@ -9,28 +9,28 @@ import type { PanelContentVariant } from "@/components/flows/panels/components/s
  */
 export const START_VIEW_PHASE = {
   /** manual/approval pending — ready to start or needs input; the mode-aware CTA state */
-  AWAITING: "awaiting",
+  AWAITING: 'awaiting',
   /** the Start ran and its published values hold for the generic approval
    *  gate — the values list plus an Approve action (plan §6.5) */
-  AWAITING_APPROVAL: "awaitingApproval",
+  AWAITING_APPROVAL: 'awaitingApproval',
   /** the previous start failed — the retry state */
-  FAILED: "failed",
+  FAILED: 'failed',
   /** terminal with published values — the variables list */
-  PUBLISHED: "published",
+  PUBLISHED: 'published',
   /** terminal with nothing published — the terminal success state */
-  COMPLETED: "completed",
+  COMPLETED: 'completed',
   /** auto/debounced pending, running / waiting / skipped — no Start CTA */
-  INACTIVE: "inactive",
+  INACTIVE: 'inactive',
 } as const;
 
 export type StartViewPhase = (typeof START_VIEW_PHASE)[keyof typeof START_VIEW_PHASE];
 
 /** Body layout per phase — the one contentVariant lookup the Start view uses. */
 export const START_VIEW_CONTENT_VARIANT: Record<StartViewPhase, PanelContentVariant> = {
-  [START_VIEW_PHASE.AWAITING]: "centered",
-  [START_VIEW_PHASE.AWAITING_APPROVAL]: "default",
-  [START_VIEW_PHASE.FAILED]: "centered",
-  [START_VIEW_PHASE.PUBLISHED]: "default",
-  [START_VIEW_PHASE.COMPLETED]: "centered",
-  [START_VIEW_PHASE.INACTIVE]: "default",
+  [START_VIEW_PHASE.AWAITING]: 'centered',
+  [START_VIEW_PHASE.AWAITING_APPROVAL]: 'default',
+  [START_VIEW_PHASE.FAILED]: 'centered',
+  [START_VIEW_PHASE.PUBLISHED]: 'default',
+  [START_VIEW_PHASE.COMPLETED]: 'centered',
+  [START_VIEW_PHASE.INACTIVE]: 'default',
 };

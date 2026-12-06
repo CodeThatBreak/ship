@@ -1,25 +1,25 @@
-"use client";
-import { Activity } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { fmtDuration, fmtTokensCompact } from "@/lib/format";
-import { PlainArtifact } from "./PlainArtifact";
-import { formatCostCents } from "../../utils/costFormat";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import { parseUsagePayload } from "../utils/usagePayload";
-import { buildUsageSplit, formatShare, type UsageSplitRow } from "../utils/usageSplit";
+'use client';
+import { Activity } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { fmtDuration, fmtTokensCompact } from '@/lib/format';
+import { PlainArtifact } from './PlainArtifact';
+import { formatCostCents } from '../../utils/costFormat';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { parseUsagePayload } from '../utils/usagePayload';
+import { buildUsageSplit, formatShare, type UsageSplitRow } from '../utils/usageSplit';
 
 /** Legend copy per token category (display order matches the split bar). */
-const SPLIT_LABELS: Record<UsageSplitRow["key"], string> = {
-  cache: "Cache (read + write)",
-  input: "Input (uncached)",
-  output: "Output",
+const SPLIT_LABELS: Record<UsageSplitRow['key'], string> = {
+  cache: 'Cache (read + write)',
+  input: 'Input (uncached)',
+  output: 'Output',
 };
 
 /** Chart-token palette — blue cache, amber input, green output. */
-const SPLIT_COLORS: Record<UsageSplitRow["key"], string> = {
-  cache: "bg-chart-1",
-  input: "bg-chart-3",
-  output: "bg-chart-2",
+const SPLIT_COLORS: Record<UsageSplitRow['key'], string> = {
+  cache: 'bg-chart-1',
+  input: 'bg-chart-3',
+  output: 'bg-chart-2',
 };
 
 /**
@@ -59,34 +59,28 @@ export const UsageView = ({ artifact }: { artifact: ArtifactPayload }) => {
           </p>
         </div>
         <div className="text-right">
-          <p className="text-[15px] leading-5 text-muted-foreground">
-            {usage.estimated ? "Estimated cost" : "Cost"}
-          </p>
+          <p className="text-[15px] leading-5 text-muted-foreground">{usage.estimated ? 'Estimated cost' : 'Cost'}</p>
           <p className="mt-1.5 font-mono text-[32px] font-medium leading-none text-foreground tabular-nums">
-            {usage.costCents != null ? formatCostCents(usage.costCents) : "—"}
+            {usage.costCents != null ? formatCostCents(usage.costCents) : '—'}
           </p>
         </div>
       </div>
 
       {total > 0 && (
         <>
-          <div
-            className="mt-6 flex h-2 gap-[3px]"
-            role="img"
-            aria-label="Token split: cache, uncached input, output"
-          >
-            {rows.map((row) => (
+          <div className="mt-6 flex h-2 gap-[3px]" role="img" aria-label="Token split: cache, uncached input, output">
+            {rows.map(row => (
               <div
                 key={row.key}
-                className={cn("h-2 basis-0 rounded-full", SPLIT_COLORS[row.key])}
+                className={cn('h-2 basis-0 rounded-full', SPLIT_COLORS[row.key])}
                 style={{ flexGrow: row.tokens }}
               />
             ))}
           </div>
           <ul className="mt-4 space-y-2.5">
-            {rows.map((row) => (
+            {rows.map(row => (
               <li key={row.key} className="flex items-center gap-3 text-[15px] leading-6">
-                <span className={cn("h-2.5 w-2.5 shrink-0 rounded-[4px]", SPLIT_COLORS[row.key])} aria-hidden />
+                <span className={cn('h-2.5 w-2.5 shrink-0 rounded-[4px]', SPLIT_COLORS[row.key])} aria-hidden />
                 <span className="flex-1 text-foreground">{SPLIT_LABELS[row.key]}</span>
                 <span className="font-medium text-foreground tabular-nums">{fmtTokensCompact(row.tokens)}</span>
                 <span className="w-10 text-right text-[13px] text-muted-foreground tabular-nums">

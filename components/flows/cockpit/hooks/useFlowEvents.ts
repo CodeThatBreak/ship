@@ -1,6 +1,6 @@
-"use client";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { flowEventsQueryOptions } from "../../queries";
+'use client';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { flowEventsQueryOptions } from '../../queries';
 
 const EVENTS_REFETCH_MS = 3000;
 

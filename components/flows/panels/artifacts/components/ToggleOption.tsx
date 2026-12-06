@@ -1,5 +1,5 @@
-"use client";
-import type { DiffAttribution } from "../constants/diffFactMeta";
+'use client';
+import type { DiffAttribution } from '../constants/diffFactMeta';
 
 /** One agent/whole-branch attribution toggle button. */
 export const ToggleOption = ({
@@ -17,7 +17,7 @@ export const ToggleOption = ({
     type="button"
     aria-pressed={active}
     onClick={() => onSelect(value)}
-    className={`px-2 py-0.5 text-[11px] font-medium ${active ? "bg-muted text-foreground" : "text-muted-foreground hover:text-foreground"}`}
+    className={`px-2 py-0.5 text-[11px] font-medium ${active ? 'bg-muted text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
   >
     {label}
   </button>

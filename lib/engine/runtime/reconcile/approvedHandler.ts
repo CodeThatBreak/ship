@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowRow } from "../../../db/rows";
-import type { TransitionAuthority } from "../transitions/nodeTransitions";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import { hasLiveMrCreateJob } from "./utils/liveMrCreateJob";
-import { isMrProducingNode } from "./utils/mrProducingNode";
+import type { FlowRow } from '../../../db/rows';
+import type { TransitionAuthority } from '../transitions/nodeTransitions';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import { hasLiveMrCreateJob } from './utils/liveMrCreateJob';
+import { isMrProducingNode } from './utils/mrProducingNode';
 
 /**
  * ApprovedHandler — the `approved` (build) row of the reconcile matrix
@@ -27,7 +27,7 @@ import { isMrProducingNode } from "./utils/mrProducingNode";
 export class ApprovedHandler {
   constructor(
     private readonly transitions: TransitionAuthority,
-    private readonly events: TransitionEvents,
+    private readonly events: TransitionEvents
   ) {}
 
   async handle(flow: FlowRow, node: { nodeKey: string }): Promise<void> {
@@ -37,12 +37,12 @@ export class ApprovedHandler {
     // the journal (its re-claim's adopt path), not this revert, finishes an
     // interrupted creation. Only a truly job-less approved build reverts.
     if (await hasLiveMrCreateJob(flow.id)) return;
-    const applied = await this.transitions.apply(flow.id, node.nodeKey, "mrHandback");
+    const applied = await this.transitions.apply(flow.id, node.nodeKey, 'mrHandback');
     if (!applied) return;
     await this.events.error(
       flow.id,
       node.nodeKey,
-      `${node.nodeKey} was approved but no MR exists (creation was interrupted) — reverted to awaiting approval; approve again to create the MR`,
+      `${node.nodeKey} was approved but no MR exists (creation was interrupted) — reverted to awaiting approval; approve again to create the MR`
     );
   }
 }

@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowRow } from "../../../db/rows";
-import type { TransitionAuthority } from "../transitions/nodeTransitions";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import { deadUpstreamKey } from "./utils/deadUpstream";
+import type { FlowRow } from '../../../db/rows';
+import type { TransitionAuthority } from '../transitions/nodeTransitions';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import { deadUpstreamKey } from './utils/deadUpstream';
 
 /**
  * AwaitingApprovalHandler — the `awaiting_approval` row of the reconcile
@@ -17,18 +17,18 @@ import { deadUpstreamKey } from "./utils/deadUpstream";
 export class AwaitingApprovalHandler {
   constructor(
     private readonly transitions: TransitionAuthority,
-    private readonly events: TransitionEvents,
+    private readonly events: TransitionEvents
   ) {}
 
   async handle(flow: FlowRow, node: { nodeKey: string }): Promise<void> {
     const deadUpstream = await deadUpstreamKey(flow.id, node.nodeKey);
     if (!deadUpstream) return;
-    const applied = await this.transitions.apply(flow.id, node.nodeKey, "cancel");
+    const applied = await this.transitions.apply(flow.id, node.nodeKey, 'cancel');
     if (applied) {
       await this.events.error(
         flow.id,
         node.nodeKey,
-        `${node.nodeKey}: upstream ${deadUpstream} failed before the approval was used — retry ${deadUpstream} to continue`,
+        `${node.nodeKey}: upstream ${deadUpstream} failed before the approval was used — retry ${deadUpstream} to continue`
       );
     }
   }

@@ -1,10 +1,10 @@
-import { NextResponse } from "next/server";
-import { z } from "zod";
-import { templateStore } from "../../../lib/engine/templates/templateStore";
-import { toErrorResponse } from "@/lib/errors";
+import { NextResponse } from 'next/server';
+import { z } from 'zod';
+import { templateStore } from '../../../lib/engine/templates/templateStore';
+import { toErrorResponse } from '@/lib/errors';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 const createTemplateBody = z.object({
   name: z.string().optional(),
@@ -25,16 +25,18 @@ export async function POST(req: Request) {
   const body = parsed.success ? parsed.data : {};
   try {
     const id = await templateStore.create({
-      name: typeof body.name === "string" && body.name.trim() ? body.name : undefined,
-      description: typeof body.description === "string" ? body.description : null,
-      nodes: [{
-        key: "start",
-        nodeTemplateId: "nt_start",
-        trigger: { type: "auto" },
-        joinMode: "all",
-        config: {},
-        inputMap: {},
-      }],
+      name: typeof body.name === 'string' && body.name.trim() ? body.name : undefined,
+      description: typeof body.description === 'string' ? body.description : null,
+      nodes: [
+        {
+          key: 'start',
+          nodeTemplateId: 'nt_start',
+          trigger: { type: 'auto' },
+          joinMode: 'all',
+          config: {},
+          inputMap: {},
+        },
+      ],
       edges: [],
     });
     return NextResponse.json({ id });

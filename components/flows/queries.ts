@@ -1,8 +1,8 @@
-import { queryOptions } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import type { FeedEvent } from "@/components/chat/timeline";
-import { mergeFlowEvents } from "./cockpit/utils/mergeFlowEvents";
+import { queryOptions } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import type { FeedEvent } from '@/components/chat/timeline';
+import { mergeFlowEvents } from './cockpit/utils/mergeFlowEvents';
 
 /** Rolling chat feed window — kept in the events query cache (CR-026, CR-119). */
 export const FLOW_EVENTS_BUFFER_MAX = 500;
@@ -35,7 +35,7 @@ export const flowEventsQueryOptions = (flowId: string) =>
       const prev = client.getQueryData<FeedEvent[]>(key) ?? [];
       if (prev.length === 0) {
         const res = await fetchJson<{ events?: FeedEvent[] }>(
-          `/api/flows/${flowId}/events?tail=${FLOW_EVENTS_BUFFER_MAX}`,
+          `/api/flows/${flowId}/events?tail=${FLOW_EVENTS_BUFFER_MAX}`
         );
         return (res.events ?? []).slice(-FLOW_EVENTS_BUFFER_MAX);
       }
@@ -44,7 +44,7 @@ export const flowEventsQueryOptions = (flowId: string) =>
         return prev;
       }
       const res = await fetchJson<{ events?: FeedEvent[] }>(
-        `/api/flows/${flowId}/events?after=${encodeURIComponent(after)}&limit=${FLOW_EVENTS_POLL_LIMIT}`,
+        `/api/flows/${flowId}/events?after=${encodeURIComponent(after)}&limit=${FLOW_EVENTS_POLL_LIMIT}`
       );
       return mergeFlowEvents(prev, res.events ?? [], FLOW_EVENTS_BUFFER_MAX);
     },

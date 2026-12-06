@@ -1,16 +1,16 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import { db } from "../../../../../db/app";
-import { localGit } from "../../../../../git/local";
-import { gitHostRegistry, gitRemoteContextFor, type ChangeRequest } from "../../../../ports/gitHost";
-import { flowCtxHelper } from "../../../shared/runContext";
-import type { FlowCtx } from "../../../shared/runContext/types/flowContext";
-import { nodeSupport } from "@/lib/composition/container";
-import { branchStore } from "../../build/branchStore";
-import { CommitError } from "../errors";
-import { isCommitError } from "../utils/isCommitError";
-import { isHookRejection } from "../utils/isHookRejection";
+import type { Prisma } from '@prisma/client';
+import { db } from '../../../../../db/app';
+import { localGit } from '../../../../../git/local';
+import { gitHostRegistry, gitRemoteContextFor, type ChangeRequest } from '../../../../ports/gitHost';
+import { flowCtxHelper } from '../../../shared/runContext';
+import type { FlowCtx } from '../../../shared/runContext/types/flowContext';
+import { nodeSupport } from '@/lib/composition/container';
+import { branchStore } from '../../build/branchStore';
+import { CommitError } from '../errors';
+import { isCommitError } from '../utils/isCommitError';
+import { isHookRejection } from '../utils/isHookRejection';
 
 /**
  * Create (or reuse) the git-host change request (MR/PR) for a built branch,
@@ -24,16 +24,12 @@ export class MergeRequestService {
   /** Reset gate + review to pending once all branch MRs exist — skip `running`.
    *  The reset itself is the declared `gateReset` transition (from-set fenced:
    *  a running or already-pending node is never touched). */
-  async resetGateReview(
-    flowId: string,
-    gateKey: string | null,
-    reviewKey: string | null,
-  ): Promise<void> {
+  async resetGateReview(flowId: string, gateKey: string | null, reviewKey: string | null): Promise<void> {
     for (const key of [gateKey, reviewKey]) {
       if (!key) continue;
       const n = await nodeSupport.optionalNodeByKey(flowId, key);
-      if (!n || n.status === "running" || n.status === "pending") continue;
-      await nodeSupport.applyTransition(flowId, key, "gateReset");
+      if (!n || n.status === 'running' || n.status === 'pending') continue;
+      await nodeSupport.applyTransition(flowId, key, 'gateReset');
     }
   }
 
@@ -53,39 +49,40 @@ export class MergeRequestService {
        * outside transactions; no host I/O ever runs inside).
        */
       onPersist?: (tx: Prisma.TransactionClient) => Promise<void>;
-    } = {},
+    } = {}
   ): Promise<ChangeRequest> {
     const flow = ctx.flow;
-    const gitBranch = branchName
-      ? ((await branchStore.gitBranch(flow.id, branchName)) ?? branchName)
-      : flow.mrBranch;
-    if (!gitBranch) throw new Error("no build branch to create an MR from");
+    const gitBranch = branchName ? ((await branchStore.gitBranch(flow.id, branchName)) ?? branchName) : flow.mrBranch;
+    if (!gitBranch) throw new Error('no build branch to create an MR from');
 
     // Local mode: the branch may exist only in the local checkout (the agent
     // commits locally; a restart may have killed the run before it pushed).
-    if (flowCtxHelper.execMode(ctx) === "local") {
+    if (flowCtxHelper.execMode(ctx) === 'local') {
       const lp = flowCtxHelper.localPath(ctx);
       if (lp) {
-        await db.emitEvent(flow.id, null, "lifecycle", `pushing branch ${gitBranch} to origin…`,
-                    { nodeKey: opts.emitNodeKey });
+        await db.emitEvent(flow.id, null, 'lifecycle', `pushing branch ${gitBranch} to origin…`, {
+          nodeKey: opts.emitNodeKey,
+        });
         try {
-          const how = await localGit.pushBranch(lp, gitBranch, flow.repoUrl ?? "", gitRemoteContextFor);
-          await db.emitEvent(flow.id, null, "lifecycle", `branch ${gitBranch} pushed (via ${how === "https" ? "token-authed HTTPS" : "origin remote"})`,
-                        { nodeKey: opts.emitNodeKey });
+          const how = await localGit.pushBranch(lp, gitBranch, flow.repoUrl ?? '', gitRemoteContextFor);
+          await db.emitEvent(
+            flow.id,
+            null,
+            'lifecycle',
+            `branch ${gitBranch} pushed (via ${how === 'https' ? 'token-authed HTTPS' : 'origin remote'})`,
+            { nodeKey: opts.emitNodeKey }
+          );
         } catch (e: unknown) {
           const msg = e instanceof Error ? e.message : String(e);
           if (isHookRejection(msg)) {
-            throw new CommitError(
-              `push rejected for branch ${gitBranch}`,
-              msg.slice(0, 2000),
-            );
+            throw new CommitError(`push rejected for branch ${gitBranch}`, msg.slice(0, 2000));
           }
           throw e instanceof Error ? e : new Error(msg); // network / auth / VPN — manual retry
         }
       }
     }
 
-    const repoUrl = flow.repoUrl ?? "";
+    const repoUrl = flow.repoUrl ?? '';
     const host = await gitHostRegistry.forRepo(repoUrl, flow.executionMode);
     const existing = await host.listChangeRequestsByBranch(repoUrl, gitBranch);
     let cr: ChangeRequest;
@@ -97,9 +94,9 @@ export class MergeRequestService {
     } else {
       cr = await host.createChangeRequest(repoUrl, {
         sourceBranch: gitBranch,
-        targetBranch: ctx.repo?.defaultBranch ?? "main",
+        targetBranch: ctx.repo?.defaultBranch ?? 'main',
         title: crTitle,
-        description: `Implements ${ctx.task.externalUrl}\n\n${ctx.task.summary}${branchName ? `\n\nBranch: ${branchName}` : ""}`,
+        description: `Implements ${ctx.task.externalUrl}\n\n${ctx.task.summary}${branchName ? `\n\nBranch: ${branchName}` : ''}`,
       });
     }
     const project = await host.getProject(repoUrl);
@@ -108,14 +105,19 @@ export class MergeRequestService {
     // and the caller's completion hook land in ONE transaction (step 06 task
     // 5): a crash cannot split the MR's persistence from the journal job's
     // completion. The host I/O above stays outside.
-    await db.transaction(async (tx) => {
+    await db.transaction(async tx => {
       if (branchName) {
         // Multi-branch: update the branch row, not the flow row
-        await branchStore.upsert(flow.id, branchName, {
-          mrUrl: cr.webUrl,
-          mrIid: cr.number,
-          status: "approved",
-        }, tx);
+        await branchStore.upsert(
+          flow.id,
+          branchName,
+          {
+            mrUrl: cr.webUrl,
+            mrIid: cr.number,
+            status: 'approved',
+          },
+          tx
+        );
         // Ensure the host project id is set on the flow (needed by webhook/poller)
         await tx.flow.updateMany({
           where: { id: flow.id, gitlabProjectId: null },
@@ -132,8 +134,13 @@ export class MergeRequestService {
     if (!opts.skipGateReviewReset) {
       await this.resetGateReview(flow.id, opts.gateKey ?? null, opts.reviewKey ?? null);
     }
-    await db.emitEvent(flow.id, null, "lifecycle", `Change request created: ${cr.webUrl}${branchName ? ` (${branchName})` : ""}`,
-            { mrUrl: cr.webUrl, iid: cr.number, branchName: branchName ?? undefined, nodeKey: opts.emitNodeKey });
+    await db.emitEvent(
+      flow.id,
+      null,
+      'lifecycle',
+      `Change request created: ${cr.webUrl}${branchName ? ` (${branchName})` : ''}`,
+      { mrUrl: cr.webUrl, iid: cr.number, branchName: branchName ?? undefined, nodeKey: opts.emitNodeKey }
+    );
     return cr;
   }
 
@@ -156,7 +163,7 @@ export class MergeRequestService {
       reviewKey?: string | null;
       skipGateReviewReset?: boolean;
       onPersist?: (tx: Prisma.TransactionClient) => Promise<void>;
-    },
+    }
   ): Promise<ChangeRequest> {
     for (let attempt = 0; ; attempt++) {
       try {

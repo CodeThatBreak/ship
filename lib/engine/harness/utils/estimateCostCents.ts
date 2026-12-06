@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { uncachedInputTokens } from "../../../usage";
-import type { PricingEntry } from "../../ports/agentPort";
+import { uncachedInputTokens } from '../../../usage';
+import type { PricingEntry } from '../../ports/agentPort';
 
 /**
  * Cost of a token payload at list price minus the given discount fraction
@@ -10,11 +10,17 @@ import type { PricingEntry } from "../../ports/agentPort";
  */
 /** See lib/usage.ts — uncached portion of a prompt-total input count. */
 export const estimateCostCents = (
-  usage: { model?: string; inputTokens?: number; outputTokens?: number; cacheReadTokens?: number; cacheWriteTokens?: number },
+  usage: {
+    model?: string;
+    inputTokens?: number;
+    outputTokens?: number;
+    cacheReadTokens?: number;
+    cacheWriteTokens?: number;
+  },
   rates: PricingEntry,
-  discount = 0,
+  discount = 0
 ): { cents: number; model?: string } => {
-  const per = (v?: number, rate?: number) => ((v ?? 0) * (rate ?? 0)) / 1_000_000 * 100;
+  const per = (v?: number, rate?: number) => (((v ?? 0) * (rate ?? 0)) / 1_000_000) * 100;
   const cents =
     (per(uncachedInputTokens(usage), rates.input_per_mtok) +
       per(usage.outputTokens, rates.output_per_mtok) +

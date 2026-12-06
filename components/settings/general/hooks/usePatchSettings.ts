@@ -1,7 +1,7 @@
-"use client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { patchSettings } from "../../queries";
+'use client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { patchSettings } from '../../queries';
 
 /**
  * PATCH /api/settings and invalidate the shared settings query.

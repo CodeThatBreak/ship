@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../../db/app";
-import { JOB_KIND } from "../../jobs/constants/jobVocabulary";
+import { db } from '../../../../db/app';
+import { JOB_KIND } from '../../jobs/constants/jobVocabulary';
 
 /**
  * Whether a live `mr_create` job exists for the flow: queued, or claimed with
@@ -15,12 +15,14 @@ import { JOB_KIND } from "../../jobs/constants/jobVocabulary";
  * which Prisma's query API cannot express.
  */
 export const hasLiveMrCreateJob = async (flowId: string): Promise<boolean> =>
-  Boolean((
-    await db.prisma.$queryRawUnsafe<{ ok: number }[]>(
-      `SELECT 1 AS ok FROM jobs WHERE flow_id=$1 AND kind=$2
+  Boolean(
+    (
+      await db.prisma.$queryRawUnsafe<{ ok: number }[]>(
+        `SELECT 1 AS ok FROM jobs WHERE flow_id=$1 AND kind=$2
        AND (status='queued' OR (status='claimed' AND lease_until > now()))
      LIMIT 1`,
-      flowId,
-      JOB_KIND.MR_CREATE,
-    )
-  )[0]);
+        flowId,
+        JOB_KIND.MR_CREATE
+      )
+    )[0]
+  );

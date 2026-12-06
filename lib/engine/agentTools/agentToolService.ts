@@ -1,18 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { NODE_STATUS } from "../constants/nodeStatus";
-import { EVENT_KIND, RUN_STATUS } from "../constants/vocabulary";
-import type { AgentToolName } from "./constants/agentTools";
-import { AGENT_TOOL } from "./constants/agentTools";
-import type { AgentToolAuth, AgentToolCall } from "./types/tools";
-import type { AgentToolCallPayload } from "./schemas/agentToolCalls";
-import type { ToolRegistry } from "./toolRegistry";
-import type { NodeSupport } from "../nodes/shared/nodeSupport";
-import { effectiveAgentTools } from "../nodes/shared/runToolPolicy";
-import type { TransitionAuthority } from "../runtime/transitions/nodeTransitions";
-import { capabilityTokensEqual } from "../runtime/transitions/utils/capabilityToken";
-import { ForbiddenError, NotFoundError, UnauthorizedError } from "../../errors";
+import { db } from '../../db/app';
+import { NODE_STATUS } from '../constants/nodeStatus';
+import { EVENT_KIND, RUN_STATUS } from '../constants/vocabulary';
+import type { AgentToolName } from './constants/agentTools';
+import { AGENT_TOOL } from './constants/agentTools';
+import type { AgentToolAuth, AgentToolCall } from './types/tools';
+import type { AgentToolCallPayload } from './schemas/agentToolCalls';
+import type { ToolRegistry } from './toolRegistry';
+import type { NodeSupport } from '../nodes/shared/nodeSupport';
+import { effectiveAgentTools } from '../nodes/shared/runToolPolicy';
+import type { TransitionAuthority } from '../runtime/transitions/nodeTransitions';
+import { capabilityTokensEqual } from '../runtime/transitions/utils/capabilityToken';
+import { ForbiddenError, NotFoundError, UnauthorizedError } from '../../errors';
 
 /**
  * AgentToolService (step 08, Invariant 10) — the ONE door for a running
@@ -30,7 +30,7 @@ export class AgentToolService {
   constructor(
     private readonly support: NodeSupport,
     private readonly transitions: TransitionAuthority,
-    private readonly registry: ToolRegistry,
+    private readonly registry: ToolRegistry
   ) {}
 
   /** Validate one tool call end-to-end. Throws the typed errors the route
@@ -46,7 +46,7 @@ export class AgentToolService {
     await this.authorize(auth, params.call.tool);
     const executor = this.registry.executorOf(params.call.tool);
     if (!executor) {
-      throw new NotFoundError("agent tool", params.call.tool);
+      throw new NotFoundError('agent tool', params.call.tool);
     }
     const result = await executor.execute(auth, this.toCall(params.call));
     await db.emitEvent(auth.flowId, auth.nodeId, EVENT_KIND.TOOL, `${params.call.tool}: ok`, {
@@ -65,18 +65,18 @@ export class AgentToolService {
    * check failed.
    */
   private async authenticate(flowId: string, nodeKey: string, token: string): Promise<AgentToolAuth> {
-    if (!token) throw new UnauthorizedError("missing agent tool token");
+    if (!token) throw new UnauthorizedError('missing agent tool token');
     const node = await this.support.optionalNodeByKey(flowId, nodeKey);
-    if (!node) throw new NotFoundError("node", nodeKey);
+    if (!node) throw new NotFoundError('node', nodeKey);
     if (node.status !== NODE_STATUS.RUNNING || node.attemptId == null) {
-      throw new UnauthorizedError("the attempt no longer owns this node");
+      throw new UnauthorizedError('the attempt no longer owns this node');
     }
     const run = await this.runningRunForNode(node.id);
     if (!run || run.attemptId !== node.attemptId || run.apiToken == null) {
-      throw new UnauthorizedError("the attempt no longer owns this node");
+      throw new UnauthorizedError('the attempt no longer owns this node');
     }
     if (!capabilityTokensEqual(token, run.apiToken)) {
-      throw new UnauthorizedError("the attempt no longer owns this node");
+      throw new UnauthorizedError('the attempt no longer owns this node');
     }
     return {
       flowId,
@@ -97,12 +97,12 @@ export class AgentToolService {
     apiToken: string | null;
   } | null> {
     return (
-      await db.prisma.run.findFirst({
+      (await db.prisma.run.findFirst({
         where: { nodeId, status: RUN_STATUS.RUNNING },
-        orderBy: { createdAt: "desc" },
+        orderBy: { createdAt: 'desc' },
         select: { id: true, runRef: true, attemptId: true, apiToken: true },
-      })
-    ) ?? null;
+      })) ?? null
+    );
   }
 
   /** The node kind's declared allowlist decides what its agent may call —
@@ -115,7 +115,7 @@ export class AgentToolService {
    *  set is the ONE `effectiveAgentTools` seam `AgentRunNode` records with
    *  (task 16) — the enforced and the recorded allowlist cannot drift. */
   private async authorize(auth: AgentToolAuth, tool: AgentToolName): Promise<void> {
-    const { nodeRegistry } = await import("../nodes/registry");
+    const { nodeRegistry } = await import('../nodes/registry');
     const def = await nodeRegistry.resolve(auth.defKey, auth.nodeKey);
     const effective = effectiveAgentTools(def.agentTools(), def.declaredAgentTools());
     if (!effective.includes(tool)) {

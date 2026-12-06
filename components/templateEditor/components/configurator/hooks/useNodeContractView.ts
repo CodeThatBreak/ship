@@ -1,13 +1,13 @@
-"use client";
+'use client';
 /**
  * The node configurator's resolved contract view: the Phase 2 contract query
  * (`use-node-contract`) plus the display contract derived from it. A resolved
  * contract with no input (unknown kind) renders as the empty contract so the
  * configurator's tabs stay usable; pending/error render as `null`.
  */
-import { useMemo } from "react";
-import type { EditorNode, NodeContract } from "../../../types";
-import { useNodeContract } from "../../../hooks/useNodeContract";
+import { useMemo } from 'react';
+import type { EditorNode, NodeContract } from '../../../types';
+import { useNodeContract } from '../../../hooks/useNodeContract';
 
 export function useNodeContractView(node: EditorNode) {
   // the contract data layer (Phase 2): one /api/contracts read keyed by the
@@ -18,17 +18,13 @@ export function useNodeContractView(node: EditorNode) {
   const contract = useMemo((): NodeContract | null => {
     const resolved = contractQuery.data;
     if (resolved) return resolved;
-    if (
-      contractQuery.isPending ||
-      contractQuery.isError ||
-      !node
-    ) {
+    if (contractQuery.isPending || contractQuery.isError || !node) {
       return null;
     }
     return {
       key: node.nodeTemplateId,
       label: node.catalogName ?? node.key,
-      kind: node.kind ?? "",
+      kind: node.kind ?? '',
       input: null,
       output: null,
       config: { fields: [], defaults: {} },

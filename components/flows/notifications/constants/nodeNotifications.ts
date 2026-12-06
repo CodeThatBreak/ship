@@ -5,10 +5,7 @@ import { FLOW_STATUS, type FlowStatus } from '@/constants/flow';
  * died trying. Running, waiting and awaiting-approval nodes have not finished
  * anything — they are still someone's turn, so they never alert.
  */
-export const NOTIFIABLE_NODE_STATUSES = [
-  FLOW_STATUS.DONE,
-  FLOW_STATUS.FAILED,
-] as const satisfies readonly FlowStatus[];
+export const NOTIFIABLE_NODE_STATUSES = [FLOW_STATUS.DONE, FLOW_STATUS.FAILED] as const satisfies readonly FlowStatus[];
 
 export type NotifiableNodeStatus = (typeof NOTIFIABLE_NODE_STATUSES)[number];
 
@@ -37,8 +34,7 @@ export const NOTIFICATION_TOGGLE_STATE = {
   OFF: 'off',
 } as const;
 
-export type NotificationToggleState =
-  (typeof NOTIFICATION_TOGGLE_STATE)[keyof typeof NOTIFICATION_TOGGLE_STATE];
+export type NotificationToggleState = (typeof NOTIFICATION_TOGGLE_STATE)[keyof typeof NOTIFICATION_TOGGLE_STATE];
 
 /** What a click on the bell should do, decided without touching the browser. */
 export const NOTIFICATION_TOGGLE_ACTION = {
@@ -48,13 +44,10 @@ export const NOTIFICATION_TOGGLE_ACTION = {
   DISABLE: 'disable',
 } as const;
 
-export type NotificationToggleAction =
-  (typeof NOTIFICATION_TOGGLE_ACTION)[keyof typeof NOTIFICATION_TOGGLE_ACTION];
+export type NotificationToggleAction = (typeof NOTIFICATION_TOGGLE_ACTION)[keyof typeof NOTIFICATION_TOGGLE_ACTION];
 
 /** Accessible name + tooltip for each bell state. */
-export const NOTIFICATION_TOGGLE_COPY: Readonly<
-  Record<NotificationToggleState, { label: string; title: string }>
-> = {
+export const NOTIFICATION_TOGGLE_COPY: Readonly<Record<NotificationToggleState, { label: string; title: string }>> = {
   [NOTIFICATION_TOGGLE_STATE.UNSUPPORTED]: {
     label: 'Desktop alerts unavailable',
     title: "This browser can't show desktop notifications.",

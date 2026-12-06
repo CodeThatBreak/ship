@@ -1,13 +1,10 @@
-"use client";
+'use client';
 
-import { JsonViewer as UsefyJsonViewer, type JsonViewerProps as UsefyJsonViewerProps } from "@usefy/json-viewer";
-import { cn } from "cn";
-import { JSON_VIEWER_STYLES } from "../constants/jsonViewerStyles";
+import { JsonViewer as UsefyJsonViewer, type JsonViewerProps as UsefyJsonViewerProps } from '@usefy/json-viewer';
+import { cn } from 'cn';
+import { JSON_VIEWER_STYLES } from '../constants/jsonViewerStyles';
 
-type JsonViewerProps = Omit<
-  UsefyJsonViewerProps,
-  "theme" | "pathFormat" | "style" | "className"
-> & {
+type JsonViewerProps = Omit<UsefyJsonViewerProps, 'theme' | 'pathFormat' | 'style' | 'className'> & {
   className?: string;
 };
 
@@ -18,7 +15,7 @@ export function JsonViewer({ className, ...props }: JsonViewerProps) {
       {...props}
       theme="dark"
       pathFormat="pointer"
-      className={cn("devflow-json-viewer", className)}
+      className={cn('devflow-json-viewer', className)}
       style={JSON_VIEWER_STYLES}
     />
   );

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 /** Client-safe mirror of the engine's current PipelineOutput contract. */
 export const PipelineViewOutputSchema = z.object({
@@ -13,7 +13,7 @@ export const PipelineViewOutputSchema = z.object({
 
 /** Missing output is a not-yet-run node; malformed output fails loudly. */
 export function parsePipelineOutput(
-  output: Record<string, unknown> | null | undefined,
+  output: Record<string, unknown> | null | undefined
 ): z.infer<typeof PipelineViewOutputSchema> | null {
   if (!output) return null;
   return PipelineViewOutputSchema.parse(output);

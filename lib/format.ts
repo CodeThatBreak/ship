@@ -5,7 +5,7 @@
  */
 
 export function fmtDuration(ms?: number): string {
-  if (ms == null) return "";
+  if (ms == null) return '';
   const s = Math.round(ms / 1000);
   if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
@@ -16,7 +16,7 @@ export function fmtDuration(ms?: number): string {
 }
 
 export function fmtTokens(n?: number): string {
-  if (n == null || !n) return "";
+  if (n == null || !n) return '';
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M tok`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}k tok`;
   return `${n} tok`;
@@ -25,7 +25,7 @@ export function fmtTokens(n?: number): string {
 /** Compact token count for display-scale figures ("1.4M", "139k", "10k"),
  *  no unit suffix — the unit is carried by the surrounding label. */
 export function fmtTokensCompact(n?: number): string {
-  if (n == null || !n) return "0";
+  if (n == null || !n) return '0';
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(1)}M`;
   if (n >= 1_000) return `${Math.round(n / 1_000)}k`;
   return `${n}`;
@@ -34,16 +34,16 @@ export function fmtTokensCompact(n?: number): string {
 /** Short date (e.g. "Oct 25") for table "Updated"-style columns; year is
  *  included when the date isn't in the current year. Empty for bad input. */
 export function fmtDate(iso?: string | null): string {
-  if (!iso) return "";
+  if (!iso) return '';
   const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const opts: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-  if (d.getFullYear() !== new Date().getFullYear()) opts.year = "numeric";
-  return d.toLocaleDateString("en-US", opts);
+  if (Number.isNaN(d.getTime())) return '';
+  const opts: Intl.DateTimeFormatOptions = { month: 'short', day: 'numeric' };
+  if (d.getFullYear() !== new Date().getFullYear()) opts.year = 'numeric';
+  return d.toLocaleDateString('en-US', opts);
 }
 
 export function fmtCost(dollars?: number): string {
-  if (dollars == null) return "";
+  if (dollars == null) return '';
   return `$${dollars.toFixed(2)}`;
 }
 
@@ -54,20 +54,24 @@ export function wordCount(s: string): string {
 
 /** Best-effort one-line summary of a tool invocation's arguments. */
 export function summarizeArgs(name: string, args?: string): string {
-  if (!args) return "";
+  if (!args) return '';
   try {
     const a = JSON.parse(args);
     const cand = a.path ?? a.file ?? a.file_path ?? a.filename ?? a.command ?? a.cmd ?? a.query ?? a.url ?? a.pattern;
-    if (typeof cand === "string") return cand.length > 60 ? cand.slice(0, 57) + "…" : cand;
-    const keys = Object.keys(a).slice(0, 3).join(", ");
-    return keys.length > 60 ? keys.slice(0, 57) + "…" : keys;
+    if (typeof cand === 'string') return cand.length > 60 ? cand.slice(0, 57) + '…' : cand;
+    const keys = Object.keys(a).slice(0, 3).join(', ');
+    return keys.length > 60 ? keys.slice(0, 57) + '…' : keys;
   } catch {
-    return args.length > 60 ? args.slice(0, 57) + "…" : args;
+    return args.length > 60 ? args.slice(0, 57) + '…' : args;
   }
 }
 
 export function prettyJson(json: string): string {
-  try { return JSON.stringify(JSON.parse(json), null, 2); } catch { return json; }
+  try {
+    return JSON.stringify(JSON.parse(json), null, 2);
+  } catch {
+    return json;
+  }
 }
 
 export function truncateChars(s: string, n: number): string {

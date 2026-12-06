@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { RunMode } from "../../../../../constants/execution";
-import type { AgentStartSpec } from "./agentPort";
+import type { RunMode } from '../../../../../constants/execution';
+import type { AgentStartSpec } from './agentPort';
 
 /**
  * The scripted fake agent port's test-facing vocabulary — the call log the
@@ -9,9 +9,9 @@ import type { AgentStartSpec } from "./agentPort";
  * internals) and the registry identity a constructed instance carries.
  */
 export type AgentCall =
-  | { kind: "start"; spec: AgentStartSpec }
-  | { kind: "followUp"; runId: string; agentId: string | null | undefined; prompt: string | null }
-  | { kind: "cancel"; runId: string };
+  | { kind: 'start'; spec: AgentStartSpec }
+  | { kind: 'followUp'; runId: string; agentId: string | null | undefined; prompt: string | null }
+  | { kind: 'cancel'; runId: string };
 
 /**
  * The registry identity of a fake agent port instance. The dry-run harness

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { MergeRequestService } from "./mergeRequestService/mergeRequestService";
+import { MergeRequestService } from './mergeRequestService/mergeRequestService';
 
 /**
  * Shared merge-request service (decision Q9 — plain module const): the MR

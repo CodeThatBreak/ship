@@ -8,10 +8,7 @@ import type { ChainRole, FlowCtx } from '../nodes/shared/nodeSharedExports';
 import { nodeRegistry } from '../nodes/registry';
 import { parseRow } from '@/lib/db/ormRowHelpers';
 import '../nodes/declarativeBootstrap';
-import {
-  templateStore,
-  type TemplateGraph,
-} from '../templates/templateStore';
+import { templateStore, type TemplateGraph } from '../templates/templateStore';
 import { appLayerConfig, mergeConfigLayers } from '../templates/nodeConfig';
 import { type SdlcChain } from '../nodes/chains/sdlcChain';
 import { createSdlcChain } from '../nodes/chains/utils/createSdlcChain';
@@ -39,7 +36,6 @@ import { FlowPlanStepService } from '../flow/flowPlanStepService';
 import { FlowManualRunService } from '../flow/flowManualRunService';
 import { PanelVerbService } from '../flow/panelVerbService';
 import { FlowCancelService } from '../flow/flowCancelService';
-
 
 /** FlowEngine — the composition root of the flow cluster and its read-model delegation surface (target-architecture §12: after steps 02–07 the facade is composition + delegation only — approvals/chat/retry live in `flow/`, staging in `runtime/staging/`, the chain in `nodes/chains/`, the effect layer in `runtime/effects/`). Every `nodes.status` write goes through the transition authority (step 02, Invariant 1); every trigger claims through the gateway (step 06, Invariant 11); everything that happens after a stage/approval finishes dispatches through the effect registry (step 07, Invariant 8). Must never: grow chain logic back in — a new concern registers into the layer that owns it. */
 export class FlowEngine {
@@ -77,7 +73,7 @@ export class FlowEngine {
   /** Engine parts are constructor-injected from the composition root (Q9). */
   constructor(parts: EngineParts = engineParts) {
     this.parts = parts;
-    this.bgr = new BgRunner(parts, (flowId) => this.touch(flowId));
+    this.bgr = new BgRunner(parts, flowId => this.touch(flowId));
     // step 04: the authority's contract seam resolves defs through this engine
     parts.transitions.bindOutcomeContracts({ defOf: (flowId, nodeKey) => this.defOf(flowId, nodeKey) });
     this.waits = new WaitStore(this, parts.events);
@@ -198,12 +194,10 @@ export class FlowEngine {
   }
 
   /** the post-terminal dispatch (step 07, Invariant 8): the registered lifecycle effects, falling through to the edge walk when nothing claims */
-  postTerminal = (flowId: string, nodeKey: string): Promise<void> =>
-    this.stages.postTerminal(flowId, nodeKey);
+  postTerminal = (flowId: string, nodeKey: string): Promise<void> => this.stages.postTerminal(flowId, nodeKey);
 
   /** the effect registry's dispatch door (step 07): true when a registered effect claimed the follow-on */
-  runEffect = (lifecycle: EffectLifecycle, ctx: EffectCtx): Promise<boolean> =>
-    this.effects.run(lifecycle, ctx);
+  runEffect = (lifecycle: EffectLifecycle, ctx: EffectCtx): Promise<boolean> => this.effects.run(lifecycle, ctx);
 
   joinSatisfied(flowId: string, g: TemplateGraph, key: string): Promise<boolean> {
     return this.stages.joinSatisfied(flowId, g, key);
@@ -217,7 +211,7 @@ export class FlowEngine {
   startNodeStage(
     flowId: string,
     nodeKey: string,
-    opts: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource } = {},
+    opts: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource } = {}
   ): Promise<void> {
     return this.stages.startNodeStage(flowId, nodeKey, opts);
   }
@@ -248,8 +242,10 @@ export class FlowEngine {
 
   /** Keyed delegate to the authority's declared table; false when the from-set missed. */
   async setNodeStatus(
-    flowId: string, nodeKey: string, key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {},
+    flowId: string,
+    nodeKey: string,
+    key: TransitionKey,
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
   ): Promise<boolean> {
     return this.parts.transitions.apply(flowId, nodeKey, key, opts);
   }
@@ -262,8 +258,10 @@ export class FlowEngine {
 
   /** The keyed transition for callers whose contract says the from-set MUST hold. */
   async applyOrThrow(
-    flowId: string, nodeKey: string, key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {},
+    flowId: string,
+    nodeKey: string,
+    key: TransitionKey,
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
   ): Promise<void> {
     return this.parts.transitions.applyOrThrow(flowId, nodeKey, key, opts);
   }
@@ -282,11 +280,21 @@ export class FlowEngine {
 
   // ── approvals (FlowApprovalService — flow/) ───────────────────────────────
 
-  async emitLifecycle(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void> {
+  async emitLifecycle(
+    flowId: string,
+    nodeKey: string | null,
+    message: string,
+    data?: Record<string, unknown>
+  ): Promise<void> {
     await this.parts.events.lifecycle(flowId, nodeKey, message, data);
   }
 
-  async emitMrFailed(flowId: string, nodeKey: string | null, message: string, data?: Record<string, unknown>): Promise<void> {
+  async emitMrFailed(
+    flowId: string,
+    nodeKey: string | null,
+    message: string,
+    data?: Record<string, unknown>
+  ): Promise<void> {
     await this.parts.events.mrFailed(flowId, nodeKey, message, data);
   }
 
@@ -351,14 +359,20 @@ export class FlowEngine {
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
     if (!node) throw new NotFoundError('node', nodeKey);
     if (node.status !== NODE_STATUS.PENDING && node.status !== NODE_STATUS.FAILED && node.status !== NODE_STATUS.DONE) {
-      throw new ConflictError(`only a pending, failed, or done node can be reconfigured — ${nodeKey} is ${node.status}`);
+      throw new ConflictError(
+        `only a pending, failed, or done node can be reconfigured — ${nodeKey} is ${node.status}`
+      );
     }
     if (!config || typeof config !== 'object' || Array.isArray(config)) {
       throw new ValidationError('config must be an object');
     }
     const def = await this.defOf(flowId, nodeKey);
     const snapshot = mergeConfigLayers(await this.flowNodeConfig(flowId, nodeKey), config);
-    const effective = mergeConfigLayers(def.defaultConfig(), await appLayerConfig(await this.readModel.defKeyOf(flowId, nodeKey)), snapshot);
+    const effective = mergeConfigLayers(
+      def.defaultConfig(),
+      await appLayerConfig(await this.readModel.defKeyOf(flowId, nodeKey)),
+      snapshot
+    );
     try {
       def.parseRunConfig(effective);
     } catch (e: unknown) {

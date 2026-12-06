@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The plain configure-field layout, extracted from ConfigFieldRow.tsx: the
  * heading bound to the control through `htmlFor` with the "Variables ▾"
@@ -10,9 +10,9 @@ import { Input } from '../../../../../../ui/input';
 import { Field } from '../../../../../../ui/field';
 import { Textarea } from '../../../../../../ui/textarea';
 import { VariablesPicker } from '../../prompt/components/VariablesPicker';
-import { SecretsChipGroup } from "./SecretsChipGroup";
-import { ConfigSelect } from "./ConfigSelect";
-import { FieldHeading } from "./FieldHeading";
+import { SecretsChipGroup } from './SecretsChipGroup';
+import { ConfigSelect } from './ConfigSelect';
+import { FieldHeading } from './FieldHeading';
 import { describeDefault, type ConfigFieldDef } from '../../../../../configFieldLogic';
 import type { VarGroup } from '../../../../../variables';
 
@@ -38,11 +38,9 @@ export function ConfigPlainField({
   onChange: (v: unknown) => void;
 }) {
   const configControlId = `config-${field.key}`;
-  const picker = varGroups?.length ? (
-    <VariablesPicker groups={varGroups} onInsert={insertRef} />
-  ) : null;
+  const picker = varGroups?.length ? <VariablesPicker groups={varGroups} onInsert={insertRef} /> : null;
   const control =
-    field.type === "select" ? (
+    field.type === 'select' ? (
       <ConfigSelect
         options={field.options ?? []}
         optionIcons={field.optionIcons}
@@ -52,30 +50,24 @@ export function ConfigPlainField({
         id={configControlId}
         onChange={onChange}
       />
-    ) : field.type === "text" ? (
+    ) : field.type === 'text' ? (
       <Textarea
         id={configControlId}
-        value={
-          typeof effective === "string"
-            ? effective
-            : effective != null
-              ? JSON.stringify(effective, null, 2)
-              : ""
-        }
-        onChange={(e) => onChange(e.target.value || undefined)}
+        value={typeof effective === 'string' ? effective : effective != null ? JSON.stringify(effective, null, 2) : ''}
+        onChange={e => onChange(e.target.value || undefined)}
         rows={5}
         className="font-mono text-[12px]"
         placeholder={describeDefault(defaultValue)}
       />
-    ) : field.type === "string" ? (
+    ) : field.type === 'string' ? (
       <Input
         id={configControlId}
-        value={typeof effective === "string" ? effective : ""}
-        onChange={(e) =>
+        value={typeof effective === 'string' ? effective : ''}
+        onChange={e =>
           onChange(
-            e.target.value === "" && field.nullable
+            e.target.value === '' && field.nullable
               ? null // "cleared" the override — don't snap back to the default
-              : e.target.value || undefined,
+              : e.target.value || undefined
           )
         }
         placeholder={describeDefault(defaultValue)}
@@ -85,10 +77,8 @@ export function ConfigPlainField({
       <Input
         id={configControlId}
         type="number"
-        value={typeof effective === "number" ? effective : ""}
-        onChange={(e) =>
-          onChange(e.target.value === "" ? undefined : Number(e.target.value))
-        }
+        value={typeof effective === 'number' ? effective : ''}
+        onChange={e => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
         placeholder={describeDefault(defaultValue)}
         min={field.min}
         max={field.max}
@@ -102,9 +92,7 @@ export function ConfigPlainField({
         {picker}
       </div>
       {control}
-      {secrets != null && (
-        <SecretsChipGroup names={secrets} onInsert={insertRef} />
-      )}
+      {secrets != null && <SecretsChipGroup names={secrets} onInsert={insertRef} />}
     </Field>
   );
 }

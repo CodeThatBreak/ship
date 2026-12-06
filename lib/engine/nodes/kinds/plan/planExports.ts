@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 export type { ContextBlockInfo, ContextBlockId } from './types/contextBlocks';
 

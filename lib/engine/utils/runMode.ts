@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { RUN_MODE, type RunMode } from "@/constants/execution";
+import { RUN_MODE, type RunMode } from '@/constants/execution';
 
 /**
  * Coerce the persisted `flows.execution_mode` string onto the closed mode
@@ -20,5 +20,4 @@ export const resolveRunMode = (mode: string | null | undefined): RunMode => {
  * never resolve them against a real git host, so dry-run flows are excluded
  * at those seams.
  */
-export const isRealMrFlow = (mode: string | null | undefined): boolean =>
-  mode !== RUN_MODE.DRY_RUN;
+export const isRealMrFlow = (mode: string | null | undefined): boolean => mode !== RUN_MODE.DRY_RUN;

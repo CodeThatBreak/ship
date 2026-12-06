@@ -1,7 +1,7 @@
-"use client";
-import { useMemo } from "react";
-import { FLOW_STATUS } from "@/constants/flow";
-import { useNodePanel } from "../context";
+'use client';
+import { useMemo } from 'react';
+import { FLOW_STATUS } from '@/constants/flow';
+import { useNodePanel } from '../context';
 
 /**
  * The chat rail's bindings to the selected node, derived from the panel
@@ -17,17 +17,11 @@ export function useNodeChatBindings(): {
   const { flow, node } = useNodePanel();
 
   // node id → node key, for the chat feed's run-section grouping
-  const nodeKeysByNodeId = useMemo(
-    () => new Map(flow.nodes.map((n) => [n.id, n.nodeKey])),
-    [flow.nodes],
-  );
+  const nodeKeysByNodeId = useMemo(() => new Map(flow.nodes.map(n => [n.id, n.nodeKey])), [flow.nodes]);
   // node id → status; acts as the authority on whether a run is really
   // running, since a run's "finished" event can fall outside the fetched
   // event window
-  const nodeStatusByNodeId = useMemo(
-    () => new Map(flow.nodes.map((n) => [n.id, n.status])),
-    [flow.nodes],
-  );
+  const nodeStatusByNodeId = useMemo(() => new Map(flow.nodes.map(n => [n.id, n.status])), [flow.nodes]);
 
   return {
     // busy for the chat panel = this node's agent is running (not just any node)

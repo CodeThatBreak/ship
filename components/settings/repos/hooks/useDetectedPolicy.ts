@@ -1,7 +1,7 @@
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJsonOr } from "../../queries";
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJsonOr } from '../../queries';
 
 /** What DevFlow would apply with no per-repo overrides (see /api/repos/detect). */
 export type DetectedPolicy = {
@@ -20,10 +20,7 @@ export const useDetectedPolicy = (localPath: string, enabled: boolean) => {
   const query = useQuery({
     queryKey: queryKeys.reposDetect(trimmed),
     queryFn: () =>
-      fetchJsonOr<DetectedPolicy | null>(
-        `/api/repos/detect?localPath=${encodeURIComponent(trimmed)}`,
-        null,
-      ),
+      fetchJsonOr<DetectedPolicy | null>(`/api/repos/detect?localPath=${encodeURIComponent(trimmed)}`, null),
     enabled: enabled && trimmed.length > 0,
   });
   return query.data ?? null;

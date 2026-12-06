@@ -1,13 +1,13 @@
-import { toErrorResponse } from "@/lib/errors";
-import { parseQuery } from "@/lib/http/parse";
-import { repoService } from "@/lib/repos/repoService";
-import { repoDetectQuerySchema } from "@/lib/schemas/repo";
-import { NextResponse } from "next/server";
-import fs from "fs";
-import { depPolicies } from "../../../../lib/git/depPolicy";
+import { toErrorResponse } from '@/lib/errors';
+import { parseQuery } from '@/lib/http/parse';
+import { repoService } from '@/lib/repos/repoService';
+import { repoDetectQuerySchema } from '@/lib/schemas/repo';
+import { NextResponse } from 'next/server';
+import fs from 'fs';
+import { depPolicies } from '../../../../lib/git/depPolicy';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /**
  * GET /api/repos/detect?localPath=… — the worktree setup policy DevFlow would
@@ -25,9 +25,9 @@ export const GET = async (req: Request) => {
     }
     return NextResponse.json({
       installCommand: policy?.command ?? policy?.fallback?.command ?? null,
-      syncPaths: depPolicies.resolveSyncGlobs(null).join("\n"),
+      syncPaths: depPolicies.resolveSyncGlobs(null).join('\n'),
       sharedDirs: null,
-      source: policy?.source ?? "no local checkout",
+      source: policy?.source ?? 'no local checkout',
     });
   } catch (e: unknown) {
     return toErrorResponse(e);

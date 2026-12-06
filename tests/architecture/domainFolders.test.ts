@@ -12,28 +12,27 @@
  *
  * Scans the source text — static gate, not runtime.
  */
-import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ENGINE_ROOT = path.join(repoRoot, "lib/engine");
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ENGINE_ROOT = path.join(repoRoot, 'lib/engine');
 
 const walk = (dir: string, out: string[] = []): string[] => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       walk(full, out);
-    } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
       out.push(full);
     }
   }
   return out;
 };
 
-const inSchemaHome = (rel: string): boolean =>
-  /\/schemas?\//.test(rel) || path.basename(rel) === "schema.ts";
+const inSchemaHome = (rel: string): boolean => /\/schemas?\//.test(rel) || path.basename(rel) === 'schema.ts';
 
 /**
  * Frozen offenders — EMPTY since step 09: every inline Zod schema in
@@ -52,16 +51,16 @@ const CLASS_MEMBER_ZOD = /readonly\s+(?:inputSchema|outputSchema)\s*=\s*z\./;
 const schemaOffenders = (): string[] => {
   const found = new Set<string>();
   for (const abs of walk(ENGINE_ROOT)) {
-    const rel = path.relative(repoRoot, abs).replaceAll("\\", "/");
+    const rel = path.relative(repoRoot, abs).replaceAll('\\', '/');
     if (inSchemaHome(rel)) continue;
-    const text = fs.readFileSync(abs, "utf8");
+    const text = fs.readFileSync(abs, 'utf8');
     if (INLINE_ZOD.test(text) || CLASS_MEMBER_ZOD.test(text)) found.add(rel);
   }
   return [...found].sort();
 };
 
-describe("domainFolders", () => {
-  it("no inline Zod schema outside schema.ts/schemas/ beyond the frozen offenders", () => {
+describe('domainFolders', () => {
+  it('no inline Zod schema outside schema.ts/schemas/ beyond the frozen offenders', () => {
     expect(schemaOffenders()).toEqual([...FROZEN_SCHEMA_OFFENDERS].sort());
   });
 });

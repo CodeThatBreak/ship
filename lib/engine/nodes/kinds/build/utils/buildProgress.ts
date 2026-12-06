@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { validateStandardAgentOutput } from "../../../shared/agentOutput/utils/standardOutput";
-import { BuildProgressReport } from "../schema";
+import { validateStandardAgentOutput } from '../../../shared/agentOutput/utils/standardOutput';
+import { BuildProgressReport } from '../schema';
 
 /**
  * Parse the build agent's trailing ` ```json build-progress` ` report
@@ -16,11 +16,11 @@ export const parseBuildProgressReport = (text: string): BuildProgressReport | nu
   if (!fence) return null;
   try {
     return validateStandardAgentOutput({
-      label: "build",
-      text: fence[1] ?? "",
+      label: 'build',
+      text: fence[1] ?? '',
       schema: BuildProgressReport,
-      noJsonNote: "the build-progress block must be a single JSON object",
-      mismatchNote: "the build-progress block violated its schema",
+      noJsonNote: 'the build-progress block must be a single JSON object',
+      mismatchNote: 'the build-progress block violated its schema',
     });
   } catch {
     return null;

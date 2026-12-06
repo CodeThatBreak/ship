@@ -19,13 +19,7 @@ export type WarningMessageProps = {
 };
 
 /** Shared warning treatment for non-blocking notices, with an optional action. */
-export function WarningMessage({
-  title,
-  message,
-  action,
-  icon: Icon = TriangleAlert,
-  className,
-}: WarningMessageProps) {
+export function WarningMessage({ title, message, action, icon: Icon = TriangleAlert, className }: WarningMessageProps) {
   return (
     <Alert className={cn('bg-warning/10 text-warning border-none', className)}>
       <Icon />
@@ -35,13 +29,7 @@ export function WarningMessage({
           <AlertDescription>{message}</AlertDescription>
         </div>
         {action && (
-          <Button
-            variant="outline"
-            size="xs"
-            className="shrink-0"
-            onClick={action.onClick}
-            disabled={action.disabled}
-          >
+          <Button variant="outline" size="xs" className="shrink-0" onClick={action.onClick} disabled={action.disabled}>
             {action.label}
           </Button>
         )}

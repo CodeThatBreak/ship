@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { TtlCache } from "../../cache";
-import type { PricingEntry } from "../ports/agentPort";
-import { toPricingEntry } from "./utils/toPricingEntry";
+import { TtlCache } from '../../cache';
+import type { PricingEntry } from '../ports/agentPort';
+import { toPricingEntry } from './utils/toPricingEntry';
 
 /**
  * Source of the model rate card (USD per million tokens) for cost estimates.
@@ -15,14 +15,14 @@ import { toPricingEntry } from "./utils/toPricingEntry";
 export class PricingSource {
   /** LiteLLM's community-maintained model pricing table (per-token costs). */
   private static readonly SOURCE_URL =
-    "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
+    'https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json';
   /** The table is fetched no more often than this. */
   private static readonly TTL_MS = 6 * 60 * 60 * 1000;
   /** Refetch backoff after a failure, so a broken source isn't hit per run. */
   private static readonly FAILURE_BACKOFF_MS = 10 * 60 * 1000;
   /** Last-resort rate card when the source is unreachable. */
   private static readonly FALLBACK: Record<string, PricingEntry> = {
-    "*": { input_per_mtok: 2, output_per_mtok: 10, cache_read_per_mtok: 0.2 },
+    '*': { input_per_mtok: 2, output_per_mtok: 10, cache_read_per_mtok: 0.2 },
   };
 
   private readonly table = new TtlCache<Record<string, PricingEntry>>(PricingSource.TTL_MS);
@@ -31,12 +31,12 @@ export class PricingSource {
   /** The rate card: the cached remote table (vendor overrides merge on top
    *  at the estimator — `UsageTracker.rateTable`). */
   async entries(): Promise<Record<string, PricingEntry>> {
-    const cached = this.table.get("table");
+    const cached = this.table.get('table');
     if (cached) return cached;
     if (Date.now() < this.failureUntil) return PricingSource.FALLBACK;
     const fetched = await this.fetchTable();
     if (fetched) {
-      this.table.set("table", fetched);
+      this.table.set('table', fetched);
       return fetched;
     }
     this.failureUntil = Date.now() + PricingSource.FAILURE_BACKOFF_MS;
@@ -45,13 +45,13 @@ export class PricingSource {
 
   /** Longest-prefix entry lookup over a table, wildcard fallback included. */
   entryFor(model: string | undefined, table: Record<string, PricingEntry>): PricingEntry {
-    const id = (model ?? "").toLowerCase().split("[")[0];
-    if (!id) return PricingSource.FALLBACK["*"];
+    const id = (model ?? '').toLowerCase().split('[')[0];
+    if (!id) return PricingSource.FALLBACK['*'];
     const key = Object.keys(table)
-      .filter((k) => k !== "*")
+      .filter(k => k !== '*')
       .sort((a, b) => b.length - a.length)
-      .find((k) => id.startsWith(k));
-    return (key && table[key]) || PricingSource.FALLBACK["*"];
+      .find(k => id.startsWith(k));
+    return (key && table[key]) || PricingSource.FALLBACK['*'];
   }
 
   /**
@@ -69,14 +69,14 @@ export class PricingSource {
     } catch {
       return null;
     }
-    if (!json || typeof json !== "object") return null;
+    if (!json || typeof json !== 'object') return null;
     const mapped: Record<string, PricingEntry> = {};
     for (const [rawKey, value] of Object.entries(json as Record<string, unknown>)) {
       // litellm keys may carry provider/deployment prefixes ("openai/gpt-…") —
       // keep the bare model id so prefix matching works on runtime model ids
-      const key = rawKey.includes("/") ? rawKey.split("/").pop() ?? "" : rawKey;
+      const key = rawKey.includes('/') ? (rawKey.split('/').pop() ?? '') : rawKey;
       // wildcard-ish collections ("provider/*") would poison the wildcard slot
-      if (!key || key.includes("*")) continue;
+      if (!key || key.includes('*')) continue;
       const entry = toPricingEntry(value);
       if (!entry) continue;
       if (!mapped[key]) mapped[key] = entry; // first occurrence wins

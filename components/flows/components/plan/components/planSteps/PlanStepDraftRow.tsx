@@ -1,9 +1,9 @@
-"use client";
-import { Trash2 } from "lucide-react";
-import type { PlanStepDraft } from "../../utils/stepDraft";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
+'use client';
+import { Trash2 } from 'lucide-react';
+import type { PlanStepDraft } from '../../utils/stepDraft';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Textarea } from '@/components/ui/textarea';
 
 /** One editable checklist draft row: title (required), detail, files. */
 export function PlanStepDraftRow({
@@ -18,16 +18,12 @@ export function PlanStepDraftRow({
   onRemove: (i: number) => void;
 }) {
   return (
-    <div
-      className="border border-border rounded-lg p-2.5 grid gap-1.5 bg-card/40"
-    >
+    <div className="border border-border rounded-lg p-2.5 grid gap-1.5 bg-card/40">
       <div className="flex gap-1.5 items-center">
-        <span className="text-xs text-muted-foreground w-5 text-center shrink-0">
-          {index + 1}
-        </span>
+        <span className="text-xs text-muted-foreground w-5 text-center shrink-0">{index + 1}</span>
         <Input
           value={draft.title}
-          onChange={(e) => onPatch(index, { title: e.target.value })}
+          onChange={e => onPatch(index, { title: e.target.value })}
           placeholder="Step title (required)"
           className="py-1.5"
         />
@@ -43,14 +39,14 @@ export function PlanStepDraftRow({
       </div>
       <Textarea
         value={draft.detail}
-        onChange={(e) => onPatch(index, { detail: e.target.value })}
+        onChange={e => onPatch(index, { detail: e.target.value })}
         placeholder="Detail — what to change and why (optional)"
         rows={2}
         className="py-1.5 text-xs"
       />
       <Input
         value={draft.files}
-        onChange={(e) => onPatch(index, { files: e.target.value })}
+        onChange={e => onPatch(index, { files: e.target.value })}
         placeholder="Files, comma-separated (optional)"
         className="py-1.5 text-xs font-mono"
       />

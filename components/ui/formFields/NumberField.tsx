@@ -1,9 +1,9 @@
-"use client";
+'use client';
 
-import { Input } from "@/components/ui/input";
-import { FormField } from "./FormField";
-import type { NumberFieldProps } from "@/types/formFields";
-import { getFormFieldControlProps } from "./utils/formFieldControlProps";
+import { Input } from '@/components/ui/input';
+import { FormField } from './FormField';
+import type { NumberFieldProps } from '@/types/formFields';
+import { getFormFieldControlProps } from './utils/formFieldControlProps';
 
 export function NumberField({
   value,
@@ -29,7 +29,7 @@ export function NumberField({
         max={max}
         step={step}
         className={inputClassName}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value)}
       />
     </FormField>
   );

@@ -1,5 +1,5 @@
-"use client";
-import { useMemo, useReducer } from "react";
+'use client';
+import { useMemo, useReducer } from 'react';
 
 /**
  * Stepper form state for a connect modal: pick a provider → pick hosting
@@ -18,27 +18,27 @@ export type ConnectFormState = {
 };
 
 export const EMPTY_CONNECT_FORM: ConnectFormState = {
-  provider: "",
-  hosting: "",
+  provider: '',
+  hosting: '',
   fields: {},
 };
 
 export type ConnectFormAction =
-  | { type: "provider"; provider: string }
-  | { type: "hosting"; hosting: string }
-  | { type: "field"; field: string; value: string }
-  | { type: "reset" };
+  | { type: 'provider'; provider: string }
+  | { type: 'hosting'; hosting: string }
+  | { type: 'field'; field: string; value: string }
+  | { type: 'reset' };
 
 function connectFormReducer(state: ConnectFormState, action: ConnectFormAction): ConnectFormState {
   switch (action.type) {
-    case "provider":
+    case 'provider':
       // a different provider restarts the stepper
-      return { provider: action.provider, hosting: "", fields: {} };
-    case "hosting":
+      return { provider: action.provider, hosting: '', fields: {} };
+    case 'hosting':
       return { ...state, hosting: action.hosting };
-    case "field":
+    case 'field':
       return { ...state, fields: { ...state.fields, [action.field]: action.value } };
-    case "reset":
+    case 'reset':
       return EMPTY_CONNECT_FORM;
   }
 }
@@ -48,12 +48,12 @@ export function useConnectForm() {
   const [state, dispatch] = useReducer(connectFormReducer, EMPTY_CONNECT_FORM);
   const actions = useMemo(
     () => ({
-      setProvider: (provider: string) => dispatch({ type: "provider", provider }),
-      setHosting: (hosting: string) => dispatch({ type: "hosting", hosting }),
-      setField: (field: string, value: string) => dispatch({ type: "field", field, value }),
-      reset: () => dispatch({ type: "reset" }),
+      setProvider: (provider: string) => dispatch({ type: 'provider', provider }),
+      setHosting: (hosting: string) => dispatch({ type: 'hosting', hosting }),
+      setField: (field: string, value: string) => dispatch({ type: 'field', field, value }),
+      reset: () => dispatch({ type: 'reset' }),
     }),
-    [],
+    []
   );
   return useMemo(() => ({ state, ...actions }), [state, actions]);
 }

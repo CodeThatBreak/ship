@@ -3,9 +3,9 @@
  * (nothing persists until Save). The description is the kind's standing copy
  * (NODE_KIND_DESCRIPTIONS — the create dialog's wording).
  */
-import { GripVertical } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { NODE_KIND } from "@/constants/nodeKind";
+import { GripVertical } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { NODE_KIND } from '@/constants/nodeKind';
 import { NODE_KIND_DESCRIPTIONS } from '../../../../../boilerplate';
 import type { AuthorKind } from '../../../../../hooks/usePaletteCatalog';
 import { iconForIconName } from '../../../../../icons';
@@ -34,15 +34,12 @@ export function KindRow({
     <button
       onClick={() => onAddKind(kind)}
       disabled={disabled}
-      className={cn(
-        PALETTE_ROW.base,
-        disabled ? PALETTE_ROW.disabled : PALETTE_ROW.enabled,
-      )}
+      className={cn(PALETTE_ROW.base, disabled ? PALETTE_ROW.disabled : PALETTE_ROW.enabled)}
       title={kindNodeTitle(title)}
     >
       <Icon
         size={14}
-        className={cn("shrink-0", kind === NODE_KIND.DECISION ? "text-violet-300" : "text-muted-foreground")}
+        className={cn('shrink-0', kind === NODE_KIND.DECISION ? 'text-violet-300' : 'text-muted-foreground')}
       />
       <span className="flex-1 min-w-0">
         <span className={PALETTE_ROW_TEXT.name}>{title}</span>
@@ -51,8 +48,8 @@ export function KindRow({
       <GripVertical
         size={12}
         className={cn(
-          "shrink-0 text-muted-foreground transition-opacity duration-150",
-          disabled ? "invisible" : "opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100",
+          'shrink-0 text-muted-foreground transition-opacity duration-150',
+          disabled ? 'invisible' : 'opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100'
         )}
       />
     </button>

@@ -1,28 +1,37 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import type { NodeRow } from "../../../../db/rows";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import { prompts } from "../../../prompts/promptLibrary";
-import { agentRunner, type AgentRunner } from "../../../harness/harnessExports";
-import { appendRunBlock } from "../../shared/promptBlocks";
-import { AgentRunNode, flowCtxHelper, nodeRoles, type FlowContextHelper, type FlowCtx, type NodePromptPreview, type NodeTriggerRun, type RunOutcome } from "../../shared/nodeSharedExports";
-import type { NodeCapabilities } from "../../shared/capabilities";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { ConfigField } from "../../../templates/nodeConfig";
-import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from "../../../templates/schemas/mcpSources";
-import { configString, mcpSourcesOf, mcpSourceConfigFields } from "../../../templates/nodeConfig";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import { BuildRunSupport } from "./buildRunSupport";
-import { branchStore } from "./branchStore";
-import { BuildTriggerPlanner } from "./buildTriggerPlanner";
-import { BuildPromptAssembler } from "./buildPromptAssembler";
-import { BuildFinalizer } from "./buildFinalizer";
-import { AGENT_TOOL_SETS } from "../../../agentTools/constants/agentTools";
-import { BuildConsumes, BuildInput, BuildOutput } from "./schema";
-import { BUILD_CHAT_HINT } from "./constants/chatHint";
+import { z } from 'zod';
+import type { NodeRow } from '../../../../db/rows';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import { prompts } from '../../../prompts/promptLibrary';
+import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
+import { appendRunBlock } from '../../shared/promptBlocks';
+import {
+  AgentRunNode,
+  flowCtxHelper,
+  nodeRoles,
+  type FlowContextHelper,
+  type FlowCtx,
+  type NodePromptPreview,
+  type NodeTriggerRun,
+  type RunOutcome,
+} from '../../shared/nodeSharedExports';
+import type { NodeCapabilities } from '../../shared/capabilities';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import type { ConfigField } from '../../../templates/nodeConfig';
+import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
+import { configString, mcpSourcesOf, mcpSourceConfigFields } from '../../../templates/nodeConfig';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import { BuildRunSupport } from './buildRunSupport';
+import { branchStore } from './branchStore';
+import { BuildTriggerPlanner } from './buildTriggerPlanner';
+import { BuildPromptAssembler } from './buildPromptAssembler';
+import { BuildFinalizer } from './buildFinalizer';
+import { AGENT_TOOL_SETS } from '../../../agentTools/constants/agentTools';
+import { BuildConsumes, BuildInput, BuildOutput } from './schema';
+import { BUILD_CHAT_HINT } from './constants/chatHint';
 
 /**
  * The build def (the SDLC chain's code stage): one approved plan materializes
@@ -35,22 +44,22 @@ import { BUILD_CHAT_HINT } from "./constants/chatHint";
  */
 export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   readonly key = NODE_KEYS.BUILD;
-  readonly label = "Build";
+  readonly label = 'Build';
   /** §T4: chat messages refine the build — the node rerun-with-feedback recipe.
    *  The first turn before a run IS the build prompt (composer-as-prompt, plan's
    *  precedent): it carries the prompt body against the approved plan. */
   override readonly capabilities: NodeCapabilities = {
-    panelTitle: "Code changes",
+    panelTitle: 'Code changes',
     refinable: true,
     promptNode: NODE_KEYS.BUILD,
-    startLabel: "Start build",
+    startLabel: 'Start build',
   };
   /** Engine-dispatch metadata (§T3): the build kind occupies the chain's build role. */
   override readonly chainRole = NODE_KEYS.BUILD;
-  readonly promptKeys: readonly string[] = [NODE_KEYS.BUILD, "build_refine"];
+  readonly promptKeys: readonly string[] = [NODE_KEYS.BUILD, 'build_refine'];
   override readonly promptSections: readonly string[] = [NODE_KEYS.BUILD];
   readonly order = 20;
-  override readonly edges = [[NODE_KEYS.PIPELINE, "next"]] as const;
+  override readonly edges = [[NODE_KEYS.PIPELINE, 'next']] as const;
 
   /** Composed run machinery built from this def's injected services so a test stub rides the same seam. */
   protected readonly buildRun: BuildRunSupport;
@@ -61,7 +70,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   constructor(
     support: NodeSupport = nodeSupport,
     runner: AgentRunner = agentRunner,
-    ctxHelper: FlowContextHelper = flowCtxHelper,
+    ctxHelper: FlowContextHelper = flowCtxHelper
   ) {
     super(support, runner, ctxHelper);
     this.buildRun = new BuildRunSupport(support, ctxHelper);
@@ -86,16 +95,26 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   override readonly configSchema = z.object({
     prompt_body: z.string().optional(),
     /** custom branch naming, e.g. "bugfix/{ticket}-{id}"; empty = built-in pattern */
-    branch_pattern: z.string().default(""),
+    branch_pattern: z.string().default(''),
     /** commit-fix agent attempts when the push is rejected during MR creation (engine-consumed) */
     max_commit_fix_attempts: z.number().int().min(1).default(2),
     /** ambient MCP servers for build/refine agent runs — defaults to ALL sources enabled */
     mcp_sources: mcpSourcesSchema.default(DEFAULT_MCP_SOURCES),
   });
   override readonly configFields = [
-    { key: "prompt_body", label: "Prompt body", type: "text", help: "User-editable prompt body for build runs." },
-    { key: "branch_pattern", label: "Branch pattern", type: "string", help: "Tokens: {prefix} {slug} {ticket} {id}. Empty = built-in bugfix/feature pattern." },
-    { key: "max_commit_fix_attempts", label: "Max commit-fix attempts", type: "number", help: "Commit-fix agent runs when the push is rejected while creating the MR." },
+    { key: 'prompt_body', label: 'Prompt body', type: 'text', help: 'User-editable prompt body for build runs.' },
+    {
+      key: 'branch_pattern',
+      label: 'Branch pattern',
+      type: 'string',
+      help: 'Tokens: {prefix} {slug} {ticket} {id}. Empty = built-in bugfix/feature pattern.',
+    },
+    {
+      key: 'max_commit_fix_attempts',
+      label: 'Max commit-fix attempts',
+      type: 'number',
+      help: 'Commit-fix agent runs when the push is rejected while creating the MR.',
+    },
     ...mcpSourceConfigFields,
   ] as const satisfies readonly ConfigField[];
 
@@ -114,11 +133,11 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
 
     const node = await this.node(ctx);
     const plan = input.plan;
-    if (!plan) throw new Error("plan is required for a build");
+    if (!plan) throw new Error('plan is required for a build');
 
     // the prompt-body knob folds into the per-run prompt override path
     if (!input.prompt) {
-      const body = configString(config, "prompt_body");
+      const body = configString(config, 'prompt_body');
       if (body) input = { ...input, prompt: body } as BuildInput;
     }
 
@@ -132,33 +151,33 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     // startingRef, the branch-dependent prompt assembly, and the finalizer's
     // branch argument. The SDLC chain's inputs always carry null → computed.
     const branch = input.branchName
-      ? await this.namedBranchRef(ctx, input.branchName, "build on it")
+      ? await this.namedBranchRef(ctx, input.branchName, 'build on it')
       : this.buildRun.branchName(ctx, config);
-    const label = "build";
+    const label = 'build';
 
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, branch, node.id);
 
-    const prompt = (await this.promptAssembler.assemble(ctx, config, {
-      plan,
-      promptOverride: input.prompt,
-      promptIsBody: input.promptIsBody ?? false,
-      setupNote,
-      branch: input.branchName ? branch : undefined,
-    })).assembly.final;
+    const prompt = (
+      await this.promptAssembler.assemble(ctx, config, {
+        plan,
+        promptOverride: input.prompt,
+        promptIsBody: input.promptIsBody ?? false,
+        setupNote,
+        branch: input.branchName ? branch : undefined,
+      })
+    ).assembly.final;
 
     // C1: a named-branch build starts from the fact's git ref in BOTH modes —
     // locally the worktree is already bound to it; in cloud the agent branches
     // off it instead of the default ref (a computed build keeps the
     // default-ref start — the SDLC byte-parity).
-    const startingRef = mode === "local" || input.branchName
-      ? branch
-      : (ctx.repo?.defaultBranch ?? "main");
+    const startingRef = mode === 'local' || input.branchName ? branch : (ctx.repo?.defaultBranch ?? 'main');
 
     return this.execute(ctx, {
       input: { ...input, prompt },
       prompt,
       agent: {
-        mode: "agent",
+        mode: 'agent',
         name: `build ${ctx.task.key}`,
         autoCreatePR: false,
         // worktree mode: the branch already exists (created with the worktree);
@@ -174,7 +193,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       // outright (the refine precedent `input.branchName ? gitBranch :
       // detected`) — the detection path is for computed branches the agent
       // may have renamed.
-      finalize: (result) =>
+      finalize: result =>
         this.finisher.finalize(ctx, result, branch, node.id, { namedBranch: Boolean(input.branchName) }),
     });
   }
@@ -202,7 +221,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   /** Chat-driven changes: follow up on the build agent, regenerate the diff. */
   private async refine(ctx: FlowCtx, input: BuildInput): Promise<RunOutcome> {
     const feedback = input.feedback;
-    if (!feedback) throw new Error("feedback is required for a build refine");
+    if (!feedback) throw new Error('feedback is required for a build refine');
     const node = await this.node(ctx);
     if (!node.agentId) {
       // no build agent yet — a full build with the latest plan + note. Step 05:
@@ -211,23 +230,29 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       // A9 (build-standalone-flows.md): the read is the SAME nodeType-filtered
       // one `approvedPlan` uses — one "latest plan" definition per kind; the
       // old unfiltered read could reach across node kinds.
-      const plan = await this.support.latestArtifact(ctx.flow.id, "plan", { nodeType: NODE_KEYS.PLAN });
+      const plan = await this.support.latestArtifact(ctx.flow.id, 'plan', { nodeType: NODE_KEYS.PLAN });
       if (!plan?.content) {
-        throw new Error("build refine has no build agent to follow up on and no approved plan to build from — start a build first");
+        throw new Error(
+          'build refine has no build agent to follow up on and no approved plan to build from — start a build first'
+        );
       }
-      return this.run(ctx, this.inputSchema.parse({
-        plan: plan.content + `\n\nDeveloper note: ${feedback}`,
-        model: input.model ?? null,
-      }), await this.nodeConfig(ctx));
+      return this.run(
+        ctx,
+        this.inputSchema.parse({
+          plan: plan.content + `\n\nDeveloper note: ${feedback}`,
+          model: input.model ?? null,
+        }),
+        await this.nodeConfig(ctx)
+      );
     }
 
-    let prompt = prompts.resolve("build_refine", { "dev.message": feedback }, input.prompt);
+    let prompt = prompts.resolve('build_refine', { 'dev.message': feedback }, input.prompt);
     const config = await this.nodeConfig(ctx);
     let gitBranch = this.buildRun.flowBranch(ctx);
     if (input.branchName) {
       // the same shared guard run() resolves through (C2/C3) — the commit-fix
       // copy is preserved byte-identically through the purpose tail
-      gitBranch = await this.namedBranchRef(ctx, input.branchName, "run a commit fix on it");
+      gitBranch = await this.namedBranchRef(ctx, input.branchName, 'run a commit fix on it');
     }
     const { worktree, setupNote } = await this.buildRun.worktree(ctx, gitBranch, node.id);
     // §3.4: the advisory rides the same append+normalization seam every
@@ -237,7 +262,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       input: { feedback, prompt: input.prompt ?? null, model: input.model ?? null, branchName: input.branchName },
       prompt,
       agent: {
-        mode: "agent",
+        mode: 'agent',
         name: `build refine ${ctx.task.key}`,
         followUpOn: node.agentId,
         startingRef: gitBranch,
@@ -245,18 +270,18 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
         model: input.model,
         settingSources: mcpSourcesOf(config),
       },
-      label: "build refine",
-      finalize: async (result) => {
-        const branch = input.branchName ? gitBranch : (await this.buildRun.refineBranch(ctx, result));
-        const art = await this.buildRun.diffArtifact(ctx, node.id, branch ?? "", {
-          noDiffContent: result.result ?? "",
+      label: 'build refine',
+      finalize: async result => {
+        const branch = input.branchName ? gitBranch : await this.buildRun.refineBranch(ctx, result);
+        const art = await this.buildRun.diffArtifact(ctx, node.id, branch ?? '', {
+          noDiffContent: result.result ?? '',
           extraMeta: { feedback },
         });
         return {
-          status: "done" as const,
-          output: this.outputSchema.parse({ branch: branch ?? "", latestArtifact: art.id }),
+          status: 'done' as const,
+          output: this.outputSchema.parse({ branch: branch ?? '', latestArtifact: art.id }),
           event: `build updated per feedback; new diff ready`,
-          reply: result.result ?? "Done.",
+          reply: result.result ?? 'Done.',
         };
       },
     });
@@ -287,7 +312,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
           promptIsBody: true,
           model: model ?? null,
         }),
-        await this.nodeConfig(ctx),
+        await this.nodeConfig(ctx)
       );
       return outcome.reply;
     }
@@ -301,8 +326,8 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    */
   async previewPrompt(ctx: FlowCtx, node: NodeRow | null): Promise<NodePromptPreview | null> {
     const config = await nodeRoles.previewConfig(this, node);
-    const planRow = await this.support.latestArtifact(ctx.flow.id, "plan");
-    const configBody = configString(config, "prompt_body") ?? null;
+    const planRow = await this.support.latestArtifact(ctx.flow.id, 'plan');
+    const configBody = configString(config, 'prompt_body') ?? null;
     const { configBody: resolvedBody, assembly } = await this.promptAssembler.assemble(ctx, config, {
       plan: planRow?.content ?? null,
       promptOverride: configBody,
@@ -321,8 +346,11 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    * `manual` (the fixed recovery ABI — never a bare false).
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== "finished") {
-      return { kind: "manual", reason: `the build run ended with ${result.status} — the branch state is re-derived on retry` };
+    if (result.status !== 'finished') {
+      return {
+        kind: 'manual',
+        reason: `the build run ended with ${result.status} — the branch state is re-derived on retry`,
+      };
     }
     // C8 (build-standalone-flows.md): recovery prefers the recorded input's
     // `branchName` — the named branch fact's git ref, re-resolved through the
@@ -333,7 +361,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     const recorded = await this.recordedNamedBranchRef(ctx, node);
     const branch = recorded ?? this.buildRun.reportedBranch(result) ?? this.buildRun.flowBranch(ctx);
     await this.recoverBranch(ctx, node, branch, note);
-    return { kind: "recovered" };
+    return { kind: 'recovered' };
   }
 
   /**
@@ -344,28 +372,32 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    */
   private async recordedNamedBranchRef(ctx: FlowCtx, node: NodeRow): Promise<string | null> {
     const input = node.input;
-    if (input == null || typeof input !== "object" || Array.isArray(input)) return null;
+    if (input == null || typeof input !== 'object' || Array.isArray(input)) return null;
     const branchName: unknown = input.branchName;
-    if (typeof branchName !== "string" || branchName.length === 0) return null;
+    if (typeof branchName !== 'string' || branchName.length === 0) return null;
     const fact = await branchStore.find(ctx.flow.id, branchName);
     return fact?.gitBranch ?? null;
   }
 
   /** Recover an orphaned build from a known branch (reconcile calls this too). */
   async recoverBranch(ctx: FlowCtx, node: NodeRow, branch: string, note: string): Promise<void> {
-    if (node.status !== "running") return;
+    if (node.status !== 'running') return;
     await this.support.setFlowBranch(ctx.flow.id, branch);
     ctx.flow.mrBranch = branch;
     const art = await this.buildRun.diffArtifact(ctx, node.id, branch, {
-      noDiffContent: "(diff unavailable — fetch from GitLab)",
+      noDiffContent: '(diff unavailable — fetch from GitLab)',
       extraMeta: { recovered: true },
     });
-    await this.applyOutcome(ctx, {
-      status: "done",
-      output: this.outputSchema.parse({ branch, latestArtifact: art.id }),
-      event: `build recovered on branch ${branch}; diff ready for review`,
-      eventData: { stat: art.stat, recovered: true },
-      reply: "",
-    }, { note });
+    await this.applyOutcome(
+      ctx,
+      {
+        status: 'done',
+        output: this.outputSchema.parse({ branch, latestArtifact: art.id }),
+        event: `build recovered on branch ${branch}; diff ready for review`,
+        eventData: { stat: art.stat, recovered: true },
+        reply: '',
+      },
+      { note }
+    );
   }
 }

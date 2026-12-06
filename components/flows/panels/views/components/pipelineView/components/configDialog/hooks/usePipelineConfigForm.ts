@@ -1,22 +1,12 @@
-"use client";
+'use client';
 
-import { useCallback, useMemo } from "react";
-import { FLOW_ACTION } from "@/constants/flow";
-import { useNodePanel } from "@/components/flows/panels/context";
-import {
-  useFormState,
-  type FormValidationResult,
-} from "@/hooks/useFormState";
-import {
-  parsePipelineConfigForm,
-  pipelineConfigToFormValues,
-} from "@/modules/pipelineConfig/utils";
-import type {
-  PipelineConfig,
-  PipelineConfigFormError,
-  PipelineConfigFormValues,
-} from "@/modules/pipelineConfig/types";
-import type { PipelineConfigFormState } from "../../../types/pipelineConfigDialog";
+import { useCallback, useMemo } from 'react';
+import { FLOW_ACTION } from '@/constants/flow';
+import { useNodePanel } from '@/components/flows/panels/context';
+import { useFormState, type FormValidationResult } from '@/hooks/useFormState';
+import { parsePipelineConfigForm, pipelineConfigToFormValues } from '@/modules/pipelineConfig/utils';
+import type { PipelineConfig, PipelineConfigFormError, PipelineConfigFormValues } from '@/modules/pipelineConfig/types';
+import type { PipelineConfigFormState } from '../../../types/pipelineConfigDialog';
 
 /** Typed pipeline config draft, client validation, and snapshot submission. */
 export function usePipelineConfigForm({
@@ -27,22 +17,15 @@ export function usePipelineConfigForm({
   onSaved: () => void;
 }): PipelineConfigFormState {
   const { node, actionAsync, actionPending, resetAction } = useNodePanel();
-  const initialValues = useMemo(
-    () => pipelineConfigToFormValues(config),
-    [config],
-  );
+  const initialValues = useMemo(() => pipelineConfigToFormValues(config), [config]);
   const resetKey = useMemo(() => JSON.stringify(config), [config]);
 
   const validate = useCallback(
-    (
-      values: PipelineConfigFormValues,
-    ): FormValidationResult<PipelineConfigFormValues, PipelineConfigFormError> => {
+    (values: PipelineConfigFormValues): FormValidationResult<PipelineConfigFormValues, PipelineConfigFormError> => {
       const result = parsePipelineConfigForm(values);
-      return result.ok
-        ? { ok: true, values }
-        : { ok: false, error: result.error };
+      return result.ok ? { ok: true, values } : { ok: false, error: result.error };
     },
-    [],
+    []
   );
 
   const submitConfig = useCallback(
@@ -56,13 +39,10 @@ export function usePipelineConfigForm({
       });
       onSaved();
     },
-    [actionAsync, node.nodeKey, onSaved, resetAction],
+    [actionAsync, node.nodeKey, onSaved, resetAction]
   );
 
-  const form = useFormState<
-    PipelineConfigFormValues,
-    PipelineConfigFormError
-  >({
+  const form = useFormState<PipelineConfigFormValues, PipelineConfigFormError>({
     initialValues,
     resetKey,
     validate,

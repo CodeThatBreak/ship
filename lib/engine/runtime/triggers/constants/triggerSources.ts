@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Where a trigger came from (step 06, Invariant 11) — recorded on the
@@ -7,9 +7,9 @@ import "server-only";
  * emits one skip per losing source, never a silent return).
  */
 export const TRIGGER_SOURCE = {
-  UI: "ui",
-  WEBHOOK: "webhook",
-  POLLER: "poller",
-  SCHEDULE: "schedule",
-  EFFECT: "effect",
+  UI: 'ui',
+  WEBHOOK: 'webhook',
+  POLLER: 'poller',
+  SCHEDULE: 'schedule',
+  EFFECT: 'effect',
 } as const;

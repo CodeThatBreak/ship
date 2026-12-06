@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * E1 (build-standalone-flows.md): the build trigger's neutral no-plan error.

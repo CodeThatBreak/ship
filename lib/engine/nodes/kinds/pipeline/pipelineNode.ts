@@ -1,29 +1,37 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeRow } from "../../../../db/rows";
-import { gitHostRegistry, type GitHostResolver } from "../../../ports/gitHost";
-import { prompts } from "../../../prompts/promptLibrary";
-import { AgentRunNode, nodeRoles, nodeSupport, type FlowCtx, type NodePromptPreview, type PromptPreviewParams, type RunOutcome } from "../../shared/nodeSharedExports";
-import { flowCtxHelper } from "../../shared/runContext";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
-import { mrTargetResolver } from "../../shared/mrTargetResolver";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import type { AgentRunner } from "../../../harness/harnessExports";
-import type { NodeCapabilities } from "../../shared/capabilities";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import { configString } from "../../../templates/nodeConfig";
-import { PIPELINE_CONFIG_FIELDS } from "@/modules/pipelineConfig/constants/pipelineConfig";
-import { PipelineConfigSchema } from "@/modules/pipelineConfig/schemas";
-import { PipelineConsumes, PipelineInput, PipelineOutput } from "./schema";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import type { GateProgress } from "./types/gateProgress";
-import { GateFixRunner } from "./gateFixRunner";
-import { GateProgressStore } from "./gateProgressStore";
-import { GateWaitLoop } from "./gateWaitLoop";
-import { FIX_PROMPT_KEY } from "./constants/waiting";
-import { PIPELINE_CHAT_HINT } from "./constants/chatHint";
-import { fixCheckoutInstruction } from "./utils/fixInstructions";
+import type { NodeRow } from '../../../../db/rows';
+import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
+import { prompts } from '../../../prompts/promptLibrary';
+import {
+  AgentRunNode,
+  nodeRoles,
+  nodeSupport,
+  type FlowCtx,
+  type NodePromptPreview,
+  type PromptPreviewParams,
+  type RunOutcome,
+} from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { mrTargetResolver } from '../../shared/mrTargetResolver';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import type { AgentRunner } from '../../../harness/harnessExports';
+import type { NodeCapabilities } from '../../shared/capabilities';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { configString } from '../../../templates/nodeConfig';
+import { PIPELINE_CONFIG_FIELDS } from '@/modules/pipelineConfig/constants/pipelineConfig';
+import { PipelineConfigSchema } from '@/modules/pipelineConfig/schemas';
+import { PipelineConsumes, PipelineInput, PipelineOutput } from './schema';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import type { GateProgress } from './types/gateProgress';
+import { GateFixRunner } from './gateFixRunner';
+import { GateProgressStore } from './gateProgressStore';
+import { GateWaitLoop } from './gateWaitLoop';
+import { FIX_PROMPT_KEY } from './constants/waiting';
+import { PIPELINE_CHAT_HINT } from './constants/chatHint';
+import { fixCheckoutInstruction } from './utils/fixInstructions';
 
 /**
  * PipelineNode — the CI gate between code changes and review (the thin def
@@ -35,20 +43,17 @@ import { fixCheckoutInstruction } from "./utils/fixInstructions";
  * {@link GateFixRunner} owns the fix-agent runs; {@link GateProgressStore}
  * owns the durable state.
  */
-export class PipelineNode extends AgentRunNode<
-  PipelineInput,
-  PipelineOutput
-> {
+export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
   readonly key = NODE_KEYS.PIPELINE;
-  readonly label = "Pipeline";
+  readonly label = 'Pipeline';
   /** §T4: chat messages ride the gate rerun as developer guidance; the first
    *  turn on a never-run gate carries the fix-run prompt body (composer-as-
    *  prompt, plan's precedent). */
   override readonly capabilities: NodeCapabilities = {
-    panelTitle: "CI pipeline",
+    panelTitle: 'CI pipeline',
     refinable: true,
     promptNode: NODE_KEYS.PIPELINE,
-    startLabel: "Run pipeline",
+    startLabel: 'Run pipeline',
   };
   /** Engine-dispatch metadata (§T3): consumers (the CI gate) wait on the
    *  pipeline event source — gate lookups route through this, not a literal. */
@@ -56,7 +61,7 @@ export class PipelineNode extends AgentRunNode<
   readonly promptKeys = [FIX_PROMPT_KEY] as const;
   override readonly promptSections = [FIX_PROMPT_KEY] as const;
   readonly order = 25;
-  override readonly edges = [[NODE_KEYS.REVIEW, "next"]] as const;
+  override readonly edges = [[NODE_KEYS.REVIEW, 'next']] as const;
 
   readonly inputSchema = PipelineInput;
   readonly outputSchema = PipelineOutput;
@@ -75,7 +80,7 @@ export class PipelineNode extends AgentRunNode<
     ctxHelper: FlowContextHelper = flowCtxHelper,
     gitHosts: GitHostResolver = gitHostRegistry,
     /** test seam: milliseconds-scale poll/timeout for the wait loop (step 05) */
-    timing: { pollMs?: number; timeoutMin?: number } = {},
+    timing: { pollMs?: number; timeoutMin?: number } = {}
   ) {
     super(support, runner, ctxHelper);
     this.progressStore = new GateProgressStore(support);
@@ -84,7 +89,7 @@ export class PipelineNode extends AgentRunNode<
       gitHosts,
       new GateFixRunner(support, runner, ctxHelper, gitHosts),
       this.progressStore,
-      timing,
+      timing
     );
   }
 
@@ -94,29 +99,30 @@ export class PipelineNode extends AgentRunNode<
    * pipeline-id/logs vars are run data (the failed pipeline is known only at
    * run time) — empty here, filled at Phase-2 preview work (I5).
    */
-  async previewPrompt(ctx: FlowCtx, node: NodeRow | null, params: PromptPreviewParams): Promise<NodePromptPreview | null> {
+  async previewPrompt(
+    ctx: FlowCtx,
+    node: NodeRow | null,
+    params: PromptPreviewParams
+  ): Promise<NodePromptPreview | null> {
     const branch = ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
     const mode = this.ctxHelper.execMode(ctx);
-    const configBody = configString(await nodeRoles.previewConfig(this, node), "fix_prompt_body") ?? null;
+    const configBody = configString(await nodeRoles.previewConfig(this, node), 'fix_prompt_body') ?? null;
     const asm = prompts.assemblePrompt(
       FIX_PROMPT_KEY,
       {
-        "run.branch": branch,
-        "ci.pipelineId": "",
-        "run.checkoutNote": mode === "local" ? fixCheckoutInstruction(branch) : "",
-        "dev.message": params.instructions ? `Developer guidance: ${params.instructions}` : "",
-        "ci.logs": "",
+        'run.branch': branch,
+        'ci.pipelineId': '',
+        'run.checkoutNote': mode === 'local' ? fixCheckoutInstruction(branch) : '',
+        'dev.message': params.instructions ? `Developer guidance: ${params.instructions}` : '',
+        'ci.logs': '',
       },
-      { body: configBody },
+      { body: configBody }
     );
     return { templateKey: FIX_PROMPT_KEY, configBody, assembly: asm };
   }
 
   /** A new gate episode must not present the previous run's output as current. */
-  protected override async markRunning(
-    ctx: FlowCtx,
-    input: Record<string, unknown>,
-  ): Promise<void> {
+  protected override async markRunning(ctx: FlowCtx, input: Record<string, unknown>): Promise<void> {
     const node = await this.node(ctx);
     await this.support.setNode(node.id, {
       input: JSON.stringify(input),
@@ -124,24 +130,17 @@ export class PipelineNode extends AgentRunNode<
     });
   }
 
-  async run(
-    ctx: FlowCtx,
-    input: PipelineInput,
-    config: Record<string, unknown>,
-  ): Promise<RunOutcome> {
+  async run(ctx: FlowCtx, input: PipelineInput, config: Record<string, unknown>): Promise<RunOutcome> {
     // the fix-run prompt-body knob folds into the per-run prompt override path
     if (!input.prompt) {
-      const body = configString(config, "fix_prompt_body");
-      if (body)
-        input = { ...input, prompt: body, promptIsBody: true } as PipelineInput;
+      const body = configString(config, 'fix_prompt_body');
+      if (body) input = { ...input, prompt: body, promptIsBody: true } as PipelineInput;
     }
 
     const node = await this.node(ctx);
     await this.markRunning(ctx, input as unknown as Record<string, unknown>);
 
-    const label = input.branchName
-      ? `pipeline (${input.branchName})`
-      : "pipeline";
+    const label = input.branchName ? `pipeline (${input.branchName})` : 'pipeline';
     return this.waitLoop.run({
       ctx,
       node,
@@ -149,7 +148,7 @@ export class PipelineNode extends AgentRunNode<
       config,
       label,
       progress: GateWaitLoop.fresh(),
-      finish: (outcome) => this.applyOutcome(ctx, outcome),
+      finish: outcome => this.applyOutcome(ctx, outcome),
     });
   }
 
@@ -180,7 +179,7 @@ export class PipelineNode extends AgentRunNode<
           promptIsBody: true,
           model: model ?? null,
         }),
-        config,
+        config
       );
       return outcome.reply;
     }
@@ -194,7 +193,7 @@ export class PipelineNode extends AgentRunNode<
         promptIsBody: false,
         model: model ?? null,
       }),
-      config,
+      config
     );
     return outcome.reply;
   }
@@ -218,11 +217,18 @@ export class PipelineNode extends AgentRunNode<
     try {
       const loaded = await this.progressStore.load(ctx);
       if (!loaded) {
-        return { kind: "manual", reason: "no durable gate progress to resume — retry the node (an already-green head pipeline finishes immediately)" };
+        return {
+          kind: 'manual',
+          reason:
+            'no durable gate progress to resume — retry the node (an already-green head pipeline finishes immediately)',
+        };
       }
       progress = loaded;
     } catch (e: unknown) {
-      return { kind: "manual", reason: `the persisted gate progress is unparseable: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        kind: 'manual',
+        reason: `the persisted gate progress is unparseable: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
     const input = this.inputSchema.parse(node.input ?? {});
     let config: Record<string, unknown>;
@@ -230,11 +236,11 @@ export class PipelineNode extends AgentRunNode<
       config = this.parseRunConfig(await this.nodeConfig(ctx));
     } catch (error) {
       return {
-        kind: "manual",
+        kind: 'manual',
         reason: `pipeline config is invalid — ${error instanceof Error ? error.message : String(error)}`,
       };
     }
-    const label = input.branchName ? `pipeline (${input.branchName})` : "pipeline";
+    const label = input.branchName ? `pipeline (${input.branchName})` : 'pipeline';
     await this.waitLoop.run({
       ctx,
       node,
@@ -242,8 +248,8 @@ export class PipelineNode extends AgentRunNode<
       config,
       label,
       progress,
-      finish: (o) => this.applyOutcome(ctx, o, { note: `recovered: ${note}` }),
+      finish: o => this.applyOutcome(ctx, o, { note: `recovered: ${note}` }),
     });
-    return { kind: "recovered" };
+    return { kind: 'recovered' };
   }
 }

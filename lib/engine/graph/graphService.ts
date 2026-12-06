@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { GraphService } from "./graphService/graphService";
+import { GraphService } from './graphService/graphService';
 
 /** Shared graph API service (stateless, db-fenced — decision Q9, plain module
  *  const). The GraphService class lives in `graphService/graphService.ts` —

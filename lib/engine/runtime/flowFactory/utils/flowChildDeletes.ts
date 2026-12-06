@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
+import type { Prisma } from '@prisma/client';
 
 /**
  * Delete one flow's owned child rows in FK-safe order (children before

@@ -1,22 +1,22 @@
-import { testGet, testRun } from "@/tests/helpers/rawTestDb";
-import { beforeAll, describe, expect, it } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../../../../tests/helpers/testDatabase";
+import { testGet, testRun } from '@/tests/helpers/rawTestDb';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../../../../tests/helpers/testDatabase';
 
 assignTestDatabase();
 
-const { db } = await import("../../../db/app");
-const { z } = await import("zod");
-const { NodeDefinition } = await import("../../nodes/shared/nodeDefinition");
-const { NodeAttemptRegistry } = await import("../nodeAttemptRegistry");
-const { TransitionAuthority } = await import("./nodeTransitions");
-const { TransitionEvents } = await import("./transitionEvents");
-const { ContractPipeline } = await import("../contractPipeline");
-const { OutputContractError } = await import("../../errors/outputContractError");
-const { RunSupersededError } = await import("../../errors/runSupersededError");
-const { ConflictError } = await import("../../../errors");
-const { NODE_STATUS } = await import("../../constants/nodeStatus");
-import type { z as ZodNamespace } from "zod";
-import type { RecoveryResult } from "../../nodes/shared/types/recovery";
+const { db } = await import('../../../db/app');
+const { z } = await import('zod');
+const { NodeDefinition } = await import('../../nodes/shared/nodeDefinition');
+const { NodeAttemptRegistry } = await import('../nodeAttemptRegistry');
+const { TransitionAuthority } = await import('./nodeTransitions');
+const { TransitionEvents } = await import('./transitionEvents');
+const { ContractPipeline } = await import('../contractPipeline');
+const { OutputContractError } = await import('../../errors/outputContractError');
+const { RunSupersededError } = await import('../../errors/runSupersededError');
+const { ConflictError } = await import('../../../errors');
+const { NODE_STATUS } = await import('../../constants/nodeStatus');
+import type { z as ZodNamespace } from 'zod';
+import type { RecoveryResult } from '../../nodes/shared/types/recovery';
 
 /**
  * The transition authority's write contract (Invariant 1): claims stamp
@@ -28,24 +28,36 @@ import type { RecoveryResult } from "../../nodes/shared/types/recovery";
 const seedFlow = async (flowId: string): Promise<void> => {
   await testRun(
     `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    `task_${flowId}`, "generic", flowId.toUpperCase(), "authority test", "open", "task", "P2",
+    `task_${flowId}`,
+    'generic',
+    flowId.toUpperCase(),
+    'authority test',
+    'open',
+    'task',
+    'P2'
   );
   await testRun(
     `INSERT INTO flows (id, task_id, name, status, created_at, updated_at) VALUES ($1,$2,$3,$4,now(),now())`,
-    flowId, `task_${flowId}`, "t", "active",
+    flowId,
+    `task_${flowId}`,
+    't',
+    'active'
   );
 };
 
 const seedNode = async (flowId: string, nodeKey: string, status: string): Promise<string> => {
-  const nodeId = db.uid("node_");
+  const nodeId = db.uid('node_');
   await testRun(
     `INSERT INTO nodes (id, flow_id, node_key, type, status, created_at, updated_at) VALUES ($1,$2,$3,'agent',$4,now(),now())`,
-    nodeId, flowId, nodeKey, status,
+    nodeId,
+    flowId,
+    nodeKey,
+    status
   );
   return nodeId;
 };
 
-describe("TransitionAuthority", () => {
+describe('TransitionAuthority', () => {
   let authority: InstanceType<typeof TransitionAuthority>;
 
   beforeAll(async () => {
@@ -53,153 +65,189 @@ describe("TransitionAuthority", () => {
     authority = new TransitionAuthority(new NodeAttemptRegistry(), new TransitionEvents());
   });
 
-  it("claim stamps running + a fresh attempt and marks the registry", async () => {
-    const flowId = "flw_ta_claim";
+  it('claim stamps running + a fresh attempt and marks the registry', async () => {
+    const flowId = 'flw_ta_claim';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "build", NODE_STATUS.PENDING);
-    const { attemptId } = await authority.claim(flowId, "build", "runFromPending");
+    const nodeId = await seedNode(flowId, 'build', NODE_STATUS.PENDING);
+    const { attemptId } = await authority.claim(flowId, 'build', 'runFromPending');
     expect(attemptId).toMatch(/^att_/);
     expect(
       await testGet<{ status: string; attemptId: string | null }>(
-        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`, nodeId),
+        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`,
+        nodeId
+      )
     ).toMatchObject({ status: NODE_STATUS.RUNNING, attemptId: attemptId });
-    expect(authority.records(flowId).some((r) => r.key === "runFromPending" && r.attemptId === attemptId)).toBe(true);
+    expect(authority.records(flowId).some(r => r.key === 'runFromPending' && r.attemptId === attemptId)).toBe(true);
   });
 
-  it("claim rejects a node outside the declared from-set", async () => {
-    const flowId = "flw_ta_conflict";
+  it('claim rejects a node outside the declared from-set', async () => {
+    const flowId = 'flw_ta_conflict';
     await seedFlow(flowId);
-    await seedNode(flowId, "build", NODE_STATUS.DONE);
-    await expect(authority.claim(flowId, "build", "runFromPending")).rejects.toThrow(ConflictError);
+    await seedNode(flowId, 'build', NODE_STATUS.DONE);
+    await expect(authority.claim(flowId, 'build', 'runFromPending')).rejects.toThrow(ConflictError);
   });
 
-  it("apply respects the from-set, clears the attempt and returns false on a miss", async () => {
-    const flowId = "flw_ta_apply";
+  it('apply respects the from-set, clears the attempt and returns false on a miss', async () => {
+    const flowId = 'flw_ta_apply';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "gate", NODE_STATUS.WAITING);
-    expect(await authority.apply(flowId, "gate", "cancel")).toBe(true);
+    const nodeId = await seedNode(flowId, 'gate', NODE_STATUS.WAITING);
+    expect(await authority.apply(flowId, 'gate', 'cancel')).toBe(true);
     expect(
       await testGet<{ status: string; attemptId: string | null }>(
-        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`, nodeId),
+        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`,
+        nodeId
+      )
     ).toMatchObject({ status: NODE_STATUS.FAILED, attemptId: null });
     // already failed — the from-set misses, fire-and-forget callers see false
-    expect(await authority.apply(flowId, "gate", "cancel")).toBe(false);
-    await expect(authority.applyOrThrow(flowId, "gate", "cancel")).rejects.toThrow(ConflictError);
+    expect(await authority.apply(flowId, 'gate', 'cancel')).toBe(false);
+    await expect(authority.applyOrThrow(flowId, 'gate', 'cancel')).rejects.toThrow(ConflictError);
   });
 
-  it("apply refuses claim-shaped keys (only claim writes running)", async () => {
-    const flowId = "flw_ta_claimkey";
+  it('apply refuses claim-shaped keys (only claim writes running)', async () => {
+    const flowId = 'flw_ta_claimkey';
     await seedFlow(flowId);
-    await seedNode(flowId, "build", NODE_STATUS.PENDING);
-    await expect(authority.apply(flowId, "build", "runFromPending")).rejects.toThrow(/claim it instead/);
+    await seedNode(flowId, 'build', NODE_STATUS.PENDING);
+    await expect(authority.apply(flowId, 'build', 'runFromPending')).rejects.toThrow(/claim it instead/);
   });
 
-  it("publishOutcome writes status + output in one attempt-fenced statement", async () => {
-    const flowId = "flw_ta_outcome";
+  it('publishOutcome writes status + output in one attempt-fenced statement', async () => {
+    const flowId = 'flw_ta_outcome';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "agent", NODE_STATUS.PENDING);
-    const { attemptId } = await authority.claim(flowId, "agent", "runFromPending");
+    const nodeId = await seedNode(flowId, 'agent', NODE_STATUS.PENDING);
+    const { attemptId } = await authority.claim(flowId, 'agent', 'runFromPending');
     await authority.publishOutcome({
-      flowId, nodeKey: "agent", nodeId, attemptId,
-      outcome: { status: NODE_STATUS.DONE, output: { answer: 42 }, agentId: "agent_x" },
+      flowId,
+      nodeKey: 'agent',
+      nodeId,
+      attemptId,
+      outcome: { status: NODE_STATUS.DONE, output: { answer: 42 }, agentId: 'agent_x' },
     });
     const row = await testGet<{ status: string; attemptId: string | null; output: unknown; agentId: string | null }>(
-      `SELECT status, attempt_id AS "attemptId", output, agent_id AS "agentId" FROM nodes WHERE id=$1`, nodeId);
-    expect(row).toMatchObject({ status: NODE_STATUS.DONE, attemptId: null, agentId: "agent_x" });
+      `SELECT status, attempt_id AS "attemptId", output, agent_id AS "agentId" FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    expect(row).toMatchObject({ status: NODE_STATUS.DONE, attemptId: null, agentId: 'agent_x' });
     expect((row?.output as { answer?: number }).answer).toBe(42);
   });
 
-  it("publishOutcome throws RunSupersededError when the attempt no longer matches", async () => {
-    const flowId = "flw_ta_superseded";
+  it('publishOutcome throws RunSupersededError when the attempt no longer matches', async () => {
+    const flowId = 'flw_ta_superseded';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "agent", NODE_STATUS.PENDING);
-    const { attemptId } = await authority.claim(flowId, "agent", "runFromPending");
+    const nodeId = await seedNode(flowId, 'agent', NODE_STATUS.PENDING);
+    const { attemptId } = await authority.claim(flowId, 'agent', 'runFromPending');
     // a retry superseded the first attempt
-    await authority.apply(flowId, "agent", "chatRevert", { toStatus: NODE_STATUS.FAILED });
-    await authority.claim(flowId, "agent", "retry");
-    await expect(authority.publishOutcome({
-      flowId, nodeKey: "agent", nodeId, attemptId,
-      outcome: { status: NODE_STATUS.DONE, output: {} },
-    })).rejects.toThrow(RunSupersededError);
+    await authority.apply(flowId, 'agent', 'chatRevert', { toStatus: NODE_STATUS.FAILED });
+    await authority.claim(flowId, 'agent', 'retry');
+    await expect(
+      authority.publishOutcome({
+        flowId,
+        nodeKey: 'agent',
+        nodeId,
+        attemptId,
+        outcome: { status: NODE_STATUS.DONE, output: {} },
+      })
+    ).rejects.toThrow(RunSupersededError);
   });
 
-  it("publishOutcome rejects an undeclared target status", async () => {
-    const flowId = "flw_ta_undeclared";
+  it('publishOutcome rejects an undeclared target status', async () => {
+    const flowId = 'flw_ta_undeclared';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "agent", NODE_STATUS.PENDING);
-    await authority.claim(flowId, "agent", "runFromPending");
-    await expect(authority.publishOutcome({
-      flowId, nodeKey: "agent", nodeId,
-      outcome: { status: NODE_STATUS.APPROVED, output: {} },
-    })).rejects.toThrow(/cannot target/);
+    const nodeId = await seedNode(flowId, 'agent', NODE_STATUS.PENDING);
+    await authority.claim(flowId, 'agent', 'runFromPending');
+    await expect(
+      authority.publishOutcome({
+        flowId,
+        nodeKey: 'agent',
+        nodeId,
+        outcome: { status: NODE_STATUS.APPROVED, output: {} },
+      })
+    ).rejects.toThrow(/cannot target/);
   });
 
-  it("transitionFenced reverts a claimed node to its pre-claim status", async () => {
-    const flowId = "flw_ta_revert";
+  it('transitionFenced reverts a claimed node to its pre-claim status', async () => {
+    const flowId = 'flw_ta_revert';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "plan", NODE_STATUS.AWAITING_APPROVAL);
-    const { attemptId } = await authority.claim(flowId, "plan", "chatRefine");
+    const nodeId = await seedNode(flowId, 'plan', NODE_STATUS.AWAITING_APPROVAL);
+    const { attemptId } = await authority.claim(flowId, 'plan', 'chatRefine');
     await authority.transitionFenced({
-      flowId, nodeKey: "plan", nodeId, attemptId,
-      key: "chatRevert", toStatus: NODE_STATUS.AWAITING_APPROVAL, patch: { agent_id: "agent_y" },
+      flowId,
+      nodeKey: 'plan',
+      nodeId,
+      attemptId,
+      key: 'chatRevert',
+      toStatus: NODE_STATUS.AWAITING_APPROVAL,
+      patch: { agent_id: 'agent_y' },
     });
     expect(
       await testGet<{ status: string; agentId: string | null }>(
-        `SELECT status, agent_id AS "agentId" FROM nodes WHERE id=$1`, nodeId),
-    ).toMatchObject({ status: NODE_STATUS.AWAITING_APPROVAL, agentId: "agent_y" });
+        `SELECT status, agent_id AS "agentId" FROM nodes WHERE id=$1`,
+        nodeId
+      )
+    ).toMatchObject({ status: NODE_STATUS.AWAITING_APPROVAL, agentId: 'agent_y' });
   });
 
-  it("failFromRunning silently skips a node that already moved on", async () => {
-    const flowId = "flw_ta_fail";
+  it('failFromRunning silently skips a node that already moved on', async () => {
+    const flowId = 'flw_ta_fail';
     await seedFlow(flowId);
-    await seedNode(flowId, "gate", NODE_STATUS.PENDING);
-    await authority.claim(flowId, "gate", "runFromPending");
-    await authority.failFromRunning(flowId, "gate");
-    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key='gate'`, flowId))
-      .toMatchObject({ status: NODE_STATUS.FAILED });
+    await seedNode(flowId, 'gate', NODE_STATUS.PENDING);
+    await authority.claim(flowId, 'gate', 'runFromPending');
+    await authority.failFromRunning(flowId, 'gate');
+    expect(
+      await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key='gate'`, flowId)
+    ).toMatchObject({ status: NODE_STATUS.FAILED });
     // second call: no longer running — silent no-op, no throw
-    await authority.failFromRunning(flowId, "gate");
+    await authority.failFromRunning(flowId, 'gate');
   });
 
   it("publishOutcome re-checks the run-scoped contract the run compiled, not the def's catalog schema", async () => {
-    const flowId = "flw_ta_runscoped";
+    const flowId = 'flw_ta_runscoped';
     await seedFlow(flowId);
-    const nodeId = await seedNode(flowId, "agent_node", NODE_STATUS.PENDING);
+    const nodeId = await seedNode(flowId, 'agent_node', NODE_STATUS.PENDING);
     // the def-resolved contract is the CATALOG shape (output: markdown); the
     // flow instance's nodes.config re-contracted the run to {mainBroken, findings}
-    const catalogDef = new StubOutcomeDef("agent_node", z.object({ markdown: z.string() }));
+    const catalogDef = new StubOutcomeDef('agent_node', z.object({ markdown: z.string() }));
     const runScoped = z.object({ mainBroken: z.boolean(), findings: z.array(z.string()) });
     const scopedAuthority = new TransitionAuthority(
-      new NodeAttemptRegistry(), new TransitionEvents(), new ContractPipeline(),
+      new NodeAttemptRegistry(),
+      new TransitionEvents(),
+      new ContractPipeline()
     );
     scopedAuthority.bindOutcomeContracts({ defOf: async () => catalogDef });
-    const { attemptId } = await scopedAuthority.claim(flowId, "agent_node", "runFromPending");
-    const output = { mainBroken: true, findings: ["deploy job"] };
+    const { attemptId } = await scopedAuthority.claim(flowId, 'agent_node', 'runFromPending');
+    const output = { mainBroken: true, findings: ['deploy job'] };
 
     // the def-level catalog schema rejects the instance-contract shape — the
     // publish must refuse (the pre-write check, so the row stays untouched)
-    await expect(scopedAuthority.publishOutcome({
-      flowId, nodeKey: "agent_node", nodeId, attemptId,
-      outcome: { status: NODE_STATUS.DONE, output },
-    })).rejects.toThrow(OutputContractError);
-    expect(
-      await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, nodeId),
-    ).toMatchObject({ status: NODE_STATUS.RUNNING });
+    await expect(
+      scopedAuthority.publishOutcome({
+        flowId,
+        nodeKey: 'agent_node',
+        nodeId,
+        attemptId,
+        outcome: { status: NODE_STATUS.DONE, output },
+      })
+    ).rejects.toThrow(OutputContractError);
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, nodeId)).toMatchObject({
+      status: NODE_STATUS.RUNNING,
+    });
 
     // the run-scoped contract — the SAME contract the run's prompt directive
     // and shaping validated against — is what the authority re-checks
     await scopedAuthority.publishOutcome({
-      flowId, nodeKey: "agent_node", nodeId, attemptId,
+      flowId,
+      nodeKey: 'agent_node',
+      nodeId,
+      attemptId,
       outcome: { status: NODE_STATUS.DONE, output },
       outputSchema: runScoped,
     });
     const row = await testGet<{ status: string; output: Record<string, unknown> | null }>(
-      `SELECT status, output FROM nodes WHERE id=$1`, nodeId,
+      `SELECT status, output FROM nodes WHERE id=$1`,
+      nodeId
     );
     expect(row).toMatchObject({ status: NODE_STATUS.DONE });
     expect((row?.output as { mainBroken?: boolean }).mainBroken).toBe(true);
   });
-
 });
 
 /** A minimal def for the authority's contract seam: only what
@@ -207,7 +255,7 @@ describe("TransitionAuthority", () => {
  * contract a declarative def carries. */
 class StubOutcomeDef extends NodeDefinition<Record<string, unknown>, Record<string, unknown>> {
   readonly key: string;
-  readonly label = "Stub";
+  readonly label = 'Stub';
   readonly promptKeys = [] as const;
   readonly order = 1;
   readonly inputSchema = z.looseObject({}) as ZodNamespace.ZodType<Record<string, unknown>>;
@@ -220,10 +268,10 @@ class StubOutcomeDef extends NodeDefinition<Record<string, unknown>, Record<stri
   }
 
   async run(): Promise<never> {
-    throw new Error("stub def never runs");
+    throw new Error('stub def never runs');
   }
 
   async recover(): Promise<RecoveryResult> {
-    return { kind: "manual", reason: "stub never recovers" };
+    return { kind: 'manual', reason: 'stub never recovers' };
   }
 }

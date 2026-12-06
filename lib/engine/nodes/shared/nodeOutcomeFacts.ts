@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { engineParts } from "@/lib/composition/container";
-import type { QueryExecutor } from "../../../db/database";
-import type { RunOutcome } from "./types/runOutcome";
+import { engineParts } from '@/lib/composition/container';
+import type { QueryExecutor } from '../../../db/database';
+import type { RunOutcome } from './types/runOutcome';
 
 /**
  * The fact side-channel's persistence (Task 07, Invariant F2): the run's
@@ -12,7 +12,12 @@ import type { RunOutcome } from "./types/runOutcome";
  * from git BEFORE the batch (the stepRollup precedent): git I/O never
  * joins a transaction.
  */
-export const persistRunFacts = async (flowId: string, nodeId: string, outcome: RunOutcome, tx: QueryExecutor): Promise<void> => {
+export const persistRunFacts = async (
+  flowId: string,
+  nodeId: string,
+  outcome: RunOutcome,
+  tx: QueryExecutor
+): Promise<void> => {
   const facts = outcome.facts;
   if (!facts) return;
   for (const branch of facts.branches) {

@@ -1,17 +1,17 @@
-import "server-only";
+import 'server-only';
 
-import { pinnedProcessService } from "../../../../composition/processServices";
-import { engineParts } from "../../../../composition/container";
-import { mergeRequests } from "../../../nodes/kinds/mergeRequest/mergeRequestExports";
-import { EFFECT_VERB, type EffectVerb } from "../constants/effectVerbs";
-import { FACT_KIND } from "../../../facts/types/facts";
-import { VerbRegistry } from "../verbRegistry";
-import type { VerbDescriptor } from "./types/verbDescriptor";
-import { VerbNotWiredError } from "./verbNotWiredError";
-import { CreateChangeRequest } from "./createChangeRequest";
-import { RetriggerPipeline } from "./retriggerPipeline";
-import { PublishReviewComments } from "./publishReviewComments";
-import { gitHostRegistry } from "../../../ports/gitHost";
+import { pinnedProcessService } from '../../../../composition/processServices';
+import { engineParts } from '../../../../composition/container';
+import { mergeRequests } from '../../../nodes/kinds/mergeRequest/mergeRequestExports';
+import { EFFECT_VERB, type EffectVerb } from '../constants/effectVerbs';
+import { FACT_KIND } from '../../../facts/types/facts';
+import { VerbRegistry } from '../verbRegistry';
+import type { VerbDescriptor } from './types/verbDescriptor';
+import { VerbNotWiredError } from './verbNotWiredError';
+import { CreateChangeRequest } from './createChangeRequest';
+import { RetriggerPipeline } from './retriggerPipeline';
+import { PublishReviewComments } from './publishReviewComments';
+import { gitHostRegistry } from '../../../ports/gitHost';
 
 /**
  * The verb descriptors registered at engine boot (tasks 10/11/17/19). The registry's
@@ -37,18 +37,18 @@ const notWiredYet = (id: EffectVerb) => async (): Promise<boolean> => {
 const createChangeRequest = new CreateChangeRequest(
   EFFECT_VERB.CREATE_CHANGE_REQUEST,
   mergeRequests,
-  async (flowId) => {
-    const { flowEngine } = await import("../../../flowEngine");
+  async flowId => {
+    const { flowEngine } = await import('../../../flowEngine');
     return flowEngine.ctx(flowId);
   },
   engineParts.facts,
-  engineParts.events,
+  engineParts.events
 );
 
 const CREATE_CHANGE_REQUEST: VerbDescriptor = {
   id: EFFECT_VERB.CREATE_CHANGE_REQUEST,
   requiredFacts: [FACT_KIND.BRANCH],
-  run: (ctx) => createChangeRequest.run(ctx),
+  run: ctx => createChangeRequest.run(ctx),
 };
 
 const PUBLISH_DIFF: VerbDescriptor = {
@@ -64,18 +64,18 @@ const PUBLISH_DIFF: VerbDescriptor = {
 const retriggerPipeline = new RetriggerPipeline(
   EFFECT_VERB.RETRIGGER_PIPELINE,
   gitHostRegistry,
-  async (flowId) => {
-    const { flowEngine } = await import("../../../flowEngine");
+  async flowId => {
+    const { flowEngine } = await import('../../../flowEngine');
     return flowEngine.ctx(flowId);
   },
   engineParts.facts,
-  engineParts.events,
+  engineParts.events
 );
 
 const RETRIGGER_PIPELINE: VerbDescriptor = {
   id: EFFECT_VERB.RETRIGGER_PIPELINE,
   requiredFacts: [FACT_KIND.CHANGE_REQUEST],
-  run: (ctx) => retriggerPipeline.run(ctx),
+  run: ctx => retriggerPipeline.run(ctx),
 };
 
 /** The wired `publish_review_comments` verb (task 19): posts the review
@@ -87,19 +87,19 @@ const RETRIGGER_PIPELINE: VerbDescriptor = {
 const publishReviewComments = new PublishReviewComments(
   EFFECT_VERB.PUBLISH_REVIEW_COMMENTS,
   gitHostRegistry,
-  async (flowId) => {
-    const { flowEngine } = await import("../../../flowEngine");
+  async flowId => {
+    const { flowEngine } = await import('../../../flowEngine');
     return flowEngine.ctx(flowId);
   },
   engineParts.facts,
   engineParts.events,
-  engineParts.nodeSupport,
+  engineParts.nodeSupport
 );
 
 const PUBLISH_REVIEW_COMMENTS: VerbDescriptor = {
   id: EFFECT_VERB.PUBLISH_REVIEW_COMMENTS,
   requiredFacts: [FACT_KIND.CHANGE_REQUEST],
-  run: (ctx) => publishReviewComments.run(ctx),
+  run: ctx => publishReviewComments.run(ctx),
 };
 
 /** Boot-time registration (used by the shared pin below and by tests that
@@ -116,7 +116,7 @@ export const registerVerbDescriptors = (registry: VerbRegistry): void => {
  *  the same entries, so copies cannot disagree. The VerbRegistry class lives
  *  in `../verbRegistry.ts` — class files are pure (classFilePurity arch
  *  test); this module keeps the pin. */
-export const verbRegistry = pinnedProcessService("verbRegistry", () => {
+export const verbRegistry = pinnedProcessService('verbRegistry', () => {
   const registry = new VerbRegistry();
   registerVerbDescriptors(registry);
   return registry;

@@ -1,12 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { Task } from "../../db/rows";
-import type {
-  LiveTask,
-  LiveTaskFilters,
-  TaskField,
-  TaskInstanceStore,
-} from "./types/taskProvider";
+import type { Task } from '../../db/rows';
+import type { LiveTask, LiveTaskFilters, TaskField, TaskInstanceStore } from './types/taskProvider';
 
 /**
  * A task type — the integration that acquires tasks (Jira, Linear, …).

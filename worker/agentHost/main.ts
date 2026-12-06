@@ -7,9 +7,9 @@
  * `lib/integrations/localAgent/host/agentHostChild.ts`; this file only wires
  * the real process IPC and SDK onto its injected seams.
  */
-import { Agent } from "@cursor/sdk";
-import { runAgentHostChild } from "@/lib/integrations/localAgent/host/agentHostChild";
-import type { AgentHostChildMessage } from "@/lib/integrations/localAgent/host/types/agentHostProtocol";
+import { Agent } from '@cursor/sdk';
+import { runAgentHostChild } from '@/lib/integrations/localAgent/host/agentHostChild';
+import type { AgentHostChildMessage } from '@/lib/integrations/localAgent/host/types/agentHostProtocol';
 
 // tsx read TSX_TSCONFIG_PATH when the `--import tsx` loader registered —
 // before this module ran. Delete it so the loader-only variable can't leak
@@ -25,12 +25,12 @@ runAgentHostChild(
         // channel already closed — the disconnect handler exits the child
       }
     },
-    onParentMessage: (handler) => process.on("message", (raw: unknown) => handler(raw)),
-    onDisconnect: (handler) => process.on("disconnect", handler),
-    exit: (code) => process.exit(code),
+    onParentMessage: handler => process.on('message', (raw: unknown) => handler(raw)),
+    onDisconnect: handler => process.on('disconnect', handler),
+    exit: code => process.exit(code),
   },
   {
-    create: (opts) => Agent.create(opts),
+    create: opts => Agent.create(opts),
     resume: (agentId, opts) => Agent.resume(agentId, opts),
-  },
+  }
 );

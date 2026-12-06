@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-import { config } from "../config";
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { config } from '../config';
 
 /**
  * The application PrismaClient — the ONLY process-pinned service (decision
@@ -21,11 +21,11 @@ import { config } from "../config";
  * wire format is always `+00`, and JS Dates carry the true instants.
  */
 
-const PRISMA_SLOT = Symbol.for("devflow.singleton.prisma");
+const PRISMA_SLOT = Symbol.for('devflow.singleton.prisma');
 
 const createPrismaClient = (): PrismaClient => {
   const url = new URL(config.db.url());
-  url.searchParams.set("options", "-c timezone=UTC");
+  url.searchParams.set('options', '-c timezone=UTC');
   const adapter = new PrismaPg({ connectionString: url.toString() });
   return new PrismaClient({ adapter });
 };

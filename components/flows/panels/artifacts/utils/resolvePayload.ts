@@ -1,4 +1,4 @@
-import type { ArtifactPayload } from "../types/artifactPayload";
+import type { ArtifactPayload } from '../types/artifactPayload';
 
 /** One per-comment decision a resolve run recorded — the client mirror of
  *  the engine's `ResolveCommentDecision` (`{id, action, reply?, resolve,
@@ -19,17 +19,17 @@ export interface ResolvePayloadView {
 }
 
 const decisionOf = (value: unknown): ResolveDecisionView | null => {
-  if (value == null || typeof value !== "object" || Array.isArray(value)) return null;
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) return null;
   const o = value as Record<string, unknown>;
-  const id = typeof o.id === "string" ? o.id : "";
-  const action = typeof o.action === "string" ? o.action : "";
+  const id = typeof o.id === 'string' ? o.id : '';
+  const action = typeof o.action === 'string' ? o.action : '';
   if (!id || !action) return null;
   return {
     id,
     action,
-    reply: typeof o.reply === "string" && o.reply.trim() ? o.reply : null,
+    reply: typeof o.reply === 'string' && o.reply.trim() ? o.reply : null,
     resolve: o.resolve === true,
-    note: typeof o.note === "string" && o.note.trim() ? o.note : null,
+    note: typeof o.note === 'string' && o.note.trim() ? o.note : null,
   };
 };
 
@@ -37,9 +37,9 @@ const decisionOf = (value: unknown): ResolveDecisionView | null => {
  *  ledger rides the meta — the content is the rendered summary text). Null
  *  when the meta carries no summary or decision ledger at all — the
  *  renderer's plain-body fallback (the usagePayload precedent). */
-export const parseResolvePayload = (meta: ArtifactPayload["meta"]): ResolvePayloadView | null => {
-  if (!meta || typeof meta !== "object" || Array.isArray(meta)) return null;
-  const summary = typeof meta.summary === "string" ? meta.summary.trim() : "";
+export const parseResolvePayload = (meta: ArtifactPayload['meta']): ResolvePayloadView | null => {
+  if (!meta || typeof meta !== 'object' || Array.isArray(meta)) return null;
+  const summary = typeof meta.summary === 'string' ? meta.summary.trim() : '';
   const rawDecisions = meta.decisions;
   const decisions = Array.isArray(rawDecisions)
     ? rawDecisions.map(decisionOf).filter((d): d is ResolveDecisionView => d != null)

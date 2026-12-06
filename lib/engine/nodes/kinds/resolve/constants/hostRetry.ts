@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** Bounded host retry (G5): the initial attempt plus this many retries. */
 export const HOST_RETRY_EXTRA_ATTEMPTS = 2;

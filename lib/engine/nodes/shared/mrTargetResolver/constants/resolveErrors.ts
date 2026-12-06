@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The shared neutral MR-resolution vocabulary (resolve-external-branch.md
@@ -9,12 +9,10 @@ import "server-only";
  */
 
 /** Named branch with no open MR on the git host (F-R1). */
-export const noOpenMrMessage = (branchName: string): string =>
-  `no open MR on the git host for branch ${branchName}`;
+export const noOpenMrMessage = (branchName: string): string => `no open MR on the git host for branch ${branchName}`;
 
 /** Unnamed fallback empty (F-R2) — neutral, no build sermon. */
-export const NO_MERGE_REQUEST_YET =
-  "no merge request yet — name a branch with an open MR or run a build first";
+export const NO_MERGE_REQUEST_YET = 'no merge request yet — name a branch with an open MR or run a build first';
 
 /** The host CR-state normalizations that count as open (`mr.state` is a raw string). */
-export const OPEN_CR_STATES: readonly string[] = ["opened", "open"];
+export const OPEN_CR_STATES: readonly string[] = ['opened', 'open'];

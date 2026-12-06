@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { ValidationError } from "../../../errors";
-import { SCRUBBED_ENV_KEYS, SCRUBBED_ENV_PREFIXES } from "./constants/agentHostEnv";
+import { ValidationError } from '../../../errors';
+import { SCRUBBED_ENV_KEYS, SCRUBBED_ENV_PREFIXES } from './constants/agentHostEnv';
 
 const isScrubbedEnvKey = (key: string): boolean =>
-  SCRUBBED_ENV_KEYS.includes(key) || SCRUBBED_ENV_PREFIXES.some((p) => key.startsWith(p));
+  SCRUBBED_ENV_KEYS.includes(key) || SCRUBBED_ENV_PREFIXES.some(p => key.startsWith(p));
 
 /**
  * Build the environment a local agent host child process is forked with
@@ -23,12 +23,12 @@ const isScrubbedEnvKey = (key: string): boolean =>
  */
 export const buildAgentHostEnv = (
   base: Record<string, string | undefined>,
-  runEnv?: Record<string, string>,
+  runEnv?: Record<string, string>
 ): Record<string, string> => {
   const colliding = runEnv ? Object.keys(runEnv).filter(isScrubbedEnvKey) : [];
   if (colliding.length > 0) {
     throw new ValidationError(
-      `Local run env declares a protected server variable: ${colliding.join(", ")} — rename the secret/env var`,
+      `Local run env declares a protected server variable: ${colliding.join(', ')} — rename the secret/env var`
     );
   }
 

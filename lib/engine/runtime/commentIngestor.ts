@@ -1,21 +1,21 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { FlowRow } from "../../db/rows";
-import { DomainError } from "../../errors";
-import { hostOf, type HostComment, type HostWebhookEvent } from "../ports/gitHost";
-import { templateStore } from "../templates/templateStore";
-import { commentStore } from "./commentStore";
-import { TRIGGER_SOURCE } from "./triggers/constants/triggerSources";
-import { bounceQueuedCopy } from "./waits/constants/bounceCopy";
-import type { WaitStore } from "./waits/waitStore";
-import type { CommentIngestorHost } from "./types/commentIngestor";
+import { db } from '../../db/app';
+import { FlowRow } from '../../db/rows';
+import { DomainError } from '../../errors';
+import { hostOf, type HostComment, type HostWebhookEvent } from '../ports/gitHost';
+import { templateStore } from '../templates/templateStore';
+import { commentStore } from './commentStore';
+import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
+import { bounceQueuedCopy } from './waits/constants/bounceCopy';
+import type { WaitStore } from './waits/waitStore';
+import type { CommentIngestorHost } from './types/commentIngestor';
 
 /** Git-host MR lookup and comment ingestion. */
 export class CommentIngestor {
   constructor(
     private readonly host: CommentIngestorHost,
-    private readonly waits: WaitStore,
+    private readonly waits: WaitStore
   ) {}
 
   async findFlowByMR(projectId: number, mrIid: number, projectUrl?: string): Promise<FlowRow | undefined> {
@@ -24,11 +24,25 @@ export class CommentIngestor {
       select: {
         flow: {
           select: {
-            id: true, taskId: true, name: true, status: true, mrUrl: true, mrIid: true,
-            mrBranch: true, repoUrl: true, gitlabProjectId: true,
-            executionMode: true, repoId: true, templateId: true, templateGraph: true,
-            triggerPayload: true, worktreeDir: true, worktreeBranch: true, kind: true,
-            createdAt: true, updatedAt: true,
+            id: true,
+            taskId: true,
+            name: true,
+            status: true,
+            mrUrl: true,
+            mrIid: true,
+            mrBranch: true,
+            repoUrl: true,
+            gitlabProjectId: true,
+            executionMode: true,
+            repoId: true,
+            templateId: true,
+            templateGraph: true,
+            triggerPayload: true,
+            worktreeDir: true,
+            worktreeBranch: true,
+            kind: true,
+            createdAt: true,
+            updatedAt: true,
           },
         },
       },
@@ -36,7 +50,7 @@ export class CommentIngestor {
     if (branchRow?.flow) {
       if (projectUrl) {
         const h = hostOf(projectUrl);
-        if (h && hostOf(branchRow.flow.repoUrl ?? "") !== h) {
+        if (h && hostOf(branchRow.flow.repoUrl ?? '') !== h) {
           // host mismatch — fall through to flows table
         } else {
           return branchRow.flow as unknown as FlowRow;
@@ -48,17 +62,31 @@ export class CommentIngestor {
     const candidates = await db.prisma.flow.findMany({
       where: { gitlabProjectId: projectId, mrIid },
       select: {
-        id: true, taskId: true, name: true, status: true, mrUrl: true, mrIid: true,
-        mrBranch: true, repoUrl: true, gitlabProjectId: true,
-        executionMode: true, repoId: true, templateId: true, templateGraph: true,
-        triggerPayload: true, worktreeDir: true, worktreeBranch: true, kind: true,
-        createdAt: true, updatedAt: true,
+        id: true,
+        taskId: true,
+        name: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        mrBranch: true,
+        repoUrl: true,
+        gitlabProjectId: true,
+        executionMode: true,
+        repoId: true,
+        templateId: true,
+        templateGraph: true,
+        triggerPayload: true,
+        worktreeDir: true,
+        worktreeBranch: true,
+        kind: true,
+        createdAt: true,
+        updatedAt: true,
       },
     });
     if (candidates.length <= 1) return candidates[0] as unknown as FlowRow | undefined;
     const h = projectUrl ? hostOf(projectUrl) : null;
     if (!h) return candidates[0] as unknown as FlowRow | undefined;
-    return (candidates.find((f) => hostOf(f.repoUrl ?? "") === h) ?? candidates[0]) as unknown as FlowRow | undefined;
+    return (candidates.find(f => hostOf(f.repoUrl ?? '') === h) ?? candidates[0]) as unknown as FlowRow | undefined;
   }
 
   async ingestComments(flowId: string, incoming: HostComment[], mrIid?: number): Promise<number> {
@@ -67,7 +95,7 @@ export class CommentIngestor {
 
   async handleHostEvent(event: HostWebhookEvent): Promise<void> {
     try {
-      if (event.kind === "cr_comment") {
+      if (event.kind === 'cr_comment') {
         const f = await this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl);
         if (!f) return;
         await this.ingestComments(f.id, [event.comment], event.crNumber);
@@ -76,39 +104,46 @@ export class CommentIngestor {
         // F4 (review-standalone-flows.md): the announce names the WAITING
         // node (the shared node-neutral copy) — no debounced-comments
         // listener holds a wait ⇒ nothing was queued, no phantom announce
-        const waitingKey = await templateStore.waitNodeKey(f.id, "comments");
+        const waitingKey = await templateStore.waitNodeKey(f.id, 'comments');
         if (!waitingKey) return;
-        await db.emitEvent(f.id, null, "lifecycle",
-          `new MR comment from ${event.comment.author || "a reviewer"} — ` +
-          bounceQueuedCopy(waitingKey, await this.waits.resolveScheduleLabel(f.id), mins),
-          { nodeKey: waitingKey });
+        await db.emitEvent(
+          f.id,
+          null,
+          'lifecycle',
+          `new MR comment from ${event.comment.author || 'a reviewer'} — ` +
+            bounceQueuedCopy(waitingKey, await this.waits.resolveScheduleLabel(f.id), mins),
+          { nodeKey: waitingKey }
+        );
         return;
       }
-      const f = event.crNumber
-        ? await this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl)
-        : undefined;
+      const f = event.crNumber ? await this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl) : undefined;
       if (!f) return;
-      const gateKey = await templateStore.waitNodeKey(f.id, "pipeline");
+      const gateKey = await templateStore.waitNodeKey(f.id, 'pipeline');
       const gateStatus = gateKey
-        ? (await db.prisma.node.findFirst({
-            where: { flowId: f.id, nodeKey: gateKey },
-            select: { status: true },
-          }))?.status
+        ? (
+            await db.prisma.node.findFirst({
+              where: { flowId: f.id, nodeKey: gateKey },
+              select: { status: true },
+            })
+          )?.status
         : undefined;
-      if (gateStatus !== "running") {
-        await db.emitEvent(f.id, null, "pipeline", `pipeline ${event.pipeline.status}`,
-          { status: event.pipeline.status, id: event.pipeline.id, nodeKey: gateKey ?? undefined });
+      if (gateStatus !== 'running') {
+        await db.emitEvent(f.id, null, 'pipeline', `pipeline ${event.pipeline.status}`, {
+          status: event.pipeline.status,
+          id: event.pipeline.id,
+          nodeKey: gateKey ?? undefined,
+        });
       }
       // E-R2: same gateless containment as the poller — the status event above
       // stays useful, the trigger is skipped when the template has no gate node
-      if (event.pipeline.status === "failed" && gateKey) {
+      if (event.pipeline.status === 'failed' && gateKey) {
         await this.host.chain.triggerPipelineGate(f.id, event.pipeline.id, undefined, TRIGGER_SOURCE.WEBHOOK);
       }
     } catch (e: unknown) {
       if (e instanceof DomainError) {
-        console.error("[gitlab-webhook] domain error", e);
+        console.error('[gitlab-webhook] domain error', e);
       } else {
-        console.error("[gitlab-webhook] handler error", e);
+        console.error('[gitlab-webhook] handler error', e);
       }
     }
   }

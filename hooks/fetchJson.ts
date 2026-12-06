@@ -3,7 +3,7 @@
  * a single { error } HTTP-error contract so hook files stay fetch-free.
  * (Naming exception: a module, not a hook, so it isn't `use-<name>.ts`.)
  */
-import { apiFetch, withLocalApiAuth } from "@/hooks/localApiToken";
+import { apiFetch, withLocalApiAuth } from '@/hooks/localApiToken';
 
 export type JsonErrorBody = { error?: string; code?: string };
 
@@ -18,7 +18,7 @@ export class HttpError extends Error {
 
   constructor(message: string, options: { status: number; code?: string }) {
     super(message);
-    this.name = "HttpError";
+    this.name = 'HttpError';
     this.status = options.status;
     this.code = options.code;
   }
@@ -34,8 +34,8 @@ export async function fetchJson<T>(url: string): Promise<T> {
 /** POST JSON, parse and return the payload, throwing on transport or HTTP errors. */
 export async function postJson<T>(url: string, body: string): Promise<T> {
   const res = await apiFetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body,
   });
   if (!res.ok) throw await errorOf(res);
@@ -45,8 +45,8 @@ export async function postJson<T>(url: string, body: string): Promise<T> {
 /** PATCH JSON, parse and return the payload, throwing on transport or HTTP errors. */
 export async function patchJson<T>(url: string, body: string): Promise<T> {
   const res = await apiFetch(url, {
-    method: "PATCH",
-    headers: { "Content-Type": "application/json" },
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
     body,
   });
   if (!res.ok) throw await errorOf(res);

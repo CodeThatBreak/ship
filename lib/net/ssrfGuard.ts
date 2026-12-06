@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import http from "node:http";
-import https from "node:https";
-import { lookupAll, validateIpLiteral, validateResolvedIps } from "./ssrfHelpers";
-import { SsrfError } from "./ssrfError";
+import http from 'node:http';
+import https from 'node:https';
+import { lookupAll, validateIpLiteral, validateResolvedIps } from './ssrfHelpers';
+import { SsrfError } from './ssrfError';
 
-export { SsrfError } from "./ssrfError";
+export { SsrfError } from './ssrfError';
 
 /**
  * SSRF guard for template-authored outbound calls (plan §4.4). Own ~80-line
@@ -48,15 +48,11 @@ const BLOCKED = {
     `hostname "${h}" is not on the http allowlist — add it under Settings → HTTP allowlist (default: deny)`,
 };
 
-const CROSS_ORIGIN_STRIPPED_HEADERS = new Set([
-  "authorization",
-  "cookie",
-  "proxy-authorization",
-]);
+const CROSS_ORIGIN_STRIPPED_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
 
 function hostAllowed(hostname: string, allowlist: string[]): boolean {
   const host = hostname.toLowerCase();
-  return allowlist.some((entry) => {
+  return allowlist.some(entry => {
     const e = entry.toLowerCase();
     return host === e || host.endsWith(`.${e}`);
   });
@@ -67,14 +63,14 @@ function hostAllowed(hostname: string, allowlist: string[]): boolean {
  * DNS must not resolve to private/internal addresses.
  */
 export async function assertIntegrationBaseUrl(raw: string): Promise<string> {
-  const trimmed = raw.trim().replace(/\/+$/, "");
+  const trimmed = raw.trim().replace(/\/+$/, '');
   let url: URL;
   try {
-    url = new URL(trimmed.includes("://") ? trimmed : `https://${trimmed}`);
+    url = new URL(trimmed.includes('://') ? trimmed : `https://${trimmed}`);
   } catch {
     throw new SsrfError(`invalid URL: ${raw}`);
   }
-  if (url.protocol !== "https:") {
+  if (url.protocol !== 'https:') {
     throw new SsrfError('protocol "http:" is not allowed — https only for integration base URLs');
   }
   assertUrlPolicy(url.toString(), [url.hostname]);
@@ -85,9 +81,7 @@ export async function assertIntegrationBaseUrl(raw: string): Promise<string> {
     const msg = e instanceof Error ? e.message : String(e);
     throw new SsrfError(msg);
   }
-  return url.pathname === "/" || url.pathname === ""
-    ? url.origin
-    : `${url.origin}${url.pathname.replace(/\/+$/, "")}`;
+  return url.pathname === '/' || url.pathname === '' ? url.origin : `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
 }
 
 /** Validate scheme + hostname allowlist; throw a readable SsrfError otherwise. */
@@ -98,7 +92,7 @@ export function assertUrlPolicy(raw: string, allowlist: string[]): URL {
   } catch {
     throw new SsrfError(`invalid URL: ${raw}`);
   }
-  if (url.protocol !== "http:" && url.protocol !== "https:") throw new SsrfError(BLOCKED.scheme(url.protocol));
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new SsrfError(BLOCKED.scheme(url.protocol));
   if (!hostAllowed(url.hostname, allowlist)) throw new SsrfError(BLOCKED.allow(url.hostname));
   return url;
 }
@@ -124,8 +118,12 @@ export async function guardedRequest(req: GuardedRequest): Promise<GuardedRespon
       const next = new URL(res.headers.location, url);
       hopHeaders = stripCrossOriginSensitiveHeaders(url, next, hopHeaders);
       url = assertUrlPolicy(next.toString(), req.allowlist); // every hop re-validated
-      if (res.status === 303 || (res.status === 301 && method === "POST") || (res.status === 302 && method === "POST")) {
-        method = "GET";
+      if (
+        res.status === 303 ||
+        (res.status === 301 && method === 'POST') ||
+        (res.status === 302 && method === 'POST')
+      ) {
+        method = 'GET';
         body = null;
       }
       continue;
@@ -137,7 +135,7 @@ export async function guardedRequest(req: GuardedRequest): Promise<GuardedRespon
 export function stripCrossOriginSensitiveHeaders(
   from: URL,
   to: URL,
-  headers: Record<string, string> | undefined,
+  headers: Record<string, string> | undefined
 ): Record<string, string> | undefined {
   if (!headers || from.origin === to.origin) return headers;
   const out: Record<string, string> = {};
@@ -176,16 +174,16 @@ function request(
   headers: Record<string, string> | undefined,
   body: string | null,
   pinned: Pinned,
-  timeoutMs: number,
+  timeoutMs: number
 ): Promise<{ status: number; headers: Record<string, string>; body: string }> {
-  const lib = url.protocol === "https:" ? https : http;
+  const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const LIMIT = 5 * 1024 * 1024;
     const req = lib.request(
       {
         protocol: url.protocol,
         hostname: pinned.address,
-        port: url.port || (url.protocol === "https:" ? 443 : 80),
+        port: url.port || (url.protocol === 'https:' ? 443 : 80),
         path: `${url.pathname}${url.search}`,
         method,
         headers: {
@@ -194,39 +192,41 @@ function request(
           Host: url.port ? `${url.hostname}:${url.port}` : url.hostname,
           ...headers,
         },
-        servername: url.protocol === "https:" ? url.hostname : undefined,
-        lookup: (_host: unknown, _opts: unknown,
-          cb: (err: NodeJS.ErrnoException | null, address: string, family: number) => void) =>
-          cb(null, pinned.address, pinned.family),
+        servername: url.protocol === 'https:' ? url.hostname : undefined,
+        lookup: (
+          _host: unknown,
+          _opts: unknown,
+          cb: (err: NodeJS.ErrnoException | null, address: string, family: number) => void
+        ) => cb(null, pinned.address, pinned.family),
       },
-      (res) => {
+      res => {
         const chunks: Buffer[] = [];
         let size = 0;
-        res.on("data", (c: Buffer) => {
+        res.on('data', (c: Buffer) => {
           size += c.length;
           if (size > LIMIT) {
             req.destroy();
-            reject(new SsrfError("response exceeds the 5 MB guard cap"));
+            reject(new SsrfError('response exceeds the 5 MB guard cap'));
             return;
           }
           chunks.push(c);
         });
-        res.on("error", (e) => reject(e));
-        res.on("end", () => {
+        res.on('error', e => reject(e));
+        res.on('end', () => {
           const heads: Record<string, string> = {};
           for (const [k, v] of Object.entries(res.headers)) {
-            const val = Array.isArray(v) ? v.join(", ") : v;
+            const val = Array.isArray(v) ? v.join(', ') : v;
             if (val != null) heads[k.toLowerCase()] = val;
           }
-          resolve({ status: res.statusCode ?? 0, headers: heads, body: Buffer.concat(chunks).toString("utf8") });
+          resolve({ status: res.statusCode ?? 0, headers: heads, body: Buffer.concat(chunks).toString('utf8') });
         });
-      },
-    ) as import("node:http").ClientRequest;
+      }
+    ) as import('node:http').ClientRequest;
     req.setTimeout(timeoutMs, () => {
       req.destroy(new SsrfError(`request timed out after ${timeoutMs}ms`));
     });
-    req.on("error", (e) => reject(e));
-    if (body != null && method !== "GET" && method !== "HEAD") req.write(body);
+    req.on('error', e => reject(e));
+    if (body != null && method !== 'GET' && method !== 'HEAD') req.write(body);
     req.end();
   });
 }
@@ -237,7 +237,7 @@ async function performHop(
   headers: Record<string, string> | undefined,
   body: string | null,
   pinned: Pinned,
-  timeoutMs: number,
+  timeoutMs: number
 ): Promise<GuardedResponse> {
   const res = await request(url, method, headers, body, pinned, timeoutMs);
   if (res.status === 0) throw new SsrfError(`no response from ${url.hostname}`);

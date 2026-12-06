@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { DEFAULT_PROMPT_TEMPLATES, type PromptBlock, type PromptTemplate } from "../promptDefaults";
-import { PROMPT_VARS, type PromptVarName, type PromptVars } from "../vars/promptVars";
-import { PromptVarError } from "../vars/promptVarError";
-import { toPromptVarInfo, type PromptVarInfo } from "../vars/promptVarDef";
-import type { PromptAssembly, RenderedBlock } from "./types/promptLibrary";
+import { DEFAULT_PROMPT_TEMPLATES, type PromptBlock, type PromptTemplate } from '../promptDefaults';
+import { PROMPT_VARS, type PromptVarName, type PromptVars } from '../vars/promptVars';
+import { PromptVarError } from '../vars/promptVarError';
+import { toPromptVarInfo, type PromptVarInfo } from '../vars/promptVarDef';
+import type { PromptAssembly, RenderedBlock } from './types/promptLibrary';
 
 /**
  * The library of prompt templates: the three-part defaults
@@ -50,7 +50,7 @@ export class PromptLibrary {
    * exact same bytes (e.g. appended run blocks).
    */
   static normalizeBlock(text: string): string {
-    return text.trim().replace(/\n{3,}/g, "\n\n");
+    return text.trim().replace(/\n{3,}/g, '\n\n');
   }
 
   /**
@@ -64,7 +64,7 @@ export class PromptLibrary {
     return template.replace(PromptLibrary.TOKEN, (token: string, name: string) => {
       const def = PROMPT_VARS[name as PromptVarName];
       if (!def) throw PromptVarError.unknownToken(name, nodeKey);
-      const value = values[name] ?? "";
+      const value = values[name] ?? '';
       if (def.required && !value.trim()) throw PromptVarError.requiredMissing(name, nodeKey);
       return value;
     });
@@ -86,7 +86,7 @@ export class PromptLibrary {
         if (!warnings.includes(warning)) warnings.push(warning);
         return token;
       }
-      const value = values[name] ?? "";
+      const value = values[name] ?? '';
       if (def.required && !value.trim()) throw PromptVarError.requiredMissing(name, nodeKey);
       return value;
     });
@@ -101,7 +101,7 @@ export class PromptLibrary {
   private internalBlocks(nodeKey: string, vars: PromptVars): RenderedBlock[] {
     const def = DEFAULT_PROMPT_TEMPLATES[nodeKey];
     if (!def) return [];
-    return def.internalBlocks.map((b) => ({
+    return def.internalBlocks.map(b => ({
       kind: b.kind,
       text: PromptLibrary.normalizeBlock(this.renderStrict(b.text, vars, nodeKey)),
     }));
@@ -121,11 +121,7 @@ export class PromptLibrary {
    * verbatim `resolve(…, override)` full-prompt path) is untouched: there
    * the message IS the body, so re-attaching would duplicate it.
    */
-  assemblePrompt(
-    nodeKey: string,
-    vars: PromptVars,
-    opts?: { body?: string | null },
-  ): PromptAssembly {
+  assemblePrompt(nodeKey: string, vars: PromptVars, opts?: { body?: string | null }): PromptAssembly {
     const tpl = this.getTemplate(nodeKey);
     const warnings: string[] = [];
     // I7: the body gets the same normalization as the internal blocks — an
@@ -136,28 +132,25 @@ export class PromptLibrary {
     const body = PromptLibrary.normalizeBlock(
       customBody != null
         ? this.renderUserBody(customBody, vars, warnings, nodeKey)
-        : this.renderStrict(tpl.userTemplate, vars, nodeKey),
+        : this.renderStrict(tpl.userTemplate, vars, nodeKey)
     );
-    let blocks = this.internalBlocks(nodeKey, vars).filter((b) => b.text);
-    const devMessage = vars["dev.message"] ?? "";
+    let blocks = this.internalBlocks(nodeKey, vars).filter(b => b.text);
+    const devMessage = vars['dev.message'] ?? '';
     if (
       customBody != null &&
-      tpl.userTemplate.includes("{{dev.message}}") &&
+      tpl.userTemplate.includes('{{dev.message}}') &&
       devMessage.trim() &&
-      !customBody.includes("{{dev.message}}")
+      !customBody.includes('{{dev.message}}')
     ) {
       // D2 re-attach — an ordinary rendered `data` block, so the preview
       // shows it and byte-parity holds by construction (§10-D2).
-      blocks = [
-        ...blocks,
-        { kind: "data" as const, text: PromptLibrary.normalizeBlock(devMessage) },
-      ];
+      blocks = [...blocks, { kind: 'data' as const, text: PromptLibrary.normalizeBlock(devMessage) }];
     }
     return {
       body,
       blocks,
       warnings,
-      final: [body, ...blocks.map((b) => b.text)].filter(Boolean).join("\n\n"),
+      final: [body, ...blocks.map(b => b.text)].filter(Boolean).join('\n\n'),
     };
   }
 
@@ -168,11 +161,7 @@ export class PromptLibrary {
    * @param vars     the run's variables, keyed by canonical registry name
    * @param override verbatim prompt that bypasses the template entirely
    */
-  resolve(
-    nodeKey: string,
-    vars: PromptVars,
-    override?: string | null,
-  ): string {
+  resolve(nodeKey: string, vars: PromptVars, override?: string | null): string {
     if (override) {
       return override.trim();
     }
@@ -205,17 +194,20 @@ export class PromptLibrary {
   } | null {
     const tpl = DEFAULT_PROMPT_TEMPLATES[nodeKey];
     if (!tpl) return null;
-    const text = (kind: PromptBlock["kind"]) =>
-      tpl.internalBlocks.filter((b) => b.kind === kind).map((b) => b.text).join("\n\n");
+    const text = (kind: PromptBlock['kind']) =>
+      tpl.internalBlocks
+        .filter(b => b.kind === kind)
+        .map(b => b.text)
+        .join('\n\n');
     return {
       label: tpl.label,
       description: tpl.description,
       variables: tpl.variables,
-      variableDefs: tpl.variables.map((name) => toPromptVarInfo(PROMPT_VARS[name])),
+      variableDefs: tpl.variables.map(name => toPromptVarInfo(PROMPT_VARS[name])),
       body: tpl.userTemplate,
-      engineRules: text("rules"),
-      outputContract: text("contract"),
-      dataBlocks: tpl.internalBlocks.filter((b) => b.kind === "data").map((b) => b.text),
+      engineRules: text('rules'),
+      outputContract: text('contract'),
+      dataBlocks: tpl.internalBlocks.filter(b => b.kind === 'data').map(b => b.text),
     };
   }
 }

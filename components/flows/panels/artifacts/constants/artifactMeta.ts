@@ -6,5 +6,5 @@ export const ARTIFACT_META = {
    *  flag on its facts): simulated side effects on fake ports — every
    *  renderer shows the provenance badge through the shared wrapper so the
    *  output is never mistaken for a real artifact (use case 8h). */
-  DRY_RUN: "dryRun",
+  DRY_RUN: 'dryRun',
 } as const;

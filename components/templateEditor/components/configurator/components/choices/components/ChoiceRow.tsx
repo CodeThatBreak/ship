@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * One decision branch-choice row, extracted from ConfigFieldRow.tsx: the
  * label + description inputs, the remove button, and — for the `expression`
@@ -6,10 +6,10 @@
  * `[variable][op][value]` compiled to JSONata, the raw language one toggle
  * away, the value previewed underneath).
  */
-import { Trash2 } from "lucide-react";
+import { Trash2 } from 'lucide-react';
 import { Button } from '../../../../../../ui/button';
 import { Input } from '../../../../../../ui/input';
-import { cn } from "@/lib/utils";
+import { cn } from '@/lib/utils';
 import { ConditionBuilder } from '../../../../../conditionBuilder/conditionBuilderExports';
 import type { ChoiceDraft } from '../hooks/useChoiceRows';
 import type { VarGroup } from '../../../../../variables';
@@ -39,8 +39,8 @@ export function ChoiceRow({
   return (
     <div
       className={cn(
-        "grid gap-1.5 rounded-lg border border-border p-2",
-        showCondition && choice.condition.trim() && "border-violet-500/40",
+        'grid gap-1.5 rounded-lg border border-border p-2',
+        showCondition && choice.condition.trim() && 'border-violet-500/40'
       )}
     >
       <div className="flex gap-1.5">
@@ -48,13 +48,13 @@ export function ChoiceRow({
           value={choice.label}
           placeholder="label"
           className="max-w-[140px] font-mono text-[12px]"
-          onChange={(e) => onEdit(index, { label: e.target.value })}
+          onChange={e => onEdit(index, { label: e.target.value })}
         />
         <Input
           value={choice.description}
           placeholder="description (steers an agent classifier)"
           className="text-[12px]"
-          onChange={(e) => onEdit(index, { description: e.target.value })}
+          onChange={e => onEdit(index, { description: e.target.value })}
         />
         <Button
           variant="ghost"
@@ -74,7 +74,7 @@ export function ChoiceRow({
           templateId={templateId}
           scope="context"
           placeholder="nodes.review.output.comment_count > 0"
-          onChange={(raw) => onEdit(index, { condition: raw ?? "" })}
+          onChange={raw => onEdit(index, { condition: raw ?? '' })}
         />
       )}
     </div>

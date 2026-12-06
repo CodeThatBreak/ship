@@ -1,10 +1,10 @@
-"use client";
+'use client';
 import { PanelShell } from '../../shared';
-import { DecisionView } from "./DecisionView";
-import { HttpView } from "./HttpView";
-import { ScriptView } from "./ScriptView";
+import { DecisionView } from './DecisionView';
+import { HttpView } from './HttpView';
+import { ScriptView } from './ScriptView';
 import { useNodePanel } from '../../context';
-import { NODE_KIND } from "@/constants/nodeKind";
+import { NODE_KIND } from '@/constants/nodeKind';
 
 /**
  * Phase 3 runtime panels for the declarative kinds (§8): the kind switch
@@ -18,13 +18,18 @@ import { NODE_KIND } from "@/constants/nodeKind";
 export default function DeclarativeView() {
   const { flow, node } = useNodePanel();
   switch (node.kind) {
-    case NODE_KIND.DECISION: return <DecisionView />;
-    case NODE_KIND.HTTP: return <HttpView />;
-    case NODE_KIND.SCRIPT: return <ScriptView />;
+    case NODE_KIND.DECISION:
+      return <DecisionView />;
+    case NODE_KIND.HTTP:
+      return <HttpView />;
+    case NODE_KIND.SCRIPT:
+      return <ScriptView />;
     default:
       return (
         <PanelShell node={node} flow={flow}>
-          <p className="text-muted-foreground text-[13px] m-0">No panel for the <strong>{node.kind}</strong> node kind.</p>
+          <p className="text-muted-foreground text-[13px] m-0">
+            No panel for the <strong>{node.kind}</strong> node kind.
+          </p>
         </PanelShell>
       );
   }

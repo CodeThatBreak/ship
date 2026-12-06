@@ -1,10 +1,17 @@
-"use client";
-import { FolderGit2 } from "lucide-react";
-import { FormModal } from "@/components/shared/FormModal";
+'use client';
+import { FolderGit2 } from 'lucide-react';
+import { FormModal } from '@/components/shared/FormModal';
 
 /** Modal chrome for the add/edit repo form. */
 export const RepoModal = ({
-  open, onClose, title, submitLabel, children, canSubmit, submitting, onSubmit,
+  open,
+  onClose,
+  title,
+  submitLabel,
+  children,
+  canSubmit,
+  submitting,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;

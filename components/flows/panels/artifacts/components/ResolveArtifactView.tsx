@@ -1,9 +1,9 @@
-"use client";
-import { Markdown } from "@/components/shared/Markdown";
-import { PlainArtifact } from "./PlainArtifact";
-import { DecisionRow } from "./DecisionRow";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import { parseResolvePayload } from "../utils/resolvePayload";
+'use client';
+import { Markdown } from '@/components/shared/Markdown';
+import { PlainArtifact } from './PlainArtifact';
+import { DecisionRow } from './DecisionRow';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { parseResolvePayload } from '../utils/resolvePayload';
 
 /**
  * The `resolve` artifact renderer (task 19): the resolve run's summary and
@@ -29,7 +29,7 @@ export const ResolveArtifactView = ({ artifact }: { artifact: ArtifactPayload })
         <div className="mt-3">
           <h3 className="text-sm font-semibold mb-2">Comment decisions</h3>
           <div className="grid gap-1.5">
-            {payload.decisions.map((d) => (
+            {payload.decisions.map(d => (
               <DecisionRow key={d.id} decision={d} />
             ))}
           </div>

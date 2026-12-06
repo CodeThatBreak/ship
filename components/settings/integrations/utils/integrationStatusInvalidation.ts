@@ -1,10 +1,8 @@
-import { INSTANCE_SURFACE, type InstanceSurface } from "../constants";
-import { queryKeys } from "@/constants/queryKeys";
+import { INSTANCE_SURFACE, type InstanceSurface } from '../constants';
+import { queryKeys } from '@/constants/queryKeys';
 
 /** Query keys to refresh integration status flags after connect/remove (CR-151). */
-export const integrationStatusInvalidations = (
-  surface: InstanceSurface,
-): readonly (readonly string[])[] => {
+export const integrationStatusInvalidations = (surface: InstanceSurface): readonly (readonly string[])[] => {
   if (surface === INSTANCE_SURFACE.HOST) {
     return [queryKeys.settings, queryKeys.gitHosts];
   }

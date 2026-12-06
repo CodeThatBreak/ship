@@ -1,21 +1,21 @@
-import "server-only";
+import 'server-only';
 
-import type { z } from "zod";
-import { db } from "../../../db/app";
-import type { Database, QueryExecutor } from "../../../db/database";
-import { ConflictError } from "../../../errors";
-import { NODE_STATUS, type EngineNodeStatus } from "../../constants/nodeStatus";
-import { NODE_LEASE_SECONDS } from "../../constants/leases";
-import { NodeAttemptRegistry } from "../nodeAttemptRegistry";
-import { ContractPipeline } from "../contractPipeline";
-import { RUN_STATUS } from "../../constants/vocabulary";
-import { isClaimKey, resolveToStatus, sqlMarks } from "./utils/transitionLookup";
-import { supersededOrConflict } from "./utils/supersededOrConflict";
-import { generateCapabilityToken } from "./utils/capabilityToken";
-import { TRANSITION_TABLE } from "./constants/transitionTable";
-import type { NodeOutcome, TransitionKey, TransitionRecord, TriggerClaim } from "./types/transitions";
-import type { OutcomeContractSource } from "./types/contractSource";
-import type { TransitionEvents } from "./transitionEvents";
+import type { z } from 'zod';
+import { db } from '../../../db/app';
+import type { Database, QueryExecutor } from '../../../db/database';
+import { ConflictError } from '../../../errors';
+import { NODE_STATUS, type EngineNodeStatus } from '../../constants/nodeStatus';
+import { NODE_LEASE_SECONDS } from '../../constants/leases';
+import { NodeAttemptRegistry } from '../nodeAttemptRegistry';
+import { ContractPipeline } from '../contractPipeline';
+import { RUN_STATUS } from '../../constants/vocabulary';
+import { isClaimKey, resolveToStatus, sqlMarks } from './utils/transitionLookup';
+import { supersededOrConflict } from './utils/supersededOrConflict';
+import { generateCapabilityToken } from './utils/capabilityToken';
+import { TRANSITION_TABLE } from './constants/transitionTable';
+import type { NodeOutcome, TransitionKey, TransitionRecord, TriggerClaim } from './types/transitions';
+import type { OutcomeContractSource } from './types/contractSource';
+import type { TransitionEvents } from './transitionEvents';
 
 /**
  * TransitionAuthority — the ONLY writer of `nodes.status` and `attempt_id`
@@ -48,7 +48,7 @@ export class TransitionAuthority {
     private readonly attempts: NodeAttemptRegistry,
     private readonly events: TransitionEvents,
     private readonly contracts?: ContractPipeline,
-    private readonly database: Database = db,
+    private readonly database: Database = db
   ) {}
 
   /**
@@ -63,7 +63,7 @@ export class TransitionAuthority {
 
   /** The applied-transition log (tests assert every entry is declared). */
   records(flowId?: string): readonly TransitionRecord[] {
-    return flowId ? this.log.filter((r) => r.flowId === flowId) : this.log;
+    return flowId ? this.log.filter(r => r.flowId === flowId) : this.log;
   }
 
   /** Drop the log (test isolation between flows). */
@@ -83,22 +83,29 @@ export class TransitionAuthority {
   async claim(
     flowId: string,
     nodeKey: string,
-    key: TransitionKey,
+    key: TransitionKey
   ): Promise<{ attemptId: string; nodeId: string; apiToken: string }> {
     const row = TRANSITION_TABLE[key];
-    const attemptId = this.database.uid("att_");
+    const attemptId = this.database.uid('att_');
     // step 08: the attempt and its capability token are born together (Invariant 10).
     const apiToken = generateCapabilityToken();
-    const claimed = (await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
+    const claimed = (
+      await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
          lease_until = now() + make_interval(secs => $3), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6 AND status IN (${sqlMarks(row.from, 7)})
        RETURNING id`,
-      NODE_STATUS.RUNNING, attemptId, NODE_LEASE_SECONDS, this.database.now(),
-      flowId, nodeKey, ...row.from,
-    ))[0];
+        NODE_STATUS.RUNNING,
+        attemptId,
+        NODE_LEASE_SECONDS,
+        this.database.now(),
+        flowId,
+        nodeKey,
+        ...row.from
+      )
+    )[0];
     if (!claimed) {
-      throw new ConflictError(`Node ${nodeKey} is not in ${row.from.join("/")}`);
+      throw new ConflictError(`Node ${nodeKey} is not in ${row.from.join('/')}`);
     }
     this.attempts.mark(claimed.id, attemptId, apiToken);
     this.record(flowId, nodeKey, key, NODE_STATUS.RUNNING, attemptId);
@@ -116,28 +123,39 @@ export class TransitionAuthority {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { chainKeys?: readonly string[] } = {},
+    opts: { chainKeys?: readonly string[] } = {}
   ): Promise<TriggerClaim> {
     const row = TRANSITION_TABLE[key];
     const chainKeys = opts.chainKeys ?? [];
     // guard excludes the target (itself a chain key); old chainBusy predicate: running siblings only
     const chainGuard = chainKeys.length
       ? ` AND NOT EXISTS (SELECT 1 FROM nodes c WHERE c.flow_id=$5 AND c.node_key <> $6
-           AND c.status='${NODE_STATUS.RUNNING}' AND c.node_key IN (${chainKeys.map((_, i) => `$${7 + i}`).join(", ")}))`
-      : "";
-    const attemptId = this.database.uid("att_");
+           AND c.status='${NODE_STATUS.RUNNING}' AND c.node_key IN (${chainKeys.map((_, i) => `$${7 + i}`).join(', ')}))`
+      : '';
+    const attemptId = this.database.uid('att_');
     const apiToken = generateCapabilityToken(); // step 08: paired capability token
-    const claimed = (await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
+    const claimed = (
+      await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
          lease_until = now() + make_interval(secs => $3), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6${chainGuard}
          AND status IN (${sqlMarks(row.from, 7 + chainKeys.length)})
        RETURNING id`,
-      NODE_STATUS.RUNNING, attemptId, NODE_LEASE_SECONDS, this.database.now(),
-      flowId, nodeKey, ...chainKeys, ...row.from,
-    ))[0];
+        NODE_STATUS.RUNNING,
+        attemptId,
+        NODE_LEASE_SECONDS,
+        this.database.now(),
+        flowId,
+        nodeKey,
+        ...chainKeys,
+        ...row.from
+      )
+    )[0];
     if (!claimed) {
-      const holder = await this.database.prisma.node.findFirst({ where: { flowId, nodeKey }, select: { status: true, attemptId: true } });
+      const holder = await this.database.prisma.node.findFirst({
+        where: { flowId, nodeKey },
+        select: { status: true, attemptId: true },
+      });
       return { claimed: false, status: holder?.status ?? null, holderAttemptId: holder?.attemptId ?? null };
     }
     this.attempts.mark(claimed.id, attemptId, apiToken);
@@ -156,7 +174,7 @@ export class TransitionAuthority {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {},
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
   ): Promise<boolean> {
     const to = resolveToStatus(key, opts.toStatus);
     if (isClaimKey(key)) {
@@ -167,18 +185,21 @@ export class TransitionAuthority {
     // leaving a state releases its liveness/wait markers: a terminal (or any
     // non-claim) transition clears the node lease, and wait_until goes with
     // it unless the transition itself arms a new wait (armWait patches it)
-    const clearsWaitUntil = !patchEntries.some(([column]) => column === "wait_until");
-    const sets = `status=$1, attempt_id=NULL, lease_until=NULL, updated_at=$2`
-      + (clearsWaitUntil ? `, wait_until=NULL` : "")
-      + (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(", ")}` : "");
-    const params: unknown[] = [to, this.database.now(), ...patchEntries.map((e) => e[1]), flowId, nodeKey, ...row.from];
+    const clearsWaitUntil = !patchEntries.some(([column]) => column === 'wait_until');
+    const sets =
+      `status=$1, attempt_id=NULL, lease_until=NULL, updated_at=$2` +
+      (clearsWaitUntil ? `, wait_until=NULL` : '') +
+      (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
+    const params: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1]), flowId, nodeKey, ...row.from];
     const offset = 3 + patchEntries.length;
-    const applied = (await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
-      `UPDATE nodes SET ${sets}
+    const applied = (
+      await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
+        `UPDATE nodes SET ${sets}
        WHERE flow_id=$${offset} AND node_key=$${offset + 1} AND status IN (${sqlMarks(row.from, offset + 2)})
        RETURNING id`,
-      ...params,
-    ))[0];
+        ...params
+      )
+    )[0];
     if (!applied) return false;
     this.attempts.clear(applied.id);
     const record = this.record(flowId, nodeKey, key, to);
@@ -191,12 +212,12 @@ export class TransitionAuthority {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {},
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
   ): Promise<void> {
     const applied = await this.apply(flowId, nodeKey, key, opts);
     if (!applied) {
       const row = TRANSITION_TABLE[key];
-      throw new ConflictError(`Node ${nodeKey} is not in ${row.from.join("/")}`);
+      throw new ConflictError(`Node ${nodeKey} is not in ${row.from.join('/')}`);
     }
   }
 
@@ -219,16 +240,17 @@ export class TransitionAuthority {
     const to = resolveToStatus(params.key, params.toStatus);
     const row = TRANSITION_TABLE[params.key];
     const patchEntries = Object.entries(params.patch ?? {});
-    const sets = `status=$1, attempt_id=NULL, lease_until=NULL, wait_until=NULL, updated_at=$2`
-      + (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(", ")}` : "");
-    const values: unknown[] = [to, this.database.now(), ...patchEntries.map((e) => e[1])];
+    const sets =
+      `status=$1, attempt_id=NULL, lease_until=NULL, wait_until=NULL, updated_at=$2` +
+      (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
+    const values: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1])];
     const attemptIdx = values.length + 1;
     const idIdx = values.length + 2;
     values.push(params.attemptId, params.nodeId, ...row.from);
     const changes = await this.database.prisma.$executeRawUnsafe(
       `UPDATE nodes SET ${sets}
        WHERE id=$${idIdx} AND attempt_id=$${attemptIdx} AND status IN (${sqlMarks(row.from, idIdx + 1)})`,
-      ...values,
+      ...values
     );
     if (changes !== 1) {
       await supersededOrConflict(this.database, params.nodeId, params.attemptId, row.from, params.nodeKey);
@@ -262,7 +284,7 @@ export class TransitionAuthority {
     tx?: QueryExecutor;
     outputSchema?: z.ZodType<Record<string, unknown>>;
   }): Promise<void> {
-    const to = resolveToStatus("outcome", params.outcome.status);
+    const to = resolveToStatus('outcome', params.outcome.status);
     const row = TRANSITION_TABLE.outcome;
     if (this.contracts && this.defs) {
       const def = await this.defs.defOf(params.flowId, params.nodeKey);
@@ -275,7 +297,7 @@ export class TransitionAuthority {
     const client = params.tx ?? this.database.prisma;
     const changes = await client.$executeRawUnsafe(
       `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3, updated_at=$4
-       WHERE id=$5${params.attemptId ? ` AND attempt_id=$6` : ""} AND status IN (${sqlMarks(row.from, params.attemptId ? 7 : 6)})`,
+       WHERE id=$5${params.attemptId ? ` AND attempt_id=$6` : ''} AND status IN (${sqlMarks(row.from, params.attemptId ? 7 : 6)})`,
       ...([
         to,
         JSON.stringify(params.outcome.output),
@@ -284,17 +306,17 @@ export class TransitionAuthority {
         params.nodeId,
         ...(params.attemptId ? [params.attemptId] : []),
         ...row.from,
-      ] as unknown[]),
+      ] as unknown[])
     );
     if (changes !== 1) {
       if (params.attemptId) {
         await supersededOrConflict(this.database, params.nodeId, params.attemptId, row.from, params.nodeKey);
       }
-      throw new ConflictError(`Node ${params.nodeKey} is not in ${row.from.join("/")}`);
+      throw new ConflictError(`Node ${params.nodeKey} is not in ${row.from.join('/')}`);
     }
     this.attempts.clear(params.nodeId);
     await this.clearRunTokens(params.nodeId, client);
-    this.record(params.flowId, params.nodeKey, "outcome", to);
+    this.record(params.flowId, params.nodeKey, 'outcome', to);
   }
 
   /**
@@ -303,7 +325,7 @@ export class TransitionAuthority {
    * moved on — the caller's error event carries the failure detail.
    */
   async failFromRunning(flowId: string, nodeKey: string): Promise<void> {
-    await this.apply(flowId, nodeKey, "stageError");
+    await this.apply(flowId, nodeKey, 'stageError');
   }
 
   /** Step 08: the attempt's capability token dies with the terminal — same
@@ -320,7 +342,7 @@ export class TransitionAuthority {
     nodeKey: string,
     key: TransitionKey,
     to: EngineNodeStatus,
-    attemptId?: string,
+    attemptId?: string
   ): TransitionRecord {
     const entry: TransitionRecord = {
       flowId,

@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import type { ReactNode } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export type ControlledTab<T extends string> = {
   value: T;
@@ -21,7 +21,7 @@ export function ControlledTabs<T extends string>({
   value,
   onValueChange,
   ariaLabel,
-  variant = "default",
+  variant = 'default',
   className,
   listClassName,
   triggerClassName,
@@ -34,7 +34,7 @@ export function ControlledTabs<T extends string>({
   value: T;
   onValueChange: (value: T) => void;
   ariaLabel: string;
-  variant?: "default" | "line";
+  variant?: 'default' | 'line';
   className?: string;
   listClassName?: string;
   triggerClassName?: string;
@@ -44,21 +44,16 @@ export function ControlledTabs<T extends string>({
   children?: ReactNode;
 }) {
   const selectTab = (nextValue: string) => {
-    const nextTab = items.find((item) => item.value === nextValue);
+    const nextTab = items.find(item => item.value === nextValue);
     if (nextTab) onValueChange(nextTab.value);
   };
 
   const tabList = (
     <TabsList variant={variant} aria-label={ariaLabel} className={listClassName}>
-      {items.map((item) => {
+      {items.map(item => {
         const Icon = item.icon;
         return (
-          <TabsTrigger
-            key={item.value}
-            value={item.value}
-            disabled={item.disabled}
-            className={triggerClassName}
-          >
+          <TabsTrigger key={item.value} value={item.value} disabled={item.disabled} className={triggerClassName}>
             {Icon && <Icon className={item.iconClassName} />}
             {item.label}
           </TabsTrigger>
@@ -69,14 +64,15 @@ export function ControlledTabs<T extends string>({
 
   return (
     <Tabs value={value} onValueChange={selectTab} className={className}>
-      {!hideList && (
-        actions ? (
+      {!hideList &&
+        (actions ? (
           <div className={listContainerClassName}>
             {tabList}
             {actions}
           </div>
-        ) : tabList
-      )}
+        ) : (
+          tabList
+        ))}
       {children}
     </Tabs>
   );

@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { UpstreamError, ValidationError } from "../../errors";
+import { UpstreamError, ValidationError } from '../../errors';
 
 /** Typed errors for the agent port (target-architecture §12): lookup failures, run timeouts and the missing-workspace validation — what the agent runner surface can reject with, nothing more. Route handlers map them; never throw these outside the agent path. */
 export class AgentRunLookupError extends UpstreamError {
   constructor(
     message: string,
     readonly runId: string,
-    readonly agentId?: string,
+    readonly agentId?: string
   ) {
     super(message);
   }
@@ -17,7 +17,7 @@ export class AgentRunLookupError extends UpstreamError {
 export class AgentRunTimeoutError extends UpstreamError {
   constructor(
     readonly runId: string,
-    readonly timeoutMs: number,
+    readonly timeoutMs: number
   ) {
     super(`Local agent run ${runId} timed out after ${timeoutMs}ms`);
   }
@@ -34,11 +34,11 @@ export class AgentHostExitError extends UpstreamError {
   constructor(
     readonly runId: string | null,
     readonly exitCode: number | null,
-    readonly signal: string | null,
+    readonly signal: string | null
   ) {
     super(
-      `Local agent host process ${runId ? `for run ${runId} ` : ""}exited without a result ` +
-        `(code=${exitCode ?? "?"}, signal=${signal ?? "none"})`,
+      `Local agent host process ${runId ? `for run ${runId} ` : ''}exited without a result ` +
+        `(code=${exitCode ?? '?'}, signal=${signal ?? 'none'})`
     );
   }
 }
@@ -46,7 +46,7 @@ export class AgentHostExitError extends UpstreamError {
 /** A local agent run was requested without a workspace path — configuration error, surfaced before any run starts. */
 export class AgentRunWorkspaceError extends ValidationError {
   constructor() {
-    super("Local agent runs require a workspace path (cwd or workspace)");
+    super('Local agent runs require a workspace path (cwd or workspace)');
   }
 }
 
@@ -60,7 +60,7 @@ export class AgentBranchCheckoutError extends UpstreamError {
   constructor(
     readonly branch: string,
     readonly workspace: string,
-    readonly lastCause: unknown,
+    readonly lastCause: unknown
   ) {
     const detail = lastCause instanceof Error ? lastCause.message : String(lastCause);
     super(`could not check out branch "${branch}" in ${workspace} — refused to start on the wrong ref — ${detail}`);

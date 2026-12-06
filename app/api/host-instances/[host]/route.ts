@@ -1,12 +1,12 @@
-import { toErrorResponse } from "@/lib/errors";
-import { parseJson } from "@/lib/http/parse";
-import { validateNewGitHostBaseUrl } from "@/lib/integrations/instanceRouteValidation";
-import { gitHostInstanceCreateBodySchema } from "@/lib/schemas/integrationInstance";
-import { NextResponse } from "next/server";
-import { gitHostRegistry } from "../../../../lib/engine/ports/gitHost";
+import { toErrorResponse } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { validateNewGitHostBaseUrl } from '@/lib/integrations/instanceRouteValidation';
+import { gitHostInstanceCreateBodySchema } from '@/lib/schemas/integrationInstance';
+import { NextResponse } from 'next/server';
+import { gitHostRegistry } from '../../../../lib/engine/ports/gitHost';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /** Instances registered for one host kind (tokens masked). */
 export const GET = async (_req: Request, { params }: { params: Promise<{ host: string }> }) => {

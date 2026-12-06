@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { MessageRow } from "../rows";
-import type { Database } from "../database";
+import { MessageRow } from '../rows';
+import type { Database } from '../database';
 
 /** Chat thread between the developer and the node agents. */
 export class MessageStore {
@@ -10,13 +10,13 @@ export class MessageStore {
   async addMessage(
     flowId: string,
     nodeKey: string | null,
-    role: "user" | "assistant",
+    role: 'user' | 'assistant',
     content: string,
-    thread?: string | null,
+    thread?: string | null
   ): Promise<void> {
     await this.db.prisma.message.create({
       data: {
-        id: this.db.uid("msg_"),
+        id: this.db.uid('msg_'),
         flowId,
         nodeKey,
         thread: thread ?? null,
@@ -30,13 +30,13 @@ export class MessageStore {
   async listMessages(flowId: string) {
     const rows = await this.db.prisma.message.findMany({
       where: { flowId },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
     const decoded: MessageRow[] = [];
     for (const raw of rows) {
       const result = MessageRow.safeParse(raw);
       if (result.success) decoded.push(result.data);
-      else console.error("[rows] skipping undecodable row", { rowId: raw.id, issues: result.error.issues });
+      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
     }
     return decoded;
   }

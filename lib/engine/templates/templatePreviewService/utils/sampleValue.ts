@@ -1,16 +1,16 @@
-import "server-only";
+import 'server-only';
 
 export const sampleValue = (type: unknown): unknown => {
   switch (type) {
-    case "number":
+    case 'number':
       return 0;
-    case "boolean":
+    case 'boolean':
       return true;
-    case "object":
+    case 'object':
       return {};
-    case "array":
+    case 'array':
       return [];
     default:
-      return "";
+      return '';
   }
 };

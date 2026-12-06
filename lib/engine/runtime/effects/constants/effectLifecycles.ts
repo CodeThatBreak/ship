@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The effect lifecycles the EffectRegistry dispatches (step 07, Invariant 8 —
@@ -8,13 +8,13 @@ import "server-only";
  */
 export const EFFECT_LIFECYCLE = {
   /** The node reached a success terminal (done / approved) from a run. */
-  AFTER_SUCCESS: "afterSuccess",
+  AFTER_SUCCESS: 'afterSuccess',
   /** The node reached `failed` from a run. */
-  AFTER_FAILURE: "afterFailure",
+  AFTER_FAILURE: 'afterFailure',
   /** An approval-door transition won (e.g. the build approve → MR-create ordering). */
-  AFTER_APPROVAL: "afterApproval",
+  AFTER_APPROVAL: 'afterApproval',
   /** A declared loop join fired (the loop edge's `when` held — the re-gate). */
-  LOOP_REENTRY: "loopReentry",
+  LOOP_REENTRY: 'loopReentry',
 } as const;
 
 export type EffectLifecycle = (typeof EFFECT_LIFECYCLE)[keyof typeof EFFECT_LIFECYCLE];
@@ -26,4 +26,4 @@ export type EffectLifecycle = (typeof EFFECT_LIFECYCLE)[keyof typeof EFFECT_LIFE
  * ever enters the registry. Built-in node-kind effects (the SDLC chain)
  * register under their concrete defKey.
  */
-export const EFFECT_KEY_ANY = "*";
+export const EFFECT_KEY_ANY = '*';

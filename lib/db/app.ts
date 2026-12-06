@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { prisma } from "./prismaClient";
-import { Database } from "./database";
+import { prisma } from './prismaClient';
+import { Database } from './database';
 
-export type { Repo } from "./rows";
-export { Database, DatabaseMigrationError } from "./database";
-export { getDb } from "./dbAccess";
+export type { Repo } from './rows';
+export { Database, DatabaseMigrationError } from './database';
+export { getDb } from './dbAccess';
 
 /**
  * Shared application database facade over the Prisma singleton. Plain module

@@ -1,6 +1,6 @@
-import { Skeleton } from "@/components/ui/skeleton";
-import { GRAPH_SURFACE_STYLE } from "./graphSurface";
-import { H, W } from "./graphLayout";
+import { Skeleton } from '@/components/ui/skeleton';
+import { GRAPH_SURFACE_STYLE } from './graphSurface';
+import { H, W } from './graphLayout';
 
 /** Fixed height floor so resolving the DAG never shifts the workspace. */
 export const GRAPH_SKELETON_HEIGHT = 132;

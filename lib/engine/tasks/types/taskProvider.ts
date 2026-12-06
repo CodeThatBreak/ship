@@ -1,5 +1,4 @@
-import "server-only";
-
+import 'server-only';
 
 /**
  * A task fetched live from the provider's source — never stored as-is. The
@@ -34,7 +33,7 @@ export interface LiveTask {
  */
 export interface LiveTaskFilters {
   /** "me" (default) = current user; "any" = everyone */
-  assignee?: "me" | "any";
+  assignee?: 'me' | 'any';
   /** workflow-agnostic status bucket: "To Do" | "In Progress" | "Done" */
   statusCategory?: string;
   /** free-text search across the task */
@@ -43,7 +42,7 @@ export interface LiveTaskFilters {
 
 /** Normalized filter tuple used as the live-fetch cache key. */
 export type ResolvedLiveTaskFilters = {
-  assignee: NonNullable<LiveTaskFilters["assignee"]>;
+  assignee: NonNullable<LiveTaskFilters['assignee']>;
   statusCategory: string;
   text: string;
 };
@@ -60,7 +59,7 @@ export interface TaskField {
   /** exposed as {{task.<key>}} */
   key: string;
   label: string;
-  type: "string" | "number" | "boolean" | "object" | "array";
+  type: 'string' | 'number' | 'boolean' | 'object' | 'array';
   /** providers that always produce this field mark it required */
   required?: boolean;
 }
@@ -82,10 +81,21 @@ export interface ProviderInstance {
  */
 export interface TaskInstanceStore {
   instances(): Promise<ProviderInstance[]>;
-  addInstance(input: { name?: string | null; baseUrl: string; email?: string; token: string }): Promise<ProviderInstance>;
+  addInstance(input: {
+    name?: string | null;
+    baseUrl: string;
+    email?: string;
+    token: string;
+  }): Promise<ProviderInstance>;
   /** Update by id; a blank/absent token keeps the stored one. */
-  updateInstance(id: string, input: { name?: string | null; baseUrl?: string; email?: string; token?: string }): Promise<void>;
+  updateInstance(
+    id: string,
+    input: { name?: string | null; baseUrl?: string; email?: string; token?: string }
+  ): Promise<void>;
   removeInstance(id: string): Promise<void>;
   /** Quick reachability/auth check (settings UI "Test" button). */
-  testInstance(id: string, input?: { baseUrl?: string; email?: string; token?: string }): Promise<{ ok: boolean; detail: string }>;
+  testInstance(
+    id: string,
+    input?: { baseUrl?: string; email?: string; token?: string }
+  ): Promise<{ ok: boolean; detail: string }>;
 }

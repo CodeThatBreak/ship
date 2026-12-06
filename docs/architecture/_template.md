@@ -14,12 +14,12 @@ last_reviewed: YYYY-MM-DD
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | | |
-| `chatMode` | | |
-| `promptNode` | | |
-| `panelTitle` | | |
+| Field        | Value | UI / engine effect |
+| ------------ | ----- | ------------------ |
+| `refinable`  |       |                    |
+| `chatMode`   |       |                    |
+| `promptNode` |       |                    |
+| `panelTitle` |       |                    |
 
 <!-- chainRole, resourceArtifacts, waitForKind as bullets if set; the
      approval gate is generic (`wait_for_approval`) — document the node's
@@ -71,12 +71,12 @@ last_reviewed: YYYY-MM-DD
 ### HTTP
 
 | Route | Caller | Purpose |
-|-------|--------|---------|
+| ----- | ------ | ------- |
 
 ### Flow actions
 
 | Action | When | Engine |
-|--------|------|--------|
+| ------ | ---- | ------ |
 
 ### Actions not used
 
@@ -109,4 +109,4 @@ last_reviewed: YYYY-MM-DD
 ## Related code index
 
 | Concern | Location |
-|---------|----------|
+| ------- | -------- |

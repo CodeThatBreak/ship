@@ -82,9 +82,7 @@ describe('FlowHeaderStatusBadge', () => {
   });
 
   it('uses the active-run label and info tone for an active flow', () => {
-    const html = renderToStaticMarkup(
-      createElement(FlowHeaderStatusBadge, { status: FLOW_STATUS.ACTIVE }),
-    );
+    const html = renderToStaticMarkup(createElement(FlowHeaderStatusBadge, { status: FLOW_STATUS.ACTIVE }));
 
     expect(html).toContain('Active run');
     expect(html).toContain('Flow status: active');
@@ -104,7 +102,7 @@ describe('FlowHeaderStatusBadge', () => {
 describe('FlowHeaderRunMetadata', () => {
   it('defaults a missing execution mode to the cloud presentation', () => {
     const html = renderToStaticMarkup(
-      createElement(FlowHeaderRunMetadata, { flow: flowFixture({ executionMode: undefined }) }),
+      createElement(FlowHeaderRunMetadata, { flow: flowFixture({ executionMode: undefined }) })
     );
 
     expect(html).toContain('Cloud run');
@@ -113,10 +111,10 @@ describe('FlowHeaderRunMetadata', () => {
 
   it('renders local and dry-run labels', () => {
     const localHtml = renderToStaticMarkup(
-      createElement(FlowHeaderRunMetadata, { flow: flowFixture({ executionMode: RUN_MODE.LOCAL }) }),
+      createElement(FlowHeaderRunMetadata, { flow: flowFixture({ executionMode: RUN_MODE.LOCAL }) })
     );
     const dryRunHtml = renderToStaticMarkup(
-      createElement(FlowHeaderRunMetadata, { flow: flowFixture({ executionMode: RUN_MODE.DRY_RUN }) }),
+      createElement(FlowHeaderRunMetadata, { flow: flowFixture({ executionMode: RUN_MODE.DRY_RUN }) })
     );
 
     expect(localHtml).toContain('Local run');
@@ -133,7 +131,7 @@ describe('FlowHeaderRunActions', () => {
         flow: flowFixture(),
         onStopRun: () => undefined,
         stopPending: false,
-      }),
+      })
     );
 
     expect(html).toBe('');
@@ -142,7 +140,7 @@ describe('FlowHeaderRunActions', () => {
   it('offers stop only while a node is running', () => {
     const flow = flowFixture({ nodes: [nodeFixture({ status: FLOW_STATUS.RUNNING })] });
     const html = renderToStaticMarkup(
-      createElement(FlowHeaderRunActions, { flow, onStopRun: () => undefined, stopPending: false }),
+      createElement(FlowHeaderRunActions, { flow, onStopRun: () => undefined, stopPending: false })
     );
 
     expect(html).toContain('Stop active run');

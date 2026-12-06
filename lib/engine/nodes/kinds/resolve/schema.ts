@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { RESOLVE_COMMENT_ACTIONS } from "./constants/commentActions";
-import { PUSH_STATE } from "./constants/pushState";
+import { z } from 'zod';
+import { RESOLVE_COMMENT_ACTIONS } from './constants/commentActions';
+import { PUSH_STATE } from './constants/pushState';
 
 // ── input / output schemas ───────────────────────────────────────────────────
 export const ResolveInput = z.object({
@@ -90,8 +90,6 @@ export const RECOVERY_META = z.object({
       resolvedDiscussions: z.array(z.string()),
     })
     .optional(),
-  pushState: z
-    .enum([PUSH_STATE.PUSHED, PUSH_STATE.LOCAL_ONLY, PUSH_STATE.NONE, PUSH_STATE.UNKNOWN])
-    .optional(),
+  pushState: z.enum([PUSH_STATE.PUSHED, PUSH_STATE.LOCAL_ONLY, PUSH_STATE.NONE, PUSH_STATE.UNKNOWN]).optional(),
   codeChanged: z.boolean().optional(),
 });

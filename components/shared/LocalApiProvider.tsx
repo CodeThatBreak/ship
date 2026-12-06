@@ -1,8 +1,8 @@
-"use client";
+'use client';
 
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
-import { setClientLocalApiToken } from "@/hooks/localApiToken";
+import { setClientLocalApiToken } from '@/hooks/localApiToken';
 
 type LocalApiProviderProps = {
   token: string;

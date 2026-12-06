@@ -1,8 +1,8 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 
-import { postJson } from "@/hooks/fetchJson";
+import { postJson } from '@/hooks/fetchJson';
 
-import { invalidateFlowDetail, invalidateFlowPrompts } from "@/hooks/invalidateFlowQueries";
+import { invalidateFlowDetail, invalidateFlowPrompts } from '@/hooks/invalidateFlowQueries';
 
 type FlowActionBody = { action: string } & Record<string, unknown>;
 
@@ -19,7 +19,7 @@ export const useFlowMutation = ({ flowId }: { flowId: string }) => {
     },
     onSuccess: (_data, variables) => {
       void invalidateFlowDetail(queryClient, flowId);
-      if (variables.action === "set_node_config") {
+      if (variables.action === 'set_node_config') {
         void invalidateFlowPrompts(queryClient, flowId);
       }
     },

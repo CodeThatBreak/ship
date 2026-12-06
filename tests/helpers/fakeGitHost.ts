@@ -1,5 +1,5 @@
-import { FakeGitHost } from "@/lib/engine/ports/gitHost/fakeGitHost";
-import { gitHostRegistry } from "@/lib/engine/ports/gitHost";
+import { FakeGitHost } from '@/lib/engine/ports/gitHost/fakeGitHost';
+import { gitHostRegistry } from '@/lib/engine/ports/gitHost';
 
 /**
  * The characterization-test adapter over the promoted fake git host
@@ -9,7 +9,7 @@ import { gitHostRegistry } from "@/lib/engine/ports/gitHost";
  * `forRepo` resolves it in the test database.
  */
 export { FakeGitHost };
-export type { GitHostCall } from "@/lib/engine/ports/gitHost/types/fakeGitHost";
+export type { GitHostCall } from '@/lib/engine/ports/gitHost/types/fakeGitHost';
 
 /**
  * Register a fresh fake into the global git-host registry. The registry
@@ -18,7 +18,7 @@ export type { GitHostCall } from "@/lib/engine/ports/gitHost/types/fakeGitHost";
  */
 export const registerFakeGitHost = (): FakeGitHost => {
   const fake = new FakeGitHost({
-    kind: "fake-git-host",
+    kind: 'fake-git-host',
     claimsAllRepos: true,
   });
   gitHostRegistry.register(fake);

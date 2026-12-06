@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Dedup keys for the `jobs` table's write-ahead idempotency (Invariant 7).
@@ -8,8 +8,7 @@ import "server-only";
  */
 
 /** A generic-hook delivery: one dispatch per `webhook-id` per hook. */
-export const hookDeliveryDedupKey = (hookId: string, webhookId: string): string =>
-  `hook:${hookId}:${webhookId}`;
+export const hookDeliveryDedupKey = (hookId: string, webhookId: string): string => `hook:${hookId}:${webhookId}`;
 
 /** A GitLab webhook delivery: one dispatch per `X-Gitlab-Event-UUID`. */
 export const gitlabDeliveryDedupKey = (eventUuid: string): string => `gitlab:${eventUuid}`;
@@ -23,8 +22,7 @@ export const scheduleFireDedupKey = (templateId: string, fireAtMs: number): stri
  * completion (the same node can be cancelled again after a retry) — a crash
  * before the free is healed by the sweep's re-claim (no-op + free).
  */
-export const cancelDedupKey = (flowId: string, nodeKey: string): string =>
-  `cancel:${flowId}:${nodeKey}`;
+export const cancelDedupKey = (flowId: string, nodeKey: string): string => `cancel:${flowId}:${nodeKey}`;
 
 /**
  * An MR creation: one job per BRANCH target (`_` = the flow-level MR) — a
@@ -33,5 +31,4 @@ export const cancelDedupKey = (flowId: string, nodeKey: string): string =>
  * failed creation must be able to enqueue a fresh intent; the adopt path
  * dedups the side effect, not the key).
  */
-export const mrCreateDedupKey = (flowId: string, branch?: string): string =>
-  `mr_create:${flowId}:${branch ?? "_"}`;
+export const mrCreateDedupKey = (flowId: string, branch?: string): string => `mr_create:${flowId}:${branch ?? '_'}`;

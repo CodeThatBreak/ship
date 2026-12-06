@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeDefinition } from "../shared/nodeDefinition";
+import type { NodeDefinition } from '../shared/nodeDefinition';
 
 /**
  * Cache of DB-row-hydrated declarative defs, keyed `defKey#inst`. Invalidated

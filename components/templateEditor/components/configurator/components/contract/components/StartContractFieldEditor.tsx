@@ -44,10 +44,7 @@ export function StartContractFieldEditor({
             label={<span className="sr-only">Default value for {field.key}</span>}
             value={formatStartContractDefaultValue(field)}
             placeholder={START_CONTRACT_EDITOR_UI.DEFAULT_PLACEHOLDER}
-            inputClassName={cn(
-              'text-[12px]',
-              isStructuredStartContractType(field.type) && 'font-mono'
-            )}
+            inputClassName={cn('text-[12px]', isStructuredStartContractType(field.type) && 'font-mono')}
             onChange={value => onDefaultChange(field.key, value)}
           />
         )}

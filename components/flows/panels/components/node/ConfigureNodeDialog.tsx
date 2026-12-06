@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The node's Configure dialog (task 05): edits THIS flow's config snapshot
  * (`nodes.config`) for a not-yet-started node — the engine accepts the edit
@@ -8,26 +8,18 @@
  * `parseRunConfig`, so a bad value surfaces as the server's message next to
  * the draft instead of being guessed at here.
  */
-import { useState } from "react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
-import { errorMessageOf } from "@/hooks/fetchJson";
-import { FLOW_ACTION } from "@/constants/flow";
-import type { Node } from "@/types/flow";
-import { useFlowMutation } from "../../../mutations/useFlowMutation";
-import { panelTitle } from "../../shared";
+import { useState } from 'react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { errorMessageOf } from '@/hooks/fetchJson';
+import { FLOW_ACTION } from '@/constants/flow';
+import type { Node } from '@/types/flow';
+import { useFlowMutation } from '../../../mutations/useFlowMutation';
+import { panelTitle } from '../../shared';
 
-export const ConfigureNodeDialog = ({
-  flowId,
-  node,
-  onClose,
-}: {
-  flowId: string;
-  node: Node;
-  onClose: () => void;
-}) => {
+export const ConfigureNodeDialog = ({ flowId, node, onClose }: { flowId: string; node: Node; onClose: () => void }) => {
   const [draft, setDraft] = useState(() => JSON.stringify(node.config ?? {}, null, 2));
   const [draftError, setDraftError] = useState<string | null>(null);
   const mutation = useFlowMutation({ flowId });
@@ -37,11 +29,11 @@ export const ConfigureNodeDialog = ({
     try {
       config = JSON.parse(draft);
     } catch {
-      setDraftError("config is not valid JSON");
+      setDraftError('config is not valid JSON');
       return;
     }
-    if (config == null || typeof config !== "object" || Array.isArray(config)) {
-      setDraftError("config must be a JSON object");
+    if (config == null || typeof config !== 'object' || Array.isArray(config)) {
+      setDraftError('config must be a JSON object');
       return;
     }
     setDraftError(null);
@@ -56,7 +48,12 @@ export const ConfigureNodeDialog = ({
   const serverError = errorMessageOf(mutation.error);
 
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={open => {
+        if (!open) onClose();
+      }}
+    >
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>Configure {panelTitle(node)}</DialogTitle>
@@ -69,7 +66,7 @@ export const ConfigureNodeDialog = ({
           aria-label="Node config snapshot"
           className="min-h-[240px] w-full rounded-md border bg-background p-2.5 font-mono text-[12.5px]"
           value={draft}
-          onChange={(e) => setDraft(e.target.value)}
+          onChange={e => setDraft(e.target.value)}
         />
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>

@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { PricingEntry } from "../../ports/agentPort";
-import type { PricingSource } from "../pricingSource";
+import type { PricingEntry } from '../../ports/agentPort';
+import type { PricingSource } from '../pricingSource';
 
 /**
  * The effective rate card for a model: the remote source table with the
@@ -13,17 +13,17 @@ export const resolveRates = (
   model: string | undefined,
   pricing: Record<string, PricingEntry>,
   source: PricingSource,
-  table: Record<string, PricingEntry>,
+  table: Record<string, PricingEntry>
 ): PricingEntry => {
   const exact = model ? pricing[model] : undefined;
-  return exact ?? pricing["*"] ?? pricing.default ?? source.entryFor(model, table);
+  return exact ?? pricing['*'] ?? pricing.default ?? source.entryFor(model, table);
 };
 
 /** The effective source table: the fetched remote table with the vendor's
  *  `rateOverrides` merged on top (overrides win). */
 export const rateTable = async (
   source: PricingSource,
-  overrides: Record<string, PricingEntry> | undefined,
+  overrides: Record<string, PricingEntry> | undefined
 ): Promise<Record<string, PricingEntry>> => {
   const remote = await source.entries();
   return overrides ? { ...remote, ...overrides } : remote;

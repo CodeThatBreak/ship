@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * B2 (build-standalone-flows.md): the build chat guard's first-turn hint —

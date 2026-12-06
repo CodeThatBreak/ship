@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import crypto from "crypto";
-import { config } from "../../config";
-import { NotFoundError, ValidationError } from "../../errors";
-import { baseUrlOverrideRequiresToken } from "../instanceCredentialPolicy";
-import { z } from "zod";
+import crypto from 'crypto';
+import { config } from '../../config';
+import { NotFoundError, ValidationError } from '../../errors';
+import { baseUrlOverrideRequiresToken } from '../instanceCredentialPolicy';
+import { z } from 'zod';
 import type {
   ChangeRequest,
   ChangeRequestDiffs,
@@ -20,16 +20,23 @@ import type {
   InlineCommentPositionContext,
   HostNote,
   Pipeline,
-} from "../../engine/ports/gitHost";
-import { GitLabClient, type GitLabService, type Discussion, type MergeRequest, type Note, type Pipeline as GitLabPipeline } from "./client";
-import { buildDiscussionPosition } from "./diffCommentPosition";
+} from '../../engine/ports/gitHost';
+import {
+  GitLabClient,
+  type GitLabService,
+  type Discussion,
+  type MergeRequest,
+  type Note,
+  type Pipeline as GitLabPipeline,
+} from './client';
+import { buildDiscussionPosition } from './diffCommentPosition';
 
-import { gitLabOAuthBasicHeaderEnv } from "../../git/gitAuthEnv";
-import { maskToken } from "../../maskToken";
+import { gitLabOAuthBasicHeaderEnv } from '../../git/gitAuthEnv';
+import { maskToken } from '../../maskToken';
 
 const normalizeCloneUrl = (repoUrl: string): string => {
   const trimmed = repoUrl.trim();
-  return trimmed.endsWith(".git") ? trimmed : `${trimmed}.git`;
+  return trimmed.endsWith('.git') ? trimmed : `${trimmed}.git`;
 };
 
 const GitLabProjectRow = z.object({
@@ -88,11 +95,11 @@ function mapPipeline(p: GitLabPipeline): Pipeline {
 }
 
 function mapDiscussion(d: Discussion): HostComment[] {
-  return d.notes.map((n) => ({
+  return d.notes.map(n => ({
     id: `gl_${n.id}`,
     threadId: d.id,
     body: n.body,
-    author: n.author?.username ?? n.author?.name ?? "",
+    author: n.author?.username ?? n.author?.name ?? '',
     resolvable: n.resolvable,
     resolved: n.resolved,
     system: n.system,
@@ -106,18 +113,18 @@ function mapDiscussion(d: Discussion): HostComment[] {
 function mapNote(n: Note): HostNote {
   return {
     id: `gl_${n.id}`,
-    author: n.author?.username ?? n.author?.name ?? "",
+    author: n.author?.username ?? n.author?.name ?? '',
     createdAt: n.created_at,
   };
 }
 
 function mapJobs(jobs: { id: number; name: string; status: string; when?: string }[]): HostJob[] {
-  return jobs.map((j) => ({
+  return jobs.map(j => ({
     id: j.id,
     name: j.name,
     status: j.status,
     // playable = waiting for a human to press "play" (status manual, not when:never)
-    manual: j.status === "manual" && j.when !== "never",
+    manual: j.status === 'manual' && j.when !== 'never',
   }));
 }
 
@@ -128,7 +135,7 @@ function mapJobs(jobs: { id: number; name: string; status: string; when?: string
 class GitLabHostClient implements GitHostClient {
   constructor(
     private readonly raw: GitLabClient,
-    private readonly projectPath: string,
+    private readonly projectPath: string
   ) {}
 
   getChangeRequest(crNumber: number): Promise<ChangeRequest> {
@@ -147,13 +154,13 @@ class GitLabHostClient implements GitHostClient {
   }
 
   listChangeRequestsByBranch(sourceBranch: string): Promise<ChangeRequest[]> {
-    return this.raw.listMRsByBranch(this.projectPath, sourceBranch).then((mrs) => mrs.map(mapChangeRequest));
+    return this.raw.listMRsByBranch(this.projectPath, sourceBranch).then(mrs => mrs.map(mapChangeRequest));
   }
 
   getChanges(crNumber: number): Promise<ChangeRequestDiffs> {
     return this.raw.getMRDiffs(this.projectPath, crNumber).then(({ diffs, truncated }) => ({
       truncated,
-      changes: diffs.map((c) => ({
+      changes: diffs.map(c => ({
         oldPath: c.old_path,
         newPath: c.new_path,
         diff: c.diff,
@@ -192,7 +199,7 @@ class GitLabHostClient implements GitHostClient {
   listComments(crNumber: number): Promise<HostComment[]> {
     return this.raw
       .listMRDiscussions(this.projectPath, crNumber)
-      .then((discussions) => discussions.flatMap(mapDiscussion));
+      .then(discussions => discussions.flatMap(mapDiscussion));
   }
 
   createComment(crNumber: number, body: string): Promise<unknown> {
@@ -202,22 +209,17 @@ class GitLabHostClient implements GitHostClient {
   createInlineComment(
     crNumber: number,
     input: InlineCommentInput,
-    positionContext: InlineCommentPositionContext,
+    positionContext: InlineCommentPositionContext
   ): Promise<unknown> {
     if (!positionContext.diffRefs) {
       throw new ValidationError(
-        `cannot anchor inline comment on ${input.path}:${input.line} — MR diff refs unavailable`,
+        `cannot anchor inline comment on ${input.path}:${input.line} — MR diff refs unavailable`
       );
     }
-    const position = buildDiscussionPosition(
-      input.path,
-      input.line,
-      positionContext.diffRefs,
-      positionContext.changes,
-    );
+    const position = buildDiscussionPosition(input.path, input.line, positionContext.diffRefs, positionContext.changes);
     if (!position) {
       throw new ValidationError(
-        `cannot anchor inline comment on ${input.path}:${input.line} — path missing from MR diff`,
+        `cannot anchor inline comment on ${input.path}:${input.line} — path missing from MR diff`
       );
     }
     return this.raw.createMRDiscussion(this.projectPath, crNumber, input.body, position);
@@ -235,7 +237,7 @@ class GitLabHostClient implements GitHostClient {
     return this.raw.getProject(this.projectPath).then((p: unknown) => {
       const parsed = GitLabProjectRow.safeParse(p);
       if (!parsed.success) {
-        throw new Error("unexpected GitLab project payload");
+        throw new Error('unexpected GitLab project payload');
       }
       return {
         id: parsed.data.id,
@@ -251,8 +253,8 @@ class GitLabHostClient implements GitHostClient {
  * GitLab's shapes and the port's normalized vocabulary.
  */
 export class GitLabHostService implements GitHostService {
-  readonly kind = "gitlab";
-  readonly label = "GitLab";
+  readonly kind = 'gitlab';
+  readonly label = 'GitLab';
 
   constructor(private readonly gitlab: GitLabService) {}
 
@@ -270,10 +272,7 @@ export class GitLabHostService implements GitHostService {
   }
 
   async clientForRepo(repoUrl: string): Promise<GitHostClient> {
-    return new GitLabHostClient(
-      await this.gitlab.clientFor(repoUrl),
-      this.gitlab.projectPathFromUrl(repoUrl),
-    );
+    return new GitLabHostClient(await this.gitlab.clientFor(repoUrl), this.gitlab.projectPathFromUrl(repoUrl));
   }
 
   async authedCloneUrl(repoUrl: string): Promise<string> {
@@ -312,20 +311,24 @@ export class GitLabHostService implements GitHostService {
       id,
       name,
       baseUrl,
-      tokenMasked: "••••",
+      tokenMasked: '••••',
     }));
   }
 
   async addInstance(input: { name?: string | null; baseUrl: string; token: string }): Promise<HostInstance> {
-    const inst = await this.gitlab.addInstance({ name: input.name ?? undefined, baseUrl: input.baseUrl, token: input.token });
+    const inst = await this.gitlab.addInstance({
+      name: input.name ?? undefined,
+      baseUrl: input.baseUrl,
+      token: input.token,
+    });
     return { id: inst.id, name: inst.name, baseUrl: inst.baseUrl, tokenMasked: maskToken(inst.token) };
   }
 
   async updateInstance(id: string, input: { name?: string | null; baseUrl?: string; token?: string }): Promise<void> {
     const existing = await this.gitlab.getInstance(id);
-    if (!existing) throw new NotFoundError("host instance", id);
+    if (!existing) throw new NotFoundError('host instance', id);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+      throw new ValidationError('token is required when overriding baseUrl');
     }
     await this.gitlab.updateInstance(id, {
       name: input.name ?? existing.name ?? undefined,
@@ -339,11 +342,14 @@ export class GitLabHostService implements GitHostService {
     await this.gitlab.deleteInstance(id);
   }
 
-  async testInstance(id: string, input: { baseUrl?: string; token?: string } = {}): Promise<{ ok: boolean; detail: string }> {
+  async testInstance(
+    id: string,
+    input: { baseUrl?: string; token?: string } = {}
+  ): Promise<{ ok: boolean; detail: string }> {
     const existing = await this.gitlab.getInstance(id);
-    if (!existing) throw new NotFoundError("host instance", id);
+    if (!existing) throw new NotFoundError('host instance', id);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+      throw new ValidationError('token is required when overriding baseUrl');
     }
     const baseUrl = input.baseUrl ?? existing.baseUrl;
     const token = input.token?.trim() || existing.token;
@@ -357,10 +363,10 @@ export class GitLabHostService implements GitHostService {
     if (!secret) {
       return config.gitlab.webhookAllowUnsigned();
     }
-    const provided = headers.get("x-gitlab-token") ?? "";
+    const provided = headers.get('x-gitlab-token') ?? '';
     if (!provided) return false;
-    const expected = crypto.createHash("sha256").update(secret).digest();
-    const actual = crypto.createHash("sha256").update(provided).digest();
+    const expected = crypto.createHash('sha256').update(secret).digest();
+    const actual = crypto.createHash('sha256').update(provided).digest();
     return crypto.timingSafeEqual(expected, actual);
   }
 
@@ -369,49 +375,46 @@ export class GitLabHostService implements GitHostService {
     if (!parsed.success) return null;
     const p = parsed.data;
     const projectId = p.project?.id;
-    const projectUrl = p.project?.web_url ?? p.project?.homepage ?? "";
+    const projectUrl = p.project?.web_url ?? p.project?.homepage ?? '';
     const kind = p.object_kind;
-    if (kind === "note" && projectId) {
+    if (kind === 'note' && projectId) {
       const mr = p.merge_request;
       const n = p.object_attributes;
-      if (!mr?.iid || !n || typeof n !== "object" || Array.isArray(n)) return null;
+      if (!mr?.iid || !n || typeof n !== 'object' || Array.isArray(n)) return null;
       const attrs = n as Record<string, unknown>;
       const noteId = attrs.id;
       if (noteId == null) return null;
       const position =
-        attrs.position && typeof attrs.position === "object" && !Array.isArray(attrs.position)
+        attrs.position && typeof attrs.position === 'object' && !Array.isArray(attrs.position)
           ? (attrs.position as Record<string, unknown>)
           : null;
       return {
-        kind: "cr_comment",
+        kind: 'cr_comment',
         projectId,
         projectUrl,
         crNumber: mr.iid,
         comment: {
           id: `gl_${String(noteId)}`,
-          threadId:
-            typeof attrs.discussionId === "string"
-              ? attrs.discussionId
-              : `ind_${String(noteId)}`,
-          body: typeof attrs.note === "string" ? attrs.note : "",
-          author: p.user?.username ?? p.user?.name ?? "",
-          resolvable: attrs.type === "DiffNote",
+          threadId: typeof attrs.discussionId === 'string' ? attrs.discussionId : `ind_${String(noteId)}`,
+          body: typeof attrs.note === 'string' ? attrs.note : '',
+          author: p.user?.username ?? p.user?.name ?? '',
+          resolvable: attrs.type === 'DiffNote',
           resolved: false,
           system: false,
-          path: typeof position?.new_path === "string" ? position.new_path : null,
-          line: typeof position?.new_line === "number" ? position.new_line : null,
-          createdAt: typeof attrs.created_at === "string" ? attrs.created_at : "",
+          path: typeof position?.new_path === 'string' ? position.new_path : null,
+          line: typeof position?.new_line === 'number' ? position.new_line : null,
+          createdAt: typeof attrs.created_at === 'string' ? attrs.created_at : '',
         },
       };
     }
-    if (kind === "pipeline" && projectId) {
+    if (kind === 'pipeline' && projectId) {
       const attrs = p.object_attributes;
-      if (!attrs || typeof attrs !== "object" || Array.isArray(attrs)) return null;
+      if (!attrs || typeof attrs !== 'object' || Array.isArray(attrs)) return null;
       const id = attrs.id;
       const status = attrs.status;
-      if (typeof id !== "number" || typeof status !== "string") return null;
+      if (typeof id !== 'number' || typeof status !== 'string') return null;
       return {
-        kind: "pipeline",
+        kind: 'pipeline',
         projectId,
         projectUrl,
         crNumber: p.merge_request?.iid ?? null,
@@ -435,7 +438,7 @@ export class GitLabHostService implements GitHostService {
     return (await this.clientForRepo(repoUrl)).listChangeRequestsByBranch(sourceBranch);
   }
 
-  async getChanges(repoUrl: string, crNumber: number): ReturnType<GitHostClient["getChanges"]> {
+  async getChanges(repoUrl: string, crNumber: number): ReturnType<GitHostClient['getChanges']> {
     return (await this.clientForRepo(repoUrl)).getChanges(crNumber);
   }
 
@@ -479,7 +482,7 @@ export class GitLabHostService implements GitHostService {
     repoUrl: string,
     crNumber: number,
     input: InlineCommentInput,
-    positionContext: InlineCommentPositionContext,
+    positionContext: InlineCommentPositionContext
   ): Promise<unknown> {
     return (await this.clientForRepo(repoUrl)).createInlineComment(crNumber, input, positionContext);
   }

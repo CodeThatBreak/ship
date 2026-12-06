@@ -1,8 +1,8 @@
-"use client";
-import { useCallback, useMemo } from "react";
-import type { Settings } from "../../context";
-import { useModels } from "@/components/chat/hooks/useModels";
-import { usePatchSettings } from "./usePatchSettings";
+'use client';
+import { useCallback, useMemo } from 'react';
+import type { Settings } from '../../context';
+import { useModels } from '@/components/chat/hooks/useModels';
+import { usePatchSettings } from './usePatchSettings';
 
 /**
  * The default-model select. `defaultModel` arrives from the API normalized —
@@ -17,7 +17,7 @@ export function useDefaultModel(settings: Settings) {
 
   const { options, stored, source } = useMemo(() => {
     const list = models?.models ?? [];
-    const base = (settings.defaultModel ?? "").trim();
+    const base = (settings.defaultModel ?? '').trim();
     // catalog fallback (same semantics as before): keep the stored default
     // selectable even when the model list can't show it
     return {
@@ -29,9 +29,9 @@ export function useDefaultModel(settings: Settings) {
 
   const save = useCallback(
     (value: string | null, handlers?: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
-      mutate({ defaultModel: value ?? "" }, handlers);
+      mutate({ defaultModel: value ?? '' }, handlers);
     },
-    [mutate],
+    [mutate]
   );
 
   return { options, stored, source, save, isPending: patch.isPending };

@@ -16,22 +16,22 @@
  * first `db` import isolates the singleton (AGENTS.md §1 — never a real
  * database).
  */
-import { testAll, testGet, testRun } from "@/tests/helpers/rawTestDb";
-import { beforeAll, describe, expect, it } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../../tests/helpers/testDatabase";
+import { testAll, testGet, testRun } from '@/tests/helpers/rawTestDb';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../../tests/helpers/testDatabase';
 
 // Must run before any `db` import touches the connection — dynamic imports
 // below execute in statement order after the static ones hoist.
 assignTestDatabase();
 
-const { db } = await import("../db/app");
-const { flowEngine } = await import("./flowEngine");
-const { templateStore } = await import("./templates/templateStore");
-const { agentPortRegistry } = await import("./ports/agentPort");
-const { NODE_KEYS } = await import("./constants/nodeKeys");
-const { PlanInput } = await import("./nodes/kinds/plan/schema");
-const { PlanTurnKind } = await import("./nodes/kinds/plan/constants/planTurn");
-const { PLAN_CHAT_READY_LIFECYCLE } = await import("./nodes/kinds/plan/planRetryRevert");
+const { db } = await import('../db/app');
+const { flowEngine } = await import('./flowEngine');
+const { templateStore } = await import('./templates/templateStore');
+const { agentPortRegistry } = await import('./ports/agentPort');
+const { NODE_KEYS } = await import('./constants/nodeKeys');
+const { PlanInput } = await import('./nodes/kinds/plan/schema');
+const { PlanTurnKind } = await import('./nodes/kinds/plan/constants/planTurn');
+const { PLAN_CHAT_READY_LIFECYCLE } = await import('./nodes/kinds/plan/planRetryRevert');
 import type {
   AgentPort,
   AgentRunQuery,
@@ -39,7 +39,7 @@ import type {
   AgentStartSpec,
   AgentStarted,
   AgentStreamOutcome,
-} from "./ports/agentPort";
+} from './ports/agentPort';
 
 /** A required row: throws instead of a `!` assertion (AGENTS.md §3.4). */
 function must<T>(row: T | undefined, what: string): T {
@@ -50,10 +50,10 @@ function must<T>(row: T | undefined, what: string): T {
 // ── stub agent port (hermetic runs; result texts queue per stream call) ──────
 
 class StubAgentPort implements AgentPort {
-  readonly kind = "stub-chat";
-  readonly label = "Stub chat";
-  readonly execMode = "cloud" as const;
-  readonly harness = "stub";
+  readonly kind = 'stub-chat';
+  readonly label = 'Stub chat';
+  readonly execMode = 'cloud' as const;
+  readonly harness = 'stub';
   readonly fallbackModels = [];
   readonly listDiscount = 0;
   /** start prompts in call order — the rendered final prompt, verbatim */
@@ -69,7 +69,7 @@ class StubAgentPort implements AgentPort {
   /** Pop the next queued text; the last one repeats when the queue empties. */
   private nextResult(): string {
     const next = this.results.shift();
-    if (next == null) throw new Error("stub agent stream called with an empty results queue");
+    if (next == null) throw new Error('stub agent stream called with an empty results queue');
     if (this.results.length === 0) this.results.push(next);
     return next;
   }
@@ -81,11 +81,11 @@ class StubAgentPort implements AgentPort {
   }
 
   async stream(): Promise<AgentStreamOutcome> {
-    return { result: { status: "finished", result: this.nextResult() } };
+    return { result: { status: 'finished', result: this.nextResult() } };
   }
 
   async getRun(): Promise<AgentRunQuery> {
-    return { state: "running" };
+    return { state: 'running' };
   }
 
   async cancel(): Promise<boolean> {
@@ -125,51 +125,51 @@ let paragraphRow: { id: string };
 
 beforeAll(async () => {
   await resetTestDatabase();
-  await db.setSetting("default_harness", "stub"); // forMode("cloud") selects the stub
+  await db.setSetting('default_harness', 'stub'); // forMode("cloud") selects the stub
   topicRow = must(
     await templateStore.createNodeTemplate({
-      key: "topic_agent_fixture",
-      name: "Topic agent fixture",
-      kind: "agent",
+      key: 'topic_agent_fixture',
+      name: 'Topic agent fixture',
+      kind: 'agent',
       config: {
-        mode: "plan",
-        prompt: "You have to return a single topic",
-        output: "json",
+        mode: 'plan',
+        prompt: 'You have to return a single topic',
+        output: 'json',
         output_schema: {
-          type: "object",
-          properties: { topic: { type: "string" } },
-          required: ["topic"],
+          type: 'object',
+          properties: { topic: { type: 'string' } },
+          required: ['topic'],
         },
       },
     }),
-    "topic agent row",
+    'topic agent row'
   );
   paragraphRow = must(
     await templateStore.createNodeTemplate({
-      key: "paragraph_agent_fixture",
-      name: "Paragraph agent fixture",
-      kind: "agent",
-      config: { mode: "plan", output: "markdown", prompt: "Write a paragraph on {{input.topic}}" },
+      key: 'paragraph_agent_fixture',
+      name: 'Paragraph agent fixture',
+      kind: 'agent',
+      config: { mode: 'plan', output: 'markdown', prompt: 'Write a paragraph on {{input.topic}}' },
     }),
-    "paragraph agent row",
+    'paragraph agent row'
   );
 });
 
 const nodeStatus = async (flowId: string, key: string): Promise<string> =>
   must(
     await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key=$2`, flowId, key),
-    `node ${key} of ${flowId}`,
+    `node ${key} of ${flowId}`
   ).status;
 
 const recordedInput = async (flowId: string, key: string): Promise<Record<string, unknown>> => {
   const raw = must(
     await testGet<{ input: string | null }>(`SELECT input FROM nodes WHERE flow_id=$1 AND node_key=$2`, flowId, key),
-    `recorded input of ${key}`,
+    `recorded input of ${key}`
   ).input;
   // JSONB column: the driver hands back a parsed object (a legacy TEXT row
   // still surfaces as its JSON string)
-  const parsed: unknown = typeof raw === "string" ? JSON.parse(raw) : raw;
-  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) {
+  const parsed: unknown = typeof raw === 'string' ? JSON.parse(raw) : raw;
+  if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     throw new Error(`${key} recorded input is not an object`);
   }
   // narrowed to a plain object; a cast records that the spread carries only
@@ -185,25 +185,31 @@ async function seedAgentFlow(index: number): Promise<string> {
   const templateId = await templateStore.create(
     {
       name: `chat-manual fixture ${index}`,
-      trigger: { type: "manual", task_type: "jira" },
+      trigger: { type: 'manual', task_type: 'jira' },
       nodes: [
-        { key: "prep", nodeTemplateId: topicRow.id, trigger: { type: "manual" } },
-        { key: "topic_agent", nodeTemplateId: topicRow.id, trigger: { type: "auto" } },
-        { key: "paragraph_agent", nodeTemplateId: paragraphRow.id, trigger: { type: "auto" } },
+        { key: 'prep', nodeTemplateId: topicRow.id, trigger: { type: 'manual' } },
+        { key: 'topic_agent', nodeTemplateId: topicRow.id, trigger: { type: 'auto' } },
+        { key: 'paragraph_agent', nodeTemplateId: paragraphRow.id, trigger: { type: 'auto' } },
       ],
       edges: [
-        { from: "prep", to: "topic_agent", kind: "next" },
-        { from: "topic_agent", to: "paragraph_agent", kind: "next" },
+        { from: 'prep', to: 'topic_agent', kind: 'next' },
+        { from: 'topic_agent', to: 'paragraph_agent', kind: 'next' },
       ],
     },
-    { skipLint: true },
+    { skipLint: true }
   );
   const taskId = `task_chat_manual_${index}`;
   await testRun(
     `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    taskId, "jira", `CM-${index}`, "speechless test", "open", "task", "P2",
+    taskId,
+    'jira',
+    `CM-${index}`,
+    'speechless test',
+    'open',
+    'task',
+    'P2'
   );
-  return flowEngine.create(taskId, "https://git.example.com/o/r", `chat-manual fixture ${index}`, {
+  return flowEngine.create(taskId, 'https://git.example.com/o/r', `chat-manual fixture ${index}`, {
     templateId,
   });
 }
@@ -212,86 +218,92 @@ async function seedAgentFlow(index: number): Promise<string> {
 async function until(cond: () => boolean | Promise<boolean>, what: string, iterations = 300): Promise<void> {
   for (let i = 0; i < iterations; i++) {
     if (await cond()) return;
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise(r => setTimeout(r, 10));
   }
   throw new Error(`timed out waiting for ${what}`);
 }
 
 // ── tests ────────────────────────────────────────────────────────────────────
 
-describe("sendChat — a refine turn obeys the terminal contract", () => {
-  it("failed → chat feedback → done advances the edge: the next node starts with the topic", async () => {
+describe('sendChat — a refine turn obeys the terminal contract', () => {
+  it('failed → chat feedback → done advances the edge: the next node starts with the topic', async () => {
     const flowId = await seedAgentFlow(1);
     // the topic agent failed its run (the model self-reported missing input)
     await testRun(
       `UPDATE nodes SET status='failed', updated_at=$1 WHERE flow_id=$2 AND node_key='topic_agent'`,
-      db.now(), flowId,
+      db.now(),
+      flowId
     );
-    expect(await nodeStatus(flowId, "topic_agent")).toBe("failed");
+    expect(await nodeStatus(flowId, 'topic_agent')).toBe('failed');
     stub.pushResult('{"topic":"react"}');
-    stub.pushResult("React is a library for building UIs from components.");
+    stub.pushResult('React is a library for building UIs from components.');
 
-    void flowEngine.chats.sendChat(flowId, "topic_agent", "pick react as topic");
+    void flowEngine.chats.sendChat(flowId, 'topic_agent', 'pick react as topic');
 
     await until(
-      async () => (await nodeStatus(flowId, "topic_agent")) === "done" && (await nodeStatus(flowId, "paragraph_agent")) === "done",
-      "the refined node and its downstream successor",
+      async () =>
+        (await nodeStatus(flowId, 'topic_agent')) === 'done' &&
+        (await nodeStatus(flowId, 'paragraph_agent')) === 'done',
+      'the refined node and its downstream successor'
     );
     // the inherited upstream value rides the untrusted-data fence (step 05
     // Q3): the body renders, then the fenced block carrying the topic
     expect(
       stub.prompts.some(
-        (p) =>
-          p.startsWith("Write a paragraph on") &&
+        p =>
+          p.startsWith('Write a paragraph on') &&
           p.includes('<untrusted-data source="input.topic">') &&
-          p.includes("\nreact\n"),
-      ),
+          p.includes('\nreact\n')
+      )
     ).toBe(true);
-    expect((await recordedInput(flowId, "paragraph_agent")).topic).toBe("react");
+    expect((await recordedInput(flowId, 'paragraph_agent')).topic).toBe('react');
   });
 
-  it("a turn that misses the output contract again leaves the node failed — no advance", async () => {
+  it('a turn that misses the output contract again leaves the node failed — no advance', async () => {
     const flowId = await seedAgentFlow(2);
     await testRun(
       `UPDATE nodes SET status='failed', updated_at=$1 WHERE flow_id=$2 AND node_key='topic_agent'`,
-      db.now(), flowId,
+      db.now(),
+      flowId
     );
     // the refine turn fails the contract, gets its one bounded self-heal
     // retry, and fails that too — the node goes back to failed
-    stub.pushResult("no json here");
-    stub.pushResult("still no json here");
+    stub.pushResult('no json here');
+    stub.pushResult('still no json here');
 
-    void flowEngine.chats.sendChat(flowId, "topic_agent", "pick react as topic");
-    await until(async () => (await nodeStatus(flowId, "topic_agent")) === "failed", "the refined node to re-fail");
+    void flowEngine.chats.sendChat(flowId, 'topic_agent', 'pick react as topic');
+    await until(async () => (await nodeStatus(flowId, 'topic_agent')) === 'failed', 'the refined node to re-fail');
 
-    expect(await nodeStatus(flowId, "paragraph_agent")).toBe("pending");
+    expect(await nodeStatus(flowId, 'paragraph_agent')).toBe('pending');
   });
 });
 
-describe("runNodeManual — agent nodes inherit the upstream input", () => {
-  it("a manual start renders {{input.*}} from the merged upstream outputs", async () => {
+describe('runNodeManual — agent nodes inherit the upstream input', () => {
+  it('a manual start renders {{input.*}} from the merged upstream outputs', async () => {
     const flowId = await seedAgentFlow(3);
     // the topic agent finished with topic=react but the follow-up edge never
     // activated (the pre-fix chat stall) — the user starts the node manually
     await testRun(
       `UPDATE nodes SET status='done', output=$1, updated_at=$2 WHERE flow_id=$3 AND node_key='topic_agent'`,
-      JSON.stringify({ topic: "react" }), db.now(), flowId,
+      JSON.stringify({ topic: 'react' }),
+      db.now(),
+      flowId
     );
-    stub.pushResult("React is a library for building UIs from components.");
+    stub.pushResult('React is a library for building UIs from components.');
 
-    void flowEngine.runNodeManual(flowId, "paragraph_agent");
+    void flowEngine.runNodeManual(flowId, 'paragraph_agent');
 
-    await until(async () => (await nodeStatus(flowId, "paragraph_agent")) === "done", "the manual run");
+    await until(async () => (await nodeStatus(flowId, 'paragraph_agent')) === 'done', 'the manual run');
     // the inherited upstream value rides the untrusted-data fence (step 05 Q3)
     expect(
       stub.prompts.some(
-        (p) =>
-          p.startsWith("Write a paragraph on") &&
+        p =>
+          p.startsWith('Write a paragraph on') &&
           p.includes('<untrusted-data source="input.topic">') &&
-          p.includes("\nreact\n"),
-      ),
+          p.includes('\nreact\n')
+      )
     ).toBe(true);
-    expect((await recordedInput(flowId, "paragraph_agent")).topic).toBe("react");
+    expect((await recordedInput(flowId, 'paragraph_agent')).topic).toBe('react');
   });
 });
 
@@ -300,26 +312,25 @@ describe("runNodeManual — agent nodes inherit the upstream input", () => {
 const planStep = (id: string, title: string) => ({
   id,
   title,
-  detail: "d",
-  files: ["f.ts"],
+  detail: 'd',
+  files: ['f.ts'],
 });
 
 const validPlanPayload = {
-  markdown: "# Plan (refined)",
-  steps: [planStep("s1", "First"), planStep("s2", "Second")],
+  markdown: '# Plan (refined)',
+  steps: [planStep('s1', 'First'), planStep('s2', 'Second')],
 };
 
-const planTurnJson = (reply: string) =>
-  JSON.stringify({ reply, plan: validPlanPayload });
+const planTurnJson = (reply: string) => JSON.stringify({ reply, plan: validPlanPayload });
 
 const planNodeRow = async (flowId: string) =>
   must(
     await testGet<{ id: string; input: string | null }>(
       `SELECT id, input FROM nodes WHERE flow_id=$1 AND node_key=$2`,
       flowId,
-      NODE_KEYS.PLAN,
+      NODE_KEYS.PLAN
     ),
-    `plan node of ${flowId}`,
+    `plan node of ${flowId}`
   );
 
 const insertPlanArtifact = async (flowId: string, nodeId: string, version = 1): Promise<void> => {
@@ -329,11 +340,11 @@ const insertPlanArtifact = async (flowId: string, nodeId: string, version = 1): 
     `art_plan_${flowId}_${version}`,
     nodeId,
     flowId,
-    "plan",
+    'plan',
     version,
-    "# Plan",
+    '# Plan',
     JSON.stringify({ steps: validPlanPayload.steps }),
-    db.now(),
+    db.now()
   );
 };
 
@@ -342,18 +353,24 @@ async function seedPlanFlow(index: number): Promise<string> {
   const templateId = await templateStore.create(
     {
       name: `plan-retry fixture ${index}`,
-      trigger: { type: "manual", task_type: "jira" },
-      nodes: [{ key: NODE_KEYS.PLAN, nodeTemplateId: "nt_plan", trigger: { type: "manual", wait_for_approval: true } }],
+      trigger: { type: 'manual', task_type: 'jira' },
+      nodes: [{ key: NODE_KEYS.PLAN, nodeTemplateId: 'nt_plan', trigger: { type: 'manual', wait_for_approval: true } }],
       edges: [],
     },
-    { skipLint: true },
+    { skipLint: true }
   );
   const taskId = `task_plan_retry_${index}`;
   await testRun(
     `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
-    taskId, "jira", `PR-${index}`, "plan retry test", "open", "task", "P2",
+    taskId,
+    'jira',
+    `PR-${index}`,
+    'plan retry test',
+    'open',
+    'task',
+    'P2'
   );
-  return flowEngine.create(taskId, "https://git.example.com/o/r", `plan-retry fixture ${index}`, {
+  return flowEngine.create(taskId, 'https://git.example.com/o/r', `plan-retry fixture ${index}`, {
     templateId,
   });
 }
@@ -363,18 +380,18 @@ const lifecycleMessages = async (flowId: string, nodeId: string): Promise<string
     await testAll<{ message: string }>(
       `SELECT message FROM events WHERE flow_id=$1 AND node_id=$2 AND type='lifecycle' ORDER BY created_at`,
       flowId,
-      nodeId,
+      nodeId
     )
-  ).map((r) => r.message);
+  ).map(r => r.message);
 
-describe("retryNode — plan node chat replay", () => {
-  it("replays a recorded turn via the chat refiner and lands awaiting_approval", async () => {
+describe('retryNode — plan node chat replay', () => {
+  it('replays a recorded turn via the chat refiner and lands awaiting_approval', async () => {
     const flowId = await seedPlanFlow(1);
     const plan = await planNodeRow(flowId);
     await insertPlanArtifact(flowId, plan.id);
     const recorded = PlanInput.parse({
-      turnUserMessage: "move step 2 below step 1",
-      previousStatus: "awaiting_approval",
+      turnUserMessage: 'move step 2 below step 1',
+      previousStatus: 'awaiting_approval',
       planTurnKind: PlanTurnKind.Whole,
       model: null,
     });
@@ -382,49 +399,49 @@ describe("retryNode — plan node chat replay", () => {
       `UPDATE nodes SET status='failed', input=$1, updated_at=$2 WHERE id=$3`,
       JSON.stringify(recorded),
       db.now(),
-      plan.id,
+      plan.id
     );
-    stub.pushResult(planTurnJson("Moved step 2 below step 1."));
+    stub.pushResult(planTurnJson('Moved step 2 below step 1.'));
 
     void flowEngine.retries.retryNode(flowId, NODE_KEYS.PLAN);
 
     await until(
-      async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === "awaiting_approval",
-      "plan retry to finish",
-      1000,
+      async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === 'awaiting_approval',
+      'plan retry to finish',
+      1000
     );
     expect(stub.prompts.length).toBeGreaterThan(0);
-    expect(stub.prompts.some((p) => p.includes("move step 2 below step 1"))).toBe(true);
+    expect(stub.prompts.some(p => p.includes('move step 2 below step 1'))).toBe(true);
     expect(await lifecycleMessages(flowId, plan.id)).toContain(`retrying ${NODE_KEYS.PLAN}`);
   });
 
-  it("with no recorded turn reverts to pending and emits plan chat ready", async () => {
+  it('with no recorded turn reverts to pending and emits plan chat ready', async () => {
     const flowId = await seedPlanFlow(2);
     const plan = await planNodeRow(flowId);
     await testRun(
       `UPDATE nodes SET status='failed', input=$1, updated_at=$2 WHERE id=$3`,
       JSON.stringify(PlanInput.parse({ turnUserMessage: null, previousStatus: null })),
       db.now(),
-      plan.id,
+      plan.id
     );
 
     void flowEngine.retries.retryNode(flowId, NODE_KEYS.PLAN);
 
     await until(
-      async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === "pending",
-      "plan retry to revert to pending",
+      async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === 'pending',
+      'plan retry to revert to pending'
     );
     // the status write and the lifecycle line are separate writes — poll the
     // line instead of reading it the instant the status flips
     await until(
       async () => (await lifecycleMessages(flowId, plan.id)).includes(PLAN_CHAT_READY_LIFECYCLE),
-      "the plan chat ready lifecycle line",
+      'the plan chat ready lifecycle line'
     );
-    expect(await nodeStatus(flowId, NODE_KEYS.PLAN)).toBe("pending");
+    expect(await nodeStatus(flowId, NODE_KEYS.PLAN)).toBe('pending');
     expect(await lifecycleMessages(flowId, plan.id)).toContain(PLAN_CHAT_READY_LIFECYCLE);
   });
 
-  it("with no recorded turn but an existing plan version reverts to awaiting_approval", async () => {
+  it('with no recorded turn but an existing plan version reverts to awaiting_approval', async () => {
     const flowId = await seedPlanFlow(3);
     const plan = await planNodeRow(flowId);
     await insertPlanArtifact(flowId, plan.id);
@@ -432,22 +449,22 @@ describe("retryNode — plan node chat replay", () => {
       `UPDATE nodes SET status='failed', input=$1, updated_at=$2 WHERE id=$3`,
       JSON.stringify(PlanInput.parse({ turnUserMessage: null, previousStatus: null })),
       db.now(),
-      plan.id,
+      plan.id
     );
 
     void flowEngine.retries.retryNode(flowId, NODE_KEYS.PLAN);
 
     await until(
-      async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === "awaiting_approval",
-      "plan retry to revert to awaiting_approval",
+      async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === 'awaiting_approval',
+      'plan retry to revert to awaiting_approval'
     );
     // the status write and the lifecycle line are separate writes — poll the
     // line instead of reading it the instant the status flips
     await until(
       async () => (await lifecycleMessages(flowId, plan.id)).includes(PLAN_CHAT_READY_LIFECYCLE),
-      "the plan chat ready lifecycle line",
+      'the plan chat ready lifecycle line'
     );
-    expect(await nodeStatus(flowId, NODE_KEYS.PLAN)).toBe("awaiting_approval");
+    expect(await nodeStatus(flowId, NODE_KEYS.PLAN)).toBe('awaiting_approval');
     expect(await lifecycleMessages(flowId, plan.id)).toContain(PLAN_CHAT_READY_LIFECYCLE);
   });
 });

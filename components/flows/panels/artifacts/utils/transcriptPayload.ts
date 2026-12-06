@@ -16,20 +16,18 @@ export interface TranscriptPayloadView {
   truncated: boolean;
 }
 
-const strOf = (value: unknown): string | null =>
-  typeof value === "string" && value ? value : null;
+const strOf = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
-const numOf = (value: unknown): number | null =>
-  typeof value === "number" && Number.isFinite(value) ? value : null;
+const numOf = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
 const callOf = (value: unknown): TranscriptCallView | null => {
-  if (value == null || typeof value !== "object" || Array.isArray(value)) return null;
+  if (value == null || typeof value !== 'object' || Array.isArray(value)) return null;
   const o = value as Record<string, unknown>;
   const name = strOf(o.name);
   if (name == null) return null;
   return {
     name,
-    status: strOf(o.status) ?? "completed",
+    status: strOf(o.status) ?? 'completed',
     durationMs: numOf(o.durationMs),
     summary: strOf(o.summary),
   };
@@ -42,7 +40,7 @@ export const parseTranscriptPayload = (content: string): TranscriptPayloadView |
   } catch {
     return null;
   }
-  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const o = parsed as Record<string, unknown>;
   if (!Array.isArray(o.calls)) return null;
   const calls = o.calls.map(callOf).filter((c): c is TranscriptCallView => c != null);

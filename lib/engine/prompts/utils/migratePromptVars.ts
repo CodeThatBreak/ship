@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * One-time rewrite of built-in prompt variable tokens (doc §4 of
@@ -19,25 +19,25 @@ import "server-only";
  */
 
 export const PROMPT_VAR_RENAMES: Readonly<Record<string, string>> = {
-  ticket: "task.context",
-  ticket_type: "task.type",
-  ticket_key: "task.key",
-  ticket_summary: "task.summary",
-  ticket_prd: "task.context",
-  dev_instructions: "dev.message",
-  guidance: "dev.message",
-  feedback: "dev.message",
-  context: "plan.context",
-  plan: "plan.approved",
-  checklist: "plan.checklist",
-  branch: "run.branch",
-  mode: "run.mode",
-  diff: "mr.diff",
-  comments: "mr.comments",
-  logs: "ci.logs",
-  pipelineId: "ci.pipelineId",
-  contract: "engine.contract",
-  setup_note: "run.setupNote",
+  ticket: 'task.context',
+  ticket_type: 'task.type',
+  ticket_key: 'task.key',
+  ticket_summary: 'task.summary',
+  ticket_prd: 'task.context',
+  dev_instructions: 'dev.message',
+  guidance: 'dev.message',
+  feedback: 'dev.message',
+  context: 'plan.context',
+  plan: 'plan.approved',
+  checklist: 'plan.checklist',
+  branch: 'run.branch',
+  mode: 'run.mode',
+  diff: 'mr.diff',
+  comments: 'mr.comments',
+  logs: 'ci.logs',
+  pipelineId: 'ci.pipelineId',
+  contract: 'engine.contract',
+  setup_note: 'run.setupNote',
 };
 
 /**
@@ -48,7 +48,7 @@ export const PROMPT_VAR_RENAMES: Readonly<Record<string, string>> = {
  * `{{task.context}}` block, so a stored `{{task.prd}}` ref migrates there.
  */
 export const PROMPT_VAR_DOTTED_RENAMES: Readonly<Record<string, string>> = {
-  "task.prd": "task.context",
+  'task.prd': 'task.context',
 };
 
 /**
@@ -60,11 +60,11 @@ export const PROMPT_VAR_DOTTED_RENAMES: Readonly<Record<string, string>> = {
  * the row's node kind pass the right target; the default is the developer
  * meaning.
  */
-export type InstructionsRenameTarget = "dev.message" | "run.implementNote";
+export type InstructionsRenameTarget = 'dev.message' | 'run.implementNote';
 
 const CONTEXT_RENAMES: Readonly<Record<InstructionsRenameTarget, string>> = {
-  "dev.message": "dev.message",
-  "run.implementNote": "run.implementNote",
+  'dev.message': 'dev.message',
+  'run.implementNote': 'run.implementNote',
 };
 
 /** Options for {@link migratePromptVarsText}. */
@@ -82,7 +82,8 @@ export interface MigratePromptVarsOptions {
 const PROMPT_VAR_TOKEN = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
 
 /** An exact dotted token from {@link PROMPT_VAR_DOTTED_RENAMES}, e.g. `{{task.prd}}`. */
-const dottedTokenPattern = (name: string): RegExp => new RegExp(`\\{\\{\\s*${name.replace(/\./g, "\\.")}\\s*\\}\\}`, "g");
+const dottedTokenPattern = (name: string): RegExp =>
+  new RegExp(`\\{\\{\\s*${name.replace(/\./g, '\\.')}\\s*\\}\\}`, 'g');
 
 /**
  * Rewrite every old built-in token in `text` to its canonical dotted name.
@@ -90,14 +91,11 @@ const dottedTokenPattern = (name: string): RegExp => new RegExp(`\\{\\{\\s*${nam
  * makes idempotency structural (a second pass over already-migrated text
  * finds no old tokens and returns null again).
  */
-export function migratePromptVarsText(
-  text: string,
-  opts?: MigratePromptVarsOptions,
-): string | null {
-  const instructionsTo = CONTEXT_RENAMES[opts?.instructionsTo ?? "dev.message"];
+export function migratePromptVarsText(text: string, opts?: MigratePromptVarsOptions): string | null {
+  const instructionsTo = CONTEXT_RENAMES[opts?.instructionsTo ?? 'dev.message'];
   let changed = false;
   let out = text.replace(PROMPT_VAR_TOKEN, (token, name: string) => {
-    const canonical = name === "instructions" ? instructionsTo : PROMPT_VAR_RENAMES[name];
+    const canonical = name === 'instructions' ? instructionsTo : PROMPT_VAR_RENAMES[name];
     if (canonical === undefined) {
       return token;
     }

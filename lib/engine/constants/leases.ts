@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Durable lease budget (engine overhaul step 03, Invariant 2): liveness of a

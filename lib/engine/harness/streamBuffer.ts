@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
+import { db } from '../../db/app';
 
 type TextBuf = {
   /** Uncapped accumulation before the first cap breach */
@@ -20,9 +20,9 @@ export class StreamBuffer {
   private static readonly THINKING_CAP = 4000;
   private static readonly ASSISTANT_CAP = 20000;
 
-  private readonly bufs: Record<"thinking" | "assistant", TextBuf> = {
-    thinking: { content: "", head: "", tail: "", omitted: 0, timer: null },
-    assistant: { content: "", head: "", tail: "", omitted: 0, timer: null },
+  private readonly bufs: Record<'thinking' | 'assistant', TextBuf> = {
+    thinking: { content: '', head: '', tail: '', omitted: 0, timer: null },
+    assistant: { content: '', head: '', tail: '', omitted: 0, timer: null },
   };
 
   constructor(
@@ -31,8 +31,8 @@ export class StreamBuffer {
     private readonly runId: string
   ) {}
 
-  private static capFor(kind: "thinking" | "assistant"): number {
-    return kind === "thinking" ? StreamBuffer.THINKING_CAP : StreamBuffer.ASSISTANT_CAP;
+  private static capFor(kind: 'thinking' | 'assistant'): number {
+    return kind === 'thinking' ? StreamBuffer.THINKING_CAP : StreamBuffer.ASSISTANT_CAP;
   }
 
   private static appendDelta(b: TextBuf, delta: string, cap: number): void {
@@ -44,7 +44,7 @@ export class StreamBuffer {
       b.head = b.content.slice(0, headLen);
       b.tail = b.content.slice(-tailLen);
       b.omitted = b.content.length - cap;
-      b.content = "";
+      b.content = '';
       return;
     }
     b.omitted += delta.length;
@@ -57,29 +57,25 @@ export class StreamBuffer {
 
   private static textOf(b: TextBuf): string {
     if (b.omitted === 0) return b.content;
-    return (
-      b.head +
-      `\n… [${b.omitted.toLocaleString()} chars omitted] …\n` +
-      b.tail
-    );
+    return b.head + `\n… [${b.omitted.toLocaleString()} chars omitted] …\n` + b.tail;
   }
 
-  private flush(kind: "thinking" | "assistant"): void {
+  private flush(kind: 'thinking' | 'assistant'): void {
     const b = this.bufs[kind];
     if (b.timer) {
       clearTimeout(b.timer);
       b.timer = null;
     }
     const text = StreamBuffer.textOf(b);
-    b.content = "";
-    b.head = "";
-    b.tail = "";
+    b.content = '';
+    b.head = '';
+    b.tail = '';
     b.omitted = 0;
     if (!text) return;
     void db.emitEvent(this.flowId, this.nodeId, kind, text, { run_id: this.runId });
   }
 
-  push(kind: "thinking" | "assistant", delta: string): void {
+  push(kind: 'thinking' | 'assistant', delta: string): void {
     const b = this.bufs[kind];
     StreamBuffer.appendDelta(b, delta, StreamBuffer.capFor(kind));
     if (!b.timer) b.timer = setTimeout(() => this.flush(kind), StreamBuffer.FLUSH_MS);
@@ -91,7 +87,7 @@ export class StreamBuffer {
   }
 
   flushAll(): void {
-    this.flush("thinking");
-    this.flush("assistant");
+    this.flush('thinking');
+    this.flush('assistant');
   }
 }

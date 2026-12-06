@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The expression's current value, evaluated server-side against real context
  * (the template's most recent run's flow context — or a canned sample derived
@@ -9,30 +9,26 @@
  * keeps the last value on screen while the next one loads, and the hook is
  * inert without a template or an expression (no context to evaluate against).
  */
-import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { apiFetch } from "@/hooks/localApiToken";
-import { PREVIEW_DEBOUNCE_MS } from "./constants";
-import { useDebouncedValue } from "./useDebouncedValue";
-import type { PreviewScope, PreviewState } from "./types";
+import { useQuery, keepPreviousData } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { apiFetch } from '@/hooks/localApiToken';
+import { PREVIEW_DEBOUNCE_MS } from './constants';
+import { useDebouncedValue } from './useDebouncedValue';
+import type { PreviewScope, PreviewState } from './types';
 
 interface PreviewResponse {
   ok?: boolean;
   value?: unknown;
   error?: string;
-  source?: "run" | "sample";
+  source?: 'run' | 'sample';
 }
 
 /** The preview endpoint is 200-only for evaluated expressions — an
  *  `ok: false` body carries the JSONata error the line should show. */
-async function requestPreview(
-  templateId: string,
-  scope: PreviewScope,
-  expr: string,
-): Promise<PreviewState> {
+async function requestPreview(templateId: string, scope: PreviewScope, expr: string): Promise<PreviewState> {
   const res = await apiFetch(`/api/templates/${templateId}/preview`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ expr, scope }),
   });
   const d = (await res.json().catch(() => null)) as PreviewResponse | null;
@@ -57,16 +53,16 @@ export interface ExpressionPreview {
 
 export function useExpressionPreview(
   expr: string | null,
-  opts: { templateId?: string; scope?: PreviewScope },
+  opts: { templateId?: string; scope?: PreviewScope }
 ): ExpressionPreview {
-  const { templateId, scope = "context" } = opts;
-  const debounced = useDebouncedValue((expr ?? "").trim(), PREVIEW_DEBOUNCE_MS);
+  const { templateId, scope = 'context' } = opts;
+  const debounced = useDebouncedValue((expr ?? '').trim(), PREVIEW_DEBOUNCE_MS);
   const enabled = Boolean(templateId && debounced);
 
   const query = useQuery({
-    queryKey: queryKeys.templates.preview(templateId ?? "", scope, debounced),
+    queryKey: queryKeys.templates.preview(templateId ?? '', scope, debounced),
     queryFn: () => {
-      if (!templateId) throw new Error("templateId is required");
+      if (!templateId) throw new Error('templateId is required');
       return requestPreview(templateId, scope, debounced);
     },
     enabled,
@@ -82,10 +78,7 @@ export function useExpressionPreview(
     : query.isError
       ? {
           loading: false,
-          error:
-            query.error instanceof Error
-              ? query.error.message
-              : "preview failed. Try again",
+          error: query.error instanceof Error ? query.error.message : 'preview failed. Try again',
         }
       : (query.data ?? { loading: query.isFetching });
 

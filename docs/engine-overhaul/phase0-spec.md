@@ -17,7 +17,7 @@ co-designed doc). Every item below is verified against current code anchors.
     `resolveNode.ts:101,126` (all via the `mrTargetResolver` singleton in
     `lib/engine/nodes/shared/mrTargetResolver.ts`).
 - `branchStore` (`lib/engine/nodes/kinds/build/branchStore/branchStore.ts`): `upsert(flowId, name,
-  { title, status, mrUrl, mrIid, gitBranch }, tx?)`, `gitBranch(flowId, name)`,
+{ title, status, mrUrl, mrIid, gitBranch }, tx?)`, `gitBranch(flowId, name)`,
   `latestWithMr(flowId)`.
 - Host port: `GitHostService.listChangeRequestsByBranch(repoUrl, sourceBranch)` returns
   `ChangeRequest[]` (`{ id, number, title, state, webUrl, sourceBranch, targetBranch, sha, ... }`).
@@ -28,7 +28,7 @@ co-designed doc). Every item below is verified against current code anchors.
 - GitLab client already sends `state=opened`; the FakeGitHost client does NOT filter state
   (its `mergeMr` flips a scripted MR to `"merged"`), so the resolver must filter open states itself.
 - Adoption-row precedent (`mergeRequestService.create`): `branchStore.upsert(flowId, branchName,
-  { mrUrl: cr.webUrl, mrIid: cr.number, status: "approved" })` — note Phase 0 adoption uses
+{ mrUrl: cr.webUrl, mrIid: cr.number, status: "approved" })` — note Phase 0 adoption uses
   status `done` per the doc.
 - Event precedent: `db.emitEvent(flow.id, null, "lifecycle", msg, data?)` — `null` nodeId = flow-level.
 - Default-branch precedent: `ctx.repo?.defaultBranch ?? "main"` (`mergeRequestService.create`).
@@ -76,10 +76,10 @@ Named-branch path (doc A0/A1–A5):
 4. **Target preference:** prefer the MR whose `targetBranch === (ctx.repo?.defaultBranch ?? "main")`,
    else the first remaining (A5). The adoption event names the chosen MR.
 5. **Write-through:** `upsert(flowId, name, { gitBranch: cr.sourceBranch, mrIid: cr.number,
-   mrUrl: cr.webUrl, status: "done" })` — existing row adopts in place, else a new row
+mrUrl: cr.webUrl, status: "done" })` — existing row adopts in place, else a new row
    (A2/A3). Host errors from `forRepo`/`listChangeRequestsByBranch` propagate (A6/A7).
 6. **One flow-level event:** after the upsert, `db.emitEvent(flowId, null, "lifecycle",
-   "Change request adopted for branch X: <cr.webUrl>")` — flow-level (null nodeKey), naming
+"Change request adopted for branch X: <cr.webUrl>")` — flow-level (null nodeKey), naming
    the branch and the chosen MR (C1/A4). Fired only on the adoption path (never on the fast
    path), so the second resolve takes the DB fast path and the event fires exactly once (C2).
 7. Return `{ mrIid: cr.number, mrBranch: cr.sourceBranch }`.
@@ -89,7 +89,7 @@ Unnamed path — **stays DB-only, never contacts the host** (B4 — pinned by te
 1. `ctx.flow.mrIid` → return flow-level MR (unchanged).
 2. else `latestBranchMrOf(flowId)` — adopted rows are ordinary branch facts, so they are
    reachable here (A-R2); empty → throw the neutral `no merge request yet — name a branch
-   with an open MR or run a build first` (F-R2, replacing the build sermon).
+with an open MR or run a build first` (F-R2, replacing the build sermon).
 
 Containment (C3): no changes needed — the built-in `approve_build` path never calls the
 resolver; do not add any branch-fact enumeration there.

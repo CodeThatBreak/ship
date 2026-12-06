@@ -1,10 +1,10 @@
-"use client";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { Node } from "@/types/flow";
-import { Badge } from "@/components/ui/badge";
-import { uncachedInputTokens } from "@/lib/usage";
-import { fmtDuration, fmtTokens } from "@/lib/format";
-import { formatCostCents } from "../../utils/costFormat";
+'use client';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { Node } from '@/types/flow';
+import { Badge } from '@/components/ui/badge';
+import { uncachedInputTokens } from '@/lib/usage';
+import { fmtDuration, fmtTokens } from '@/lib/format';
+import { formatCostCents } from '../../utils/costFormat';
 
 /** One node run row as the engine rolls them up (`NodeCost.runs`). */
 interface CostRun {
@@ -40,18 +40,31 @@ export function CostChip({ node }: { node: Node }) {
     const output = r.output_tokens ?? 0;
     const cacheRead = r.cache_read_tokens ?? 0;
     const cacheWrite = r.cache_write_tokens ?? 0;
-    return { i: i + 1, status: r.status, model: r.model, durationMs: r.duration_ms, input, output, cacheRead, cacheWrite, total: input + output + cacheRead + cacheWrite, costCents: r.cost_cents };
+    return {
+      i: i + 1,
+      status: r.status,
+      model: r.model,
+      durationMs: r.duration_ms,
+      input,
+      output,
+      cacheRead,
+      cacheWrite,
+      total: input + output + cacheRead + cacheWrite,
+      costCents: r.cost_cents,
+    };
   });
-  const priced = rows.some((r) => r.costCents != null);
+  const priced = rows.some(r => r.costCents != null);
   const totalTok = rows.reduce((s, r) => s + r.total, 0);
   const totalMs = rows.reduce((s, r) => s + (r.durationMs ?? 0), 0);
 
   const meta = [
-    `${runs.length} run${runs.length > 1 ? "s" : ""}`,
-    fmtTokens(totalTok) !== "—" ? `${fmtTokens(totalTok)} tok` : null,
-    fmtDuration(totalMs) !== "—" ? fmtDuration(totalMs) : null,
-    priced ? formatCostCents(cost.totalCents) : "cost n/a",
-  ].filter(Boolean).join(" · ");
+    `${runs.length} run${runs.length > 1 ? 's' : ''}`,
+    fmtTokens(totalTok) !== '—' ? `${fmtTokens(totalTok)} tok` : null,
+    fmtDuration(totalMs) !== '—' ? fmtDuration(totalMs) : null,
+    priced ? formatCostCents(cost.totalCents) : 'cost n/a',
+  ]
+    .filter(Boolean)
+    .join(' · ');
 
   return (
     <Tooltip>
@@ -74,13 +87,15 @@ export function CostChip({ node }: { node: Node }) {
             </tr>
           </thead>
           <tbody>
-            {rows.map((r) => (
+            {rows.map(r => (
               <tr key={r.i} className="border-t border-background/15">
                 <td className="px-2.5 py-0.5 opacity-70">{r.i}</td>
-                <td className="max-w-[180px] truncate px-2.5 py-0.5">{r.model ?? "unknown"}</td>
+                <td className="max-w-[180px] truncate px-2.5 py-0.5">{r.model ?? 'unknown'}</td>
                 <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(r.input)}</td>
                 <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(r.output)}</td>
-                <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(r.cacheRead + r.cacheWrite)}</td>
+                <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">
+                  {fmtTokens(r.cacheRead + r.cacheWrite)}
+                </td>
                 <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(r.total)}</td>
                 <td className="px-2.5 py-0.5 text-right opacity-70">{fmtDuration(r.durationMs)}</td>
                 <td className="px-2.5 py-0.5 text-right">
@@ -91,12 +106,20 @@ export function CostChip({ node }: { node: Node }) {
             <tr className="border-t border-background/15 font-medium">
               <td className="px-2.5 py-0.5" />
               <td className="px-2.5 py-0.5">total</td>
-              <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(rows.reduce((s, r) => s + r.input, 0))}</td>
-              <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(rows.reduce((s, r) => s + r.output, 0))}</td>
-              <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(rows.reduce((s, r) => s + r.cacheRead + r.cacheWrite, 0))}</td>
+              <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">
+                {fmtTokens(rows.reduce((s, r) => s + r.input, 0))}
+              </td>
+              <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">
+                {fmtTokens(rows.reduce((s, r) => s + r.output, 0))}
+              </td>
+              <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">
+                {fmtTokens(rows.reduce((s, r) => s + r.cacheRead + r.cacheWrite, 0))}
+              </td>
               <td className="px-2.5 py-0.5 text-right font-mono tabular-nums">{fmtTokens(totalTok)}</td>
               <td className="px-2.5 py-0.5 text-right opacity-70">{fmtDuration(totalMs)}</td>
-              <td className="px-2.5 py-0.5 text-right">{priced ? formatCostCents(cost.totalCents) : <span className="opacity-50">n/a</span>}</td>
+              <td className="px-2.5 py-0.5 text-right">
+                {priced ? formatCostCents(cost.totalCents) : <span className="opacity-50">n/a</span>}
+              </td>
             </tr>
           </tbody>
         </table>

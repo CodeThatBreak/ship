@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { PromptBlock, PromptTemplate } from "../../promptDefaults";
+import type { PromptBlock, PromptTemplate } from '../../promptDefaults';
 
 /** One rendered internal block — the modal shows these with char counts. */
 export interface RenderedBlock {
-  kind: PromptBlock["kind"];
+  kind: PromptBlock['kind'];
   text: string;
 }
 

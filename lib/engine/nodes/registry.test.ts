@@ -10,23 +10,20 @@
  * lib/config.ts, so setting it before the first `db` import isolates the
  * singleton (AGENTS.md §1 — never a real database).
  */
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { describe, expect, it } from "vitest";
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { describe, expect, it } from 'vitest';
 
 // Must run before any `db` import touches the connection — dynamic imports
 // below execute in statement order after the static ones hoist.
-process.env.DATABASE_PATH = path.join(
-  fs.mkdtempSync(path.join(os.tmpdir(), "devflow-node-registry-")),
-  "test.db",
-);
+process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'devflow-node-registry-')), 'test.db');
 
-const { nodeRegistry } = await import("./registry");
-const { NODE_KEYS } = await import("../constants/nodeKeys");
+const { nodeRegistry } = await import('./registry');
+const { NODE_KEYS } = await import('../constants/nodeKeys');
 
-describe("NodeDefinition engine-dispatch metadata (T3)", () => {
-  it("the first def holding each SDLC chain role is the built-in kind", () => {
+describe('NodeDefinition engine-dispatch metadata (T3)', () => {
+  it('the first def holding each SDLC chain role is the built-in kind', () => {
     const roles = {
       [NODE_KEYS.PLAN]: NODE_KEYS.PLAN,
       [NODE_KEYS.BUILD]: NODE_KEYS.BUILD,
@@ -34,25 +31,25 @@ describe("NodeDefinition engine-dispatch metadata (T3)", () => {
       [NODE_KEYS.RESOLVE]: NODE_KEYS.RESOLVE,
     } as const;
     for (const [role, expectedKey] of Object.entries(roles)) {
-      const def = nodeRegistry.all().find((d) => d.chainRole === role);
+      const def = nodeRegistry.all().find(d => d.chainRole === role);
       expect(def?.key, `chain role ${role}`).toBe(expectedKey);
     }
   });
 
-  it("the per-kind approval flags stay removed — approval is the central gate", () => {
+  it('the per-kind approval flags stay removed — approval is the central gate', () => {
     for (const def of nodeRegistry.all()) {
-      expect("builtinApproval" in def, `${def.key} carries builtinApproval`).toBe(false);
-      expect("supportsApprovalTrigger" in def, `${def.key} carries supportsApprovalTrigger`).toBe(false);
+      expect('builtinApproval' in def, `${def.key} carries builtinApproval`).toBe(false);
+      expect('supportsApprovalTrigger' in def, `${def.key} carries supportsApprovalTrigger`).toBe(false);
     }
   });
 
-  it("the pipeline kind is the single wait source the CI gate waits on", () => {
-    const sources = nodeRegistry.all().filter((d) => d.waitForKind);
-    expect(sources.map((d) => d.key)).toEqual([NODE_KEYS.PIPELINE]);
+  it('the pipeline kind is the single wait source the CI gate waits on', () => {
+    const sources = nodeRegistry.all().filter(d => d.waitForKind);
+    expect(sources.map(d => d.key)).toEqual([NODE_KEYS.PIPELINE]);
     expect(sources[0]?.waitForKind).toBe(NODE_KEYS.PIPELINE);
   });
 
-  it("the plan kind publishes the plan artifact as its first-class resource", () => {
+  it('the plan kind publishes the plan artifact as its first-class resource', () => {
     expect([...nodeRegistry.get(NODE_KEYS.PLAN).resourceArtifacts]).toEqual([NODE_KEYS.PLAN]);
   });
 });

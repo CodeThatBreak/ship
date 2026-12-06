@@ -58,8 +58,7 @@ const resolveChat = (node: Node): ComponentType | null => {
 /** The workspace serving this node — every node resolves to a panel; unknown
  *  declarative kinds get the generic panel and its capability-driven chat rail. */
 export function resolveNodePanel(node: Node): NodeWorkspace {
-  const panel = PANEL_BY_TYPE[node.type]
-    ?? (node.kind ? PANEL_BY_KIND[node.kind] : undefined)
-    ?? GenericDeclarativePanel;
+  const panel =
+    PANEL_BY_TYPE[node.type] ?? (node.kind ? PANEL_BY_KIND[node.kind] : undefined) ?? GenericDeclarativePanel;
   return { panel, chat: resolveChat(node) };
 }

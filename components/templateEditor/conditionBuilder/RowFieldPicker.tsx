@@ -1,12 +1,12 @@
-"use client";
+'use client';
 /**
  * The field editor under a condition row (the "Choose a field" state): the
  * path is typed — there is no pick list — and Apply commits it to the row.
  * Drafts locally, so a half-typed path never compiles.
  */
-import { useState } from "react";
-import { Button } from "../../ui/button";
-import { Input } from "../../ui/input";
+import { useState } from 'react';
+import { Button } from '../../ui/button';
+import { Input } from '../../ui/input';
 
 export function RowFieldPicker({
   path,
@@ -29,25 +29,20 @@ export function RowFieldPicker({
         value={draft}
         placeholder="Type a field, for example payload.event"
         className="font-mono text-[12px]"
-        onChange={(e) => setDraft(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter") {
+        onChange={e => setDraft(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Enter') {
             e.preventDefault();
             onApply(draft);
           }
-          if (e.key === "Escape") {
+          if (e.key === 'Escape') {
             e.preventDefault();
             onCancel();
           }
         }}
       />
       <div className="flex items-center justify-end gap-1">
-        <Button
-          variant="ghost"
-          size="xs"
-          className="text-muted-foreground"
-          onClick={onCancel}
-        >
+        <Button variant="ghost" size="xs" className="text-muted-foreground" onClick={onCancel}>
           Cancel
         </Button>
         <Button variant="secondary" size="xs" onClick={() => onApply(draft)}>

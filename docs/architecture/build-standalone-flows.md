@@ -14,7 +14,7 @@ The build node was never given the isolation treatment its downstream siblings g
 plan ([`resolve-external-branch.md`](./resolve-external-branch.md)) and the pipeline plan
 ([`pipeline-external-watch.md`](./pipeline-external-watch.md)) made "name a branch and it works"
 and "create the flow and it listens/watches" first-class, but the build — the stage that
-*produces* the branch and the MR — still assumes the SDLC chain around it in three places: its
+_produces_ the branch and the MR — still assumes the SDLC chain around it in three places: its
 MR-create effect throws when the template has no pipeline gate, its trigger path can only read a
 plan-node artifact, and its chat rail throws instead of hinting. The net effect: a **gateless
 build-led custom template is structurally unable to complete** — the build finishes, MR creation
@@ -67,13 +67,13 @@ Gaps found by evaluating `BuildNode` outside the SDLC chain, with code anchors:
    `no plan to build — approve the plan first` (a plan-node sermon in a template that has **no
    plan node**), and `startNodeStage` contains it as a failed node at creation
    (`lib/engine/runtime/staging/stageRunner.ts` — the generic `stageError` catch). The
-   template's `input_map` cannot rescue it: `runNode` applies the map *after* `triggerRuns`
+   template's `input_map` cannot rescue it: `runNode` applies the map _after_ `triggerRuns`
    (`stageRunner.ts` — materialization at the trigger, mapping at the run).
 
 3. **The plan has no attach lever for a standalone build.** `approvedPlan` reads only the plan
    node's artifacts (`latestArtifact(flowId, "plan", { nodeType: NODE_KEYS.PLAN })`), so a
    `start → build` template's start-contract artifact can never feed the build. The levers that
-   *do* work today are API/templating-only and documented nowhere: `run_node` with an explicit
+   _do_ work today are API/templating-only and documented nowhere: `run_node` with an explicit
    `input.plan`, and the manual path's `input_map` (`runNodeManual` → `runNode` → the mapped
    field wins over the raw input — `lib/engine/runtime/staging/utils/evalInputMap.ts`). The
    engine-trigger path has no fallback at all.
@@ -82,8 +82,8 @@ Gaps found by evaluating `BuildNode` outside the SDLC chain, with code anchors:
    `approvedPlan` directly (`lib/engine/nodes/kinds/build/buildNode.ts`); planless → the raw
    throw → the chat route answers 500. The C5 hint pattern (pipeline's `PIPELINE_CHAT_HINT`,
    resolve's `RESOLVE_CHAT_HINT`) never reached build — the throw is pinned as deliberate
-   (`lib/engine/nodes/chatFirstTurn.test.ts`: *a never-run build with no approved plan refuses
-   with the trigger's error*), but that pin predates the pattern. The rail even labels the send
+   (`lib/engine/nodes/chatFirstTurn.test.ts`: _a never-run build with no approved plan refuses
+   with the trigger's error_), but that pin predates the pattern. The rail even labels the send
    button **"Start build"** (`startLabel`), inviting the 500. (`converse` already degrades
    gracefully with no agent — `agentRunNode.ts`.)
 
@@ -99,23 +99,23 @@ Gaps found by evaluating `BuildNode` outside the SDLC chain, with code anchors:
    the plan node. Same drift class the domain-constant rules target.
 
 7. **The doc lies in one place and is silent in others.** `build-node.md`'s "Retries and guards"
-   still says the refine fallback *"falls back to a full build with the feedback as a developer
-   note"* — the code refuses loudly when no plan artifact exists (the step-05 change,
-   `buildNode.ts`: *refuses loudly instead*). The doc nowhere states the always-MR stance, the
+   still says the refine fallback _"falls back to a full build with the feedback as a developer
+   note"_ — the code refuses loudly when no plan artifact exists (the step-05 change,
+   `buildNode.ts`: _refuses loudly instead_). The doc nowhere states the always-MR stance, the
    plan-nodeType constraint, or any standalone lever.
 
 ## Design decisions
 
-| Decision | Choice | Why |
-| --- | --- | --- |
-| Gateless MR-create | **Drop the `no pipeline gate node` throw** in `mrCreateSequence`: the sequence enqueues `mr_create` with `gateKey`/`reviewKey` as null (the payload schema already nullable), the handler creates the MR, and `advanceFrom` walks the template's edges — gateless, none, so the flow stays `active` with its flow-level MR | Everything beneath the throw is already null-tolerant; the gate is needed only for the gate/review reset (null-skipping) and the advance (template-driven); matches the delivered E-R1/R2 posture — the *useful* work proceeds, the missing consumer is skipped, nothing throws |
-| Entry-build plan source | `BuildTriggerPlanner.triggerRuns` falls back to the node template's `input_map.plan` (evaluated over the flow context through a new narrow `NodeSupport` accessor that reuses the shared `evalJsonata`/`evalInputMapOver` path) when no plan-node artifact exists; **the artifact wins over the map** | Node-owned fallback (AGENTS §3.2 — the planner lives in the kind); makes the J1 shape composable (auto entry build + `input_map.plan` runs at creation); the manual path already behaves this way — one behavior for both trigger paths |
-| Misconfiguration lint | An **entry-position** build node (no incoming `next` edges) with an `auto` trigger and **no** `input_map.plan` mapping is blocked at template save/validate/import — structure lint; `GraphStructureNode` gains an optional `inputMap` field (mirroring the H7 `trigger` field) | The genuinely broken authoring shape (no artifact, no map) must fail at authoring time, not burn a failed node at every flow creation (H7 precedent). Manual and webhook/timer entry builds materialize at user/delivery time — no lint needed |
-| Chat first turn | Probe plan materializability (artifact **or** `input_map` plan — the same helper the planner fallback uses) before the first run; unresolvable → `BUILD_CHAT_HINT` reply, **no claim, no run** | The C5 pattern, verbatim; the "Start build"-labeled send button stops 500-ing. The pinned throw test flips — flagged as a deliberate behavior change |
-| Named-branch builds | `run()` honors `input.branchName`: resolve the branch fact (`branchStore.gitBranch` — the refine path's guard, reused), build **on it** (worktree bind / `startingRef`), the finalizer records it (`input.branchName ? gitBranch : detected` — the refine precedent); `mrCreateSequence` carries the recorded input's `branchName` into the `mr_create` payload (the named-row path) | "Name a branch and it works" — the same stance both siblings delivered; composes the whole loop on an adopted external branch: build on it → `create` **reuses the branch's existing MR** (its existing-CR-first lookup) → the gate watches it. The build becomes the fourth consumer of the branch-fact model with no new machinery |
-| Latest-plan reads unified | The refine-without-agent fallback reads through `approvedPlan` (nodeType-filtered) — one definition per kind | One "latest plan" per kind; the unfiltered read is unreachable drift |
-| Error copy | The no-plan errors go neutral and name the levers (lint message, trigger error, chat hint — each surface names its own affordances, no sermon) | The pipeline doc's C5/I2 precedent, applied to build's own upstream |
-| Always-MR stance | **Documented, unchanged.** The kind-level effect + the DoneHandler matrix mean a build node always intends one flow-level MR; MR-less code-change work belongs to declarative agent nodes | Coherent with the reconciler's MR-producing scope guard; the build's job is code → MR → gate |
+| Decision                  | Choice                                                                                                                                                                                                                                                                                                                                                                               | Why                                                                                                                                                                                                                                                                                                                                  |
+| ------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Gateless MR-create        | **Drop the `no pipeline gate node` throw** in `mrCreateSequence`: the sequence enqueues `mr_create` with `gateKey`/`reviewKey` as null (the payload schema already nullable), the handler creates the MR, and `advanceFrom` walks the template's edges — gateless, none, so the flow stays `active` with its flow-level MR                                                           | Everything beneath the throw is already null-tolerant; the gate is needed only for the gate/review reset (null-skipping) and the advance (template-driven); matches the delivered E-R1/R2 posture — the _useful_ work proceeds, the missing consumer is skipped, nothing throws                                                      |
+| Entry-build plan source   | `BuildTriggerPlanner.triggerRuns` falls back to the node template's `input_map.plan` (evaluated over the flow context through a new narrow `NodeSupport` accessor that reuses the shared `evalJsonata`/`evalInputMapOver` path) when no plan-node artifact exists; **the artifact wins over the map**                                                                                | Node-owned fallback (AGENTS §3.2 — the planner lives in the kind); makes the J1 shape composable (auto entry build + `input_map.plan` runs at creation); the manual path already behaves this way — one behavior for both trigger paths                                                                                              |
+| Misconfiguration lint     | An **entry-position** build node (no incoming `next` edges) with an `auto` trigger and **no** `input_map.plan` mapping is blocked at template save/validate/import — structure lint; `GraphStructureNode` gains an optional `inputMap` field (mirroring the H7 `trigger` field)                                                                                                      | The genuinely broken authoring shape (no artifact, no map) must fail at authoring time, not burn a failed node at every flow creation (H7 precedent). Manual and webhook/timer entry builds materialize at user/delivery time — no lint needed                                                                                       |
+| Chat first turn           | Probe plan materializability (artifact **or** `input_map` plan — the same helper the planner fallback uses) before the first run; unresolvable → `BUILD_CHAT_HINT` reply, **no claim, no run**                                                                                                                                                                                       | The C5 pattern, verbatim; the "Start build"-labeled send button stops 500-ing. The pinned throw test flips — flagged as a deliberate behavior change                                                                                                                                                                                 |
+| Named-branch builds       | `run()` honors `input.branchName`: resolve the branch fact (`branchStore.gitBranch` — the refine path's guard, reused), build **on it** (worktree bind / `startingRef`), the finalizer records it (`input.branchName ? gitBranch : detected` — the refine precedent); `mrCreateSequence` carries the recorded input's `branchName` into the `mr_create` payload (the named-row path) | "Name a branch and it works" — the same stance both siblings delivered; composes the whole loop on an adopted external branch: build on it → `create` **reuses the branch's existing MR** (its existing-CR-first lookup) → the gate watches it. The build becomes the fourth consumer of the branch-fact model with no new machinery |
+| Latest-plan reads unified | The refine-without-agent fallback reads through `approvedPlan` (nodeType-filtered) — one definition per kind                                                                                                                                                                                                                                                                         | One "latest plan" per kind; the unfiltered read is unreachable drift                                                                                                                                                                                                                                                                 |
+| Error copy                | The no-plan errors go neutral and name the levers (lint message, trigger error, chat hint — each surface names its own affordances, no sermon)                                                                                                                                                                                                                                       | The pipeline doc's C5/I2 precedent, applied to build's own upstream                                                                                                                                                                                                                                                                  |
+| Always-MR stance          | **Documented, unchanged.** The kind-level effect + the DoneHandler matrix mean a build node always intends one flow-level MR; MR-less code-change work belongs to declarative agent nodes                                                                                                                                                                                            | Coherent with the reconciler's MR-producing scope guard; the build's job is code → MR → gate                                                                                                                                                                                                                                         |
 
 ## The flow
 
@@ -186,81 +186,81 @@ flowchart TB
 
 ### A. Plan materialization
 
-| # | Case | Handling | Status |
-| --- | --- | --- | --- |
-| A1 | Plan-node artifact exists (the SDLC path) | `approvedPlan` wins over `input_map` — byte-identical SDLC (the map is the fallback, never the override) | current; precedence pinned (new test) |
-| A2 | No artifact, `input_map.plan` present, **auto** entry build | The planner's fallback materializes the run from the mapped plan at flow creation (J1-true) — the walk runs the build | new |
-| A3 | No artifact, `input_map.plan` present, manual/panel/API entry | `run_node` → inputMap merge fills `plan` (works today via the manual path — pinned so the two trigger paths cannot drift) | current; pinned (new test) |
-| A4 | No artifact, no map, **auto** entry build | **Blocked at template save/validate/import** by the structure lint; a pre-lint (already-saved) template fails at creation with the typed levers-naming error, contained as the node's `stageError` | new (lint); current (runtime failure, new copy) |
-| A5 | No artifact, no map, manual entry | The input contract violation — typed, names the field (`plan is required for a build (or pass feedback for a refine)`) | current |
-| A6 | `input_map` expression fails | Loud, names the field (existing `evalInputMapOver` behavior) | current |
-| A7 | `input_map.plan` evaluates to empty / non-string | The value never lands in the input (undefined-value skip) → A5's contract violation; the lint's presence-check does not save it at run time | current (mechanics); row new (documented) |
-| A8 | Corrupt plan artifact meta | The existing typed failure (`the approved plan artifact's meta does not satisfy the plan contract`) — unchanged; a mapped plan carries no meta to corrupt | current |
-| A9 | Plan artifact authored by a **non-plan** node | Invisible to the build (the nodeType filter) — and the refine fallback is unified onto the same filtered read, so it stops reaching across node kinds too | current (build); flagged behavior change (refine fallback, new) |
-| A10 | Manual/chat entry against a **draft** (unapproved) plan artifact | `approvedPlan` reads the latest artifact without checking the approval mark — the SDLC ordering is enforced by the edge, manual/chat entries build what is there | current (accepted; documented here for the first time) |
+| #   | Case                                                             | Handling                                                                                                                                                                                           | Status                                                          |
+| --- | ---------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| A1  | Plan-node artifact exists (the SDLC path)                        | `approvedPlan` wins over `input_map` — byte-identical SDLC (the map is the fallback, never the override)                                                                                           | current; precedence pinned (new test)                           |
+| A2  | No artifact, `input_map.plan` present, **auto** entry build      | The planner's fallback materializes the run from the mapped plan at flow creation (J1-true) — the walk runs the build                                                                              | new                                                             |
+| A3  | No artifact, `input_map.plan` present, manual/panel/API entry    | `run_node` → inputMap merge fills `plan` (works today via the manual path — pinned so the two trigger paths cannot drift)                                                                          | current; pinned (new test)                                      |
+| A4  | No artifact, no map, **auto** entry build                        | **Blocked at template save/validate/import** by the structure lint; a pre-lint (already-saved) template fails at creation with the typed levers-naming error, contained as the node's `stageError` | new (lint); current (runtime failure, new copy)                 |
+| A5  | No artifact, no map, manual entry                                | The input contract violation — typed, names the field (`plan is required for a build (or pass feedback for a refine)`)                                                                             | current                                                         |
+| A6  | `input_map` expression fails                                     | Loud, names the field (existing `evalInputMapOver` behavior)                                                                                                                                       | current                                                         |
+| A7  | `input_map.plan` evaluates to empty / non-string                 | The value never lands in the input (undefined-value skip) → A5's contract violation; the lint's presence-check does not save it at run time                                                        | current (mechanics); row new (documented)                       |
+| A8  | Corrupt plan artifact meta                                       | The existing typed failure (`the approved plan artifact's meta does not satisfy the plan contract`) — unchanged; a mapped plan carries no meta to corrupt                                          | current                                                         |
+| A9  | Plan artifact authored by a **non-plan** node                    | Invisible to the build (the nodeType filter) — and the refine fallback is unified onto the same filtered read, so it stops reaching across node kinds too                                          | current (build); flagged behavior change (refine fallback, new) |
+| A10 | Manual/chat entry against a **draft** (unapproved) plan artifact | `approvedPlan` reads the latest artifact without checking the approval mark — the SDLC ordering is enforced by the edge, manual/chat entries build what is there                                   | current (accepted; documented here for the first time)          |
 
 ### B. Chat first turn
 
-| # | Case | Handling | Status |
-| --- | --- | --- | --- |
-| B1 | Plan materializable (artifact or mapped) | First turn runs — the message is the build's prompt body against the materialized plan | current |
-| B2 | Nothing materializable | `BUILD_CHAT_HINT` reply — no claim, no run, no 500. **Flips the pinned throw** (`chatFirstTurn.test.ts` B-row) | new (flagged behavior change) |
-| B3 | Converse with no prior agent | The existing graceful `converse` reply (no state changes) | current |
-| B4 | Second turn after a run | The feedback refine (unchanged; its no-agent no-plan refusal keeps the loud copy but the hint names the same levers) | current; copy unified (new) |
+| #   | Case                                     | Handling                                                                                                             | Status                        |
+| --- | ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| B1  | Plan materializable (artifact or mapped) | First turn runs — the message is the build's prompt body against the materialized plan                               | current                       |
+| B2  | Nothing materializable                   | `BUILD_CHAT_HINT` reply — no claim, no run, no 500. **Flips the pinned throw** (`chatFirstTurn.test.ts` B-row)       | new (flagged behavior change) |
+| B3  | Converse with no prior agent             | The existing graceful `converse` reply (no state changes)                                                            | current                       |
+| B4  | Second turn after a run                  | The feedback refine (unchanged; its no-agent no-plan refusal keeps the loud copy but the hint names the same levers) | current; copy unified (new)   |
 
 ### C. Named-branch builds (`input.branchName` on a whole build)
 
-| # | Case | Handling | Status |
-| --- | --- | --- | --- |
-| C1 | Branch fact exists and carries `gitBranch` | The build runs **on it** (worktree bind locally / `startingRef` in cloud — the delivered origin-only worktree fallback resolves an origin-only branch); the finalizer records the named branch (`flows.mr_branch` = it, output.branch = it, diff artifact meta = it) | new |
-| C2 | Branch fact exists but carries no `gitBranch` | Typed error — the refine path's copy, reused for the whole build (`branch fact "X" has no git branch`) | new (whole build; current for refine) |
-| C3 | Unknown fact name | Typed error naming it — same throw shape as refine's commit-fix guard | new (whole build) |
-| C4 | Named-branch build + MR-create | The `mr_create` payload carries the recorded `branchName` → the **named-row path**: `branchStore.upsert` (mrUrl, mrIid, status `approved`) — and `create`'s existing-CR-first lookup **reuses** the branch's open MR instead of duplicating it | new |
-| C5 | The named fact is an **adopted external branch** (pipeline doc A-rows) | Full composition: resolver adoption (delivered) → build on the adopted branch → its MR reused → the gate watches it. Push permissions remain a host-level concern (the pipeline doc's C7 posture) | new (composition of delivered parts) |
-| C6 | SDLC chain runs | `branchName` is always null on the chain's build inputs → computed branch, flow-level MR path — byte-identical (pin) | current; pinned (new test) |
-| C7 | `branchName` + `feedback` (refine / commit-fix) | Unchanged semantics — the existing explicit-branch path | current |
-| C8 | Restart mid-build of a named-branch run | `recover`/`recoverBranch` prefers the recorded input's `branchName` (re-resolved through the fact) over the agent-reported branch | new (pin) |
+| #   | Case                                                                   | Handling                                                                                                                                                                                                                                                             | Status                                |
+| --- | ---------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| C1  | Branch fact exists and carries `gitBranch`                             | The build runs **on it** (worktree bind locally / `startingRef` in cloud — the delivered origin-only worktree fallback resolves an origin-only branch); the finalizer records the named branch (`flows.mr_branch` = it, output.branch = it, diff artifact meta = it) | new                                   |
+| C2  | Branch fact exists but carries no `gitBranch`                          | Typed error — the refine path's copy, reused for the whole build (`branch fact "X" has no git branch`)                                                                                                                                                               | new (whole build; current for refine) |
+| C3  | Unknown fact name                                                      | Typed error naming it — same throw shape as refine's commit-fix guard                                                                                                                                                                                                | new (whole build)                     |
+| C4  | Named-branch build + MR-create                                         | The `mr_create` payload carries the recorded `branchName` → the **named-row path**: `branchStore.upsert` (mrUrl, mrIid, status `approved`) — and `create`'s existing-CR-first lookup **reuses** the branch's open MR instead of duplicating it                       | new                                   |
+| C5  | The named fact is an **adopted external branch** (pipeline doc A-rows) | Full composition: resolver adoption (delivered) → build on the adopted branch → its MR reused → the gate watches it. Push permissions remain a host-level concern (the pipeline doc's C7 posture)                                                                    | new (composition of delivered parts)  |
+| C6  | SDLC chain runs                                                        | `branchName` is always null on the chain's build inputs → computed branch, flow-level MR path — byte-identical (pin)                                                                                                                                                 | current; pinned (new test)            |
+| C7  | `branchName` + `feedback` (refine / commit-fix)                        | Unchanged semantics — the existing explicit-branch path                                                                                                                                                                                                              | current                               |
+| C8  | Restart mid-build of a named-branch run                                | `recover`/`recoverBranch` prefers the recorded input's `branchName` (re-resolved through the fact) over the agent-reported branch                                                                                                                                    | new (pin)                             |
 
 ### D. Gateless MR-create and post-build containment
 
-| # | Case | Handling | Status |
-| --- | --- | --- | --- |
-| D1 | Build-only template, approval gate off | `afterSuccess` → `mr_create` enqueued with null gate/review keys → the flow-level MR lands → `advanceFrom` finds no edge → **the flow stays `active`**, the poller covers the MR (branch-row and flow-level coverage both exist) | new (the throw is gone) |
-| D2 | Build-only template, approval gate **on** | Approval → `afterApproval` → same creation; the enqueue-time `approvalRequired` snapshot still selects the exhausted-fix handback (`mrHandback` → `awaiting_approval`) | current (machinery); reachable standalone (new) |
-| D3 | Gate present (the SDLC shape) | Byte-identical — the keys ride as today, `gateReset` + advance unchanged (pin) | current; pinned (new test) |
-| D4 | Commit-fix budget exhausted (gateless) | `mrFail` → `failed` + the `mr_failed` event naming the retry — the Retry button, no approval prompt | current (unaffected) |
-| D5 | Genuinely interrupted creation (crash before persist) | The DoneHandler revert still owns it — only a truly job-less, MR-less, approval-off, MR-producing `done` reverts | current (unaffected) |
-| D6 | Red pipeline on a gateless build flow | The status event is emitted, the gate trigger is skipped (the delivered E-R1/R2 guards) — no `poll:` error spam | delivered; pinned here for the build-led shape |
-| D7 | Entry build with `wait_for_approval` and a plan source | Runs to its hold (`awaiting_approval`) at creation — the documented approval-Start semantics change (`entryPositionAutoStart.test.ts`) | current (pin) |
+| #   | Case                                                   | Handling                                                                                                                                                                                                                         | Status                                          |
+| --- | ------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- |
+| D1  | Build-only template, approval gate off                 | `afterSuccess` → `mr_create` enqueued with null gate/review keys → the flow-level MR lands → `advanceFrom` finds no edge → **the flow stays `active`**, the poller covers the MR (branch-row and flow-level coverage both exist) | new (the throw is gone)                         |
+| D2  | Build-only template, approval gate **on**              | Approval → `afterApproval` → same creation; the enqueue-time `approvalRequired` snapshot still selects the exhausted-fix handback (`mrHandback` → `awaiting_approval`)                                                           | current (machinery); reachable standalone (new) |
+| D3  | Gate present (the SDLC shape)                          | Byte-identical — the keys ride as today, `gateReset` + advance unchanged (pin)                                                                                                                                                   | current; pinned (new test)                      |
+| D4  | Commit-fix budget exhausted (gateless)                 | `mrFail` → `failed` + the `mr_failed` event naming the retry — the Retry button, no approval prompt                                                                                                                              | current (unaffected)                            |
+| D5  | Genuinely interrupted creation (crash before persist)  | The DoneHandler revert still owns it — only a truly job-less, MR-less, approval-off, MR-producing `done` reverts                                                                                                                 | current (unaffected)                            |
+| D6  | Red pipeline on a gateless build flow                  | The status event is emitted, the gate trigger is skipped (the delivered E-R1/R2 guards) — no `poll:` error spam                                                                                                                  | delivered; pinned here for the build-led shape  |
+| D7  | Entry build with `wait_for_approval` and a plan source | Runs to its hold (`awaiting_approval`) at creation — the documented approval-Start semantics change (`entryPositionAutoStart.test.ts`)                                                                                           | current (pin)                                   |
 
 ### E. Failure modes (typed, levers named)
 
-| # | Case | Handling |
-| --- | --- | --- |
-| E1 | No plan anywhere (trigger path, pre-lint template) | Typed error: `no plan to build yet — approve a plan first, or feed one via the build node's input_map (template editor)` — never the plan-node sermon |
-| E2 | Branch fact miss (unknown / ref-less) | The refine guard's copy, reused — `branch fact "X" has no git branch` / unknown-name error |
-| E3 | MR-create infra failure | The journal auto-retries with backoff, terminal-fails past `MAX_ATTEMPTS` (current, pinned) |
-| E4 | Corrupt plan meta | The existing typed failure (current) |
-| E5 | `input_map` evaluation failure | Loud with the field name (current) |
+| #   | Case                                               | Handling                                                                                                                                              |
+| --- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| E1  | No plan anywhere (trigger path, pre-lint template) | Typed error: `no plan to build yet — approve a plan first, or feed one via the build node's input_map (template editor)` — never the plan-node sermon |
+| E2  | Branch fact miss (unknown / ref-less)              | The refine guard's copy, reused — `branch fact "X" has no git branch` / unknown-name error                                                            |
+| E3  | MR-create infra failure                            | The journal auto-retries with backoff, terminal-fails past `MAX_ATTEMPTS` (current, pinned)                                                           |
+| E4  | Corrupt plan meta                                  | The existing typed failure (current)                                                                                                                  |
+| E5  | `input_map` evaluation failure                     | Loud with the field name (current)                                                                                                                    |
 
 ### F. Chain composition
 
-| # | Case | Handling | Status |
-| --- | --- | --- | --- |
-| F1 | `build → gate → review → resolve` custom template (plan via artifact or `input_map`) | The SDLC loop minus the plan node: every stage's role lookups (`gateKey`, `keyOfRole`) work without the missing kinds — the gateless throw is gone; each delivered guard composes | new (composition) |
-| F2 | Duplicate build triggers while running (poller/webhook/manual) | The gateway claim's duplicate fence — one run, typed skip events | current (pin, `duplicateTrigger.test.ts` precedent — extend to the build key) |
-| F3 | Plan → build (SDLC) | Unchanged — A1 precedence pin, the B10-style regression set | current; pinned |
+| #   | Case                                                                                 | Handling                                                                                                                                                                          | Status                                                                        |
+| --- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| F1  | `build → gate → review → resolve` custom template (plan via artifact or `input_map`) | The SDLC loop minus the plan node: every stage's role lookups (`gateKey`, `keyOfRole`) work without the missing kinds — the gateless throw is gone; each delivered guard composes | new (composition)                                                             |
+| F2  | Duplicate build triggers while running (poller/webhook/manual)                       | The gateway claim's duplicate fence — one run, typed skip events                                                                                                                  | current (pin, `duplicateTrigger.test.ts` precedent — extend to the build key) |
+| F3  | Plan → build (SDLC)                                                                  | Unchanged — A1 precedence pin, the B10-style regression set                                                                                                                       | current; pinned                                                               |
 
 ### G. UX surface
 
-| # | Case | Handling | Status |
-| --- | --- | --- | --- |
-| G1 | Pending, never-run build panel | The footer grows a **Start build** affordance opening a build input dialog (`BuildInputDialog` + `BuildPlanFields`, mirroring the pipeline `inputDialog` shape): a **Plan** textarea (required) and an optional monospace **Branch** field; submit dispatches `run_node` with `{ plan, branchName? }`. Loading / error / empty per AGENTS §2.8 (submit pending state, inline error with retry, disabled while the node runs) | new |
-| G2 | Planless pending footer copy | The current `The diff appears here once the build finishes.` is misleading when nothing will start it — replaced by an explicit empty state naming the levers (approve a plan, feed one via the dialog, or the node's `input_map`) | new |
-| G3 | Chat hint | `BUILD_CHAT_HINT` — neutral, names the levers (the panel dialog, the `input_map`, or running the plan node first) | new |
-| G4 | Failed entry build (pre-lint template) | The feed's error event and the panel's failure notice carry the levers-naming copy (E1) — the failure is legible without the template source | new (copy) |
-| G5 | Authoring lint | The template editor's lint list shows the entry-build message (the H7 precedent's surface) | new |
-| G6 | SDLC pending build | Unchanged — the plan → build edge usually wins; a manual start with a typed plan is a legitimate override (A10), the dialog does not special-case it | new (affordance; documented) |
+| #   | Case                                   | Handling                                                                                                                                                                                                                                                                                                                                                                                                                     | Status                       |
+| --- | -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| G1  | Pending, never-run build panel         | The footer grows a **Start build** affordance opening a build input dialog (`BuildInputDialog` + `BuildPlanFields`, mirroring the pipeline `inputDialog` shape): a **Plan** textarea (required) and an optional monospace **Branch** field; submit dispatches `run_node` with `{ plan, branchName? }`. Loading / error / empty per AGENTS §2.8 (submit pending state, inline error with retry, disabled while the node runs) | new                          |
+| G2  | Planless pending footer copy           | The current `The diff appears here once the build finishes.` is misleading when nothing will start it — replaced by an explicit empty state naming the levers (approve a plan, feed one via the dialog, or the node's `input_map`)                                                                                                                                                                                           | new                          |
+| G3  | Chat hint                              | `BUILD_CHAT_HINT` — neutral, names the levers (the panel dialog, the `input_map`, or running the plan node first)                                                                                                                                                                                                                                                                                                            | new                          |
+| G4  | Failed entry build (pre-lint template) | The feed's error event and the panel's failure notice carry the levers-naming copy (E1) — the failure is legible without the template source                                                                                                                                                                                                                                                                                 | new (copy)                   |
+| G5  | Authoring lint                         | The template editor's lint list shows the entry-build message (the H7 precedent's surface)                                                                                                                                                                                                                                                                                                                                   | new                          |
+| G6  | SDLC pending build                     | Unchanged — the plan → build edge usually wins; a manual start with a typed plan is a legitimate override (A10), the dialog does not special-case it                                                                                                                                                                                                                                                                         | new (affordance; documented) |
 
 ---
 
@@ -281,12 +281,12 @@ the panel dialog; the branch lever is `input.branchName` (existing field, upgrad
 
 ## Rollout
 
-| Phase | Content | Depends on | Status |
-| --- | --- | --- | --- |
-| 1 — gateless honesty & plan levers | Drop the `no pipeline gate node` throw in `mrCreateSequence` (D1–D5); the planner's `input_map.plan` fallback (A2/A3) through the new `NodeSupport` map-evaluation accessor; the neutral no-plan error copy (E1); the latest-plan read unification (A9); `build-node.md` not yet touched (lands with Phase 4's flip) | — | delivered |
-| 2 — chat & branch levers | `BUILD_CHAT_HINT` + the shared materializability probe (B2 — flips the pinned throw test); `branchName` honored on the whole build with the typed guards (C1–C3), the finalizer's named-branch record, and the `mr_create` payload passthrough (C4); the recover preference (C8); SDLC pins (A1, C6, F3) | Phase 1's probe helper | delivered |
-| 3 — authoring lint | The entry-build structure lint (`GraphStructureNode.inputMap`, entry-position + auto + no plan mapping) at save/validate/import (A4); the lint message constant | independent of Phases 1–2 | delivered |
-| 4 — UI & docs | `BuildInputDialog` + footer/empty-state copy (G1/G2/G6); event copy (G4); `build-node.md` updated in the same PR (the refine-guard correction, the always-MR stance, the standalone levers); this doc flips to `current` | Phases 1–2 | delivered |
+| Phase                              | Content                                                                                                                                                                                                                                                                                                              | Depends on                | Status    |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------- | --------- |
+| 1 — gateless honesty & plan levers | Drop the `no pipeline gate node` throw in `mrCreateSequence` (D1–D5); the planner's `input_map.plan` fallback (A2/A3) through the new `NodeSupport` map-evaluation accessor; the neutral no-plan error copy (E1); the latest-plan read unification (A9); `build-node.md` not yet touched (lands with Phase 4's flip) | —                         | delivered |
+| 2 — chat & branch levers           | `BUILD_CHAT_HINT` + the shared materializability probe (B2 — flips the pinned throw test); `branchName` honored on the whole build with the typed guards (C1–C3), the finalizer's named-branch record, and the `mr_create` payload passthrough (C4); the recover preference (C8); SDLC pins (A1, C6, F3)             | Phase 1's probe helper    | delivered |
+| 3 — authoring lint                 | The entry-build structure lint (`GraphStructureNode.inputMap`, entry-position + auto + no plan mapping) at save/validate/import (A4); the lint message constant                                                                                                                                                      | independent of Phases 1–2 | delivered |
+| 4 — UI & docs                      | `BuildInputDialog` + footer/empty-state copy (G1/G2/G6); event copy (G4); `build-node.md` updated in the same PR (the refine-guard correction, the always-MR stance, the standalone levers); this doc flips to `current`                                                                                             | Phases 1–2                | delivered |
 
 ## Testing matrix
 
@@ -329,7 +329,7 @@ the panel dialog; the branch lever is `input.branchName` (existing field, upgrad
 4. **The always-MR stance stands** — an MR-less builtin build is unexpressible (the kind-level
    effect + the DoneHandler matrix); declarative agent nodes cover that authoring intent. This
    design documents the constraint rather than adding an `mr_enabled` knob.
-5. **The lint checks the mapping's *presence*, not its value** — a plan-mapped entry that
+5. **The lint checks the mapping's _presence_, not its value** — a plan-mapped entry that
    evaluates empty still fails at run time with the typed contract event (A7). Authoring-time
    value evaluation would duplicate the runtime's JSONata machinery in the linter.
 6. **The refine fallback's read is narrowed** (A9) — a plan-kind artifact authored by a non-plan
@@ -337,7 +337,7 @@ the panel dialog; the branch lever is `input.branchName` (existing field, upgrad
    template authors plan artifacts outside the plan node.
 7. **The creation walk can race a fast build's MR-create (found during the F1 pin).**
    `flowEngine.start`'s walk starts every join-satisfied auto node inline, so a build that
-   finishes *inside* the walk can have its downstream gate claimed before the bg `mr_create`
+   finishes _inside_ the walk can have its downstream gate claimed before the bg `mr_create`
    lands — the gate attempt fails with the resolver's typed no-MR error, and the sequence's
    later `advanceFrom` no-ops on the non-pending gate (sometimes self-healed by the creation's
    `gateReset`, sometimes stranded). Production timing cannot hit it — a real build runs for
@@ -361,21 +361,21 @@ the panel dialog; the branch lever is `input.branchName` (existing field, upgrad
 
 ## Related code index
 
-| Concern | Location |
-| --- | --- |
-| Build def (run / refine / chat / recover) | `lib/engine/nodes/kinds/build/buildNode.ts` |
-| Trigger materialization + the new plan fallback | `lib/engine/nodes/kinds/build/buildTriggerPlanner.ts` |
-| Shared input-map evaluation (the fallback's seam) | `lib/engine/runtime/staging/utils/evalInputMap.ts`, `lib/engine/nodes/shared/nodeSupport.ts` (new accessor) |
-| MR-create sequence (the gateless guard) | `lib/engine/nodes/chains/sdlcChain.ts` (`mrCreateSequence`, `dispatchJournaledMrCreate`) |
-| Journaled creation (null-tolerant payload) | `lib/engine/runtime/jobs/mrCreateHandler.ts`, `lib/engine/runtime/jobs/schemas/jobPayloads.ts` |
-| MR create/reuse + gate/review reset | `lib/engine/nodes/kinds/mergeRequest/mergeRequestService/mergeRequestService.ts` |
-| DoneHandler revert (the backstop) | `lib/engine/runtime/reconcile/doneHandler.ts`, `lib/engine/runtime/reconcile/utils/mrProducingNode.ts` |
-| Branch-fact persistence + the named-MR path | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts` |
-| Entry-position auto-start (the J1 condition) | `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts`, `lib/engine/runtime/flowFactory.ts` |
-| Trigger staging (the materialize-then-map order) | `lib/engine/runtime/staging/stageRunner.ts` (`startNodeStage`, `runNode`) |
-| Manual runs (the `run_node` lever) | `lib/engine/flow/flowManualRunService.ts`, `app/api/flows/[id]/action/route.ts` |
-| Chat first turn + the new hint | `lib/engine/nodes/kinds/build/buildNode.ts` (`chat`), `lib/engine/nodes/kinds/build/constants/chatHint.ts` (new) |
-| Structure lint (the entry-build rule) | `lib/engine/templates/graphStructure.ts` |
-| Delivered sibling plans | [`resolve-external-branch.md`](./resolve-external-branch.md), [`pipeline-external-watch.md`](./pipeline-external-watch.md) |
-| Current build behavior (baseline) | [`build-node.md`](./build-node.md) |
-| Panel | `components/flows/panels/views/components/BuildView.tsx`, `components/flows/panels/views/components/build/` |
+| Concern                                           | Location                                                                                                                   |
+| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| Build def (run / refine / chat / recover)         | `lib/engine/nodes/kinds/build/buildNode.ts`                                                                                |
+| Trigger materialization + the new plan fallback   | `lib/engine/nodes/kinds/build/buildTriggerPlanner.ts`                                                                      |
+| Shared input-map evaluation (the fallback's seam) | `lib/engine/runtime/staging/utils/evalInputMap.ts`, `lib/engine/nodes/shared/nodeSupport.ts` (new accessor)                |
+| MR-create sequence (the gateless guard)           | `lib/engine/nodes/chains/sdlcChain.ts` (`mrCreateSequence`, `dispatchJournaledMrCreate`)                                   |
+| Journaled creation (null-tolerant payload)        | `lib/engine/runtime/jobs/mrCreateHandler.ts`, `lib/engine/runtime/jobs/schemas/jobPayloads.ts`                             |
+| MR create/reuse + gate/review reset               | `lib/engine/nodes/kinds/mergeRequest/mergeRequestService/mergeRequestService.ts`                                           |
+| DoneHandler revert (the backstop)                 | `lib/engine/runtime/reconcile/doneHandler.ts`, `lib/engine/runtime/reconcile/utils/mrProducingNode.ts`                     |
+| Branch-fact persistence + the named-MR path       | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts`                                                                  |
+| Entry-position auto-start (the J1 condition)      | `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts`, `lib/engine/runtime/flowFactory.ts`                          |
+| Trigger staging (the materialize-then-map order)  | `lib/engine/runtime/staging/stageRunner.ts` (`startNodeStage`, `runNode`)                                                  |
+| Manual runs (the `run_node` lever)                | `lib/engine/flow/flowManualRunService.ts`, `app/api/flows/[id]/action/route.ts`                                            |
+| Chat first turn + the new hint                    | `lib/engine/nodes/kinds/build/buildNode.ts` (`chat`), `lib/engine/nodes/kinds/build/constants/chatHint.ts` (new)           |
+| Structure lint (the entry-build rule)             | `lib/engine/templates/graphStructure.ts`                                                                                   |
+| Delivered sibling plans                           | [`resolve-external-branch.md`](./resolve-external-branch.md), [`pipeline-external-watch.md`](./pipeline-external-watch.md) |
+| Current build behavior (baseline)                 | [`build-node.md`](./build-node.md)                                                                                         |
+| Panel                                             | `components/flows/panels/views/components/BuildView.tsx`, `components/flows/panels/views/components/build/`                |

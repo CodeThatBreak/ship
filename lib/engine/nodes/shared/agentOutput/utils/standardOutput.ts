@@ -1,12 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { extractJson } from "../../extractJson";
+import { z } from 'zod';
+import { extractJson } from '../../extractJson';
 import {
   AGENT_OUTPUT_ERROR,
   AgentOutputError,
   type AgentOutputIssue,
-} from "../../agent/outputError/outputErrorExports";
+} from '../../agent/outputError/outputErrorExports';
 
 /** The knobs that make one standard validation a kind's own contract: the
  *  label (messages), the schema, the two message tails, and the optional
@@ -34,7 +34,7 @@ export interface StandardOutputValidation<R> {
  * every issue — and returns the parsed value on success.
  */
 export const validateStandardAgentOutput = <R>(v: StandardOutputValidation<R>): R => {
-  const parsed = extractJson(v.text ?? "");
+  const parsed = extractJson(v.text ?? '');
   if (parsed == null) {
     throw new AgentOutputError({
       code: AGENT_OUTPUT_ERROR.NO_JSON,
@@ -44,11 +44,11 @@ export const validateStandardAgentOutput = <R>(v: StandardOutputValidation<R>): 
       response: v.text,
     });
   }
-  if (v.mustBeObject && (typeof parsed !== "object" || Array.isArray(parsed))) {
+  if (v.mustBeObject && (typeof parsed !== 'object' || Array.isArray(parsed))) {
     throw new AgentOutputError({
       code: AGENT_OUTPUT_ERROR.SCHEMA_MISMATCH,
       label: v.label,
-      message: `${v.label}: json output must be a JSON object (got ${Array.isArray(parsed) ? "array" : typeof parsed})`,
+      message: `${v.label}: json output must be a JSON object (got ${Array.isArray(parsed) ? 'array' : typeof parsed})`,
       issues: [],
       response: v.text,
     });
@@ -69,7 +69,7 @@ export const validateStandardAgentOutput = <R>(v: StandardOutputValidation<R>): 
   }
   const result = v.schema.safeParse(parsed);
   if (!result.success) {
-    const issues = result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+    const issues = result.error.issues.map(i => ({ path: i.path.join('.'), message: i.message }));
     throw new AgentOutputError({
       code: AGENT_OUTPUT_ERROR.SCHEMA_MISMATCH,
       label: v.label,

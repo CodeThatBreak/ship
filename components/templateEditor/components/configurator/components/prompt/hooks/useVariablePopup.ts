@@ -1,15 +1,15 @@
-"use client";
+'use client';
 /**
  * The prompt editor's "@" variable popup (Phase 3): the Tiptap Suggestion
  * extension plus the popup's React state. The extension is created once —
  * its callbacks read the live vocabulary through a ref, so rewiring edges
  * updates the popover without re-creating the editor.
  */
-import { useEffect, useRef, useState } from "react";
-import type { Extension as CoreExtension } from "@tiptap/core";
-import { Extension } from "@tiptap/core";
-import Suggestion, { type SuggestionProps } from "@tiptap/suggestion";
-import { filterVarGroups, type VarField, type VarGroup } from "../../../../../variables";
+import { useEffect, useRef, useState } from 'react';
+import type { Extension as CoreExtension } from '@tiptap/core';
+import { Extension } from '@tiptap/core';
+import Suggestion, { type SuggestionProps } from '@tiptap/suggestion';
+import { filterVarGroups, type VarField, type VarGroup } from '../../../../../variables';
 
 /** One pickable item in the flat filtered list — the field plus its group. */
 export interface VarItem {
@@ -19,9 +19,7 @@ export interface VarItem {
 
 /** The groups' fields → one flat, ordered list for the suggestion engine. */
 function flatItems(groups: VarGroup[], query: string): VarItem[] {
-  return filterVarGroups(groups, query).flatMap((group) =>
-    group.fields.map((field) => ({ field, group })),
-  );
+  return filterVarGroups(groups, query).flatMap(group => group.fields.map(field => ({ field, group })));
 }
 
 /**
@@ -35,27 +33,26 @@ function variableSuggest(options: {
   onSuggestKeyDown?: (event: KeyboardEvent) => boolean;
 }): CoreExtension {
   return Extension.create({
-    name: "variableSuggest",
+    name: 'variableSuggest',
     addProseMirrorPlugins() {
       return [
         Suggestion<VarItem>({
           editor: this.editor,
-          char: "@",
+          char: '@',
           allowSpaces: false,
           items: ({ query }) => options.items(query),
           command: ({ editor, range, props: item }) => {
             editor
               .chain()
               .focus()
-              .insertContentAt(range, [{ type: "text", text: `${item.field.insert} ` }])
+              .insertContentAt(range, [{ type: 'text', text: `${item.field.insert} ` }])
               .run();
           },
           render: () => ({
-            onStart: (props) => options.onPopup(props),
-            onUpdate: (props) => options.onPopup(props),
+            onStart: props => options.onPopup(props),
+            onUpdate: props => options.onPopup(props),
             onExit: () => options.onPopup(null),
-            onKeyDown: ({ event }) =>
-              options.onSuggestKeyDown?.(event) ?? false,
+            onKeyDown: ({ event }) => options.onSuggestKeyDown?.(event) ?? false,
           }),
         }),
       ];
@@ -79,8 +76,8 @@ export function useVariablePopup(groups: VarGroup[]) {
   // setState, so the suggestion engine never re-wires across renders
   const [extension] = useState<CoreExtension>(() =>
     variableSuggest({
-      items: (query) => flatItems(varsRef.current, query),
-      onPopup: (props) => {
+      items: query => flatItems(varsRef.current, query),
+      onPopup: props => {
         propsRef.current = props;
         popupOpenRef.current = props != null;
         if (!props) {
@@ -91,10 +88,9 @@ export function useVariablePopup(groups: VarGroup[]) {
         setPopup(rect ? { top: rect.bottom, left: rect.left } : null);
         setHighlight(0);
       },
-      onSuggestKeyDown: (event) =>
-        popupOpenRef.current &&
-        ["ArrowDown", "ArrowUp", "Enter", "Tab", "Escape"].includes(event.key),
-    }),
+      onSuggestKeyDown: event =>
+        popupOpenRef.current && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab', 'Escape'].includes(event.key),
+    })
   );
 
   // popup keyboard control (capture phase — runs before the editor sees keys)
@@ -105,27 +101,27 @@ export function useVariablePopup(groups: VarGroup[]) {
       const props = propsRef.current;
       const items = props?.items ?? [];
       if (!items.length) return;
-      if (e.key === "ArrowDown") {
+      if (e.key === 'ArrowDown') {
         e.preventDefault();
         e.stopPropagation();
-        setHighlight((h) => Math.min(items.length - 1, h + 1));
-      } else if (e.key === "ArrowUp") {
+        setHighlight(h => Math.min(items.length - 1, h + 1));
+      } else if (e.key === 'ArrowUp') {
         e.preventDefault();
         e.stopPropagation();
-        setHighlight((h) => Math.max(0, h - 1));
-      } else if ((e.key === "Enter" || e.key === "Tab") && props) {
+        setHighlight(h => Math.max(0, h - 1));
+      } else if ((e.key === 'Enter' || e.key === 'Tab') && props) {
         e.preventDefault();
         e.stopPropagation();
         props.command(items[Math.min(highlight, items.length - 1)]);
         setPopup(null);
-      } else if (e.key === "Escape") {
+      } else if (e.key === 'Escape') {
         e.preventDefault();
         e.stopPropagation();
         setPopup(null);
       }
     };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
     // highlight rides a fresh closure per render — the listener re-binds on it
   }, [popupOpen, highlight]);
 
@@ -139,7 +135,7 @@ export function useVariablePopup(groups: VarGroup[]) {
     extension,
     popup,
     items: propsRef.current?.items ?? [],
-    query: propsRef.current?.query ?? "",
+    query: propsRef.current?.query ?? '',
     highlight,
     onInsert,
     onHover: setHighlight,

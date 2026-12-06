@@ -1,18 +1,18 @@
-"use client";
-import { useState } from "react";
-import { CheckCheck, GitMerge, Play, Settings2, Sparkles } from "lucide-react";
-import type { Artifact, BranchRow } from "@/types/flow";
-import { BranchFactRow } from "@/components/shared/BranchFactRow";
-import { EmptyHint } from "@/components/shared/EmptyHint";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
-import { useNodePanel } from "../../context";
-import { GenericArtifact, PanelShell, panelTitle } from "../../shared";
-import { rendererForKind } from "../../artifacts/artifactRenderers";
-import { isPanelVerbEligible } from "../../utils/panelVerbCapability";
-import { CONFIG_SUMMARY_VALUE_TYPES } from "../../constants/panelConfig";
-import { ConfigureNodeDialog } from "./ConfigureNodeDialog";
+'use client';
+import { useState } from 'react';
+import { CheckCheck, GitMerge, Play, Settings2, Sparkles } from 'lucide-react';
+import type { Artifact, BranchRow } from '@/types/flow';
+import { BranchFactRow } from '@/components/shared/BranchFactRow';
+import { EmptyHint } from '@/components/shared/EmptyHint';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
+import { useNodePanel } from '../../context';
+import { GenericArtifact, PanelShell, panelTitle } from '../../shared';
+import { rendererForKind } from '../../artifacts/artifactRenderers';
+import { isPanelVerbEligible } from '../../utils/panelVerbCapability';
+import { CONFIG_SUMMARY_VALUE_TYPES } from '../../constants/panelConfig';
+import { ConfigureNodeDialog } from './ConfigureNodeDialog';
 
 /**
  * The default panel for any declarative node: the node contract's capabilities
@@ -32,8 +32,7 @@ export const GenericDeclarativePanel = () => {
   const kinds = [...new Set(node.artifacts.map((a: Artifact) => a.kind))];
   const branches = flow.branches ?? [];
   const configRows = Object.entries(cfg).filter(
-    ([key, value]) => key !== "prompt"
-      && (CONFIG_SUMMARY_VALUE_TYPES as readonly string[]).includes(typeof value),
+    ([key, value]) => key !== 'prompt' && (CONFIG_SUMMARY_VALUE_TYPES as readonly string[]).includes(typeof value)
   );
 
   const awaitingApproval = node.status === FLOW_STATUS.AWAITING_APPROVAL;
@@ -56,12 +55,12 @@ export const GenericDeclarativePanel = () => {
     <>
       <span className="text-xs text-muted-foreground">
         {awaitingApproval
-          ? "Output is ready — approve it to activate the next steps."
+          ? 'Output is ready — approve it to activate the next steps.'
           : pending
-            ? "Run this node to produce its output."
+            ? 'Run this node to produce its output.'
             : failed
-              ? "The run failed — fix the config if needed, then retry."
-              : ""}
+              ? 'The run failed — fix the config if needed, then retry.'
+              : ''}
       </span>
       <div className="flex-1" />
       {reconfigurable && (
@@ -80,10 +79,7 @@ export const GenericDeclarativePanel = () => {
         </Button>
       )}
       {openPrVisible && (
-        <Button
-          variant="outline"
-          onClick={() => action(FLOW_ACTION.CREATE_CHANGE_REQUEST, { nodeKey: node.nodeKey })}
-        >
+        <Button variant="outline" onClick={() => action(FLOW_ACTION.CREATE_CHANGE_REQUEST, { nodeKey: node.nodeKey })}>
           <GitMerge size={13} /> Open PR
         </Button>
       )}
@@ -92,7 +88,7 @@ export const GenericDeclarativePanel = () => {
 
   return (
     <PanelShell node={node} flow={flow} runningLabel={`${panelTitle(node)} is running…`} footer={footer}>
-      {typeof cfg.prompt === "string" && cfg.prompt && (
+      {typeof cfg.prompt === 'string' && cfg.prompt && (
         <Card className="p-3.5 mb-3.5">
           <div className="flex items-center gap-1.5 mb-1.5 text-[11.5px] font-medium text-muted-foreground uppercase tracking-[0.8px]">
             <Sparkles size={12} /> Prompt
@@ -143,12 +139,13 @@ export const GenericDeclarativePanel = () => {
           </a>
           {flow.mrBranch && (
             <>
-              {" "}on branch <code className="font-mono">{flow.mrBranch}</code>
+              {' '}
+              on branch <code className="font-mono">{flow.mrBranch}</code>
             </>
           )}
         </p>
       )}
-      {kinds.map((kind) => (
+      {kinds.map(kind => (
         <div key={kind} className="mb-4">
           <h3 className="text-sm font-semibold mb-2 flex items-center gap-1.5">
             <Sparkles size={14} /> {kind}
@@ -162,12 +159,8 @@ export const GenericDeclarativePanel = () => {
           />
         </div>
       ))}
-      {!kinds.length && !running && (
-        <EmptyHint icon={Sparkles}>No output yet.</EmptyHint>
-      )}
-      {configuring && (
-        <ConfigureNodeDialog flowId={flow.id} node={node} onClose={() => setConfiguring(false)} />
-      )}
+      {!kinds.length && !running && <EmptyHint icon={Sparkles}>No output yet.</EmptyHint>}
+      {configuring && <ConfigureNodeDialog flowId={flow.id} node={node} onClose={() => setConfiguring(false)} />}
     </PanelShell>
   );
 };

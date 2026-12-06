@@ -1,10 +1,10 @@
-import { toErrorResponse } from "@/lib/errors";
-import { artifactService } from "@/lib/artifacts/artifactService";
-import { diffStaleness } from "@/lib/engine/facts/diffStaleness";
-import { NextResponse } from "next/server";
+import { toErrorResponse } from '@/lib/errors';
+import { artifactService } from '@/lib/artifacts/artifactService';
+import { diffStaleness } from '@/lib/engine/facts/diffStaleness';
+import { NextResponse } from 'next/server';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 export const GET = async (_req: Request, { params }: { params: Promise<{ id: string }> }) => {
   try {

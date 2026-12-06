@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * One prompt config field's full editor — the prompt surface (the Prompt tab
  * in the builder drawer, inline on the Node Templates form):
@@ -24,12 +24,12 @@
  * Decomposed per AGENTS.md §2.2: the output-contract block lives in
  * `components/fields/`.
  */
-import { useState } from "react";
-import { ChevronDown, Info, Lock, RotateCcw } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { useState } from 'react';
+import { ChevronDown, Info, Lock, RotateCcw } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import { FieldTitle } from '../../../../../ui/field';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../../ui/tooltip';
-import { PromptEditor } from "./components/PromptEditor";
+import { PromptEditor } from './components/PromptEditor';
 import { LockedBlock } from '../fields/components/LockedBlock';
 import type { VarGroup } from '../../../../variables';
 
@@ -62,14 +62,13 @@ export interface PromptTemplateSection {
   dataBlocks: string[];
 }
 
-const VARIABLES_TITLE = "Variables · appended at run time";
-const RUN_DATA_TITLE = "Run data · re-fetched every run";
-const VARIABLES_EMPTY_COPY = "This prompt uses flow-context variables — type @ to see them.";
+const VARIABLES_TITLE = 'Variables · appended at run time';
+const RUN_DATA_TITLE = 'Run data · re-fetched every run';
+const VARIABLES_EMPTY_COPY = 'This prompt uses flow-context variables — type @ to see them.';
 
-const DECLARATIVE_HELP =
-  "Type @ to insert an upstream variable — refs resolve at run time.";
+const DECLARATIVE_HELP = 'Type @ to insert an upstream variable — refs resolve at run time.';
 const BUILTIN_HELP =
-  "Type @ to insert a prompt variable — the engine appends the locked rules and run data at run time.";
+  'Type @ to insert a prompt variable — the engine appends the locked rules and run data at run time.';
 
 /** The fallback help copy, per surface (§3.7): built-in bodies take the
  *  registry vocabulary, declarative prompts keep the flow-context wording. */
@@ -82,7 +81,7 @@ export function promptFieldHelp(section?: PromptTemplateSection): string {
 function useOpenSections(): [Set<string>, (id: string) => void] {
   const [openSections, setOpenSections] = useState<Set<string>>(new Set());
   const toggle = (id: string) =>
-    setOpenSections((prev) => {
+    setOpenSections(prev => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -93,11 +92,7 @@ function useOpenSections(): [Set<string>, (id: string) => void] {
 
 /** One collapsible reference block — the LockedBlock header idiom, with the
  *  Variables section's row list instead of a read-only pre. */
-function VariablesSection({ open, onToggle, vars }: {
-  open: boolean;
-  onToggle: () => void;
-  vars: PromptVarInfo[];
-}) {
+function VariablesSection({ open, onToggle, vars }: { open: boolean; onToggle: () => void; vars: PromptVarInfo[] }) {
   return (
     <div className="border border-border rounded-lg px-3 py-2 grid gap-1.5">
       <button
@@ -106,7 +101,10 @@ function VariablesSection({ open, onToggle, vars }: {
         onClick={onToggle}
         aria-expanded={open}
       >
-        <ChevronDown size={13} className={cn("text-muted-foreground transition-transform shrink-0", open && "rotate-180")} />
+        <ChevronDown
+          size={13}
+          className={cn('text-muted-foreground transition-transform shrink-0', open && 'rotate-180')}
+        />
         <span className="text-[11.5px] font-medium text-muted-foreground">{VARIABLES_TITLE}</span>
         <span className="ml-auto text-[11px] text-muted-foreground">{vars.length} vars</span>
       </button>
@@ -115,7 +113,7 @@ function VariablesSection({ open, onToggle, vars }: {
           {vars.length === 0 ? (
             <span className="text-[11px] text-muted-foreground">{VARIABLES_EMPTY_COPY}</span>
           ) : (
-            vars.map((def) => <VariablesRow key={def.name} def={def} />)
+            vars.map(def => <VariablesRow key={def.name} def={def} />)
           )}
         </div>
       )}
@@ -157,16 +155,16 @@ export function PromptSectionField({
 }) {
   const [openSections, toggle] = useOpenSections();
 
-  const bodyText = typeof value === "string" ? value : "";
+  const bodyText = typeof value === 'string' ? value : '';
   const hasOverride = bodyText.trim().length > 0;
   // the input always shows the prompt as it'll run: the override when one is
   // set, otherwise the built-in body fills the editor itself (editing it
   // writes the whole thing back as the override); the engine's locked rules
   // ride along as non-deletable rows of the same input
-  const editorValue = hasOverride ? bodyText : (section?.body ?? "");
+  const editorValue = hasOverride ? bodyText : (section?.body ?? '');
   // locked-block-only refs ({{engine.contract}}) never surface here
-  const visibleVars = (section?.variableDefs ?? []).filter((def) => !def.internal);
-  const dataBlocks = (section?.dataBlocks ?? []).filter((block) => block.trim().length > 0);
+  const visibleVars = (section?.variableDefs ?? []).filter(def => !def.internal);
+  const dataBlocks = (section?.dataBlocks ?? []).filter(block => block.trim().length > 0);
 
   return (
     <div className="grid gap-2.5">
@@ -190,9 +188,7 @@ export function PromptSectionField({
         </Tooltip>
         {hasOverride && (
           <div className="ml-auto flex items-center gap-1.5">
-            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">
-              Modified
-            </span>
+            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[10.5px] text-muted-foreground">Modified</span>
             <Tooltip>
               <TooltipTrigger
                 render={
@@ -218,32 +214,30 @@ export function PromptSectionField({
       <PromptEditor
         value={editorValue}
         groups={varGroups ?? []}
-        registryVars={visibleVars.length
-          ? visibleVars.map(({ name, label, description }) => ({ name, label, description }))
-          : undefined}
+        registryVars={
+          visibleVars.length
+            ? visibleVars.map(({ name, label, description }) => ({ name, label, description }))
+            : undefined
+        }
         invalidRefs={invalidRefs}
         lockedText={section?.engineRules}
         ariaLabel={field.label}
-        onChange={(text) => onBodyChange(text || undefined)}
+        onChange={text => onBodyChange(text || undefined)}
       />
 
       {/* ── part 2: the shipped prompt variables ───────────────────────────── */}
-      <VariablesSection
-        open={openSections.has("vars")}
-        onToggle={() => toggle("vars")}
-        vars={visibleVars}
-      />
+      <VariablesSection open={openSections.has('vars')} onToggle={() => toggle('vars')} vars={visibleVars} />
 
       {/* ── part 3: the locked run-data blocks (unrendered, placeholders intact) */}
       {dataBlocks.map((block, index) => (
         <LockedBlock
           key={index}
-          title={
-            dataBlocks.length > 1
-              ? `${RUN_DATA_TITLE} (${index + 1}/${dataBlocks.length})`
-              : RUN_DATA_TITLE
+          title={dataBlocks.length > 1 ? `${RUN_DATA_TITLE} (${index + 1}/${dataBlocks.length})` : RUN_DATA_TITLE}
+          badge={
+            <>
+              <Lock size={10} /> locked
+            </>
           }
-          badge={<><Lock size={10} /> locked</>}
           open={openSections.has(`runData:${index}`)}
           onToggle={() => toggle(`runData:${index}`)}
           text={block}
@@ -255,11 +249,15 @@ export function PromptSectionField({
       {section?.outputContract && (
         <LockedBlock
           title="Output contract"
-          badge={<><Lock size={10} /> locked</>}
-          open={openSections.has("contract")}
-          onToggle={() => toggle("contract")}
+          badge={
+            <>
+              <Lock size={10} /> locked
+            </>
+          }
+          open={openSections.has('contract')}
+          onToggle={() => toggle('contract')}
           text={section.outputContract}
-          note="The engine re-appends this at run time — the code parses this exact format, so it can&apos;t be edited."
+          note="The engine re-appends this at run time — the code parses this exact format, so it can't be edited."
         />
       )}
     </div>

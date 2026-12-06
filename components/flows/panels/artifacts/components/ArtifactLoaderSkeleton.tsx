@@ -1,5 +1,5 @@
-"use client";
-import { Skeleton } from "@/components/ui/skeleton";
+'use client';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** Layout-mirroring skeleton for a single fetched artifact (AGENTS §2.8). */
 export const ArtifactLoaderSkeleton = () => (

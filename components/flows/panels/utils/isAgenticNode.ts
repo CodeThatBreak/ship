@@ -1,4 +1,4 @@
-import type { Node } from "@/types/flow";
+import type { Node } from '@/types/flow';
 
 /**
  * An agentic node runs an agent and owns a chat rail — the node contract

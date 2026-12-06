@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_KEYS } from "../../constants/nodeKeys";
+import { NODE_KEYS } from '../../constants/nodeKeys';
 
 /**
  * Built-in agent kinds whose retry REBUILDS the prompt from the current
@@ -21,4 +21,4 @@ export const PROMPT_REBUILD_RETRY_KEYS: ReadonlySet<string> = new Set([
 ]);
 
 /** The engine-owned recorded-prompt keys a prompt-rebuilding retry strips. */
-export const RECORDED_PROMPT_KEYS: readonly string[] = ["prompt", "promptIsBody", "prompt_source"];
+export const RECORDED_PROMPT_KEYS: readonly string[] = ['prompt', 'promptIsBody', 'prompt_source'];

@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { RunRow } from "../../db/rows";
-import { uncachedInputTokens } from "../../usage";
+import type { RunRow } from '../../db/rows';
+import { uncachedInputTokens } from '../../usage';
 
 export type RunTokenBucket = {
   totalCents: number;
@@ -18,13 +18,14 @@ export const emptyRunTokenBucket = (): RunTokenBucket => ({
 /** Fold one run row into a per-node or per-flow token/cost rollup. */
 export const accumulateRunRow = (bucket: RunTokenBucket, r: RunRow): void => {
   if (r.costCents != null) bucket.totalCents += r.costCents;
-  bucket.tokens += uncachedInputTokens({
-    inputTokens: r.inputTokens,
-    cacheReadTokens: r.cacheReadTokens,
-    cacheWriteTokens: r.cacheWriteTokens,
-  })
-    + (r.outputTokens ?? 0)
-    + (r.cacheReadTokens ?? 0)
-    + (r.cacheWriteTokens ?? 0);
+  bucket.tokens +=
+    uncachedInputTokens({
+      inputTokens: r.inputTokens,
+      cacheReadTokens: r.cacheReadTokens,
+      cacheWriteTokens: r.cacheWriteTokens,
+    }) +
+    (r.outputTokens ?? 0) +
+    (r.cacheReadTokens ?? 0) +
+    (r.cacheWriteTokens ?? 0);
   bucket.runs.push(r);
 };

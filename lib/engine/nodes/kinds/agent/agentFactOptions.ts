@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
-import type { AgentFactIntentOptions } from "./agentFactIntents";
-import { localFactIntentOptions } from "./localFactIntentOptions";
-import { diffFactUnchanged } from "./reusableDiff";
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { AgentFactIntentOptions } from './agentFactIntents';
+import { localFactIntentOptions } from './localFactIntentOptions';
+import { diffFactUnchanged } from './reusableDiff';
 
 /**
  * The agent kind's fact-intent options in one seam: the local worktree
@@ -14,8 +14,8 @@ import { diffFactUnchanged } from "./reusableDiff";
 export const agentFactOptions = (
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
-  baseSha: string | null,
+  baseSha: string | null
 ): AgentFactIntentOptions => ({
   ...localFactIntentOptions(ctx, ctxHelper),
-  reuseUnchangedDiff: (branch) => diffFactUnchanged(ctx, ctxHelper, branch, baseSha),
+  reuseUnchangedDiff: branch => diffFactUnchanged(ctx, ctxHelper, branch, baseSha),
 });

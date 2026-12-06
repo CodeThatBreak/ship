@@ -1,14 +1,14 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { AGENT_TOOL } from "../constants/agentTools";
+import { z } from 'zod';
+import { AGENT_TOOL } from '../constants/agentTools';
 
 /**
  * The agent-tools request body (step 08): a discriminated union on `tool` —
  * the boundary validation the route hands to the service. Payloads are the
  * engine-owned shapes, so the schemas live with the feature (§12).
  */
-export const agentToolCallSchema = z.discriminatedUnion("tool", [
+export const agentToolCallSchema = z.discriminatedUnion('tool', [
   z.object({ tool: z.literal(AGENT_TOOL.READ_FLOW_STATE) }),
   z.object({
     tool: z.literal(AGENT_TOOL.CLAIM_CHECKLIST_PROGRESS),

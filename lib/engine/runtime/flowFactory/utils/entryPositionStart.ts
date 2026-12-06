@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_TRIGGER_TYPE, WAIT_FOR } from "../../../constants/triggers";
-import type { TemplateGraph } from "../../../types/template";
+import { NODE_TRIGGER_TYPE, WAIT_FOR } from '../../../constants/triggers';
+import type { TemplateGraph } from '../../../types/template';
 
 /**
  * Whether the engine auto-starts a node whose trigger carries this shape —
@@ -26,12 +26,9 @@ export const triggerAutoStarts = (trigger: { type: string; waitFor?: string }): 
  * listeners arm their quiet window.
  */
 export const hasAutoEntryPosition = (graph: TemplateGraph): boolean =>
-  graph.nodes.some(
-    (spec) =>
-      isEntryPosition(graph, spec.key) && triggerAutoStarts(spec.trigger),
-  );
+  graph.nodes.some(spec => isEntryPosition(graph, spec.key) && triggerAutoStarts(spec.trigger));
 
 /** Mirrors `armEntryCommentWaits`: an incoming edge with kind `next`
  *  disqualifies; loop edges do not. */
 const isEntryPosition = (graph: TemplateGraph, key: string): boolean =>
-  !graph.edges.some((e) => e.kind === "next" && e.to === key);
+  !graph.edges.some(e => e.kind === 'next' && e.to === key);

@@ -1,7 +1,7 @@
-"use client";
-import { RefreshCcwIcon } from "lucide-react";
+'use client';
+import { RefreshCcwIcon } from 'lucide-react';
 
-import { Button } from "@/components/ui/button";
+import { Button } from '@/components/ui/button';
 
 /**
  * The plan composer's inline failure rows (prefill error + the invalidated
@@ -22,11 +22,8 @@ export function PlanComposerErrorBlock({
   inline?: boolean;
 }) {
   return (
-    <span
-      role="alert"
-      className={inline ? "flex flex-1 min-w-0 items-center gap-2" : "flex w-full items-center gap-2"}
-    >
-      <span className={inline ? "min-w-0 truncate text-warning" : "flex-1 min-w-0 text-destructive"}>
+    <span role="alert" className={inline ? 'flex flex-1 min-w-0 items-center gap-2' : 'flex w-full items-center gap-2'}>
+      <span className={inline ? 'min-w-0 truncate text-warning' : 'flex-1 min-w-0 text-destructive'}>
         <RefreshCcwIcon className="mr-1 inline size-3 shrink-0" />
         {label}
       </span>

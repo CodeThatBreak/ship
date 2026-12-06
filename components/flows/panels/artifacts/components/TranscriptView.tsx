@@ -1,10 +1,10 @@
-"use client";
-import { ScrollText } from "lucide-react";
-import { Trace } from "@/components/ui/trace";
-import { PlainArtifact } from "./PlainArtifact";
-import { TranscriptCallRow } from "./TranscriptCallRow";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import { parseTranscriptPayload } from "../utils/transcriptPayload";
+'use client';
+import { ScrollText } from 'lucide-react';
+import { Trace } from '@/components/ui/trace';
+import { PlainArtifact } from './PlainArtifact';
+import { TranscriptCallRow } from './TranscriptCallRow';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { parseTranscriptPayload } from '../utils/transcriptPayload';
 
 /**
  * The `transcript` artifact renderer (task 22, use case 8c): one run's capped
@@ -21,7 +21,8 @@ export const TranscriptView = ({ artifact }: { artifact: ArtifactPayload }) => {
   return (
     <div className="rounded-lg border border-border bg-background p-3.5">
       <div className="flex items-center gap-1.5 mb-2 text-[11.5px] font-medium text-muted-foreground uppercase tracking-[0.8px]">
-        <ScrollText size={12} /> Tool transcript · {transcript.totalCalls} {transcript.totalCalls === 1 ? "call" : "calls"}
+        <ScrollText size={12} /> Tool transcript · {transcript.totalCalls}{' '}
+        {transcript.totalCalls === 1 ? 'call' : 'calls'}
       </div>
       {transcript.truncated && (
         <p className="mt-0 mb-2 text-[11px] text-muted-foreground">

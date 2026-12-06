@@ -1,12 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import { lintStartContract } from "@/modules/startContract/utils";
-import { nodeRegistry } from "../nodes/registry";
-import { lintNodeTrigger } from "./lintNodeTrigger";
-import { outputFieldsFor } from "./outputFields";
-import { shallowMerge } from "./utils/shallowMerge";
-import type { LintProblem } from "@/types/templateLint";
-import type { AddressesOutput, CatalogEntry, LintEdge, LintNode, NodeContract } from "./lintTypes";
+import { lintStartContract } from '@/modules/startContract/utils';
+import { nodeRegistry } from '../nodes/registry';
+import { lintNodeTrigger } from './lintNodeTrigger';
+import { outputFieldsFor } from './outputFields';
+import { shallowMerge } from './utils/shallowMerge';
+import type { LintProblem } from '@/types/templateLint';
+import type { AddressesOutput, CatalogEntry, LintEdge, LintNode, NodeContract } from './lintTypes';
 
 /**
  * The per-node output-contract map the ref and condition rules resolve
@@ -18,7 +18,7 @@ import type { AddressesOutput, CatalogEntry, LintEdge, LintNode, NodeContract } 
 export const buildNodeContracts = (
   nodes: LintNode[],
   catalog: Record<string, CatalogEntry>,
-  problems: LintProblem[],
+  problems: LintProblem[]
 ): Map<string, NodeContract> => {
   const contractOfKey = new Map<string, NodeContract>();
   for (const n of nodes) {
@@ -31,7 +31,7 @@ export const buildNodeContracts = (
     // the entry contract declaration itself is validated here (loud, readable)
     if (nt.isBuiltin && nt.key === nodeRegistry.entryKey()) {
       for (const message of lintStartContract(mergedConfig, `node "${n.key}"`)) {
-        problems.push({ where: "", message, nodeKey: n.key });
+        problems.push({ where: '', message, nodeKey: n.key });
       }
     }
   }
@@ -44,16 +44,17 @@ export const buildNodeContracts = (
  * `output` and (when the contract enumerates its fields) name a declared
  * field — the wildcard `.*` and free-form contracts free-pass.
  */
-export const makeAddressesOutput = (contractOfKey: Map<string, NodeContract>): AddressesOutput =>
+export const makeAddressesOutput =
+  (contractOfKey: Map<string, NodeContract>): AddressesOutput =>
   (expr: string, onUnknown: (field: string) => void): boolean => {
-    const segments = expr.split(".");
+    const segments = expr.split('.');
     if (segments.length < 2) return false;
     const [nodeKey, second, ...rest] = segments;
     const contract = contractOfKey.get(nodeKey);
     if (!contract) return false; // refs to unknown nodes caught by ref checks below
-    if (second !== "output") return true; // small structured data lives under output
+    if (second !== 'output') return true; // small structured data lives under output
     if (contract.fields == null) return true;
-    const field = rest[0]?.replace(/\*.*/, "");
+    const field = rest[0]?.replace(/\*.*/, '');
     if (!field) return true;
     if (!contract.fields.includes(field)) {
       onUnknown(field);
@@ -72,26 +73,22 @@ export const makeAddressesOutput = (contractOfKey: Map<string, NodeContract>): A
 export const inheritedInputFields = (
   edges: LintEdge[],
   n: LintNode,
-  contractOfKey: Map<string, NodeContract>,
+  contractOfKey: Map<string, NodeContract>
 ): string[] | null => {
-  const parentKeys = edges.filter((e) => e.kind === "next" && e.to === n.key).map((e) => e.from);
-  const parentContracts = parentKeys.map((k) => contractOfKey.get(k));
+  const parentKeys = edges.filter(e => e.kind === 'next' && e.to === n.key).map(e => e.from);
+  const parentContracts = parentKeys.map(k => contractOfKey.get(k));
   let inheritedFields: string[] | null = !parentContracts.length
     ? null
-    : parentContracts.some((c) => !c || c.fields == null)
+    : parentContracts.some(c => !c || c.fields == null)
       ? null
-      : Array.from(
-          new Set(
-            parentContracts.flatMap((c) => (c?.fields != null ? c.fields : [])),
-          ),
-        );
+      : Array.from(new Set(parentContracts.flatMap(c => (c?.fields != null ? c.fields : []))));
   // the node's input_map overlays the inherited merge at run time
   // (evalInputMap) — its field names join the effective input contract,
   // so `{{input.<mapped>}}` refs lint against them too.
   const mapped = Object.entries(n.inputMap ?? {})
-    .filter(([, v]) => typeof v === "string" && (v as string).trim())
+    .filter(([, v]) => typeof v === 'string' && (v as string).trim())
     .map(([k]) => k)
-    .filter((k) => k.trim());
+    .filter(k => k.trim());
   if (inheritedFields != null && mapped.length) {
     inheritedFields = Array.from(new Set([...inheritedFields, ...mapped]));
   }

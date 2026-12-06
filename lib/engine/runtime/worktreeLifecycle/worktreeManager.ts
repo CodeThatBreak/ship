@@ -1,18 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
-import { db, type Repo } from "../../../db/app";
-import { samePath, worktrees } from "../../../git/worktrees";
-import { workspacePaths } from "../../../git/workspacePaths";
-import type { FlowCtx } from "../../nodes/shared/runContext/types/flowContext";
-import type { RemovalTarget } from "./types/removalTarget";
-import type { WorktreeBinding } from "./types/worktreeBinding";
-import { realpathOrResolve } from "./utils/realpathOrResolve";
-import { WorktreeActivity } from "./worktreeActivity";
-import { WorktreeDepSetup } from "./worktreeDepSetup";
-import { WorktreeRemover } from "./worktreeRemover";
-import { WorktreeSweeper } from "./worktreeSweeper";
+import fs from 'fs';
+import path from 'path';
+import { db, type Repo } from '../../../db/app';
+import { samePath, worktrees } from '../../../git/worktrees';
+import { workspacePaths } from '../../../git/workspacePaths';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import type { RemovalTarget } from './types/removalTarget';
+import type { WorktreeBinding } from './types/worktreeBinding';
+import { realpathOrResolve } from './utils/realpathOrResolve';
+import { WorktreeActivity } from './worktreeActivity';
+import { WorktreeDepSetup } from './worktreeDepSetup';
+import { WorktreeRemover } from './worktreeRemover';
+import { WorktreeSweeper } from './worktreeSweeper';
 
 /**
  * WorktreeManager — the flow ↔ worktree binding facade (engine §1 runtime
@@ -52,7 +52,7 @@ export class WorktreeManager {
     private readonly activity: WorktreeActivity = new WorktreeActivity(),
     private readonly depSetup: WorktreeDepSetup = new WorktreeDepSetup(activity),
     private readonly remover: WorktreeRemover = new WorktreeRemover(),
-    private readonly sweeper: WorktreeSweeper = new WorktreeSweeper(remover),
+    private readonly sweeper: WorktreeSweeper = new WorktreeSweeper(remover)
   ) {}
 
   /** A flow's worktree dir: `workspaces/worktrees/<flowId>` (unique per flow; sweep-joinable). */
@@ -82,11 +82,11 @@ export class WorktreeManager {
     opts: { nodeId?: string | null } = {}
   ): Promise<WorktreeBinding> {
     const flow = ctx.flow;
-    if (flow.executionMode !== "local") return { dir: null, setupNote: null };
+    if (flow.executionMode !== 'local') return { dir: null, setupNote: null };
     const hub = ctx.repo?.localPath ?? null;
     if (!hub) {
       throw new Error(
-        "This flow runs in local mode but its repo has no local path configured. Set one on the Settings page."
+        'This flow runs in local mode but its repo has no local path configured. Set one on the Settings page.'
       );
     }
 
@@ -96,15 +96,19 @@ export class WorktreeManager {
       // binding, sweep and status badge all agree on "no worktree".
       if (flow.worktreeDir) {
         await this.removeFlowWorktree(flow.id, {
-          reason: "worktrees disabled for this repo",
+          reason: 'worktrees disabled for this repo',
         });
         flow.worktreeDir = null;
         flow.worktreeBranch = null;
       }
       const dir = realpathOrResolve(hub);
-      await db.emitEvent(flow.id, opts.nodeId ?? null, "lifecycle",
+      await db.emitEvent(
+        flow.id,
+        opts.nodeId ?? null,
+        'lifecycle',
         `running in the registered checkout (${dir}) — worktrees disabled`,
-        await this.activity.lifecycleData(flow.id, opts.nodeId, { branch }));
+        await this.activity.lifecycleData(flow.id, opts.nodeId, { branch })
+      );
       await this.activity.touchNode(flow.id, opts.nodeId);
       return { dir, setupNote: null };
     }
@@ -113,16 +117,20 @@ export class WorktreeManager {
     // visibility: the ensure can run for minutes on a first checkout — surface
     // it in the node's activity feed immediately instead of leaving the node
     // silent until the create/reuse outcome lands
-    await db.emitEvent(flow.id, opts.nodeId ?? null, "lifecycle",
+    await db.emitEvent(
+      flow.id,
+      opts.nodeId ?? null,
+      'lifecycle',
       `setting up worktree (branch ${branch})…`,
-      await this.activity.lifecycleData(flow.id, opts.nodeId, { branch }));
+      await this.activity.lifecycleData(flow.id, opts.nodeId, { branch })
+    );
     await this.activity.touchNode(flow.id, opts.nodeId);
     try {
       const result = await worktrees.createWorktree({
         repoPath: hub,
         dir,
         branch,
-        base: ctx.repo?.defaultBranch ?? "main",
+        base: ctx.repo?.defaultBranch ?? 'main',
         addTimeoutMs: ctx.repo?.worktreeTimeoutMs ?? undefined,
       });
       // store the canonical (realpath) spelling — git canonicalizes worktree
@@ -130,11 +138,7 @@ export class WorktreeManager {
       // matching joins against `git worktree list` output
       const canonical = realpathOrResolve(dir);
       const worktreeBranch = result.headBranch;
-      if (
-        !flow.worktreeDir
-        || !samePath(flow.worktreeDir, canonical)
-        || flow.worktreeBranch !== worktreeBranch
-      ) {
+      if (!flow.worktreeDir || !samePath(flow.worktreeDir, canonical) || flow.worktreeBranch !== worktreeBranch) {
         await db.prisma.flow.update({
           where: { id: flow.id },
           data: { worktreeDir: canonical, worktreeBranch, updatedAt: new Date() },
@@ -142,7 +146,10 @@ export class WorktreeManager {
         flow.worktreeDir = canonical;
         flow.worktreeBranch = worktreeBranch;
       }
-      await db.emitEvent(flow.id, opts.nodeId ?? null, "lifecycle",
+      await db.emitEvent(
+        flow.id,
+        opts.nodeId ?? null,
+        'lifecycle',
         result.reused
           ? `worktree reused at ${canonical} (branch ${result.headBranch})`
           : `worktree created at ${canonical} (branch ${branch} off ${result.base})`,
@@ -150,7 +157,8 @@ export class WorktreeManager {
           worktree: canonical,
           branch,
           base: result.base ?? undefined,
-        }));
+        })
+      );
       await this.activity.touchNode(flow.id, opts.nodeId);
       // deps setup runs once per flow (the worktree persists build → fixes →
       // re-gates → resolve, including session resumes); reuse skips it
@@ -160,15 +168,17 @@ export class WorktreeManager {
       return { dir: canonical, setupNote };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
-      await db.emitEvent(flow.id, opts.nodeId ?? null, "error",
+      await db.emitEvent(
+        flow.id,
+        opts.nodeId ?? null,
+        'error',
         `worktree setup failed (${msg})`,
-        await this.activity.lifecycleData(flow.id, opts.nodeId));
+        await this.activity.lifecycleData(flow.id, opts.nodeId)
+      );
       // fatal: agent runs must never fall back to the registered checkout —
       // they would mutate the developer's real checkout and cross-contaminate
       // concurrent flows. The node fails loudly; retry once fixed.
-      throw new Error(
-        `worktree setup failed: ${msg} — fix the worktree configuration and retry the node`
-      );
+      throw new Error(`worktree setup failed: ${msg} — fix the worktree configuration and retry the node`);
     }
   }
 
@@ -188,16 +198,15 @@ export class WorktreeManager {
   async ensureForRun(
     ctx: FlowCtx,
     opts: {
-      mode?: "agent" | "plan";
+      mode?: 'agent' | 'plan';
       cwd?: string; // the node's pin, when it passed one
       nodeId?: string | null;
       defaultBranch: string; // buildBranch(ctx) from the runner
     }
   ): Promise<{ cwd: string | undefined; setupNote: string | null }> {
     if (opts.cwd) return { cwd: opts.cwd, setupNote: null };
-    if (opts.mode !== "agent") return { cwd: undefined, setupNote: null };
-    const desiredBranch =
-      (await this.currentWorktreeBranch(ctx)) ?? ctx.flow.mrBranch ?? opts.defaultBranch;
+    if (opts.mode !== 'agent') return { cwd: undefined, setupNote: null };
+    const desiredBranch = (await this.currentWorktreeBranch(ctx)) ?? ctx.flow.mrBranch ?? opts.defaultBranch;
 
     while (true) {
       const inflight = this.ensureInFlight.get(ctx.flow.id);
@@ -207,19 +216,18 @@ export class WorktreeManager {
         const head = await this.currentWorktreeBranch(ctx);
         if (head === desiredBranch && ctx.flow.worktreeDir) {
           const dir = realpathOrResolve(ctx.flow.worktreeDir);
-          if (fs.existsSync(path.join(dir, ".git"))) {
+          if (fs.existsSync(path.join(dir, '.git'))) {
             return { cwd: dir, setupNote: null };
           }
         }
         if (this.ensureInFlight.has(ctx.flow.id)) continue;
       }
 
-      const p = this.ensureFlowWorktree(ctx, desiredBranch, { nodeId: opts.nodeId ?? null })
-        .finally(() => {
-          if (this.ensureInFlight.get(ctx.flow.id) === p) {
-            this.ensureInFlight.delete(ctx.flow.id);
-          }
-        });
+      const p = this.ensureFlowWorktree(ctx, desiredBranch, { nodeId: opts.nodeId ?? null }).finally(() => {
+        if (this.ensureInFlight.get(ctx.flow.id) === p) {
+          this.ensureInFlight.delete(ctx.flow.id);
+        }
+      });
       this.ensureInFlight.set(ctx.flow.id, p);
       const binding = await p;
       return { cwd: binding.dir ?? undefined, setupNote: binding.setupNote };
@@ -235,7 +243,7 @@ export class WorktreeManager {
     const dir = ctx.flow.worktreeDir;
     if (!dir) return null;
     try {
-      if (!fs.existsSync(path.join(dir, ".git"))) return null;
+      if (!fs.existsSync(path.join(dir, '.git'))) return null;
       return await worktrees.headBranch(dir);
     } catch {
       return null;
@@ -254,10 +262,7 @@ export class WorktreeManager {
    * Remove a flow's worktree (flow terminal state / flow deletion). No-op when
    * the flow has none. Public so future terminal-state hooks can call it.
    */
-  async removeFlowWorktree(
-    flowId: string,
-    opts: { deleteBranch?: boolean; reason?: string } = {}
-  ): Promise<void> {
+  async removeFlowWorktree(flowId: string, opts: { deleteBranch?: boolean; reason?: string } = {}): Promise<void> {
     await this.remover.removeFlowWorktree(flowId, opts);
   }
 
@@ -285,8 +290,7 @@ export class WorktreeManager {
     for (const target of targets) {
       void this.remover.removeWorktreeDir(target).catch((e: unknown) => {
         console.warn(
-          `worktree-lifecycle: deferred removal of ${target.wtPath} failed: ` +
-          `${e instanceof Error ? e.message : e}`
+          `worktree-lifecycle: deferred removal of ${target.wtPath} failed: ` + `${e instanceof Error ? e.message : e}`
         );
       });
     }

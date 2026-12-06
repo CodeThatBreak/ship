@@ -34,7 +34,8 @@ export function StartPublishedVariables({ output, nodeKey }: { output: Record<st
         Reference these values in downstream mappings with{' '}
         <code className="rounded bg-info/10 px-1 py-0.5 font-mono text-info break-all ring-1 ring-inset ring-info/20">
           {`{{nodes.${nodeKey}.output.<field>}}`}
-        </code>.
+        </code>
+        .
       </p>
     </section>
   );

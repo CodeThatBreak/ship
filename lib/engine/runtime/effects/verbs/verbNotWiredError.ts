@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { EffectVerb } from "../constants/effectVerbs";
+import type { EffectVerb } from '../constants/effectVerbs';
 
 /**
  * A registered verb descriptor whose run implementation has not landed yet

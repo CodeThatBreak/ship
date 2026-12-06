@@ -18,16 +18,16 @@
  * deliberately absent here too.
  */
 export const EFFECT_LIFECYCLE = {
-  AFTER_APPROVAL: "afterApproval",
-  AFTER_SUCCESS: "afterSuccess",
+  AFTER_APPROVAL: 'afterApproval',
+  AFTER_SUCCESS: 'afterSuccess',
 } as const;
 export type EffectLifecycle = (typeof EFFECT_LIFECYCLE)[keyof typeof EFFECT_LIFECYCLE];
 
 export const EFFECT_VERB = {
-  CREATE_CHANGE_REQUEST: "create_change_request",
-  PUBLISH_DIFF: "publish_diff",
-  RETRIGGER_PIPELINE: "retrigger_pipeline",
-  PUBLISH_REVIEW_COMMENTS: "publish_review_comments",
+  CREATE_CHANGE_REQUEST: 'create_change_request',
+  PUBLISH_DIFF: 'publish_diff',
+  RETRIGGER_PIPELINE: 'retrigger_pipeline',
+  PUBLISH_REVIEW_COMMENTS: 'publish_review_comments',
 } as const;
 export type EffectVerb = (typeof EFFECT_VERB)[keyof typeof EFFECT_VERB];
 
@@ -47,11 +47,11 @@ export interface EffectLifecycleSection {
 export const EFFECT_LIFECYCLE_SECTIONS: readonly EffectLifecycleSection[] = [
   {
     key: EFFECT_LIFECYCLE.AFTER_APPROVAL,
-    label: "After Approval",
+    label: 'After Approval',
     verbs: [
       {
         value: EFFECT_VERB.CREATE_CHANGE_REQUEST,
-        label: "Create Change Request",
+        label: 'Create Change Request',
       },
     ],
   },

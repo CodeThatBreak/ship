@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The template editor (§8, Phase 5) — this route's client island, hydrated
  * by the server page (dehydrate + HydrationBoundary): a drag-drop canvas
@@ -16,30 +16,27 @@
  * reads); the header, notices, drawers and canvas are presentational
  * children. All editor interactivity stays client-side.
  */
-import { useCallback, useMemo, useRef, useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
-import { APP_ROUTES } from "@/constants/routes";
-import { errorMessageOf } from "@/hooks/fetchJson";
-import {
-  useNavigationGuard,
-  type BlockedNavigation,
-} from "@/hooks/useNavigationGuard";
-import { nodeRelationships } from "@/components/templateEditor/types";
+import { useCallback, useMemo, useRef, useState, useEffect } from 'react';
+import { useRouter } from 'next/navigation';
+import { APP_ROUTES } from '@/constants/routes';
+import { errorMessageOf } from '@/hooks/fetchJson';
+import { useNavigationGuard, type BlockedNavigation } from '@/hooks/useNavigationGuard';
+import { nodeRelationships } from '@/components/templateEditor/types';
 import type { BuilderApi } from '@/components/templateEditor/components/builder/BuilderCanvas';
 import type { IncomingLink } from '@/components/templateEditor/components/configurator/NodeConfigurator';
-import { useTemplateDraft } from "@/components/templateEditor/hooks/useTemplateDraft";
-import type { Draft } from "@/components/templateEditor/draft";
-import { useNodePositions } from "@/components/templateEditor/hooks/useNodePositions";
-import { useTemplateValidation } from "@/components/templateEditor/hooks/useTemplateValidation";
-import { EditorHeader } from "./components/header/EditorHeader";
-import { EditorNotices } from "./components/header/EditorNotices";
-import { EditorCanvas } from "./components/canvas/EditorCanvas";
-import { EditorNodeDrawer } from "./components/drawers/components/node/EditorNodeDrawer";
-import { EditorEdgeDrawer } from "./components/drawers/components/edge/EditorEdgeDrawer";
-import { EditorSettingsDrawer } from "./components/drawers/components/settings/EditorSettingsDrawer";
-import { EditorLeaveConfirm } from "./components/dialogs/EditorLeaveConfirm";
-import { EditorLoading } from "./components/states/EditorLoading";
-import { EditorError } from "./components/states/EditorError";
+import { useTemplateDraft } from '@/components/templateEditor/hooks/useTemplateDraft';
+import type { Draft } from '@/components/templateEditor/draft';
+import { useNodePositions } from '@/components/templateEditor/hooks/useNodePositions';
+import { useTemplateValidation } from '@/components/templateEditor/hooks/useTemplateValidation';
+import { EditorHeader } from './components/header/EditorHeader';
+import { EditorNotices } from './components/header/EditorNotices';
+import { EditorCanvas } from './components/canvas/EditorCanvas';
+import { EditorNodeDrawer } from './components/drawers/components/node/EditorNodeDrawer';
+import { EditorEdgeDrawer } from './components/drawers/components/edge/EditorEdgeDrawer';
+import { EditorSettingsDrawer } from './components/drawers/components/settings/EditorSettingsDrawer';
+import { EditorLeaveConfirm } from './components/dialogs/EditorLeaveConfirm';
+import { EditorLoading } from './components/states/EditorLoading';
+import { EditorError } from './components/states/EditorError';
 import {
   detailToDraft,
   positionsOf,
@@ -73,21 +70,17 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
 
   // the hydrated detail seeds the draft + canvas layout on the first render
   // (the state initializers below adopt it; refetches adopt via replaceDraft)
-  const boot = useMemo(
-    () => (detailQuery.data ? detailToDraft(detailQuery.data) : null),
-    [detailQuery.data],
-  );
+  const boot = useMemo(() => (detailQuery.data ? detailToDraft(detailQuery.data) : null), [detailQuery.data]);
 
   const machine = useTemplateDraft(boot?.draft ?? null, { onHistoryJump });
   const layout = useNodePositions(
     templateId,
     Boolean(machine.draft?.template.isBuiltin),
-    boot && detailQuery.data ? positionsOf(detailQuery.data) : null,
+    boot && detailQuery.data ? positionsOf(detailQuery.data) : null
   );
   const validation = useTemplateValidation(machine.draft);
   const contracts = useInstanceContracts(machine.draft);
-  const { register: registerPendingFlush, flushAll: flushPendingWrites } =
-    usePendingWriteFlushes();
+  const { register: registerPendingFlush, flushAll: flushPendingWrites } = usePendingWriteFlushes();
   const adoptedDetailAt = useRef<number | undefined>(detailQuery.dataUpdatedAt);
   const { dirty, replaceDraft } = machine;
   const { resetPositions } = layout;
@@ -103,13 +96,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
     if (dirty) return;
     replaceDraft(detailToDraft(detailQuery.data).draft);
     resetPositions(positionsOf(detailQuery.data));
-  }, [
-    detailQuery.data,
-    detailQuery.dataUpdatedAt,
-    dirty,
-    replaceDraft,
-    resetPositions,
-  ]);
+  }, [detailQuery.data, detailQuery.dataUpdatedAt, dirty, replaceDraft, resetPositions]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   /** the styled "leave with unsaved changes?" confirm on the back link */
   const [confirmLeave, setConfirmLeave] = useState(false);
@@ -135,12 +122,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
     builderApi,
     drawerCloser,
   });
-  const {
-    setNodeDrawer,
-    setEdgeDrawer,
-    setPlacedKey,
-    closeAll,
-  } = actions;
+  const { setNodeDrawer, setEdgeDrawer, setPlacedKey, closeAll } = actions;
   const { setPositions, scheduleSave } = layout;
 
   // structural Save (validate → PATCH → clear badges → refresh hook/version):
@@ -159,7 +141,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
       setPlacedKey(null);
       setNodeDrawer(key);
     },
-    [setEdgeDrawer, setPlacedKey, setNodeDrawer],
+    [setEdgeDrawer, setPlacedKey, setNodeDrawer]
   );
   const onEdgeOpen = useCallback(
     (index: number) => {
@@ -167,13 +149,13 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
       setPlacedKey(null);
       setEdgeDrawer(index);
     },
-    [setNodeDrawer, setPlacedKey, setEdgeDrawer],
+    [setNodeDrawer, setPlacedKey, setEdgeDrawer]
   );
   const onNodeMove = useCallback(
     (key: string, x: number, y: number) => {
-      setPositions((p) => ({ ...p, [key]: { x, y } }));
+      setPositions(p => ({ ...p, [key]: { x, y } }));
     },
-    [setPositions],
+    [setPositions]
   );
   const onPaneClick = useCallback(() => {
     closeAll();
@@ -206,34 +188,23 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
   // the template's declared task type (trigger.task_type — the Task context
   // panel edits it): the provider's contextFields become the {{task.*}} chips
   // every node configurator offers, and the start node's contract seeder
-  const taskType = String(
-    draft.template.trigger?.task_type ?? providers[0]?.kind ?? "",
-  );
-  const taskProvider =
-    providers.find((p) => p.kind === taskType) ?? providers[0] ?? null;
+  const taskType = String(draft.template.trigger?.task_type ?? providers[0]?.kind ?? '');
+  const taskProvider = providers.find(p => p.kind === taskType) ?? providers[0] ?? null;
   const taskFields = taskProvider?.contextFields ?? [];
   // connection info for the configured node: incoming edges resolve to the
   // Inputs tab's upstream pickers; an isolated node can't be configured yet
-  const configuring =
-    actions.nodeDrawer != null
-      ? (draft.nodes.find((n) => n.key === actions.nodeDrawer) ?? null)
-      : null;
-  const editingEdge =
-    actions.edgeDrawer != null
-      ? (draft.edges[actions.edgeDrawer] ?? null)
-      : null;
+  const configuring = actions.nodeDrawer != null ? (draft.nodes.find(n => n.key === actions.nodeDrawer) ?? null) : null;
+  const editingEdge = actions.edgeDrawer != null ? (draft.edges[actions.edgeDrawer] ?? null) : null;
   const relationships = nodeRelationships(draft.nodes, draft.edges);
-  const configuringLocked = configuring
-    ? (relationships[configuring.key]?.isolated ?? false)
-    : false;
+  const configuringLocked = configuring ? (relationships[configuring.key]?.isolated ?? false) : false;
   const configuringIncoming: IncomingLink[] = configuring
     ? draft.edges
         .map((edge, edgeIndex) => ({
           edge,
           edgeIndex,
-          source: draft.nodes.find((n) => n.key === edge.from) ?? null,
+          source: draft.nodes.find(n => n.key === edge.from) ?? null,
         }))
-        .filter((l) => l.edge.to === configuring.key && l.source)
+        .filter(l => l.edge.to === configuring.key && l.source)
     : [];
 
   return (
@@ -244,8 +215,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         dirty={machine.dirty}
         saving={saveApi.saving}
         onBack={() => {
-          if (machine.dirty)
-            requestLeave({ kind: "link", href: APP_ROUTES.TEMPLATES });
+          if (machine.dirty) requestLeave({ kind: 'link', href: APP_ROUTES.TEMPLATES });
           else router.push(APP_ROUTES.TEMPLATES);
         }}
         onOpenSettings={() => setSettingsOpen(true)}
@@ -306,7 +276,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         templateId={draft.template.id}
         readonly={readonly}
         onClose={() => actions.setNodeDrawer(null)}
-        onPatch={(patch) => {
+        onPatch={patch => {
           if (readonly || !configuring) return;
           machine.patchNode(configuring.key, patch);
         }}
@@ -320,21 +290,17 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
           edgeIndex={actions.edgeDrawer}
           edges={draft.edges}
           nodes={draft.nodes}
-          sourceNode={
-            draft.nodes.find((n) => n.key === editingEdge.from) ?? null
-          }
+          sourceNode={draft.nodes.find(n => n.key === editingEdge.from) ?? null}
           templateId={draft.template.id}
           readonly={readonly}
           taskFields={taskFields}
           triggerFields={contracts.triggerFields}
           onClose={() => actions.setEdgeDrawer(null)}
-          onPatch={(patch) => {
+          onPatch={patch => {
             if (readonly || actions.edgeDrawer == null) return;
-            machine.apply((cur) => ({
+            machine.apply(cur => ({
               ...cur,
-              edges: cur.edges.map((e, i) =>
-                i === actions.edgeDrawer ? { ...e, ...patch } : e,
-              ),
+              edges: cur.edges.map((e, i) => (i === actions.edgeDrawer ? { ...e, ...patch } : e)),
             }));
           }}
           onRemove={() => {
@@ -358,8 +324,8 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         onRetryRepos={() => void reposQuery.refetch()}
         templateId={draft.template.id}
         triggerFields={contracts.triggerFields}
-        onTemplateChange={(t) =>
-          machine.apply((cur) => ({
+        onTemplateChange={t =>
+          machine.apply(cur => ({
             ...cur,
             template: { ...cur.template, ...t },
           }))
@@ -377,11 +343,11 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
           machine.setDirty(false);
           const target = pendingNavigation.current;
           pendingNavigation.current = null;
-          if (target?.kind === "history-back") {
+          if (target?.kind === 'history-back') {
             window.history.back();
             return;
           }
-          if (target?.kind === "link") {
+          if (target?.kind === 'link') {
             router.push(target.href);
             return;
           }

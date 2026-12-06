@@ -12,7 +12,7 @@
  * events into one named section regardless of gaps.
  */
 
-import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, type ActivityGroup } from "@/constants/events";
+import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, type ActivityGroup } from '@/constants/events';
 
 export interface FeedEvent {
   id: string;
@@ -25,18 +25,15 @@ export interface FeedEvent {
   createdAt: string;
 }
 
-const eventString = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
+const eventString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
-const eventNumber = (value: unknown): number | undefined =>
-  typeof value === "number" ? value : undefined;
+const eventNumber = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
 
-const eventBoolean = (value: unknown): boolean | undefined =>
-  typeof value === "boolean" ? value : undefined;
+const eventBoolean = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined);
 
 const eventPayloadString = (value: unknown): string | undefined => {
   if (value == null) return undefined;
-  if (typeof value === "string") return value;
+  if (typeof value === 'string') return value;
   try {
     return JSON.stringify(value);
   } catch {
@@ -56,16 +53,14 @@ export interface ToolCall {
 
 export interface FeedGroup {
   key: string;
-  kind: "thinking" | "assistant" | "status";
+  kind: 'thinking' | 'assistant' | 'status';
   text: string; // joined
   events: FeedEvent[];
   lastAt: string;
 }
 
 export type FeedItem =
-  | { kind: "group"; group: FeedGroup }
-  | { kind: "tool"; tool: ToolCall }
-  | { kind: "event"; event: FeedEvent }; // lifecycle / error / pipeline etc.
+  { kind: 'group'; group: FeedGroup } | { kind: 'tool'; tool: ToolCall } | { kind: 'event'; event: FeedEvent }; // lifecycle / error / pipeline etc.
 
 export interface RunSection {
   key: string; // run_id or synthetic
@@ -103,22 +98,20 @@ export class EventGrouper {
   }
 
   private isStreamType(t: string): boolean {
-    return t === "thinking" || t === "assistant" || t === "status";
+    return t === 'thinking' || t === 'assistant' || t === 'status';
   }
 
   /** Best-effort run identity for an event row. */
   private runIdOf(e: FeedEvent): string | undefined {
     const d = this.parseData(e);
     const runId = d.run_id ?? d.runId;
-    return typeof runId === "string" ? runId : undefined;
+    return typeof runId === 'string' ? runId : undefined;
   }
 
   /** Emitter-declared activity group, when it is one the feed knows about. */
   private activityGroupOf(e: FeedEvent): ActivityGroup | undefined {
     const raw = this.parseData(e).activityGroup;
-    return typeof raw === "string"
-      ? Object.values(ACTIVITY_GROUP).find((group) => group === raw)
-      : undefined;
+    return typeof raw === 'string' ? Object.values(ACTIVITY_GROUP).find(group => group === raw) : undefined;
   }
 
   /** Group ordered events into run sections. */
@@ -143,8 +136,8 @@ export class EventGrouper {
       // activity" blocks for what is a single piece of work.
       const activityGroup = this.activityGroupOf(e);
       if (activityGroup) {
-        const key = `activity_${activityGroup}_${e.nodeId ?? "flow"}`;
-        let section = sections.find((s) => s.key === key);
+        const key = `activity_${activityGroup}_${e.nodeId ?? 'flow'}`;
+        let section = sections.find(s => s.key === key);
         if (!section) {
           section = {
             key,
@@ -162,7 +155,7 @@ export class EventGrouper {
       }
 
       // ── section boundaries ─────────────────────────────────────────────
-      const startsRun = e.type === "lifecycle" && /started/.test(e.message ?? "") && runId;
+      const startsRun = e.type === 'lifecycle' && /started/.test(e.message ?? '') && runId;
       if (startsRun) {
         closeCurrent();
         const section: RunSection = {
@@ -170,7 +163,7 @@ export class EventGrouper {
           runId,
           nodeId: e.nodeId,
           nodeKey,
-          label: (e.message ?? "").replace(/\s*started.*$/, ""),
+          label: (e.message ?? '').replace(/\s*started.*$/, ''),
           mode: eventString(d.mode),
           startedAt: e.createdAt,
           active: true,
@@ -184,7 +177,7 @@ export class EventGrouper {
       // attach to current run section when possible
       if (runId && current?.runId === runId) {
         this.addToSection(current, e);
-        if (e.type === "lifecycle" && /finished/.test(e.message ?? "")) {
+        if (e.type === 'lifecycle' && /finished/.test(e.message ?? '')) {
           current.active = false;
           current.finished = {
             durationMs: eventNumber(d.durationMs),
@@ -195,7 +188,7 @@ export class EventGrouper {
           };
           closeCurrent();
           current = null;
-        } else if (e.type === "error") {
+        } else if (e.type === 'error') {
           current.active = false;
           closeCurrent();
           current = null;
@@ -205,7 +198,7 @@ export class EventGrouper {
       if (runId) {
         // event belongs to a run we didn't see the start of (page loaded mid-run
         // with a limited backlog, or start row fell outside the 500-event window)
-        const existing = sections.find((s) => s.runId === runId && s.active);
+        const existing = sections.find(s => s.runId === runId && s.active);
         if (existing) {
           this.addToSection(existing, e);
           continue;
@@ -215,7 +208,7 @@ export class EventGrouper {
           runId,
           nodeId: e.nodeId,
           nodeKey,
-          label: nodeKey ?? "run",
+          label: nodeKey ?? 'run',
           startedAt: e.createdAt,
           active: true,
           items: [],
@@ -239,7 +232,7 @@ export class EventGrouper {
         key: `loose_${e.id}`,
         nodeId: e.nodeId,
         nodeKey,
-        label: nodeKey ? `${nodeKey} activity` : "flow activity",
+        label: nodeKey ? `${nodeKey} activity` : 'flow activity',
         startedAt: e.createdAt,
         active: false,
         items: [],
@@ -254,9 +247,9 @@ export class EventGrouper {
   private lastEvent(s: RunSection): FeedEvent | undefined {
     for (let i = s.items.length - 1; i >= 0; i--) {
       const it = s.items[i];
-      if (it.kind === "event") return it.event;
-      if (it.kind === "group") return it.group.events[it.group.events.length - 1];
-      if (it.kind === "tool") return it.tool.events[it.tool.events.length - 1];
+      if (it.kind === 'event') return it.event;
+      if (it.kind === 'group') return it.group.events[it.group.events.length - 1];
+      if (it.kind === 'tool') return it.tool.events[it.tool.events.length - 1];
     }
     return undefined;
   }
@@ -267,20 +260,20 @@ export class EventGrouper {
       const last = s.items[s.items.length - 1];
       const ts = Date.parse(e.createdAt);
       if (
-        last?.kind === "group" &&
+        last?.kind === 'group' &&
         last.group.kind === e.type &&
         ts - Date.parse(last.group.lastAt) < EventGrouper.GAP_MS
       ) {
-        last.group.text += e.type === "status" ? `\n${e.message}` : (e.message ?? "");
+        last.group.text += e.type === 'status' ? `\n${e.message}` : (e.message ?? '');
         last.group.events.push(e);
         last.group.lastAt = e.createdAt;
       } else {
         s.items.push({
-          kind: "group",
+          kind: 'group',
           group: {
             key: e.id,
-            kind: e.type as FeedGroup["kind"],
-            text: e.message ?? "",
+            kind: e.type as FeedGroup['kind'],
+            text: e.message ?? '',
             events: [e],
             lastAt: e.createdAt,
           },
@@ -288,14 +281,14 @@ export class EventGrouper {
       }
       return;
     }
-    if (e.type === "tool") {
+    if (e.type === 'tool') {
       const callIdRaw = d.callId ?? d.call_id;
       const callId = eventString(callIdRaw);
       if (callId) {
         // pair with an existing invocation row (same callId) in this section
         for (let i = s.items.length - 1; i >= 0; i--) {
           const it = s.items[i];
-          if (it.kind === "tool" && it.tool.key === callId) {
+          if (it.kind === 'tool' && it.tool.key === callId) {
             it.tool.events.push(e);
             it.tool.status = eventString(d.status) ?? it.tool.status;
             const args = eventPayloadString(d.args);
@@ -308,11 +301,11 @@ export class EventGrouper {
           }
         }
         s.items.push({
-          kind: "tool",
+          kind: 'tool',
           tool: {
             key: callId,
-            name: eventString(d.name) ?? (e.message ?? "tool").split(":")[0],
-            status: eventString(d.status) ?? "started",
+            name: eventString(d.name) ?? (e.message ?? 'tool').split(':')[0],
+            status: eventString(d.status) ?? 'started',
             args: eventPayloadString(d.args),
             result: eventPayloadString(d.result),
             durationMs: eventNumber(d.durationMs),
@@ -323,18 +316,18 @@ export class EventGrouper {
       }
       // legacy tool row (no callId) — keep as standalone invocation
       s.items.push({
-        kind: "tool",
+        kind: 'tool',
         tool: {
           key: e.id,
-          name: (e.message ?? "tool").split(":")[0],
-          status: (e.message ?? "").split(":")[1]?.trim() || "started",
+          name: (e.message ?? 'tool').split(':')[0],
+          status: (e.message ?? '').split(':')[1]?.trim() || 'started',
           args: eventPayloadString(d.args),
           events: [e],
         },
       });
       return;
     }
-    s.items.push({ kind: "event", event: e });
+    s.items.push({ kind: 'event', event: e });
   }
 }
 
@@ -352,5 +345,5 @@ export function flowEventNodeKeys(e: FeedEvent): string[] | null {
 
   const data = e.data ?? {};
   const nodeKey = data.nodeKey;
-  return typeof nodeKey === "string" && nodeKey ? [nodeKey] : null;
+  return typeof nodeKey === 'string' && nodeKey ? [nodeKey] : null;
 }

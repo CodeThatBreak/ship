@@ -1,22 +1,15 @@
-"use client";
+'use client';
 /**
  * The flow-settings drawer: template meta + how flows start from it, through
  * the shared FlowSettingsBody (Schedule, the delivery filter, the task
  * context). The webhook hook details live in the gallery's
  * WebhookPayloadDialog.
  */
-import { Settings2 } from "lucide-react";
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet";
+import { Settings2 } from 'lucide-react';
+import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { FlowSettingsBody, type RepoOption } from '@/components/templateEditor/components/flowSettings/FlowSettings';
-import type { TaskProviderInfo } from "@/components/templateEditor/types";
-import type { Draft } from "@/components/templateEditor/draft";
+import type { TaskProviderInfo } from '@/components/templateEditor/types';
+import type { Draft } from '@/components/templateEditor/draft';
 
 export interface EditorSettingsDrawerProps {
   open: boolean;
@@ -34,7 +27,7 @@ export interface EditorSettingsDrawerProps {
   templateId: string;
   /** the start contract's fields — the delivery filter's payload vocabulary */
   triggerFields?: { key: string; label?: string; type?: string }[];
-  onTemplateChange: (patch: Partial<Draft["template"]>) => void;
+  onTemplateChange: (patch: Partial<Draft['template']>) => void;
 }
 
 export function EditorSettingsDrawer({
@@ -59,12 +52,9 @@ export function EditorSettingsDrawer({
       <SheetContent>
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
-            <Settings2 size={14} className="text-muted-foreground" /> Flow
-            settings
+            <Settings2 size={14} className="text-muted-foreground" /> Flow settings
           </SheetTitle>
-          <SheetDescription>
-            Template meta + how flows start from it.
-          </SheetDescription>
+          <SheetDescription>Template meta + how flows start from it.</SheetDescription>
         </SheetHeader>
         <SheetBody>
           <FlowSettingsBody

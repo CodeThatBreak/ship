@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { EFFECT_LIFECYCLE, type EffectLifecycle } from "./effectLifecycles";
+import { EFFECT_LIFECYCLE, type EffectLifecycle } from './effectLifecycles';
 
 /**
  * The closed declarative effect verb union (design §4.2, task 10): what a
@@ -11,13 +11,13 @@ import { EFFECT_LIFECYCLE, type EffectLifecycle } from "./effectLifecycles";
  */
 export const EFFECT_VERB = {
   /** open a change request (MR) from the node's established branch fact */
-  CREATE_CHANGE_REQUEST: "create_change_request",
+  CREATE_CHANGE_REQUEST: 'create_change_request',
   /** publish the node's diff artifact as a first-class fact projection */
-  PUBLISH_DIFF: "publish_diff",
+  PUBLISH_DIFF: 'publish_diff',
   /** retry the failed jobs of the change request's recorded pipeline (task 17) */
-  RETRIGGER_PIPELINE: "retrigger_pipeline",
+  RETRIGGER_PIPELINE: 'retrigger_pipeline',
   /** post a review run's parsed comments to the change request (task 19) */
-  PUBLISH_REVIEW_COMMENTS: "publish_review_comments",
+  PUBLISH_REVIEW_COMMENTS: 'publish_review_comments',
 } as const;
 export type EffectVerb = (typeof EFFECT_VERB)[keyof typeof EFFECT_VERB];
 
@@ -57,4 +57,4 @@ export const EFFECT_VERBS_BY_LIFECYCLE: Partial<Record<EffectLifecycle, readonly
 
 /** The declarative def config key holding the effects map (§5's `effects`
  *  knob — read by the declarative wildcard effects). */
-export const DECLARED_EFFECTS_CONFIG_KEY = "effects";
+export const DECLARED_EFFECTS_CONFIG_KEY = 'effects';

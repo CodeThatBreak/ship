@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { convertJsonSchemaToZod } from "zod-from-json-schema";
+import { z } from 'zod';
+import { convertJsonSchemaToZod } from 'zod-from-json-schema';
 
 /**
  * The JSON-Schema → Zod boundary (step 04): template-authored `output_schema`
@@ -14,13 +14,13 @@ import { convertJsonSchemaToZod } from "zod-from-json-schema";
  * (forcing template authors to write TS) was rejected in the step doc.
  */
 export const jsonSchemaToZod = (schema: unknown, label: string): z.ZodType<Record<string, unknown>> => {
-  if (schema == null || typeof schema !== "object" || Array.isArray(schema)) {
+  if (schema == null || typeof schema !== 'object' || Array.isArray(schema)) {
     throw new Error(`${label}: invalid output schema — a JSON Schema object is required`);
   }
   try {
     const converted = convertJsonSchemaToZod(schema as Parameters<typeof convertJsonSchemaToZod>[0]);
-    if (!converted || typeof (converted as { safeParse?: unknown }).safeParse !== "function") {
-      throw new Error("the conversion produced no validator");
+    if (!converted || typeof (converted as { safeParse?: unknown }).safeParse !== 'function') {
+      throw new Error('the conversion produced no validator');
     }
     return converted as unknown as z.ZodType<Record<string, unknown>>;
   } catch (e: unknown) {

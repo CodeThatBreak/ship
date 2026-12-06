@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The panels' shared run-input dialog for the single optional branch lever
  * (review-standalone-flows.md H1, resolve C-R1 — both features attach an
@@ -7,11 +7,11 @@
  * instead of embedding an input. Copy is feature-provided; the shell, the
  * pending/error handling, and the submit contract are shared.
  */
-import { useEffect, useState } from "react";
-import type { LucideIcon } from "lucide-react";
-import { Play } from "lucide-react";
-import { ErrorMessage } from "@/components/shared/ErrorMessage";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from 'react';
+import type { LucideIcon } from 'lucide-react';
+import { Play } from 'lucide-react';
+import { ErrorMessage } from '@/components/shared/ErrorMessage';
+import { Button } from '@/components/ui/button';
 import {
   Dialog,
   DialogContent,
@@ -19,11 +19,11 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Spinner } from "@/components/ui/spinner";
-import { formErrorMessage } from "@/hooks/useFormState";
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Spinner } from '@/components/ui/spinner';
+import { formErrorMessage } from '@/hooks/useFormState';
 
 export interface BranchInputDialogProps {
   open: boolean;
@@ -61,7 +61,7 @@ export function BranchInputDialog({
   icon: Icon = Play,
   onSubmit,
 }: BranchInputDialogProps) {
-  const [branch, setBranch] = useState("");
+  const [branch, setBranch] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submissionError, setSubmissionError] = useState<string | null>(null);
 
@@ -69,7 +69,7 @@ export function BranchInputDialog({
   // flow's current truth, not the previous attempt's input
   useEffect(() => {
     if (!open) {
-      setBranch("");
+      setBranch('');
       setSubmissionError(null);
     }
   }, [open]);
@@ -92,7 +92,7 @@ export function BranchInputDialog({
   return (
     <Dialog
       open={open}
-      onOpenChange={(nextOpen) => {
+      onOpenChange={nextOpen => {
         if (!disabled) onOpenChange(nextOpen);
       }}
     >
@@ -104,7 +104,7 @@ export function BranchInputDialog({
           noValidate
           className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden"
           aria-busy={disabled}
-          onSubmit={(event) => {
+          onSubmit={event => {
             event.preventDefault();
             void submit();
           }}
@@ -116,27 +116,20 @@ export function BranchInputDialog({
 
           <ScrollArea className="min-h-0">
             <div className="grid gap-5 px-5 py-4">
-              {submissionError && (
-                <ErrorMessage title={errorTitle} message={submissionError} />
-              )}
+              {submissionError && <ErrorMessage title={errorTitle} message={submissionError} />}
               <Input
                 aria-label={branchAriaLabel}
                 placeholder={branchPlaceholder}
                 className="h-9 font-mono text-xs"
                 value={branch}
-                onChange={(e) => setBranch(e.target.value)}
+                onChange={e => setBranch(e.target.value)}
                 disabled={disabled}
               />
             </div>
           </ScrollArea>
 
           <DialogFooter className="border-t border-border px-5 py-4">
-            <Button
-              type="button"
-              variant="outline"
-              disabled={disabled}
-              onClick={() => onOpenChange(false)}
-            >
+            <Button type="button" variant="outline" disabled={disabled} onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
             <Button type="submit" disabled={disabled} aria-label={submitLabel}>

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The serializable UI capabilities — the shape that crosses the server→client
@@ -20,7 +20,7 @@ export interface NodeUiCapabilities {
    * response contract `{ reply, plan? }` decides whether a message updates
    * the plan. No UI toggle involved; the plan def is the first consumer.
    */
-  chatMode?: "plan";
+  chatMode?: 'plan';
   /**
    * The prompt-route node key the chat's prompt preview / editor targets
    * (set for nodes that publish a user-editable prompt before their first run).
@@ -43,9 +43,7 @@ export type NodeCapabilities = NodeUiCapabilities;
  * snapshot — a plain object the RSC boundary / `JSON.stringify` can carry.
  * Pure helper (no state), so it stays a function (§3.1).
  */
-export function uiCapabilities(
-  cap: NodeCapabilities | null | undefined,
-): NodeUiCapabilities | null {
+export function uiCapabilities(cap: NodeCapabilities | null | undefined): NodeUiCapabilities | null {
   if (!cap) return null;
   return {
     refinable: cap.refinable,
@@ -55,4 +53,3 @@ export function uiCapabilities(
     panelTitle: cap.panelTitle,
   };
 }
-

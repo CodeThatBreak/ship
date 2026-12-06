@@ -1,23 +1,23 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx } from "../../../nodes/shared/nodeSharedExports";
-import type { NodeSupport } from "../../../nodes/shared/nodeSupport";
-import type { GitHostResolver, GitHostService } from "../../../ports/gitHost";
-import type { FactStore } from "../../../facts/factStore";
-import type { TransitionEvents } from "../../transitions/transitionEvents";
-import { ARTIFACT_KIND, EVENT_KIND } from "../../../constants/vocabulary";
-import { FACT_KIND } from "../../../facts/types/facts";
-import { configNumber, configString } from "../../../templates/nodeConfig";
+import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { NodeSupport } from '../../../nodes/shared/nodeSupport';
+import type { GitHostResolver, GitHostService } from '../../../ports/gitHost';
+import type { FactStore } from '../../../facts/factStore';
+import type { TransitionEvents } from '../../transitions/transitionEvents';
+import { ARTIFACT_KIND, EVENT_KIND } from '../../../constants/vocabulary';
+import { FACT_KIND } from '../../../facts/types/facts';
+import { configNumber, configString } from '../../../templates/nodeConfig';
 import {
   parseReviewComments,
   readPostedCommentHashes,
   reviewCommentPostHash,
-} from "../../../nodes/kinds/review/reviewComments";
-import { reviewCommentItemSchema, type ReviewCommentItem } from "../../../nodes/kinds/review/schema";
-import { REVIEW_VERDICT_META_KEY, reviewVerdictOf } from "./constants/reviewVerdict";
-import type { EffectVerb } from "../constants/effectVerbs";
-import type { VerbCtx } from "./types/verbDescriptor";
-import { EffectContractViolation } from "./effectContractViolation";
+} from '../../../nodes/kinds/review/reviewComments';
+import { reviewCommentItemSchema, type ReviewCommentItem } from '../../../nodes/kinds/review/schema';
+import { REVIEW_VERDICT_META_KEY, reviewVerdictOf } from './constants/reviewVerdict';
+import type { EffectVerb } from '../constants/effectVerbs';
+import type { VerbCtx } from './types/verbDescriptor';
+import { EffectContractViolation } from './effectContractViolation';
 
 /**
  * The `publish_review_comments` verb (task 19, design §4.2 use case 7):
@@ -62,11 +62,11 @@ export class PublishReviewComments {
     /** the flow context loader (the engine's read model — call-time resolved) */
     private readonly ctxOf: (flowId: string) => Promise<FlowCtx>,
     /** the fact vocabulary read model (the established change request) */
-    private readonly facts: Pick<FactStore, "changeRequestFact">,
+    private readonly facts: Pick<FactStore, 'changeRequestFact'>,
     /** the typed event emission primitive (the feed's error kind) */
-    private readonly events: Pick<TransitionEvents, "emit">,
+    private readonly events: Pick<TransitionEvents, 'emit'>,
     /** the artifact persistence seam (the ledger's home — the node's rows) */
-    private readonly support: Pick<NodeSupport, "nodeByKey" | "latestArtifact" | "saveArtifact">,
+    private readonly support: Pick<NodeSupport, 'nodeByKey' | 'latestArtifact' | 'saveArtifact'>
   ) {}
 
   /** Run the verb. Returns `true` when at least one comment landed this run
@@ -84,7 +84,7 @@ export class PublishReviewComments {
       throw await this.refuse(ctx, "the node's output carries no parseable review comments");
     }
     const cr = await this.facts.changeRequestFact(ctx.flowId);
-    if (!cr) throw await this.refuse(ctx, "no run has established a change request yet");
+    if (!cr) throw await this.refuse(ctx, 'no run has established a change request yet');
 
     const flowCtx = await this.ctxOf(ctx.flowId);
     const repoUrl = flowCtx.flow.repoUrl;
@@ -94,8 +94,8 @@ export class PublishReviewComments {
     const host = await this.gitHosts.forRepo(repoUrl, flowCtx.flow.executionMode);
     const config = node.config ?? {};
 
-    const style = configString(config, "comment_style") === "summary" ? "summary" : "inline";
-    const maxComments = configNumber(config, "max_comments", 0);
+    const style = configString(config, 'comment_style') === 'summary' ? 'summary' : 'inline';
+    const maxComments = configNumber(config, 'max_comments', 0);
     const effective = maxComments > 0 ? comments.slice(0, maxComments) : comments;
     const verdict = reviewVerdictOf(node.output ?? null);
 
@@ -114,7 +114,7 @@ export class PublishReviewComments {
     };
 
     const posted =
-      style === "summary"
+      style === 'summary'
         ? await this.postSummary(host, repoUrl, cr.mrIid, effective, postedHashes, newHashes, persistProgress)
         : await this.postInline(host, repoUrl, cr.mrIid, effective, postedHashes, newHashes, persistProgress, ctx);
     return posted > 0;
@@ -129,16 +129,16 @@ export class PublishReviewComments {
     comments: readonly ReviewCommentItem[],
     postedHashes: ReadonlySet<string>,
     newHashes: string[],
-    persistProgress: () => Promise<void>,
+    persistProgress: () => Promise<void>
   ): Promise<number> {
-    const pending = comments.filter((c) => !postedHashes.has(reviewCommentPostHash(mrIid, c, "summary")));
+    const pending = comments.filter(c => !postedHashes.has(reviewCommentPostHash(mrIid, c, 'summary')));
     if (pending.length === 0) return 0;
     const summary = pending
-      .map((c) => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ""}\` — ` : ""}${c.body}`)
-      .join("\n");
+      .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\` — ` : ''}${c.body}`)
+      .join('\n');
     await host.createComment(repoUrl, mrIid, `**AI Review**\n\n${summary}`);
     for (const c of pending) {
-      newHashes.push(reviewCommentPostHash(mrIid, c, "summary"));
+      newHashes.push(reviewCommentPostHash(mrIid, c, 'summary'));
     }
     await persistProgress();
     return pending.length;
@@ -157,17 +157,17 @@ export class PublishReviewComments {
     postedHashes: Set<string>,
     newHashes: string[],
     persistProgress: () => Promise<void>,
-    ctx: VerbCtx,
+    ctx: VerbCtx
   ): Promise<number> {
     let inlineContext: Awaited<ReturnType<typeof inlineContextOf>> | null = null;
     let posted = 0;
     for (const c of comments) {
-      const hash = reviewCommentPostHash(mrIid, c, "inline");
+      const hash = reviewCommentPostHash(mrIid, c, 'inline');
       if (postedHashes.has(hash)) continue;
       const noteBody = `**AI Review**\n\n${c.body}`;
       const file = c.file?.trim();
       const line = c.line;
-      if (file && typeof line === "number" && line > 0) {
+      if (file && typeof line === 'number' && line > 0) {
         inlineContext ??= await inlineContextOf(host, repoUrl, mrIid);
         try {
           await host.createInlineComment(repoUrl, mrIid, { path: file, line, body: noteBody }, inlineContext);
@@ -199,7 +199,7 @@ export class PublishReviewComments {
       ctx.nodeKey,
       EVENT_KIND.EFFECT_CONTRACT_VIOLATION,
       `${ctx.nodeKey}: ${violation.message}`,
-      { nodeKey: ctx.nodeKey, verb: this.verbId, fact: FACT_KIND.CHANGE_REQUEST },
+      { nodeKey: ctx.nodeKey, verb: this.verbId, fact: FACT_KIND.CHANGE_REQUEST }
     );
     return violation;
   }
@@ -222,7 +222,7 @@ const inlineContextOf = async (host: GitHostService, repoUrl: string, mrIid: num
  *  reused — one comment vocabulary, no drift). */
 const commentsFromOutput = (output: Record<string, unknown> | null): ReviewCommentItem[] => {
   if (!output) return [];
-  const declared = output["comments"];
+  const declared = output['comments'];
   if (Array.isArray(declared)) {
     return declared.flatMap((item: unknown) => {
       const parsed = reviewCommentItemSchema.safeParse(item);
@@ -230,7 +230,7 @@ const commentsFromOutput = (output: Record<string, unknown> | null): ReviewComme
     });
   }
   for (const value of Object.values(output)) {
-    if (typeof value === "string" && value.trim()) {
+    if (typeof value === 'string' && value.trim()) {
       const fromText = parseReviewComments(value);
       if (fromText.comments.length > 0) return fromText.comments;
     }

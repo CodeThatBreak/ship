@@ -1,23 +1,23 @@
-import "server-only";
+import 'server-only';
 
-import { ConflictError, ValidationError } from "../../errors";
-import { baseUrlOverrideRequiresToken } from "../instanceCredentialPolicy";
-import { truncateUpstreamBody } from "../../engine/ports/utils/upstreamErrorText";
-import type { JiraInstanceStore, JiraInstanceMeta } from "../../db/stores/jiraInstanceStore";
-import { type JiraInstance } from "../../db/rows";
-import { jiraAuthHeaders, jiraAuthModeForInstance, jiraMyselfPath, type JiraAuthMode } from "./apiProfile";
-import { JIRA_HTTP_TIMEOUT_MS } from "./constants";
+import { ConflictError, ValidationError } from '../../errors';
+import { baseUrlOverrideRequiresToken } from '../instanceCredentialPolicy';
+import { truncateUpstreamBody } from '../../engine/ports/utils/upstreamErrorText';
+import type { JiraInstanceStore, JiraInstanceMeta } from '../../db/stores/jiraInstanceStore';
+import { type JiraInstance } from '../../db/rows';
+import { jiraAuthHeaders, jiraAuthModeForInstance, jiraMyselfPath, type JiraAuthMode } from './apiProfile';
+import { JIRA_HTTP_TIMEOUT_MS } from './constants';
 
-export type { JiraInstance } from "../../db/rows";
+export type { JiraInstance } from '../../db/rows';
 
-export { maskToken } from "../../maskToken";
+export { maskToken } from '../../maskToken';
 
 const tryMyself = async (
   baseUrl: string,
   mode: JiraAuthMode,
-  headers: HeadersInit,
+  headers: HeadersInit
 ): Promise<{ ok: boolean; detail: string; mode?: JiraAuthMode }> => {
-  const res = await fetch(`${baseUrl.replace(/\/+$/, "")}${jiraMyselfPath(mode)}`, {
+  const res = await fetch(`${baseUrl.replace(/\/+$/, '')}${jiraMyselfPath(mode)}`, {
     headers,
     signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
   });
@@ -30,7 +30,7 @@ const tryMyself = async (
   const user = (await res.json()) as { displayName?: string; name?: string };
   return {
     ok: true,
-    detail: `Authenticated as ${user.displayName ?? user.name ?? "user"} (${mode === "cloud_basic" ? "Cloud" : "Data Center"})`,
+    detail: `Authenticated as ${user.displayName ?? user.name ?? 'user'} (${mode === 'cloud_basic' ? 'Cloud' : 'Data Center'})`,
     mode,
   };
 };
@@ -52,10 +52,15 @@ export class JiraService {
     return this.instances.get(id);
   }
 
-  async addInstance(input: { name?: string | null; baseUrl: string; email: string; token: string }): Promise<JiraInstance> {
+  async addInstance(input: {
+    name?: string | null;
+    baseUrl: string;
+    email: string;
+    token: string;
+  }): Promise<JiraInstance> {
     if ((await this.listInstances()).length > 0) {
       throw new ConflictError(
-        "Only one Jira instance is supported today. Remove the existing instance before adding another.",
+        'Only one Jira instance is supported today. Remove the existing instance before adding another.'
       );
     }
     return this.instances.add(input);
@@ -69,7 +74,7 @@ export class JiraService {
     const existing = await this.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+      throw new ValidationError('token is required when overriding baseUrl');
     }
     await this.instances.update(id, input, existing);
   }
@@ -89,7 +94,7 @@ export class JiraService {
 
   async authMode(inst?: JiraInstance): Promise<JiraAuthMode> {
     const resolved = inst ?? (await this.active());
-    if (!resolved) throw new Error("no jira instance configured");
+    if (!resolved) throw new Error('no jira instance configured');
     return jiraAuthModeForInstance(resolved);
   }
 
@@ -101,21 +106,21 @@ export class JiraService {
 
   /** Quick reachability/auth check used by the settings UI. */
   async testInstance(baseUrl: string, email: string, token: string): Promise<{ ok: boolean; detail: string }> {
-    const trimmedBase = baseUrl.replace(/\/+$/, "");
+    const trimmedBase = baseUrl.replace(/\/+$/, '');
     const creds = { email: email.trim(), token };
     try {
       const preferred = jiraAuthModeForInstance({ baseUrl: trimmedBase });
       const modes: JiraAuthMode[] =
-        preferred === "cloud_basic" ? ["cloud_basic", "dc_bearer"] : ["dc_bearer", "cloud_basic"];
-      let lastDetail = "";
+        preferred === 'cloud_basic' ? ['cloud_basic', 'dc_bearer'] : ['dc_bearer', 'cloud_basic'];
+      let lastDetail = '';
       for (const mode of modes) {
         const result = await tryMyself(trimmedBase, mode, jiraAuthHeaders(creds, mode));
         if (result.ok) return { ok: true, detail: result.detail };
         lastDetail = result.detail;
       }
-      return { ok: false, detail: lastDetail || "Authentication failed" };
+      return { ok: false, detail: lastDetail || 'Authentication failed' };
     } catch (e: unknown) {
-      if (e instanceof Error && e.name === "TimeoutError") {
+      if (e instanceof Error && e.name === 'TimeoutError') {
         return { ok: false, detail: `Timed out after ${JIRA_HTTP_TIMEOUT_MS}ms` };
       }
       return { ok: false, detail: e instanceof Error ? e.message : String(e) };

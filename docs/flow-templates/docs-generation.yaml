@@ -9,14 +9,14 @@ trigger:
 nodes:
   - key: summarize
     type: agent
-    trigger: {type: auto}
+    trigger: { type: auto }
     config:
       mode: plan
       output: markdown
       prompt: "Summarize the shipped work on task {{task.key}} — {{task.summary}}.\nRead the repo at {{repo.local_path}} and cover: user-facing changes, configuration surface, and gotchas. Write it as markdown."
   - key: write_doc
     type: script
-    trigger: {type: auto}
+    trigger: { type: auto }
     config:
       runtime: shell
       script: "cat > docs/devflow-summary.md\nprintf '{\"written\":true}' > \"$DEVFLOW_OUTPUT\""
@@ -25,7 +25,7 @@ nodes:
         type: object
         required: [written]
         properties:
-          written: {type: boolean}
+          written: { type: boolean }
     input_map:
       doc: nodes.summarize.output.markdown
 edges:

@@ -5,10 +5,6 @@ export const getMissingRequiredFieldsCount = (
   fields: StartContractField[],
   values: Record<string, unknown>
 ): number => {
-  return fields.filter(
-    field =>
-      field.required &&
-      !hasStartValue(values[field.key]) &&
-      !hasStartValue(field.default)
-  ).length;
+  return fields.filter(field => field.required && !hasStartValue(values[field.key]) && !hasStartValue(field.default))
+    .length;
 };

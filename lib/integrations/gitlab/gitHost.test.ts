@@ -1,24 +1,24 @@
-import { describe, expect, it, vi } from "vitest";
-import { ValidationError } from "../../errors";
-import type { GitLabClient, GitLabService } from "./client";
-import { GitLabHostService } from "./gitHost";
+import { describe, expect, it, vi } from 'vitest';
+import { ValidationError } from '../../errors';
+import type { GitLabClient, GitLabService } from './client';
+import { GitLabHostService } from './gitHost';
 
 const instanceFixture = {
-  id: "gli_1",
+  id: 'gli_1',
   name: null,
-  baseUrl: "https://gitlab.example.com",
-  token: "secret-token",
-  createdAt: "2026-01-01T00:00:00.000Z",
+  baseUrl: 'https://gitlab.example.com',
+  token: 'secret-token',
+  createdAt: '2026-01-01T00:00:00.000Z',
 };
 
-describe("GitLabHostService", () => {
+describe('GitLabHostService', () => {
   const gitlab = {
     configured: async () => true,
     instanceForRepo: vi.fn(async () => instanceFixture),
     clientFor: vi.fn(),
-    projectPathFromUrl: () => "group/repo",
-    listInstances: vi.fn<GitLabService["listInstances"]>(async () => []),
-    getInstance: vi.fn<GitLabService["getInstance"]>(),
+    projectPathFromUrl: () => 'group/repo',
+    listInstances: vi.fn<GitLabService['listInstances']>(async () => []),
+    getInstance: vi.fn<GitLabService['getInstance']>(),
     addInstance: vi.fn(),
     updateInstance: vi.fn(),
     deleteInstance: vi.fn(),
@@ -27,101 +27,97 @@ describe("GitLabHostService", () => {
 
   const service = new GitLabHostService(gitlab as unknown as GitLabService);
 
-  it("returns a plain clone URL with a .git suffix (CR-023)", async () => {
+  it('returns a plain clone URL with a .git suffix (CR-023)', async () => {
     vi.mocked(gitlab.instanceForRepo).mockResolvedValue(instanceFixture);
-    const url = await service.authedCloneUrl("https://gitlab.example.com/group/repo");
-    expect(url).toBe("https://gitlab.example.com/group/repo.git");
-    expect(url).not.toContain("secret-token");
+    const url = await service.authedCloneUrl('https://gitlab.example.com/group/repo');
+    expect(url).toBe('https://gitlab.example.com/group/repo.git');
+    expect(url).not.toContain('secret-token');
   });
 
-  it("supplies GIT_CONFIG auth env without embedding the token in the URL", async () => {
+  it('supplies GIT_CONFIG auth env without embedding the token in the URL', async () => {
     vi.mocked(gitlab.instanceForRepo).mockResolvedValue(instanceFixture);
-    const env = await service.gitAuthEnv("https://gitlab.example.com/group/repo.git");
-    expect(env.GIT_CONFIG_KEY_0).toBe("http.extraHeader");
-    expect(env.GIT_CONFIG_VALUE_0).not.toContain("secret-token");
-    expect(await service.gitRedactValues("https://gitlab.example.com/group/repo.git")).toEqual([
-      "secret-token",
-    ]);
+    const env = await service.gitAuthEnv('https://gitlab.example.com/group/repo.git');
+    expect(env.GIT_CONFIG_KEY_0).toBe('http.extraHeader');
+    expect(env.GIT_CONFIG_VALUE_0).not.toContain('secret-token');
+    expect(await service.gitRedactValues('https://gitlab.example.com/group/repo.git')).toEqual(['secret-token']);
   });
 
-  it("passes through the repo URL when no token is available", async () => {
-    vi.mocked(gitlab.instanceForRepo).mockRejectedValue(new Error("no instance"));
-    expect(await service.authedCloneUrl("https://gitlab.example.com/group/repo.git")).toBe(
-      "https://gitlab.example.com/group/repo.git",
+  it('passes through the repo URL when no token is available', async () => {
+    vi.mocked(gitlab.instanceForRepo).mockRejectedValue(new Error('no instance'));
+    expect(await service.authedCloneUrl('https://gitlab.example.com/group/repo.git')).toBe(
+      'https://gitlab.example.com/group/repo.git'
     );
   });
 
-  it("rejects testInstance when baseUrl changes without a new token (CR-002)", async () => {
+  it('rejects testInstance when baseUrl changes without a new token (CR-002)', async () => {
     vi.mocked(gitlab.getInstance).mockResolvedValue(instanceFixture);
-    await expect(
-      service.testInstance("gli_1", { baseUrl: "https://evil.test" }),
-    ).rejects.toBeInstanceOf(ValidationError);
+    await expect(service.testInstance('gli_1', { baseUrl: 'https://evil.test' })).rejects.toBeInstanceOf(
+      ValidationError
+    );
   });
 
-  it("parseWebhook maps a GitLab note payload to a CR comment event", () => {
+  it('parseWebhook maps a GitLab note payload to a CR comment event', () => {
     const event = service.parseWebhook({
-      object_kind: "note",
-      project: { id: 42, web_url: "https://gitlab.example.com/group/repo" },
+      object_kind: 'note',
+      project: { id: 42, web_url: 'https://gitlab.example.com/group/repo' },
       merge_request: { iid: 7 },
       object_attributes: {
         id: 99,
-        note: "please fix",
-        type: "DiffNote",
-        discussion_id: "disc_1",
-        created_at: "2026-01-01T00:00:00.000Z",
-        position: { new_path: "a.ts", new_line: 10 },
+        note: 'please fix',
+        type: 'DiffNote',
+        discussion_id: 'disc_1',
+        created_at: '2026-01-01T00:00:00.000Z',
+        position: { new_path: 'a.ts', new_line: 10 },
       },
-      user: { username: "dev" },
+      user: { username: 'dev' },
     });
-    expect(event?.kind).toBe("cr_comment");
-    if (event?.kind === "cr_comment") {
+    expect(event?.kind).toBe('cr_comment');
+    if (event?.kind === 'cr_comment') {
       expect(event.crNumber).toBe(7);
-      expect(event.comment.body).toBe("please fix");
+      expect(event.comment.body).toBe('please fix');
     }
   });
 
-  it("replyToComment posts to the thread and normalizes the note to the gl_ id scheme", async () => {
+  it('replyToComment posts to the thread and normalizes the note to the gl_ id scheme', async () => {
     vi.mocked(gitlab.clientFor).mockResolvedValue({
       createMRDiscussionNote: vi.fn().mockResolvedValue({
         id: 123,
-        body: "**AI Resolve**\n\nfixed",
-        author: { username: "ai", name: "AI Agent" },
-        created_at: "2026-11-04T00:00:00.000Z",
+        body: '**AI Resolve**\n\nfixed',
+        author: { username: 'ai', name: 'AI Agent' },
+        created_at: '2026-11-04T00:00:00.000Z',
       }),
     } as unknown as GitLabClient);
-    const repoUrl = "https://gitlab.example.com/group/repo";
+    const repoUrl = 'https://gitlab.example.com/group/repo';
 
-    const note = await service.replyToComment(repoUrl, 7, "disc_1", "**AI Resolve**\n\nfixed");
+    const note = await service.replyToComment(repoUrl, 7, 'disc_1', '**AI Resolve**\n\nfixed');
 
     expect(note).toEqual({
-      id: "gl_123",
-      author: "ai",
-      createdAt: "2026-11-04T00:00:00.000Z",
+      id: 'gl_123',
+      author: 'ai',
+      createdAt: '2026-11-04T00:00:00.000Z',
     });
   });
 
-  describe("verifyWebhook", () => {
-    it("rejects unsigned deliveries when secret is unset (CR-069)", () => {
-      vi.stubEnv("GITLAB_WEBHOOK_SECRET", "");
-      vi.stubEnv("GITLAB_WEBHOOK_ALLOW_UNSIGNED", "");
+  describe('verifyWebhook', () => {
+    it('rejects unsigned deliveries when secret is unset (CR-069)', () => {
+      vi.stubEnv('GITLAB_WEBHOOK_SECRET', '');
+      vi.stubEnv('GITLAB_WEBHOOK_ALLOW_UNSIGNED', '');
       expect(service.verifyWebhook(new Headers())).toBe(false);
       vi.unstubAllEnvs();
     });
 
-    it("allows unsigned deliveries when GITLAB_WEBHOOK_ALLOW_UNSIGNED=1", () => {
-      vi.stubEnv("GITLAB_WEBHOOK_SECRET", "");
-      vi.stubEnv("GITLAB_WEBHOOK_ALLOW_UNSIGNED", "1");
+    it('allows unsigned deliveries when GITLAB_WEBHOOK_ALLOW_UNSIGNED=1', () => {
+      vi.stubEnv('GITLAB_WEBHOOK_SECRET', '');
+      vi.stubEnv('GITLAB_WEBHOOK_ALLOW_UNSIGNED', '1');
       expect(service.verifyWebhook(new Headers())).toBe(true);
       vi.unstubAllEnvs();
     });
 
-    it("requires a matching x-gitlab-token when a secret is configured", () => {
-      vi.stubEnv("GITLAB_WEBHOOK_SECRET", "gitlab-hook-secret");
-      vi.stubEnv("GITLAB_WEBHOOK_ALLOW_UNSIGNED", "");
-      expect(service.verifyWebhook(new Headers({ "x-gitlab-token": "wrong" }))).toBe(false);
-      expect(service.verifyWebhook(new Headers({ "x-gitlab-token": "gitlab-hook-secret" }))).toBe(
-        true,
-      );
+    it('requires a matching x-gitlab-token when a secret is configured', () => {
+      vi.stubEnv('GITLAB_WEBHOOK_SECRET', 'gitlab-hook-secret');
+      vi.stubEnv('GITLAB_WEBHOOK_ALLOW_UNSIGNED', '');
+      expect(service.verifyWebhook(new Headers({ 'x-gitlab-token': 'wrong' }))).toBe(false);
+      expect(service.verifyWebhook(new Headers({ 'x-gitlab-token': 'gitlab-hook-secret' }))).toBe(true);
       vi.unstubAllEnvs();
     });
   });

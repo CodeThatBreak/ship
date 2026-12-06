@@ -1,23 +1,18 @@
-"use client";
+'use client';
 
-import { NumberField } from "@/components/ui/formFields/NumberField";
-import { SwitchField } from "@/components/ui/formFields/SwitchField";
-import { TextAreaField } from "@/components/ui/formFields/TextAreaField";
+import { NumberField } from '@/components/ui/formFields/NumberField';
+import { SwitchField } from '@/components/ui/formFields/SwitchField';
+import { TextAreaField } from '@/components/ui/formFields/TextAreaField';
 import {
   PIPELINE_CONFIG_FIELD,
   PIPELINE_CONFIG_KEY,
   PIPELINE_WATCH_MODE_KEY,
-} from "@/modules/pipelineConfig/constants/pipelineConfig";
-import { PipelineWatchModeField } from "@/modules/pipelineConfig/components/PipelineWatchModeField";
-import type { PipelineConfigFormState } from "../../types/pipelineConfigDialog";
+} from '@/modules/pipelineConfig/constants/pipelineConfig';
+import { PipelineWatchModeField } from '@/modules/pipelineConfig/components/PipelineWatchModeField';
+import type { PipelineConfigFormState } from '../../types/pipelineConfigDialog';
 
-function fieldError(
-  form: PipelineConfigFormState,
-  field: string,
-): string | undefined {
-  return form.validationError?.field === field
-    ? form.validationError.message
-    : undefined;
+function fieldError(form: PipelineConfigFormState, field: string): string | undefined {
+  return form.validationError?.field === field ? form.validationError.message : undefined;
 }
 
 export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }) {
@@ -38,7 +33,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
           id="pipeline-watch-mode"
           name={PIPELINE_WATCH_MODE_KEY}
           value={watchMode}
-          onChange={(value) => form.setValue(PIPELINE_WATCH_MODE_KEY, value)}
+          onChange={value => form.setValue(PIPELINE_WATCH_MODE_KEY, value)}
           disabled={disabled}
           error={fieldError(form, PIPELINE_WATCH_MODE_KEY)}
         />
@@ -48,7 +43,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
           label={pollInterval.label}
           description={pollInterval.help}
           value={form.values.poll_interval_sec}
-          onChange={(value) => form.setValue(PIPELINE_CONFIG_KEY.POLL_INTERVAL_SEC, value)}
+          onChange={value => form.setValue(PIPELINE_CONFIG_KEY.POLL_INTERVAL_SEC, value)}
           min={pollInterval.min}
           step={pollInterval.step}
           required
@@ -61,7 +56,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
           label={playManualJobs.label}
           description={playManualJobs.help}
           value={form.values.play_manual_jobs}
-          onChange={(value) => form.setValue(PIPELINE_CONFIG_KEY.PLAY_MANUAL_JOBS, value)}
+          onChange={value => form.setValue(PIPELINE_CONFIG_KEY.PLAY_MANUAL_JOBS, value)}
           disabled={disabled}
           error={fieldError(form, PIPELINE_CONFIG_KEY.PLAY_MANUAL_JOBS)}
         />
@@ -71,7 +66,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
           label={autoTriggerPipeline.label}
           description={autoTriggerPipeline.help}
           value={form.values.auto_trigger_pipeline}
-          onChange={(value) => form.setValue(PIPELINE_CONFIG_KEY.AUTO_TRIGGER_PIPELINE, value)}
+          onChange={value => form.setValue(PIPELINE_CONFIG_KEY.AUTO_TRIGGER_PIPELINE, value)}
           disabled={disabled}
           error={fieldError(form, PIPELINE_CONFIG_KEY.AUTO_TRIGGER_PIPELINE)}
         />
@@ -81,7 +76,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
           label={gateTimeout.label}
           description={gateTimeout.help}
           value={form.values.gate_timeout_min}
-          onChange={(value) => form.setValue(PIPELINE_CONFIG_KEY.GATE_TIMEOUT_MIN, value)}
+          onChange={value => form.setValue(PIPELINE_CONFIG_KEY.GATE_TIMEOUT_MIN, value)}
           min={gateTimeout.min}
           step={gateTimeout.step}
           required
@@ -99,7 +94,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
             label={maxFixAttempts.label}
             description={maxFixAttempts.help}
             value={form.values.max_fix_attempts}
-            onChange={(value) => form.setValue(PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS, value)}
+            onChange={value => form.setValue(PIPELINE_CONFIG_KEY.MAX_FIX_ATTEMPTS, value)}
             min={maxFixAttempts.min}
             step={maxFixAttempts.step}
             required
@@ -112,7 +107,7 @@ export function PipelineConfigFields({ form }: { form: PipelineConfigFormState }
             label={fixPromptBody.label}
             description={fixPromptBody.help}
             value={form.values.fix_prompt_body}
-            onChange={(value) => form.setValue(PIPELINE_CONFIG_KEY.FIX_PROMPT_BODY, value)}
+            onChange={value => form.setValue(PIPELINE_CONFIG_KEY.FIX_PROMPT_BODY, value)}
             rows={5}
             disabled={disabled}
             error={fieldError(form, PIPELINE_CONFIG_KEY.FIX_PROMPT_BODY)}

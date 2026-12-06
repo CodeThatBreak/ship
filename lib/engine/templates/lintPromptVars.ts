@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { PROMPT_VARS } from "../prompts/vars/promptVars";
-import type { LintProblem } from "@/types/templateLint";
+import { PROMPT_VARS } from '../prompts/vars/promptVars';
+import type { LintProblem } from '@/types/templateLint';
 
 /**
  * The `{{...}}` reference rule for prompt bodies (prompt-mechanism.md §3.5):
@@ -14,12 +14,7 @@ import type { LintProblem } from "@/types/templateLint";
  * (`{{engine.contract}}`) pass: they are locked-block-only, not user-body
  * refs, and the popover never offers them.
  */
-export const lintPromptVar = (
-  where: string,
-  ref: string,
-  problems: LintProblem[],
-  nodeKey?: string,
-): void => {
+export const lintPromptVar = (where: string, ref: string, problems: LintProblem[], nodeKey?: string): void => {
   if (Object.hasOwn(PROMPT_VARS, ref)) return;
   problems.push({
     where,

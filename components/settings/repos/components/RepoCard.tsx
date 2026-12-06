@@ -1,19 +1,23 @@
-"use client";
-import { useCallback } from "react";
-import { CheckCircle2, FolderGit2, GitBranch, Pencil, Trash2, XCircle } from "lucide-react";
-import type { Repo } from "@/components/settings/context";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { REPO_BADGE } from "../constants";
-import { tildePath } from "../paths";
+'use client';
+import { useCallback } from 'react';
+import { CheckCircle2, FolderGit2, GitBranch, Pencil, Trash2, XCircle } from 'lucide-react';
+import type { Repo } from '@/components/settings/context';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { REPO_BADGE } from '../constants';
+import { tildePath } from '../paths';
 
 /** One registered repo: icon square, name + branch/local badges, then the
  *  cloud URL and local checkout on the meta line (mirrors InstanceCard). */
 export function RepoCard({
-  repo, serverHome, onEdit, onDelete, deleting = false,
+  repo,
+  serverHome,
+  onEdit,
+  onDelete,
+  deleting = false,
 }: {
   repo: Repo;
   serverHome: string;
@@ -35,20 +39,19 @@ export function RepoCard({
           <Badge variant="outline" className="font-mono text-[10.5px] shrink-0">
             <GitBranch size={10} /> {repo.defaultBranch}
           </Badge>
-          {repo.localPath && (repo.localPathExists ? (
-            <Badge className="bg-success/10 text-success shrink-0">
-              <CheckCircle2 size={11} /> {REPO_BADGE.LOCAL_READY}
-            </Badge>
-          ) : (
-            <Badge variant="destructive" className="shrink-0">
-              <XCircle size={11} /> {REPO_BADGE.LOCAL_MISSING}
-            </Badge>
-          ))}
+          {repo.localPath &&
+            (repo.localPathExists ? (
+              <Badge className="bg-success/10 text-success shrink-0">
+                <CheckCircle2 size={11} /> {REPO_BADGE.LOCAL_READY}
+              </Badge>
+            ) : (
+              <Badge variant="destructive" className="shrink-0">
+                <XCircle size={11} /> {REPO_BADGE.LOCAL_MISSING}
+              </Badge>
+            ))}
         </div>
         <div className="flex items-center gap-2 mt-1 min-w-0">
-          <span className="text-muted-foreground text-[12px] font-mono truncate">
-            {repo.cloudUrl}
-          </span>
+          <span className="text-muted-foreground text-[12px] font-mono truncate">{repo.cloudUrl}</span>
           {repo.localPath && (
             <span className="text-muted-foreground text-[12px] font-mono truncate">
               {tildePath(repo.localPath, serverHome)}
@@ -58,16 +61,7 @@ export function RepoCard({
       </div>
       <div className="flex items-center gap-0.5 shrink-0">
         <Tooltip>
-          <TooltipTrigger
-            render={
-              <Button
-                size="icon-sm"
-                variant="ghost"
-                aria-label="Edit repo"
-                onClick={edit}
-              />
-            }
-          >
+          <TooltipTrigger render={<Button size="icon-sm" variant="ghost" aria-label="Edit repo" onClick={edit} />}>
             <Pencil size={14} className="text-muted-foreground" />
           </TooltipTrigger>
           <TooltipContent>Edit repo</TooltipContent>

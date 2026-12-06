@@ -1,7 +1,7 @@
-"use client";
+'use client';
 /** The `choices` renderer: the decision branch editor. */
-import { ChoicesEditor } from "../../../choices/ChoicesEditor";
-import type { ConfigFieldProps } from "../../types/configFieldProps";
+import { ChoicesEditor } from '../../../choices/ChoicesEditor';
+import type { ConfigFieldProps } from '../../types/configFieldProps';
 
 export const ChoicesFieldRenderer = ({
   value,

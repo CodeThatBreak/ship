@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { SettingSource } from "@cursor/sdk";
-import { z } from "zod";
-import { ValidationError } from "../../../errors";
-import { AGENT_HOST_MESSAGE_KINDS } from "./constants/agentHostMessageKinds";
-import type { AgentHostChildMessage, AgentHostParentMessage } from "./types/agentHostProtocol";
+import type { SettingSource } from '@cursor/sdk';
+import { z } from 'zod';
+import { ValidationError } from '../../../errors';
+import { AGENT_HOST_MESSAGE_KINDS } from './constants/agentHostMessageKinds';
+import type { AgentHostChildMessage, AgentHostParentMessage } from './types/agentHostProtocol';
 
 // ── payload schemas ─────────────────────────────────────────────────────────
 
@@ -14,17 +14,17 @@ const modelSelectionSchema = z.object({
   maxMode: z.boolean().optional(),
 });
 
-const settingSourceSchema = z.enum(["project", "user", "team", "mdm", "plugins", "all"] satisfies [
+const settingSourceSchema = z.enum(['project', 'user', 'team', 'mdm', 'plugins', 'all'] satisfies [
   SettingSource,
   ...SettingSource[],
 ]);
 
-const agentHostEventSchema = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("status"), status: z.string() }),
-  z.object({ type: z.literal("assistant"), text: z.string() }),
-  z.object({ type: z.literal("thinking"), text: z.string() }),
+const agentHostEventSchema = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('status'), status: z.string() }),
+  z.object({ type: z.literal('assistant'), text: z.string() }),
+  z.object({ type: z.literal('thinking'), text: z.string() }),
   z.object({
-    type: z.literal("tool"),
+    type: z.literal('tool'),
     name: z.string(),
     status: z.string(),
     args: z.unknown().optional(),
@@ -67,7 +67,7 @@ const startMessageSchema = z.object({
   apiKey: z.string().min(1),
   cwd: z.string().min(1),
   prompt: z.string(),
-  mode: z.enum(["agent", "plan"]).optional(),
+  mode: z.enum(['agent', 'plan']).optional(),
   name: z.string().optional(),
   model: modelSelectionSchema.optional(),
   sandbox: z.boolean(),
@@ -76,12 +76,12 @@ const startMessageSchema = z.object({
   settingSources: z.array(settingSourceSchema).optional(),
 });
 
-const parentMessageSchema = z.discriminatedUnion("kind", [
+const parentMessageSchema = z.discriminatedUnion('kind', [
   startMessageSchema,
   z.object({ kind: z.literal(AGENT_HOST_MESSAGE_KINDS.CANCEL) }),
 ]);
 
-const childMessageSchema = z.discriminatedUnion("kind", [
+const childMessageSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal(AGENT_HOST_MESSAGE_KINDS.STARTED),
     agentId: z.string(),
@@ -106,7 +106,7 @@ const childMessageSchema = z.discriminatedUnion("kind", [
 const parseOrThrow = <S extends z.ZodType>(schema: S, raw: unknown, direction: string): unknown => {
   const parsed = schema.safeParse(raw);
   if (!parsed.success) {
-    const paths = parsed.error.issues.map((i) => i.path.join(".") || "<root>").join(", ");
+    const paths = parsed.error.issues.map(i => i.path.join('.') || '<root>').join(', ');
     throw new ValidationError(`invalid agent host ${direction} message (${paths})`);
   }
   return parsed.data;
@@ -118,7 +118,7 @@ const parseOrThrow = <S extends z.ZodType>(schema: S, raw: unknown, direction: s
  * field, so the parsed value is exactly that shape.
  */
 export const parseAgentHostParentMessage = (raw: unknown): AgentHostParentMessage =>
-  parseOrThrow(parentMessageSchema, raw, "parent-to-child") as AgentHostParentMessage;
+  parseOrThrow(parentMessageSchema, raw, 'parent-to-child') as AgentHostParentMessage;
 
 /**
  * Parse (and validate) a child→parent message — used by the host. The cast
@@ -128,4 +128,4 @@ export const parseAgentHostParentMessage = (raw: unknown): AgentHostParentMessag
  * SDK shape the protocol types declare.
  */
 export const parseAgentHostChildMessage = (raw: unknown): AgentHostChildMessage =>
-  parseOrThrow(childMessageSchema, raw, "child-to-parent") as AgentHostChildMessage;
+  parseOrThrow(childMessageSchema, raw, 'child-to-parent') as AgentHostChildMessage;

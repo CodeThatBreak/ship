@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { evalJsonata, jsonataTruthy } from "@/lib/jsonata/eval";
-import { buildFlowContext } from "../../context/flowVariables";
-import { isNodeTerminalSuccess } from "../transitions/constants/statusSets";
-import type { TemplateEdgeSpec, TemplateGraph } from "../../templates/templateStore";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import type { StageRunnerHost } from "../flowEngineHost";
-import type { EdgeActivationSource, IncomingResolution } from "./types/staging";
+import { db } from '../../../db/app';
+import { evalJsonata, jsonataTruthy } from '@/lib/jsonata/eval';
+import { buildFlowContext } from '../../context/flowVariables';
+import { isNodeTerminalSuccess } from '../transitions/constants/statusSets';
+import type { TemplateEdgeSpec, TemplateGraph } from '../../templates/templateStore';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import type { StageRunnerHost } from '../flowEngineHost';
+import type { EdgeActivationSource, IncomingResolution } from './types/staging';
 
 /**
  * ConditionEvaluator — edge activation, join evaluation and skip propagation
@@ -31,11 +31,14 @@ import type { EdgeActivationSource, IncomingResolution } from "./types/staging";
 export class ConditionEvaluator {
   constructor(
     private readonly host: StageRunnerHost,
-    private readonly events: TransitionEvents,
+    private readonly events: TransitionEvents
   ) {}
 
   /** The node_templates kind behind a template node spec (decision/agent/…/builtin). */
-  async nodeKind(g: TemplateGraph, spec: { nodeTemplateId: string; defKey: string; catalogKind?: string }): Promise<string | null> {
+  async nodeKind(
+    g: TemplateGraph,
+    spec: { nodeTemplateId: string; defKey: string; catalogKind?: string }
+  ): Promise<string | null> {
     if (spec.catalogKind) return spec.catalogKind;
     const row = await db.prisma.nodeTemplate.findUnique({
       where: { id: spec.nodeTemplateId },
@@ -51,7 +54,7 @@ export class ConditionEvaluator {
       select: { output: true },
     });
     const chosen = (node?.output as { chosen?: unknown } | null)?.chosen;
-    return Array.isArray(chosen) ? chosen.map((c) => String(c)) : [];
+    return Array.isArray(chosen) ? chosen.map(c => String(c)) : [];
   }
 
   /**
@@ -60,31 +63,30 @@ export class ConditionEvaluator {
    * emits an error event on a broken condition (the advance path); quiet
    * re-evaluations (join/skip checks) just resolve inactive.
    */
-  async edgeActive(
-    flowId: string,
-    e: TemplateEdgeSpec,
-    src: EdgeActivationSource,
-  ): Promise<boolean> {
+  async edgeActive(flowId: string, e: TemplateEdgeSpec, src: EdgeActivationSource): Promise<boolean> {
     if (src.decision) {
       // a decision's out-edges carry labels; unlabeled edges never activate
       return e.label != null && (src.chosen ?? []).includes(e.label);
     }
     if (e.label != null) return false; // labels are only meaningful out of a decision
-    if (e.kind === "loop") {
+    if (e.kind === 'loop') {
       // a loop edge is a re-entry edge: it activates only on an explicit truthy
       // condition — condition-less loop edges stay display metadata, and the
       // engine never picks an unconditional rerun (§4.3: no silent branches)
       if (!e.condition?.trim()) return false;
     }
     if (!e.condition?.trim()) return true;
-    const r = await evalJsonata(e.condition, src.ctx ?? await buildFlowContext(await this.host.ctx(flowId)));
+    const r = await evalJsonata(e.condition, src.ctx ?? (await buildFlowContext(await this.host.ctx(flowId))));
     if (!r.ok) {
       // a broken condition resolves the edge inactive and says so loudly —
       // the engine never silently picks a branch (§4.3)
       if (src.loud !== false) {
-        await this.events.error(flowId, e.from,
+        await this.events.error(
+          flowId,
+          e.from,
           `edge ${e.from} → ${e.to}: the condition failed (${r.error}) — the branch resolves inactive`,
-          { nodeKey: e.from });
+          { nodeKey: e.from }
+        );
       }
       return false;
     }
@@ -100,7 +102,7 @@ export class ConditionEvaluator {
    * outputs (stable once terminal), so re-evaluation is deterministic.
    */
   async incomingResolution(flowId: string, g: TemplateGraph, key: string): Promise<IncomingResolution> {
-    const incoming = g.edges.filter((e) => e.kind === "next" && e.to === key);
+    const incoming = g.edges.filter(e => e.kind === 'next' && e.to === key);
     let resolved = 0;
     let active = 0;
     let flowCtx: unknown = null;
@@ -109,18 +111,18 @@ export class ConditionEvaluator {
       const src = g.byKey.get(e.from);
       if (!src) continue;
       const st = await this.host.nodeStatus(flowId, e.from);
-      const srcSkipped = st === "skipped";
-      if (!isNodeTerminalSuccess(st ?? "") && !srcSkipped) continue;
+      const srcSkipped = st === 'skipped';
+      if (!isNodeTerminalSuccess(st ?? '') && !srcSkipped) continue;
       resolved++;
       if (srcSkipped) continue; // skipped sources propagate inactive
       const srcKind = await this.nodeKind(g, src);
-      if (srcKind !== "decision" && e.condition?.trim() && !ctxBuilt) {
+      if (srcKind !== 'decision' && e.condition?.trim() && !ctxBuilt) {
         flowCtx = await buildFlowContext(await this.host.ctx(flowId));
         ctxBuilt = true;
       }
       const activeEdge = await this.edgeActive(flowId, e, {
-        decision: srcKind === "decision",
-        chosen: srcKind === "decision" ? await this.decisionChosen(flowId, e.from) : null,
+        decision: srcKind === 'decision',
+        chosen: srcKind === 'decision' ? await this.decisionChosen(flowId, e.from) : null,
         ctx: flowCtx,
         loud: false,
       });
@@ -135,12 +137,12 @@ export class ConditionEvaluator {
    * propagates to its own outgoing edges (§3: skipped propagation).
    */
   async resolveInactiveTarget(flowId: string, g: TemplateGraph, key: string): Promise<void> {
-    if ((await this.host.nodeStatus(flowId, key)) !== "pending") return;
+    if ((await this.host.nodeStatus(flowId, key)) !== 'pending') return;
     const r = await this.incomingResolution(flowId, g, key);
     if (r.total === 0 || r.resolved !== r.total || r.active > 0) return;
-    await this.host.setNodeStatus(flowId, key, "skipBranch");
+    await this.host.setNodeStatus(flowId, key, 'skipBranch');
     // skipped sources propagate inactive downstream
-    for (const e of g.edges.filter((e) => e.kind === "next" && e.from === key)) {
+    for (const e of g.edges.filter(e => e.kind === 'next' && e.from === key)) {
       await this.resolveInactiveTarget(flowId, g, e.to);
     }
   }
@@ -154,7 +156,7 @@ export class ConditionEvaluator {
     const r = await this.incomingResolution(flowId, g, key);
     if (r.total === 0) return true;
     const spec = g.byKey.get(key);
-    if (spec?.joinMode === "any") return r.active > 0;
+    if (spec?.joinMode === 'any') return r.active > 0;
     return r.resolved === r.total && r.active > 0;
   }
 }

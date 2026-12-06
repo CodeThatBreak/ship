@@ -7,19 +7,17 @@ import { SelectOption } from '@/components/shared/SelectOption';
 import { SelectField } from '../../../ui/formFields/SelectField';
 
 /** The edge kinds the editor can author (the stored values stay these strings). */
-const EDGE_KINDS = ["next", "loop"] as const;
+const EDGE_KINDS = ['next', 'loop'] as const;
 
 /** Edge kinds as labeled options (the kind select's friendly labels). */
 export const EDGE_KIND_OPTIONS: Record<string, { label: string; description: string }> = {
   next: {
-    label: "Next",
-    description:
-      "Runs the target after the source finishes; its output joins the target's input.",
+    label: 'Next',
+    description: "Runs the target after the source finishes; its output joins the target's input.",
   },
   loop: {
-    label: "Loop",
-    description:
-      "Runs the target again after it finishes, up to the target's retry limit.",
+    label: 'Loop',
+    description: "Runs the target again after it finishes, up to the target's retry limit.",
   },
 };
 
@@ -39,7 +37,7 @@ export function EdgeKindField({
       label="Kind"
       value={kind}
       disabled={readonly}
-      options={EDGE_KINDS.map((k) => ({
+      options={EDGE_KINDS.map(k => ({
         value: k,
         label: EDGE_KIND_OPTIONS[k].label,
         hint: EDGE_KIND_OPTIONS[k].description,
@@ -47,12 +45,7 @@ export function EdgeKindField({
       onValueChange={onKindChange}
       triggerClassName="w-full rounded-lg border-border bg-card"
       description="Chooses what runs after the source finishes: the next node, or the target again for a loop."
-      renderOption={(o) => (
-        <SelectOption
-          label={String(o.label)}
-          description={o.hint != null ? String(o.hint) : ""}
-        />
-      )}
+      renderOption={o => <SelectOption label={String(o.label)} description={o.hint != null ? String(o.hint) : ''} />}
     />
   );
 }

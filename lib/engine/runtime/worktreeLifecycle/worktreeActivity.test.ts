@@ -6,9 +6,7 @@ import { WorktreeActivity } from './worktreeActivity';
 
 describe('WorktreeActivity lifecycle events (CR-073)', () => {
   it('writes node_key (not the row id) into event data.nodeKey', async () => {
-    const findFirst = vi
-      .spyOn(db.prisma.node, 'findFirst')
-      .mockResolvedValue({ nodeKey: 'build' } as never);
+    const findFirst = vi.spyOn(db.prisma.node, 'findFirst').mockResolvedValue({ nodeKey: 'build' } as never);
     const activity = new WorktreeActivity();
     const data = await activity.lifecycleData('flow-1', 'node-row-id', { branch: 'main' });
 
@@ -20,9 +18,7 @@ describe('WorktreeActivity lifecycle events (CR-073)', () => {
   });
 
   it('omits data entirely when there is no nodeKey and no extra payload', async () => {
-    const findFirst = vi
-      .spyOn(db.prisma.node, 'findFirst')
-      .mockResolvedValue(null);
+    const findFirst = vi.spyOn(db.prisma.node, 'findFirst').mockResolvedValue(null);
     const activity = new WorktreeActivity();
     const data = await activity.lifecycleData('flow-1', 'node-row-id');
 
@@ -39,9 +35,7 @@ describe('WorktreeActivity node lease heartbeat', () => {
       expect(run).toHaveBeenCalledTimes(1);
       const [sql, ...args] = run.mock.calls[0];
       // DB-server clock stamp: interval arithmetic in SQL, never app Date.now()
-      expect(sql).toBe(
-        'UPDATE nodes SET lease_until = now() + make_interval(secs => $1) WHERE id=$2 AND flow_id=$3',
-      );
+      expect(sql).toBe('UPDATE nodes SET lease_until = now() + make_interval(secs => $1) WHERE id=$2 AND flow_id=$3');
       // never stamp a stranger's node: the update is fenced by the flow id
       expect(args).toEqual([NODE_LEASE_SECONDS, 'node-row-id', 'flow-1']);
     } finally {

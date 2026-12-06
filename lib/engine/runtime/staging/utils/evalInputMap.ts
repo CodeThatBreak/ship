@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { evalJsonata } from "@/lib/jsonata/eval";
-import type { FlowContextMap } from "../../../context/flowVariables";
+import { evalJsonata } from '@/lib/jsonata/eval';
+import type { FlowContextMap } from '../../../context/flowVariables';
 
 /**
  * The template node's `input_map` evaluation (§3): `{field: JSONata expr}`
@@ -23,10 +23,10 @@ export const evalInputMapOver = async (args: {
   inputMap?: Record<string, unknown>;
 }): Promise<unknown> => {
   const map = args.inputMap ?? {};
-  const entries = Object.entries(map).filter(([, v]) => typeof v === "string" && (v as string).trim());
+  const entries = Object.entries(map).filter(([, v]) => typeof v === 'string' && (v as string).trim());
   if (!entries.length) return args.rawInput;
   const base: Record<string, unknown> =
-    args.rawInput && typeof args.rawInput === "object" && !Array.isArray(args.rawInput)
+    args.rawInput && typeof args.rawInput === 'object' && !Array.isArray(args.rawInput)
       ? { ...(args.rawInput as Record<string, unknown>) }
       : {};
   const ctx = args.ctxMap ?? {};

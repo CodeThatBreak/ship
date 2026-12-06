@@ -1,9 +1,9 @@
-"use client";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Cloud, FlaskConical, FolderGit2, GitMerge } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import type { FlowSummary, WorktreeStatus } from "@/types/flows";
-import { RUN_MODE } from "@/constants/execution";
+'use client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Cloud, FlaskConical, FolderGit2, GitMerge } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import type { FlowSummary, WorktreeStatus } from '@/types/flows';
+import { RUN_MODE } from '@/constants/execution';
 import { EXECUTION_MODE_LOCAL } from '../constants';
 import { EMPTY_CELL, StatusBadge, WorktreeBadge, FlowStatusDot } from '../flowStatus/flowStatusExports';
 
@@ -11,35 +11,31 @@ import { EMPTY_CELL, StatusBadge, WorktreeBadge, FlowStatusDot } from '../flowSt
  * Column definitions for the flows list. Branch identity comes from the flow
  * row; polled worktree status only enriches it with live git metrics.
  */
-export function flowColumns(
-  worktrees: Record<string, WorktreeStatus>,
-): ColumnDef<FlowSummary>[] {
+export function flowColumns(worktrees: Record<string, WorktreeStatus>): ColumnDef<FlowSummary>[] {
   return [
     {
-      accessorKey: "taskKey",
-      header: "Flow",
+      accessorKey: 'taskKey',
+      header: 'Flow',
       cell: ({ row }) => {
         const f = row.original;
         return (
           <div className="flex items-center gap-2.5 min-w-[240px] max-w-[560px]">
             <FlowStatusDot status={f.status} />
             <span className="font-mono text-[12px] text-info shrink-0">{f.taskKey}</span>
-            <span className="block truncate text-[13px] font-medium leading-tight">
-              {f.taskSummary}
-            </span>
+            <span className="block truncate text-[13px] font-medium leading-tight">{f.taskSummary}</span>
           </div>
         );
       },
     },
     {
-      accessorKey: "status",
-      header: "Status",
+      accessorKey: 'status',
+      header: 'Status',
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
     },
     {
-      id: "mode",
-      accessorFn: (f) => f.executionMode ?? "",
-      header: "Mode",
+      id: 'mode',
+      accessorFn: f => f.executionMode ?? '',
+      header: 'Mode',
       cell: ({ row }) =>
         row.original.executionMode === EXECUTION_MODE_LOCAL ? (
           <Badge variant="outline">
@@ -56,8 +52,8 @@ export function flowColumns(
         ),
     },
     {
-      id: "worktree",
-      header: "Branch",
+      id: 'worktree',
+      header: 'Branch',
       enableSorting: false,
       cell: ({ row }) => {
         const f = row.original;
@@ -70,8 +66,8 @@ export function flowColumns(
       },
     },
     {
-      id: "mr",
-      header: "MR",
+      id: 'mr',
+      header: 'MR',
       enableSorting: false,
       cell: ({ row }) =>
         row.original.mrUrl ? (

@@ -1,8 +1,8 @@
-"use client";
-import { useNodePrompt } from "@/hooks/useFlowChat";
-import { errorMessageOf } from "@/hooks/fetchJson";
-import { FLOW_STATUS } from "@/constants/flow";
-import { useNodePanel } from "../context";
+'use client';
+import { useNodePrompt } from '@/hooks/useFlowChat';
+import { errorMessageOf } from '@/hooks/fetchJson';
+import { FLOW_STATUS } from '@/constants/flow';
+import { useNodePanel } from '../context';
 
 /**
  * The shared first-run predicate with the engine's `AgentRunNode.isFirstTurn`
@@ -11,14 +11,8 @@ import { useNodePanel } from "../context";
  * chat turn carries the prompt body, not refine feedback. A failed node with
  * an output falls back to refine turns.
  */
-export function isNodeFirstRun(node: {
-  output?: Record<string, unknown> | null;
-  status: string;
-}): boolean {
-  return (
-    node.output == null &&
-    (node.status === FLOW_STATUS.PENDING || node.status === FLOW_STATUS.FAILED)
-  );
+export function isNodeFirstRun(node: { output?: Record<string, unknown> | null; status: string }): boolean {
+  return node.output == null && (node.status === FLOW_STATUS.PENDING || node.status === FLOW_STATUS.FAILED);
 }
 
 /**

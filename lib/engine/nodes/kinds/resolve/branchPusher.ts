@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * `BranchPusher` — the resolve kind's engine push (§6A), extracted from
@@ -20,18 +20,15 @@ import "server-only";
  * re-create a deleted `origin/<branch>` (F-R12: both plain pushes probe the
  * remote first and skip with an explicit event when the branch is gone).
  */
-import { localGit } from "../../../../git/local";
-import { gitRemoteContextFor } from "../../../ports/gitHost";
-import type { AgentRunner } from "../../../harness/harnessExports";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import type { FlowContextHelper, FlowCtx } from "../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import {
-  PUSH_FAILURE_CLASSES,
-  classifyPushFailure,
-} from "../mergeRequest/utils/classifyPushFailure";
-import { hookFixPrompt } from "./constants/hookFix";
-import { rebaseFixPrompt } from "./constants/rebaseFix";
+import { localGit } from '../../../../git/local';
+import { gitRemoteContextFor } from '../../../ports/gitHost';
+import type { AgentRunner } from '../../../harness/harnessExports';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { PUSH_FAILURE_CLASSES, classifyPushFailure } from '../mergeRequest/utils/classifyPushFailure';
+import { hookFixPrompt } from './constants/hookFix';
+import { rebaseFixPrompt } from './constants/rebaseFix';
 import {
   hookTerminalNote,
   pushDeferredNote,
@@ -39,15 +36,15 @@ import {
   pushFailedNote,
   rebaseTerminalNote,
   remoteBranchGoneNote,
-} from "./utils/finishNotes";
-import type { BranchPushParams, BranchPushResult } from "./types/branchPush";
+} from './utils/finishNotes';
+import type { BranchPushParams, BranchPushResult } from './types/branchPush';
 
 /** The resolve kind's engine push (§6A): classified push failures, one bounded repair turn, never a throw. */
 export class BranchPusher {
   constructor(
     private readonly support: NodeSupport,
     private readonly runner: AgentRunner,
-    private readonly ctxHelper: FlowContextHelper,
+    private readonly ctxHelper: FlowContextHelper
   ) {}
 
   /**
@@ -73,7 +70,7 @@ export class BranchPusher {
         ctx.flow.id,
         p.nodeId,
         EVENT_KIND.LOG,
-        `branch ${mrBranch} pushed (via ${how === "https" ? "token-authed HTTPS" : "origin remote"})`,
+        `branch ${mrBranch} pushed (via ${how === 'https' ? 'token-authed HTTPS' : 'origin remote'})`
       );
       return { pushed: true, reason: null, terminalReason: null };
     } catch (e: unknown) {
@@ -100,7 +97,7 @@ export class BranchPusher {
           ctx.flow.id,
           p.nodeId,
           failureClass === PUSH_FAILURE_CLASSES.INFRA ? EVENT_KIND.ERROR : EVENT_KIND.LOG,
-          reason,
+          reason
         );
         return { pushed: false, reason, terminalReason: null };
       }
@@ -113,7 +110,7 @@ export class BranchPusher {
         EVENT_KIND.LOG,
         failureClass === PUSH_FAILURE_CLASSES.REBASE
           ? `push rejected for branch ${mrBranch}: the remote moved ahead — one agent rebase turn, then one re-push`
-          : `push rejected for branch ${mrBranch} by a repo hook — one agent fix turn, then one re-push`,
+          : `push rejected for branch ${mrBranch} by a repo hook — one agent fix turn, then one re-push`
       );
       await this.runRepairTurn(ctx, p, failureClass, msg.slice(0, 2000));
       // F-R12: the re-push is probed the same way — a remote branch deleted
@@ -126,7 +123,7 @@ export class BranchPusher {
           ctx.flow.id,
           p.nodeId,
           EVENT_KIND.LOG,
-          `branch ${mrBranch} pushed after the fix turn (via ${how === "https" ? "token-authed HTTPS" : "origin remote"})`,
+          `branch ${mrBranch} pushed after the fix turn (via ${how === 'https' ? 'token-authed HTTPS' : 'origin remote'})`
         );
         return { pushed: true, reason: null, terminalReason: null };
       } catch (e2: unknown) {
@@ -136,9 +133,7 @@ export class BranchPusher {
           // F-R8 / F-R6: the repair did not land — the terminal copy rides the
           // outcome, never a throw (persistProgress + effects already ran)
           const terminalReason =
-            reClass === PUSH_FAILURE_CLASSES.HOOK
-              ? hookTerminalNote(mrBranch, msg2)
-              : rebaseTerminalNote(mrBranch);
+            reClass === PUSH_FAILURE_CLASSES.HOOK ? hookTerminalNote(mrBranch, msg2) : rebaseTerminalNote(mrBranch);
           return { pushed: false, reason: terminalReason, terminalReason };
         }
         if (reClass === PUSH_FAILURE_CLASSES.DENIED) {
@@ -163,7 +158,7 @@ export class BranchPusher {
     ctx: FlowCtx,
     p: BranchPushParams,
     mrBranch: string,
-    lp: string,
+    lp: string
   ): Promise<BranchPushResult | null> {
     const exists = await localGit.remoteBranchExists(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
     if (exists) return null;
@@ -180,14 +175,12 @@ export class BranchPusher {
     ctx: FlowCtx,
     p: BranchPushParams,
     failureClass: typeof PUSH_FAILURE_CLASSES.HOOK | typeof PUSH_FAILURE_CLASSES.REBASE,
-    detail: string,
+    detail: string
   ): Promise<void> {
     const mrBranch = p.mrBranch;
     if (!mrBranch) return;
     const prompt =
-      failureClass === PUSH_FAILURE_CLASSES.HOOK
-        ? hookFixPrompt(detail, mrBranch)
-        : rebaseFixPrompt(detail, mrBranch);
+      failureClass === PUSH_FAILURE_CLASSES.HOOK ? hookFixPrompt(detail, mrBranch) : rebaseFixPrompt(detail, mrBranch);
     const runLabel = `${p.label} ${failureClass} fix`;
     await this.runner.executeRun(
       ctx,
@@ -195,14 +188,14 @@ export class BranchPusher {
       async () =>
         this.runner.startAgent(ctx, {
           prompt,
-          mode: "agent",
+          mode: 'agent',
           name: `${runLabel} ${ctx.task.key}`,
           followUpOn: await this.support.lastAgentId(p.nodeId),
           cwd: p.worktree ?? undefined,
           model: p.model,
           settingSources: p.settingSources,
         }),
-      runLabel,
+      runLabel
     );
   }
 }

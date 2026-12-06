@@ -1,14 +1,14 @@
-"use client";
+'use client';
 /**
  * The Inputs tab's stateful core (split from the tab body, Phase 4): the
  * one open editing row (`InputMapEdit`) and the combined row model the list
  * renders. All writes stay local until the row's Add button commits them
  * (Cancel is a plain close, Remove drops an override).
  */
-import { useCallback, useMemo, useState } from "react";
-import { INPUT_FIELD_NAME_PATTERN } from "@/constants/inputFields";
-import type { EditorNode } from "../../../types";
-import { mergeUpstreamFields, resolveMapExpr, type UpstreamVarSource } from "../../../variables";
+import { useCallback, useMemo, useState } from 'react';
+import { INPUT_FIELD_NAME_PATTERN } from '@/constants/inputFields';
+import type { EditorNode } from '../../../types';
+import { mergeUpstreamFields, resolveMapExpr, type UpstreamVarSource } from '../../../variables';
 
 /** A task-context or trigger-payload field the source picker offers. */
 export interface SourceField {
@@ -25,11 +25,11 @@ export function inputFieldNameOk(s: string): boolean {
 /** The string-valued subset of the node's inputMap (the engine ignores
  *  empty / non-string entries — `evalInputMap` filters the same way). */
 export function stringMapOf(inputMap: unknown): Record<string, string> {
-  if (!inputMap || typeof inputMap !== "object" || Array.isArray(inputMap)) return {};
+  if (!inputMap || typeof inputMap !== 'object' || Array.isArray(inputMap)) return {};
   return Object.fromEntries(
     Object.entries(inputMap as Record<string, unknown>)
-      .filter(([, v]) => typeof v === "string" && (v as string).trim())
-      .map(([k, v]) => [k, v as string]),
+      .filter(([, v]) => typeof v === 'string' && (v as string).trim())
+      .map(([k, v]) => [k, v as string])
   );
 }
 
@@ -72,13 +72,7 @@ export interface InputMapOptions {
 
 /** One editing row at a time over a node's inputMap, plus the combined
  *  inherited + mapped row list. Callers own rendering (see InputsTab). */
-export function useInputMap({
-  node,
-  onChange,
-  upstream,
-  taskFields,
-  triggerFields,
-}: InputMapOptions) {
+export function useInputMap({ node, onChange, upstream, taskFields, triggerFields }: InputMapOptions) {
   const inherited = useMemo(() => mergeUpstreamFields(upstream), [upstream]);
   const map = useMemo(() => stringMapOf(node.inputMap), [node.inputMap]);
 
@@ -102,14 +96,17 @@ export function useInputMap({
       onChange({ inputMap: m });
       setEditing(null);
     },
-    [map, editing, onChange],
+    [map, editing, onChange]
   );
 
-  const beginEdit = useCallback((name: string, fixedName: boolean) => {
-    setEditing({ name, expr: map[name] ?? "", originName: name, fixedName, isNew: false });
-  }, [map]);
+  const beginEdit = useCallback(
+    (name: string, fixedName: boolean) => {
+      setEditing({ name, expr: map[name] ?? '', originName: name, fixedName, isNew: false });
+    },
+    [map]
+  );
   const beginNew = useCallback(() => {
-    setEditing({ name: "", expr: "", originName: null, fixedName: false, isNew: true });
+    setEditing({ name: '', expr: '', originName: null, fixedName: false, isNew: true });
   }, []);
   const cancelEdit = useCallback(() => setEditing(null), []);
   const removeMap = useCallback(
@@ -118,7 +115,7 @@ export function useInputMap({
       delete m[name];
       onChange({ inputMap: m });
     },
-    [map, onChange],
+    [map, onChange]
   );
   /** the editing row's Remove: a mapped row drops its override (falls back
    *  to the inherited value); a fresh row has nothing written yet, so
@@ -129,17 +126,16 @@ export function useInputMap({
   }, [editing, map, removeMap]);
 
   const rows: InputRowModel[] = useMemo(() => {
-    const resolve = (expr: string) =>
-      resolveMapExpr(expr, { upstream, taskFields, triggerFields });
+    const resolve = (expr: string) => resolveMapExpr(expr, { upstream, taskFields, triggerFields });
     return [
-      ...inherited.map((f) => ({
+      ...inherited.map(f => ({
         name: f.name,
         type: f.type,
         from: f.from,
         expr: map[f.name],
       })),
       ...Object.entries(map)
-        .filter(([k]) => !inherited.some((f) => f.name === k))
+        .filter(([k]) => !inherited.some(f => f.name === k))
         .map(([k, expr]) => ({
           name: k,
           type: resolve(expr)?.type,
@@ -152,9 +148,7 @@ export function useInputMap({
   // the edit hides the row it replaces (matched on the origin key — the
   // typed name moves freely before Add)
   const editingRow =
-    editing && !editing.isNew && editing.originName != null
-      ? rows.findIndex((r) => r.name === editing.originName)
-      : -1;
+    editing && !editing.isNew && editing.originName != null ? rows.findIndex(r => r.name === editing.originName) : -1;
 
   return { map, editing, rows, editingRow, commitEdit, beginEdit, beginNew, cancelEdit, removeMap, removeEditing };
 }

@@ -16,12 +16,12 @@ Every workflow node type — builtin or declarative — is a `NodeDefinition` su
 
 The capabilities model splits engine-only behavior from what crosses the server→client boundary (`lib/engine/nodes/shared/capabilities.ts`):
 
-| Field | Layer | UI / engine effect |
-|-------|-------|-------------------|
-| `refinable` | `NodeUiCapabilities` | Chat rail is shown; messages invoke the node's chat handler. |
-| `chatMode` | `NodeUiCapabilities` | `'plan'` mounts `PlanNodeChat` instead of the generic `NodeChat`. |
-| `promptNode` | `NodeUiCapabilities` | Prompt preview/edit targets this node's prompt template. |
-| `panelTitle` | `NodeUiCapabilities` | Panel header title; falls back to the def's `label`. |
+| Field        | Layer                | UI / engine effect                                                |
+| ------------ | -------------------- | ----------------------------------------------------------------- |
+| `refinable`  | `NodeUiCapabilities` | Chat rail is shown; messages invoke the node's chat handler.      |
+| `chatMode`   | `NodeUiCapabilities` | `'plan'` mounts `PlanNodeChat` instead of the generic `NodeChat`. |
+| `promptNode` | `NodeUiCapabilities` | Prompt preview/edit targets this node's prompt template.          |
+| `panelTitle` | `NodeUiCapabilities` | Panel header title; falls back to the def's `label`.              |
 
 `uiCapabilities()` projects a def's capabilities onto the serializable subset for the flow snapshot — RSC serialization rejects functions and class instances, so engine-only members never leave the server.
 
@@ -56,17 +56,17 @@ The middle tier for defs whose runs go through the agent runner — membership i
 
 ### Supporting modules (`nodes/shared/`)
 
-| Module | Role |
-|--------|------|
-| `nodeSupport.ts` | The node-kind-facing table service: node rows, artifacts, lifecycle events, agent ids, attempt-fenced patches. |
-| `runContext.ts` | `FlowCtx` + `FlowContextHelper` — flow/task facts and diff building for run implementations. |
-| `templateRenderer.ts` / `templateComposer.ts` | `{{...}}` interpolation and prompt assembly against the flow context map. |
-| `extractJson.ts` | JSON extraction from agent prose (fenced blocks, trailing objects). |
-| `payloadDigest.ts` | Stable digests for dedup/idempotency. |
-| `branchNamer.ts` | Branch name generation: built-in `{prefix}/{slug}-{id}`; `branch_pattern` tokens are exactly `{prefix}`, `{slug}`, `{ticket}`, `{id}` (`{id}` = final six flow-id characters). |
-| `mrTargetResolver.ts` | MR target resolution: a named branch fact when `branchName` is supplied; otherwise `flow.mrIid`, then the latest branch fact carrying an MR. |
-| `nodeRoles.ts` | Role interfaces chat/preview dispatch through; `CHAT_DECLINED` sentinel. |
-| `declarativeNode.ts` / `declarativeRunConfig.ts` | Base class and run config for template-defined kinds — see `declarative-nodes.md`. |
+| Module                                           | Role                                                                                                                                                                           |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `nodeSupport.ts`                                 | The node-kind-facing table service: node rows, artifacts, lifecycle events, agent ids, attempt-fenced patches.                                                                 |
+| `runContext.ts`                                  | `FlowCtx` + `FlowContextHelper` — flow/task facts and diff building for run implementations.                                                                                   |
+| `templateRenderer.ts` / `templateComposer.ts`    | `{{...}}` interpolation and prompt assembly against the flow context map.                                                                                                      |
+| `extractJson.ts`                                 | JSON extraction from agent prose (fenced blocks, trailing objects).                                                                                                            |
+| `payloadDigest.ts`                               | Stable digests for dedup/idempotency.                                                                                                                                          |
+| `branchNamer.ts`                                 | Branch name generation: built-in `{prefix}/{slug}-{id}`; `branch_pattern` tokens are exactly `{prefix}`, `{slug}`, `{ticket}`, `{id}` (`{id}` = final six flow-id characters). |
+| `mrTargetResolver.ts`                            | MR target resolution: a named branch fact when `branchName` is supplied; otherwise `flow.mrIid`, then the latest branch fact carrying an MR.                                   |
+| `nodeRoles.ts`                                   | Role interfaces chat/preview dispatch through; `CHAT_DECLINED` sentinel.                                                                                                       |
+| `declarativeNode.ts` / `declarativeRunConfig.ts` | Base class and run config for template-defined kinds — see `declarative-nodes.md`.                                                                                             |
 
 `branches` rows back generic `branch` and `change_request` facts for declarative agents. A `branchName` targets one named fact; it does not select a branch decomposed from a built-in build plan. Branch facts also feed the `{{branches.*}}` flow variables and the generic panel's branch rows.
 
@@ -80,7 +80,7 @@ The registry is consumed by the engine (`flow-engine.md`) and by `GET /api/graph
 
 ## Data model
 
-Node definitions are code (builtins) or `node_templates` rows (declarative kinds); node *instances* are `nodes` rows with `input` / `output` JSON blobs validated against the def's schemas, a config snapshot, and an `attempt_id` supersede fence.
+Node definitions are code (builtins) or `node_templates` rows (declarative kinds); node _instances_ are `nodes` rows with `input` / `output` JSON blobs validated against the def's schemas, a config snapshot, and an `attempt_id` supersede fence.
 
 ## Out of scope
 
@@ -89,13 +89,13 @@ Node definitions are code (builtins) or `node_templates` rows (declarative kinds
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Definition contract | `lib/engine/nodes/shared/nodeDefinition.ts` |
-| Agent-tier base | `lib/engine/nodes/shared/agentRunNode.ts` |
-| Registry | `lib/engine/nodes/registry.ts` |
-| Capabilities | `lib/engine/nodes/shared/capabilities.ts` |
-| Persistence service | `lib/engine/nodes/shared/nodeSupport.ts` |
-| Run context | `lib/engine/nodes/shared/runContext.ts` |
-| Builtin keys | `lib/engine/constants/nodeKeys.ts` |
-| Declarative bootstrap | `lib/engine/nodes/declarativeBootstrap.ts` |
+| Concern               | Location                                    |
+| --------------------- | ------------------------------------------- |
+| Definition contract   | `lib/engine/nodes/shared/nodeDefinition.ts` |
+| Agent-tier base       | `lib/engine/nodes/shared/agentRunNode.ts`   |
+| Registry              | `lib/engine/nodes/registry.ts`              |
+| Capabilities          | `lib/engine/nodes/shared/capabilities.ts`   |
+| Persistence service   | `lib/engine/nodes/shared/nodeSupport.ts`    |
+| Run context           | `lib/engine/nodes/shared/runContext.ts`     |
+| Builtin keys          | `lib/engine/constants/nodeKeys.ts`          |
+| Declarative bootstrap | `lib/engine/nodes/declarativeBootstrap.ts`  |

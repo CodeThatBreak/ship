@@ -33,13 +33,7 @@ const node = (nodeKey: string, status: string, templateName = ''): Node => ({
   artifacts: [],
 });
 
-const Watch = ({
-  nodes,
-  enabled = true,
-}: {
-  nodes: Node[];
-  enabled?: boolean;
-}) => {
+const Watch = ({ nodes, enabled = true }: { nodes: Node[]; enabled?: boolean }) => {
   useNodeCompletionNotifications({
     flowId: 'flow-1',
     taskKey: 'A11Y-1',
@@ -103,9 +97,7 @@ describe('useNodeCompletionNotifications', () => {
 
   it('does not notify while alerts are off, and does not replay them when switched on', () => {
     const constructed = installNotificationApi('granted');
-    const { rerender } = render(
-      <Watch nodes={[node('a11y_fix', FLOW_STATUS.RUNNING)]} enabled={false} />,
-    );
+    const { rerender } = render(<Watch nodes={[node('a11y_fix', FLOW_STATUS.RUNNING)]} enabled={false} />);
 
     rerender(<Watch nodes={[node('a11y_fix', FLOW_STATUS.DONE)]} enabled={false} />);
     expect(constructed).toHaveLength(0);

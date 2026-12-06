@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The resolve effects vocabulary (§4): the idempotency journal, the planned
@@ -6,9 +6,9 @@ import "server-only";
  * both) lives in `resolveEffects.ts` — the types here are what the planner,
  * the applier, the artifact meta, and the run output share.
  */
-import type { CommentRow } from "../../../../../db/rows";
-import type { PushState } from "../constants/pushState";
-import type { ResolveAgentResponse, ResolveCommentDecision } from "../schema";
+import type { CommentRow } from '../../../../../db/rows';
+import type { PushState } from '../constants/pushState';
+import type { ResolveAgentResponse, ResolveCommentDecision } from '../schema';
 
 /** Idempotency journal (§4) — persisted into the resolve artifact meta after every effect. */
 export type ResolveEffectLedger = {
@@ -38,9 +38,9 @@ export type ResolveEffectResult = ResolveEffectCounts & { ledger: ResolveEffectL
 
 /** One planned host/local action, in application order (replies precede their thread's resolve). */
 export type ResolvePlannedEffect =
-  | { kind: "reply"; threadId: string; body: string; commentId: string }
-  | { kind: "resolve"; threadId: string; rowIds: string[] }
-  | { kind: "localClose"; rowIds: string[]; commentId: string };
+  | { kind: 'reply'; threadId: string; body: string; commentId: string }
+  | { kind: 'resolve'; threadId: string; rowIds: string[] }
+  | { kind: 'localClose'; rowIds: string[]; commentId: string };
 
 export type ResolvePlan = {
   effects: ResolvePlannedEffect[];

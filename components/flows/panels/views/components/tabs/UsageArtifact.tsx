@@ -1,10 +1,10 @@
-"use client";
+'use client';
 
-import { Gauge } from "lucide-react";
-import type { Node } from "@/types/flow";
-import { GenericArtifact } from "../../../artifacts/components/GenericArtifact";
-import { ARTIFACT_KIND } from "../../../artifacts/constants/artifactKinds";
-import { rendererForKind } from "../../../artifacts/artifactRenderers";
+import { Gauge } from 'lucide-react';
+import type { Node } from '@/types/flow';
+import { GenericArtifact } from '../../../artifacts/components/GenericArtifact';
+import { ARTIFACT_KIND } from '../../../artifacts/constants/artifactKinds';
+import { rendererForKind } from '../../../artifacts/artifactRenderers';
 
 /** The node's recorded run usage, with the shared artifact states. */
 export function UsageArtifact({ node }: { node: Node }) {

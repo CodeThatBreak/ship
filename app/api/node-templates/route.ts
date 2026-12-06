@@ -1,15 +1,15 @@
-import { toErrorResponse } from "@/lib/errors";
-import { parseJson } from "@/lib/http/parse";
-import { nodeTemplateCreateBodySchema } from "@/lib/schemas/nodeTemplate";
-import { NextResponse } from "next/server";
-import { templateStore } from "../../../lib/engine/templates/templateStore";
+import { toErrorResponse } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { nodeTemplateCreateBodySchema } from '@/lib/schemas/nodeTemplate';
+import { NextResponse } from 'next/server';
+import { templateStore } from '../../../lib/engine/templates/templateStore';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /** The node-type catalog (built-ins + declarative), for the builder palette. */
 export const GET = async (req: Request) => {
-  const templateId = new URL(req.url).searchParams.get("templateId") ?? undefined;
+  const templateId = new URL(req.url).searchParams.get('templateId') ?? undefined;
   const payload = await templateStore.paletteCatalog(templateId);
   return NextResponse.json(payload);
 };

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { HookStore } from "./hookStore/hookStore";
+import { HookStore } from './hookStore/hookStore';
 
 /**
  * Shared application hook store pin (stateless — decision Q9: no

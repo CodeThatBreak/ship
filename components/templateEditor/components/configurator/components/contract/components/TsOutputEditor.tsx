@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The agent's output schema editor — the presentational half extracted from
  * ConfigFieldRow.tsx: the TS-lite authoring box (or a pasted JSON Schema)
@@ -42,16 +42,12 @@ export function TsOutputEditor({
       <Textarea
         id={`config-${field.key}`}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={e => setText(e.target.value)}
         rows={5}
         className="font-mono text-[12px]"
         placeholder={`{\n  summary: string\n  severity: "low" | "high"\n  files: string[]\n}`}
       />
-      {err && (
-        <Card className="p-2.5 text-[12px] text-destructive border-destructive/30">
-          {err}
-        </Card>
-      )}
+      {err && <Card className="p-2.5 text-[12px] text-destructive border-destructive/30">{err}</Card>}
     </Field>
   );
 }

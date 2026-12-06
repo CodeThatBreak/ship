@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The deps-setup advisory appended to run/refine instructions (empty when
@@ -11,4 +11,4 @@ import "server-only";
 export const setupAdvisory = (setupNote: string | null | undefined): string =>
   setupNote
     ? `\n${setupNote} If the changes need dependencies, run the repo's dependency setup yourself before building/testing.`
-    : "";
+    : '';

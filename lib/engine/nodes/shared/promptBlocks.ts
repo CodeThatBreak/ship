@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { PromptLibrary } from "../../prompts/promptLibrary/promptLibrary";
+import { PromptLibrary } from '../../prompts/promptLibrary/promptLibrary';
 
 /**
  * Append a run-time block to an assembled prompt with the SAME normalization
@@ -13,5 +13,5 @@ import { PromptLibrary } from "../../prompts/promptLibrary/promptLibrary";
  * assembled prompt.
  */
 export function appendRunBlock(prompt: string, block: string): string {
-  return PromptLibrary.normalizeBlock([prompt, block].filter(Boolean).join("\n\n"));
+  return PromptLibrary.normalizeBlock([prompt, block].filter(Boolean).join('\n\n'));
 }

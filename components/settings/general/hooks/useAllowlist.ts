@@ -1,6 +1,6 @@
-"use client";
-import { useCallback, useState } from "react";
-import { usePatchSettings } from "./usePatchSettings";
+'use client';
+import { useCallback, useState } from 'react';
+import { usePatchSettings } from './usePatchSettings';
 
 /**
  * HTTP allowlist state + save. One hostname per line, blank lines ignored,
@@ -11,20 +11,25 @@ import { usePatchSettings } from "./usePatchSettings";
 export function useAllowlist(initial: string[]) {
   const patch = usePatchSettings();
   const { mutate, isPending } = patch;
-  const [text, setText] = useState(initial.join("\n"));
+  const [text, setText] = useState(initial.join('\n'));
 
   /** PATCH `httpAllowlist` — present keys update, the whole list replaces. */
   const save = useCallback(
     (handlers?: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
       mutate(
-        { httpAllowlist: text.split("\n").map((h) => h.trim()).filter(Boolean) },
-        handlers,
+        {
+          httpAllowlist: text
+            .split('\n')
+            .map(h => h.trim())
+            .filter(Boolean),
+        },
+        handlers
       );
     },
-    [mutate, text],
+    [mutate, text]
   );
 
-  const dirty = text !== initial.join("\n");
+  const dirty = text !== initial.join('\n');
 
   return { text, setText, dirty, save, isPending };
 }

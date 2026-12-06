@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
+import fs from 'fs';
+import path from 'path';
 
 /**
  * Canonical (realpath) spelling of a path, falling back to the resolved

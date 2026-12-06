@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { execFile, spawn, type ChildProcess } from "child_process";
-import fs from "fs";
-import os from "os";
-import path from "path";
-import { promisify } from "util";
-import { MAX_GIT_BUFFER } from "./gitRunner";
-import { worktrees } from "./worktrees";
-import { buildAgentHostEnv } from "../integrations/localAgent/host/agentHostEnv";
+import { execFile, spawn, type ChildProcess } from 'child_process';
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { promisify } from 'util';
+import { MAX_GIT_BUFFER } from './gitRunner';
+import { worktrees } from './worktrees';
+import { buildAgentHostEnv } from '../integrations/localAgent/host/agentHostEnv';
 import {
   COMMON_CACHE_DIRS,
   DEFAULT_SETUP_TIMEOUT_MS,
@@ -16,28 +16,28 @@ import {
   type DepPolicy,
   type DepStrategy,
   type RepoDepOverrides,
-} from "./depPolicy";
-import { containsPath, samePath } from "./worktrees";
+} from './depPolicy';
+import { containsPath, samePath } from './worktrees';
 
 /** Path segments that must never be symlinked into a worktree. */
-export const DENIED_SHARED_DIR_SEGMENTS = new Set(["node_modules", ".git"]);
+export const DENIED_SHARED_DIR_SEGMENTS = new Set(['node_modules', '.git']);
 
 /**
  * Normalize and validate a hub-relative shared_dirs spec (rejects traversal and
  * denied segments anywhere in the path).
  */
 export const normalizeSharedDirSpec = (raw: string): string => {
-  const spec = path.posix.normalize(raw.replace(/\\/g, "/")).replace(/\/+$/, "");
-  if (!spec || spec === ".") {
-    throw new Error("shared_dirs entry must not be empty");
+  const spec = path.posix.normalize(raw.replace(/\\/g, '/')).replace(/\/+$/, '');
+  if (!spec || spec === '.') {
+    throw new Error('shared_dirs entry must not be empty');
   }
   if (path.posix.isAbsolute(spec)) {
     throw new Error(`shared_dirs entry must be relative: ${raw}`);
   }
-  if (spec === ".." || spec.startsWith("../") || spec.split("/").some((s) => s === "..")) {
+  if (spec === '..' || spec.startsWith('../') || spec.split('/').some(s => s === '..')) {
     throw new Error(`shared_dirs entry must stay inside the worktree: ${raw}`);
   }
-  for (const seg of spec.split("/")) {
+  for (const seg of spec.split('/')) {
     if (seg && DENIED_SHARED_DIR_SEGMENTS.has(seg)) {
       throw new Error(`refusing to symlink ${seg} — dep trees must be copied, never linked`);
     }
@@ -45,11 +45,7 @@ export const normalizeSharedDirSpec = (raw: string): string => {
   return spec;
 };
 
-export const sharedDirPaths = (
-  hub: string,
-  wt: string,
-  spec: string,
-): { src: string; dst: string; rel: string } => {
+export const sharedDirPaths = (hub: string, wt: string, spec: string): { src: string; dst: string; rel: string } => {
   const rel = normalizeSharedDirSpec(spec);
   const src = path.resolve(hub, rel);
   const dst = path.resolve(wt, rel);
@@ -138,9 +134,7 @@ interface SetupContext {
  * non-fatal `{ ok: false, error }` result (never thrown past the engine).
  */
 abstract class SetupStep {
-  protected constructor(
-    protected readonly ctx: SetupContext
-  ) {}
+  protected constructor(protected readonly ctx: SetupContext) {}
 
   abstract readonly label: string;
   abstract run(): Promise<string[]>;
@@ -152,7 +146,7 @@ abstract class SetupStep {
  * never over an existing worktree path (tracked files are never shadowed).
  */
 class SharedDirsStep extends SetupStep {
-  readonly label = "shared dirs";
+  readonly label = 'shared dirs';
   constructor(
     ctx: SetupContext,
     private readonly specs: string[]
@@ -165,11 +159,11 @@ class SharedDirsStep extends SetupStep {
     for (const spec of this.specs) {
       const { src, dst, rel } = sharedDirPaths(this.ctx.hub, this.ctx.wt, spec);
       if (!fs.lstatSync(src).isDirectory()) {
-        throw new Error("shared_dirs entries must be directories in the hub");
+        throw new Error('shared_dirs entries must be directories in the hub');
       }
       if (fs.existsSync(dst)) continue; // existing (tracked or prior) — never shadow
       fs.mkdirSync(path.dirname(dst), { recursive: true });
-      fs.symlinkSync(path.relative(path.dirname(dst), src), dst, "dir");
+      fs.symlinkSync(path.relative(path.dirname(dst), src), dst, 'dir');
       actions.push(`linked shared dir ${rel} → hub`);
       this.ctx.emit(`linked shared dir ${rel} from the hub`);
     }
@@ -183,7 +177,7 @@ class SharedDirsStep extends SetupStep {
  * hub-side .env symlink lands as plain content.
  */
 class ConfigSyncStep extends SetupStep {
-  readonly label = "config sync";
+  readonly label = 'config sync';
   constructor(
     ctx: SetupContext,
     private readonly globs: string[]
@@ -208,7 +202,7 @@ class ConfigSyncStep extends SetupStep {
     if (copied.length) {
       this.ctx.emit(`synced ${copied.length} untracked config path(s) from the hub`);
     }
-    return copied.length ? [`synced config: ${copied.join(", ")}`] : [];
+    return copied.length ? [`synced config: ${copied.join(', ')}`] : [];
   }
 }
 
@@ -217,7 +211,7 @@ class ConfigSyncStep extends SetupStep {
  * a miss or a failed copy never fails setup.
  */
 class CacheCopyStep extends SetupStep {
-  readonly label = "warm caches";
+  readonly label = 'warm caches';
   constructor(
     ctx: SetupContext,
     private readonly dirs: string[]
@@ -249,20 +243,15 @@ class CacheCopyStep extends SetupStep {
  */
 abstract class DepStrategyRunner {
   constructor(protected readonly policy: DepPolicy) {}
-  abstract run(
-    hub: string,
-    wt: string,
-    emit: (m: string) => void,
-    signal?: AbortSignal,
-  ): Promise<string[]>;
+  abstract run(hub: string, wt: string, emit: (m: string) => void, signal?: AbortSignal): Promise<string[]>;
 }
 
 /** `none`: nothing to materialize. */
 class NoneStrategy extends DepStrategyRunner {
   async run(): Promise<string[]> {
-    return this.policy.source === "no recognized manifest+lockfile"
+    return this.policy.source === 'no recognized manifest+lockfile'
       ? [] // nothing recognizable — stay silent (non-JS repos don't need a note)
-      : ["no dependency setup required"];
+      : ['no dependency setup required'];
   }
 }
 
@@ -313,14 +302,14 @@ class CloneStrategy extends DepStrategyRunner {
       }
     }
     const lockfile = this.policy.lockfile;
-    if (!lockfile) return { usable: true, reason: "" };
+    if (!lockfile) return { usable: true, reason: '' };
     const hubHash = depPolicies.hashFile(path.join(hub, lockfile));
     const wtHash = depPolicies.hashFile(path.join(wt, lockfile));
     if (!hubHash) return { usable: false, reason: `hub ${lockfile} unreadable` };
     if (!wtHash) return { usable: false, reason: `worktree ${lockfile} missing` };
     return hubHash !== wtHash
       ? { usable: false, reason: `hub and worktree ${lockfile} differ` }
-      : { usable: true, reason: "" };
+      : { usable: true, reason: '' };
   }
 }
 
@@ -330,7 +319,7 @@ class DepStrategyTable {
     none: NoneStrategy,
     command: CommandStrategy,
     install: CommandStrategy,
-    "store-install": CommandStrategy,
+    'store-install': CommandStrategy,
     clone: CloneStrategy,
   };
 
@@ -340,7 +329,7 @@ class DepStrategyTable {
     hub: string,
     wt: string,
     emit: (m: string) => void,
-    signal?: AbortSignal,
+    signal?: AbortSignal
   ): Promise<string[]> {
     const Runner = this.runners[policy.strategy];
     if (!Runner) throw new Error(`no runner for dep strategy ${policy.strategy}`);
@@ -352,7 +341,7 @@ const depStrategyRunners = new DepStrategyTable();
 
 /** The dep-policy step: executes the resolved strategy. */
 class DepPolicyStep extends SetupStep {
-  readonly label = "deps";
+  readonly label = 'deps';
   constructor(
     ctx: SetupContext,
     private readonly policy: DepPolicy
@@ -370,7 +359,7 @@ class DepPolicyStep extends SetupStep {
  * analog). Always runs last, for every strategy.
  */
 class SetupCommandStep extends SetupStep {
-  readonly label = "setup command";
+  readonly label = 'setup command';
   constructor(
     ctx: SetupContext,
     private readonly command: string
@@ -409,9 +398,9 @@ export class WorktreeSetup {
     // guards: the copy surface is hub → worktree, never across/nested trees
     if (!fs.existsSync(hub)) return fail(actions, `hub does not exist: ${hub}`);
     if (!fs.existsSync(wt)) return fail(actions, `worktree does not exist: ${wt}`);
-    if (samePath(hub, wt)) return fail(actions, "worktree path equals the hub path");
+    if (samePath(hub, wt)) return fail(actions, 'worktree path equals the hub path');
     if (containsPath(wt, hub) || containsPath(hub, wt)) {
-      return fail(actions, "hub and worktree must live in separate trees");
+      return fail(actions, 'hub and worktree must live in separate trees');
     }
     const ctx: SetupContext = { hub, wt, emit, signal: input.signal };
 
@@ -452,14 +441,16 @@ export class WorktreeSetup {
   async probe(input: WorktreeSetupProbeInput): Promise<WorktreeSetupProbeResult> {
     const startedAt = Date.now();
     const hub = path.resolve(input.hubPath);
-    const done = (r: Omit<WorktreeSetupProbeResult, "durationMs">): WorktreeSetupProbeResult =>
-      ({ ...r, durationMs: Date.now() - startedAt });
+    const done = (r: Omit<WorktreeSetupProbeResult, 'durationMs'>): WorktreeSetupProbeResult => ({
+      ...r,
+      durationMs: Date.now() - startedAt,
+    });
 
-    if (!fs.existsSync(path.join(hub, ".git"))) {
+    if (!fs.existsSync(path.join(hub, '.git'))) {
       return done({ ok: false, error: `${hub} is not a git checkout (no .git)`, actions: [] });
     }
     const baseDir = input.baseDir ? path.resolve(input.baseDir) : null;
-    if (!baseDir) return done({ ok: false, error: "probe workspace dir is not configured", actions: [] });
+    if (!baseDir) return done({ ok: false, error: 'probe workspace dir is not configured', actions: [] });
     // the workspace root may not exist yet on a fresh install — create it (the
     // engine creates it on first flow; creating it here is sweep-compatible)
     fs.mkdirSync(baseDir, { recursive: true });
@@ -497,7 +488,7 @@ export class WorktreeSetup {
       });
       actions.push(...setup.actions);
       if (!setup.ok) {
-        setupError = setup.error ?? "unknown setup failure";
+        setupError = setup.error ?? 'unknown setup failure';
         emit(`setup failed: ${setupError}`);
       }
     } catch (e: unknown) {
@@ -507,7 +498,7 @@ export class WorktreeSetup {
 
     let cleanup: string | undefined;
     if (created) {
-      emit("removing throwaway worktree…");
+      emit('removing throwaway worktree…');
       try {
         const removal = await worktrees.removeWorktree({
           repoPath: hub,
@@ -522,10 +513,10 @@ export class WorktreeSetup {
         if (!removal.dirGone) {
           cleanup = `worktree ${dir} could not be fully removed — the sweep picks it up later`;
         } else if (removal.branchDeleted === false) {
-          cleanup = `branch ${branch} kept (${removal.branchKeptReason ?? "unmerged"})`;
+          cleanup = `branch ${branch} kept (${removal.branchKeptReason ?? 'unmerged'})`;
         }
         if (!cleanup) {
-          emit("throwaway worktree removed");
+          emit('throwaway worktree removed');
         }
       } catch (e: unknown) {
         cleanup = `cleanup failed: ${message(e)} — the sweep picks up ${dir} later`;
@@ -550,9 +541,7 @@ export class WorktreeSetup {
       for (const spec of depPolicies.parsePathList(raw)) {
         normalizeSharedDirSpec(spec);
         if (/[*?]/.test(spec)) {
-          out.push(
-            ...depPolicies.expandSyncPaths(hub, [spec]).map((p) => normalizeSharedDirSpec(p)),
-          );
+          out.push(...depPolicies.expandSyncPaths(hub, [spec]).map(p => normalizeSharedDirSpec(p)));
         } else {
           const rel = normalizeSharedDirSpec(spec);
           if (!fs.existsSync(path.join(hub, rel))) {
@@ -571,13 +560,13 @@ export class WorktreeSetup {
 /** Directory copy: instant CoW clone when the fs supports it, async copy fallback. */
 export async function copyDirCoW(src: string, dst: string): Promise<void> {
   const flags =
-    process.platform === "darwin" ? ["-cR"] : process.platform === "linux" ? ["-aR", "--reflink=auto"] : null;
+    process.platform === 'darwin' ? ['-cR'] : process.platform === 'linux' ? ['-aR', '--reflink=auto'] : null;
   if (flags) {
     try {
-      await execFileAsync("cp", [...flags, src, dst], { timeout: COPY_TIMEOUT_MS, maxBuffer: MAX_BUFFER });
+      await execFileAsync('cp', [...flags, src, dst], { timeout: COPY_TIMEOUT_MS, maxBuffer: MAX_BUFFER });
       return;
     } catch (e: unknown) {
-      const killed = typeof e === "object" && e !== null && (e as { killed?: boolean }).killed;
+      const killed = typeof e === 'object' && e !== null && (e as { killed?: boolean }).killed;
       if (killed) {
         await fs.promises.rm(dst, { recursive: true, force: true }).catch(() => undefined);
         throw new Error(`directory copy timed out after ${COPY_TIMEOUT_MS}ms`);
@@ -591,17 +580,17 @@ export async function copyDirCoW(src: string, dst: string): Promise<void> {
 const killProcessGroup = (child: ChildProcess): void => {
   const pid = child.pid;
   if (pid == null) {
-    child.kill("SIGTERM");
+    child.kill('SIGTERM');
     return;
   }
-  if (process.platform === "win32") {
-    child.kill("SIGTERM");
+  if (process.platform === 'win32') {
+    child.kill('SIGTERM');
     return;
   }
   try {
-    process.kill(-pid, "SIGTERM");
+    process.kill(-pid, 'SIGTERM');
   } catch {
-    child.kill("SIGTERM");
+    child.kill('SIGTERM');
   }
 };
 
@@ -610,10 +599,10 @@ export async function runCommand(
   command: string,
   cwd: string,
   timeoutMs?: number,
-  signal?: AbortSignal,
+  signal?: AbortSignal
 ): Promise<void> {
   if (signal?.aborted) {
-    throw new Error("worktree setup cancelled");
+    throw new Error('worktree setup cancelled');
   }
 
   const timeout = timeoutMs ?? DEFAULT_SETUP_TIMEOUT_MS;
@@ -621,23 +610,23 @@ export async function runCommand(
   await new Promise<void>((resolve, reject) => {
     const child = spawn(command, {
       cwd,
-      shell: process.platform === "win32" ? true : "/bin/bash",
-      detached: process.platform !== "win32",
+      shell: process.platform === 'win32' ? true : '/bin/bash',
+      detached: process.platform !== 'win32',
       // scrubbed server env — `yarn install` must not see the web process's
       // NODE_ENV=production (it would skip devDependencies), and setup
       // commands must not inherit server secrets (the same policy the agent
       // host children run under). The cast: Next's augmentation requires
       // NODE_ENV on ProcessEnv — a key the scrub removes by design.
       env: buildAgentHostEnv(process.env) as NodeJS.ProcessEnv,
-      stdio: ["ignore", "pipe", "pipe"],
+      stdio: ['ignore', 'pipe', 'pipe'],
     });
 
-    let stderr = "";
-    let stdout = "";
-    child.stderr?.on("data", (chunk: Buffer | string) => {
+    let stderr = '';
+    let stdout = '';
+    child.stderr?.on('data', (chunk: Buffer | string) => {
       stderr += String(chunk);
     });
-    child.stdout?.on("data", (chunk: Buffer | string) => {
+    child.stdout?.on('data', (chunk: Buffer | string) => {
       stdout += String(chunk);
     });
 
@@ -654,20 +643,20 @@ export async function runCommand(
 
     const onAbort = () => {
       killProcessGroup(child);
-      fail("worktree setup cancelled");
+      fail('worktree setup cancelled');
     };
-    signal?.addEventListener("abort", onAbort, { once: true });
+    signal?.addEventListener('abort', onAbort, { once: true });
 
     const cleanup = () => {
       clearTimeout(timer);
-      signal?.removeEventListener("abort", onAbort);
+      signal?.removeEventListener('abort', onAbort);
     };
 
-    child.on("error", (err) => fail(`${command} (${err.message})`));
-    child.on("close", (code) => {
+    child.on('error', err => fail(`${command} (${err.message})`));
+    child.on('close', code => {
       cleanup();
       if (code === 0) resolve();
-      else fail(`${command} exited with code ${code ?? "unknown"}`);
+      else fail(`${command} exited with code ${code ?? 'unknown'}`);
     });
   });
 }

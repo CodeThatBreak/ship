@@ -1,12 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import type { Database } from "../../../db/database";
-import { db } from "../../../db/app";
-import { flowEngine } from "../../flowEngine";
-import { nextScheduleFireAt } from "../scheduleTrigger";
-import { JobQueue } from "./jobQueue";
-import { scheduleFirePayloadSchema } from "./schemas/jobPayloads";
-import type { JobRecord } from "./types/job";
+import type { Database } from '../../../db/database';
+import { db } from '../../../db/app';
+import { flowEngine } from '../../flowEngine';
+import { nextScheduleFireAt } from '../scheduleTrigger';
+import { JobQueue } from './jobQueue';
+import { scheduleFirePayloadSchema } from './schemas/jobPayloads';
+import type { JobRecord } from './types/job';
 
 /**
  * ScheduleFireHandler — dispatches a claimed `schedule_fire` job: fire the
@@ -24,7 +24,7 @@ import type { JobRecord } from "./types/job";
 export class ScheduleFireHandler {
   constructor(
     private readonly jobs: JobQueue,
-    private readonly database: Database = db,
+    private readonly database: Database = db
   ) {}
 
   async handle(job: JobRecord): Promise<void> {
@@ -36,7 +36,7 @@ export class ScheduleFireHandler {
     // the fire provides nothing (the start contract's defaults apply) — an
     // ad-hoc body would fail the start contract's strict shape check
     await flowEngine.startFromTemplate(templateId, {});
-    await this.database.transaction(async (tx) => {
+    await this.database.transaction(async tx => {
       const nextAt = nextScheduleFireAt(fireAt, Date.now(), intervalMin);
       await tx.flowTemplate.update({
         where: { id: templateId },

@@ -1,9 +1,9 @@
-import type { ColumnDef } from "@tanstack/react-table";
-import { Badge } from "@/components/ui/badge";
-import { fmtDate } from "@/lib/format";
-import { iconForIconName } from "@/components/templateEditor/icons";
-import { isNodeKind, scopeOf } from "../constants";
-import type { NodeRow } from "../types";
+import type { ColumnDef } from '@tanstack/react-table';
+import { Badge } from '@/components/ui/badge';
+import { fmtDate } from '@/lib/format';
+import { iconForIconName } from '@/components/templateEditor/icons';
+import { isNodeKind, scopeOf } from '../constants';
+import type { NodeRow } from '../types';
 
 /**
  * The catalog's table columns (static — hoisted, no per-render identity).
@@ -12,8 +12,8 @@ import type { NodeRow } from "../types";
  */
 export const nodeColumns: ColumnDef<NodeRow>[] = [
   {
-    accessorKey: "name",
-    header: "Node",
+    accessorKey: 'name',
+    header: 'Node',
     cell: ({ row }) => {
       const n = row.original;
       // the row's own lucide icon name (what the builder palette renders),
@@ -28,9 +28,7 @@ export const nodeColumns: ColumnDef<NodeRow>[] = [
             <span className="truncate text-[13px] font-medium">{n.name}</span>
           </div>
           {n.description && (
-            <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">
-              {n.description}
-            </p>
+            <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">{n.description}</p>
           )}
         </div>
       );
@@ -39,21 +37,21 @@ export const nodeColumns: ColumnDef<NodeRow>[] = [
   {
     // plain text, not a badge — the scope badge is the row's one visual
     // marker; the kind glyph already carries this for custom nodes
-    accessorKey: "kind",
-    header: "Kind",
+    accessorKey: 'kind',
+    header: 'Kind',
     cell: ({ row }) => (
       <span className="text-[12px] text-muted-foreground">
-        {isNodeKind(row.original.kind) ? row.original.kind : "—"}
+        {isNodeKind(row.original.kind) ? row.original.kind : '—'}
       </span>
     ),
   },
   {
-    id: "scope",
-    accessorFn: (n) => scopeOf(n),
-    header: "Scope",
+    id: 'scope',
+    accessorFn: n => scopeOf(n),
+    header: 'Scope',
     cell: ({ row }) => {
       const scope = scopeOf(row.original);
-      return scope === "built-in" ? (
+      return scope === 'built-in' ? (
         <Badge className="bg-info/10 text-info">built-in</Badge>
       ) : (
         <Badge variant="outline">{scope}</Badge>
@@ -63,23 +61,22 @@ export const nodeColumns: ColumnDef<NodeRow>[] = [
   {
     // version + date in one quiet cell — a whole column of repeated "v1"
     // is noise; keep the updatedAt ordering the catalog sorts by
-    accessorKey: "updatedAt",
-    header: "Updated",
+    accessorKey: 'updatedAt',
+    header: 'Updated',
     cell: ({ row }) => {
       const n = row.original;
       const date = fmtDate(n.updatedAt);
       return (
         <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">
           v{n.version}
-          {date ? ` · ${date}` : ""}
+          {date ? ` · ${date}` : ''}
         </span>
       );
     },
     // default view: built-ins pinned first, newest within each group
     sortingFn: (a, b) => {
       const rank = (n: NodeRow) => (n.isBuiltin ? 0 : 1);
-      if (rank(a.original) !== rank(b.original))
-        return rank(a.original) - rank(b.original);
+      if (rank(a.original) !== rank(b.original)) return rank(a.original) - rank(b.original);
       return b.original.updatedAt.localeCompare(a.original.updatedAt);
     },
   },

@@ -1,14 +1,19 @@
-import "server-only";
+import 'server-only';
 
-import type { ConfigField } from "../../../../templates/nodeConfig";
-import { mcpSourceConfigFields } from "../../../../templates/nodeConfig";
-import { EFFECTS_CONFIG_FIELD } from "../../../../constants/effectsConfig";
-import { MODE_CONFIG_FIELD } from "./mode";
-import { PROMPT_CONFIG_FIELD } from "./prompt";
-import { MODEL_CONFIG_FIELD } from "./model";
-import { baseRefConfigFields, agentToolsConfigFields, retryBudgetConfigFields, secretRefsConfigFields } from "./agentConfigFields";
-import { OUTPUT_CONFIG_FIELD } from "./output";
-import { OUTPUT_SCHEMA_CONFIG_FIELD } from "./outputSchema";
+import type { ConfigField } from '../../../../templates/nodeConfig';
+import { mcpSourceConfigFields } from '../../../../templates/nodeConfig';
+import { EFFECTS_CONFIG_FIELD } from '../../../../constants/effectsConfig';
+import { MODE_CONFIG_FIELD } from './mode';
+import { PROMPT_CONFIG_FIELD } from './prompt';
+import { MODEL_CONFIG_FIELD } from './model';
+import {
+  baseRefConfigFields,
+  agentToolsConfigFields,
+  retryBudgetConfigFields,
+  secretRefsConfigFields,
+} from './agentConfigFields';
+import { OUTPUT_CONFIG_FIELD } from './output';
+import { OUTPUT_SCHEMA_CONFIG_FIELD } from './outputSchema';
 
 /**
  * The agent node's full authoring form — one entry per knob, option values

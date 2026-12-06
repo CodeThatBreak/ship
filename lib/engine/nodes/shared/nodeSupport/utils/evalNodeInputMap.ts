@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx } from "../../runContext/types/flowContext";
-import { buildFlowContext } from "../../../../context/flowVariables";
-import { evalInputMapOver } from "../../../../runtime/staging/utils/evalInputMap";
+import type { FlowCtx } from '../../runContext/types/flowContext';
+import { buildFlowContext } from '../../../../context/flowVariables';
+import { evalInputMapOver } from '../../../../runtime/staging/utils/evalInputMap';
 
 /**
  * The template node's `input_map` fields evaluated over the flow context —
@@ -15,15 +15,12 @@ import { evalInputMapOver } from "../../../../runtime/staging/utils/evalInputMap
  * fields only (`{}` when the template spec carries no map); a failing
  * expression throws the runtime's loud field-naming error — never swallowed.
  */
-export const evalNodeInputMap = async (
-  ctx: FlowCtx,
-  nodeKey: string,
-): Promise<Record<string, unknown>> => {
+export const evalNodeInputMap = async (ctx: FlowCtx, nodeKey: string): Promise<Record<string, unknown>> => {
   // call-time import (the GraphNodeApprovalPolicy precedent in the
   // composition root): the template store's module init pulls the node
   // registry through the template lint, and NodeSupport sits beneath that
   // registry — a static import would cycle the boot graph.
-  const { templateStore } = await import("../../../../templates/templateStore");
+  const { templateStore } = await import('../../../../templates/templateStore');
   const spec = (await templateStore.graphForFlow(ctx.flow.id))?.byKey.get(nodeKey);
   // rawInput `{}`: the mapped fields alone — the caller overlays them onto
   // its own trigger input

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { FLOW_STATUS } from "@/constants/flow";
+import { FLOW_STATUS } from '@/constants/flow';
 
 /**
  * Node / branch build statuses on the engine wire — same values as

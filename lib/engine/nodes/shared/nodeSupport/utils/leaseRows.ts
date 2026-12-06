@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../../../db/app";
-import { NODE_LEASE_SECONDS, RUN_LEASE_SECONDS } from "../../../../constants/leases";
+import { db } from '../../../../../db/app';
+import { NODE_LEASE_SECONDS, RUN_LEASE_SECONDS } from '../../../../constants/leases';
 
 /**
  * Durable-lease row stamps for node support (step 03, Invariant 2): the
@@ -17,12 +17,16 @@ import { NODE_LEASE_SECONDS, RUN_LEASE_SECONDS } from "../../../../constants/lea
 export const stampNodeLease = async (nodeId: string): Promise<void> => {
   await db.prisma.$executeRawUnsafe(
     `UPDATE nodes SET lease_until = now() + make_interval(secs => $1) WHERE id=$2`,
-    NODE_LEASE_SECONDS, nodeId);
+    NODE_LEASE_SECONDS,
+    nodeId
+  );
 };
 
 /** The run half: `runs.lease_until > now()` while the agent runs. */
 export const stampRunLease = async (runRef: string): Promise<void> => {
   await db.prisma.$executeRawUnsafe(
     `UPDATE runs SET lease_until = now() + make_interval(secs => $1) WHERE run_ref=$2`,
-    RUN_LEASE_SECONDS, runRef);
+    RUN_LEASE_SECONDS,
+    runRef
+  );
 };

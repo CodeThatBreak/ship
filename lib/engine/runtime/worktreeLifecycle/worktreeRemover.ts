@@ -1,18 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import os from "os";
-import path from "path";
-import { db } from "../../../db/app";
-import {
-  containsPath,
-  isDangerousWorktreeRemovalPath,
-  samePath,
-  worktrees,
-} from "../../../git/worktrees";
-import { workspacePaths } from "../../../git/workspacePaths";
-import type { RemovalTarget } from "./types/removalTarget";
-import { realpathOrResolve } from "./utils/realpathOrResolve";
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+import { db } from '../../../db/app';
+import { containsPath, isDangerousWorktreeRemovalPath, samePath, worktrees } from '../../../git/worktrees';
+import { workspacePaths } from '../../../git/workspacePaths';
+import type { RemovalTarget } from './types/removalTarget';
+import { realpathOrResolve } from './utils/realpathOrResolve';
 
 /**
  * WorktreeRemover — crash-safe removal of a flow's worktree dir.
@@ -39,10 +34,7 @@ export class WorktreeRemover {
    * Remove a flow's worktree (flow terminal state / flow deletion). No-op when
    * the flow has none. Public so future terminal-state hooks can call it.
    */
-  async removeFlowWorktree(
-    flowId: string,
-    opts: { deleteBranch?: boolean; reason?: string } = {}
-  ): Promise<void> {
+  async removeFlowWorktree(flowId: string, opts: { deleteBranch?: boolean; reason?: string } = {}): Promise<void> {
     const target = await this.journalFlowWorktreeRemoval(flowId, opts);
     if (!target) return;
     await this.removeWorktreeDir(target);
@@ -62,7 +54,8 @@ export class WorktreeRemover {
     opts: { deleteBranch?: boolean; reason?: string } = {}
   ): Promise<RemovalTarget | null> {
     const flow = await db.prisma.flow.findUnique({
-      where: { id: flowId }, select: { worktreeDir: true, worktreeBranch: true, mrBranch: true, repoId: true },
+      where: { id: flowId },
+      select: { worktreeDir: true, worktreeBranch: true, mrBranch: true, repoId: true },
     });
     if (!flow?.worktreeDir) return null;
     const repo = flow.repoId ? await db.repoById(flow.repoId) : null;
@@ -75,12 +68,20 @@ export class WorktreeRemover {
       reason: opts.reason,
     };
     if (!this.gateAllows(target)) return null;
-    const recordId = db.uid("wtrem_");
+    const recordId = db.uid('wtrem_');
     await db.prisma.worktreeRemoval.createMany({
-      data: [{
-        id: recordId, flowId: target.flowId, repoPath: target.repoPath, path: target.wtPath, branch: target.branch,
-        deleteBranch: target.deleteBranch ?? false, reason: target.reason ?? null, createdAt: new Date(),
-      }],
+      data: [
+        {
+          id: recordId,
+          flowId: target.flowId,
+          repoPath: target.repoPath,
+          path: target.wtPath,
+          branch: target.branch,
+          deleteBranch: target.deleteBranch ?? false,
+          reason: target.reason ?? null,
+          createdAt: new Date(),
+        },
+      ],
       skipDuplicates: true,
     });
     return { ...target, recordId };
@@ -95,20 +96,28 @@ export class WorktreeRemover {
   async removeWorktreeDir(target: RemovalTarget): Promise<boolean> {
     if (!this.gateAllows(target)) return false;
 
-    const recordId = target.recordId ?? db.uid("wtrem_");
+    const recordId = target.recordId ?? db.uid('wtrem_');
     if (!target.recordId) {
       await db.prisma.worktreeRemoval.createMany({
-        data: [{
-          id: recordId, flowId: target.flowId, repoPath: target.repoPath, path: target.wtPath, branch: target.branch,
-          deleteBranch: target.deleteBranch ?? false, reason: target.reason ?? null, createdAt: new Date(),
-        }],
+        data: [
+          {
+            id: recordId,
+            flowId: target.flowId,
+            repoPath: target.repoPath,
+            path: target.wtPath,
+            branch: target.branch,
+            deleteBranch: target.deleteBranch ?? false,
+            reason: target.reason ?? null,
+            createdAt: new Date(),
+          },
+        ],
         skipDuplicates: true,
       });
     }
 
     let done = false;
     const repoPath = target.repoPath;
-    const hubUsable = !!repoPath && fs.existsSync(path.join(repoPath, ".git"));
+    const hubUsable = !!repoPath && fs.existsSync(path.join(repoPath, '.git'));
     if (hubUsable && repoPath) {
       try {
         await worktrees.removeWorktree({
@@ -128,7 +137,9 @@ export class WorktreeRemover {
           done = true;
         } else {
           // record survives — the next sweep resumes the interrupted removal
-          console.warn(`worktree-lifecycle: removal of ${target.wtPath} deferred: ${e instanceof Error ? e.message : e}`);
+          console.warn(
+            `worktree-lifecycle: removal of ${target.wtPath} deferred: ${e instanceof Error ? e.message : e}`
+          );
         }
       }
     } else {
@@ -139,24 +150,37 @@ export class WorktreeRemover {
         await fs.promises.rm(target.wtPath, { recursive: true, force: true });
         done = true;
       } catch (e: unknown) {
-        console.warn(`worktree-lifecycle: could not delete orphaned dir ${target.wtPath}: ${e instanceof Error ? e.message : e}`);
+        console.warn(
+          `worktree-lifecycle: could not delete orphaned dir ${target.wtPath}: ${e instanceof Error ? e.message : e}`
+        );
       }
     }
 
     if (done) {
       await db.prisma.worktreeRemoval.deleteMany({ where: { id: recordId } });
-      if (target.flowId && await db.prisma.flow.findUnique({ where: { id: target.flowId }, select: { id: true } })) {
+      if (target.flowId && (await db.prisma.flow.findUnique({ where: { id: target.flowId }, select: { id: true } }))) {
         // clear the pointer only when it still names this worktree (a restarted
         // flow may have moved on); compare symlink-tolerantly — git canonicalizes
-        const stored = (await db.prisma.flow.findUnique({
-          where: { id: target.flowId }, select: { worktreeDir: true } }))?.worktreeDir ?? null;
+        const stored =
+          (
+            await db.prisma.flow.findUnique({
+              where: { id: target.flowId },
+              select: { worktreeDir: true },
+            })
+          )?.worktreeDir ?? null;
         if (stored && samePath(stored, target.wtPath)) {
-          await db.prisma.flow.update({ where: { id: target.flowId },
-            data: { worktreeDir: null, worktreeBranch: null, updatedAt: new Date() } });
+          await db.prisma.flow.update({
+            where: { id: target.flowId },
+            data: { worktreeDir: null, worktreeBranch: null, updatedAt: new Date() },
+          });
         }
-        const branchNote = target.branch ? ` (branch ${target.branch} kept)` : "";
-        await db.emitEvent(target.flowId, null, "lifecycle",
-          `worktree removed: ${target.wtPath}${branchNote}${target.reason ? ` — ${target.reason}` : ""}`);
+        const branchNote = target.branch ? ` (branch ${target.branch} kept)` : '';
+        await db.emitEvent(
+          target.flowId,
+          null,
+          'lifecycle',
+          `worktree removed: ${target.wtPath}${branchNote}${target.reason ? ` — ${target.reason}` : ''}`
+        );
       }
     }
     return done;

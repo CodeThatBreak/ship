@@ -1,5 +1,5 @@
-import { Skeleton } from "@/components/ui/skeleton";
-import WorkflowGraphSkeleton from "@/components/flows/workflowGraph/WorkflowGraphSkeleton";
+import { Skeleton } from '@/components/ui/skeleton';
+import WorkflowGraphSkeleton from '@/components/flows/workflowGraph/WorkflowGraphSkeleton';
 
 /** Mirrors the run header, original DAG strip, and node workspace. */
 export default function FlowLoading() {

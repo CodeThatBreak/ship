@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { HostJob } from "../../../../ports/gitHost";
-import { untrustedData } from "../../../../prompts/untrustedData";
-import { FIX_JOB_LOGS, FIX_JOB_TRACE_TAIL } from "../constants/waiting";
+import type { HostJob } from '../../../../ports/gitHost';
+import { untrustedData } from '../../../../prompts/untrustedData';
+import { FIX_JOB_LOGS, FIX_JOB_TRACE_TAIL } from '../constants/waiting';
 
 /** What the gate's fix-prompt log section assembles: the fenced job logs plus
  *  the loud-cap messages naming every truncation applied (empty = none) — the
@@ -21,19 +21,19 @@ export interface FixLogs {
  */
 export const assembleFixLogs = async (
   failed: readonly HostJob[],
-  traceOf: (job: HostJob) => Promise<string>,
+  traceOf: (job: HostJob) => Promise<string>
 ): Promise<FixLogs> => {
   const truncations: string[] = [];
   const dropped = failed.slice(FIX_JOB_LOGS);
   if (dropped.length > 0) {
     truncations.push(
-      `failed-job logs capped to the first ${FIX_JOB_LOGS} job(s) — ${dropped.length} failed job(s) omitted`,
+      `failed-job logs capped to the first ${FIX_JOB_LOGS} job(s) — ${dropped.length} failed job(s) omitted`
     );
   }
 
-  let logs = "";
+  let logs = '';
   for (const j of failed.slice(0, FIX_JOB_LOGS)) {
-    const trace = await traceOf(j).catch(() => "");
+    const trace = await traceOf(j).catch(() => '');
     // the trace tail is untrusted CI output: fenced through the shared
     // untrusted-data wrapper, tail-capped (cap value unchanged)
     const tail = trace
@@ -41,10 +41,10 @@ export const assembleFixLogs = async (
       : null;
     if (tail?.truncated) {
       truncations.push(
-        `CI job ${j.name} (#${j.id}) log tail-capped to the last ${FIX_JOB_TRACE_TAIL} of ${tail.originalLength} characters`,
+        `CI job ${j.name} (#${j.id}) log tail-capped to the last ${FIX_JOB_TRACE_TAIL} of ${tail.originalLength} characters`
       );
     }
-    logs += `\n\n===== job ${j.name} (#${j.id}) =====\n${tail?.text ?? ""}`;
+    logs += `\n\n===== job ${j.name} (#${j.id}) =====\n${tail?.text ?? ''}`;
   }
   if (dropped.length > 0) {
     logs += `\n\n[only the first ${FIX_JOB_LOGS} failed jobs' logs are included — ${dropped.length} failed job(s) were omitted from this prompt]`;

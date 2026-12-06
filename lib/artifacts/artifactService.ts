@@ -1,15 +1,15 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../db/app";
-import { ArtifactRow, type ArtifactRow as ArtifactRowType } from "../db/rows";
-import { NotFoundError } from "../errors";
-import { parseRow } from "@/lib/db/ormRowHelpers";
+import { db } from '../db/app';
+import { ArtifactRow, type ArtifactRow as ArtifactRowType } from '../db/rows';
+import { NotFoundError } from '../errors';
+import { parseRow } from '@/lib/db/ormRowHelpers';
 
 export class ArtifactService {
   async get(id: string): Promise<ArtifactRowType> {
     const row = await db.prisma.artifact.findUnique({ where: { id } });
     if (!row) {
-      throw new NotFoundError("artifact", id);
+      throw new NotFoundError('artifact', id);
     }
     // The `artifacts.meta` JSONB payload stays narrowed through the shared
     // row mapper (RowGateway.get semantics: RowDecodeError on a bad shape).

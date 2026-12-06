@@ -1,9 +1,9 @@
-import type { Artifact } from "@/types/flow";
+import type { Artifact } from '@/types/flow';
 import {
   PLAN_TAB_CAPTION_MAX,
   PLAN_TAB_CAPTION_REFINED_IN_CHAT,
   PLAN_REFINED_SOURCE_CHAT,
-} from "../constants/planConstants";
+} from '../constants/planConstants';
 
 /** A step as recorded in plan-meta `steps` (structural view for diffing). */
 export interface DiffStep {
@@ -21,9 +21,7 @@ export interface StepDiff<T extends DiffStep = DiffStep> {
 }
 
 const contentEqual = (a: DiffStep, b: DiffStep) =>
-  a.title === b.title &&
-  a.detail === b.detail &&
-  JSON.stringify(a.files ?? []) === JSON.stringify(b.files ?? []);
+  a.title === b.title && a.detail === b.detail && JSON.stringify(a.files ?? []) === JSON.stringify(b.files ?? []);
 
 const byId = <T extends DiffStep>(arr: T[]): Map<string, T> => {
   const map = new Map<string, T>();
@@ -32,10 +30,7 @@ const byId = <T extends DiffStep>(arr: T[]): Map<string, T> => {
 };
 
 /** Id-based diff with a title fallback — merge preserves ids for unchanged steps, so ids mean identity. */
-export function diffPlanSteps<T extends DiffStep>(
-  oldSteps: T[],
-  newSteps: T[],
-): StepDiff<T> {
+export function diffPlanSteps<T extends DiffStep>(oldSteps: T[], newSteps: T[]): StepDiff<T> {
   const oldById = byId(oldSteps);
   const newById = byId(newSteps);
 
@@ -44,16 +39,13 @@ export function diffPlanSteps<T extends DiffStep>(
   for (const [id, next] of newById) {
     const prev = oldById.get(id);
     if (!prev) added.push(next);
-    else if (!contentEqual(prev, next))
-      changed.push({ id, before: prev, after: next });
+    else if (!contentEqual(prev, next)) changed.push({ id, before: prev, after: next });
   }
-  const leftoversOld = [...oldById.values()].filter((s) => !newById.has(s.id));
+  const leftoversOld = [...oldById.values()].filter(s => !newById.has(s.id));
   const removed: T[] = [];
   for (const o of leftoversOld) {
     // agents occasionally rename ids on unchanged steps — promote title matches
-    const idx = added.findIndex(
-      (n) => n.title === o.title && contentEqual(o, n),
-    );
+    const idx = added.findIndex(n => n.title === o.title && contentEqual(o, n));
     if (idx >= 0) {
       changed.push({
         id: `${o.id} → ${added[idx].id}`,
@@ -68,19 +60,16 @@ export function diffPlanSteps<T extends DiffStep>(
   return { added, removed, changed };
 }
 
-const isMeta = (m: unknown): m is Record<string, unknown> =>
-  m != null && typeof m === "object";
+const isMeta = (m: unknown): m is Record<string, unknown> => m != null && typeof m === 'object';
 
 const filesOf = (files: unknown): string[] | undefined =>
-  Array.isArray(files)
-    ? files.filter((f): f is string => typeof f === "string")
-    : undefined;
+  Array.isArray(files) ? files.filter((f): f is string => typeof f === 'string') : undefined;
 
 /** The shared plan-meta step → step-record mapping. */
 const diffStepOf = (s: Record<string, unknown>): DiffStep => ({
-  id: typeof s.id === "string" ? s.id : "",
-  title: typeof s.title === "string" ? s.title : "",
-  detail: typeof s.detail === "string" ? s.detail : undefined,
+  id: typeof s.id === 'string' ? s.id : '',
+  title: typeof s.title === 'string' ? s.title : '',
+  detail: typeof s.detail === 'string' ? s.detail : undefined,
   files: filesOf(s.files),
 });
 
@@ -88,11 +77,7 @@ const diffStepOf = (s: Record<string, unknown>): DiffStep => ({
 export function pickWholeSteps(meta: unknown): DiffStep[] {
   const steps = isMeta(meta) ? meta.steps : undefined;
   if (!Array.isArray(steps)) return [];
-  return steps
-    .filter(
-      (s): s is Record<string, unknown> => s != null && typeof s === "object",
-    )
-    .map(diffStepOf);
+  return steps.filter((s): s is Record<string, unknown> => s != null && typeof s === 'object').map(diffStepOf);
 }
 
 /** The `refinedFrom` provenance record on a plan version's plan-meta (§6c). */
@@ -104,7 +89,7 @@ interface RefinedFromMeta {
 const refinedFromOf = (meta: unknown): RefinedFromMeta | undefined => {
   if (!isMeta(meta)) return undefined;
   const rf = meta.refinedFrom;
-  return rf != null && typeof rf === "object" ? (rf as RefinedFromMeta) : undefined;
+  return rf != null && typeof rf === 'object' ? (rf as RefinedFromMeta) : undefined;
 };
 
 /** The whole-plan refine diff banner data (§6a). */
@@ -128,18 +113,13 @@ export function computeWholePlanDiff(plans: Artifact[]): WholePlanDiff | null {
   const latest = plans[plans.length - 1];
   if (!latest || !isMeta(latest.meta) || latest.meta.steps == null) return null;
   const refinedFrom = refinedFromOf(latest.meta);
-  const hasFeedback =
-    typeof latest.meta.feedback === "string" && latest.meta.feedback !== "";
+  const hasFeedback = typeof latest.meta.feedback === 'string' && latest.meta.feedback !== '';
   if (!refinedFrom && !hasFeedback) return null;
   const fromVersion = latest.version - 1;
-  const prev = plans.find((a) => a.version === fromVersion);
+  const prev = plans.find(a => a.version === fromVersion);
   if (!prev || !prev.meta || !isMeta(prev.meta) || prev.meta.steps == null) return null;
-  const diff = diffPlanSteps(
-    pickWholeSteps(prev.meta),
-    pickWholeSteps(latest.meta),
-  );
-  if (!diff.added.length && !diff.removed.length && !diff.changed.length)
-    return null;
+  const diff = diffPlanSteps(pickWholeSteps(prev.meta), pickWholeSteps(latest.meta));
+  if (!diff.added.length && !diff.removed.length && !diff.changed.length) return null;
   return { fromVersion, toVersion: latest.version, diff };
 }
 
@@ -147,17 +127,13 @@ export function computeWholePlanDiff(plans: Artifact[]): WholePlanDiff | null {
  *  recorded, else the chat-refine provenance. */
 export function planTabCaption(meta: unknown): string | undefined {
   if (!isMeta(meta)) return undefined;
-  const feedback = typeof meta.feedback === "string" ? meta.feedback.trim() : "";
+  const feedback = typeof meta.feedback === 'string' ? meta.feedback.trim() : '';
   if (feedback) {
-    const compact = feedback.replace(/\s+/g, " ");
-    const short =
-      compact.length > PLAN_TAB_CAPTION_MAX
-        ? `${compact.slice(0, PLAN_TAB_CAPTION_MAX)}…`
-        : compact;
+    const compact = feedback.replace(/\s+/g, ' ');
+    const short = compact.length > PLAN_TAB_CAPTION_MAX ? `${compact.slice(0, PLAN_TAB_CAPTION_MAX)}…` : compact;
     return `“${short}”`;
   }
   const refinedFrom = refinedFromOf(meta);
-  if (refinedFrom?.source === PLAN_REFINED_SOURCE_CHAT)
-    return PLAN_TAB_CAPTION_REFINED_IN_CHAT;
+  if (refinedFrom?.source === PLAN_REFINED_SOURCE_CHAT) return PLAN_TAB_CAPTION_REFINED_IN_CHAT;
   return undefined;
 }

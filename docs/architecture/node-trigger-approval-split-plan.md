@@ -68,14 +68,14 @@ trigger: {
 
 ### Behavior matrix
 
-| Start mode | Approval | Behavior |
-|---|---:|---|
-| Auto | Off | Runs when eligible, finalizes, then continues |
-| Auto | On | Runs when eligible, holds output, then continues after approval |
-| Manual | Off | Waits for Run, finalizes, then continues |
-| Manual | On | Waits for Run, holds output, then continues after Approve |
-| Debounced | Off | Runs after the quiet period, finalizes, then continues |
-| Debounced | On | Unsupported initially; reject with a clear validation error |
+| Start mode | Approval | Behavior                                                        |
+| ---------- | -------: | --------------------------------------------------------------- |
+| Auto       |      Off | Runs when eligible, finalizes, then continues                   |
+| Auto       |       On | Runs when eligible, holds output, then continues after approval |
+| Manual     |      Off | Waits for Run, finalizes, then continues                        |
+| Manual     |       On | Waits for Run, holds output, then continues after Approve       |
+| Debounced  |      Off | Runs after the quiet period, finalizes, then continues          |
+| Debounced  |       On | Unsupported initially; reject with a clear validation error     |
 
 Approval off removes the human acceptance gate. It does not make a Manual node automatic; fully unattended execution still requires Auto start mode.
 
@@ -246,7 +246,7 @@ Remove the current special rule where approval gates Start before execution.
 
 - Required start-contract fields now gate the **start itself**, independent of approval. A Manual Start still collects them in the values dialog before Run.
 - An Auto Start with required contract fields takes them from the flow-creation trigger payload; if a required field is missing, the node fails loudly with the typed input-contract violation — no silent empty publication.
-- Approval (when on) then reviews the *published* values, exactly like every other node.
+- Approval (when on) then reviews the _published_ values, exactly like every other node.
 
 The migration should warn (typed event) on Start nodes that carry required contract fields and an Auto trigger, since they previously could not exist in that combination.
 
@@ -429,12 +429,12 @@ Add a Prisma data migration that rewrites:
 
 ### Mapping
 
-| Existing trigger | New trigger |
-|---|---|
-| `{ type: "auto" }` | `{ type: "auto" }` |
-| `{ type: "manual" }` | `{ type: "manual" }` |
-| `{ type: "debounced", ... }` | Unchanged |
-| `{ type: "approval", ... }` | `{ type: "auto", wait_for_approval: true, ... }` |
+| Existing trigger             | New trigger                                      |
+| ---------------------------- | ------------------------------------------------ |
+| `{ type: "auto" }`           | `{ type: "auto" }`                               |
+| `{ type: "manual" }`         | `{ type: "manual" }`                             |
+| `{ type: "debounced", ... }` | Unchanged                                        |
+| `{ type: "approval", ... }`  | `{ type: "auto", wait_for_approval: true, ... }` |
 
 Preserve `minutes` and `wait_for`.
 

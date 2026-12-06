@@ -10,13 +10,13 @@
  *
  * Scans line counts, not behavior — static size gate.
  */
-import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ENGINE_ROOT = path.join(repoRoot, "lib/engine");
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const ENGINE_ROOT = path.join(repoRoot, 'lib/engine');
 
 const LINE_CEILING = 450;
 
@@ -25,7 +25,7 @@ const walk = (dir: string, out: string[] = []): string[] => {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       walk(full, out);
-    } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
       out.push(full);
     }
   }
@@ -42,33 +42,31 @@ const walk = (dir: string, out: string[] = []): string[] => {
  * never grow.
  */
 const FROZEN_GIANTS: readonly string[] = [
-  "lib/engine/templates/templateStore/templateStore.ts", // 1155 — the one documented step-09 exception (store decomposition deferred; the class moved here from `templateStore.ts`, now the instance pin)
+  'lib/engine/templates/templateStore/templateStore.ts', // 1155 — the one documented step-09 exception (store decomposition deferred; the class moved here from `templateStore.ts`, now the instance pin)
 ];
 
 const giantsOver = (): string[] => {
   const found: string[] = [];
   for (const abs of walk(ENGINE_ROOT)) {
-    const rel = path.relative(repoRoot, abs).replaceAll("\\", "/");
-    const lines = fs.readFileSync(abs, "utf8").split("\n").length;
+    const rel = path.relative(repoRoot, abs).replaceAll('\\', '/');
+    const lines = fs.readFileSync(abs, 'utf8').split('\n').length;
     if (lines > LINE_CEILING) found.push(rel);
   }
   return found.sort();
 };
 
-describe("engineClassSize", () => {
-  it("no lib/engine file over 450 lines beyond the frozen giants (shrink-only)", () => {
+describe('engineClassSize', () => {
+  it('no lib/engine file over 450 lines beyond the frozen giants (shrink-only)', () => {
     expect(giantsOver()).toEqual([...FROZEN_GIANTS].sort());
   });
 
-  it("the frozen giants only ever shrink (none grew past its frozen size)", () => {
+  it('the frozen giants only ever shrink (none grew past its frozen size)', () => {
     // a frozen giant may leave the list by shrinking under the ceiling; it may
     // NEVER grow. Pin each giant's current line count as its ceiling.
-    const frozen = new Map<string, number>([
-      ["lib/engine/templates/templateStore/templateStore.ts", 1155],
-    ]);
+    const frozen = new Map<string, number>([['lib/engine/templates/templateStore/templateStore.ts', 1155]]);
     const over: string[] = [];
     for (const [rel, ceiling] of frozen) {
-      const lines = fs.readFileSync(path.join(repoRoot, rel), "utf8").split("\n").length;
+      const lines = fs.readFileSync(path.join(repoRoot, rel), 'utf8').split('\n').length;
       if (lines > ceiling) over.push(`${rel} (${lines} > ${ceiling})`);
     }
     expect(over).toEqual([]);

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { MrTargetResolver } from "./mrTargetResolver/mrTargetResolver";
+import { MrTargetResolver } from './mrTargetResolver/mrTargetResolver';
 
 /**
  * Shared MR target resolver (decision Q9 — plain module const, stateless over

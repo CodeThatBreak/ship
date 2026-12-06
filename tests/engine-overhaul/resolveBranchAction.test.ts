@@ -9,21 +9,21 @@
  *
  * Runs against the isolated dockerized Postgres test database (AGENTS.md §1).
  */
-import { beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
+import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
 
 assignTestDatabase();
 
-const { db } = await import("@/lib/db/app");
-const { flowEngine } = await import("@/lib/engine/flowEngine");
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
-const { FLOW_ACTION } = await import("@/constants/flow");
-const { FlowHarness } = await import("@/tests/helpers/flowHarness");
-const { registerFakeGitHost } = await import("@/tests/helpers/fakeGitHost");
-const { POST } = await import("@/app/api/flows/[id]/action/route");
+const { db } = await import('@/lib/db/app');
+const { flowEngine } = await import('@/lib/engine/flowEngine');
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
+const { FLOW_ACTION } = await import('@/constants/flow');
+const { FlowHarness } = await import('@/tests/helpers/flowHarness');
+const { registerFakeGitHost } = await import('@/tests/helpers/fakeGitHost');
+const { POST } = await import('@/app/api/flows/[id]/action/route');
 
-let harness: import("@/tests/helpers/flowHarness").FlowHarness;
+let harness: import('@/tests/helpers/flowHarness').FlowHarness;
 
 beforeAll(async () => {
   await resetTestDatabase();
@@ -35,40 +35,46 @@ beforeAll(async () => {
 const callAction = (flowId: string, body: unknown): Promise<Response> =>
   POST(
     new Request(`http://localhost/api/flows/${flowId}/action`, {
-      method: "POST",
-      headers: { "content-type": "application/json" },
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
       body: JSON.stringify(body),
     }),
-    { params: Promise.resolve({ id: flowId }) },
+    { params: Promise.resolve({ id: flowId }) }
   );
 
 describe("the resolve action's branch lever (C-R1)", () => {
-  it("resolve + branch: the route claims the resolve and the run input carries branchName", async () => {
+  it('resolve + branch: the route claims the resolve and the run input carries branchName', async () => {
     // manual trigger: the cold flow's resolve runs only when the user
     // attaches it (an auto entry resolve would have started at creation, J1)
-    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve", trigger: { type: "manual" } }], []);
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-    const postTerminal = vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'resolve', def: 'nt_resolve', trigger: { type: 'manual' } }],
+      []
+    );
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+    const postTerminal = vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
-    const res = await callAction(flowId, { action: FLOW_ACTION.RESOLVE, branch: "feat/external" });
+    const res = await callAction(flowId, { action: FLOW_ACTION.RESOLVE, branch: 'feat/external' });
     expect(res.status).toBe(200);
 
     // the background run carries the branch into the resolve input
     await vi.waitFor(() => expect(runNode).toHaveBeenCalledTimes(1));
     const [calledFlowId, nodeKey, input] = runNode.mock.calls[0] ?? [];
     expect(calledFlowId).toBe(flowId);
-    expect(nodeKey).toBe("resolve");
-    expect(input).toMatchObject({ instructions: null, branchName: "feat/external", model: null });
+    expect(nodeKey).toBe('resolve');
+    expect(input).toMatchObject({ instructions: null, branchName: 'feat/external', model: null });
     // the claim went through the gateway's transition door
-    const claims = flowEngine.transitions.records(flowId).filter((r) => r.key === "manualResolve");
+    const claims = flowEngine.transitions.records(flowId).filter(r => r.key === 'manualResolve');
     expect(claims).toHaveLength(1);
     expect(postTerminal).toHaveBeenCalledTimes(1);
   });
 
   it("resolve without branch keeps the run input's branchName null (poller/chat parity)", async () => {
-    const flowId = await harness.seedInlineFlow([{ key: "resolve", def: "nt_resolve", trigger: { type: "manual" } }], []);
-    const runNode = vi.spyOn(flowEngine, "runNode").mockResolvedValue("run_1");
-    vi.spyOn(flowEngine, "postTerminal").mockResolvedValue();
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'resolve', def: 'nt_resolve', trigger: { type: 'manual' } }],
+      []
+    );
+    const runNode = vi.spyOn(flowEngine, 'runNode').mockResolvedValue('run_1');
+    vi.spyOn(flowEngine, 'postTerminal').mockResolvedValue();
 
     const res = await callAction(flowId, { action: FLOW_ACTION.RESOLVE });
     expect(res.status).toBe(200);

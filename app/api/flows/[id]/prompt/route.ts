@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
-import { promptPreview } from "../../../../../lib/engine/prompts/promptPreview";
+import { NextResponse } from 'next/server';
+import { promptPreview } from '../../../../../lib/engine/prompts/promptPreview';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /**
  * The prompt modal's read endpoint (thin, per AGENTS 3.2): all resolution

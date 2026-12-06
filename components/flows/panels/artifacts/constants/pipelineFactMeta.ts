@@ -4,5 +4,5 @@
  *  pipeline's state, not the node's). */
 export const PIPELINE_FACT_META = {
   /** the node key the `retrigger_pipeline` verb dispatches to */
-  NODE_KEY: "nodeKey",
+  NODE_KEY: 'nodeKey',
 } as const;

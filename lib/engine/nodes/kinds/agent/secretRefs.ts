@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { secretStore } from "../../../secretStore";
+import { secretStore } from '../../../secretStore';
 
 /**
  * The agent node's `secret_refs` seam (task 15, design §7, finding C1): the
@@ -34,11 +34,8 @@ export type SecretResolution = {
  * render), undeclared refs are absent by construction. One store read per
  * run; no refs = an inert context (empty env, every prompt ref throws).
  */
-export const resolveSecretContext = async (
-  refs: readonly string[],
-  label: string,
-): Promise<SecretResolution> => {
-  const declared = new Set(refs.map((r) => r.trim()).filter(Boolean));
+export const resolveSecretContext = async (refs: readonly string[], label: string): Promise<SecretResolution> => {
+  const declared = new Set(refs.map(r => r.trim()).filter(Boolean));
   if (declared.size === 0) {
     return { env: {}, resolver: undeclaredSecretResolver(label) };
   }
@@ -46,9 +43,9 @@ export const resolveSecretContext = async (
   const env: Record<string, string> = {};
   for (const name of declared) {
     const value = secrets[name];
-    if (value == null || value === "") {
+    if (value == null || value === '') {
       throw new Error(
-        `${label}: secret "${name}" is declared in the node's secret_refs but not configured — add it under Settings → secrets`,
+        `${label}: secret "${name}" is declared in the node's secret_refs but not configured — add it under Settings → secrets`
       );
     }
     env[name] = value;
@@ -70,19 +67,17 @@ const undeclaredSecretResolver = (label: string): ((name: string) => string) =>
 const scopedSecretResolver = (
   declared: ReadonlySet<string>,
   env: Readonly<Record<string, string>>,
-  label: string,
+  label: string
 ): ((name: string) => string) => {
   return (name: string): string => {
     if (!declared.has(name)) {
       throw new Error(
-        `${label}: secret "${name}" is not declared in this node's secret_refs — declare it on the node before referencing {{secrets.${name}}}`,
+        `${label}: secret "${name}" is not declared in this node's secret_refs — declare it on the node before referencing {{secrets.${name}}}`
       );
     }
     const value = env[name];
-    if (value == null || value === "") {
-      throw new Error(
-        `${label}: secret "${name}" is declared but not configured — add it under Settings → secrets`,
-      );
+    if (value == null || value === '') {
+      throw new Error(`${label}: secret "${name}" is declared but not configured — add it under Settings → secrets`);
     }
     return value;
   };
@@ -94,11 +89,8 @@ const scopedSecretResolver = (
  * invariant: the run record (nodes.input.prompt) shows the template refs,
  * never the values.
  */
-export const redactSecretValues = (
-  text: string,
-  env: Readonly<Record<string, string>>,
-): string => {
-  let out = text ?? "";
+export const redactSecretValues = (text: string, env: Readonly<Record<string, string>>): string => {
+  let out = text ?? '';
   for (const [name, value] of Object.entries(env)) {
     if (value && out.includes(value)) out = out.split(value).join(`{{secrets.${name}}}`);
   }

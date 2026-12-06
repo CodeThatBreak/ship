@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { AgentRunLookupError } from "../../agentErrors";
-import type { CatalogModel } from "../../../../modelSpec";
-import type { SettingSource } from "../../../templates/schemas/mcpSources";
-import type { RunMode } from "../../../../../constants/execution";
+import type { AgentRunLookupError } from '../../agentErrors';
+import type { CatalogModel } from '../../../../modelSpec';
+import type { SettingSource } from '../../../templates/schemas/mcpSources';
+import type { RunMode } from '../../../../../constants/execution';
 
 /** Stream/event callbacks a run's consumer receives (SDK message shapes). */
 export interface AgentStreamCallbacks {
@@ -15,7 +15,7 @@ export interface AgentStreamCallbacks {
     status: string,
     args?: unknown,
     callId?: string,
-    extra?: { result?: unknown; truncated?: unknown },
+    extra?: { result?: unknown; truncated?: unknown }
   ) => void;
 }
 
@@ -68,7 +68,7 @@ export interface AgentRunHandle {
 export interface AgentStartSpec {
   prompt: string;
   /** "agent" = full run, "plan" = read-only planning run */
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   name: string;
   /** resolved model id/spec — null/undefined = the runtime's default */
   model?: string | null;
@@ -111,9 +111,9 @@ export interface AgentStreamOutcome {
 
 /** Outcome of probing a durable run (cloud reconcile / stream fallback). */
 export type AgentRunQuery =
-  | { state: "running" }
-  | { state: "terminal"; result: AgentRunResult }
-  | { state: "unavailable"; error: AgentRunLookupError };
+  | { state: 'running' }
+  | { state: 'terminal'; result: AgentRunResult }
+  | { state: 'unavailable'; error: AgentRunLookupError };
 
 /** A single rate-card entry: USD per million tokens (token-cost estimates). */
 export interface PricingEntry {
@@ -169,7 +169,11 @@ export interface AgentPort {
    * Restart-recovery probe from persisted state (local runtimes): whether the
    * last turn finished and its assistant text. Null when it can't be loaded.
    */
-  inspectSession(sessionId: string, runId: string, workspace: string): Promise<{ completed: boolean; text: string } | null>;
+  inspectSession(
+    sessionId: string,
+    runId: string,
+    workspace: string
+  ): Promise<{ completed: boolean; text: string } | null>;
   /** Model catalog (structured) or null when unreachable. */
   listCatalog(): Promise<CatalogModel[] | null>;
   /** Settings-page status: is this runtime usable at all? */

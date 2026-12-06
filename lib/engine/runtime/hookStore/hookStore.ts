@@ -1,18 +1,15 @@
-import "server-only";
+import 'server-only';
 
-import crypto from "node:crypto";
+import crypto from 'node:crypto';
 
-import { Webhook } from "standardwebhooks";
-import { db } from "../../../db/app";
-import type { HookRow } from "../../../db/rows";
-import type { Prisma } from "@prisma/client";
-import {
-  FALLBACK_HEADER,
-  HEADER_NAMES,
-} from "./constants/hookVerification";
-import { fallbackTimestampOk } from "./utils/hookTimestampOk";
-import { newSecret } from "./utils/newHookSecret";
-import { parseJsonObject } from "./utils/parseJsonObject";
+import { Webhook } from 'standardwebhooks';
+import { db } from '../../../db/app';
+import type { HookRow } from '../../../db/rows';
+import type { Prisma } from '@prisma/client';
+import { FALLBACK_HEADER, HEADER_NAMES } from './constants/hookVerification';
+import { fallbackTimestampOk } from './utils/hookTimestampOk';
+import { newSecret } from './utils/newHookSecret';
+import { parseJsonObject } from './utils/parseJsonObject';
 
 /**
  * Generic inbound webhook endpoints (Phase 4A, §6): the `hooks` table binds
@@ -76,13 +73,12 @@ export class HookStore {
     if (!tpl) return;
     if (tpl.hidden) return;
     const trigger = parseJsonObject(tpl.trigger);
-    const filter = typeof trigger.filter === "string" && trigger.filter.trim()
-      ? trigger.filter.trim() : null;
+    const filter = typeof trigger.filter === 'string' && trigger.filter.trim() ? trigger.filter.trim() : null;
     const existing = await this.hookForTemplate(templateId);
     if (!existing) {
       await (tx ?? db.prisma).hook.create({
         data: {
-          id: db.uid("hk_"),
+          id: db.uid('hk_'),
           templateId,
           secret: newSecret(),
           filter,
@@ -109,7 +105,7 @@ export class HookStore {
     if (existing) return existing;
     await client.hook.create({
       data: {
-        id: db.uid("hk_"),
+        id: db.uid('hk_'),
         flowId,
         nodeKey,
         secret: newSecret(),
@@ -125,9 +121,9 @@ export class HookStore {
   async hooksForFlow(flowId: string): Promise<HookRow[]> {
     const rows = await db.prisma.hook.findMany({
       where: { flowId, nodeKey: { not: null } },
-      orderBy: { createdAt: "asc" },
+      orderBy: { createdAt: 'asc' },
     });
-    return rows.map((row) => this.toRow(row));
+    return rows.map(row => this.toRow(row));
   }
 
   // ── verification ─────────────────────────────────────────────────────────
@@ -136,14 +132,10 @@ export class HookStore {
    * Verify a delivery against a hook's secret. `payload` must be the exact
    * raw body the signature was computed over. Returns `{ok, reason?}`.
    */
-  verify(
-    hook: HookRow,
-    payload: string,
-    headers: Headers,
-  ): { ok: boolean; reason?: string } {
+  verify(hook: HookRow, payload: string, headers: Headers): { ok: boolean; reason?: string } {
     const h: Record<string, string> = {};
-    for (const name of HEADER_NAMES) h[name] = headers.get(name) ?? "";
-    if (h["webhook-id"] && h["webhook-timestamp"] && h["webhook-signature"]) {
+    for (const name of HEADER_NAMES) h[name] = headers.get(name) ?? '';
+    if (h['webhook-id'] && h['webhook-timestamp'] && h['webhook-signature']) {
       try {
         new Webhook(hook.secret).verify(payload, h);
         return { ok: true };
@@ -155,19 +147,19 @@ export class HookStore {
     // shared-secret header fallback (senders that don't follow the spec):
     // constant-time compare via sha256 digests (timingSafeEqual needs equal lengths),
     // plus webhook-id (dedup) and a fresh webhook-timestamp (replay window).
-    const provided = headers.get(FALLBACK_HEADER) ?? "";
-    const a = crypto.createHash("sha256").update(hook.secret).digest();
-    const b = crypto.createHash("sha256").update(provided).digest();
+    const provided = headers.get(FALLBACK_HEADER) ?? '';
+    const a = crypto.createHash('sha256').update(hook.secret).digest();
+    const b = crypto.createHash('sha256').update(provided).digest();
     if (!provided || !crypto.timingSafeEqual(a, b)) {
-      return { ok: false, reason: "missing or bad signature headers" };
+      return { ok: false, reason: 'missing or bad signature headers' };
     }
-    const webhookId = (headers.get("webhook-id") ?? "").trim();
+    const webhookId = (headers.get('webhook-id') ?? '').trim();
     if (!webhookId) {
-      return { ok: false, reason: "fallback verification requires webhook-id header" };
+      return { ok: false, reason: 'fallback verification requires webhook-id header' };
     }
-    const webhookTimestamp = headers.get("webhook-timestamp") ?? "";
+    const webhookTimestamp = headers.get('webhook-timestamp') ?? '';
     if (!fallbackTimestampOk(webhookTimestamp)) {
-      return { ok: false, reason: "fallback verification requires a current webhook-timestamp header" };
+      return { ok: false, reason: 'fallback verification requires a current webhook-timestamp header' };
     }
     return { ok: true };
   }

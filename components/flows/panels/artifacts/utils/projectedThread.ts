@@ -1,6 +1,6 @@
-import type { ReviewThread } from "../../review/utils/buildThreads";
-import { REVIEW_FACT_META, REVIEW_THREAD_AUTHOR, REVIEW_THREAD_STATUS } from "../constants/reviewFactMeta";
-import type { ReviewCommentView } from "./reviewPayload";
+import type { ReviewThread } from '../../review/utils/buildThreads';
+import { REVIEW_FACT_META, REVIEW_THREAD_AUTHOR, REVIEW_THREAD_STATUS } from '../constants/reviewFactMeta';
+import type { ReviewCommentView } from './reviewPayload';
 
 /** One published comment as a projected open thread — a freshly posted
  *  review comment is an open discussion on the host (the resolve loop owns
@@ -16,7 +16,7 @@ export const projectedThread = (comment: ReviewCommentView, index: number): Revi
     status: REVIEW_THREAD_STATUS.OPEN,
     resolvable: true,
     resolved: false,
-    createdAt: "",
+    createdAt: '',
   },
   replies: [],
   resolvable: true,

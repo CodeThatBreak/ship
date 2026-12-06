@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import { Textarea } from "@/components/ui/textarea";
-import { FormField } from "./FormField";
-import type { JsonFieldProps } from "@/types/formFields";
-import { getFormFieldControlProps } from "./utils/formFieldControlProps";
+import { Textarea } from '@/components/ui/textarea';
+import { FormField } from './FormField';
+import type { JsonFieldProps } from '@/types/formFields';
+import { getFormFieldControlProps } from './utils/formFieldControlProps';
 
 export function ObjectField({
   value,
   onChange,
-  placeholder = "{ … }",
+  placeholder = '{ … }',
   rows = 3,
-  inputClassName = "font-mono text-[12px]",
+  inputClassName = 'font-mono text-[12px]',
   ...fieldProps
 }: JsonFieldProps) {
   const controlProps = getFormFieldControlProps(fieldProps);
@@ -23,7 +23,7 @@ export function ObjectField({
         rows={rows}
         placeholder={placeholder}
         className={inputClassName}
-        onChange={(event) => onChange(event.target.value)}
+        onChange={event => onChange(event.target.value)}
       />
     </FormField>
   );

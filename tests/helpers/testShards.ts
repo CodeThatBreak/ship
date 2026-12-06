@@ -1,4 +1,4 @@
-import os from "node:os";
+import os from 'node:os';
 
 /** Upper bound on the per-worker test databases a sharded run provisions. */
 export const MAX_TEST_SHARDS = 8;

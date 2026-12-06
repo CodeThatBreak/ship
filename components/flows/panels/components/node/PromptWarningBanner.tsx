@@ -1,5 +1,5 @@
-"use client";
-import { AlertTriangleIcon } from "lucide-react";
+'use client';
+import { AlertTriangleIcon } from 'lucide-react';
 
 /**
  * The strict-render advisory (prompt-mechanism §3.5): the composer's prefilled
@@ -15,11 +15,7 @@ export default function PromptWarningBanner({ warnings }: { warnings: string[] }
   }
 
   return (
-    <div
-      role="note"
-      aria-label="Prompt check"
-      className="min-w-0 flex-1 text-[11px] leading-snug"
-    >
+    <div role="note" aria-label="Prompt check" className="min-w-0 flex-1 text-[11px] leading-snug">
       <p className="flex items-center gap-1.5 font-medium text-amber-700 dark:text-amber-300">
         <AlertTriangleIcon className="size-3 shrink-0" aria-hidden />
         Prompt check

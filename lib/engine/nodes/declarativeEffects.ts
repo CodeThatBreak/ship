@@ -1,18 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { ValidationError } from "../../errors";
-import { templateStore } from "../templates/templateStore";
+import { db } from '../../db/app';
+import { ValidationError } from '../../errors';
+import { templateStore } from '../templates/templateStore';
 import {
   DECLARED_EFFECTS_CONFIG_KEY,
   EFFECT_VERBS_BY_LIFECYCLE,
   type EffectVerb,
-} from "../runtime/effects/constants/effectVerbs";
-import { EFFECT_KEY_ANY, EFFECT_LIFECYCLE, type EffectLifecycle } from "../runtime/effects/constants/effectLifecycles";
-import type { EffectRegistry } from "../runtime/effects/effectRegistry";
-import type { EffectCtx } from "../runtime/effects/types/nodeEffects";
-import type { VerbRegistry } from "../runtime/effects/verbRegistry";
-import { isDeclarativeKind } from "./declarativeRegistry/utils/isDeclarativeKind";
+} from '../runtime/effects/constants/effectVerbs';
+import { EFFECT_KEY_ANY, EFFECT_LIFECYCLE, type EffectLifecycle } from '../runtime/effects/constants/effectLifecycles';
+import type { EffectRegistry } from '../runtime/effects/effectRegistry';
+import type { EffectCtx } from '../runtime/effects/types/nodeEffects';
+import type { VerbRegistry } from '../runtime/effects/verbRegistry';
+import { isDeclarativeKind } from './declarativeRegistry/utils/isDeclarativeKind';
 
 /**
  * The declarative wildcard effects (design §4.2, task 10 — findings B3/F1/F3):
@@ -60,13 +60,10 @@ export const nodeCatalogKind = async (flowId: string, nodeKey: string): Promise<
  *  against the closed verb union. Absent/empty is the expected default (the
  *  def schemas default the map to `{}`); a malformed map or an unregistered
  *  verb id is a loud config violation, never a silent skip. */
-export const declaredEffectVerbs = (
-  config: Record<string, unknown>,
-  lifecycle: EffectLifecycle,
-): EffectVerb[] => {
+export const declaredEffectVerbs = (config: Record<string, unknown>, lifecycle: EffectLifecycle): EffectVerb[] => {
   const effects = config[DECLARED_EFFECTS_CONFIG_KEY];
   if (effects === undefined || effects === null) return [];
-  if (typeof effects !== "object" || Array.isArray(effects)) {
+  if (typeof effects !== 'object' || Array.isArray(effects)) {
     throw new ValidationError(`${DECLARED_EFFECTS_CONFIG_KEY} config must be an object`);
   }
   const allowed = EFFECT_VERBS_BY_LIFECYCLE[lifecycle];
@@ -76,10 +73,10 @@ export const declaredEffectVerbs = (
   if (!Array.isArray(declared)) {
     throw new ValidationError(`${DECLARED_EFFECTS_CONFIG_KEY}.${lifecycle} must be an array of effect verbs`);
   }
-  return declared.map((entry) => {
-    if (typeof entry !== "string" || !(allowed as readonly string[]).includes(entry)) {
+  return declared.map(entry => {
+    if (typeof entry !== 'string' || !(allowed as readonly string[]).includes(entry)) {
       throw new ValidationError(
-        `${DECLARED_EFFECTS_CONFIG_KEY}.${lifecycle}: "${String(entry)}" is not a declarable effect verb`,
+        `${DECLARED_EFFECTS_CONFIG_KEY}.${lifecycle}: "${String(entry)}" is not a declarable effect verb`
       );
     }
     return entry as EffectVerb;
@@ -93,7 +90,7 @@ const runDeclaredEffects = async (
   lifecycle: EffectLifecycle,
   verbs: VerbRegistry,
   host: DeclarativeEffectsHost,
-  catalogKindOf: (flowId: string, nodeKey: string) => Promise<string | null> = nodeCatalogKind,
+  catalogKindOf: (flowId: string, nodeKey: string) => Promise<string | null> = nodeCatalogKind
 ): Promise<boolean> => {
   const kind = await catalogKindOf(ctx.flowId, ctx.nodeKey);
   if (!kind || !isDeclarativeKind(kind)) return false;
@@ -117,10 +114,10 @@ export const registerDeclarativeEffects = (
   effects: EffectRegistry,
   verbs: VerbRegistry,
   host: DeclarativeEffectsHost,
-  catalogKindOf: (flowId: string, nodeKey: string) => Promise<string | null> = nodeCatalogKind,
+  catalogKindOf: (flowId: string, nodeKey: string) => Promise<string | null> = nodeCatalogKind
 ): void => {
   effects.register(EFFECT_KEY_ANY, {
-    afterApproval: (ctx) => runDeclaredEffects(ctx, EFFECT_LIFECYCLE.AFTER_APPROVAL, verbs, host, catalogKindOf),
-    afterSuccess: (ctx) => runDeclaredEffects(ctx, EFFECT_LIFECYCLE.AFTER_SUCCESS, verbs, host, catalogKindOf),
+    afterApproval: ctx => runDeclaredEffects(ctx, EFFECT_LIFECYCLE.AFTER_APPROVAL, verbs, host, catalogKindOf),
+    afterSuccess: ctx => runDeclaredEffects(ctx, EFFECT_LIFECYCLE.AFTER_SUCCESS, verbs, host, catalogKindOf),
   });
 };

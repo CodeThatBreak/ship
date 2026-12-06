@@ -1,4 +1,4 @@
-import type { PrismaClient } from "@prisma/client";
+import type { PrismaClient } from '@prisma/client';
 
 /**
  * Raw test-seed/verify helpers over the shared test database.
@@ -12,7 +12,7 @@ import type { PrismaClient } from "@prisma/client";
  */
 
 const prisma = async (): Promise<PrismaClient> => {
-  const { db } = await import("@/lib/db/app");
+  const { db } = await import('@/lib/db/app');
   return db.prisma;
 };
 

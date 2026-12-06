@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { isNodeTerminalSuccess } from "../transitions/constants/statusSets";
-import type { StageRunnerHost } from "../flowEngineHost";
-import type { LoopJoinDescriptor, LoopJoinGraph } from "./types/loopJoin";
+import { NODE_STATUS } from '../../constants/nodeStatus';
+import { isNodeTerminalSuccess } from '../transitions/constants/statusSets';
+import type { StageRunnerHost } from '../flowEngineHost';
+import type { LoopJoinDescriptor, LoopJoinGraph } from './types/loopJoin';
 /**
  * LoopJoin — the declared loop-edge re-entry join (step 07 task 5,
  * Invariant 8's join half). When a loop edge's `when` condition activates the
@@ -37,9 +37,9 @@ export class LoopJoin {
       const k = queue.shift();
       if (k === undefined) break;
       const st = await this.host.nodeStatus(flowId, k);
-      if (this.resettable(st ?? "", descriptor)) {
-        await this.host.setNodeStatus(flowId, k, "loopReentry");
-        for (const e of g.edges.filter((e) => e.kind === "next" && e.from === k)) {
+      if (this.resettable(st ?? '', descriptor)) {
+        await this.host.setNodeStatus(flowId, k, 'loopReentry');
+        for (const e of g.edges.filter(e => e.kind === 'next' && e.from === k)) {
           if (!seen.has(e.to)) {
             seen.add(e.to);
             queue.push(e.to);
@@ -49,9 +49,11 @@ export class LoopJoin {
     }
   }
 
-    /** The statuses the descriptor's declared reset set clears. */
+  /** The statuses the descriptor's declared reset set clears. */
   private resettable(s: string, descriptor: LoopJoinDescriptor): boolean {
-    return (descriptor.resets.SUCCESS_TERMINALS && isNodeTerminalSuccess(s))
-      || (descriptor.resets.SKIPPED_BRANCHES && s === NODE_STATUS.SKIPPED);
+    return (
+      (descriptor.resets.SUCCESS_TERMINALS && isNodeTerminalSuccess(s)) ||
+      (descriptor.resets.SKIPPED_BRANCHES && s === NODE_STATUS.SKIPPED)
+    );
   }
 }

@@ -254,7 +254,7 @@ export class LocalGit {
     localPath: string,
     branch: string,
     baseBranch = 'main',
-    opts: { includeDiff?: boolean } = {},
+    opts: { includeDiff?: boolean } = {}
   ): Promise<LocalBranchState> {
     await assertValidBranchName(branch);
     const none: LocalBranchState = {
@@ -292,12 +292,9 @@ export class LocalGit {
     const headSha = await this.git([...base, 'rev-parse', '--verify', branch])
       .then(({ stdout }) => stdout.trim())
       .catch(() => '');
-    const raw = opts.includeDiff === false
-      ? ''
-      : (await this.git([...base, 'diff', `${baseRef}...${branch}`])).stdout;
-    const stat = opts.includeDiff === false
-      ? ''
-      : (await this.git([...base, 'diff', '--stat', `${baseRef}...${branch}`])).stdout;
+    const raw = opts.includeDiff === false ? '' : (await this.git([...base, 'diff', `${baseRef}...${branch}`])).stdout;
+    const stat =
+      opts.includeDiff === false ? '' : (await this.git([...base, 'diff', '--stat', `${baseRef}...${branch}`])).stdout;
     const pushed = await this.git([...base, 'rev-parse', '--verify', '--quiet', `origin/${branch}`])
       .then(() => true)
       .catch(() => false);

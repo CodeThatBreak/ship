@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import type { z } from "zod";
-import { NODE_STATUS, type EngineNodeStatus } from "../constants/nodeStatus";
-import { InputContractError } from "../errors/inputContractError";
-import { OutputContractError } from "../errors/outputContractError";
-import { producerKeyOf } from "./utils/contractProducers";
-import type { NodeDefinition } from "../nodes/shared/nodeDefinition";
+import type { z } from 'zod';
+import { NODE_STATUS, type EngineNodeStatus } from '../constants/nodeStatus';
+import { InputContractError } from '../errors/inputContractError';
+import { OutputContractError } from '../errors/outputContractError';
+import { producerKeyOf } from './utils/contractProducers';
+import type { NodeDefinition } from '../nodes/shared/nodeDefinition';
 
 /**
  * ContractPipeline — the input/output contract seam (target-architecture §1
@@ -42,11 +42,7 @@ export class ContractPipeline {
    *    non-empty mapping's field must actually be present after evaluation,
    *    otherwise the producing expression silently dropped it.
    */
-  validateInput(
-    node: NodeDefinition,
-    materialized: unknown,
-    opts: { inputMap?: Record<string, unknown> } = {},
-  ): void {
+  validateInput(node: NodeDefinition, materialized: unknown, opts: { inputMap?: Record<string, unknown> } = {}): void {
     this.validateConsumes(node, materialized);
     this.validateInputMapTargets(node.key, materialized, opts.inputMap ?? {});
   }
@@ -57,16 +53,12 @@ export class ContractPipeline {
    *  run-scoped contract the run itself validated against. One contract per
    *  run, every layer — the def-level schema stays the fallback for kinds
    *  whose contract is not config-derived. */
-  validateOutput(
-    node: NodeDefinition,
-    output: unknown,
-    outputSchema?: z.ZodType<Record<string, unknown>>,
-  ): void {
+  validateOutput(node: NodeDefinition, output: unknown, outputSchema?: z.ZodType<Record<string, unknown>>): void {
     const result = (outputSchema ?? node.outputSchema).safeParse(output);
     if (!result.success) {
       throw new OutputContractError({
         nodeKey: node.key,
-        issues: result.error.issues.map((i) => `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`),
+        issues: result.error.issues.map(i => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`),
       });
     }
   }
@@ -85,7 +77,7 @@ export class ContractPipeline {
     node: NodeDefinition,
     toStatus: EngineNodeStatus,
     output: unknown,
-    outputSchema?: z.ZodType<Record<string, unknown>>,
+    outputSchema?: z.ZodType<Record<string, unknown>>
   ): void {
     if (toStatus === NODE_STATUS.FAILED || toStatus === NODE_STATUS.SKIPPED) return;
     this.validateOutput(node, output, outputSchema);
@@ -100,7 +92,7 @@ export class ContractPipeline {
     const issue = result.error.issues[0];
     throw new InputContractError({
       nodeKey: node.key,
-      missingField: issue?.path.length ? String(issue.path[0]) : "(input)",
+      missingField: issue?.path.length ? String(issue.path[0]) : '(input)',
       detail: issue?.message,
     });
   }
@@ -112,22 +104,19 @@ export class ContractPipeline {
    * attributed best-effort from the expression's `nodes.<key>.output.*`
    * address.
    */
-  private validateInputMapTargets(
-    nodeKey: string,
-    materialized: unknown,
-    inputMap: Record<string, unknown>,
-  ): void {
+  private validateInputMapTargets(nodeKey: string, materialized: unknown, inputMap: Record<string, unknown>): void {
     const targets = Object.entries(inputMap)
-      .filter(([, expr]) => typeof expr === "string" && (expr as string).trim())
+      .filter(([, expr]) => typeof expr === 'string' && (expr as string).trim())
       .map(([field]) => field)
-      .filter((field) => field.trim());
+      .filter(field => field.trim());
     if (!targets.length) return;
-    const rec = materialized != null && typeof materialized === "object" && !Array.isArray(materialized)
-      ? (materialized as Record<string, unknown>)
-      : {};
+    const rec =
+      materialized != null && typeof materialized === 'object' && !Array.isArray(materialized)
+        ? (materialized as Record<string, unknown>)
+        : {};
     for (const field of targets) {
       if (field in rec && rec[field] !== undefined) continue;
-      const expr = String(inputMap[field] ?? "").trim();
+      const expr = String(inputMap[field] ?? '').trim();
       throw new InputContractError({
         nodeKey,
         missingField: field,
@@ -137,4 +126,3 @@ export class ContractPipeline {
     }
   }
 }
-

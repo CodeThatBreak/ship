@@ -33,10 +33,7 @@ export default function AgentOutput({
           className="mb-3.5"
         />
       )}
-      <ArtifactLoader
-        id={current.id}
-        render={(loaded: ArtifactPayload) => <OutputRenderer artifact={loaded} />}
-      />
+      <ArtifactLoader id={current.id} render={(loaded: ArtifactPayload) => <OutputRenderer artifact={loaded} />} />
     </div>
   );
 }

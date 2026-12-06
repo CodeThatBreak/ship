@@ -1,55 +1,33 @@
-import "server-only";
+import 'server-only';
 
-import { FLOW_STATUS } from "@/constants/flow";
-import { db } from "../../../db/app";
-import type { Prisma } from "@prisma/client";
-import {
-  FlowTemplateRow,
-  NodeTemplateRow,
-  type TemplateNodeTrigger,
-} from "../../../db/rows";
-import {
-  jsonPayload,
-  templateEdgeSpecFromRow,
-  templateNodeSpecFromRow,
-} from "./utils/ormRows";
-import { jsonInput, parseRow, parseRows } from "@/lib/db/ormRowHelpers";
-import { isDeclarativeKind } from "../../nodes/declarativeRegistry/utils/isDeclarativeKind";
+import { FLOW_STATUS } from '@/constants/flow';
+import { db } from '../../../db/app';
+import type { Prisma } from '@prisma/client';
+import { FlowTemplateRow, NodeTemplateRow, type TemplateNodeTrigger } from '../../../db/rows';
+import { jsonPayload, templateEdgeSpecFromRow, templateNodeSpecFromRow } from './utils/ormRows';
+import { jsonInput, parseRow, parseRows } from '@/lib/db/ormRowHelpers';
+import { isDeclarativeKind } from '../../nodes/declarativeRegistry/utils/isDeclarativeKind';
 import type {
   EditorCatalogEntry,
   EditorNodeRow,
   TemplateCatalogDetail,
   TemplateEditorDetail,
-} from "@/types/templateEditor";
-import type { NodeRow } from "@/types/templates";
-import { parseDeclarativeConfig } from "../../nodes/declarativeConfigParser";
-import { catalogForNodeTemplateIds, lintTemplate, type LintProblem, type TaskUniverse } from "../templateLint";
-import { graphStructureError, lintGraphStructure } from "../graphStructure";
-import { hydrateFlowTemplateGraph, serializeFlowTemplateGraph } from "../flowGraphSnapshot";
-import { hookStore } from "../../runtime/hookStore";
-import { taskRegistry } from "../../tasks/registry";
-import {
-  FLOW_TRIGGER_TYPES,
-  NO_TASK_TYPE,
-  NODE_TRIGGER_TYPES,
-  WAIT_FOR_SOURCES,
-} from "../../constants/triggers";
-import { ConflictError, NotFoundError, ValidationError } from "../../../errors";
-import { SDLC_TEMPLATE_ID } from "../../constants/nodeKeys";
-import {
-  DeclarativeNodeKind,
-  KINDED_NODE_TEMPLATE_KINDS,
-  NODE_KIND_LABELS,
-} from "./constants/nodeKinds";
-import { serializeNodeTemplate } from "./utils/serializeNodeTemplate";
-import type { DraftNodeTemplateInput } from "./types/templateStore";
-import type { GraphStructureNode } from "../graphStructure";
-import type {
-  TemplateEdgeInput,
-  TemplateGraph,
-  TemplateInput,
-  TemplateNodeInput,
-} from "../../types/template";
+} from '@/types/templateEditor';
+import type { NodeRow } from '@/types/templates';
+import { parseDeclarativeConfig } from '../../nodes/declarativeConfigParser';
+import { catalogForNodeTemplateIds, lintTemplate, type LintProblem, type TaskUniverse } from '../templateLint';
+import { graphStructureError, lintGraphStructure } from '../graphStructure';
+import { hydrateFlowTemplateGraph, serializeFlowTemplateGraph } from '../flowGraphSnapshot';
+import { hookStore } from '../../runtime/hookStore';
+import { taskRegistry } from '../../tasks/registry';
+import { FLOW_TRIGGER_TYPES, NO_TASK_TYPE, NODE_TRIGGER_TYPES, WAIT_FOR_SOURCES } from '../../constants/triggers';
+import { ConflictError, NotFoundError, ValidationError } from '../../../errors';
+import { SDLC_TEMPLATE_ID } from '../../constants/nodeKeys';
+import { DeclarativeNodeKind, KINDED_NODE_TEMPLATE_KINDS, NODE_KIND_LABELS } from './constants/nodeKinds';
+import { serializeNodeTemplate } from './utils/serializeNodeTemplate';
+import type { DraftNodeTemplateInput } from './types/templateStore';
+import type { GraphStructureNode } from '../graphStructure';
+import type { TemplateEdgeInput, TemplateGraph, TemplateInput, TemplateNodeInput } from '../../types/template';
 /**
  * Design-time template store: reads flow templates (+ their node instances and
  * edges) and resolves the runtime roles the engine needs from that graph
@@ -66,19 +44,26 @@ import type {
 export class TemplateStore {
   /** Load a template's graph, or null when the template does not exist. */
   async graph(templateId: string): Promise<TemplateGraph | null> {
-    const tpl = await db.prisma.flowTemplate.findUnique({ where: { id: templateId }, select: { version: true, trigger: true } });
+    const tpl = await db.prisma.flowTemplate.findUnique({
+      where: { id: templateId },
+      select: { version: true, trigger: true },
+    });
     if (!tpl) return null;
 
-    const nodes = (await db.prisma.flowTemplateNode.findMany({
-      where: { templateId },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      include: { nodeTemplate: true },
-    })).map(templateNodeSpecFromRow);
+    const nodes = (
+      await db.prisma.flowTemplateNode.findMany({
+        where: { templateId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        include: { nodeTemplate: true },
+      })
+    ).map(templateNodeSpecFromRow);
 
-    const edges = (await db.prisma.flowTemplateEdge.findMany({
-      where: { templateId },
-      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-    })).map(templateEdgeSpecFromRow);
+    const edges = (
+      await db.prisma.flowTemplateEdge.findMany({
+        where: { templateId },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+    ).map(templateEdgeSpecFromRow);
 
     return {
       templateId,
@@ -88,7 +73,7 @@ export class TemplateStore {
       flowTrigger: TemplateStore.flowTrigger(jsonPayload(FlowTemplateRow.shape.trigger, tpl.trigger)),
       nodes,
       edges,
-      byKey: new Map(nodes.map((n) => [n.key, n])),
+      byKey: new Map(nodes.map(n => [n.key, n])),
     };
   }
 
@@ -98,12 +83,20 @@ export class TemplateStore {
    * the live template (same as pre-snapshot behavior).
    */
   async graphForFlow(flowId: string): Promise<TemplateGraph | null> {
-    const row = await db.prisma.flow.findUnique({ where: { id: flowId }, select: { templateId: true, templateGraph: true } });
+    const row = await db.prisma.flow.findUnique({
+      where: { id: flowId },
+      select: { templateId: true, templateGraph: true },
+    });
     if (!row) return null;
     // Json columns arrive parsed from Prisma; the snapshot helper still speaks
     // its serialized form, so re-stringify the object at this boundary
-    const snapshotted = hydrateFlowTemplateGraph(typeof row.templateGraph === "string"
-      ? row.templateGraph : row.templateGraph != null ? JSON.stringify(row.templateGraph) : null);
+    const snapshotted = hydrateFlowTemplateGraph(
+      typeof row.templateGraph === 'string'
+        ? row.templateGraph
+        : row.templateGraph != null
+          ? JSON.stringify(row.templateGraph)
+          : null
+    );
     if (snapshotted) return snapshotted;
     const tid = row.templateId ?? SDLC_TEMPLATE_ID;
     return this.graph(tid);
@@ -127,7 +120,7 @@ export class TemplateStore {
   async waitNodeKey(flowId: string, eventSource: string): Promise<string | null> {
     const g = await this.graphForFlow(flowId);
     if (!g) return null;
-    return g.nodes.find((n) => (n.trigger as TemplateNodeTrigger | undefined)?.waitFor === eventSource)?.key ?? null;
+    return g.nodes.find(n => (n.trigger as TemplateNodeTrigger | undefined)?.waitFor === eventSource)?.key ?? null;
   }
 
   /**
@@ -139,8 +132,8 @@ export class TemplateStore {
   async chainNodeKeys(flowId: string): Promise<string[]> {
     const g = await this.graphForFlow(flowId);
     if (!g) return [];
-    const head = g.nodes.find((n) => (n.trigger as TemplateNodeTrigger | undefined)?.waitFor === "pipeline");
-    if (!head) return g.nodes.map((n) => n.key); // no gate — treat the graph as the chain
+    const head = g.nodes.find(n => (n.trigger as TemplateNodeTrigger | undefined)?.waitFor === 'pipeline');
+    if (!head) return g.nodes.map(n => n.key); // no gate — treat the graph as the chain
     const out = [head.key];
     const seen = new Set(out);
     let frontier = [head.key];
@@ -148,11 +141,11 @@ export class TemplateStore {
       const nextKeys = new Set<string>();
       for (const k of frontier) {
         for (const e of g.edges) {
-          if (e.kind !== "next" || e.from !== k) continue;
+          if (e.kind !== 'next' || e.from !== k) continue;
           const target = g.byKey.get(e.to);
           if (!target || seen.has(e.to)) continue;
           const tt = target.trigger.type;
-          if (tt !== "auto" && tt !== "debounced") continue; // manual stop points end the walk
+          if (tt !== 'auto' && tt !== 'debounced') continue; // manual stop points end the walk
           nextKeys.add(e.to);
         }
       }
@@ -176,22 +169,22 @@ export class TemplateStore {
       FlowTemplateRow,
       await db.prisma.flowTemplate.findMany({
         where: opts.includeHidden ? undefined : { hidden: false },
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       }),
-      "flowTemplate.list",
+      'flowTemplate.list'
     );
     const counts = await db.prisma.flowTemplateNode.groupBy({
-      by: ["templateId"],
+      by: ['templateId'],
       _count: { _all: true },
     });
-    const nodeCountByTemplate = new Map(counts.map((c) => [c.templateId, c._count._all]));
-    return templates.map((t) => ({ ...t, nodeCount: nodeCountByTemplate.get(t.id) ?? 0 }));
+    const nodeCountByTemplate = new Map(counts.map(c => [c.templateId, c._count._all]));
+    return templates.map(t => ({ ...t, nodeCount: nodeCountByTemplate.get(t.id) ?? 0 }));
   }
 
   /** One template row (or undefined). Tx-scoped inside a transaction. */
   async flowTemplate(id: string, tx?: Prisma.TransactionClient): Promise<FlowTemplateRow | undefined> {
     const row = await (tx ?? db.prisma).flowTemplate.findUnique({ where: { id } });
-    return row ? parseRow(FlowTemplateRow, row, "flowTemplate.flowTemplate") : undefined;
+    return row ? parseRow(FlowTemplateRow, row, 'flowTemplate.flowTemplate') : undefined;
   }
 
   /**
@@ -254,11 +247,10 @@ export class TemplateStore {
   async paletteCatalog(templateId?: string): Promise<TemplateCatalogDetail> {
     const { library, templateLocal } = await this.listNodeTemplatesForPalette(templateId);
     return {
-      nodeTemplates: [
-        ...(await this.listNodeTemplates()).filter((nt) => Boolean(nt.isBuiltin)),
-        ...library,
-      ].map((nt) => this.toCatalogEntry(nt)),
-      templateNodeTemplates: templateLocal.map((nt) => this.toCatalogEntry(nt)),
+      nodeTemplates: [...(await this.listNodeTemplates()).filter(nt => Boolean(nt.isBuiltin)), ...library].map(nt =>
+        this.toCatalogEntry(nt)
+      ),
+      templateNodeTemplates: templateLocal.map(nt => this.toCatalogEntry(nt)),
     };
   }
 
@@ -287,7 +279,7 @@ export class TemplateStore {
 
   /** Gallery/catalog page rows — same shape as `loadNodeCatalog`. */
   async listNodeCatalogRows(): Promise<NodeRow[]> {
-    return (await this.listNodeTemplates()).map((nt) => this.toNodeCatalogRow(nt));
+    return (await this.listNodeTemplates()).map(nt => this.toNodeCatalogRow(nt));
   }
 
   /**
@@ -302,12 +294,11 @@ export class TemplateStore {
     description?: string | null;
     config?: Record<string, unknown>;
   }): Promise<NodeTemplateRow> {
-    const kind = (input.kind ?? "agent").trim();
-    let name = (input.name ?? "").trim();
+    const kind = (input.kind ?? 'agent').trim();
+    let name = (input.name ?? '').trim();
     let description = input.description ?? null;
     if (!name) {
-      const label =
-        NODE_KIND_LABELS[kind as DeclarativeNodeKind] ?? "Custom node";
+      const label = NODE_KIND_LABELS[kind as DeclarativeNodeKind] ?? 'Custom node';
       description ??= `Blank ${kind} node — connect it, then author it in the drawer`;
       for (let n = 1; ; n++) {
         const candidate = n === 1 ? label : `${label} ${n}`;
@@ -347,46 +338,48 @@ export class TemplateStore {
     }[];
     newNodeTemplates?: { draftId?: string; kind?: string; config?: unknown }[];
   }): Promise<LintProblem[]> {
-    const lintNodes = (body.nodes ?? []).map((n) => ({
-      key: (typeof n.key === "string" ? n.key : "").trim(),
-      nodeTemplateId: typeof n.nodeTemplateId === "string" ? n.nodeTemplateId : "",
+    const lintNodes = (body.nodes ?? []).map(n => ({
+      key: (typeof n.key === 'string' ? n.key : '').trim(),
+      nodeTemplateId: typeof n.nodeTemplateId === 'string' ? n.nodeTemplateId : '',
       inputMap: (n.inputMap ?? {}) as Record<string, unknown>,
       config: (n.config ?? {}) as Record<string, unknown>,
       trigger: n.trigger,
     }));
 
-    const lintEdges = (body.edges ?? []).map((e) => ({
-      from: e.from ?? "",
-      to: e.to ?? "",
-      kind: e.kind === "loop" ? "loop" : "next",
+    const lintEdges = (body.edges ?? []).map(e => ({
+      from: e.from ?? '',
+      to: e.to ?? '',
+      kind: e.kind === 'loop' ? 'loop' : 'next',
       label: e.label ?? null,
       condition: e.condition ?? null,
     }));
 
-    const realIds = lintNodes
-      .map((n) => n.nodeTemplateId)
-      .filter((id) => id && !id.startsWith("draft:"));
+    const realIds = lintNodes.map(n => n.nodeTemplateId).filter(id => id && !id.startsWith('draft:'));
     const catalog = await catalogForNodeTemplateIds(realIds);
     for (const d of body.newNodeTemplates ?? []) {
-      if (typeof d?.draftId === "string" && d.draftId.startsWith("draft:")) {
+      if (typeof d?.draftId === 'string' && d.draftId.startsWith('draft:')) {
         catalog[d.draftId] = {
-          kind: d.kind ?? "agent",
+          kind: d.kind ?? 'agent',
           config: d.config ?? {},
-          key: "",
+          key: '',
           isBuiltin: false,
         };
       }
     }
 
-    const structureProblems = lintGraphStructure(lintNodes, lintEdges, (node) => {
+    const structureProblems = lintGraphStructure(lintNodes, lintEdges, node => {
       const entry = catalog[node.nodeTemplateId];
       if (!entry) return null;
       let decisionChoices: string[] | undefined;
-      if (entry.kind === "decision") {
-        const cfg = parseDeclarativeConfig("decision", { ...(entry.config ?? {}), ...(node.config ?? {}) }, node.key) as {
+      if (entry.kind === 'decision') {
+        const cfg = parseDeclarativeConfig(
+          'decision',
+          { ...(entry.config ?? {}), ...(node.config ?? {}) },
+          node.key
+        ) as {
           choices?: { label: string }[];
         };
-        decisionChoices = (cfg.choices ?? []).map((c) => c.label);
+        decisionChoices = (cfg.choices ?? []).map(c => c.label);
       }
       return {
         kind: entry.kind,
@@ -407,16 +400,25 @@ export class TemplateStore {
    *  single-node template from an EXISTING catalog row with copied config
    *  (cross-node refs etc. are meaningless in the child's context family;
    *  the node's own refs resolve as fan-out step variables at child runtime). */
-  async create(input: TemplateInput, opts: { isBuiltin?: boolean; id?: string; skipLint?: boolean } = {}, tx?: Prisma.TransactionClient): Promise<string> {
+  async create(
+    input: TemplateInput,
+    opts: { isBuiltin?: boolean; id?: string; skipLint?: boolean } = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<string> {
     const { nodes, edges, trigger } = await this.validated(input, { skipLint: opts.skipLint === true }, tx);
-    const id = opts.id ?? db.uid("tpl_");
+    const id = opts.id ?? db.uid('tpl_');
     const ts = new Date();
-    await db.transaction(async (exec) => {
+    await db.transaction(async exec => {
       await exec.flowTemplate.createMany({
         data: {
-          id, name: input.name?.trim() || "Untitled flow", description: input.description ?? null,
-          version: 1, isBuiltin: Boolean(opts.isBuiltin), trigger: jsonInput(trigger),
-          createdAt: ts, updatedAt: ts,
+          id,
+          name: input.name?.trim() || 'Untitled flow',
+          description: input.description ?? null,
+          version: 1,
+          isBuiltin: Boolean(opts.isBuiltin),
+          trigger: jsonInput(trigger),
+          createdAt: ts,
+          updatedAt: ts,
         },
         skipDuplicates: true,
       });
@@ -435,7 +437,7 @@ export class TemplateStore {
    */
   async update(templateId: string, patch: Partial<TemplateInput>, tx?: Prisma.TransactionClient): Promise<void> {
     const tpl = await this.flowTemplate(templateId, tx);
-    if (!tpl) throw new NotFoundError("template", templateId);
+    if (!tpl) throw new NotFoundError('template', templateId);
     await this.assertEditable(templateId, tx);
     if (patch.name !== undefined || patch.description !== undefined || patch.trigger !== undefined) {
       await (tx ?? db.prisma).flowTemplate.update({
@@ -443,17 +445,22 @@ export class TemplateStore {
         data: {
           name: patch.name?.trim() || tpl.name,
           description: patch.description !== undefined ? patch.description : tpl.description,
-          trigger: patch.trigger !== undefined ? jsonInput(TemplateStore.flowTrigger(patch.trigger)) : jsonInput(tpl.trigger),
+          trigger:
+            patch.trigger !== undefined ? jsonInput(TemplateStore.flowTrigger(patch.trigger)) : jsonInput(tpl.trigger),
           updatedAt: new Date(),
         },
       });
     }
     if (patch.nodes !== undefined && patch.edges !== undefined) {
-      const { nodes, edges } = await this.validated({ name: patch.name, nodes: patch.nodes, edges: patch.edges }, {}, tx);
+      const { nodes, edges } = await this.validated(
+        { name: patch.name, nodes: patch.nodes, edges: patch.edges },
+        {},
+        tx
+      );
       await this.assertNotRunning(templateId, tx);
       await this.writeNodesAndEdges(templateId, nodes, edges, { replace: true }, tx);
     } else if (patch.nodes !== undefined || patch.edges !== undefined) {
-      throw new ValidationError("nodes and edges must be replaced together");
+      throw new ValidationError('nodes and edges must be replaced together');
     }
     // flow-trigger side data — the template's inbound hook (always) and the
     // schedule timer (schedule trigger) — whenever the trigger was touched
@@ -469,23 +476,21 @@ export class TemplateStore {
       nodes?: TemplateNodeInput[];
       edges?: TemplateEdgeInput[];
       newNodeTemplates?: DraftNodeTemplateInput[];
-    },
+    }
   ): Promise<void> {
     const drafts = Array.isArray(patch.newNodeTemplates) ? patch.newNodeTemplates : [];
     if (
       !drafts.length &&
-      patch.nodes?.some((n) => typeof n.nodeTemplateId === "string" && n.nodeTemplateId.startsWith("draft:"))
+      patch.nodes?.some(n => typeof n.nodeTemplateId === 'string' && n.nodeTemplateId.startsWith('draft:'))
     ) {
-      throw new ValidationError(
-        "a node references an unsaved node template — send it in newNodeTemplates",
-      );
+      throw new ValidationError('a node references an unsaved node template — send it in newNodeTemplates');
     }
-    await db.transaction(async (exec) => {
+    await db.transaction(async exec => {
       const remapped = { ...patch };
       delete remapped.newNodeTemplates;
       if (drafts.length) {
         if (!remapped.nodes) {
-          throw new ValidationError("newNodeTemplates requires the nodes array (a full graph save)");
+          throw new ValidationError('newNodeTemplates requires the nodes array (a full graph save)');
         }
         remapped.nodes = await this.remapDraftNodeTemplates(templateId, remapped.nodes, drafts, exec);
       }
@@ -497,31 +502,35 @@ export class TemplateStore {
     templateId: string,
     nodes: TemplateNodeInput[],
     drafts: DraftNodeTemplateInput[],
-    tx?: Prisma.TransactionClient,
+    tx?: Prisma.TransactionClient
   ): Promise<TemplateNodeInput[]> {
     const byDraftId = new Map<string, string>();
     for (const d of drafts) {
-      const draftId = typeof d?.draftId === "string" ? d.draftId : "";
-      if (!draftId.startsWith("draft:")) {
-        throw new ValidationError("newNodeTemplates entry is missing its draftId");
+      const draftId = typeof d?.draftId === 'string' ? d.draftId : '';
+      if (!draftId.startsWith('draft:')) {
+        throw new ValidationError('newNodeTemplates entry is missing its draftId');
       }
       if (byDraftId.has(draftId)) continue;
-      const { id: rowId } = await this.createOrReuseNodeTemplate({
-        name: (d.name ?? "").trim() || "Untitled node",
-        kind: d.kind ?? "agent",
-        icon: d.icon ?? null,
-        description: d.description ?? null,
-        config: d.config ?? {},
-      }, { templateId }, tx);
+      const { id: rowId } = await this.createOrReuseNodeTemplate(
+        {
+          name: (d.name ?? '').trim() || 'Untitled node',
+          kind: d.kind ?? 'agent',
+          icon: d.icon ?? null,
+          description: d.description ?? null,
+          config: d.config ?? {},
+        },
+        { templateId },
+        tx
+      );
       byDraftId.set(draftId, rowId);
     }
-    return nodes.map((n) => {
-      const ntId = typeof n.nodeTemplateId === "string" ? n.nodeTemplateId : "";
-      if (!ntId.startsWith("draft:")) return n;
+    return nodes.map(n => {
+      const ntId = typeof n.nodeTemplateId === 'string' ? n.nodeTemplateId : '';
+      if (!ntId.startsWith('draft:')) return n;
       const rowId = byDraftId.get(ntId);
       if (!rowId) {
         throw new ValidationError(
-          `node "${n.key}" references unsaved node template "${ntId}" — it wasn't included in newNodeTemplates`,
+          `node "${n.key}" references unsaved node template "${ntId}" — it wasn't included in newNodeTemplates`
         );
       }
       return { ...n, nodeTemplateId: rowId };
@@ -533,12 +542,10 @@ export class TemplateStore {
     await this.assertEditable(templateId);
     const used = await db.prisma.flow.count({ where: { templateId } });
     if (used > 0) {
-      throw new ConflictError(
-        `this template is used by ${used} flow${used > 1 ? "s" : ""} — delete the flows first`,
-      );
+      throw new ConflictError(`this template is used by ${used} flow${used > 1 ? 's' : ''} — delete the flows first`);
     }
     await hookStore.removeTemplate(templateId);
-    await db.transaction(async (exec) => {
+    await db.transaction(async exec => {
       await exec.flowTemplateNode.deleteMany({ where: { templateId } });
       await exec.flowTemplateEdge.deleteMany({ where: { templateId } });
       // Template-local node templates (the canvas creator's rows): gone with
@@ -548,9 +555,14 @@ export class TemplateStore {
       // the flow_templates delete (the FK is enforced); a stray external
       // reference detaches the row to the shared Library instead of blocking
       // the delete forever.
-      const locals = await exec.nodeTemplate.findMany({ where: { templateId, isBuiltin: false }, select: { id: true } });
+      const locals = await exec.nodeTemplate.findMany({
+        where: { templateId, isBuiltin: false },
+        select: { id: true },
+      });
       for (const l of locals) {
-        const usedElsewhere = await exec.flowTemplateNode.count({ where: { nodeTemplateId: l.id, templateId: { not: templateId } } });
+        const usedElsewhere = await exec.flowTemplateNode.count({
+          where: { nodeTemplateId: l.id, templateId: { not: templateId } },
+        });
         if (usedElsewhere === 0) await exec.nodeTemplate.deleteMany({ where: { id: l.id } });
         else await exec.nodeTemplate.updateMany({ where: { id: l.id }, data: { templateId: null } });
       }
@@ -561,9 +573,9 @@ export class TemplateStore {
   /** Built-in seeded templates (the SDLC loop) can be duplicated, not edited. */
   async assertEditable(templateId: string, tx?: Prisma.TransactionClient): Promise<void> {
     const t = await this.flowTemplate(templateId, tx);
-    if (!t) throw new NotFoundError("template", templateId);
+    if (!t) throw new NotFoundError('template', templateId);
     if (t.isBuiltin) {
-      throw new ValidationError("the built-in template is read-only — duplicate it to make changes");
+      throw new ValidationError('the built-in template is read-only — duplicate it to make changes');
     }
   }
 
@@ -575,7 +587,7 @@ export class TemplateStore {
    */
   async hasDraftNodes(templateId: string): Promise<boolean> {
     return (
-      (await db.prisma.flowTemplateNode.count({ where: { templateId, nodeTemplateId: { startsWith: "draft:" } } })) > 0
+      (await db.prisma.flowTemplateNode.count({ where: { templateId, nodeTemplateId: { startsWith: 'draft:' } } })) > 0
     );
   }
 
@@ -584,7 +596,7 @@ export class TemplateStore {
     const active = await (tx ?? db.prisma).flow.count({ where: { templateId, status: FLOW_STATUS.ACTIVE } });
     if (active > 0) {
       throw new ConflictError(
-        `${active} flow${active > 1 ? "s are" : " is"} active on this template — cancel/finish them before restructuring`,
+        `${active} flow${active > 1 ? 's are' : ' is'} active on this template — cancel/finish them before restructuring`
       );
     }
   }
@@ -595,14 +607,14 @@ export class TemplateStore {
    * walk, no assertNotRunning (the flow's graph snapshot is fixed at creation).
    */
   async updatePositions(templateId: string, positions: Record<string, { x: number; y: number }>): Promise<void> {
-    if (!(await this.flowTemplate(templateId))) throw new NotFoundError("template", templateId);
+    if (!(await this.flowTemplate(templateId))) throw new NotFoundError('template', templateId);
     await this.assertEditable(templateId);
     const entries = Object.entries(positions).filter(
-      (kv) => kv[0] && Number.isFinite(kv[1]?.x) && Number.isFinite(kv[1]?.y),
+      kv => kv[0] && Number.isFinite(kv[1]?.x) && Number.isFinite(kv[1]?.y)
     );
     if (!entries.length) return;
     const known = await db.prisma.flowTemplateNode.findMany({ where: { templateId }, select: { nodeKey: true } });
-    const keys = new Set(known.map((k) => k.nodeKey));
+    const keys = new Set(known.map(k => k.nodeKey));
     const ts = new Date();
     for (const [key, pos] of entries) {
       if (!keys.has(key)) continue; // don't create rows for stray keys
@@ -620,8 +632,8 @@ export class TemplateStore {
   async listNodeTemplates(): Promise<NodeTemplateRow[]> {
     return parseRows(
       NodeTemplateRow,
-      await db.prisma.nodeTemplate.findMany({ orderBy: [{ isBuiltin: "desc" }, { createdAt: "asc" }, { id: "asc" }] }),
-      "nodeTemplate.listNodeTemplates",
+      await db.prisma.nodeTemplate.findMany({ orderBy: [{ isBuiltin: 'desc' }, { createdAt: 'asc' }, { id: 'asc' }] }),
+      'nodeTemplate.listNodeTemplates'
     );
   }
 
@@ -640,27 +652,34 @@ export class TemplateStore {
     return {
       library: parseRows(
         NodeTemplateRow,
-        await db.prisma.nodeTemplate.findMany({ where: paletteWhere(null), orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-        "nodeTemplate.listNodeTemplatesForPalette",
+        await db.prisma.nodeTemplate.findMany({
+          where: paletteWhere(null),
+          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        }),
+        'nodeTemplate.listNodeTemplatesForPalette'
       ),
-      templateLocal: templateId !== undefined
-        ? parseRows(
-            NodeTemplateRow,
-            await db.prisma.nodeTemplate.findMany({ where: paletteWhere(templateId), orderBy: [{ createdAt: "asc" }, { id: "asc" }] }),
-            "nodeTemplate.listNodeTemplatesForPalette",
-          )
-        : [],
+      templateLocal:
+        templateId !== undefined
+          ? parseRows(
+              NodeTemplateRow,
+              await db.prisma.nodeTemplate.findMany({
+                where: paletteWhere(templateId),
+                orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+              }),
+              'nodeTemplate.listNodeTemplatesForPalette'
+            )
+          : [],
     };
   }
 
   async nodeTemplate(id: string, tx?: Prisma.TransactionClient): Promise<NodeTemplateRow | undefined> {
     const row = await (tx ?? db.prisma).nodeTemplate.findUnique({ where: { id } });
-    return row ? parseRow(NodeTemplateRow, row, "nodeTemplate.nodeTemplate") : undefined;
+    return row ? parseRow(NodeTemplateRow, row, 'nodeTemplate.nodeTemplate') : undefined;
   }
 
   async nodeTemplateByKey(key: string, tx?: Prisma.TransactionClient): Promise<NodeTemplateRow | undefined> {
     const row = await (tx ?? db.prisma).nodeTemplate.findFirst({ where: { key } });
-    return row ? parseRow(NodeTemplateRow, row, "nodeTemplate.nodeTemplateByKey") : undefined;
+    return row ? parseRow(NodeTemplateRow, row, 'nodeTemplate.nodeTemplateByKey') : undefined;
   }
 
   /**
@@ -669,25 +688,31 @@ export class TemplateStore {
    * the canvas creator's "This template" rows, invisible to other templates'
    * palettes; without it the row lands in the global Library as before.
    */
-  async createNodeTemplate(input: {
-    key?: string; name: string; kind: string; icon?: string | null;
-    description?: string | null; config: Record<string, unknown>;
-  }, opts: { templateId?: string } = {}, tx?: Prisma.TransactionClient): Promise<NodeTemplateRow> {
+  async createNodeTemplate(
+    input: {
+      key?: string;
+      name: string;
+      kind: string;
+      icon?: string | null;
+      description?: string | null;
+      config: Record<string, unknown>;
+    },
+    opts: { templateId?: string } = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<NodeTemplateRow> {
     const client = tx ?? db.prisma;
-    const kind = (input.kind ?? "").trim();
+    const kind = (input.kind ?? '').trim();
     if (!isDeclarativeKind(kind)) {
-      throw new Error(`unsupported node kind "${kind}" — declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(", ")}`);
+      throw new Error(`unsupported node kind "${kind}" — declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(', ')}`);
     }
     const name = input.name.trim();
-    if (!name) throw new Error("name is required");
+    if (!name) throw new Error('name is required');
     // key uniqueness: a template-local create suffixes the slug (…_local,
     // …_local2, …) when any row already owns it — UNIQUE(key, version) is
     // table-wide and global rows hold keys too; a global create keeps the
     // strict single-owner rule.
     const slug = TemplateStore.slugify(input.key?.trim() || name);
-    const key = opts.templateId !== undefined
-      ? await TemplateStore.freeKeyVariant(slug)
-      : slug;
+    const key = opts.templateId !== undefined ? await TemplateStore.freeKeyVariant(slug) : slug;
     if (await this.nodeTemplateByKey(key, tx)) {
       throw new Error(`node template key "${key}" already exists`);
     }
@@ -698,14 +723,22 @@ export class TemplateStore {
     }
     // validate the declarative definition up front (same schema the runtime hydrates)
     const config = parseDeclarativeConfig(kind, input.config ?? {}, name);
-    const id = db.uid("nt_");
+    const id = db.uid('nt_');
     const ts = new Date();
     await client.nodeTemplate.createMany({
       data: {
-        id, key, name, kind, version: 1,
-        description: input.description ?? null, icon: input.icon ?? null,
-        config: jsonInput(config), isBuiltin: false, templateId: opts.templateId ?? null,
-        createdAt: ts, updatedAt: ts,
+        id,
+        key,
+        name,
+        kind,
+        version: 1,
+        description: input.description ?? null,
+        icon: input.icon ?? null,
+        config: jsonInput(config),
+        isBuiltin: false,
+        templateId: opts.templateId ?? null,
+        createdAt: ts,
+        updatedAt: ts,
       },
       skipDuplicates: true,
     });
@@ -714,7 +747,7 @@ export class TemplateStore {
 
   private async requireNodeTemplate(id: string, tx?: Prisma.TransactionClient): Promise<NodeTemplateRow> {
     const row = await this.nodeTemplate(id, tx);
-    if (!row) throw new NotFoundError("node template", id);
+    if (!row) throw new NotFoundError('node template', id);
     return row;
   }
 
@@ -729,16 +762,23 @@ export class TemplateStore {
    * save. Returns the row id + whether this call created it (the API route
    * rolls back rows it created when the surrounding save fails).
    */
-  async createOrReuseNodeTemplate(input: {
-    name: string; kind: string; icon?: string | null; description?: string | null;
-    config: Record<string, unknown>;
-  }, opts: { templateId: string }, tx?: Prisma.TransactionClient): Promise<{ id: string; created: boolean }> {
+  async createOrReuseNodeTemplate(
+    input: {
+      name: string;
+      kind: string;
+      icon?: string | null;
+      description?: string | null;
+      config: Record<string, unknown>;
+    },
+    opts: { templateId: string },
+    tx?: Prisma.TransactionClient
+  ): Promise<{ id: string; created: boolean }> {
     const client = tx ?? db.prisma;
     const name = input.name.trim();
-    if (!name) throw new Error("name is required");
-    const kind = (input.kind ?? "").trim();
+    if (!name) throw new Error('name is required');
+    const kind = (input.kind ?? '').trim();
     if (!(KINDED_NODE_TEMPLATE_KINDS as readonly string[]).includes(kind)) {
-      throw new Error(`unsupported node kind "${kind}" — declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(", ")}`);
+      throw new Error(`unsupported node kind "${kind}" — declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(', ')}`);
     }
     // validate + normalize once (createNodeTemplate parses again — cheap, and
     // it keeps the create path single-sourced)
@@ -761,16 +801,18 @@ export class TemplateStore {
           ],
         },
       }),
-      "nodeTemplate.createOrReuseNodeTemplate",
-    ).find((r) => r.kind === kind && JSON.stringify(r.config ?? {}) === JSON.stringify(config));
+      'nodeTemplate.createOrReuseNodeTemplate'
+    ).find(r => r.kind === kind && JSON.stringify(r.config ?? {}) === JSON.stringify(config));
     if (identical) return { id: identical.id, created: false };
     try {
       return {
-        id: (await this.createNodeTemplate(
-          { name, kind, icon: input.icon, description: input.description, config },
-          { templateId: opts.templateId },
-          client,
-        )).id,
+        id: (
+          await this.createNodeTemplate(
+            { name, kind, icon: input.icon, description: input.description, config },
+            { templateId: opts.templateId },
+            client
+          )
+        ).id,
         created: true,
       };
     } catch (e: unknown) {
@@ -780,11 +822,13 @@ export class TemplateStore {
       for (let n = 2; ; n++) {
         try {
           return {
-            id: (await this.createNodeTemplate(
-              { name: `${name} ${n}`, kind, icon: input.icon, description: input.description, config },
-              { templateId: opts.templateId },
-              client,
-            )).id,
+            id: (
+              await this.createNodeTemplate(
+                { name: `${name} ${n}`, kind, icon: input.icon, description: input.description, config },
+                { templateId: opts.templateId },
+                client
+              )
+            ).id,
             created: true,
           };
         } catch (e2: unknown) {
@@ -804,15 +848,13 @@ export class TemplateStore {
    */
   async addToLibrary(id: string): Promise<NodeTemplateRow> {
     const row = await this.nodeTemplate(id);
-    if (!row) throw new Error("node template not found");
-    if (row.isBuiltin) throw new Error("built-in node templates are read-only");
+    if (!row) throw new Error('node template not found');
+    if (row.isBuiltin) throw new Error('built-in node templates are read-only');
     if (row.templateId == null) return row; // already in the Library — no-op
     // another row holding this key (a global Library row, or a sibling
     // template's local row) blocks the promotion — make room via a variant
     const owner = await this.nodeTemplateByKey(row.key);
-    const key = owner && owner.id !== row.id
-      ? await TemplateStore.freeKeyVariant(row.key)
-      : row.key;
+    const key = owner && owner.id !== row.id ? await TemplateStore.freeKeyVariant(row.key) : row.key;
     await db.prisma.nodeTemplate.update({
       where: { id },
       data: { templateId: null, key, updatedAt: new Date() },
@@ -821,15 +863,22 @@ export class TemplateStore {
   }
 
   /** Update a declarative node template (never built-ins). */
-  async updateNodeTemplate(id: string, patch: {
-    name?: string; description?: string | null; icon?: string | null; config?: Record<string, unknown>;
-  }): Promise<NodeTemplateRow> {
+  async updateNodeTemplate(
+    id: string,
+    patch: {
+      name?: string;
+      description?: string | null;
+      icon?: string | null;
+      config?: Record<string, unknown>;
+    }
+  ): Promise<NodeTemplateRow> {
     const row = await this.nodeTemplate(id);
-    if (!row) throw new Error("node template not found");
-    if (row.isBuiltin) throw new Error("built-in node templates are read-only");
-    const config = patch.config !== undefined
-      ? parseDeclarativeConfig(row.kind, patch.config, patch.name?.trim() || row.name)
-      : (row.config ?? {});
+    if (!row) throw new Error('node template not found');
+    if (row.isBuiltin) throw new Error('built-in node templates are read-only');
+    const config =
+      patch.config !== undefined
+        ? parseDeclarativeConfig(row.kind, patch.config, patch.name?.trim() || row.name)
+        : (row.config ?? {});
     await db.prisma.nodeTemplate.update({
       where: { id },
       data: {
@@ -848,16 +897,23 @@ export class TemplateStore {
    * a re-imported definition reuses its existing row (same kind + identical
    * config); a changed definition becomes a new version of the same key.
    */
-  async ensureNodeTemplate(input: {
-    key?: string; name: string; kind: string; icon?: string | null; config: Record<string, unknown>;
-  }, tx?: Prisma.TransactionClient): Promise<{ id: string; created: boolean }> {
+  async ensureNodeTemplate(
+    input: {
+      key?: string;
+      name: string;
+      kind: string;
+      icon?: string | null;
+      config: Record<string, unknown>;
+    },
+    tx?: Prisma.TransactionClient
+  ): Promise<{ id: string; created: boolean }> {
     const client = tx ?? db.prisma;
-    const kind = (input.kind ?? "").trim();
+    const kind = (input.kind ?? '').trim();
     if (!isDeclarativeKind(kind)) {
       throw new Error(`unsupported node kind "${kind}"`);
     }
     const name = input.name.trim();
-    if (!name) throw new Error("name is required");
+    if (!name) throw new Error('name is required');
     const key = TemplateStore.slugify(input.key?.trim() || name);
     if (await client.nodeTemplate.findFirst({ where: { key, isBuiltin: true }, select: { key: true } })) {
       throw new Error(`"${key}" is a built-in node key — pick another name`);
@@ -867,21 +923,28 @@ export class TemplateStore {
     const candidates = parseRows(
       NodeTemplateRow,
       await (tx ?? db.prisma).nodeTemplate.findMany({ where: { key, isBuiltin: false } }),
-      "nodeTemplate.ensureNodeTemplate",
+      'nodeTemplate.ensureNodeTemplate'
     );
     const identical = candidates.find(
-      (r) => r.kind === kind && JSON.stringify(r.config ?? {}) === JSON.stringify(normalized)
+      r => r.kind === kind && JSON.stringify(r.config ?? {}) === JSON.stringify(normalized)
     );
     if (identical) return { id: identical.id, created: false };
     const version = candidates.reduce((m, r) => Math.max(m, r.version), 0) + 1;
-    const id = db.uid("nt_");
+    const id = db.uid('nt_');
     const ts = new Date();
     await client.nodeTemplate.createMany({
       data: {
-        id, key, name, kind, version,
-        description: null, icon: input.icon ?? null,
-        config: jsonInput(normalized), isBuiltin: false,
-        createdAt: ts, updatedAt: ts,
+        id,
+        key,
+        name,
+        kind,
+        version,
+        description: null,
+        icon: input.icon ?? null,
+        config: jsonInput(normalized),
+        isBuiltin: false,
+        createdAt: ts,
+        updatedAt: ts,
       },
       skipDuplicates: true,
     });
@@ -891,10 +954,10 @@ export class TemplateStore {
   /** Delete a declarative node template when no template instance references it. */
   async deleteNodeTemplate(id: string): Promise<void> {
     const row = await this.nodeTemplate(id);
-    if (!row) throw new Error("node template not found");
-    if (row.isBuiltin) throw new Error("built-in node templates are read-only");
+    if (!row) throw new Error('node template not found');
+    if (row.isBuiltin) throw new Error('built-in node templates are read-only');
     const used = await db.prisma.flowTemplateNode.count({ where: { nodeTemplateId: id } });
-    if (used > 0) throw new Error(`this node template is used by ${used} template node${used > 1 ? "s" : ""}`);
+    if (used > 0) throw new Error(`this node template is used by ${used} template node${used > 1 ? 's' : ''}`);
     await db.prisma.nodeTemplate.delete({ where: { id } });
   }
 
@@ -911,7 +974,11 @@ export class TemplateStore {
     return TemplateStore.taskUniverse(trigger);
   }
 
-  private async validated(input: TemplateInput, opts: { skipLint?: boolean } = {}, tx?: Prisma.TransactionClient): Promise<{
+  private async validated(
+    input: TemplateInput,
+    opts: { skipLint?: boolean } = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<{
     trigger: Record<string, unknown>;
     nodes: TemplateNodeInput[];
     edges: TemplateEdgeInput[];
@@ -919,18 +986,18 @@ export class TemplateStore {
     // node-template rows the structural rules read — prefetched (async store
     // reads can't run inside lintGraphStructure's sync callback)
     const ntRows = new Map<string, NodeTemplateRow | undefined>();
-    for (const id of new Set(input.nodes.map((n) => n.nodeTemplateId))) {
+    for (const id of new Set(input.nodes.map(n => n.nodeTemplateId))) {
       ntRows.set(id, await this.nodeTemplate(id, tx));
     }
     const resolveNodeTemplate = (node: GraphStructureNode) => {
       const row = ntRows.get(node.nodeTemplateId);
       if (!row) return null;
       let decisionChoices: string[] | undefined;
-      if (row.kind === "decision") {
-        const cfg = parseDeclarativeConfig("decision", { ...(row.config ?? {}), ...(node.config ?? {}) }, node.key) as {
+      if (row.kind === 'decision') {
+        const cfg = parseDeclarativeConfig('decision', { ...(row.config ?? {}), ...(node.config ?? {}) }, node.key) as {
           choices?: { label: string }[];
         };
-        decisionChoices = (cfg.choices ?? []).map((c) => c.label);
+        decisionChoices = (cfg.choices ?? []).map(c => c.label);
       }
       return {
         kind: row.kind,
@@ -944,10 +1011,10 @@ export class TemplateStore {
     const structureErr = graphStructureError(structureProblems);
     if (structureErr) throw new Error(structureErr);
 
-    const edges: TemplateEdgeInput[] = (input.edges ?? []).map((e) => ({
+    const edges: TemplateEdgeInput[] = (input.edges ?? []).map(e => ({
       from: e.from,
       to: e.to,
-      kind: e.kind === "loop" ? "loop" : "next",
+      kind: e.kind === 'loop' ? 'loop' : 'next',
       label: e.label?.trim() || null,
       condition: e.condition?.trim() || null,
     }));
@@ -958,19 +1025,25 @@ export class TemplateStore {
     const trigger = TemplateStore.flowTrigger(input.trigger);
     if (opts.skipLint !== true) {
       const lint = await lintTemplate(
-        input.nodes.map((n) => ({
+        input.nodes.map(n => ({
           key: n.key.trim(),
           nodeTemplateId: n.nodeTemplateId,
           inputMap: (n.inputMap ?? {}) as Record<string, unknown>,
           config: (n.config ?? {}) as Record<string, unknown>,
           trigger: n.trigger,
         })),
-        edges.map((e) => ({
-          from: e.from, to: e.to, kind: e.kind ?? "next",
-          label: e.label ?? null, condition: e.condition ?? null,
+        edges.map(e => ({
+          from: e.from,
+          to: e.to,
+          kind: e.kind ?? 'next',
+          label: e.label ?? null,
+          condition: e.condition ?? null,
         })),
-        await catalogForNodeTemplateIds(input.nodes.map((n) => n.nodeTemplateId), tx),
-        TemplateStore.taskUniverse(trigger),
+        await catalogForNodeTemplateIds(
+          input.nodes.map(n => n.nodeTemplateId),
+          tx
+        ),
+        TemplateStore.taskUniverse(trigger)
       );
       if (lint.error) throw new Error(lint.error);
     }
@@ -983,7 +1056,7 @@ export class TemplateStore {
     nodes: TemplateNodeInput[],
     edges: TemplateEdgeInput[],
     opts: { replace?: boolean } = {},
-    tx?: Prisma.TransactionClient,
+    tx?: Prisma.TransactionClient
   ): Promise<void> {
     const write = async (exec: Prisma.TransactionClient) => {
       if (opts.replace) {
@@ -993,29 +1066,36 @@ export class TemplateStore {
       const ts = new Date();
       if (nodes.length) {
         await exec.flowTemplateNode.createMany({
-          data: nodes.map((n) => ({
-            id: db.uid("ftn_"),
+          data: nodes.map(n => ({
+            id: db.uid('ftn_'),
             templateId,
             nodeKey: n.key.trim(),
             nodeTemplateId: n.nodeTemplateId,
             label: n.label ?? null,
             trigger: jsonInput(TemplateStore.nodeTrigger(n.trigger)),
-            joinMode: n.joinMode === "any" ? "any" : "all",
+            joinMode: n.joinMode === 'any' ? 'any' : 'all',
             config: jsonInput(n.config && Object.keys(n.config).length ? n.config : {}),
             inputMap: jsonInput(n.inputMap && Object.keys(n.inputMap).length ? n.inputMap : {}),
-            x: n.x ?? null, y: n.y ?? null,
-            createdAt: ts, updatedAt: ts,
+            x: n.x ?? null,
+            y: n.y ?? null,
+            createdAt: ts,
+            updatedAt: ts,
           })),
           skipDuplicates: true,
         });
       }
       if (edges.length) {
         await exec.flowTemplateEdge.createMany({
-          data: edges.map((e) => ({
-            id: db.uid("fte_"), templateId,
-            fromKey: e.from, toKey: e.to,
-            kind: e.kind ?? "next", label: e.label ?? null, condition: e.condition ?? null,
-            createdAt: ts, updatedAt: ts,
+          data: edges.map(e => ({
+            id: db.uid('fte_'),
+            templateId,
+            fromKey: e.from,
+            toKey: e.to,
+            kind: e.kind ?? 'next',
+            label: e.label ?? null,
+            condition: e.condition ?? null,
+            createdAt: ts,
+            updatedAt: ts,
           })),
           skipDuplicates: true,
         });
@@ -1033,12 +1113,19 @@ export class TemplateStore {
    * the poller bumps it after every fire). Callers pass the normalized
    * trigger.
    */
-  private static async syncTriggers(templateId: string, trigger: Record<string, unknown>, tx?: Prisma.TransactionClient): Promise<void> {
+  private static async syncTriggers(
+    templateId: string,
+    trigger: Record<string, unknown>,
+    tx?: Prisma.TransactionClient
+  ): Promise<void> {
     await hookStore.syncTemplate(templateId, tx);
-    if (trigger.type === "schedule") {
-      const intervalMin = typeof trigger.interval_min === "number" && trigger.interval_min > 0
-        ? trigger.interval_min : 60;
-      const cur = await (tx ?? db.prisma).flowTemplate.findUnique({ where: { id: templateId }, select: { scheduleNextAt: true } });
+    if (trigger.type === 'schedule') {
+      const intervalMin =
+        typeof trigger.interval_min === 'number' && trigger.interval_min > 0 ? trigger.interval_min : 60;
+      const cur = await (tx ?? db.prisma).flowTemplate.findUnique({
+        where: { id: templateId },
+        select: { scheduleNextAt: true },
+      });
       if (cur && !cur.scheduleNextAt) {
         await (tx ?? db.prisma).flowTemplate.update({
           where: { id: templateId },
@@ -1059,38 +1146,36 @@ export class TemplateStore {
    * type, not one mutable row.
    */
   private static flowTrigger(o: unknown): Record<string, unknown> {
-    const rec = (o && typeof o === "object" ? o : {}) as Record<string, unknown>;
+    const rec = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
     const rawType = rec.type;
     let type: (typeof FLOW_TRIGGER_TYPES)[number];
-    if (rawType === undefined || rawType === null || rawType === "") {
-      type = "manual";
-    } else if (typeof rawType !== "string") {
+    if (rawType === undefined || rawType === null || rawType === '') {
+      type = 'manual';
+    } else if (typeof rawType !== 'string') {
       throw new Error(`flow trigger type must be a string (got ${typeof rawType})`);
     } else if (!(FLOW_TRIGGER_TYPES as readonly string[]).includes(rawType)) {
-      throw new Error(
-        `unknown flow trigger type "${rawType}" — allowed: ${FLOW_TRIGGER_TYPES.join(", ")}`,
-      );
+      throw new Error(`unknown flow trigger type "${rawType}" — allowed: ${FLOW_TRIGGER_TYPES.join(', ')}`);
     } else {
       type = rawType as (typeof FLOW_TRIGGER_TYPES)[number];
     }
     const out: Record<string, unknown> = { type };
-    if (type === "schedule" && typeof rec.interval_min === "number" && rec.interval_min > 0) {
+    if (type === 'schedule' && typeof rec.interval_min === 'number' && rec.interval_min > 0) {
       out.interval_min = rec.interval_min;
     }
     // the hook's JSONata filter applies on every trigger type — webhook
     // deliveries are always an available start lever (never removed with the
     // template's trigger type)
-    if (typeof rec.filter === "string") out.filter = rec.filter;
+    if (typeof rec.filter === 'string') out.filter = rec.filter;
     // the binding feeds auto-starts (schedule fires, webhook deliveries
     // without a `repo` key in the payload): kept whenever a valid id is present
-    if (typeof rec.repoId === "string" && rec.repoId.trim()) out.repoId = rec.repoId.trim();
+    if (typeof rec.repoId === 'string' && rec.repoId.trim()) out.repoId = rec.repoId.trim();
     out.taskType = TemplateStore.validTaskType(rec.taskType);
     return out;
   }
 
   /** A registered provider kind, or the default (first registration) when absent/unknown. */
   private static validTaskType(v: unknown): string {
-    const kind = typeof v === "string" ? v.trim() : "";
+    const kind = typeof v === 'string' ? v.trim() : '';
     if (kind && taskRegistry.has(kind)) return kind;
     return taskRegistry.first()?.kind ?? NO_TASK_TYPE;
   }
@@ -1101,32 +1186,37 @@ export class TemplateStore {
    * linter free-passes instead of guessing).
    */
   private static taskUniverse(trigger: Record<string, unknown>): TaskUniverse | null {
-    const provider = taskRegistry.maybe(String(trigger.taskType ?? ""));
+    const provider = taskRegistry.maybe(String(trigger.taskType ?? ''));
     if (!provider) return null;
-    return { kind: provider.kind, fields: provider.contextFields.map((f) => ({ key: f.key, label: f.label })) };
+    return { kind: provider.kind, fields: provider.contextFields.map(f => ({ key: f.key, label: f.label })) };
   }
 
   private static nodeTrigger(o: unknown): TemplateNodeTrigger {
-    const rec = (o && typeof o === "object" ? o : {}) as Record<string, unknown>;
-    const type = typeof rec.type === "string" && (NODE_TRIGGER_TYPES as readonly string[]).includes(rec.type)
-      ? rec.type : "auto";
+    const rec = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
+    const type =
+      typeof rec.type === 'string' && (NODE_TRIGGER_TYPES as readonly string[]).includes(rec.type) ? rec.type : 'auto';
     // the stored payload keeps the snake_case `wait_for` key (client + seeder
     // format) — carried beside the camelCase TS vocabulary field
     const out: TemplateNodeTrigger & { wait_for?: string } = { type };
     // minutes: the debounced quiet period, or the timer wait for wait_for: timer
-    if (typeof rec.minutes === "number" && rec.minutes >= 0) out.minutes = rec.minutes;
-    if (typeof rec.wait_for === "string" && (WAIT_FOR_SOURCES as readonly string[]).includes(rec.wait_for)) {
+    if (typeof rec.minutes === 'number' && rec.minutes >= 0) out.minutes = rec.minutes;
+    if (typeof rec.wait_for === 'string' && (WAIT_FOR_SOURCES as readonly string[]).includes(rec.wait_for)) {
       out.wait_for = rec.wait_for;
     }
     // the approval gate keeps its stored snake_case key (canonical contract,
     // node-trigger-approval-split plan §2) — no writer sends it until the
     // Phase 5 editor toggle; carried so it survives template saves
-    if (typeof rec.wait_for_approval === "boolean") out.wait_for_approval = rec.wait_for_approval;
+    if (typeof rec.wait_for_approval === 'boolean') out.wait_for_approval = rec.wait_for_approval;
     return out;
   }
 
   private static slugify(name: string): string {
-    return name.toLowerCase().replace(/[^a-z0-9]+/g, "_").replace(/^_+|_+$/g, "") || "node";
+    return (
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_+|_+$/g, '') || 'node'
+    );
   }
 
   /**

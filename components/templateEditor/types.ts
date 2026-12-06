@@ -1,5 +1,5 @@
 /** Shared draft types for the template editor + node configurator. */
-import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from "@/constants/nodeKind";
+import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from '@/constants/nodeKind';
 
 export interface EditorNode {
   /** instance key — unique in the template */
@@ -35,15 +35,10 @@ export interface EditorNode {
 }
 
 /** Partial node patch, or a functional patch from the current node row. */
-export type EditorNodePatch =
-  | Partial<EditorNode>
-  | ((node: EditorNode) => Partial<EditorNode>);
+export type EditorNodePatch = Partial<EditorNode> | ((node: EditorNode) => Partial<EditorNode>);
 
-export const resolveEditorNodePatch = (
-  node: EditorNode,
-  patch: EditorNodePatch,
-): EditorNode => {
-  const partial = typeof patch === "function" ? patch(node) : patch;
+export const resolveEditorNodePatch = (node: EditorNode, patch: EditorNodePatch): EditorNode => {
+  const partial = typeof patch === 'function' ? patch(node) : patch;
   return { ...node, ...partial };
 };
 
@@ -73,7 +68,7 @@ export interface DraftNodeDef {
 
 /** Draft ids are reserved by the save contract — never a real row id. */
 export function isDraftNodeTemplateId(nodeTemplateId: string): boolean {
-  return nodeTemplateId.startsWith("draft:");
+  return nodeTemplateId.startsWith('draft:');
 }
 
 export {
@@ -83,7 +78,7 @@ export {
   nodeContractRequest,
   type NodeContractRequest,
   type NodeContractRequestBody,
-} from "./utils/contractRequest";
+} from './utils/contractRequest';
 
 /** A /api/contracts response. */
 export interface NodeContract {
@@ -149,7 +144,7 @@ export interface TaskProviderInfo {
 }
 
 /** Display label used everywhere: override wins, then catalog name, then key. */
-export function nodeLabel(n: Pick<EditorNode, "key" | "overrideLabel" | "catalogName">): string {
+export function nodeLabel(n: Pick<EditorNode, 'key' | 'overrideLabel' | 'catalogName'>): string {
   return n.overrideLabel || n.catalogName || n.key;
 }
 
@@ -163,7 +158,7 @@ export function isPlanNode(n: EditorNode): boolean {
     Boolean(n.isBuiltin) &&
     (n.nodeTemplateId === BUILTIN_TEMPLATE_ID.PLAN ||
       n.catalogKey === CATALOG_KEY.PLAN ||
-      (n.catalogName ?? "").toLowerCase() === CATALOG_KEY.PLAN)
+      (n.catalogName ?? '').toLowerCase() === CATALOG_KEY.PLAN)
   );
 }
 
@@ -190,10 +185,15 @@ export function nodeRelationships(nodes: EditorNode[], edges: EditorEdge[]): Rec
   const map: Record<string, NodeRelationships> = {};
   for (const n of nodes) map[n.key] = { incoming: [], outgoing: [], isEntry: true, isolated: true };
   for (const e of edges) {
-    if (map[e.to]) { map[e.to].incoming.push(e); map[e.to].isolated = false; map[e.to].isEntry = false; }
-    if (map[e.from]) { map[e.from].outgoing.push(e); map[e.from].isolated = false; }
+    if (map[e.to]) {
+      map[e.to].incoming.push(e);
+      map[e.to].isolated = false;
+      map[e.to].isEntry = false;
+    }
+    if (map[e.from]) {
+      map[e.from].outgoing.push(e);
+      map[e.from].isolated = false;
+    }
   }
   return map;
 }
-
-

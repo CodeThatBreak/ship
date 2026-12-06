@@ -1,15 +1,15 @@
-"use client";
+'use client';
 /**
  * The editor's placement/edit action bundle (page-local, the template editor
  * route's own behaviors): palette placements, node/edge removal, duplication,
  * decision-branch auto-labeling on connect and "Tidy layout".
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { useEditorGraphMutations } from "./editorActions/useEditorGraphMutations";
-import { useEditorNodePlacement } from "./editorActions/useEditorNodePlacement";
-import type { EditorActionsApi, EditorActionsDeps } from "./editorActions/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useEditorGraphMutations } from './editorActions/useEditorGraphMutations';
+import { useEditorNodePlacement } from './editorActions/useEditorNodePlacement';
+import type { EditorActionsApi, EditorActionsDeps } from './editorActions/types';
 
-export type { DraftKind, EditorActionsApi, EditorActionsDeps } from "./editorActions/types";
+export type { DraftKind, EditorActionsApi, EditorActionsDeps } from './editorActions/types';
 
 export const useEditorActions = (deps: EditorActionsDeps): EditorActionsApi => {
   const { machine, layout, builderApi, drawerCloser } = deps;
@@ -63,6 +63,6 @@ export const useEditorActions = (deps: EditorActionsDeps): EditorActionsApi => {
       ...graph,
       ...placement,
     }),
-    [nodeDrawer, edgeDrawer, placedKey, closeAll, graph, placement],
+    [nodeDrawer, edgeDrawer, placedKey, closeAll, graph, placement]
   );
 };

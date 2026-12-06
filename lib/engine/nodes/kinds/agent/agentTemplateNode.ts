@@ -1,47 +1,42 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import type { NodeRow } from "../../../../db/rows";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import type { AgentRunner } from "../../../harness/harnessExports";
-import { AGENT_OUTPUT_FORMAT } from "../../../constants/declarative";
-import type { FlowContextHelper, NodeSupport } from "../../shared/nodeSharedExports";
+import { z } from 'zod';
+import type { NodeRow } from '../../../../db/rows';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import type { AgentRunner } from '../../../harness/harnessExports';
+import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
+import type { FlowContextHelper, NodeSupport } from '../../shared/nodeSharedExports';
 import {
   type FlowCtx,
   type NodeCapabilities,
   type RunOutcome,
   type RunOutcomeFacts,
-} from "../../shared/nodeSharedExports";
-import { DeclarativeAgentNode } from "../../shared/declarativeNode";
-import { AgentOutputPipeline } from "../../shared/agentOutput/agentOutputPipeline";
-import { failedOutputOutcome } from "../../shared/agentOutput/failedOutputOutcome";
-import { RETRYABLE_OUTPUT_ERRORS } from "../../shared/agentOutput/constants/agentOutput";
-import { AgentOutputError } from "../../shared/agent/outputError/outputErrorExports";
-import { retryFeedbackBody } from "../../shared/agentOutput/utils/retryFeedback";
-import { AgentDefSchema, type AgentDef } from "../../schemas/declarativeSchemas";
-import type { RenderedBlock } from "../../../prompts/promptLibrary/types/promptLibrary";
-import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from "../../shared/nodeSharedExports";
-import { resolveStartingRef } from "./baseRefResolver";
-import { retryBudgetOf } from "./retryBudget";
-import { AGENT_CONFIG_FIELDS } from "./constants/agentConstantsExports";
-import { AGENT_START_LABEL } from "./constants/startLabel";
-import { AGENT_TOOL_DESCRIPTORS } from "../../../agentTools/constants/agentTools";
-import type { AgentToolName, ToolDescriptor } from "../../../agentTools/types/tools";
-import { AgentRunInput, agentOutputContract } from "./schema";
-import { FACT_KIND } from "../../../facts/types/facts";
-import {
-  agentContractDirective,
-  composeAgentPrompt,
-  renderAgentFeedback,
-  renderAgentPrompt,
-} from "./agentPrompt";
-import { agentFactIntents } from "./agentFactIntents";
-import { shapeAgentOutcome } from "./agentOutcome";
-import { prepareAgentStart } from "./agentStartContext";
-import { resolveSecretContext } from "./secretRefs";
-import { agentFactOptions } from "./agentFactOptions";
-import { appendRunBlock } from "../../shared/promptBlocks";
+} from '../../shared/nodeSharedExports';
+import { DeclarativeAgentNode } from '../../shared/declarativeNode';
+import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
+import { failedOutputOutcome } from '../../shared/agentOutput/failedOutputOutcome';
+import { RETRYABLE_OUTPUT_ERRORS } from '../../shared/agentOutput/constants/agentOutput';
+import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
+import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
+import { AgentDefSchema, type AgentDef } from '../../schemas/declarativeSchemas';
+import type { RenderedBlock } from '../../../prompts/promptLibrary/types/promptLibrary';
+import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeSharedExports';
+import { resolveStartingRef } from './baseRefResolver';
+import { retryBudgetOf } from './retryBudget';
+import { AGENT_CONFIG_FIELDS } from './constants/agentConstantsExports';
+import { AGENT_START_LABEL } from './constants/startLabel';
+import { AGENT_TOOL_DESCRIPTORS } from '../../../agentTools/constants/agentTools';
+import type { AgentToolName, ToolDescriptor } from '../../../agentTools/types/tools';
+import { AgentRunInput, agentOutputContract } from './schema';
+import { FACT_KIND } from '../../../facts/types/facts';
+import { agentContractDirective, composeAgentPrompt, renderAgentFeedback, renderAgentPrompt } from './agentPrompt';
+import { agentFactIntents } from './agentFactIntents';
+import { shapeAgentOutcome } from './agentOutcome';
+import { prepareAgentStart } from './agentStartContext';
+import { resolveSecretContext } from './secretRefs';
+import { agentFactOptions } from './agentFactOptions';
+import { appendRunBlock } from '../../shared/promptBlocks';
 
 export type { AgentDef };
 
@@ -66,7 +61,11 @@ export type { AgentDef };
  * node/artifact rows outside `applyOutcome`, and never publish a json output
  * that skipped schema validation.
  */
-export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<string, unknown>, Record<string, unknown>> {
+export class AgentTemplateNode extends DeclarativeAgentNode<
+  AgentDef,
+  Record<string, unknown>,
+  Record<string, unknown>
+> {
   readonly promptKeys = [] as const;
   readonly order = 1000;
   override readonly retryable = true;
@@ -103,7 +102,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     } = {}
   ) {
     const def = AgentDefSchema.parse(tmpl.config ?? {});
-    super(tmpl, instanceKey, def, "agent", services);
+    super(tmpl, instanceKey, def, 'agent', services);
     this.capabilities = { refinable: true, promptNode: this.key, startLabel: AGENT_START_LABEL };
     this.inputSchema = AgentRunInput;
     this.outputPipeline = new AgentOutputPipeline(this.support);
@@ -151,7 +150,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    */
   override agentTools(): ToolDescriptor[] {
     const declared = new Set(this.def.agent_tools);
-    return Object.values(AGENT_TOOL_DESCRIPTORS).filter((tool) => declared.has(tool.name));
+    return Object.values(AGENT_TOOL_DESCRIPTORS).filter(tool => declared.has(tool.name));
   }
 
   /** The declared set the AgentToolService intersects the kind's allowlist
@@ -170,11 +169,15 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * consulted here (the modal's last-run overlay shows that separately).
    * Returns null when no prompt is configured — nothing would be sent.
    */
-  async previewPrompt(ctx: FlowCtx, node: NodeRow | null, params: PromptPreviewParams): Promise<NodePromptPreview | null> {
+  async previewPrompt(
+    ctx: FlowCtx,
+    node: NodeRow | null,
+    params: PromptPreviewParams
+  ): Promise<NodePromptPreview | null> {
     void params;
     const config = await nodeRoles.previewConfig(this, node);
     const cfg = this.runConfig(config);
-    if (!(typeof cfg.prompt === "string" && cfg.prompt.trim())) return null;
+    if (!(typeof cfg.prompt === 'string' && cfg.prompt.trim())) return null;
     // the preview rides the same effective-config contract compile `run()`
     // uses, so the preview bytes cannot drift from the run
     const contract = agentOutputContract(cfg, this.label);
@@ -183,7 +186,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     if (cfg.output === AGENT_OUTPUT_FORMAT.JSON) {
       // the same directive bytes composeAgentPrompt appends at run time
       blocks.push({
-        kind: "contract",
+        kind: 'contract',
         text: agentContractDirective(cfg, contract),
       });
     }
@@ -193,10 +196,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     // not exist yet on a fresh template — the instance key is then the
     // endpoint's node address, the same one a first run resolves.
     const nodeKey = node?.nodeKey ?? this.key;
-    const final = appendRunBlock(
-      composeAgentPrompt(body, cfg, contract),
-      this.agentToolsBlockOf(ctx, nodeKey, null),
-    );
+    const final = appendRunBlock(composeAgentPrompt(body, cfg, contract), this.agentToolsBlockOf(ctx, nodeKey, null));
     return {
       templateKey: this.declarativeKind,
       configBody: cfg.prompt,
@@ -240,7 +240,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
       cfg,
       this.label,
       contract,
-      this.ctxHelper,
+      this.ctxHelper
     );
 
     return this.execute(ctx, {
@@ -270,11 +270,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
    * chat text (never a rendered value). */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     if (this.isFirstTurn(await this.node(ctx))) {
-      const outcome = await this.run(
-        ctx,
-        { prompt: content, model: model ?? null },
-        await this.nodeConfig(ctx),
-      );
+      const outcome = await this.run(ctx, { prompt: content, model: model ?? null }, await this.nodeConfig(ctx));
       return outcome.reply;
     }
     const cfg = this.runConfig(await this.nodeConfig(ctx));
@@ -286,18 +282,16 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     const prompt = composeAgentPrompt(
       await renderAgentFeedback(ctx, content, { resolveSecret: secrets.resolver }),
       cfg,
-      contract,
+      contract
     );
 
     const priorInput =
-      node.input != null && typeof node.input === "object" && !Array.isArray(node.input)
+      node.input != null && typeof node.input === 'object' && !Array.isArray(node.input)
         ? (node.input as Record<string, unknown>)
         : {};
 
     const startingRef = await resolveStartingRef(ctx, cfg);
-    const baseSha = cfg.produces.includes(FACT_KIND.DIFF)
-      ? await this.ctxHelper.baseShaOf(ctx, startingRef)
-      : null;
+    const baseSha = cfg.produces.includes(FACT_KIND.DIFF) ? await this.ctxHelper.baseShaOf(ctx, startingRef) : null;
 
     return this.execute(ctx, {
       input: { ...priorInput, model: model ?? null, feedback: content },
@@ -313,7 +307,8 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
       },
       label: `${this.label.toLowerCase()} follow-up`,
       outputSchema: contract,
-      finalize: async result => this.finalizeOutput(ctx, result, cfg, contract, model ?? cfg.model ?? null, baseSha, secrets.env),
+      finalize: async result =>
+        this.finalizeOutput(ctx, result, cfg, contract, model ?? cfg.model ?? null, baseSha, secrets.env),
     }).then(o => o.reply);
   }
 
@@ -335,7 +330,10 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
       await this.applyOutcome(ctx, outcome, { note, outputSchema: contract });
       return { kind: 'recovered' };
     } catch (e: unknown) {
-      return { kind: 'manual', reason: `re-applying the recorded output failed: ${e instanceof Error ? e.message : String(e)}` };
+      return {
+        kind: 'manual',
+        reason: `re-applying the recorded output failed: ${e instanceof Error ? e.message : String(e)}`,
+      };
     }
   }
 
@@ -365,7 +363,12 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     // joins a transaction); the intents persist inside applyOutcome's tx.
     // Task 08: the capture pins the run-start `baseSha`, so the diff fact
     // carries the agent-vs-branch attribution.
-    const facts = await agentFactIntents(result, cfg, (branch) => this.makeDiff(ctx, branch, { baseSha }), agentFactOptions(ctx, this.ctxHelper, baseSha));
+    const facts = await agentFactIntents(
+      result,
+      cfg,
+      branch => this.makeDiff(ctx, branch, { baseSha }),
+      agentFactOptions(ctx, this.ctxHelper, baseSha)
+    );
     if (cfg.output !== AGENT_OUTPUT_FORMAT.JSON) {
       return this.applyOutput(ctx, result.result ?? '', cfg, contract, facts ?? undefined);
     }
@@ -378,11 +381,11 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
         label: this.label,
         text: result.result ?? '',
         budget,
-        validate: (t) => this.applyOutput(ctx, t, cfg, contract, facts ?? undefined),
+        validate: t => this.applyOutput(ctx, t, cfg, contract, facts ?? undefined),
         // the retry prompt re-states the full RUN-scoped contract — the same
         // compiled bytes the first prompt's directive carried
-        retryPrompt: (failure) => composeAgentPrompt(retryFeedbackBody(failure), cfg, contract),
-        executeRetry: async (prompt) => {
+        retryPrompt: failure => composeAgentPrompt(retryFeedbackBody(failure), cfg, contract),
+        executeRetry: async prompt => {
           const { result: retry } = await this.runner.executeRun(
             ctx,
             node.id,
@@ -430,15 +433,18 @@ export class AgentTemplateNode extends DeclarativeAgentNode<AgentDef, Record<str
     text: string,
     cfg: AgentDef,
     contract: z.ZodType<Record<string, unknown>>,
-    facts?: RunOutcomeFacts,
+    facts?: RunOutcomeFacts
   ): RunOutcome {
     void ctx;
     return shapeAgentOutcome(text, cfg, contract, this.label, facts);
   }
 }
 
-import { declarativeKindRegistry } from "../../declarativeRegistry";
-import type { NodeDefinition } from "../../shared/nodeDefinition";
+import { declarativeKindRegistry } from '../../declarativeRegistry';
+import type { NodeDefinition } from '../../shared/nodeDefinition';
 
-declarativeKindRegistry.register("agent", AgentDefSchema, (row, inst) =>
-  new AgentTemplateNode(row, inst) as NodeDefinition<unknown, Record<string, unknown>>);
+declarativeKindRegistry.register(
+  'agent',
+  AgentDefSchema,
+  (row, inst) => new AgentTemplateNode(row, inst) as NodeDefinition<unknown, Record<string, unknown>>
+);

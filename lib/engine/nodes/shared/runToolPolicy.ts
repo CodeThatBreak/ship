@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { ToolDescriptor } from "../../agentTools/types/tools";
-import type { SettingSource } from "../../templates/schemas/mcpSources";
-import type { ExecMode } from "./runContext/types/flowContext";
-import { CLOUD_AMBIENT_SETTING_SOURCES, type RecordedToolPolicy } from "../../constants/agentRunPolicy";
+import type { ToolDescriptor } from '../../agentTools/types/tools';
+import type { SettingSource } from '../../templates/schemas/mcpSources';
+import type { ExecMode } from './runContext/types/flowContext';
+import { CLOUD_AMBIENT_SETTING_SOURCES, type RecordedToolPolicy } from '../../constants/agentRunPolicy';
 
 /**
  * Task 16 (design C2): the recorded-policy computation for agent runs — pure,
@@ -20,11 +20,9 @@ import { CLOUD_AMBIENT_SETTING_SOURCES, type RecordedToolPolicy } from "../../co
  */
 export const effectiveAgentTools = (
   allowlist: readonly ToolDescriptor[],
-  declared: readonly ToolDescriptor["name"][] | null,
-): ToolDescriptor["name"][] =>
-  allowlist
-    .filter((tool) => declared == null || declared.includes(tool.name))
-    .map((tool) => tool.name);
+  declared: readonly ToolDescriptor['name'][] | null
+): ToolDescriptor['name'][] =>
+  allowlist.filter(tool => declared == null || declared.includes(tool.name)).map(tool => tool.name);
 
 /**
  * The policy a run records: the effective engine tools plus what the mode
@@ -39,9 +37,9 @@ export const recordedRunToolPolicy = (params: {
   /** the node's requested `mcp_sources` (the mode adapter's input) */
   requested: readonly SettingSource[] | undefined;
   /** the effective engine-tool names (the `agentTools()` ∩ declared seam) */
-  tools: readonly ToolDescriptor["name"][];
+  tools: readonly ToolDescriptor['name'][];
 }): RecordedToolPolicy => {
-  if (params.execMode === "cloud") {
+  if (params.execMode === 'cloud') {
     return {
       tools: [...params.tools],
       settingSources: [...CLOUD_AMBIENT_SETTING_SOURCES],

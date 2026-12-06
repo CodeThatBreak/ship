@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The secret-echo closure (step 04, task 8 — Phase-1 finding A2): the RAW
@@ -11,9 +11,6 @@ import "server-only";
  * where in the pipeline), this owns the ordering guarantee and is unit-tested
  * against a stubbed redactor — `guardedRequest` itself is not injectable.
  */
-export const redactResponseBody = async (
-  raw: string,
-  redact: (s: string) => Promise<string>,
-): Promise<string> => {
+export const redactResponseBody = async (raw: string, redact: (s: string) => Promise<string>): Promise<string> => {
   return await redact(raw);
 };

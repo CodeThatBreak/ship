@@ -15,10 +15,10 @@ export interface EditorTaskProvider {
   contextFields: { key: string; label: string; type: string; required?: boolean }[];
 }
 
-import type { RepoSummary } from "@/types/repos";
+import type { RepoSummary } from '@/types/repos';
 
 /** A registered repo's editor-facing slice (GET /repos list) — the Bound-repo picker's option. */
-export type EditorRepoChoice = Pick<RepoSummary, "id" | "name" | "localPath">;
+export type EditorRepoChoice = Pick<RepoSummary, 'id' | 'name' | 'localPath'>;
 
 /** One node instance row in the editor payload. */
 export interface EditorNodeRow {

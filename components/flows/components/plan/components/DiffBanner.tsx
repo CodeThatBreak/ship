@@ -1,14 +1,14 @@
-"use client";
-import { useState } from "react";
-import { ArrowRightLeft, ChevronDown, ChevronRight } from "lucide-react";
-import type { WholePlanDiff } from "../utils/branchDiff";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+'use client';
+import { useState } from 'react';
+import { ArrowRightLeft, ChevronDown, ChevronRight } from 'lucide-react';
+import type { WholePlanDiff } from '../utils/branchDiff';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 /** One expandable old-vs-new row of the banner (added | removed | changed). */
-type DiffRowKind = "added" | "removed" | "changed";
+type DiffRowKind = 'added' | 'removed' | 'changed';
 
-const ROW_TITLED = (n: number) => `${n} step${n > 1 ? "s" : ""} changed`;
+const ROW_TITLED = (n: number) => `${n} step${n > 1 ? 's' : ''} changed`;
 
 const summaryOf = (info: WholePlanDiff): string => {
   const { diff } = info;
@@ -17,13 +17,13 @@ const summaryOf = (info: WholePlanDiff): string => {
     diff.added.length ? `${diff.added.length} added` : null,
     diff.removed.length ? `${diff.removed.length} removed` : null,
   ].filter(Boolean);
-  return parts.join(", ");
+  return parts.join(', ');
 };
 
 const ROW_KIND_CLASS: Record<DiffRowKind, string> = {
-  added: "text-success",
-  removed: "text-destructive",
-  changed: "text-warning",
+  added: 'text-success',
+  removed: 'text-destructive',
+  changed: 'text-warning',
 };
 
 /** One old-vs-new row: the step id, the title transition, and kind color. */
@@ -38,12 +38,7 @@ function DiffRow({
   oldTitle: string;
   newTitle: string;
 }) {
-  const titles =
-    kind === "added"
-      ? newTitle
-      : kind === "removed"
-        ? oldTitle
-        : `${oldTitle} → ${newTitle}`;
+  const titles = kind === 'added' ? newTitle : kind === 'removed' ? oldTitle : `${oldTitle} → ${newTitle}`;
   return (
     <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground min-w-0">
       <span className="font-mono text-[10.5px] shrink-0 w-14 text-right">
@@ -69,7 +64,7 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
       <button
         className="w-full flex items-center gap-2 text-left min-w-0"
         aria-expanded={open}
-        onClick={() => setOpen((o) => !o)}
+        onClick={() => setOpen(o => !o)}
       >
         {open ? (
           <ChevronDown size={13} className="text-muted-foreground shrink-0" />
@@ -77,8 +72,7 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
           <ChevronRight size={13} className="text-muted-foreground shrink-0" />
         )}
         <Badge className="bg-warning/10 text-warning shrink-0">
-          <ArrowRightLeft size={10} /> refined v{info.fromVersion} → v
-          {info.toVersion}
+          <ArrowRightLeft size={10} /> refined v{info.fromVersion} → v{info.toVersion}
         </Badge>
         <span className="text-[11.5px] text-muted-foreground truncate">
           v{info.toVersion} — {summaryOf(info)}
@@ -86,32 +80,14 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
       </button>
       {open && (
         <div className="mt-2 pt-1.5 border-t border-border flex flex-col gap-1">
-          {info.diff.changed.map((c) => (
-            <DiffRow
-              key={c.id}
-              kind="changed"
-              id={c.id}
-              oldTitle={c.before.title}
-              newTitle={c.after.title}
-            />
+          {info.diff.changed.map(c => (
+            <DiffRow key={c.id} kind="changed" id={c.id} oldTitle={c.before.title} newTitle={c.after.title} />
           ))}
-          {info.diff.added.map((s) => (
-            <DiffRow
-              key={`added:${s.id}`}
-              kind="added"
-              id={s.id}
-              oldTitle={s.title}
-              newTitle={s.title}
-            />
+          {info.diff.added.map(s => (
+            <DiffRow key={`added:${s.id}`} kind="added" id={s.id} oldTitle={s.title} newTitle={s.title} />
           ))}
-          {info.diff.removed.map((s) => (
-            <DiffRow
-              key={`removed:${s.id}`}
-              kind="removed"
-              id={s.id}
-              oldTitle={s.title}
-              newTitle={s.title}
-            />
+          {info.diff.removed.map(s => (
+            <DiffRow key={`removed:${s.id}`} kind="removed" id={s.id} oldTitle={s.title} newTitle={s.title} />
           ))}
         </div>
       )}

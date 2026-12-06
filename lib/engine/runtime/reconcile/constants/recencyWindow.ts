@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The reconcile matrix's recency window (DB-clock seconds): a node row

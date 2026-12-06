@@ -4,20 +4,20 @@
  * Pure schema checks over fixture row objects — the raw gateway they used to
  * ride is gone (orm-migration task 11).
  */
-import { describe, expect, it } from "vitest";
-import { Task, TaskRow, NodeRow, EventRow } from "./rows";
+import { describe, expect, it } from 'vitest';
+import { Task, TaskRow, NodeRow, EventRow } from './rows';
 
 const now = () => new Date().toISOString();
 
-describe("row payload schemas", () => {
-  it("parses a task row; the fields JSONB payload passes through untouched", () => {
+describe('row payload schemas', () => {
+  it('parses a task row; the fields JSONB payload passes through untouched', () => {
     const row = {
-      id: "task_1",
-      type: "generic",
-      key: "TST-1",
-      summary: "summary",
+      id: 'task_1',
+      type: 'generic',
+      key: 'TST-1',
+      summary: 'summary',
       description: null,
-      status: "open",
+      status: 'open',
       issueType: null,
       priority: null,
       repoUrl: null,
@@ -25,41 +25,41 @@ describe("row payload schemas", () => {
       externalUrl: null,
       raw: null,
       syncedAt: now(),
-      fields: { custom: "provider-specific extras" },
+      fields: { custom: 'provider-specific extras' },
     };
 
     const parsed = TaskRow.parse(row);
-    expect(parsed.key).toBe("TST-1");
+    expect(parsed.key).toBe('TST-1');
 
     const task = Task.parse(row);
-    expect(task.fields).toEqual({ custom: "provider-specific extras" });
+    expect(task.fields).toEqual({ custom: 'provider-specific extras' });
   });
 
-  it("rejects rows missing required columns", () => {
+  it('rejects rows missing required columns', () => {
     // a malformed row is one whose shape violates the schema (missing `type`)
-    expect(() => TaskRow.parse({ id: "task_bad", key: "TST-2", summary: "x" })).toThrow();
+    expect(() => TaskRow.parse({ id: 'task_bad', key: 'TST-2', summary: 'x' })).toThrow();
   });
 
-  it("tolerates non-object events.data in the feed", () => {
+  it('tolerates non-object events.data in the feed', () => {
     const event = EventRow.parse({
-      id: "ev_bad",
-      flowId: "flw_ev",
+      id: 'ev_bad',
+      flowId: 'flw_ev',
       nodeId: null,
-      type: "log",
-      message: "x",
-      data: ["not", "an", "object"],
+      type: 'log',
+      message: 'x',
+      data: ['not', 'an', 'object'],
       createdAt: now(),
     });
     expect(event.data).toBeNull();
   });
 
-  it("parses node JSONB input and output", () => {
+  it('parses node JSONB input and output', () => {
     const node = NodeRow.parse({
-      id: "node_n",
-      flowId: "flw_n",
-      nodeKey: "plan",
-      type: "plan",
-      status: "pending",
+      id: 'node_n',
+      flowId: 'flw_n',
+      nodeKey: 'plan',
+      type: 'plan',
+      status: 'pending',
       attemptId: null,
       agentId: null,
       agentRef: null,
@@ -67,12 +67,12 @@ describe("row payload schemas", () => {
       label: null,
       config: null,
       joinMode: null,
-      input: { ticket: "x" },
+      input: { ticket: 'x' },
       output: { ok: true },
       createdAt: now(),
       updatedAt: now(),
     });
-    expect(node.input).toEqual({ ticket: "x" });
+    expect(node.input).toEqual({ ticket: 'x' });
     expect(node.output).toEqual({ ok: true });
   });
 });

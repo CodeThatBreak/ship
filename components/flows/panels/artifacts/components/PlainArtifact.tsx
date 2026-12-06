@@ -1,4 +1,4 @@
-"use client";
+'use client';
 
 /** The themed `<pre>` body shared by the JSON renderer and the unknown-kind
  *  fallback — one markup source, so the two can never drift. */

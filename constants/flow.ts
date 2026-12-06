@@ -11,20 +11,20 @@
  *   (`BranchRow.status`).
  */
 export const FLOW_STATUS = {
-  PENDING: "pending",
-  RUNNING: "running",
-  AWAITING_APPROVAL: "awaiting_approval",
-  APPROVED: "approved",
-  DONE: "done",
-  FAILED: "failed",
+  PENDING: 'pending',
+  RUNNING: 'running',
+  AWAITING_APPROVAL: 'awaiting_approval',
+  APPROVED: 'approved',
+  DONE: 'done',
+  FAILED: 'failed',
   /** node eligible but its event source hasn't delivered yet (wait_for) */
-  WAITING: "waiting",
+  WAITING: 'waiting',
   /** non-taken branches / skipped steps */
-  SKIPPED: "skipped",
+  SKIPPED: 'skipped',
   /** branch status only: the step build is running on the branch */
-  BUILDING: "building",
+  BUILDING: 'building',
   /** flow status only: the flow is live */
-  ACTIVE: "active",
+  ACTIVE: 'active',
 } as const;
 
 export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
@@ -34,9 +34,9 @@ export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
  *  approval is the independent `wait_for_approval` gate on the stored/editor
  *  shape (canonical parser: lib/engine/templates/nodeTrigger.ts). */
 export const NODE_TRIGGER_TYPE = {
-  AUTO: "auto",
-  MANUAL: "manual",
-  DEBOUNCED: "debounced",
+  AUTO: 'auto',
+  MANUAL: 'manual',
+  DEBOUNCED: 'debounced',
 } as const;
 
 export type NodeTriggerType = (typeof NODE_TRIGGER_TYPE)[keyof typeof NODE_TRIGGER_TYPE];
@@ -60,29 +60,29 @@ export type NodeRunStatus = (typeof NODE_RUN_STATUS)[keyof typeof NODE_RUN_STATU
  * action route's dispatch (`app/api/flows/[id]/action/route.ts`).
  */
 export const FLOW_ACTION = {
-  UPDATE_PLAN_STEPS: "update_plan_steps",
-  SET_PLAN_STEP: "set_plan_step",
-  PIPELINE: "pipeline",
-  RESOLVE: "resolve",
-  REVIEW: "review",
-  RETRY: "retry",
-  CANCEL: "cancel",
-  RUN_NODE: "run_node",
-  APPROVE_NODE: "approve_node",
-  SET_NODE_CONFIG: "set_node_config",
-  CHOOSE_NODE: "choose_node",
+  UPDATE_PLAN_STEPS: 'update_plan_steps',
+  SET_PLAN_STEP: 'set_plan_step',
+  PIPELINE: 'pipeline',
+  RESOLVE: 'resolve',
+  REVIEW: 'review',
+  RETRY: 'retry',
+  CANCEL: 'cancel',
+  RUN_NODE: 'run_node',
+  APPROVE_NODE: 'approve_node',
+  SET_NODE_CONFIG: 'set_node_config',
+  CHOOSE_NODE: 'choose_node',
   /** Diff fact refresh (Task 08): re-run the read-only diff capture under the
    *  node's current state — the panel offers it when the branch moved past
    *  the capture. */
-  REFRESH_DIFF: "refresh_diff",
+  REFRESH_DIFF: 'refresh_diff',
   /** Panel "Open PR" (task 12): fire the declarative `create_change_request`
    *  verb directly — the same gateway-claimed action route the approval uses,
    *  without the approval hold. */
-  CREATE_CHANGE_REQUEST: "create_change_request",
+  CREATE_CHANGE_REQUEST: 'create_change_request',
   /** Panel "Retrigger pipeline" (task 17): press retry on the failed
    *  pipeline the gate recorded — the `retrigger_pipeline` verb through the
    *  same gateway-claimed panel-verb door. */
-  RETRIGGER_PIPELINE: "retrigger_pipeline",
+  RETRIGGER_PIPELINE: 'retrigger_pipeline',
 } as const;
 
 export type FlowActionName = (typeof FLOW_ACTION)[keyof typeof FLOW_ACTION];
@@ -96,9 +96,9 @@ export type FlowActionName = (typeof FLOW_ACTION)[keyof typeof FLOW_ACTION];
  * (the panel shows the affordance from the fact the verb targets).
  */
 export const DECLARED_EFFECTS = {
-  CONFIG_KEY: "effects",
-  AFTER_APPROVAL: "afterApproval",
-  CREATE_CHANGE_REQUEST: "create_change_request",
+  CONFIG_KEY: 'effects',
+  AFTER_APPROVAL: 'afterApproval',
+  CREATE_CHANGE_REQUEST: 'create_change_request',
 } as const;
 
 /**
@@ -108,22 +108,18 @@ export const DECLARED_EFFECTS = {
  * its branch, so the affordance hides for every non-terminal status (the
  * engine's fence would skip the trigger anyway).
  */
-export const PANEL_VERB_STATUSES: readonly FlowStatus[] = [
-  FLOW_STATUS.DONE,
-  FLOW_STATUS.APPROVED,
-  FLOW_STATUS.FAILED,
-];
+export const PANEL_VERB_STATUSES: readonly FlowStatus[] = [FLOW_STATUS.DONE, FLOW_STATUS.APPROVED, FLOW_STATUS.FAILED];
 
 /** Badge color per run status — the one statusVariant lookup the panels,
  *  graph nodes and plan header share. Unlisted statuses render muted
  *  (undefined) — `failed` intentionally carries only the `destructive`
  *  variant (callers pair it with `isFailedStatus`). */
 export const STATUS_VARIANT: Partial<Record<FlowStatus, string>> = {
-  [FLOW_STATUS.APPROVED]: "bg-success/10 text-success",
-  [FLOW_STATUS.DONE]: "bg-success/10 text-success",
-  [FLOW_STATUS.RUNNING]: "bg-info/10 text-info",
-  [FLOW_STATUS.BUILDING]: "bg-info/10 text-info",
-  [FLOW_STATUS.AWAITING_APPROVAL]: "bg-warning/10 text-warning",
+  [FLOW_STATUS.APPROVED]: 'bg-success/10 text-success',
+  [FLOW_STATUS.DONE]: 'bg-success/10 text-success',
+  [FLOW_STATUS.RUNNING]: 'bg-info/10 text-info',
+  [FLOW_STATUS.BUILDING]: 'bg-info/10 text-info',
+  [FLOW_STATUS.AWAITING_APPROVAL]: 'bg-warning/10 text-warning',
 };
 
 /** The badge color for a status (muted when the status has no color). */

@@ -1,6 +1,6 @@
-import type { FormFieldType } from "@/constants/formFieldTypes";
-import type { z } from "zod";
-import type { StartContractFieldSchema } from "./schemas";
+import type { FormFieldType } from '@/constants/formFieldTypes';
+import type { z } from 'zod';
+import type { StartContractFieldSchema } from './schemas';
 
 export type StartFieldType = FormFieldType;
 export type StartContractField = z.infer<typeof StartContractFieldSchema>;
@@ -13,5 +13,4 @@ export type StartContractValidationFailure = {
 };
 
 export type StartContractValidationResult =
-  | { ok: true; values: Record<string, unknown> }
-  | StartContractValidationFailure;
+  { ok: true; values: Record<string, unknown> } | StartContractValidationFailure;

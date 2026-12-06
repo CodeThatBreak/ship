@@ -1,16 +1,16 @@
-"use client";
+'use client';
 
-import { AlertTriangle, FileDiff, GitMerge } from "lucide-react";
-import type { FlowData } from "@/types/flow";
-import { EmptyHint } from "@/components/shared/EmptyHint";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { ArtifactLoader } from "../../../../artifacts/components/ArtifactLoader";
-import { DiffView } from "../../../../artifacts/components/DiffView";
-import type { ArtifactPayload } from "../../../../artifacts/types/artifactPayload";
-import type { PanelActionFn } from "../../../../artifacts/types/artifactRenderer";
-import type { BuildViewModel } from "../types/buildViewModel";
+import { AlertTriangle, FileDiff, GitMerge } from 'lucide-react';
+import type { FlowData } from '@/types/flow';
+import { EmptyHint } from '@/components/shared/EmptyHint';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { ArtifactLoader } from '../../../../artifacts/components/ArtifactLoader';
+import { DiffView } from '../../../../artifacts/components/DiffView';
+import type { ArtifactPayload } from '../../../../artifacts/types/artifactPayload';
+import type { PanelActionFn } from '../../../../artifacts/types/artifactRenderer';
+import type { BuildViewModel } from '../types/buildViewModel';
 
 /** MR-creation status and the latest code diff. */
 export function BuildDiffContent({
@@ -45,7 +45,7 @@ export function BuildDiffContent({
         <p className="text-[13px]">
           <a href={flow.mrUrl} target="_blank" rel="noopener noreferrer" className="text-info hover:underline">
             Open MR !{flow.mrIid} ↗
-          </a>{" "}
+          </a>{' '}
           on branch <code className="font-mono">{flow.mrBranch}</code>
         </p>
       )}

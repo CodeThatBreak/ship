@@ -1,14 +1,14 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { type NodeStatus } from "../../db/constants/rowStatuses";
-import { NODE_STATUS } from "../constants/nodeStatus";
-import { appLayerConfig, mergeConfigLayers } from "../templates/nodeConfig";
-import type { TemplateGraph } from "../types/template";
-import type { QueryExecutor } from "../../db/database";
-import type { Prisma } from "@prisma/client";
-import { hookStore } from "./hookStore";
-import type { InsertNodeSnapshotsOptions } from "./types/nodeStore";
+import { db } from '../../db/app';
+import { type NodeStatus } from '../../db/constants/rowStatuses';
+import { NODE_STATUS } from '../constants/nodeStatus';
+import { appLayerConfig, mergeConfigLayers } from '../templates/nodeConfig';
+import type { TemplateGraph } from '../types/template';
+import type { QueryExecutor } from '../../db/database';
+import type { Prisma } from '@prisma/client';
+import { hookStore } from './hookStore';
+import type { InsertNodeSnapshotsOptions } from './types/nodeStore';
 
 /**
  * Node table access for engine orchestrators (flow engine, fan-out, reconciler).
@@ -41,7 +41,7 @@ export class NodeStore {
       where: { flowId },
       select: { status: true },
     });
-    return rows.map((n) => n.status);
+    return rows.map(n => n.status);
   }
 
   async emitEvent(
@@ -50,7 +50,7 @@ export class NodeStore {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor,
+    tx?: QueryExecutor
   ): Promise<void> {
     const nodeId = nodeKey ? await this.idOf(flowId, nodeKey, tx) : null;
     await db.emitEvent(flowId, nodeId, type, message, data, tx);
@@ -61,7 +61,7 @@ export class NodeStore {
     flowId: string,
     graph: TemplateGraph,
     opts: InsertNodeSnapshotsOptions = {},
-    tx?: Prisma.TransactionClient,
+    tx?: Prisma.TransactionClient
   ): Promise<void> {
     // CONSTRUCTION-CYCLE BREAK (step 02): the node registry statically imports
     // the node kinds, whose base classes import the composition root for the
@@ -69,7 +69,7 @@ export class NodeStore {
     // loop `composition → nodeStore → registry → kinds → composition`. The
     // lazy import resolves against the module cache on first use, after both
     // sides of the cycle have finished evaluating.
-    const { nodeRegistry } = await import("../nodes/registry");
+    const { nodeRegistry } = await import('../nodes/registry');
     const client = tx ?? db.prisma;
     const ts = opts.ts ? new Date(opts.ts) : new Date();
     for (const spec of graph.nodes) {
@@ -77,7 +77,7 @@ export class NodeStore {
       const config = mergeConfigLayers(def.defaultConfig(), await appLayerConfig(def.key), spec.config);
       await client.node.create({
         data: {
-          id: db.uid("node_"),
+          id: db.uid('node_'),
           flowId,
           nodeKey: spec.key,
           type: spec.defKey,
@@ -89,7 +89,7 @@ export class NodeStore {
           updatedAt: ts,
         },
       });
-      if (opts.provisionWebhookHooks && spec.trigger.waitFor === "webhook") {
+      if (opts.provisionWebhookHooks && spec.trigger.waitFor === 'webhook') {
         await hookStore.ensureForNode(flowId, spec.key, tx);
       }
     }

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { Database } from "./database";
+import type { Database } from './database';
 
 /**
  * Lazy resolution slot so modules that must not import `lib/db/app` (the
@@ -11,10 +11,9 @@ import type { Database } from "./database";
  * `lib/db/app.ts` (decision Q9 — no process pinning needed, the facade is
  * stateless).
  */
-const DATABASE_SLOT = Symbol.for("devflow.database");
+const DATABASE_SLOT = Symbol.for('devflow.database');
 
-const store = (): Record<PropertyKey, unknown> =>
-  globalThis as Record<PropertyKey, unknown>;
+const store = (): Record<PropertyKey, unknown> => globalThis as Record<PropertyKey, unknown>;
 
 /** Called from {@link Database}'s constructor so config helpers can resolve the singleton without importing `lib/db/index`. */
 export const bindDatabase = (instance: Database): void => {
@@ -24,7 +23,7 @@ export const bindDatabase = (instance: Database): void => {
 export const getDb = (): Database => {
   const database = store()[DATABASE_SLOT] as Database | undefined;
   if (!database) {
-    throw new Error("Database is not initialized — import @/lib/db before use");
+    throw new Error('Database is not initialized — import @/lib/db before use');
   }
   return database;
 };

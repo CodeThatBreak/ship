@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { prompts } from "../../../prompts/promptLibrary";
-import type { PromptVars } from "../../../prompts/vars/promptVars";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
+import { prompts } from '../../../prompts/promptLibrary';
+import type { PromptVars } from '../../../prompts/vars/promptVars';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 
 /**
  * The review kind's prompt-context builder (prompt-mechanism.md §3.3): the
@@ -19,7 +19,7 @@ import type { FlowContextHelper } from "../../shared/runContext/flowContextHelpe
  * when the developer sent nothing this turn.
  */
 export function reviewDevMessage(instructions: string | null | undefined): string {
-  return instructions ? `Extra review focus from the developer: ${instructions}` : "";
+  return instructions ? `Extra review focus from the developer: ${instructions}` : '';
 }
 
 /**
@@ -29,15 +29,15 @@ export function reviewDevMessage(instructions: string | null | undefined): strin
 export function buildReviewPromptVars(
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
-  args: { devMessage: string; diff: string },
+  args: { devMessage: string; diff: string }
 ): PromptVars {
   return {
-    "task.key": ctx.task.key,
-    "task.type": ctxHelper.taskLabel(ctx),
-    "task.summary": ctx.task.summary,
-    "task.context": ctxHelper.taskContext(ctx),
-    "dev.message": args.devMessage,
-    "mr.diff": args.diff,
+    'task.key': ctx.task.key,
+    'task.type': ctxHelper.taskLabel(ctx),
+    'task.summary': ctx.task.summary,
+    'task.context': ctxHelper.taskContext(ctx),
+    'dev.message': args.devMessage,
+    'mr.diff': args.diff,
   };
 }
 
@@ -46,11 +46,11 @@ export function previewReviewPrompt(
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
   params: { instructions?: string | null },
-  opts: { body: string | null },
+  opts: { body: string | null }
 ) {
   return prompts.assemblePrompt(
     NODE_KEYS.REVIEW,
-    buildReviewPromptVars(ctx, ctxHelper, { devMessage: reviewDevMessage(params.instructions), diff: "" }),
-    opts,
+    buildReviewPromptVars(ctx, ctxHelper, { devMessage: reviewDevMessage(params.instructions), diff: '' }),
+    opts
   );
 }

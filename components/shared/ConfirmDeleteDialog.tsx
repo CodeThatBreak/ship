@@ -1,12 +1,12 @@
-"use client";
+'use client';
 /**
  * Generic destructive-confirm dialog (the styled AlertDialog that replaced
  * the native confirm()): a title, an explanation, an explicit Cancel and a
  * busy-aware confirm action. Drop-in for any list row's Delete action —
  * owns no data, everything arrives through props.
  */
-import type { ReactNode } from "react";
-import { Trash2 } from "lucide-react";
+import type { ReactNode } from 'react';
+import { Trash2 } from 'lucide-react';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,8 +16,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Spinner } from "@/components/ui/spinner";
+} from '@/components/ui/alert-dialog';
+import { Spinner } from '@/components/ui/spinner';
 
 export function ConfirmDeleteDialog({
   open,
@@ -38,7 +38,12 @@ export function ConfirmDeleteDialog({
   confirmLabel: string;
 }) {
   return (
-    <AlertDialog open={open} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <AlertDialog
+      open={open}
+      onOpenChange={v => {
+        if (!v) onClose();
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>

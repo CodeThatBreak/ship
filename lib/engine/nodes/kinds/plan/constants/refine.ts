@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { FLOW_STATUS } from "../../../../../../constants/flow";
+import { FLOW_STATUS } from '../../../../../../constants/flow';
 
 /**
  * The conversational-refine domain constants (docs/plan-conversation-refine.md):
@@ -14,9 +14,9 @@ import { FLOW_STATUS } from "../../../../../../constants/flow";
  *  bump-producing runs — "a version with `refinedFrom`" == "a produced refine". */
 export const REFINED_FROM_SOURCE = {
   /** a conversational apply (PlanNode.chat → applyPlanVersion) */
-  CHAT: "chat",
+  CHAT: 'chat',
   /** a run started with a prompt body that diverged from the plan template */
-  START: "start",
+  START: 'start',
 } as const;
 export type RefinedFromSource = (typeof REFINED_FROM_SOURCE)[keyof typeof REFINED_FROM_SOURCE];
 
@@ -46,27 +46,25 @@ export const PLAN_APPLY_ALLOWED: ReadonlySet<string> = new Set([
 /** The run label a conversation follow-up turn records (the agent's intent is
  *  not known until the response parses — version-bearing turns are visible via
  *  the `plan vN ready for review` lifecycle event instead of the run label). */
-export const PLAN_CHAT_LABEL = "plan chat";
+export const PLAN_CHAT_LABEL = 'plan chat';
 /** The bounded validation-retry turn's run label (plan-bearing by construction). */
-export const PLAN_CHAT_RETRY_LABEL = "plan refine retry";
+export const PLAN_CHAT_RETRY_LABEL = 'plan refine retry';
 
 /** The reply default when a turn carries a plan but no reply (§8: plan wins). */
-export const PLAN_UPDATED_REPLY = "Plan updated.";
+export const PLAN_UPDATED_REPLY = 'Plan updated.';
 
 /** The plain-language violation for a retry turn that came back reply-only. */
-export const PLAN_RETRY_NO_PLAN = "the retried response carried no plan payload";
+export const PLAN_RETRY_NO_PLAN = 'the retried response carried no plan payload';
 
 /** The §3b refusal reason — plain language, quoted back into the chat reply. */
-export const planRefusalReason = (status: string): string =>
-  `can't update the plan while it is ${status}`;
+export const planRefusalReason = (status: string): string => `can't update the plan while it is ${status}`;
 
 /** ONE lifecycle event per §3b state-guard refusal. */
-export const planUpdateIgnoredEvent = (status: string): string =>
-  `plan update ignored — node ${status}`;
+export const planUpdateIgnoredEvent = (status: string): string => `plan update ignored — node ${status}`;
 
 /** §3c failure semantics: a validation-failed apply ends the turn as an
  *  assistant message with ONE lifecycle event — no `failed` node, no partial version. */
-export const planValidationFailedEvent = "plan refine failed validation — nothing was changed";
+export const planValidationFailedEvent = 'plan refine failed validation — nothing was changed';
 export const planValidationRefusalReply = (violation: string): string =>
   `I couldn't produce a valid plan for that — ${violation}. Try rephrasing or being more specific; nothing was changed.`;
 

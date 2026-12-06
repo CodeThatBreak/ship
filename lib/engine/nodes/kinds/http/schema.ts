@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
 /**
  * No declared input contract — the input is the previous node's output.

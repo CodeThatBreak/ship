@@ -1,19 +1,25 @@
-import "server-only";
+import 'server-only';
 
-import type { Prisma } from "@prisma/client";
-import { db } from "../../db/app";
-import { NodeTemplateRow } from "../../db/rows";
-import { buildNodeContracts, inheritedInputFields, makeAddressesOutput } from "./lintContracts";
-import { lintDecisionJsonata, lintEdgeConditions, lintHttpJsonata, lintInputMapJsonata, lintNeedsSatisfiability } from "./lintExpressions";
-import { lintRef } from "./lintRefs";
-import { lintPipelineConfig } from "./lintPipelineConfig";
-import { lintPromptVar } from "./lintPromptVars";
-import { PROMPT_BODY_KEYS } from "./constants/promptBodyKeys";
-import { NODE_KEYS } from "../constants/nodeKeys";
-import { fieldRefs, templateRefs } from "./utils/templateRefs";
-import { shallowMerge } from "./utils/shallowMerge";
-import type { LintProblem } from "@/types/templateLint";
-import type { CatalogEntry, LintEdge, LintNode, TaskUniverse } from "./lintTypes";
+import type { Prisma } from '@prisma/client';
+import { db } from '../../db/app';
+import { NodeTemplateRow } from '../../db/rows';
+import { buildNodeContracts, inheritedInputFields, makeAddressesOutput } from './lintContracts';
+import {
+  lintDecisionJsonata,
+  lintEdgeConditions,
+  lintHttpJsonata,
+  lintInputMapJsonata,
+  lintNeedsSatisfiability,
+} from './lintExpressions';
+import { lintRef } from './lintRefs';
+import { lintPipelineConfig } from './lintPipelineConfig';
+import { lintPromptVar } from './lintPromptVars';
+import { PROMPT_BODY_KEYS } from './constants/promptBodyKeys';
+import { NODE_KEYS } from '../constants/nodeKeys';
+import { fieldRefs, templateRefs } from './utils/templateRefs';
+import { shallowMerge } from './utils/shallowMerge';
+import type { LintProblem } from '@/types/templateLint';
+import type { CatalogEntry, LintEdge, LintNode, TaskUniverse } from './lintTypes';
 
 /**
  * Build-time checks for declarative templates (§5): every `{{nodes.X.output.Y}}`
@@ -46,12 +52,12 @@ import type { CatalogEntry, LintEdge, LintNode, TaskUniverse } from "./lintTypes
  * point the canvas's error badges and the drawer's jump-to-field at the
  * offending element without parsing the `where` string.
  */
-export type { LintProblem } from "@/types/templateLint";
+export type { LintProblem } from '@/types/templateLint';
 
-export type { TaskUniverse } from "./lintTypes";
+export type { TaskUniverse } from './lintTypes';
 
 const joinProblems = (problems: LintProblem[]): string =>
-  problems.map((p) => (p.where ? `${p.where}: ${p.message}` : p.message)).join("\n");
+  problems.map(p => (p.where ? `${p.where}: ${p.message}` : p.message)).join('\n');
 
 /**
  * Validate a template draft. Collects every problem into one readable message
@@ -63,10 +69,10 @@ export const lintTemplate = async (
   nodes: LintNode[],
   edges: LintEdge[],
   catalog: Record<string, CatalogEntry>, // nodeTemplateId → entry
-  task: TaskUniverse | null = null, // trigger.taskType → provider fields (null = unknown provider — free pass)
+  task: TaskUniverse | null = null // trigger.taskType → provider fields (null = unknown provider — free pass)
 ): Promise<{ error: string | null; problems: LintProblem[] }> => {
   const problems: LintProblem[] = [];
-  const byKey = new Map(nodes.map((n) => [n.key, n]));
+  const byKey = new Map(nodes.map(n => [n.key, n]));
 
   // contract lookup for {{nodes.<key>.output.<field>}} references
   const contractOfKey = buildNodeContracts(nodes, catalog, problems);
@@ -88,7 +94,16 @@ export const lintTemplate = async (
       // vocabulary (the prompt-body knobs are excluded: they render the
       // prompt-variable registry, linted below)
       for (const ref of templateRefs(nt.config, n.config, PROMPT_BODY_KEYS)) {
-        lintRef(`node "${n.key}"`, ref, { problems, byKey, contractOfKey, addressesOutput, inHttp: nt.kind === "http", inheritedFields, task, nodeKey: n.key });
+        lintRef(`node "${n.key}"`, ref, {
+          problems,
+          byKey,
+          contractOfKey,
+          addressesOutput,
+          inHttp: nt.kind === 'http',
+          inheritedFields,
+          task,
+          nodeKey: n.key,
+        });
       }
       // prompt bodies (prompt_body / fix_prompt_body) render through the
       // prompt library — every {{var}} must be a registered registry name
@@ -98,19 +113,28 @@ export const lintTemplate = async (
         lintPromptVar(`node "${n.key}"`, ref, problems, n.key);
       }
       // instance-level config overrides (agent prompt override) may add refs
-      if (nt.kind === "agent" && typeof n.config?.prompt === "string") {
-        for (const ref of templateRefs(n.config.prompt, "")) {
-          lintRef(`node "${n.key}" config.prompt`, ref, { problems, byKey, contractOfKey, addressesOutput, inHttp: false, inheritedFields, task, nodeKey: n.key });
+      if (nt.kind === 'agent' && typeof n.config?.prompt === 'string') {
+        for (const ref of templateRefs(n.config.prompt, '')) {
+          lintRef(`node "${n.key}" config.prompt`, ref, {
+            problems,
+            byKey,
+            contractOfKey,
+            addressesOutput,
+            inHttp: false,
+            inheritedFields,
+            task,
+            nodeKey: n.key,
+          });
         }
       }
       const cfg = shallowMerge(n.config, nt.config);
       // decision definitions: the pass-down map compiles (any source); per-choice
       // conditions when source=expression
-      if (nt.kind === "decision") {
+      if (nt.kind === 'decision') {
         lintDecisionJsonata(cfg, n, problems);
       }
       // http response_map compiles
-      if (nt.kind === "http") {
+      if (nt.kind === 'http') {
         lintHttpJsonata(cfg, n, problems);
       }
     }
@@ -132,7 +156,7 @@ export const lintTemplate = async (
  */
 export const catalogForNodeTemplateIds = async (
   ids: string[],
-  tx?: Prisma.TransactionClient,
+  tx?: Prisma.TransactionClient
 ): Promise<Record<string, { kind: string; config: unknown; key: string; isBuiltin: boolean }>> => {
   const out: Record<string, { kind: string; config: unknown; key: string; isBuiltin: boolean }> = {};
   if (!ids.length) return out;

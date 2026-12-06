@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { RunOutcome } from "../../../shared/nodeSharedExports";
-import { MR_STATE_GATE_REPLY, mrStateGateEvent } from "../constants/mrStateGate";
+import type { RunOutcome } from '../../../shared/nodeSharedExports';
+import { MR_STATE_GATE_REPLY, mrStateGateEvent } from '../constants/mrStateGate';
 
 /**
  * The D1 MR-state gate's terminal (review-standalone-flows.md): a
@@ -13,13 +13,13 @@ import { MR_STATE_GATE_REPLY, mrStateGateEvent } from "../constants/mrStateGate"
 export const mrStateGateOutcome = (
   mrIid: number,
   branchName: string | null,
-  parseOutput: (output: { comments: number; branchName?: string }) => Record<string, unknown>,
+  parseOutput: (output: { comments: number; branchName?: string }) => Record<string, unknown>
 ): RunOutcome => ({
-  status: "done",
+  status: 'done',
   output: parseOutput({ comments: 0, branchName: branchName ?? undefined }),
   artifact: {
-    kind: "review",
-    content: "",
+    kind: 'review',
+    content: '',
     meta: { posted: 0, postedHashes: [], mrIid, branchName: branchName ?? undefined },
   },
   event: mrStateGateEvent(mrIid),

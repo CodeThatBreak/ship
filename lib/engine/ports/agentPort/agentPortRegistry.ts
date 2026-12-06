@@ -1,13 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { CursorCloudAgentPort } from "../../../integrations/cursor/agentPort";
-import { CursorLocalAgentPort } from "../../../integrations/localAgent/agentPort";
-import type { RunMode } from "../../../../constants/execution";
-import { FakeAgentPort } from "./fakeAgentPort";
-import { defaultHarnessSetting } from "./utils/defaultHarnessSetting";
-import type {
-  AgentPort,
-} from "./types/agentPort";
+import { CursorCloudAgentPort } from '../../../integrations/cursor/agentPort';
+import { CursorLocalAgentPort } from '../../../integrations/localAgent/agentPort';
+import type { RunMode } from '../../../../constants/execution';
+import { FakeAgentPort } from './fakeAgentPort';
+import { defaultHarnessSetting } from './utils/defaultHarnessSetting';
+import type { AgentPort } from './types/agentPort';
 
 /**
  * The agent-port registry — mirrors `GitHostRegistry` (lib/engine/ports/
@@ -29,7 +27,7 @@ export class AgentPortRegistry {
      * built-in resolver reads the async settings store).
      */
     private readonly resolveDefaultHarness: () => string | null | Promise<string | null> = defaultHarnessSetting,
-    private readonly withBuiltins = true,
+    private readonly withBuiltins = true
   ) {}
 
   private ensureBuiltins(): void {
@@ -84,9 +82,9 @@ export class AgentPortRegistry {
   async forMode(mode: RunMode): Promise<AgentPort> {
     this.ensureBuiltins();
     const harness = await this.resolveDefaultHarness();
-    const chosen = (harness
-      ? this.list().find((x) => x.harness === harness && x.execMode === mode)
-      : undefined) ?? this.list().find((x) => x.execMode === mode);
+    const chosen =
+      (harness ? this.list().find(x => x.harness === harness && x.execMode === mode) : undefined) ??
+      this.list().find(x => x.execMode === mode);
     if (!chosen) {
       throw new Error(`no agent runner configured for execution mode "${mode}"`);
     }

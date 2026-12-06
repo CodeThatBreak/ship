@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { flowEngine } from "../flowEngine";
-import { FlowDiffRefreshService } from "./flowDiffRefreshService";
+import { flowEngine } from '../flowEngine';
+import { FlowDiffRefreshService } from './flowDiffRefreshService';
 
 /**
  * Process pin for the diff fact's refresh service (decision Q9 — the

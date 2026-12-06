@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The decision node's branch choices — label + description rows edited in
  * place (written as the instance override), extracted from ConfigFieldRow.tsx.
@@ -8,10 +8,10 @@
  * For the `expression` source each choice also carries a JSONata `condition`
  * over the flow context — every truthy condition picks that branch.
  */
-import { Plus } from "lucide-react";
+import { Plus } from 'lucide-react';
 import { Button } from '../../../../../ui/button';
 import { FieldTitle } from '../../../../../ui/field';
-import { ChoiceRow } from "./components/ChoiceRow";
+import { ChoiceRow } from './components/ChoiceRow';
 import { useChoiceRows } from './hooks/useChoiceRows';
 import { condVarGroups } from '../../../../configFieldLogic';
 import type { VarGroup } from '../../../../variables';
@@ -32,7 +32,7 @@ export function ChoicesEditor({
   templateId?: string;
   onChange: (v: unknown) => void;
 }) {
-  const isExpression = source === "expression";
+  const isExpression = source === 'expression';
   const { rows, editChoice, addChoice, removeChoice } = useChoiceRows({
     value,
     defaultValue,
@@ -55,23 +55,15 @@ export function ChoicesEditor({
           onRemove={removeChoice}
         />
       ))}
-      <Button
-        variant="outline"
-        size="sm"
-        className="self-start"
-        onClick={addChoice}
-      >
+      <Button variant="outline" size="sm" className="self-start" onClick={addChoice}>
         <Plus size={12} /> Add choice
       </Button>
-      {!rows.some((c) => c.label.trim()) && (
-        <p className="text-[11px] text-warning m-0">
-          At least one labeled choice is required.
-        </p>
+      {!rows.some(c => c.label.trim()) && (
+        <p className="text-[11px] text-warning m-0">At least one labeled choice is required.</p>
       )}
-      {isExpression && !rows.some((c) => c.condition.trim()) && (
+      {isExpression && !rows.some(c => c.condition.trim()) && (
         <p className="text-[11px] text-warning m-0">
-          No condition yet — give each choice a condition; every truthy
-          condition picks its branch.
+          No condition yet — give each choice a condition; every truthy condition picks its branch.
         </p>
       )}
     </div>

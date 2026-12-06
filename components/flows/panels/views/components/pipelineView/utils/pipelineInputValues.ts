@@ -1,21 +1,12 @@
-import type { Node } from "@/types/flow";
-import {
-  PIPELINE_BRANCH_REQUIREMENT,
-  type PipelineBranchRequirement,
-} from "../constants/pipelineBranchRequirement";
-import type {
-  PipelineInputFormError,
-  PipelineInputValues,
-} from "../types/pipelineInput";
+import type { Node } from '@/types/flow';
+import { PIPELINE_BRANCH_REQUIREMENT, type PipelineBranchRequirement } from '../constants/pipelineBranchRequirement';
+import type { PipelineInputFormError, PipelineInputValues } from '../types/pipelineInput';
 
 function stringValue(value: unknown): string {
-  return typeof value === "string" ? value : "";
+  return typeof value === 'string' ? value : '';
 }
 
-export function initialPipelineInputValues(
-  node: Node,
-  targetBranch: string,
-): PipelineInputValues {
+export function initialPipelineInputValues(node: Node, targetBranch: string): PipelineInputValues {
   const message = node.input && node.input.message;
   return {
     branch: targetBranch,
@@ -25,7 +16,7 @@ export function initialPipelineInputValues(
 
 export function validatePipelineInput(
   values: PipelineInputValues,
-  requirement: PipelineBranchRequirement,
+  requirement: PipelineBranchRequirement
 ): { ok: true; values: PipelineInputValues } | { ok: false; error: PipelineInputFormError } {
   if (values.branch.trim() || requirement === PIPELINE_BRANCH_REQUIREMENT.OPTIONAL) {
     return { ok: true, values };
@@ -33,10 +24,11 @@ export function validatePipelineInput(
   return {
     ok: false,
     error: {
-      field: "branch",
-      message: requirement === PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS
-        ? "Choose a branch because this flow has multiple merge requests."
-        : "Enter a branch with an open MR because no default merge request is available.",
+      field: 'branch',
+      message:
+        requirement === PIPELINE_BRANCH_REQUIREMENT.AMBIGUOUS
+          ? 'Choose a branch because this flow has multiple merge requests.'
+          : 'Enter a branch with an open MR because no default merge request is available.',
     },
   };
 }

@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import type { CommentRow } from "../../../../../db/rows";
-import { RESOLVE_COMMENT_ACTION } from "../constants/commentActions";
-import { AI_RESOLVE_PREFIX } from "../constants/aiResolvePrefix";
-import { PUSH_STATE, type PushState } from "../constants/pushState";
-import type { ResolveAgentResponse, ResolveCommentDecision } from "../schema";
-import type { ResolvePlan, ResolvePlannedEffect } from "../types/resolveEffects";
-import { MR_MERGED_MIDRUN_WARNING } from "./finishNotes";
-import { commentResolvable } from "./commentResolvable";
+import type { CommentRow } from '../../../../../db/rows';
+import { RESOLVE_COMMENT_ACTION } from '../constants/commentActions';
+import { AI_RESOLVE_PREFIX } from '../constants/aiResolvePrefix';
+import { PUSH_STATE, type PushState } from '../constants/pushState';
+import type { ResolveAgentResponse, ResolveCommentDecision } from '../schema';
+import type { ResolvePlan, ResolvePlannedEffect } from '../types/resolveEffects';
+import { MR_MERGED_MIDRUN_WARNING } from './finishNotes';
+import { commentResolvable } from './commentResolvable';
 
 /**
  * Whether a `fixed` decision may close its thread (D1a): the fix is verified on
@@ -16,12 +16,8 @@ import { commentResolvable } from "./commentResolvable";
  * `unknown` never close — a reviewer's thread is never about a commit the MR
  * head does not hold.
  */
-export const resolveAuthority = (
-  decision: ResolveCommentDecision,
-  pushState: PushState,
-): boolean =>
-  pushState === PUSH_STATE.PUSHED ||
-  (pushState === PUSH_STATE.NONE && decision.reply != null);
+export const resolveAuthority = (decision: ResolveCommentDecision, pushState: PushState): boolean =>
+  pushState === PUSH_STATE.PUSHED || (pushState === PUSH_STATE.NONE && decision.reply != null);
 
 /**
  * The decision matrix (§3) as a pure planner: decisions × comment rows ×
@@ -42,7 +38,7 @@ export const planResolveEffects = (input: {
   pushState: PushState;
   mrClosed: boolean;
 }): ResolvePlan => {
-  const rows = new Map(input.open.map((r) => [r.id, r]));
+  const rows = new Map(input.open.map(r => [r.id, r]));
   // two-phase slatting: every reply always precedes the resolve of its thread
   // (§4) — a later decision's reply in the same discussion lands before the
   // earlier decision's resolve
@@ -63,23 +59,19 @@ export const planResolveEffects = (input: {
     const hostable = threadId != null && commentResolvable(row);
     // one effect key per thread of each closure type — same-discussion rows
     // slat together, host resolves and local closes never collide (G9)
-    const threadKey = hostable
-      ? `resolve:${threadId}`
-      : `local:${threadId ?? `note:${decision.id}`}`;
+    const threadKey = hostable ? `resolve:${threadId}` : `local:${threadId ?? `note:${decision.id}`}`;
 
     if (decision.reply) {
       if (threadId != null) {
         replyEffects.push({
-          kind: "reply",
+          kind: 'reply',
           threadId,
           body: `${AI_RESOLVE_PREFIX}${decision.reply}`,
           commentId: decision.id,
         });
       } else {
         // G8: a threadless MR note cannot host a reply — say so, never a failure
-        warnings.push(
-          `comment ${decision.id} has no discussion thread — its reply could not be posted to the MR`,
-        );
+        warnings.push(`comment ${decision.id} has no discussion thread — its reply could not be posted to the MR`);
       }
     }
 
@@ -103,15 +95,15 @@ export const planResolveEffects = (input: {
         // the thread stays open and the decision counts as skipped (§3)
         degradedSkips.push(decision);
         warnings.push(
-          `comment ${decision.id} stays open — declared fixed without a reply and nothing is verified on the MR`,
+          `comment ${decision.id} stays open — declared fixed without a reply and nothing is verified on the MR`
         );
       } else {
         warnings.push(
           `thread ${threadId ?? `for comment ${decision.id}`} stays open — ${
             input.pushState === PUSH_STATE.LOCAL_ONLY
-              ? "the fix is committed locally but not pushed to the MR"
-              : "the MR state could not be verified"
-          }`,
+              ? 'the fix is committed locally but not pushed to the MR'
+              : 'the MR state could not be verified'
+          }`
         );
       }
       continue;
@@ -121,25 +113,21 @@ export const planResolveEffects = (input: {
       // resolved without a pushed fix — the agent took explicit, explained
       // responsibility in its posted reply; the warning says so (§3)
       warnings.push(
-        `thread ${threadId ?? `for comment ${decision.id}`} resolved without a pushed fix — the agent explained in its reply`,
+        `thread ${threadId ?? `for comment ${decision.id}`} resolved without a pushed fix — the agent explained in its reply`
       );
     }
 
     if (slatted.has(threadKey)) continue;
     slatted.add(threadKey);
 
-    const groupRows = threadId
-      ? input.open.filter((r) => r.discussionId === threadId)
-      : [row];
+    const groupRows = threadId ? input.open.filter(r => r.discussionId === threadId) : [row];
     if (hostable) {
-      closureEffects.push({ kind: "resolve", threadId: threadId as string, rowIds: groupRows.map((r) => r.id) });
+      closureEffects.push({ kind: 'resolve', threadId: threadId as string, rowIds: groupRows.map(r => r.id) });
     } else {
       // G8: handled on a non-resolvable thread — local close, nothing on the
       // host, never counted as a failure
-      closureEffects.push({ kind: "localClose", rowIds: groupRows.map((r) => r.id), commentId: decision.id });
-      warnings.push(
-        `thread for comment ${decision.id} is not resolvable on the host — closed locally only`,
-      );
+      closureEffects.push({ kind: 'localClose', rowIds: groupRows.map(r => r.id), commentId: decision.id });
+      warnings.push(`thread for comment ${decision.id} is not resolvable on the host — closed locally only`);
     }
   }
 

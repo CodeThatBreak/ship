@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../db/app";
-import { SecretStore } from "./secretStore/secretStore";
+import { db } from '../db/app';
+import { SecretStore } from './secretStore/secretStore';
 
 /**
  * Shared secret store pin (stateless, db-fenced — decision Q9). The

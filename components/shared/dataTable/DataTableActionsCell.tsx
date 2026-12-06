@@ -1,30 +1,21 @@
-import { Ellipsis } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { Ellipsis } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import type { DataTableAction } from "./types";
+} from '@/components/ui/dropdown-menu';
+import type { DataTableAction } from './types';
 
 /** Upfront button + ⋯ overflow menu for one row's actions (see `getActions`). */
-export const DataTableActionsCell = <TData,>({
-  row,
-  actions,
-}: {
-  row: TData;
-  actions: DataTableAction<TData>[];
-}) => {
+export const DataTableActionsCell = <TData,>({ row, actions }: { row: TData; actions: DataTableAction<TData>[] }) => {
   if (actions.length === 0) return null;
   const [primary, ...overflow] = actions;
   const href = primary.href;
   const onSelect = primary.onSelect;
   return (
-    <div
-      className="flex items-center justify-end gap-1"
-      onClick={(e) => e.stopPropagation()}
-    >
+    <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
       {href ? (
         <Button
           size="sm"
@@ -51,14 +42,7 @@ export const DataTableActionsCell = <TData,>({
       {overflow.length > 0 && (
         <DropdownMenu>
           <DropdownMenuTrigger
-            render={
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                aria-label="More actions"
-                title="More actions"
-              />
-            }
+            render={<Button variant="ghost" size="icon-sm" aria-label="More actions" title="More actions" />}
           >
             <Ellipsis size={13} />
           </DropdownMenuTrigger>
@@ -69,7 +53,7 @@ export const DataTableActionsCell = <TData,>({
               return (
                 <DropdownMenuItem
                   key={`${index}-${action.label}`}
-                  variant={action.destructive ? "destructive" : "default"}
+                  variant={action.destructive ? 'destructive' : 'default'}
                   disabled={action.disabled}
                   title={action.title}
                   onClick={

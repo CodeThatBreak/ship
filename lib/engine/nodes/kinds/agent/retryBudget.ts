@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** The `retry_budget` knob's domain values (Task 03): the schema bound and
  * the class default the defensive reader falls back to. */
@@ -8,7 +8,7 @@ export const DEFAULT_RETRY_BUDGET = 1;
 
 /** The config record a knob reader accepts — a parsed def or any raw layer. */
 const cfgRecordOf = (cfg: unknown): Record<string, unknown> =>
-  cfg != null && typeof cfg === "object" ? (cfg as Record<string, unknown>) : {};
+  cfg != null && typeof cfg === 'object' ? (cfg as Record<string, unknown>) : {};
 
 /**
  * Defensive read of the `retry_budget` knob (Task 03): the config layer wins,
@@ -18,12 +18,7 @@ const cfgRecordOf = (cfg: unknown): Record<string, unknown> =>
  */
 export const retryBudgetOf = (cfg: unknown, fallback: number): number => {
   const v = cfgRecordOf(cfg).retry_budget;
-  if (
-    typeof v === "number" &&
-    Number.isInteger(v) &&
-    v >= RETRY_BUDGET_MIN &&
-    v <= RETRY_BUDGET_MAX
-  ) {
+  if (typeof v === 'number' && Number.isInteger(v) && v >= RETRY_BUDGET_MIN && v <= RETRY_BUDGET_MAX) {
     return v;
   }
   return fallback;

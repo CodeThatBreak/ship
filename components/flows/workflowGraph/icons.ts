@@ -13,9 +13,9 @@ import {
   Split,
   Tag,
   Terminal,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
-import type { GraphDef } from "../hooks/useGraphDef";
+} from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import type { GraphDef } from '../hooks/useGraphDef';
 
 // icons are a pure UI concern — resolved from the node_templates `icon` column
 // (lucide names, e.g. the seeded nodes) with a kind fallback, then CircleDot.
@@ -40,9 +40,9 @@ export const ICONS: Record<string, LucideIcon> = {
 
 /** The diagram icon for a node key: meta's lucide `icon` name first, then the
  *  node's kind, then the catalog key (builtin defs), then the neutral dot. */
-export function iconFor(key: string, meta: GraphDef["meta"]): LucideIcon {
+export function iconFor(key: string, meta: GraphDef['meta']): LucideIcon {
   const metaEntry = meta[key];
   if (metaEntry?.icon && ICONS[metaEntry.icon]) return ICONS[metaEntry.icon];
-  const catalogKey = key.startsWith("builtin/") ? key.slice(8) : key;
-  return ICONS[metaEntry?.icon ?? ""] ?? ICONS[metaEntry?.kind ?? ""] ?? ICONS[catalogKey] ?? CircleDot;
+  const catalogKey = key.startsWith('builtin/') ? key.slice(8) : key;
+  return ICONS[metaEntry?.icon ?? ''] ?? ICONS[metaEntry?.kind ?? ''] ?? ICONS[catalogKey] ?? CircleDot;
 }

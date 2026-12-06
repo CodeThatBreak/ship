@@ -1,11 +1,11 @@
-"use client";
+'use client';
 /**
  * The edge configurator drawer (§8): kind/condition/label configured through
  * the shared EdgeEditor; the footer removes the edge by draft index.
  */
-import { Workflow } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Workflow } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
   Sheet,
   SheetBody,
@@ -14,11 +14,11 @@ import {
   SheetFooter,
   SheetHeader,
   SheetTitle,
-} from "@/components/ui/sheet";
+} from '@/components/ui/sheet';
 import { EdgeEditor } from '@/components/templateEditor/components/edge/EdgeEditor';
-import type { EditorEdge, EditorNode, TaskProviderInfo } from "@/components/templateEditor/types";
+import type { EditorEdge, EditorNode, TaskProviderInfo } from '@/components/templateEditor/types';
 import type { TriggerField } from '../../../../hooks/useInstanceContracts';
-import { SheetFooterHelper } from "@/components/shared/SheetFooterHelper";
+import { SheetFooterHelper } from '@/components/shared/SheetFooterHelper';
 
 export interface EditorEdgeDrawerProps {
   edge: EditorEdge;
@@ -30,7 +30,7 @@ export interface EditorEdgeDrawerProps {
   sourceNode: EditorNode | null;
   templateId: string;
   readonly: boolean;
-  taskFields: TaskProviderInfo["contextFields"];
+  taskFields: TaskProviderInfo['contextFields'];
   triggerFields: TriggerField[];
   onClose: () => void;
   /** an edge-field patch (kind, label, condition) applied to this index */
@@ -53,7 +53,12 @@ export function EditorEdgeDrawer({
   onRemove,
 }: EditorEdgeDrawerProps) {
   return (
-    <Sheet open onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Sheet
+      open
+      onOpenChange={v => {
+        if (!v) onClose();
+      }}
+    >
       <SheetContent side="right">
         <SheetHeader>
           <SheetTitle className="flex items-center gap-2">
@@ -80,11 +85,7 @@ export function EditorEdgeDrawer({
         </SheetBody>
         <SheetFooter>
           {!readonly && (
-            <Button
-              variant="ghost"
-              className="text-destructive hover:text-destructive mr-auto"
-              onClick={onRemove}
-            >
+            <Button variant="ghost" className="text-destructive hover:text-destructive mr-auto" onClick={onRemove}>
               Remove edge
             </Button>
           )}

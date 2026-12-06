@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The Inputs tab (Phase 4): what this node receives. The engine merges every
  * `next`-edge parent's published output (last wins) into the node's input and
@@ -17,8 +17,8 @@
  * context — zero runtime changes. The row list lives in `InputRow`/`EditRow`
  * and the edit state machine in `useInputMap`; this container composes them.
  */
-import { useCallback } from "react";
-import { Info, Plus } from "lucide-react";
+import { useCallback } from 'react';
+import { Info, Plus } from 'lucide-react';
 import { Button } from '../../../../ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../../../ui/tooltip';
 import type { EditorNode } from '../../../types';
@@ -49,10 +49,7 @@ export function InputsTab({
 
   // re-map: editing an unmapped row fixes its name (the inherited key must
   // keep resolving `{{input.<field>}}` in prompts); a mapped row renames freely
-  const onRowRemap = useCallback(
-    (name: string, mapped: boolean) => beginEdit(name, !mapped),
-    [beginEdit],
-  );
+  const onRowRemap = useCallback((name: string, mapped: boolean) => beginEdit(name, !mapped), [beginEdit]);
 
   return (
     <div className="grid gap-3">
@@ -74,9 +71,7 @@ export function InputsTab({
           </TooltipTrigger>
           <TooltipContent className="max-w-[300px] whitespace-normal text-left leading-relaxed">
             <span className="grid gap-1.5">
-              <span>
-                Inherited rows come from connected nodes. Re-mapping one shadows the inherited value.
-              </span>
+              <span>Inherited rows come from connected nodes. Re-mapping one shadows the inherited value.</span>
               <span>
                 Custom mappings are JSONata expressions over task, trigger, flow, repo, and upstream node data.
               </span>
@@ -88,8 +83,8 @@ export function InputsTab({
       {rows.length === 0 && !editing && (
         <p className="text-[12px] leading-relaxed text-muted-foreground m-0">
           {upstream.length === 0
-            ? "No upstream node connected. You can still map fields from the task or trigger payload."
-            : "No overrides yet. This node inherits all fields published by connected nodes."}
+            ? 'No upstream node connected. You can still map fields from the task or trigger payload.'
+            : 'No overrides yet. This node inherits all fields published by connected nodes.'}
         </p>
       )}
 
@@ -110,11 +105,11 @@ export function InputsTab({
                 onRemap={onRowRemap}
                 onRemove={r.expr != null ? removeMap : undefined}
               />
-            ),
+            )
           )}
           {editing && (
             <EditRow
-              key={editing.isNew ? "__new__" : editing.originName}
+              key={editing.isNew ? '__new__' : editing.originName}
               editing={editing}
               upstream={upstream}
               taskFields={taskFields}
@@ -122,11 +117,7 @@ export function InputsTab({
               templateId={templateId}
               onCommit={commitEdit}
               onCancel={cancelEdit}
-              onRemove={
-                editing.originName != null && map[editing.originName] != null
-                  ? removeEditing
-                  : undefined
-              }
+              onRemove={editing.originName != null && map[editing.originName] != null ? removeEditing : undefined}
             />
           )}
         </div>

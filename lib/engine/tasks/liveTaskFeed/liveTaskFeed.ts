@@ -1,15 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { TtlCache } from "@/lib/cache";
-import type { TaskProviderRegistry } from "../registry/taskProviderRegistry";
-import type {
-  LiveTask,
-  LiveTaskFilters,
-  ResolvedLiveTaskFilters,
-} from "../types/taskProvider";
-import { CACHE_TTL_MS } from "./constants/liveTaskFeedCache";
-import { cacheKey } from "./utils/cacheKey";
-import type { LiveTaskFeedResult } from "./types/liveTaskFeed";
+import { TtlCache } from '@/lib/cache';
+import type { TaskProviderRegistry } from '../registry/taskProviderRegistry';
+import type { LiveTask, LiveTaskFilters, ResolvedLiveTaskFilters } from '../types/taskProvider';
+import { CACHE_TTL_MS } from './constants/liveTaskFeedCache';
+import { cacheKey } from './utils/cacheKey';
+import type { LiveTaskFeedResult } from './types/liveTaskFeed';
 
 /** Live task feed over the registered task providers (§1): fetches provider tasks with filters behind a TTL cache, reporting cache age/meta honestly. Read-only — never writes tasks, never invents a provider. */
 export class LiveTaskFeed {
@@ -20,11 +16,11 @@ export class LiveTaskFeed {
   async fetch(
     kind: string | undefined,
     filters: LiveTaskFilters,
-    opts: { fresh: boolean },
+    opts: { fresh: boolean }
   ): Promise<LiveTaskFeedResult> {
     const provider = kind ? this.registry.maybe(kind) : this.registry.first();
     if (!provider) {
-      return { ok: false, status: 500, error: "no task providers registered" };
+      return { ok: false, status: 500, error: 'no task providers registered' };
     }
     if (!(await provider.configured())) {
       return {
@@ -42,9 +38,9 @@ export class LiveTaskFeed {
     }
 
     const resolved: ResolvedLiveTaskFilters = {
-      assignee: filters.assignee ?? "me",
-      statusCategory: filters.statusCategory ?? "",
-      text: filters.text ?? "",
+      assignee: filters.assignee ?? 'me',
+      statusCategory: filters.statusCategory ?? '',
+      text: filters.text ?? '',
     };
     const key = cacheKey(provider.kind, resolved);
     const hit = opts.fresh ? undefined : this.cache.entry(key);

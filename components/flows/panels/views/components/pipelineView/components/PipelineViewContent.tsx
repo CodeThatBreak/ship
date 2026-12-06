@@ -1,16 +1,13 @@
-"use client";
+'use client';
 
-import type { Node } from "@/types/flow";
-import type { PipelineTab } from "@/components/flows/panels/views/constants/tabs";
-import type { PipelineBranchRequirement } from "../constants/pipelineBranchRequirement";
-import {
-  PIPELINE_VIEW_PHASE,
-  type PipelineViewPhase,
-} from "../constants/pipelineViewPhases";
-import type { PipelineViewOutput } from "../types/pipelineOutput";
-import { PipelineReadyState } from "./PipelineReadyState";
-import { PipelineResults } from "./PipelineResults";
-import { PipelineSkippedState } from "./PipelineSkippedState";
+import type { Node } from '@/types/flow';
+import type { PipelineTab } from '@/components/flows/panels/views/constants/tabs';
+import type { PipelineBranchRequirement } from '../constants/pipelineBranchRequirement';
+import { PIPELINE_VIEW_PHASE, type PipelineViewPhase } from '../constants/pipelineViewPhases';
+import type { PipelineViewOutput } from '../types/pipelineOutput';
+import { PipelineReadyState } from './PipelineReadyState';
+import { PipelineResults } from './PipelineResults';
+import { PipelineSkippedState } from './PipelineSkippedState';
 
 export interface PipelineViewContentProps {
   node: Node;
@@ -61,14 +58,7 @@ export function PipelineViewContent({
     case PIPELINE_VIEW_PHASE.SUCCEEDED:
     case PIPELINE_VIEW_PHASE.FAILED:
     case PIPELINE_VIEW_PHASE.COMPLETED:
-      return (
-        <PipelineResults
-          node={node}
-          output={output}
-          activeTab={activeTab}
-          onTabChange={onTabChange}
-        />
-      );
+      return <PipelineResults node={node} output={output} activeTab={activeTab} onTabChange={onTabChange} />;
     case PIPELINE_VIEW_PHASE.RUNNING:
     case PIPELINE_VIEW_PHASE.WAITING:
       // the running/waiting state lives in the shell above; the last

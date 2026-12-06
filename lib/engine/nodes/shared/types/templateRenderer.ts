@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 export type TemplateRenderOptions = {
   /** Resolve `{{secrets.NAME}}` at render time (values must not be persisted). */

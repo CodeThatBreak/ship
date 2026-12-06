@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { PromptPreview } from "./promptPreview/promptPreview";
+import { PromptPreview } from './promptPreview/promptPreview';
 
 /**
  * Process pin for the prompt modal's truth layer (decision Q9). The

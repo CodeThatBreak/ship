@@ -1,12 +1,12 @@
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { errorMessageOf } from "@/hooks/fetchJson";
-import type { Repo } from "@/types/repos";
-import type { ReposQueryData } from "../queries";
-import { reposQueryOptions } from "../queries";
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { errorMessageOf } from '@/hooks/fetchJson';
+import type { Repo } from '@/types/repos';
+import type { ReposQueryData } from '../queries';
+import { reposQueryOptions } from '../queries';
 
 const EMPTY_REPOS: Repo[] = [];
-const EMPTY_REPOS_QUERY: ReposQueryData = { repos: EMPTY_REPOS, serverHome: "" };
+const EMPTY_REPOS_QUERY: ReposQueryData = { repos: EMPTY_REPOS, serverHome: '' };
 
 /** Cached GET /api/repos — repositories page only. */
 export const useReposQuery = () => {

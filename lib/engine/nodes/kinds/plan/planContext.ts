@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
@@ -18,29 +18,31 @@ export class PlanContextBlocks {
   constructor(
     private readonly support: NodeSupport,
     private readonly store: PlanStore,
-    private readonly ctxHelper: FlowContextHelper,
+    private readonly ctxHelper: FlowContextHelper
   ) {}
 
   /** A block id → its rendered text. */
   private readonly renderers: Record<ContextBlockId, (ctx: FlowCtx) => Promise<string>> = {
-    task: (ctx) => Promise.resolve(this.ctxHelper.taskContext(ctx)),
-    edits: (ctx) => this.renderEdits(ctx.flow.id),
+    task: ctx => Promise.resolve(this.ctxHelper.taskContext(ctx)),
+    edits: ctx => this.renderEdits(ctx.flow.id),
   };
 
   /** Resolve every block's rendered text (picker data + assembly source). */
   async resolve(ctx: FlowCtx): Promise<ContextBlockInfo[]> {
-    return Promise.all(CONTEXT_BLOCKS.map(async spec => {
-      const text = await this.renderers[spec.id](ctx);
-      return {
-        id: spec.id,
-        label: spec.label,
-        description: spec.description,
-        text,
-        chars: text.length,
-        defaultOn: spec.wholeDefault,
-        locked: Boolean(spec.pinned),
-      };
-    }));
+    return Promise.all(
+      CONTEXT_BLOCKS.map(async spec => {
+        const text = await this.renderers[spec.id](ctx);
+        return {
+          id: spec.id,
+          label: spec.label,
+          description: spec.description,
+          text,
+          chars: text.length,
+          defaultOn: spec.wholeDefault,
+          locked: Boolean(spec.pinned),
+        };
+      })
+    );
   }
 
   /**
@@ -84,9 +86,7 @@ export class PlanContextBlocks {
     return (
       'The developer already adjusted the plan checklist like this — treat these as intent and ' +
       'preserve them unless the feedback changes them:\n' +
-      all
-        .map(r => `- ${r.metaId ?? r.id}: ${r.title}${r.detail ? ` — ${r.detail}` : ''}`)
-        .join('\n')
+      all.map(r => `- ${r.metaId ?? r.id}: ${r.title}${r.detail ? ` — ${r.detail}` : ''}`).join('\n')
     );
   }
 }

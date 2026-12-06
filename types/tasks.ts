@@ -3,10 +3,10 @@
  * from the task-provider module (type-only — erased before bundling) so
  * client components never import `lib/` (AGENTS.md §2.1).
  */
-export type { LiveTask } from "@/lib/engine/tasks/types/taskProvider";
-import type { LiveTask } from "@/lib/engine/tasks/types/taskProvider";
+export type { LiveTask } from '@/lib/engine/tasks/types/taskProvider';
+import type { LiveTask } from '@/lib/engine/tasks/types/taskProvider';
 
-export type { RunMode as ExecutionMode } from "@/constants/execution";
+export type { RunMode as ExecutionMode } from '@/constants/execution';
 
 /** One registered task provider as shown in the filter bar's Provider chip. */
 export type TaskProviderInfo = {
@@ -15,8 +15,8 @@ export type TaskProviderInfo = {
   configured: boolean;
 };
 
-export type { RepoSummary } from "@/types/repos";
-import type { StartContractField } from "@/modules/startContract/types";
+export type { RepoSummary } from '@/types/repos';
+import type { StartContractField } from '@/modules/startContract/types';
 
 /** One flow template as offered in the build modal's template picker. */
 export type TemplateOption = {

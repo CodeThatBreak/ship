@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { EffectCtx } from "../../types/nodeEffects";
-import type { EffectVerb } from "../../constants/effectVerbs";
-import type { FactKind } from "../../../../facts/types/facts";
+import type { EffectCtx } from '../../types/nodeEffects';
+import type { EffectVerb } from '../../constants/effectVerbs';
+import type { FactKind } from '../../../../facts/types/facts';
 
 /**
  * The context one verb run carries: the claiming node's identity — the verb

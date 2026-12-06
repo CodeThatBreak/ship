@@ -1,8 +1,8 @@
-import { NextResponse } from "next/server";
-import { WorktreeStatusService } from "@/lib/engine/runtime/worktreeStatusService";
+import { NextResponse } from 'next/server';
+import { WorktreeStatusService } from '@/lib/engine/runtime/worktreeStatusService';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
 /** Live dirty/ahead/behind metrics. Branch identity is read from the flow row,
  *  so this slower probe can never hide a branch name in the flows table. */

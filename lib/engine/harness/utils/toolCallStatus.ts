@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The tool-call status classifier the harness agrees on (extracted from
@@ -8,5 +8,4 @@ import "server-only";
  * not terminal facts.
  */
 export const isToolCallEnd = (status: string): boolean =>
-  /complete|finish|success|fail|error|result|end/i.test(status)
-  && !/start|begin|call|invok/i.test(status);
+  /complete|finish|success|fail|error|result|end/i.test(status) && !/start|begin|call|invok/i.test(status);

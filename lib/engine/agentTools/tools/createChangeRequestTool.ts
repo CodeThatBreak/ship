@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { EFFECT_VERB } from "../../runtime/effects/constants/effectVerbs";
-import type { VerbCtx } from "../../runtime/effects/verbs/types/verbDescriptor";
-import { TRIGGER_SOURCE } from "../../runtime/triggers/constants/triggerSources";
-import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from "../constants/agentTools";
-import type { RunVerb } from "../types/runVerb";
-import type { AgentToolAuth, AgentToolCall, AgentToolExecutor } from "../types/tools";
+import { EFFECT_VERB } from '../../runtime/effects/constants/effectVerbs';
+import type { VerbCtx } from '../../runtime/effects/verbs/types/verbDescriptor';
+import { TRIGGER_SOURCE } from '../../runtime/triggers/constants/triggerSources';
+import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../constants/agentTools';
+import type { RunVerb } from '../types/runVerb';
+import type { AgentToolAuth, AgentToolCall, AgentToolExecutor } from '../types/tools';
 
 /**
  * `create_change_request` (task 13, design §4.2 — C4/use case 4): the agent

@@ -22,19 +22,13 @@
  * Requires the starter templates to exist — open the app once first (they seed
  * at migration time), or `node scripts/seed-demo-flow.mjs` for the built-in loop demo.
  */
-import {
-  deleteFlowCascadePg,
-  minsAgo,
-  now,
-  openSeedPrisma,
-  uid,
-} from "./lib/seed-db.mjs";
+import { deleteFlowCascadePg, minsAgo, now, openSeedPrisma, uid } from './lib/seed-db.mjs';
 
-const TEMPLATE_ID = "tpl_release_notify";
-const FLOW_NAME_DONE = "DEMO custom: release notes shipped";
-const FLOW_NAME_SKIP = "DEMO custom: notes dropped";
-const TASK_ID = "demo-201";
-const RESET = process.argv.includes("--reset");
+const TEMPLATE_ID = 'tpl_release_notify';
+const FLOW_NAME_DONE = 'DEMO custom: release notes shipped';
+const FLOW_NAME_SKIP = 'DEMO custom: notes dropped';
+const TASK_ID = 'demo-201';
+const RESET = process.argv.includes('--reset');
 
 const { prisma } = openSeedPrisma();
 
@@ -51,7 +45,9 @@ No config changes required; delivery status is visible per event in the admin ta
 
 const template = await prisma.flowTemplate.findUnique({ where: { id: TEMPLATE_ID } });
 if (!template) {
-  console.error(`starter template "${TEMPLATE_ID}" not found — open the app once (npm run dev) so migrations seed the starters`);
+  console.error(
+    `starter template "${TEMPLATE_ID}" not found — open the app once (npm run dev) so migrations seed the starters`
+  );
   process.exit(1);
 }
 
@@ -73,47 +69,47 @@ async function reset() {
 
 if (RESET) {
   await reset();
-  console.log("custom demo reset done");
+  console.log('custom demo reset done');
   process.exit(0);
 }
 
 await reset();
 
 // ── task ───────────────────────────────────────────────────────────────────
-const repo = await prisma.repo.findFirst({ orderBy: { createdAt: "asc" } });
+const repo = await prisma.repo.findFirst({ orderBy: { createdAt: 'asc' } });
 await prisma.task.create({
   data: {
     id: TASK_ID,
-    type: "jira",
-    key: "DEMO-201",
-    summary: "Custom-flow demo — webhook retry release notes",
-    description: "Demo task for the custom-flow seed: release notes drafted, decided, notified.",
-    status: "Done",
-    issueType: "Story",
-    priority: "Medium",
+    type: 'jira',
+    key: 'DEMO-201',
+    summary: 'Custom-flow demo — webhook retry release notes',
+    description: 'Demo task for the custom-flow seed: release notes drafted, decided, notified.',
+    status: 'Done',
+    issueType: 'Story',
+    priority: 'Medium',
     repoUrl: repo?.cloudUrl ?? null,
-    externalUrl: "https://jira.example.com/browse/DEMO-201",
+    externalUrl: 'https://jira.example.com/browse/DEMO-201',
     raw: JSON.stringify({ demo: true }),
     fields: {},
     syncedAt: now(),
   },
 });
-console.log("task DEMO-201 inserted");
+console.log('task DEMO-201 inserted');
 
 // ── flow factory (mirrors FlowEngine.create()'s node snapshot; flows.status
 //    'done' — the demo flow is complete, so nothing blocks template edits) ────
 async function makeFlow(name, min) {
-  const flowId = uid("flow_");
+  const flowId = uid('flow_');
   const ts = minsAgo(min);
   await prisma.flow.create({
     data: {
       id: flowId,
       taskId: TASK_ID,
       name,
-      status: "done",
-      repoUrl: repo?.cloudUrl ?? "https://gitlab.example.com/acme/webapp",
+      status: 'done',
+      repoUrl: repo?.cloudUrl ?? 'https://gitlab.example.com/acme/webapp',
       repoId: repo?.id ?? null,
-      executionMode: "cloud",
+      executionMode: 'cloud',
       templateId: TEMPLATE_ID,
       triggerPayload: {},
       createdAt: ts,
@@ -124,12 +120,12 @@ async function makeFlow(name, min) {
   // type mirrors FlowEngine.create(): the node_templates row id backing the
   // instance (declarative kinds resolve the runtime def by that id)
   const typeOf = {
-    release_notes: "nt_st_release_notes",
-    ship_decision: "nt_st_ship_decision",
-    notify: "nt_st_notify",
+    release_notes: 'nt_st_release_notes',
+    ship_decision: 'nt_st_ship_decision',
+    notify: 'nt_st_notify',
   };
-  for (const key of ["release_notes", "ship_decision", "notify"]) {
-    const nid = uid("node_");
+  for (const key of ['release_notes', 'ship_decision', 'notify']) {
+    const nid = uid('node_');
     nodeIds[key] = nid;
     const type = (await prisma.nodeTemplate.findUnique({ where: { id: typeOf[key] } }))?.id ?? key;
     await prisma.node.create({
@@ -140,8 +136,8 @@ async function makeFlow(name, min) {
         type,
         label: null,
         config: {},
-        joinMode: "all",
-        status: "pending",
+        joinMode: 'all',
+        status: 'pending',
         createdAt: ts,
         updatedAt: ts,
       },
@@ -153,10 +149,10 @@ async function makeFlow(name, min) {
 const ev = (flowId, msg, m, nodeId = null) =>
   prisma.event.create({
     data: {
-      id: uid("ev_"),
+      id: uid('ev_'),
       flowId,
       nodeId,
-      type: "lifecycle",
+      type: 'lifecycle',
       message: msg,
       createdAt: minsAgo(m),
     },
@@ -165,32 +161,32 @@ const ev = (flowId, msg, m, nodeId = null) =>
 // ── act 1: notes shipped — every node done, the notify branch taken ──────────
 const { flowId: f1, nodeIds: n1 } = await makeFlow(FLOW_NAME_DONE, 58);
 
-const art1 = uid("art_");
+const art1 = uid('art_');
 await prisma.artifact.create({
   data: {
     id: art1,
     nodeId: n1.release_notes,
     flowId: f1,
-    kind: "markdown",
+    kind: 'markdown',
     version: 1,
     content: NOTES,
     meta: null,
-    status: "draft",
+    status: 'draft',
     feedback: null,
     createdAt: minsAgo(48),
   },
 });
 await prisma.node.update({
   where: { id: n1.release_notes },
-  data: { status: "done", output: { markdown: NOTES }, updatedAt: minsAgo(47) },
+  data: { status: 'done', output: { markdown: NOTES }, updatedAt: minsAgo(47) },
 });
-await ev(f1, "release notes drafted (agent node, markdown artifact)", 48, n1.release_notes);
+await ev(f1, 'release notes drafted (agent node, markdown artifact)', 48, n1.release_notes);
 
 await prisma.node.update({
   where: { id: n1.ship_decision },
   data: {
-    status: "done",
-    output: { chosen: ["send"], rationale: "manual pick: good enough to notify" },
+    status: 'done',
+    output: { chosen: ['send'], rationale: 'manual pick: good enough to notify' },
     updatedAt: minsAgo(40),
   },
 });
@@ -198,51 +194,51 @@ await ev(f1, "decision 'ship_decision': send — notify branch taken", 40, n1.sh
 
 await prisma.node.update({
   where: { id: n1.notify },
-  data: { status: "done", output: { status: 200, ok: true }, updatedAt: minsAgo(38) },
+  data: { status: 'done', output: { status: 200, ok: true }, updatedAt: minsAgo(38) },
 });
-await ev(f1, "notify delivered (http node) — 200", 38, n1.notify);
-await ev(f1, "flow complete", 38);
+await ev(f1, 'notify delivered (http node) — 200', 38, n1.notify);
+await ev(f1, 'flow complete', 38);
 
 console.log(`flow #1 created: ${f1} → decision chose send`);
 
 // ── act 2: notes dropped — the notify branch resolves inactive → skipped ─────
 const { flowId: f2, nodeIds: n2 } = await makeFlow(FLOW_NAME_SKIP, 30);
 
-const art2 = uid("art_");
+const art2 = uid('art_');
 await prisma.artifact.create({
   data: {
     id: art2,
     nodeId: n2.release_notes,
     flowId: f2,
-    kind: "markdown",
+    kind: 'markdown',
     version: 1,
     content: NOTES,
     meta: null,
-    status: "draft",
+    status: 'draft',
     feedback: null,
     createdAt: minsAgo(24),
   },
 });
 await prisma.node.update({
   where: { id: n2.release_notes },
-  data: { status: "done", output: { markdown: NOTES }, updatedAt: minsAgo(23) },
+  data: { status: 'done', output: { markdown: NOTES }, updatedAt: minsAgo(23) },
 });
-await ev(f2, "release notes drafted (agent node, markdown artifact)", 24, n2.release_notes);
+await ev(f2, 'release notes drafted (agent node, markdown artifact)', 24, n2.release_notes);
 
 await prisma.node.update({
   where: { id: n2.ship_decision },
   data: {
-    status: "done",
-    output: { chosen: ["drop"], rationale: "manual pick: not ready to send" },
+    status: 'done',
+    output: { chosen: ['drop'], rationale: 'manual pick: not ready to send' },
     updatedAt: minsAgo(18),
   },
 });
 await prisma.node.update({
   where: { id: n2.notify },
-  data: { status: "skipped", updatedAt: minsAgo(18) },
+  data: { status: 'skipped', updatedAt: minsAgo(18) },
 });
 await ev(f2, "decision 'ship_decision': drop — notify skipped", 18, n2.ship_decision);
-await ev(f2, "flow complete", 18);
+await ev(f2, 'flow complete', 18);
 
 console.log(`flow #2 created: ${f2} → decision chose drop, notify skipped`);
 

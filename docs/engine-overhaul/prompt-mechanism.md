@@ -42,10 +42,10 @@ The problem is not the bones. It is everything bolted around them.
 
 ### F1 — Two incompatible variable universes
 
-| Universe | Renderer | Variable shape | Used by |
-|---|---|---|---|
-| Library vars | `PromptLibrary.render` (`promptLibrary.ts:50-52`) — flat `\{\{\w+\}\}`, missing → `""` silently | `ticket`, `ticket_key`, `dev_instructions`, `guidance`, … | the 7 built-in templates |
-| Flow-context vars | `TemplateRenderer` (`nodes/shared/templateRenderer.ts`) — dot paths + `{{secrets.*}}` | `{{input.*}}`, `{{task.*}}`, `{{nodes.<key>.output.*}}`, `{{trigger.payload.*}}`, `{{flow.*}}`, `{{repo.*}}` | declarative agent / decision / http |
+| Universe          | Renderer                                                                                        | Variable shape                                                                                               | Used by                             |
+| ----------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | ----------------------------------- |
+| Library vars      | `PromptLibrary.render` (`promptLibrary.ts:50-52`) — flat `\{\{\w+\}\}`, missing → `""` silently | `ticket`, `ticket_key`, `dev_instructions`, `guidance`, …                                                    | the 7 built-in templates            |
+| Flow-context vars | `TemplateRenderer` (`nodes/shared/templateRenderer.ts`) — dot paths + `{{secrets.*}}`           | `{{input.*}}`, `{{task.*}}`, `{{nodes.<key>.output.*}}`, `{{trigger.payload.*}}`, `{{flow.*}}`, `{{repo.*}}` | declarative agent / decision / http |
 
 Same `{{...}}` syntax, different resolution semantics, different vocabularies — and both are
 shown in the same editor (`PromptSectionField` renders both the built-in body and declarative
@@ -53,11 +53,11 @@ prompts). A user learns one grammar and it silently fails on the other surface.
 
 ### F2 — Same concept, different names (the headline inconsistency)
 
-| Concept | Names in use | Anchors |
-|---|---|---|
+| Concept                 | Names in use                                                                                                                                     | Anchors                                                                                                                                                                   |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Developer chat guidance | `instructions` (build, review) · `dev_instructions` (resolve) · `guidance` (pipeline schema + template) · `feedback` (plan_refine, build_refine) | `buildPromptAssembler.ts:64-67`, `reviewNode.ts:187-192`, `resolveNode.ts:232`, `gateFixRunner.ts:72-74`, `pipeline/schema.ts:14`, `planPrompt.ts:25`, `buildNode.ts:223` |
-| The task | opaque `ticket` block (plan, build) vs split `ticket_key` / `ticket_summary` / `ticket_prd` / `ticket_type` (review) | `flowContextHelper.ts:69-84`, `reviewNode.ts:196-201` — review's own comment calls them "legacy names, kept verbatim" |
-| Wrap-up prefix copy | `"Extra review focus from the developer: …"` / `"Developer guidance: …"` / `"Developer instructions: …"` | three hand-written prefixes for the same idea |
+| The task                | opaque `ticket` block (plan, build) vs split `ticket_key` / `ticket_summary` / `ticket_prd` / `ticket_type` (review)                             | `flowContextHelper.ts:69-84`, `reviewNode.ts:196-201` — review's own comment calls them "legacy names, kept verbatim"                                                     |
+| Wrap-up prefix copy     | `"Extra review focus from the developer: …"` / `"Developer guidance: …"` / `"Developer instructions: …"`                                         | three hand-written prefixes for the same idea                                                                                                                             |
 
 ### F3 — Correctness bugs the inconsistency already caused
 
@@ -129,7 +129,7 @@ export interface PromptVarDef {
   label: string;
   /** Popover row subtitle + hover: where the value comes from. */
   description: string;
-  group: "task" | "mr" | "run" | "dev" | "engine";
+  group: 'task' | 'mr' | 'run' | 'dev' | 'engine';
   /** Template assembly fails loudly (typed PromptVarError) when unresolvable. */
   required: boolean;
   /** Rendered only inside locked blocks (e.g. {{contract}}) — never offered in the popover. */
@@ -160,30 +160,30 @@ The prefixes deliberately mirror the declarative grammar (`task.*`, `nodes.*`, �
 learns **one** namespace across all surfaces. Flat names stay flat where they are single
 blocks; the dot groups the family.
 
-| Old | New | Notes |
-|---|---|---|
-| `ticket` (opaque block) | `task.context` | the fenced task block from `taskContext` — one provider |
-| `ticket_key` | `task.key` | |
-| `ticket_summary` | `task.summary` | |
-| `ticket_prd` | `task.context` | the PRD split was retired — the full description rides the fenced `task.context` block |
-| `ticket_type` | `task.type` | |
-| `instructions` (build) | `run.implementNote` | engine-computed (mode instructions + setup advisory) — NOT developer guidance; the developer's build input rides `build_refine` |
-| `dev_instructions` (resolve) | `dev.message` | |
-| `guidance` (pipeline) | `dev.message` | also unifies the schema field vs template var split (F2) |
-| `feedback` (plan_refine, build_refine) | `dev.message` | |
-| `instructions` prefix copy | owned by the `dev.message` provider | one wrap-up sentence, written once |
-| `context` (plan) | `plan.context` | plan-family-specific assembly (task block + hand edits) |
-| `diff` | `mr.diff` | |
-| `comments` | `mr.comments` | |
-| `branch` | `run.branch` | declared for `pipeline_fix`; build stops passing it (F3.5) |
-| `instructions` (pipeline fix rules — engine checkout note, NOT dev guidance) | `run.checkoutNote` | engine-computed local-mode checkout instruction from `fixInstructions.ts` |
-| `mode` | `run.mode` | build stops passing it unless a template references it |
-| `logs` | `ci.logs` | |
-| `pipelineId` | `ci.pipelineId` | lowerCamelCase inside a family |
-| `setup_note` | `run.setupNote` | single author — see §3.4 |
-| `contract` | `engine.contract` | internal-only |
-| `checklist` | `plan.checklist` | |
-| `plan` (approved plan block) | `plan.approved` | |
+| Old                                                                          | New                                 | Notes                                                                                                                           |
+| ---------------------------------------------------------------------------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `ticket` (opaque block)                                                      | `task.context`                      | the fenced task block from `taskContext` — one provider                                                                         |
+| `ticket_key`                                                                 | `task.key`                          |                                                                                                                                 |
+| `ticket_summary`                                                             | `task.summary`                      |                                                                                                                                 |
+| `ticket_prd`                                                                 | `task.context`                      | the PRD split was retired — the full description rides the fenced `task.context` block                                          |
+| `ticket_type`                                                                | `task.type`                         |                                                                                                                                 |
+| `instructions` (build)                                                       | `run.implementNote`                 | engine-computed (mode instructions + setup advisory) — NOT developer guidance; the developer's build input rides `build_refine` |
+| `dev_instructions` (resolve)                                                 | `dev.message`                       |                                                                                                                                 |
+| `guidance` (pipeline)                                                        | `dev.message`                       | also unifies the schema field vs template var split (F2)                                                                        |
+| `feedback` (plan_refine, build_refine)                                       | `dev.message`                       |                                                                                                                                 |
+| `instructions` prefix copy                                                   | owned by the `dev.message` provider | one wrap-up sentence, written once                                                                                              |
+| `context` (plan)                                                             | `plan.context`                      | plan-family-specific assembly (task block + hand edits)                                                                         |
+| `diff`                                                                       | `mr.diff`                           |                                                                                                                                 |
+| `comments`                                                                   | `mr.comments`                       |                                                                                                                                 |
+| `branch`                                                                     | `run.branch`                        | declared for `pipeline_fix`; build stops passing it (F3.5)                                                                      |
+| `instructions` (pipeline fix rules — engine checkout note, NOT dev guidance) | `run.checkoutNote`                  | engine-computed local-mode checkout instruction from `fixInstructions.ts`                                                       |
+| `mode`                                                                       | `run.mode`                          | build stops passing it unless a template references it                                                                          |
+| `logs`                                                                       | `ci.logs`                           |                                                                                                                                 |
+| `pipelineId`                                                                 | `ci.pipelineId`                     | lowerCamelCase inside a family                                                                                                  |
+| `setup_note`                                                                 | `run.setupNote`                     | single author — see §3.4                                                                                                        |
+| `contract`                                                                   | `engine.contract`                   | internal-only                                                                                                                   |
+| `checklist`                                                                  | `plan.checklist`                    |                                                                                                                                 |
+| `plan` (approved plan block)                                                 | `plan.approved`                     |                                                                                                                                 |
 
 Rules:
 
@@ -205,10 +205,10 @@ Each node kind gets one builder file next to its prompt assembler
 // lib/engine/nodes/kinds/build/buildPromptContext.ts
 export function buildBuildPromptContext(ctx: FlowContext, input: BuildInput): PromptVars {
   return {
-    "task.context": taskVars.context(ctx),
-    "dev.message": devVars.message(input.instructions),   // provider owns the prefix copy
-    "plan.approved": buildVars.approvedPlan(ctx),
-    "plan.checklist": buildVars.checklist(ctx.flow.id),
+    'task.context': taskVars.context(ctx),
+    'dev.message': devVars.message(input.instructions), // provider owns the prefix copy
+    'plan.approved': buildVars.approvedPlan(ctx),
+    'plan.checklist': buildVars.checklist(ctx.flow.id),
   };
 }
 ```
@@ -226,10 +226,10 @@ the registry's key union).
 ### 3.4 Single assembly — no post-assembly mutation
 
 - `PromptLibrary.assemblePrompt` gains **dynamic internal blocks**: a template may declare
-  block *factories* evaluated at assembly time, so the agent tools block
+  block _factories_ evaluated at assembly time, so the agent tools block
   (`agentToolsBlock`, `toolsPromptBlock.ts:19-46`) and the setup advisory become ordinary
   internal blocks on their templates/run paths instead of `\`${prompt}\n\n${block}\``
-  concatenation (`agentRunNode.ts:194`, `buildNode.ts:232`). Preview == run for agent prompts.
+concatenation (`agentRunNode.ts:194`, `buildNode.ts:232`). Preview == run for agent prompts.
 - The setup advisory gets **one author** (`run.setupNote` provider + the harness keeps only
   its worktree-ensuring role); the `agentRunner.ts:88-91` duplicate append is deleted.
 - The review instructions-drop bug (F3.1) disappears structurally: `dev.message` renders in the
@@ -243,7 +243,7 @@ the registry's key union).
 - `render` resolves only registered names. **Unknown `{{var}}` in any rendered text → lint
   error in the editor (underline + reason, reusing `invalidRefs`) and a warning line in the
   preview payload; unknown var in engine-authored template text → arch-test failure.**
-- Missing *required* var at run time → typed `PromptVarError` (extends the engine's typed
+- Missing _required_ var at run time → typed `PromptVarError` (extends the engine's typed
   error family), mapped to a node failure event — no silent `""`.
 - New arch test (mirrors `tests/architecture/noRawSqlOutsideContainment.test.ts`):
   1. every `{{var}}` appearing in any template text is registered;
@@ -294,7 +294,7 @@ Approach (decided): **one-time migration, no alias map.**
   seed-script safety rules) rewrites `{{old}}` → `{{new}}` occurrences inside those four config
   keys only — string-token rewrite of `\{\{\s*old_name\s*\}\}`, including in template YAML where
   `FlowTemplateNode.config` carries prompts.
-- Idempotency: after the engine rename ships, old names are *invalid* by the strict renderer
+- Idempotency: after the engine rename ships, old names are _invalid_ by the strict renderer
   (§3.5) — the migration is verified by a test asserting no stored config contains an
   unregistered `{{var}}`.
 - **`{{instructions}}` is context-dependent** (found during P1): on review/resolve/plan bodies
@@ -319,16 +319,16 @@ Approach (decided): **one-time migration, no alias map.**
 
 ## 6. Template-by-template consequences (summary)
 
-| Template | Body change | Internal blocks change |
-|---|---|---|
-| `plan` | `{{ticket}}` → `{{task.context}}`, `{{ticket_type}}` → `{{task.type}}`; drop `feedback` from `variables` | contract unchanged (schema-generated); `plan.context` data block |
-| `plan_refine` | `{{feedback}}` → `{{dev.message}}`, `{{context}}` → `{{plan.context}}` | unchanged |
-| `build` | `{{instructions}}` → `{{dev.message}}`, `{{ticket}}` → `{{task.context}}`, `{{plan}}` → `{{plan.approved}}`, `{{checklist}}` → `{{plan.checklist}}`; stop passing `branch`/`mode` until referenced | checklist block stays; setup advisory becomes a dynamic block |
-| `build_refine` | `{{feedback}}` → `{{dev.message}}` | setup advisory becomes a dynamic block |
-| `review` | body stays `{{dev.message}}`; role framing ("You are a senior engineer…") moves from the locked contract into the editable body (matching resolve's pattern) | contract references `{{task.type}} {{task.key}}`; data blocks `{{task.context}}`, `Diff: {{mr.diff}}` |
-| `resolve` | `{{dev_instructions}}` → `{{dev.message}}`, `{{branch}}` → `{{run.branch}}` | `{{contract}}` → `{{engine.contract}}` (internal), `{{comments}}` → `{{mr.comments}}`, `{{setup_note}}` → `{{run.setupNote}}` |
-| `pipeline_fix` | `{{guidance}}` → `{{dev.message}}`, `{{branch}}` → `{{run.branch}}`, `#{{pipelineId}}` → `#{{ci.pipelineId}}` | `{{logs}}` → `{{ci.logs}}` |
-| agent (declarative) | config `prompt` keeps flow-context refs | tools block becomes a dynamic internal block on the run path |
+| Template            | Body change                                                                                                                                                                                        | Internal blocks change                                                                                                        |
+| ------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `plan`              | `{{ticket}}` → `{{task.context}}`, `{{ticket_type}}` → `{{task.type}}`; drop `feedback` from `variables`                                                                                           | contract unchanged (schema-generated); `plan.context` data block                                                              |
+| `plan_refine`       | `{{feedback}}` → `{{dev.message}}`, `{{context}}` → `{{plan.context}}`                                                                                                                             | unchanged                                                                                                                     |
+| `build`             | `{{instructions}}` → `{{dev.message}}`, `{{ticket}}` → `{{task.context}}`, `{{plan}}` → `{{plan.approved}}`, `{{checklist}}` → `{{plan.checklist}}`; stop passing `branch`/`mode` until referenced | checklist block stays; setup advisory becomes a dynamic block                                                                 |
+| `build_refine`      | `{{feedback}}` → `{{dev.message}}`                                                                                                                                                                 | setup advisory becomes a dynamic block                                                                                        |
+| `review`            | body stays `{{dev.message}}`; role framing ("You are a senior engineer…") moves from the locked contract into the editable body (matching resolve's pattern)                                       | contract references `{{task.type}} {{task.key}}`; data blocks `{{task.context}}`, `Diff: {{mr.diff}}`                         |
+| `resolve`           | `{{dev_instructions}}` → `{{dev.message}}`, `{{branch}}` → `{{run.branch}}`                                                                                                                        | `{{contract}}` → `{{engine.contract}}` (internal), `{{comments}}` → `{{mr.comments}}`, `{{setup_note}}` → `{{run.setupNote}}` |
+| `pipeline_fix`      | `{{guidance}}` → `{{dev.message}}`, `{{branch}}` → `{{run.branch}}`, `#{{pipelineId}}` → `#{{ci.pipelineId}}`                                                                                      | `{{logs}}` → `{{ci.logs}}`                                                                                                    |
+| agent (declarative) | config `prompt` keeps flow-context refs                                                                                                                                                            | tools block becomes a dynamic internal block on the run path                                                                  |
 
 ## 7. Test plan
 
@@ -344,12 +344,12 @@ Approach (decided): **one-time migration, no alias map.**
 
 ## 8. Risks
 
-| Risk | Mitigation |
-|---|---|
-| Stored bodies broken by rename | §4 migration ships before strict rendering; test 7c gates it |
+| Risk                                                                            | Mitigation                                                                                                                                |
+| ------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Stored bodies broken by rename                                                  | §4 migration ships before strict rendering; test 7c gates it                                                                              |
 | Prompt-behavior drift from renamed/prefix-copy text (model-facing copy changes) | copy changes are intentionally minimal — same sentences, new tokens; snapshot the assembled default prompts before/after in a review test |
-| Scope creep into `TemplateRenderer` | P4 is explicitly optional and separately reviewed |
-| Deleted PromptModal docs confusion | stale doc fixes bundled with P1 (F4) |
+| Scope creep into `TemplateRenderer`                                             | P4 is explicitly optional and separately reviewed                                                                                         |
+| Deleted PromptModal docs confusion                                              | stale doc fixes bundled with P1 (F4)                                                                                                      |
 
 ## 9. Phased plan (each phase ends with `npm run check` + build green)
 
@@ -398,11 +398,11 @@ Approach (decided): **one-time migration, no alias map.**
 
 ## 10. Decisions
 
-| # | Question | Decision |
-|---|---|---|
-| D1 | Pipeline chat schema field `guidance` (`pipeline/schema.ts:14`) — rename or map? | **Rename to `message`.** Consistency wins: the chat payload field and the template variable are `dev.message` end to end. |
-| D2 | Custom prompt bodies without a `{{dev.message}}` ref — drop or re-attach the developer's typed guidance? | **Re-attach as a `dev` internal data block** (Path 2 only). See the analysis below. |
-| D3 | Dotted names (`task.context`) vs flat snake_case (`task_context`)? | **Dotted.** Matches the declarative flow-context grammar — one namespace to learn. |
+| #   | Question                                                                                                 | Decision                                                                                                                  |
+| --- | -------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Pipeline chat schema field `guidance` (`pipeline/schema.ts:14`) — rename or map?                         | **Rename to `message`.** Consistency wins: the chat payload field and the template variable are `dev.message` end to end. |
+| D2  | Custom prompt bodies without a `{{dev.message}}` ref — drop or re-attach the developer's typed guidance? | **Re-attach as a `dev` internal data block** (Path 2 only). See the analysis below.                                       |
+| D3  | Dotted names (`task.context`) vs flat snake_case (`task_context`)?                                       | **Dotted.** Matches the declarative flow-context grammar — one namespace to learn.                                        |
 
 ### D1 note — rename of `PipelineInput.guidance` → `message`
 
@@ -418,7 +418,7 @@ alias; flag the release note.
 `reviewNode.ts:205-210` (and the same shape on the other kinds) distinguishes:
 
 - **Path 1 — verbatim override** (`promptIsBody: false`, line 209): the chat composer's message
-  *is* the entire prompt. `dev.message` and the body are the same text here — re-attaching
+  _is_ the entire prompt. `dev.message` and the body are the same text here — re-attaching
   would duplicate it. Unchanged; already correct.
 - **Path 2 — body override** (`promptIsBody: true`, line 208, fed by the `prompt_body` knob or a
   custom first-turn body): the custom text replaces only the editable body; locked blocks
@@ -443,44 +443,44 @@ of the assembled prompt; "internal blocks" = rules / contract / data appended af
 
 ### 11.1 Run-path cases (built-in kinds)
 
-| # | Scenario | Inputs | Target prompt shape |
-|---|---|---|---|
-| R1 | Default run, no developer input | no `prompt`, no `dev.message` | default body rendered with empty `dev.message` slot; internal blocks as authored; run-data slots carry real values |
-| R2 | Default run with guidance typed | `message` set, no `prompt` | `dev.message` renders in the body's own placeholder (one provider owns the prefix copy); blocks unchanged |
-| R3 | Chat first turn, message sent as-is | `prompt = <composer text>`, `promptIsBody: true` | composer text **is** the body; locked blocks re-append after it |
-| R4 | Chat first turn + separate guidance field | `prompt` + `message` both set | composer text is the body; guidance re-attached as `[dev]` when the body has no `{{dev.message}}` ref |
-| R5 | `prompt_body` knob, body references `{{dev.message}}` | config override containing the ref | ref renders in place; **no** extra `[dev]` block |
-| R6 | `prompt_body` knob, body omits the ref | config override without the ref | custom body + `[dev]` re-attach (D2) — visible in preview, never silent |
-| R7 | Verbatim full-prompt override (programmatic / legacy modal path) | `prompt`, `promptIsBody: false` | sent as-is, no blocks — **⚠ flagged, see 11.4** |
-| R8 | Refine turn (build_refine, plan_refine) | chat feedback | `dev.message` = the feedback; body is the refine framing; contract re-appends (plan family) |
-| R9 | Retry after unparseable output | retry rebuild | recorded prompt fields stripped (`retryPromptRebuild.ts`), prompt re-assembled from templates + retry feedback body + contract |
-| R10 | Run-data slot empty (no diff / no comments / no logs) | host returns nothing | explicit placeholder per template (`"(logs unavailable)"` precedent); `resolve` with zero comments → `"decisions": []` per contract |
-| R11 | Run-data cap bites | large diff / task description / comment body | fenced `untrustedData` output + one truncation log event (existing behaviour, unchanged) |
-| R12 | Preview vs run parity | any of R1-R6, R8 | `previewFor(...).final` byte-equal to the recorded `nodes.input.prompt` — extends today's I7 to agent-kind prompts (tools block inside assembly) |
+| #   | Scenario                                                         | Inputs                                           | Target prompt shape                                                                                                                              |
+| --- | ---------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| R1  | Default run, no developer input                                  | no `prompt`, no `dev.message`                    | default body rendered with empty `dev.message` slot; internal blocks as authored; run-data slots carry real values                               |
+| R2  | Default run with guidance typed                                  | `message` set, no `prompt`                       | `dev.message` renders in the body's own placeholder (one provider owns the prefix copy); blocks unchanged                                        |
+| R3  | Chat first turn, message sent as-is                              | `prompt = <composer text>`, `promptIsBody: true` | composer text **is** the body; locked blocks re-append after it                                                                                  |
+| R4  | Chat first turn + separate guidance field                        | `prompt` + `message` both set                    | composer text is the body; guidance re-attached as `[dev]` when the body has no `{{dev.message}}` ref                                            |
+| R5  | `prompt_body` knob, body references `{{dev.message}}`            | config override containing the ref               | ref renders in place; **no** extra `[dev]` block                                                                                                 |
+| R6  | `prompt_body` knob, body omits the ref                           | config override without the ref                  | custom body + `[dev]` re-attach (D2) — visible in preview, never silent                                                                          |
+| R7  | Verbatim full-prompt override (programmatic / legacy modal path) | `prompt`, `promptIsBody: false`                  | sent as-is, no blocks — **⚠ flagged, see 11.4**                                                                                                  |
+| R8  | Refine turn (build_refine, plan_refine)                          | chat feedback                                    | `dev.message` = the feedback; body is the refine framing; contract re-appends (plan family)                                                      |
+| R9  | Retry after unparseable output                                   | retry rebuild                                    | recorded prompt fields stripped (`retryPromptRebuild.ts`), prompt re-assembled from templates + retry feedback body + contract                   |
+| R10 | Run-data slot empty (no diff / no comments / no logs)            | host returns nothing                             | explicit placeholder per template (`"(logs unavailable)"` precedent); `resolve` with zero comments → `"decisions": []` per contract              |
+| R11 | Run-data cap bites                                               | large diff / task description / comment body     | fenced `untrustedData` output + one truncation log event (existing behaviour, unchanged)                                                         |
+| R12 | Preview vs run parity                                            | any of R1-R6, R8                                 | `previewFor(...).final` byte-equal to the recorded `nodes.input.prompt` — extends today's I7 to agent-kind prompts (tools block inside assembly) |
 
 ### 11.2 Variable-resolution cases
 
-| # | Scenario | Expected |
-|---|---|---|
-| V1 | Registered var, value available | rendered value, normalized (`normalizeBlock`) |
-| V2 | Registered var, no value this run | explicit placeholder or empty — declared per var (`required` vs optional), never a hidden `""` |
-| V3 | `required` var unresolvable at run time | typed `PromptVarError` → node failure event; no silent empty |
-| V4 | Unregistered `{{var}}` in a **user** body | lint error in the editor (underline + reason) + warning in the preview payload |
-| V5 | Unregistered `{{var}}` in **engine-authored** template text | arch-test failure (build-time, §3.5) |
-| V6 | `internal` var (`engine.contract`) | rendered only inside locked blocks; never offered in the popover payload |
-| V7 | Flow-context ref (`{{task.summary}}`, `{{nodes.x.output.y}}`) in a **declarative** body | resolves via `TemplateRenderer` + `buildFlowContext` (unchanged) |
-| V8 | Flow-context ref in a **built-in** body | not legal (different renderer) — the popover must not offer it and the linter must flag it (fixes F3.2's silent-braces outcome) |
+| #   | Scenario                                                                                | Expected                                                                                                                        |
+| --- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| V1  | Registered var, value available                                                         | rendered value, normalized (`normalizeBlock`)                                                                                   |
+| V2  | Registered var, no value this run                                                       | explicit placeholder or empty — declared per var (`required` vs optional), never a hidden `""`                                  |
+| V3  | `required` var unresolvable at run time                                                 | typed `PromptVarError` → node failure event; no silent empty                                                                    |
+| V4  | Unregistered `{{var}}` in a **user** body                                               | lint error in the editor (underline + reason) + warning in the preview payload                                                  |
+| V5  | Unregistered `{{var}}` in **engine-authored** template text                             | arch-test failure (build-time, §3.5)                                                                                            |
+| V6  | `internal` var (`engine.contract`)                                                      | rendered only inside locked blocks; never offered in the popover payload                                                        |
+| V7  | Flow-context ref (`{{task.summary}}`, `{{nodes.x.output.y}}`) in a **declarative** body | resolves via `TemplateRenderer` + `buildFlowContext` (unchanged)                                                                |
+| V8  | Flow-context ref in a **built-in** body                                                 | not legal (different renderer) — the popover must not offer it and the linter must flag it (fixes F3.2's silent-braces outcome) |
 
 ### 11.3 Migration cases (stored config bodies)
 
-| # | Scenario | Expected |
-|---|---|---|
-| M1 | Each old name in each config key (`prompt_body`, `prompt`, `fix_prompt_body`, `question`) across `Node.config`, `FlowTemplateNode.config`, `NodeTemplate.config` | rewritten to the canonical dotted name |
-| M2 | Whitespace-padded token `{{ dev_instructions }}` | rewritten (regex tolerates inner whitespace) |
-| M3 | Old name appearing as prose, not a token (`"fill in dev_instructions below"`) | untouched — only `\{\{...\}\}` tokens rewrite |
-| M4 | Idempotent re-run | second pass is a no-op (no unregistered var remains — test 7c) |
-| M5 | Recorded past-run inputs (`nodes.input`) | **not** migrated — they are historical records of what was sent; retry strips and rebuilds them (R9) |
-| M6 | Body referencing a var that disappears entirely (e.g. build's unused `branch`/`mode`) | flagged by V4 lint; engine does not invent a value |
+| #   | Scenario                                                                                                                                                         | Expected                                                                                             |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| M1  | Each old name in each config key (`prompt_body`, `prompt`, `fix_prompt_body`, `question`) across `Node.config`, `FlowTemplateNode.config`, `NodeTemplate.config` | rewritten to the canonical dotted name                                                               |
+| M2  | Whitespace-padded token `{{ dev_instructions }}`                                                                                                                 | rewritten (regex tolerates inner whitespace)                                                         |
+| M3  | Old name appearing as prose, not a token (`"fill in dev_instructions below"`)                                                                                    | untouched — only `\{\{...\}\}` tokens rewrite                                                        |
+| M4  | Idempotent re-run                                                                                                                                                | second pass is a no-op (no unregistered var remains — test 7c)                                       |
+| M5  | Recorded past-run inputs (`nodes.input`)                                                                                                                         | **not** migrated — they are historical records of what was sent; retry strips and rebuilds them (R9) |
+| M6  | Body referencing a var that disappears entirely (e.g. build's unused `branch`/`mode`)                                                                            | flagged by V4 lint; engine does not invent a value                                                   |
 
 ### 11.4 Flagged finding from the case walkthrough — R7 verbatim path
 

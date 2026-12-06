@@ -11,11 +11,11 @@ import {
   type NodeStatusSnapshot,
 } from '@/components/flows/notifications/utils/nodeCompletion';
 
-const node = (
-  nodeKey: string,
-  status: string,
-  overrides: Partial<NodeStatusSnapshot> = {},
-): NodeStatusSnapshot => ({ nodeKey, status, ...overrides });
+const node = (nodeKey: string, status: string, overrides: Partial<NodeStatusSnapshot> = {}): NodeStatusSnapshot => ({
+  nodeKey,
+  status,
+  ...overrides,
+});
 
 describe('notificationToggleState', () => {
   it('reports unsupported and blocked before the preference matters', () => {
@@ -36,24 +36,16 @@ describe('notificationToggleState', () => {
 
 describe('notificationToggleAction', () => {
   it('does nothing when the browser will not show alerts', () => {
-    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.UNSUPPORTED)).toBe(
-      NOTIFICATION_TOGGLE_ACTION.NONE,
-    );
-    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.BLOCKED)).toBe(
-      NOTIFICATION_TOGGLE_ACTION.NONE,
-    );
+    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.UNSUPPORTED)).toBe(NOTIFICATION_TOGGLE_ACTION.NONE);
+    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.BLOCKED)).toBe(NOTIFICATION_TOGGLE_ACTION.NONE);
   });
 
   it('asks for permission on first use and flips the preference after', () => {
     expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.PROMPT)).toBe(
-      NOTIFICATION_TOGGLE_ACTION.REQUEST_PERMISSION,
+      NOTIFICATION_TOGGLE_ACTION.REQUEST_PERMISSION
     );
-    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.ON)).toBe(
-      NOTIFICATION_TOGGLE_ACTION.DISABLE,
-    );
-    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.OFF)).toBe(
-      NOTIFICATION_TOGGLE_ACTION.ENABLE,
-    );
+    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.ON)).toBe(NOTIFICATION_TOGGLE_ACTION.DISABLE);
+    expect(notificationToggleAction(NOTIFICATION_TOGGLE_STATE.OFF)).toBe(NOTIFICATION_TOGGLE_ACTION.ENABLE);
   });
 });
 
@@ -108,13 +100,9 @@ describe('nodeTransitionsOf', () => {
 
     expect(
       nodeTransitionsOf(
-        [
-          node('a', FLOW_STATUS.RUNNING),
-          node('b', FLOW_STATUS.RUNNING),
-          node('c', FLOW_STATUS.RUNNING),
-        ],
-        after,
-      ).map((c) => c.nodeLabel),
+        [node('a', FLOW_STATUS.RUNNING), node('b', FLOW_STATUS.RUNNING), node('c', FLOW_STATUS.RUNNING)],
+        after
+      ).map(c => c.nodeLabel)
     ).toEqual(['Accessibility fix', 'Pipeline', 'c']);
   });
 });

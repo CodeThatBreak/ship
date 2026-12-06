@@ -5,8 +5,8 @@
  * from the editor so the Trigger tab can read the contract fields without
  * rendering the editor.
  */
-import type { StartContractField } from "@/modules/startContract/types";
-import { FORM_FIELD_TYPES } from "@/constants/formFieldTypes";
+import type { StartContractField } from '@/modules/startContract/types';
+import { FORM_FIELD_TYPES } from '@/constants/formFieldTypes';
 import { WAIT_FOR_SOURCES } from '../../../../../constants';
 import { parseInputContract, type ContractParse, type InputFieldRow } from '../../../../../tsSchemaLite';
 
@@ -27,29 +27,22 @@ export function parseStartContractSource(source: string): ContractParse {
 /** The contract rows → the TS-lite authoring text (`key[?]: type;` members). */
 export function startFieldsToTs(fields: StartContractField[]): string {
   return fields
-    .map((f) => {
+    .map(f => {
       const t = startFieldTypeTs(f.type);
-      return `${f.key}${f.required ? "" : "?"}: ${t};`;
+      return `${f.key}${f.required ? '' : '?'}: ${t};`;
     })
-    .join("\n");
+    .join('\n');
 }
 
 /** A field type → the TS-lite member type (`array`→unknown[], `object`→Record). */
 export function startFieldTypeTs(type: string): string {
-  return type === "array"
-    ? "unknown[]"
-    : type === "object"
-      ? "Record<string, unknown>"
-      : type;
+  return type === 'array' ? 'unknown[]' : type === 'object' ? 'Record<string, unknown>' : type;
 }
 
 /** The compiled TS rows → contract fields; label/default carried over from
  *  the previous contract by key, so the per-field extras survive edits. */
-export function buildStartContract(
-  rows: InputFieldRow[],
-  prev: StartContractField[],
-): StartContractField[] {
-  const prevByKey = new Map(prev.map((f) => [f.key, f]));
+export function buildStartContract(rows: InputFieldRow[], prev: StartContractField[]): StartContractField[] {
+  const prevByKey = new Map(prev.map(f => [f.key, f]));
   const seen = new Set<string>();
   const out: StartContractField[] = [];
   for (const r of rows) {
@@ -59,7 +52,7 @@ export function buildStartContract(
     out.push({
       key: r.key,
       label: p?.label,
-      type: r.type ?? "object",
+      type: r.type ?? 'object',
       required: Boolean(r.required),
       default: p?.default,
     });
@@ -67,17 +60,12 @@ export function buildStartContract(
   return out;
 }
 
-export function isStructuredStartContractType(
-  type: StartContractField['type'],
-): boolean {
+export function isStructuredStartContractType(type: StartContractField['type']): boolean {
   return type === FORM_FIELD_TYPES.OBJECT || type === FORM_FIELD_TYPES.ARRAY;
 }
 
 /** Convert an authored default input into the contract field's runtime value. */
-export function parseStartContractDefaultValue(
-  rawValue: string,
-  type: StartContractField['type'],
-): unknown {
+export function parseStartContractDefaultValue(rawValue: string, type: StartContractField['type']): unknown {
   if (rawValue.trim() === '') return undefined;
   if (type === FORM_FIELD_TYPES.NUMBER) {
     const numericValue = Number(rawValue);
@@ -102,10 +90,7 @@ export function formatStartContractDefaultValue(field: StartContractField): stri
 
 /** The run-context field the waited event publishes (MR / pipeline), if any. */
 export function contextFieldKeyOf(waitFor: string | undefined): string | null {
-  return waitFor
-    ? (WAIT_FOR_SOURCES.find((w) => w.value === waitFor)?.contextField?.key ??
-        null)
-    : null;
+  return waitFor ? (WAIT_FOR_SOURCES.find(w => w.value === waitFor)?.contextField?.key ?? null) : null;
 }
 
 /**
@@ -114,17 +99,11 @@ export function contextFieldKeyOf(waitFor: string | undefined): string | null {
  * declared it themselves; prepended when missing). The author never has to
  * write it in the schema box.
  */
-export function withContextFields(
-  fields: StartContractField[],
-  waitFor: string | undefined,
-): StartContractField[] {
-  const cf = waitFor
-    ? WAIT_FOR_SOURCES.find((w) => w.value === waitFor)?.contextField
-    : undefined;
+export function withContextFields(fields: StartContractField[], waitFor: string | undefined): StartContractField[] {
+  const cf = waitFor ? WAIT_FOR_SOURCES.find(w => w.value === waitFor)?.contextField : undefined;
   if (!cf) return fields;
-  const idx = fields.findIndex((f) => f.key === cf.key);
-  if (idx === -1)
-    return [{ key: cf.key, type: cf.type, required: true }, ...fields];
+  const idx = fields.findIndex(f => f.key === cf.key);
+  if (idx === -1) return [{ key: cf.key, type: cf.type, required: true }, ...fields];
   if (fields[idx].required) return fields;
   const next = [...fields];
   next[idx] = { ...fields[idx], required: true };

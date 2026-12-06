@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The editor's structural Save flow (page-local): validate → PATCH the whole
  * graph → apply the structured problems → refresh the hydrated detail (the
@@ -6,23 +6,20 @@
  * Owns the save/error surface state and the catalog epoch the palette keys
  * its cache off.
  */
-import { useCallback, useState } from "react";
-import type { UseQueryResult } from "@tanstack/react-query";
-import { useQueryClient } from "@tanstack/react-query";
-import { collectPendingDefs } from "@/components/templateEditor/draft";
-import { problemsMessage, type TemplateValidationApi } from "@/components/templateEditor/hooks/useTemplateValidation";
-import type { NodePositionsApi } from "@/components/templateEditor/hooks/useNodePositions";
-import type { TemplateDraftMachine } from "@/components/templateEditor/hooks/useTemplateDraft";
-import type { TemplateEditorDetail } from "@/types/templateEditor";
-import { queryKeys } from "@/constants/queryKeys";
-import { errorMessageOf } from "@/hooks/fetchJson";
-import { apiFetch } from "@/hooks/localApiToken";
-import { detailToDraft, positionsOf } from "./useEditorQueries";
-import {
-  editorSaveErrorFromResponse,
-  shouldAdoptServerDraftAfterSave,
-} from "../utils/editorSaveResponse";
-import { EDITOR_MESSAGES } from "../constants/editorMessages";
+import { useCallback, useState } from 'react';
+import type { UseQueryResult } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
+import { collectPendingDefs } from '@/components/templateEditor/draft';
+import { problemsMessage, type TemplateValidationApi } from '@/components/templateEditor/hooks/useTemplateValidation';
+import type { NodePositionsApi } from '@/components/templateEditor/hooks/useNodePositions';
+import type { TemplateDraftMachine } from '@/components/templateEditor/hooks/useTemplateDraft';
+import type { TemplateEditorDetail } from '@/types/templateEditor';
+import { queryKeys } from '@/constants/queryKeys';
+import { errorMessageOf } from '@/hooks/fetchJson';
+import { apiFetch } from '@/hooks/localApiToken';
+import { detailToDraft, positionsOf } from './useEditorQueries';
+import { editorSaveErrorFromResponse, shouldAdoptServerDraftAfterSave } from '../utils/editorSaveResponse';
+import { EDITOR_MESSAGES } from '../constants/editorMessages';
 
 export interface EditorSaveDeps {
   machine: TemplateDraftMachine;
@@ -47,13 +44,7 @@ export interface EditorSaveApi {
 
 export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
   const { machine, layout, validation, detailQuery, flushPendingWrites } = deps;
-  const {
-    draftRef,
-    editGenerationRef,
-    replaceDraft,
-    setDirty,
-    setNotice,
-  } = machine;
+  const { draftRef, editGenerationRef, replaceDraft, setDirty, setNotice } = machine;
   const { positions, resetPositions } = layout;
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -75,14 +66,14 @@ export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
       }
       const newNodeTemplates = collectPendingDefs(d);
       const res = await apiFetch(`/api/templates/${d.template.id}`, {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: d.template.name,
           description: d.template.description,
           trigger: d.template.trigger,
           ...(newNodeTemplates.length ? { newNodeTemplates: newNodeTemplates } : {}),
-          nodes: d.nodes.map((n) => ({
+          nodes: d.nodes.map(n => ({
             key: n.key,
             nodeTemplateId: n.nodeTemplateId,
             label: n.overrideLabel ?? null,
@@ -93,7 +84,7 @@ export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
             x: positions[n.key]?.x ?? null,
             y: positions[n.key]?.y ?? null,
           })),
-          edges: d.edges.map((e) => ({
+          edges: d.edges.map(e => ({
             from: e.from,
             to: e.to,
             kind: e.kind,
@@ -109,16 +100,11 @@ export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
         return;
       }
 
-      if (
-        shouldAdoptServerDraftAfterSave(
-          generationAtStart,
-          editGenerationRef.current,
-        )
-      ) {
+      if (shouldAdoptServerDraftAfterSave(generationAtStart, editGenerationRef.current)) {
         setNotice(EDITOR_MESSAGES.SAVED_NEW_VERSION);
         setDirty(false);
         validation.clear();
-        if (newNodeTemplates.length) setCatalogEpoch((e) => e + 1);
+        if (newNodeTemplates.length) setCatalogEpoch(e => e + 1);
         const refreshed = await detailQuery.refetch();
         if (refreshed.data) {
           replaceDraft(detailToDraft(refreshed.data).draft);

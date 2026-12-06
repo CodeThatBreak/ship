@@ -13,8 +13,6 @@
  * (`FlowEngine.completeNodeFromResult`) and mapped to `manual` + an error
  * event — the reconciler pass itself never sees a recovery throw.
  */
-import "server-only";
+import 'server-only';
 
-export type RecoveryResult =
-  | { readonly kind: "recovered" }
-  | { readonly kind: "manual"; readonly reason: string };
+export type RecoveryResult = { readonly kind: 'recovered' } | { readonly kind: 'manual'; readonly reason: string };

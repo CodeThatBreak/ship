@@ -1,6 +1,6 @@
-"use client";
-import { Markdown } from "@/components/shared/Markdown";
-import type { ArtifactPayload } from "../types/artifactPayload";
+'use client';
+import { Markdown } from '@/components/shared/Markdown';
+import type { ArtifactPayload } from '../types/artifactPayload';
 
 /** The markdown artifact body — the renderer AgentView uses for its output. */
 export const MarkdownArtifact = ({ artifact }: { artifact: ArtifactPayload }) => (

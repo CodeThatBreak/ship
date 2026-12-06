@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * Live template validation (Phase 3 + 5): the draft validates against the
  * static linter (debounced) while it's edited — the structured problems land
@@ -6,11 +6,11 @@
  * structured coordinates render as canvas badges on the offending node /
  * edge chip. Read-only built-ins never validate (nothing is editable).
  */
-import { useCallback, useRef, useState, useEffect } from "react";
-import type { LintProblem } from "@/types/templateLint";
-import { apiFetch } from "@/hooks/localApiToken";
-import { collectPendingDefs, type Draft } from "../draft";
-import { shouldApplyValidationSeq } from "../utils/validationSeq";
+import { useCallback, useRef, useState, useEffect } from 'react';
+import type { LintProblem } from '@/types/templateLint';
+import { apiFetch } from '@/hooks/localApiToken';
+import { collectPendingDefs, type Draft } from '../draft';
+import { shouldApplyValidationSeq } from '../utils/validationSeq';
 
 /** Debounce window for live validation while editing. */
 const VALIDATE_DEBOUNCE_MS = 600;
@@ -28,9 +28,7 @@ const EMPTY: ValidationProblems = { refs: {}, nodeMap: {}, edgeMap: {} };
 /** The problems joined as the readable save-blocker message (the same
  *  joined string the server throws with). */
 export function problemsMessage(problems: LintProblem[]): string {
-  return problems
-    .map((p) => (p.where ? `${p.where}: ${p.message}` : p.message))
-    .join("\n");
+  return problems.map(p => (p.where ? `${p.where}: ${p.message}` : p.message)).join('\n');
 }
 
 export interface TemplateValidationApi {
@@ -44,7 +42,7 @@ export interface TemplateValidationApi {
 }
 
 /** The POST body's node slice (the server re-lints from this shape). */
-function lintNode(n: Draft["nodes"][number]) {
+function lintNode(n: Draft['nodes'][number]) {
   return {
     key: n.key,
     nodeTemplateId: n.nodeTemplateId,
@@ -54,7 +52,7 @@ function lintNode(n: Draft["nodes"][number]) {
 }
 
 /** The POST body's edge slice. */
-function lintEdge(e: Draft["edges"][number]) {
+function lintEdge(e: Draft['edges'][number]) {
   return {
     from: e.from,
     to: e.to,
@@ -66,9 +64,7 @@ function lintEdge(e: Draft["edges"][number]) {
 
 /** The debounced live validation over the draft; read-only built-ins and
  *  missing drafts skip (nothing editable). */
-export function useTemplateValidation(
-  draft: Draft | null,
-): TemplateValidationApi {
+export function useTemplateValidation(draft: Draft | null): TemplateValidationApi {
   const [problems, setProblems] = useState<ValidationProblems>(EMPTY);
   const seqRef = useRef(0);
   const abortRef = useRef<AbortController | null>(null);
@@ -80,8 +76,7 @@ export function useTemplateValidation(
     const edgeMap: Record<number, string> = {};
     for (const p of next) {
       if (p.nodeKey) (nodeMap[p.nodeKey] ??= []).push(p.message);
-      else if (typeof p.edgeIndex === "number")
-        edgeMap[p.edgeIndex] = p.message;
+      else if (typeof p.edgeIndex === 'number') edgeMap[p.edgeIndex] = p.message;
       if (p.ref && p.nodeKey) (refs[p.nodeKey] ??= {})[p.ref] = p.message;
     }
     setProblems({ refs, nodeMap, edgeMap });
@@ -97,8 +92,8 @@ export function useTemplateValidation(
       let res: Response;
       try {
         res = await apiFetch(`/api/templates/${d.template.id}/validate`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
           signal: controller.signal,
           body: JSON.stringify({
             trigger: d.template.trigger,
@@ -109,9 +104,7 @@ export function useTemplateValidation(
         });
       } catch (e) {
         if (controller.signal.aborted) return [];
-        throw new Error(
-          e instanceof Error ? e.message : "Unable to validate the draft.",
-        );
+        throw new Error(e instanceof Error ? e.message : 'Unable to validate the draft.');
       }
 
       if (!res.ok) {
@@ -122,7 +115,7 @@ export function useTemplateValidation(
         problems?: LintProblem[];
       } | null;
       if (!parsed || !Array.isArray(parsed.problems)) {
-        throw new Error("Unable to validate the draft — invalid response.");
+        throw new Error('Unable to validate the draft — invalid response.');
       }
 
       if (!shouldApplyValidationSeq(seq, seqRef.current)) return parsed.problems;
@@ -130,7 +123,7 @@ export function useTemplateValidation(
       applyProblems(parsed.problems);
       return parsed.problems;
     },
-    [applyProblems],
+    [applyProblems]
   );
 
   // debounced while edited

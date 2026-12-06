@@ -1,10 +1,10 @@
-"use client";
-import { useState } from "react";
-import { DIFF_ATTRIBUTION, type DiffAttribution } from "../constants/diffFactMeta";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import type { PanelActionFn } from "../types/artifactRenderer";
-import { diffFactMetaOf } from "../utils/diffFactMeta";
-import { DiffBody } from "./DiffBody";
+'use client';
+import { useState } from 'react';
+import { DIFF_ATTRIBUTION, type DiffAttribution } from '../constants/diffFactMeta';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import type { PanelActionFn } from '../types/artifactRenderer';
+import { diffFactMetaOf } from '../utils/diffFactMeta';
+import { DiffBody } from './DiffBody';
 
 /**
  * Renders a unified git diff as per-file split diffs with collapsible
@@ -28,5 +28,7 @@ export const DiffView = ({ artifact, action }: { artifact: ArtifactPayload; acti
       ? artifact.content
       : (meta.alt?.raw ?? artifact.content);
 
-  return <DiffBody artifact={artifact} body={body} meta={meta} active={active} onSelect={setSelected} action={action} />;
+  return (
+    <DiffBody artifact={artifact} body={body} meta={meta} active={active} onSelect={setSelected} action={action} />
+  );
 };

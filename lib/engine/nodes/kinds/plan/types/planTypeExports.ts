@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import { type SettingSource } from '../../../../templates/schemas/mcpSources';
 

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { SDKMessage } from "@cursor/sdk";
+import type { SDKMessage } from '@cursor/sdk';
 
 /** Stream callbacks a run's consumer receives (SDK message shapes). */
 export interface StreamCallbacks {
@@ -12,7 +12,7 @@ export interface StreamCallbacks {
     status: string,
     args?: unknown,
     callId?: string,
-    extra?: { result?: unknown; truncated?: unknown },
+    extra?: { result?: unknown; truncated?: unknown }
   ) => void;
 }
 
@@ -28,21 +28,21 @@ export interface StreamCallbacks {
  */
 export const dispatchSdkMessage = (msg: SDKMessage, cb: StreamCallbacks): void => {
   switch (msg.type) {
-    case "assistant":
+    case 'assistant':
       for (const block of msg.message.content) {
-        if (block.type === "text") cb.onAssistant?.(block.text);
+        if (block.type === 'text') cb.onAssistant?.(block.text);
       }
       break;
-    case "thinking":
+    case 'thinking':
       if (msg.text) cb.onThinking?.(msg.text);
       break;
-    case "tool_call":
+    case 'tool_call':
       cb.onTool?.(msg.name, msg.status, msg.args, msg.call_id, {
         result: msg.result,
         truncated: msg.truncated,
       });
       break;
-    case "status":
+    case 'status':
       cb.onStatus?.(msg.status);
       break;
     default:

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The `diff` fact's content when the diff capture failed (the stepRollup
@@ -6,4 +6,4 @@ import "server-only";
  * still established, the diff artifact records that its diff could not be
  * captured. Never a fabricated diff body.
  */
-export const DIFF_UNAVAILABLE_CONTENT = "(diff unavailable)";
+export const DIFF_UNAVAILABLE_CONTENT = '(diff unavailable)';

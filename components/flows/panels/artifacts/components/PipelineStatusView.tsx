@@ -1,10 +1,10 @@
-"use client";
-import { PlainArtifact } from "./PlainArtifact";
-import { PipelineStatusBody } from "./PipelineStatusBody";
-import { PIPELINE_STATUS } from "../constants/pipelineStatus";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import type { PanelActionFn } from "../types/artifactRenderer";
-import { parsePipelinePayload, pipelineNodeKeyOf } from "../utils/pipelinePayload";
+'use client';
+import { PlainArtifact } from './PlainArtifact';
+import { PipelineStatusBody } from './PipelineStatusBody';
+import { PIPELINE_STATUS } from '../constants/pipelineStatus';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import type { PanelActionFn } from '../types/artifactRenderer';
+import { parsePipelinePayload, pipelineNodeKeyOf } from '../utils/pipelinePayload';
 
 /**
  * The `pipeline` artifact renderer (task 18): the CI gate's durable-wait

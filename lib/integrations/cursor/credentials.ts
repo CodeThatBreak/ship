@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { IntegrationSecretStore } from "../../db/integrationSecretStore";
-import { db } from "../../db/app";
+import type { IntegrationSecretStore } from '../../db/integrationSecretStore';
+import { db } from '../../db/app';
 
 /**
  * The Cursor API key resolution: stored on Settings → Integrations → Harness
@@ -30,7 +30,7 @@ export class CursorCredentials {
   }
 
   async clear(): Promise<void> {
-    await this.secrets.writeCursorApiKey("");
+    await this.secrets.writeCursorApiKey('');
   }
 }
 

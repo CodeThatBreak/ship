@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The template gallery's "Copy webhook payload" table action: the dialog picks
  * the delivery's repo + harness (+ its exec mode), builds the request body,
@@ -6,38 +6,21 @@
  * hook details — the endpoint and shared secret (masked, reveal/copy) — the
  * editor's flow-settings drawer no longer repeats them.
  */
-import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { Check, Copy, RefreshCw } from "lucide-react";
+import { useEffect, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import { Check, Copy, RefreshCw } from 'lucide-react';
 import { Alert } from '../../../ui/alert';
 import { Button } from '../../../ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '../../../ui/dialog';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../ui/dialog';
 import { Field, FieldLabel, FieldTitle } from '../../../ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../../ui/select';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../ui/select';
 import { Skeleton } from '../../../ui/skeleton';
 import { MaskedSecret } from '../configurator/components/fields/components/MaskedSecret';
-import { useCopy } from "@/hooks/useCopy";
-import { queryKeys } from "@/constants/queryKeys";
-import { settingsQueryOptions, reposQueryOptions, reposFromQueryData } from "@/components/settings/queries";
-import type { Harness } from "@/types/settings";
-import {
-  fetchWebhookContext,
-  repoLabel,
-  sampleValue,
-  shellSingleQuoted,
-} from './webhookPayloadUtils';
+import { useCopy } from '@/hooks/useCopy';
+import { queryKeys } from '@/constants/queryKeys';
+import { settingsQueryOptions, reposQueryOptions, reposFromQueryData } from '@/components/settings/queries';
+import type { Harness } from '@/types/settings';
+import { fetchWebhookContext, repoLabel, sampleValue, shellSingleQuoted } from './webhookPayloadUtils';
 
 export const WebhookPayloadDialog = ({
   template,
@@ -49,13 +32,13 @@ export const WebhookPayloadDialog = ({
   onClose: () => void;
 }) => {
   const open = template != null;
-  const templateId = template?.id ?? "";
+  const templateId = template?.id ?? '';
   const { copied, copy } = useCopy();
 
   const [repoId, setRepoId] = useState<string | null>(null);
   const [harnessKey, setHarnessKey] = useState<string | null>(null);
   const [mode, setMode] = useState<string | null>(null);
-  const [origin, setOrigin] = useState("");
+  const [origin, setOrigin] = useState('');
   useEffect(() => setOrigin(window.location.origin), []);
 
   const settingsQuery = useQuery({
@@ -74,30 +57,22 @@ export const WebhookPayloadDialog = ({
 
   const repos = reposFromQueryData(reposQuery.data);
   const settings = settingsQuery.data ?? null;
-  const loading =
-    settingsQuery.isPending || reposQuery.isPending || (open && contextQuery.isPending);
-  const failed =
-    (open && contextQuery.isError) || reposQuery.isError || settingsQuery.isError;
+  const loading = settingsQuery.isPending || reposQuery.isPending || (open && contextQuery.isPending);
+  const failed = (open && contextQuery.isError) || reposQuery.isError || settingsQuery.isError;
 
-  const repo =
-    repos.find((r) => r.id === (repoId ?? defaultRepoId ?? "")) ?? repos[0] ?? null;
+  const repo = repos.find(r => r.id === (repoId ?? defaultRepoId ?? '')) ?? repos[0] ?? null;
   const harnesses = settings?.harnesses ?? [];
   const harness: Harness | null =
-    harnesses.find((h) => h.key === (harnessKey ?? settings?.defaultHarness ?? "")) ??
-    harnesses[0] ??
-    null;
+    harnesses.find(h => h.key === (harnessKey ?? settings?.defaultHarness ?? '')) ?? harnesses[0] ?? null;
   const modeValue: string | null =
-    harness?.modes.find((m) => m.value === (mode ?? settings?.defaultExecutionMode ?? ""))
-      ?.value ??
+    harness?.modes.find(m => m.value === (mode ?? settings?.defaultExecutionMode ?? ''))?.value ??
     harness?.modes[0]?.value ??
     null;
 
   const payload = {
     ...(repo ? { repo: repo.name } : {}),
     ...(modeValue ? { execution_mode: modeValue } : {}),
-    ...Object.fromEntries(
-      (contextQuery.data?.fields ?? []).map((f) => [f.key, sampleValue(f)]),
-    ),
+    ...Object.fromEntries((contextQuery.data?.fields ?? []).map(f => [f.key, sampleValue(f)])),
   };
   const payloadText = JSON.stringify(payload, null, 2);
   const hook = contextQuery.data?.hook ?? null;
@@ -109,11 +84,11 @@ export const WebhookPayloadDialog = ({
       `-H "x-devflow-secret: ${hook.secret}" ` +
       `-d ${shellSingleQuoted(payloadText)}`
     : null;
-  let curlBefore = "";
-  let curlAfter = "";
+  let curlBefore = '';
+  let curlAfter = '';
   if (hook && curlText) {
     const parts = curlText.split(hook.secret);
-    curlBefore = parts[0] ?? "";
+    curlBefore = parts[0] ?? '';
     curlAfter = parts.slice(1).join(hook.secret);
   }
 
@@ -136,19 +111,18 @@ export const WebhookPayloadDialog = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={(v) => {
+      onOpenChange={v => {
         if (!v) onClose();
       }}
     >
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>Copy webhook payload — {template?.name ?? ""}</DialogTitle>
+          <DialogTitle>Copy webhook payload — {template?.name ?? ''}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           <p className="text-[12px] text-muted-foreground m-0">
-            Pick what the delivery pins — the engine consumes these at flow
-            start. The remaining body fields must match the template&apos;s
-            start contract (<code className="font-mono">{"{{trigger.payload.*}}"}</code>).
+            Pick what the delivery pins — the engine consumes these at flow start. The remaining body fields must match
+            the template&apos;s start contract (<code className="font-mono">{'{{trigger.payload.*}}'}</code>).
           </p>
 
           {!loading && failed && (
@@ -182,16 +156,12 @@ export const WebhookPayloadDialog = ({
                 no repos imported yet — add one in Settings → Repositories
               </div>
             ) : (
-              <Select value={repo?.id ?? ""} onValueChange={(v) => setRepoId(v)}>
-                <SelectTrigger
-                  id="webhook-repo"
-                  className="w-full rounded-lg border-border bg-card"
-                  aria-label="Repo"
-                >
-                  <SelectValue>{repo ? repoLabel(repo) : ""}</SelectValue>
+              <Select value={repo?.id ?? ''} onValueChange={v => setRepoId(v)}>
+                <SelectTrigger id="webhook-repo" className="w-full rounded-lg border-border bg-card" aria-label="Repo">
+                  <SelectValue>{repo ? repoLabel(repo) : ''}</SelectValue>
                 </SelectTrigger>
                 <SelectContent>
-                  {repos.map((r) => (
+                  {repos.map(r => (
                     <SelectItem key={r.id} value={r.id}>
                       {repoLabel(r)}
                     </SelectItem>
@@ -207,7 +177,7 @@ export const WebhookPayloadDialog = ({
               {settingsQuery.isPending ? (
                 <Skeleton className="h-9 rounded-lg" />
               ) : harness ? (
-                <Select value={harness.key} onValueChange={(v) => setHarnessKey(v)}>
+                <Select value={harness.key} onValueChange={v => setHarnessKey(v)}>
                   <SelectTrigger
                     id="webhook-harness"
                     className="w-full rounded-lg border-border bg-card"
@@ -237,21 +207,19 @@ export const WebhookPayloadDialog = ({
               {settingsQuery.isPending ? (
                 <Skeleton className="h-9 rounded-lg" />
               ) : harness?.modes.length ? (
-                <Select value={modeValue ?? ""} onValueChange={(v) => setMode(v)}>
+                <Select value={modeValue ?? ''} onValueChange={v => setMode(v)}>
                   <SelectTrigger
                     id="webhook-mode"
                     className="w-full rounded-lg border-border bg-card"
                     aria-label="Execution mode"
                   >
-                    <SelectValue>
-                      {harness.modes.find((m) => m.value === modeValue)?.label ?? ""}
-                    </SelectValue>
+                    <SelectValue>{harness.modes.find(m => m.value === modeValue)?.label ?? ''}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {harness.modes.map((m) => (
+                    {harness.modes.map(m => (
                       <SelectItem key={m.value} value={m.value}>
                         {m.label}
-                        {!m.configured && " · not configured"}
+                        {!m.configured && ' · not configured'}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -268,7 +236,7 @@ export const WebhookPayloadDialog = ({
           </div>
 
           <Field>
-            {blockLabel("Payload (request body)", () => payloadText)}
+            {blockLabel('Payload (request body)', () => payloadText)}
             {contextQuery.isPending ? (
               <Skeleton className="h-20 rounded-lg" />
             ) : (
@@ -284,21 +252,18 @@ export const WebhookPayloadDialog = ({
             </FieldTitle>
             {hook ? (
               <div className="grid gap-1.5">
-                <code className="font-mono text-[12px] break-all">
-                  POST /api/hooks/{hook.id}
-                </code>
+                <code className="font-mono text-[12px] break-all">POST /api/hooks/{hook.id}</code>
                 <MaskedSecret value={hook.secret} />
               </div>
             ) : (
               <p className="text-[11px] text-muted-foreground m-0">
-                The hook endpoint appears once the template is saved or
-                duplicated.
+                The hook endpoint appears once the template is saved or duplicated.
               </p>
             )}
           </Field>
 
           <Field>
-            {blockLabel("Curl — send this body to the hook", () => curlText ?? "")}
+            {blockLabel('Curl — send this body to the hook', () => curlText ?? '')}
             {hook && contextQuery.data && !contextQuery.isError ? (
               <pre className="max-h-44 overflow-auto rounded-lg bg-muted p-2 font-mono text-[12px] m-0 whitespace-pre-wrap break-all">
                 {curlBefore}
@@ -311,8 +276,7 @@ export const WebhookPayloadDialog = ({
               </p>
             ) : (
               <p className="text-[11px] text-muted-foreground m-0">
-                The curl appears once the hook endpoint is provisioned (see
-                Inbound hook above).
+                The curl appears once the hook endpoint is provisioned (see Inbound hook above).
               </p>
             )}
           </Field>
@@ -321,12 +285,9 @@ export const WebhookPayloadDialog = ({
           <Button variant="outline" onClick={onClose}>
             Cancel
           </Button>
-          <Button
-            onClick={() => curlText && void copy(curlText)}
-            disabled={!repo || !modeValue || !curlText}
-          >
+          <Button onClick={() => curlText && void copy(curlText)} disabled={!repo || !modeValue || !curlText}>
             {copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-            {copied ? "Curl copied" : "Copy curl"}
+            {copied ? 'Curl copied' : 'Copy curl'}
           </Button>
         </DialogFooter>
       </DialogContent>

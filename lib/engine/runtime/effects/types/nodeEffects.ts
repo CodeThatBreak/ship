@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { TriggerSource } from "../../triggers/types/triggerGateway";
-import type { EffectLifecycle } from "../constants/effectLifecycles";
+import type { TriggerSource } from '../../triggers/types/triggerGateway';
+import type { EffectLifecycle } from '../constants/effectLifecycles';
 
 /**
  * The context one effect dispatch carries: the finished node's identity, the

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { ValidationError } from "../../../../../errors";
+import { ValidationError } from '../../../../../errors';
 
 /**
  * Feature-local helpers for node support. The shared row-decode helpers
@@ -12,7 +12,7 @@ import { ValidationError } from "../../../../../errors";
  * The nodes table's JSONB columns whose patch values may arrive pre-serialized
  * (`JSON.stringify`ed) from callers.
  */
-const NODE_JSONB_COLUMNS = ["input", "output", "config"] as const;
+const NODE_JSONB_COLUMNS = ['input', 'output', 'config'] as const;
 
 /**
  * The raw-era `setNode` contract keyed patches by DB column name; Prisma
@@ -20,14 +20,14 @@ const NODE_JSONB_COLUMNS = ["input", "output", "config"] as const;
  * refused `status`/`attempt_id` are rejected before this runs).
  */
 const NODE_COLUMN_TO_FIELD: Record<string, string> = {
-  node_key: "nodeKey",
-  flow_id: "flowId",
-  agent_id: "agentId",
-  agent_ref: "agentRef",
-  session_id: "sessionId",
-  join_mode: "joinMode",
-  wait_until: "waitUntil",
-  lease_until: "leaseUntil",
+  node_key: 'nodeKey',
+  flow_id: 'flowId',
+  agent_id: 'agentId',
+  agent_ref: 'agentRef',
+  session_id: 'sessionId',
+  join_mode: 'joinMode',
+  wait_until: 'waitUntil',
+  lease_until: 'leaseUntil',
 };
 
 /**
@@ -49,12 +49,12 @@ export const parseNodeJsonPatch = (patch: Record<string, unknown>): Record<strin
   }
   for (const column of NODE_JSONB_COLUMNS) {
     const value = normalized[column];
-    if (typeof value !== "string") continue;
+    if (typeof value !== 'string') continue;
     try {
       normalized[column] = JSON.parse(value);
     } catch {
       throw new ValidationError(
-        `setNode ${column}: invalid JSON text for a jsonb column (callers must pass an object or valid JSON text)`,
+        `setNode ${column}: invalid JSON text for a jsonb column (callers must pass an object or valid JSON text)`
       );
     }
   }

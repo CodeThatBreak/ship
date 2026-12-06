@@ -1,21 +1,21 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { RunRow } from "../../../db/rows";
-import { pricingTableSchema } from "../../../schemas/settingValues";
-import { uncachedInputTokens } from "../../../usage";
+import { db } from '../../../db/app';
+import { RunRow } from '../../../db/rows';
+import { pricingTableSchema } from '../../../schemas/settingValues';
+import { uncachedInputTokens } from '../../../usage';
 import {
   agentPortRegistry,
   type AgentPort,
   type AgentRunResult,
   type AgentRunUsage,
   type PricingEntry,
-} from "../../ports/agentPort";
-import { PricingSource } from "../pricingSource";
-import { billedCents, estimateCostCents } from "../utils/estimateCostCents";
-import { rateTable, resolveRates } from "../utils/resolveRates";
-import { markEstimated } from "../utils/markEstimated";
-import type { RunCostSummary } from "../types/runCostSummary";
+} from '../../ports/agentPort';
+import { PricingSource } from '../pricingSource';
+import { billedCents, estimateCostCents } from '../utils/estimateCostCents';
+import { rateTable, resolveRates } from '../utils/resolveRates';
+import { markEstimated } from '../utils/markEstimated';
+import type { RunCostSummary } from '../types/runCostSummary';
 
 /**
  * Token-usage and cost accounting for agent runs: fetches cloud usage,
@@ -31,8 +31,14 @@ export class UsageTracker {
   async persistUsage(
     runRowId: string,
     u: {
-      model?: string; input?: number; output?: number; cacheRead?: number; cacheWrite?: number;
-      durationMs?: number; costCents?: number; raw?: unknown;
+      model?: string;
+      input?: number;
+      output?: number;
+      cacheRead?: number;
+      cacheWrite?: number;
+      durationMs?: number;
+      costCents?: number;
+      raw?: unknown;
     }
   ): Promise<void> {
     // COALESCE-backed partial update: unspecified columns keep their existing
@@ -42,14 +48,21 @@ export class UsageTracker {
     // would race the concurrent persist paths. Same statement is what keeps
     // the partial update atomic.
     await db.prisma.$executeRawUnsafe(
-            `UPDATE runs SET model=COALESCE($1,model), input_tokens=COALESCE($2,input_tokens), output_tokens=COALESCE($3,output_tokens),
+      `UPDATE runs SET model=COALESCE($1,model), input_tokens=COALESCE($2,input_tokens), output_tokens=COALESCE($3,output_tokens),
           cache_read_tokens=COALESCE($4,cache_read_tokens), cache_write_tokens=COALESCE($5,cache_write_tokens),
           duration_ms=COALESCE($6,duration_ms), cost_cents=COALESCE($7,cost_cents), usage=COALESCE($8,usage),
           updated_at=$9 WHERE id=$10`,
-            u.model ?? null, u.input ?? null, u.output ?? null, u.cacheRead ?? null,
-            u.cacheWrite ?? null, u.durationMs ?? null, u.costCents != null ? Math.round(u.costCents) : null,
-            u.raw ?? null, db.now(), runRowId
-          );
+      u.model ?? null,
+      u.input ?? null,
+      u.output ?? null,
+      u.cacheRead ?? null,
+      u.cacheWrite ?? null,
+      u.durationMs ?? null,
+      u.costCents != null ? Math.round(u.costCents) : null,
+      u.raw ?? null,
+      db.now(),
+      runRowId
+    );
   }
 
   /**
@@ -78,9 +91,7 @@ export class UsageTracker {
 
     // cloud: try the billed-usage endpoint first (usually unavailable — falls
     // through to the estimate); local runs are account-gated, never billed here
-    const billed = cloudAgentId
-      ? await port.getUsage({ agentId: cloudAgentId, runId })
-      : null;
+    const billed = cloudAgentId ? await port.getUsage({ agentId: cloudAgentId, runId }) : null;
     // the runtime's usage maps 1:1 onto the loose AgentRunUsage shape we persist
     const u: AgentRunUsage | undefined = billed ?? (result.usage as unknown as AgentRunUsage | undefined);
     const model = u?.model ?? result.model?.id;
@@ -90,33 +101,51 @@ export class UsageTracker {
     }
 
     const realCost = billedCents(u.cost);
-    const pricing = await db.getSetting("pricing", pricingTableSchema, {});
-    const est = realCost != null
-      ? null
-      : estimateCostCents(
-          { model, inputTokens: u.inputTokens, outputTokens: u.outputTokens, cacheReadTokens: u.cacheReadTokens, cacheWriteTokens: u.cacheWriteTokens },
-          resolveRates(model, pricing, this.pricingSource, await rateTable(this.pricingSource, port.rateOverrides)),
-          port.listDiscount,
-        );
+    const pricing = await db.getSetting('pricing', pricingTableSchema, {});
+    const est =
+      realCost != null
+        ? null
+        : estimateCostCents(
+            {
+              model,
+              inputTokens: u.inputTokens,
+              outputTokens: u.outputTokens,
+              cacheReadTokens: u.cacheReadTokens,
+              cacheWriteTokens: u.cacheWriteTokens,
+            },
+            resolveRates(model, pricing, this.pricingSource, await rateTable(this.pricingSource, port.rateOverrides)),
+            port.listDiscount
+          );
     const costCents = realCost ?? est?.cents;
     const estimated = realCost == null && est?.cents != null;
     // Recompute instead of trusting u.totalTokens: the local turn usage's own
     // total double-counts cache reads (see uncachedInputTokens); the usage API
     // reports the same sum over already-uncached input, which this reproduces.
     const tokens =
-      uncachedInputTokens(u) + (u.outputTokens ?? 0) + (u.cacheReadTokens ?? 0) + (u.cacheWriteTokens ?? 0)
-      || undefined;
+      uncachedInputTokens(u) + (u.outputTokens ?? 0) + (u.cacheReadTokens ?? 0) + (u.cacheWriteTokens ?? 0) ||
+      undefined;
 
     await this.persistUsage(runRowId, {
       model,
-      input: u.inputTokens, output: u.outputTokens,
-      cacheRead: u.cacheReadTokens, cacheWrite: u.cacheWriteTokens,
-      durationMs: result.durationMs, costCents,
-      raw: estimated ? { ...u, costSource: "estimate" } : u,
+      input: u.inputTokens,
+      output: u.outputTokens,
+      cacheRead: u.cacheReadTokens,
+      cacheWrite: u.cacheWriteTokens,
+      durationMs: result.durationMs,
+      costCents,
+      raw: estimated ? { ...u, costSource: 'estimate' } : u,
     });
-    return { durationMs: result.durationMs, tokens, costCents, estimated, model,
-      inputTokens: u.inputTokens, outputTokens: u.outputTokens,
-      cacheReadTokens: u.cacheReadTokens, cacheWriteTokens: u.cacheWriteTokens };
+    return {
+      durationMs: result.durationMs,
+      tokens,
+      costCents,
+      estimated,
+      model,
+      inputTokens: u.inputTokens,
+      outputTokens: u.outputTokens,
+      cacheReadTokens: u.cacheReadTokens,
+      cacheWriteTokens: u.cacheWriteTokens,
+    };
   }
 
   /**
@@ -146,7 +175,7 @@ export class UsageTracker {
               { costCents: null },
               { costCents: 0 },
               // stored usage marked as an estimate is re-priced with the current card
-              { usage: { path: ["costSource"], equals: "estimate" } },
+              { usage: { path: ['costSource'], equals: 'estimate' } },
             ],
           },
         ],
@@ -163,23 +192,27 @@ export class UsageTracker {
     });
     if (!pending.length) return;
 
-    const pricing = await db.getSetting("pricing", pricingTableSchema, {});
+    const pricing = await db.getSetting('pricing', pricingTableSchema, {});
     const ports = agentPortRegistry.list();
     const overrides: Record<string, PricingEntry> = {};
     for (const p of ports) Object.assign(overrides, p.rateOverrides ?? {});
-    const discount = (ports.find((p) => p.execMode === "cloud") ?? ports[0])?.listDiscount ?? 0;
+    const discount = (ports.find(p => p.execMode === 'cloud') ?? ports[0])?.listDiscount ?? 0;
     const table = await rateTable(this.pricingSource, overrides);
     for (const r of pending) {
       // the usage JSONB payload stays narrowed at the boundary (zod) — a
       // non-object stored cell prices like an uncosted run
       const usage = RunRow.shape.usage.nullable().catch(null).parse(r.usage);
-      const est = estimateCostCents({
-        model: r.model ?? undefined,
-        inputTokens: r.inputTokens ?? 0,
-        outputTokens: r.outputTokens ?? 0,
-        cacheReadTokens: r.cacheReadTokens ?? 0,
-        cacheWriteTokens: r.cacheWriteTokens ?? 0,
-      }, resolveRates(r.model ?? undefined, pricing, this.pricingSource, table), discount);
+      const est = estimateCostCents(
+        {
+          model: r.model ?? undefined,
+          inputTokens: r.inputTokens ?? 0,
+          outputTokens: r.outputTokens ?? 0,
+          cacheReadTokens: r.cacheReadTokens ?? 0,
+          cacheWriteTokens: r.cacheWriteTokens ?? 0,
+        },
+        resolveRates(r.model ?? undefined, pricing, this.pricingSource, table),
+        discount
+      );
       // zero-token rows price to exactly 0 — leave them uncosted rather than
       // pretend a free run happened
       if (est?.cents == null || est.cents <= 0) continue;
@@ -187,4 +220,3 @@ export class UsageTracker {
     }
   }
 }
-

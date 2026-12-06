@@ -136,14 +136,11 @@ export function NodeConfiguratorBody({
             disabled={readOnly}
             className={cn(
               'min-w-0 border-0 p-0 m-0 px-5 pb-8 disabled:opacity-100',
-              tab === CONFIGURATOR_TAB.CONFIG ? 'pt-0' : 'pt-5',
+              tab === CONFIGURATOR_TAB.CONFIG ? 'pt-0' : 'pt-5'
             )}
           >
             <TabsContent value={CONFIGURATOR_TAB.TRIGGER}>
-              <TriggerTab
-                node={node}
-                onChange={emitChange}
-              />
+              <TriggerTab node={node} onChange={emitChange} />
             </TabsContent>
             <TabsContent value={CONFIGURATOR_TAB.INPUTS}>
               <InputsTab

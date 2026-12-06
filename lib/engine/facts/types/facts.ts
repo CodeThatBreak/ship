@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { DiffFile } from "../../../git/local";
-import type { DiffAttribution } from "../constants/diffFactMeta";
+import type { DiffFile } from '../../../git/local';
+import type { DiffAttribution } from '../constants/diffFactMeta';
 
 /**
  * The typed fact vocabulary (design §4.1, Task 06): what a node can claim to
@@ -11,11 +11,11 @@ import type { DiffAttribution } from "../constants/diffFactMeta";
  */
 export const FACT_KIND = {
   /** → branchStore row (the branch the run created and pushed) */
-  BRANCH: "branch",
+  BRANCH: 'branch',
   /** → artifact kind "diff", meta {branch, stat} — the exact shape stepRollup writes */
-  DIFF: "diff",
+  DIFF: 'diff',
   /** → branch row mrIid/mrUrl, or the flow-level mrIid/mrUrl columns */
-  CHANGE_REQUEST: "change_request",
+  CHANGE_REQUEST: 'change_request',
 } as const;
 export type FactKind = (typeof FACT_KIND)[keyof typeof FACT_KIND];
 

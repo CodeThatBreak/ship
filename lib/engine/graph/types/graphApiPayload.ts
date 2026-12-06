@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { nodeRegistry } from "@/lib/engine/nodes/registry";
+import { nodeRegistry } from '@/lib/engine/nodes/registry';
 
 /** The `/api/graph` response payload (node order, metadata, edges). */
 export type GraphApiPayload = {

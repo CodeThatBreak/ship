@@ -1,21 +1,21 @@
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { describe, expect, it } from 'vitest';
 
-import { VersionTabs } from "@/components/flows/panels/artifacts/components/VersionTabs";
-import { FLOW_STATUS } from "@/constants/flow";
+import { VersionTabs } from '@/components/flows/panels/artifacts/components/VersionTabs';
+import { FLOW_STATUS } from '@/constants/flow';
 
-describe("VersionTabs", () => {
-  it("exposes its selector semantics and selected version", () => {
+describe('VersionTabs', () => {
+  it('exposes its selector semantics and selected version', () => {
     const html = renderToStaticMarkup(
       createElement(VersionTabs, {
         arts: [
-          { id: "v1", version: 1, status: FLOW_STATUS.DONE },
-          { id: "v2", version: 2, status: FLOW_STATUS.APPROVED },
+          { id: 'v1', version: 1, status: FLOW_STATUS.DONE },
+          { id: 'v2', version: 2, status: FLOW_STATUS.APPROVED },
         ],
-        sel: "v2",
+        sel: 'v2',
         onSel: () => undefined,
-      }),
+      })
     );
 
     expect(html).toContain('role="group"');

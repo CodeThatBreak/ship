@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { GitLabInstanceRow, type GitLabInstance } from "../rows";
-import type { Database } from "../database";
-import type { IntegrationSecretStore } from "../integrationSecretStore";
+import { GitLabInstanceRow, type GitLabInstance } from '../rows';
+import type { Database } from '../database';
+import type { IntegrationSecretStore } from '../integrationSecretStore';
 
-export type GitLabInstanceMeta = Omit<GitLabInstance, "token">;
+export type GitLabInstanceMeta = Omit<GitLabInstance, 'token'>;
 
 const metaSchema = GitLabInstanceRow.omit({ token: true });
 
@@ -12,12 +12,12 @@ const metaSchema = GitLabInstanceRow.omit({ token: true });
 export class GitLabInstanceStore {
   constructor(
     private readonly db: Database,
-    private readonly secrets: IntegrationSecretStore,
+    private readonly secrets: IntegrationSecretStore
   ) {}
 
   async listMeta(): Promise<GitLabInstanceMeta[]> {
     const rows = await this.db.prisma.gitlabInstance.findMany({
-      orderBy: { baseUrl: "asc" },
+      orderBy: { baseUrl: 'asc' },
       select: { id: true, name: true, baseUrl: true, createdAt: true },
     });
     const decoded: GitLabInstanceMeta[] = [];
@@ -30,7 +30,7 @@ export class GitLabInstanceStore {
 
   async get(id: string): Promise<GitLabInstance | undefined> {
     const metas = await this.listMeta();
-    const meta = metas.find((row) => row.id === id);
+    const meta = metas.find(row => row.id === id);
     if (!meta) return undefined;
     return { ...meta, token: await this.secrets.readGitLabToken(id) };
   }
@@ -40,8 +40,8 @@ export class GitLabInstanceStore {
   }
 
   async add(input: { name?: string | null; baseUrl: string; token: string }): Promise<GitLabInstance> {
-    const baseUrl = input.baseUrl.trim().replace(/\/+$/, "");
-    const id = this.db.uid("gli_");
+    const baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
+    const id = this.db.uid('gli_');
     // one Date for the row and the return value — a second `new Date()` can
     // land a millisecond later and disagree with what listMeta reads back
     const createdAt = new Date();
@@ -57,7 +57,7 @@ export class GitLabInstanceStore {
       where: { id },
       data: {
         name: input.name ?? null,
-        baseUrl: input.baseUrl.trim().replace(/\/+$/, ""),
+        baseUrl: input.baseUrl.trim().replace(/\/+$/, ''),
         token: this.secrets.seal(input.token),
       },
     });

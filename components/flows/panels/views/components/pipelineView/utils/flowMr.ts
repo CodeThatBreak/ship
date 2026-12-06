@@ -1,15 +1,13 @@
-import type { FlowData } from "@/types/flow";
+import type { FlowData } from '@/types/flow';
 
 /** Only a positive MR iid is a resolvable target; URL/branch metadata is not. */
 export function hasUsableMrIid(value: unknown): value is number {
-  return typeof value === "number" && Number.isInteger(value) && value > 0;
+  return typeof value === 'number' && Number.isInteger(value) && value > 0;
 }
 
 /** Distinct branch MRs the unnamed resolver can choose between. */
 export function knownBranchMrIids(flow: FlowData): number[] {
-  const iids = (flow.branches ?? [])
-    .map((branch) => branch.mrIid)
-    .filter(hasUsableMrIid);
+  const iids = (flow.branches ?? []).map(branch => branch.mrIid).filter(hasUsableMrIid);
   return [...new Set(iids)];
 }
 

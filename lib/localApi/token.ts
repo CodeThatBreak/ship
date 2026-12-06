@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import crypto from "node:crypto";
+import crypto from 'node:crypto';
 
-import { LOCAL_API } from "../../constants/localApi";
+import { LOCAL_API } from '../../constants/localApi';
 
 const TOKEN_BYTES = 32;
 
@@ -21,7 +21,7 @@ const readOrCreate = (): string => {
     return fromEnv;
   }
   if (cachedToken) return cachedToken;
-  const token = crypto.randomBytes(TOKEN_BYTES).toString("hex");
+  const token = crypto.randomBytes(TOKEN_BYTES).toString('hex');
   process.env[LOCAL_API.TOKEN_ENV] = token;
   cachedToken = token;
   return token;

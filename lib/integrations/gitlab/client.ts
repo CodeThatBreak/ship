@@ -1,26 +1,24 @@
-import "server-only";
+import 'server-only';
 
-import type { Database } from "../../db/database";
-import type { GitLabInstanceStore, GitLabInstanceMeta } from "../../db/stores/gitlabInstanceStore";
-import { type GitLabInstance } from "../../db/rows";
-import {
-  GitHostTimeoutError,
-} from "../../engine/ports/gitHostErrors";
-import { gitHostErrorFromResponse } from "../../engine/ports/utils/gitHostErrorFromResponse";
+import type { Database } from '../../db/database';
+import type { GitLabInstanceStore, GitLabInstanceMeta } from '../../db/stores/gitlabInstanceStore';
+import { type GitLabInstance } from '../../db/rows';
+import { GitHostTimeoutError } from '../../engine/ports/gitHostErrors';
+import { gitHostErrorFromResponse } from '../../engine/ports/utils/gitHostErrorFromResponse';
 import {
   parseRetryAfterMs,
   redactSecretsInText,
   truncateUpstreamBody,
-} from "../../engine/ports/utils/upstreamErrorText";
+} from '../../engine/ports/utils/upstreamErrorText';
 import {
   GITLAB_HTTP_TIMEOUT_MS,
   GITLAB_MAX_GET_RETRIES,
   GITLAB_MAX_LIST_PAGES,
   GITLAB_RETRYABLE_STATUSES,
-} from "./constants";
-import { encodedProjectPathFromRepoUrl, hostOfRepoUrl, projectPathFromRepoUrl } from "./repoUrl";
+} from './constants';
+import { encodedProjectPathFromRepoUrl, hostOfRepoUrl, projectPathFromRepoUrl } from './repoUrl';
 
-export type { GitLabInstance } from "../../db/rows";
+export type { GitLabInstance } from '../../db/rows';
 
 export interface MergeRequest {
   iid: number;
@@ -70,7 +68,7 @@ export interface MergeRequestDiff {
 /** @deprecated use hostOfRepoUrl from ./repo-url */
 export const hostOf = hostOfRepoUrl;
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 /**
  * HTTP client for one GitLab instance (v4 API, PRIVATE-TOKEN auth).
@@ -81,11 +79,11 @@ export class GitLabClient {
   constructor(private readonly instance: GitLabInstance) {}
 
   private get baseUrl(): string {
-    return `${this.instance.baseUrl.replace(/\/+$/, "")}/api/v4`;
+    return `${this.instance.baseUrl.replace(/\/+$/, '')}/api/v4`;
   }
 
   private headers(): HeadersInit {
-    return { "PRIVATE-TOKEN": this.instance.token, "Content-Type": "application/json" };
+    return { 'PRIVATE-TOKEN': this.instance.token, 'Content-Type': 'application/json' };
   }
 
   private redactBody(body: string): string {
@@ -93,8 +91,8 @@ export class GitLabClient {
   }
 
   private async request(path: string, init: RequestInit = {}): Promise<Response> {
-    const method = (init.method ?? "GET").toUpperCase();
-    const idempotentGet = method === "GET";
+    const method = (init.method ?? 'GET').toUpperCase();
+    const idempotentGet = method === 'GET';
     let attempt = 0;
 
     for (;;) {
@@ -107,20 +105,16 @@ export class GitLabClient {
 
         if (res.ok) return res;
 
-        const retryAfterMs = parseRetryAfterMs(res.headers.get("retry-after"));
+        const retryAfterMs = parseRetryAfterMs(res.headers.get('retry-after'));
         const bodyText = await res.text();
-        if (
-          idempotentGet &&
-          GITLAB_RETRYABLE_STATUSES.has(res.status) &&
-          attempt < GITLAB_MAX_GET_RETRIES
-        ) {
+        if (idempotentGet && GITLAB_RETRYABLE_STATUSES.has(res.status) && attempt < GITLAB_MAX_GET_RETRIES) {
           attempt += 1;
           await sleep(retryAfterMs ?? Math.min(1000 * 2 ** attempt, 8000));
           continue;
         }
         throw gitHostErrorFromResponse(path, res.status, this.redactBody(bodyText), retryAfterMs);
       } catch (e: unknown) {
-        if (e instanceof Error && e.name === "TimeoutError") {
+        if (e instanceof Error && e.name === 'TimeoutError') {
           throw new GitHostTimeoutError(path, GITLAB_HTTP_TIMEOUT_MS);
         }
         throw e;
@@ -139,11 +133,11 @@ export class GitLabClient {
     let truncated = false;
 
     for (;;) {
-      const sep = path.includes("?") ? "&" : "?";
+      const sep = path.includes('?') ? '&' : '?';
       const res = await this.request(`${path}${sep}per_page=100&page=${page}`, init);
       const chunk = (await res.json()) as T[];
       items.push(...chunk);
-      const nextPage = res.headers.get("x-next-page");
+      const nextPage = res.headers.get('x-next-page');
       if (!nextPage) break;
       if (page >= GITLAB_MAX_LIST_PAGES) {
         truncated = true;
@@ -165,25 +159,20 @@ export class GitLabClient {
     input: { source_branch: string; target_branch: string; title: string; description?: string }
   ): Promise<MergeRequest> {
     return this.api(`/projects/${projectPath}/merge_requests`, {
-      method: "POST",
+      method: 'POST',
       body: JSON.stringify({ ...input, remove_source_branch: false }),
     });
   }
 
   async listMRsByBranch(projectPath: string, sourceBranch: string): Promise<MergeRequest[]> {
     const q = `source_branch=${encodeURIComponent(sourceBranch)}&state=opened`;
-    const { items } = await this.paginate<MergeRequest>(
-      `/projects/${projectPath}/merge_requests?${q}`,
-    );
+    const { items } = await this.paginate<MergeRequest>(`/projects/${projectPath}/merge_requests?${q}`);
     return items;
   }
 
-  async getMRDiffs(
-    projectPath: string,
-    mrIid: number,
-  ): Promise<{ diffs: MergeRequestDiff[]; truncated: boolean }> {
+  async getMRDiffs(projectPath: string, mrIid: number): Promise<{ diffs: MergeRequestDiff[]; truncated: boolean }> {
     const { items, truncated } = await this.paginate<MergeRequestDiff>(
-      `/projects/${projectPath}/merge_requests/${mrIid}/diffs`,
+      `/projects/${projectPath}/merge_requests/${mrIid}/diffs`
     );
     return { diffs: items, truncated };
   }
@@ -194,51 +183,49 @@ export class GitLabClient {
 
   /** Create a merge-request pipeline (merged results; needs MR pipelines enabled). */
   async createMRPipeline(projectPath: string, mrIid: number): Promise<Pipeline> {
-    return this.api(`/projects/${projectPath}/merge_requests/${mrIid}/pipelines`, { method: "POST" });
+    return this.api(`/projects/${projectPath}/merge_requests/${mrIid}/pipelines`, { method: 'POST' });
   }
 
   /** Create a plain branch pipeline — the "Run pipeline" button, via API. */
   async createPipeline(projectPath: string, ref: string): Promise<Pipeline> {
     return this.api(`/projects/${projectPath}/pipelines`, {
-      method: "POST",
+      method: 'POST',
       body: JSON.stringify({ ref }),
     });
   }
 
   async listPipelineJobs(projectPath: string, pipelineId: number) {
     const { items } = await this.paginate<{ id: number; name: string; status: string; when?: string }>(
-      `/projects/${projectPath}/pipelines/${pipelineId}/jobs`,
+      `/projects/${projectPath}/pipelines/${pipelineId}/jobs`
     );
     return items;
   }
 
   /** Play a manual job (the "play" button) so a manual-gated pipeline proceeds. */
   async playJob(projectPath: string, jobId: number) {
-    return this.api(`/projects/${projectPath}/jobs/${jobId}/play`, { method: "POST" });
+    return this.api(`/projects/${projectPath}/jobs/${jobId}/play`, { method: 'POST' });
   }
 
   /** Retry the failed/canceled jobs of a pipeline (the "retry" button). */
   async retryPipeline(projectPath: string, pipelineId: number): Promise<Pipeline> {
-    return this.api(`/projects/${projectPath}/pipelines/${pipelineId}/retry`, { method: "POST" });
+    return this.api(`/projects/${projectPath}/pipelines/${pipelineId}/retry`, { method: 'POST' });
   }
 
   async getJobTrace(projectPath: string, jobId: number): Promise<string> {
     const res = await this.request(`/projects/${projectPath}/jobs/${jobId}/trace`, {
-      headers: { "PRIVATE-TOKEN": this.instance.token },
+      headers: { 'PRIVATE-TOKEN': this.instance.token },
     });
     return res.text();
   }
 
   async listMRDiscussions(projectPath: string, mrIid: number): Promise<Discussion[]> {
-    const { items } = await this.paginate<Discussion>(
-      `/projects/${projectPath}/merge_requests/${mrIid}/discussions`,
-    );
+    const { items } = await this.paginate<Discussion>(`/projects/${projectPath}/merge_requests/${mrIid}/discussions`);
     return items;
   }
 
   async createMRNote(projectPath: string, mrIid: number, body: string) {
     return this.api(`/projects/${projectPath}/merge_requests/${mrIid}/notes`, {
-      method: "POST",
+      method: 'POST',
       body: JSON.stringify({ body }),
     });
   }
@@ -251,14 +238,14 @@ export class GitLabClient {
       base_sha: string;
       start_sha: string;
       head_sha: string;
-      position_type: "text";
+      position_type: 'text';
       old_path: string;
       new_path: string;
       new_line: number;
-    },
+    }
   ) {
     return this.api(`/projects/${projectPath}/merge_requests/${mrIid}/discussions`, {
-      method: "POST",
+      method: 'POST',
       body: JSON.stringify({ body, position }),
     });
   }
@@ -266,21 +253,16 @@ export class GitLabClient {
   async resolveDiscussion(projectPath: string, mrIid: number, discussionId: string, resolved = true) {
     return this.api(
       `/projects/${projectPath}/merge_requests/${mrIid}/discussions/${discussionId}?resolved=${resolved}`,
-      { method: "PUT" }
+      { method: 'PUT' }
     );
   }
 
   /** Post a note into an existing discussion thread; returns the created note. */
-  async createMRDiscussionNote(
-    projectPath: string,
-    mrIid: number,
-    discussionId: string,
-    body: string,
-  ): Promise<Note> {
-    return this.api<Note>(
-      `/projects/${projectPath}/merge_requests/${mrIid}/discussions/${discussionId}/notes`,
-      { method: "POST", body: JSON.stringify({ body }) },
-    );
+  async createMRDiscussionNote(projectPath: string, mrIid: number, discussionId: string, body: string): Promise<Note> {
+    return this.api<Note>(`/projects/${projectPath}/merge_requests/${mrIid}/discussions/${discussionId}/notes`, {
+      method: 'POST',
+      body: JSON.stringify({ body }),
+    });
   }
 
   async getProject(projectPath: string) {
@@ -297,7 +279,7 @@ export class GitLabClient {
 export class GitLabService {
   constructor(
     private readonly instances: GitLabInstanceStore,
-    private readonly database: Pick<Database, "uid" | "now" | "normalizeRepoUrl">,
+    private readonly database: Pick<Database, 'uid' | 'now' | 'normalizeRepoUrl'>
   ) {}
 
   private static host(url: string): string | null {
@@ -335,7 +317,7 @@ export class GitLabService {
     const h = GitLabService.host(repoUrl);
     const instances = await this.listInstances();
     const match = instances
-      .filter((i) => GitLabService.host(i.baseUrl) === h)
+      .filter(i => GitLabService.host(i.baseUrl) === h)
       .sort((a, b) => b.baseUrl.length - a.baseUrl.length)[0];
     if (match) {
       return { ...match, token: await this.instances.readToken(match.id) };
@@ -344,9 +326,7 @@ export class GitLabService {
       const only = instances[0];
       return { ...only, token: await this.instances.readToken(only.id) };
     }
-    throw new Error(
-      `No GitLab instance configured for host "${h ?? repoUrl}". Add one on the Settings page.`
-    );
+    throw new Error(`No GitLab instance configured for host "${h ?? repoUrl}". Add one on the Settings page.`);
   }
 
   /** True when GitLab is usable at all (at least one registered instance). */
@@ -427,12 +407,22 @@ export class GitLabService {
   }
 
   async resolveDiscussion(repoUrl: string, mrIid: number, discussionId: string, resolved = true) {
-    return (await this.clientFor(repoUrl)).resolveDiscussion(this.projectPathFromUrl(repoUrl), mrIid, discussionId, resolved);
+    return (await this.clientFor(repoUrl)).resolveDiscussion(
+      this.projectPathFromUrl(repoUrl),
+      mrIid,
+      discussionId,
+      resolved
+    );
   }
 
   /** Post a note into an existing discussion thread; returns the created note. */
   async createMRDiscussionNote(repoUrl: string, mrIid: number, discussionId: string, body: string): Promise<Note> {
-    return (await this.clientFor(repoUrl)).createMRDiscussionNote(this.projectPathFromUrl(repoUrl), mrIid, discussionId, body);
+    return (await this.clientFor(repoUrl)).createMRDiscussionNote(
+      this.projectPathFromUrl(repoUrl),
+      mrIid,
+      discussionId,
+      body
+    );
   }
 
   async getProject(repoUrl: string) {
@@ -442,8 +432,8 @@ export class GitLabService {
   /** Quick reachability/auth check used by the Settings page. */
   async testInstance(baseUrl: string, token: string): Promise<{ ok: boolean; detail: string }> {
     try {
-      const res = await fetch(`${baseUrl.replace(/\/+$/, "")}/api/v4/user`, {
-        headers: { "PRIVATE-TOKEN": token, "Content-Type": "application/json" },
+      const res = await fetch(`${baseUrl.replace(/\/+$/, '')}/api/v4/user`, {
+        headers: { 'PRIVATE-TOKEN': token, 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(GITLAB_HTTP_TIMEOUT_MS),
       });
       if (!res.ok) {
@@ -451,9 +441,9 @@ export class GitLabService {
         return { ok: false, detail: `HTTP ${res.status}: ${redactSecretsInText(detail, [token])}` };
       }
       const user = (await res.json()) as { username?: string; name?: string };
-      return { ok: true, detail: `Authenticated as ${user.username ?? user.name ?? "user"}` };
+      return { ok: true, detail: `Authenticated as ${user.username ?? user.name ?? 'user'}` };
     } catch (e: unknown) {
-      if (e instanceof Error && e.name === "TimeoutError") {
+      if (e instanceof Error && e.name === 'TimeoutError') {
         return { ok: false, detail: `Timed out after ${GITLAB_HTTP_TIMEOUT_MS}ms` };
       }
       return { ok: false, detail: e instanceof Error ? e.message : String(e) };

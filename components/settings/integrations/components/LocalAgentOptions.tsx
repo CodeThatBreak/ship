@@ -1,11 +1,9 @@
-"use client";
-import { useCallback } from "react";
-import { Button } from "@/components/ui/button";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  LOCAL_AGENT, LOCAL_AGENT_LABELS, MS_PER_MINUTE, TOGGLE_STATE,
-} from "../constants";
-import type { LocalAgentField, LocalAgentOptions } from "../types";
+'use client';
+import { useCallback } from 'react';
+import { Button } from '@/components/ui/button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { LOCAL_AGENT, LOCAL_AGENT_LABELS, MS_PER_MINUTE, TOGGLE_STATE } from '../constants';
+import type { LocalAgentField, LocalAgentOptions } from '../types';
 
 /**
  * Local agent options (moved from the General page) — local-run execution
@@ -14,7 +12,9 @@ import type { LocalAgentField, LocalAgentOptions } from "../types";
  * the caller's hook).
  */
 export function LocalAgentOptions({
-  options, savingField, onToggle,
+  options,
+  savingField,
+  onToggle,
 }: {
   options: LocalAgentOptions;
   savingField: LocalAgentField | null;
@@ -30,40 +30,21 @@ export function LocalAgentOptions({
   return (
     <div className="grid gap-2.5">
       <div>
-        <div className="font-medium text-[13.5px] leading-tight">
-          {LOCAL_AGENT_LABELS.TITLE}
-        </div>
-        <p className="text-muted-foreground text-[12px] mt-1">
-          {LOCAL_AGENT_LABELS.DESCRIPTION}
-        </p>
+        <div className="font-medium text-[13.5px] leading-tight">{LOCAL_AGENT_LABELS.TITLE}</div>
+        <p className="text-muted-foreground text-[12px] mt-1">{LOCAL_AGENT_LABELS.DESCRIPTION}</p>
       </div>
       <div className="flex flex-wrap gap-2 items-center">
-        <Button
-          size="sm"
-          variant={force ? "default" : "outline"}
-          disabled={pending}
-          onClick={toggleForce}
-        >
+        <Button size="sm" variant={force ? 'default' : 'outline'} disabled={pending} onClick={toggleForce}>
           {LOCAL_AGENT_LABELS.FORCE}: {force ? TOGGLE_STATE.ON : TOGGLE_STATE.OFF}
         </Button>
-        <Button
-          size="sm"
-          variant={sandbox ? "default" : "outline"}
-          disabled={pending}
-          onClick={toggleSandbox}
-        >
+        <Button size="sm" variant={sandbox ? 'default' : 'outline'} disabled={pending} onClick={toggleSandbox}>
           {LOCAL_AGENT_LABELS.SANDBOX}: {sandbox ? TOGGLE_STATE.ON : TOGGLE_STATE.OFF}
         </Button>
         <span className="text-[12px] text-muted-foreground ml-1">
-          {LOCAL_AGENT_LABELS.TIMEOUT_PREFIX} {Math.round(timeoutMs / MS_PER_MINUTE)}{" "}
-          {LOCAL_AGENT_LABELS.TIMEOUT_UNIT}
+          {LOCAL_AGENT_LABELS.TIMEOUT_PREFIX} {Math.round(timeoutMs / MS_PER_MINUTE)} {LOCAL_AGENT_LABELS.TIMEOUT_UNIT}
         </span>
       </div>
-      {!force && (
-        <p className="text-warning text-[12px]">
-          {LOCAL_AGENT_LABELS.FORCE_OFF_WARNING}
-        </p>
-      )}
+      {!force && <p className="text-warning text-[12px]">{LOCAL_AGENT_LABELS.FORCE_OFF_WARNING}</p>}
     </div>
   );
 }

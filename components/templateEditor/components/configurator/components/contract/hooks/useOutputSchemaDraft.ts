@@ -1,10 +1,8 @@
-"use client";
-import { useCallback, useState } from "react";
-import { parseOutputContract } from "../../../../../tsSchemaLite";
+'use client';
+import { useCallback, useState } from 'react';
+import { parseOutputContract } from '../../../../../tsSchemaLite';
 
-export const parseOutputSchemaText = (
-  text: string,
-): { schema?: unknown; saved?: string; err?: string } => {
+export const parseOutputSchemaText = (text: string): { schema?: unknown; saved?: string; err?: string } => {
   const src = text.trim();
   if (!src) return { schema: undefined, saved: undefined };
   const lite = parseOutputContract(src);
@@ -13,13 +11,13 @@ export const parseOutputSchemaText = (
   }
   try {
     const json = JSON.parse(src);
-    if (json && typeof json === "object" && !Array.isArray(json)) {
+    if (json && typeof json === 'object' && !Array.isArray(json)) {
       return { schema: json, saved: text };
     }
   } catch {
     /* fall through */
   }
-  return { err: lite.error ?? "declares no fields" };
+  return { err: lite.error ?? 'declares no fields' };
 };
 
 interface UseOutputSchemaDraftOptions {
@@ -29,19 +27,10 @@ interface UseOutputSchemaDraftOptions {
   onChange: (schema: unknown, saved: string | undefined) => void;
 }
 
-export const useOutputSchemaDraft = ({
-  value,
-  defaultValue,
-  savedText,
-  onChange,
-}: UseOutputSchemaDraftOptions) => {
+export const useOutputSchemaDraft = ({ value, defaultValue, savedText, onChange }: UseOutputSchemaDraftOptions) => {
   const effective = value !== undefined ? value : (defaultValue ?? null);
   const [text, setTextState] = useState<string>(() =>
-    typeof savedText === "string" && savedText.trim()
-      ? savedText
-      : effective
-        ? JSON.stringify(effective, null, 2)
-        : "",
+    typeof savedText === 'string' && savedText.trim() ? savedText : effective ? JSON.stringify(effective, null, 2) : ''
   );
   const [err, setErr] = useState<string | null>(null);
 
@@ -56,7 +45,7 @@ export const useOutputSchemaDraft = ({
       setErr(null);
       onChange(parsed.schema, parsed.saved);
     },
-    [onChange],
+    [onChange]
   );
 
   return { text, setText, err };

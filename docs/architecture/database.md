@@ -159,14 +159,14 @@ as text is reinterpreted in the session timezone).
 
 ## Store classes and their tables
 
-| Store | Table(s) | Responsibility |
-|-------|----------|----------------|
-| `EventStore` | `events` | Append-only flow event log; `listEvents` (id-cursor pagination) and `listEventsTail` feed the live activity view |
-| `MessageStore` | `messages` | Chat transcript per flow, with a nullable `thread` for generic conversation tabs |
-| `SettingsStore` | `settings` | JSONB key/value settings, Zod-validated on read with a caller-supplied fallback |
-| `RepoStore` | `repos` | Repo registry (local path ↔ cloud URL), URL normalization, upsert/delete, per-repo worktree-policy columns |
-| `GitLabInstanceStore` | `gitlab_instances` | Self-hosted GitLab instances; tokens sealed via `IntegrationSecretStore` |
-| `JiraInstanceStore` | `jira_instances` | Jira sites (cloud + self-hosted); same sealing discipline |
+| Store                 | Table(s)           | Responsibility                                                                                                   |
+| --------------------- | ------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `EventStore`          | `events`           | Append-only flow event log; `listEvents` (id-cursor pagination) and `listEventsTail` feed the live activity view |
+| `MessageStore`        | `messages`         | Chat transcript per flow, with a nullable `thread` for generic conversation tabs                                 |
+| `SettingsStore`       | `settings`         | JSONB key/value settings, Zod-validated on read with a caller-supplied fallback                                  |
+| `RepoStore`           | `repos`            | Repo registry (local path ↔ cloud URL), URL normalization, upsert/delete, per-repo worktree-policy columns       |
+| `GitLabInstanceStore` | `gitlab_instances` | Self-hosted GitLab instances; tokens sealed via `IntegrationSecretStore`                                         |
+| `JiraInstanceStore`   | `jira_instances`   | Jira sites (cloud + self-hosted); same sealing discipline                                                        |
 
 All stores are constructor-injected classes (AGENTS §3.1) composed by
 `Database`; `stores/storeExports.ts` is the import surface.
@@ -197,15 +197,15 @@ two stay in sync by the cross-referenced KEEP-IN-SYNC comments.
 
 The subsystem owns no HTTP routes; consumers import from `@/lib/db/app`.
 
-| Export | Kind | Purpose |
-|--------|------|---------|
-| `db` | module const | Shared `Database` facade — starts nothing; time-driven work lives in the worker process |
-| `prisma` | singleton | The raw PrismaClient (`lib/db/prismaClient.ts`) — composition-root dependency, the only process-pinned service |
-| `getDb()` | accessor | Resolve the pinned `Database` without importing the entrypoint |
-| `getRowGateway()` / `rows` | accessor | Zod-validated typed queries |
-| `Database` | class | Transactions, store facade, app-side `uid`/`now` |
-| `TemplateSeeder` | seed | Builtin template catalog (test reset) |
-| `DatabaseMigrationError` | error | Migration/bootstrap failure type |
+| Export                     | Kind         | Purpose                                                                                                        |
+| -------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `db`                       | module const | Shared `Database` facade — starts nothing; time-driven work lives in the worker process                        |
+| `prisma`                   | singleton    | The raw PrismaClient (`lib/db/prismaClient.ts`) — composition-root dependency, the only process-pinned service |
+| `getDb()`                  | accessor     | Resolve the pinned `Database` without importing the entrypoint                                                 |
+| `getRowGateway()` / `rows` | accessor     | Zod-validated typed queries                                                                                    |
+| `Database`                 | class        | Transactions, store facade, app-side `uid`/`now`                                                               |
+| `TemplateSeeder`           | seed         | Builtin template catalog (test reset)                                                                          |
+| `DatabaseMigrationError`   | error        | Migration/bootstrap failure type                                                                               |
 
 ## Data model
 
@@ -252,22 +252,22 @@ verification; demo/dev targets only).
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Prisma client (the only process-pinned singleton) | `lib/db/prismaClient.ts` |
-| Facade: transactions, store composition | `lib/db/database.ts` |
-| Import entrypoint / `db` module const | `lib/db/app.ts` |
-| Lazy resolution slots | `lib/db/dbAccess.ts`, `lib/db/rowGatewayAccess.ts` |
-| Composition roots | `lib/composition/container.ts`, `lib/composition/processServices.ts` |
-| Schema (source of truth) | `prisma/schema.prisma` |
-| Migrations | `prisma/migrations/`, `npm run db:migrate` |
-| Migration failure type | `lib/db/databaseMigrationError.ts` |
-| Row schemas + JSONB payload validation | `lib/db/rows.ts`, `lib/db/rowDecodeError.ts` |
-| Per-table stores | `lib/db/stores/` (`eventStore.ts`, `messageStore.ts`, `settingsStore.ts`, `repoStore.ts`, `gitlabInstanceStore.ts`, `jiraInstanceStore.ts`) |
-| At-rest encryption | `lib/db/atRestCipher.ts`, `lib/db/integrationSecretStore.ts` |
-| Master key / DB URLs | `lib/config.ts` (`config.secrets`, `config.db`) |
-| Builtin template seed | `prisma/migrations/*_builtin_template_seed/`, `lib/db/templateSeeder.ts`, `lib/engine/constants/nodeKeys.ts` |
-| Git-host adapter wiring | `lib/db/wireGitHostBuiltins.ts` |
-| Demo seed guard | `scripts/lib/seed-db.mjs`, `tests/seedDb.test.ts` |
-| One-off sqlite → PG data migration | `scripts/migrate-sqlite-to-pg.mjs` |
-| Test database harness | `tests/helpers/testDatabase.ts`, `tests/globalSetup.ts`, `docker-compose.yml` |
+| Concern                                           | Location                                                                                                                                    |
+| ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
+| Prisma client (the only process-pinned singleton) | `lib/db/prismaClient.ts`                                                                                                                    |
+| Facade: transactions, store composition           | `lib/db/database.ts`                                                                                                                        |
+| Import entrypoint / `db` module const             | `lib/db/app.ts`                                                                                                                             |
+| Lazy resolution slots                             | `lib/db/dbAccess.ts`, `lib/db/rowGatewayAccess.ts`                                                                                          |
+| Composition roots                                 | `lib/composition/container.ts`, `lib/composition/processServices.ts`                                                                        |
+| Schema (source of truth)                          | `prisma/schema.prisma`                                                                                                                      |
+| Migrations                                        | `prisma/migrations/`, `npm run db:migrate`                                                                                                  |
+| Migration failure type                            | `lib/db/databaseMigrationError.ts`                                                                                                          |
+| Row schemas + JSONB payload validation            | `lib/db/rows.ts`, `lib/db/rowDecodeError.ts`                                                                                                |
+| Per-table stores                                  | `lib/db/stores/` (`eventStore.ts`, `messageStore.ts`, `settingsStore.ts`, `repoStore.ts`, `gitlabInstanceStore.ts`, `jiraInstanceStore.ts`) |
+| At-rest encryption                                | `lib/db/atRestCipher.ts`, `lib/db/integrationSecretStore.ts`                                                                                |
+| Master key / DB URLs                              | `lib/config.ts` (`config.secrets`, `config.db`)                                                                                             |
+| Builtin template seed                             | `prisma/migrations/*_builtin_template_seed/`, `lib/db/templateSeeder.ts`, `lib/engine/constants/nodeKeys.ts`                                |
+| Git-host adapter wiring                           | `lib/db/wireGitHostBuiltins.ts`                                                                                                             |
+| Demo seed guard                                   | `scripts/lib/seed-db.mjs`, `tests/seedDb.test.ts`                                                                                           |
+| One-off sqlite → PG data migration                | `scripts/migrate-sqlite-to-pg.mjs`                                                                                                          |
+| Test database harness                             | `tests/helpers/testDatabase.ts`, `tests/globalSetup.ts`, `docker-compose.yml`                                                               |

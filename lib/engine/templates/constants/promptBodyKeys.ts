@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The config knobs whose text renders through the prompt library's registry
@@ -7,4 +7,4 @@ import "server-only";
  * flow-context refs through the template renderer and stay on the graph
  * roots (`lintRefs`) — a different knob, a different variable universe.
  */
-export const PROMPT_BODY_KEYS: ReadonlySet<string> = new Set(["prompt_body", "fix_prompt_body"]);
+export const PROMPT_BODY_KEYS: ReadonlySet<string> = new Set(['prompt_body', 'fix_prompt_body']);

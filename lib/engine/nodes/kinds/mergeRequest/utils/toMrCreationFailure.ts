@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { CommitError, MrCreationFailed } from "../errors";
+import { CommitError, MrCreationFailed } from '../errors';
 
 /** Map approve-build failures to a typed MR error only when the cause is known. */
 export const toMrCreationFailure = (e: unknown): Error => {

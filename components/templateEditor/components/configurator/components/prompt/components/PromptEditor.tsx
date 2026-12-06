@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The agent prompt's rich text editor (§8) — Tiptap, the editor shadcn
  * recommends. Plain-text documents only (no formatting marks to surprise the
@@ -24,18 +24,13 @@
  * the same input (outside the doc — unpersisted, non-deletable). The Tiptap
  * wiring lives in `hooks/`, the popup in `components/`.
  */
-import { useMemo } from "react";
-import { EditorContent } from "@tiptap/react";
-import { Lock } from "lucide-react";
+import { useMemo } from 'react';
+import { EditorContent } from '@tiptap/react';
+import { Lock } from 'lucide-react';
 import { useVariablePopup } from '../hooks/useVariablePopup';
 import { usePromptEditor } from '../hooks/usePromptEditor';
 import { VariablePopup } from './VariablePopup';
-import {
-  registryVarGroup,
-  registryVarProblems,
-  type RegistryVar,
-  type VarGroup,
-} from '../../../../../variables';
+import { registryVarGroup, registryVarProblems, type RegistryVar, type VarGroup } from '../../../../../variables';
 
 export function PromptEditor({
   value,
@@ -69,28 +64,17 @@ export function PromptEditor({
   // suggestion extension reads it through a ref, so no re-mount
   const effectiveGroups = useMemo(
     () => (registryVars?.length ? [registryVarGroup(registryVars)] : groups),
-    [registryVars, groups],
+    [registryVars, groups]
   );
   // built-in bodies: unregistered tokens join the linter's refs — the same
   // underline + tooltip, no second mechanism
   const registryProblems = useMemo(
     () => (registryVars?.length ? registryVarProblems(value, registryVars) : {}),
-    [registryVars, value],
+    [registryVars, value]
   );
-  const mergedInvalidRefs = useMemo(
-    () => ({ ...invalidRefs, ...registryProblems }),
-    [invalidRefs, registryProblems],
-  );
+  const mergedInvalidRefs = useMemo(() => ({ ...invalidRefs, ...registryProblems }), [invalidRefs, registryProblems]);
 
-  const {
-    extension,
-    popup,
-    items,
-    query,
-    highlight,
-    onInsert,
-    onHover,
-  } = useVariablePopup(effectiveGroups);
+  const { extension, popup, items, query, highlight, onInsert, onHover } = useVariablePopup(effectiveGroups);
 
   const editor = usePromptEditor({
     value,
@@ -101,9 +85,7 @@ export function PromptEditor({
     ariaLabel,
   });
 
-  const lockedLines = (lockedText ?? "")
-    .split("\n")
-    .filter((line) => line.trim());
+  const lockedLines = (lockedText ?? '').split('\n').filter(line => line.trim());
 
   return (
     <div className="relative">
@@ -121,9 +103,7 @@ export function PromptEditor({
           {lockedLines.map((line, i) => (
             <div key={i} className="flex items-start gap-1.5">
               <Lock size={10} className="mt-[3px] shrink-0 text-muted-foreground/60" />
-              <span className="font-mono text-[12px] leading-relaxed text-muted-foreground">
-                {line}
-              </span>
+              <span className="font-mono text-[12px] leading-relaxed text-muted-foreground">{line}</span>
             </div>
           ))}
         </div>

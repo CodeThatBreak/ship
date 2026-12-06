@@ -1,5 +1,5 @@
-"use client";
-import { useCallback, useEffect, useMemo, useState } from "react";
+'use client';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 export interface ChoiceDraft {
   id: string;
@@ -23,26 +23,17 @@ interface UseChoiceRowsOptions {
 const newRowId = (): string => crypto.randomUUID();
 
 const seedRows = (effective: ChoiceValue[]): ChoiceDraft[] =>
-  effective.map((c) => ({
+  effective.map(c => ({
     id: newRowId(),
     label: c.label,
-    description: c.description ?? "",
-    condition: c.condition ?? "",
+    description: c.description ?? '',
+    condition: c.condition ?? '',
   }));
 
-export const useChoiceRows = ({
-  value,
-  defaultValue,
-  onChange,
-}: UseChoiceRowsOptions) => {
+export const useChoiceRows = ({ value, defaultValue, onChange }: UseChoiceRowsOptions) => {
   const effective = useMemo(
-    () =>
-      (Array.isArray(value)
-        ? value
-        : Array.isArray(defaultValue)
-          ? defaultValue
-          : []) as ChoiceValue[],
-    [value, defaultValue],
+    () => (Array.isArray(value) ? value : Array.isArray(defaultValue) ? defaultValue : []) as ChoiceValue[],
+    [value, defaultValue]
   );
   const [rows, setRows] = useState<ChoiceDraft[]>(() => seedRows(effective));
 
@@ -54,35 +45,28 @@ export const useChoiceRows = ({
     (next: ChoiceDraft[]) => {
       setRows(next);
       const labeled = next
-        .map((c) => ({
+        .map(c => ({
           label: c.label.trim(),
           description: c.description.trim() || undefined,
           condition: c.condition.trim() || undefined,
         }))
-        .filter((c) => c.label);
+        .filter(c => c.label);
       if (labeled.length) onChange(labeled);
     },
-    [onChange],
+    [onChange]
   );
 
   const editChoice = useCallback(
     (index: number, patch: Partial<ChoiceDraft>) => {
       write(rows.map((x, j) => (j === index ? { ...x, ...patch } : x)));
     },
-    [rows, write],
+    [rows, write]
   );
   const addChoice = useCallback(
-    () =>
-      write([
-        ...rows,
-        { id: newRowId(), label: "", description: "", condition: "" },
-      ]),
-    [rows, write],
+    () => write([...rows, { id: newRowId(), label: '', description: '', condition: '' }]),
+    [rows, write]
   );
-  const removeChoice = useCallback(
-    (index: number) => write(rows.filter((_, j) => j !== index)),
-    [rows, write],
-  );
+  const removeChoice = useCallback((index: number) => write(rows.filter((_, j) => j !== index)), [rows, write]);
 
   return { rows, editChoice, addChoice, removeChoice };
 };

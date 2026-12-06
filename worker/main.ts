@@ -16,17 +16,17 @@
  * once, and idles — retrying periodically, so a dead holder is replaced.
  * Liveness and writer state are visible at the web process's `/api/health`.
  */
-import { loadEnvConfig } from "@next/env";
-import path from "node:path";
+import { loadEnvConfig } from '@next/env';
+import path from 'node:path';
 
 // load `.env` exactly like the Next dev/start wrappers do (DATABASE_URL,
 // GITLAB_WEBHOOK_SECRET, …) before anything reads the environment
-loadEnvConfig(path.resolve(import.meta.dirname, ".."), false);
+loadEnvConfig(path.resolve(import.meta.dirname, '..'), false);
 
-import { config } from "@/lib/config";
-import { prisma } from "@/lib/db/prismaClient";
-import { ProcessLock } from "@/lib/engine/runtime/locks/processLock";
-import { FlowPoller } from "@/lib/engine/runtime/flowPoller";
+import { config } from '@/lib/config';
+import { prisma } from '@/lib/db/prismaClient';
+import { ProcessLock } from '@/lib/engine/runtime/locks/processLock';
+import { FlowPoller } from '@/lib/engine/runtime/flowPoller';
 
 /** How often an idled worker retries acquisition (dead-holder failover). */
 const LOCK_RETRY_MS = 60_000;
@@ -48,12 +48,12 @@ const tryAcquire = async (): Promise<void> => {
   if (lock.held) return;
   try {
     if (await lock.acquire()) {
-      console.log("[devflow-worker] writer lock acquired — poller/reconciler/job sweeps running");
+      console.log('[devflow-worker] writer lock acquired — poller/reconciler/job sweeps running');
       startPolling();
     } else {
       console.warn(
-        "[devflow-worker] another process holds the writer lock — idling " +
-          `(retrying in ${LOCK_RETRY_MS / 1000}s; see /api/health)`,
+        '[devflow-worker] another process holds the writer lock — idling ' +
+          `(retrying in ${LOCK_RETRY_MS / 1000}s; see /api/health)`
       );
     }
   } catch (e: unknown) {
@@ -64,15 +64,15 @@ const tryAcquire = async (): Promise<void> => {
 const shutdown = async (): Promise<void> => {
   if (shuttingDown) return;
   shuttingDown = true;
-  console.log("[devflow-worker] shutting down — releasing the writer lock");
+  console.log('[devflow-worker] shutting down — releasing the writer lock');
   // the poller's lock gate makes further ticks no-ops; release + disconnect
   await lock.release().catch(() => {});
   await prisma.$disconnect().catch(() => {});
   process.exit(0);
 };
 
-process.on("SIGINT", () => void shutdown());
-process.on("SIGTERM", () => void shutdown());
+process.on('SIGINT', () => void shutdown());
+process.on('SIGTERM', () => void shutdown());
 
 const main = async (): Promise<void> => {
   config.gitlab.logStartupWarnings();

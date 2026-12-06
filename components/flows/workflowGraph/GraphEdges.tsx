@@ -1,14 +1,14 @@
-"use client";
+'use client';
 
-import { useMemo } from "react";
-import type { Node } from "@/types/flow";
-import type { GraphDef } from "../hooks/useGraphDef";
-import { isTerminalFlowStatus } from "@/constants/flow";
-import { NODE_KIND } from "@/constants/nodeKind";
-import { H, STATUS, W } from "./graphLayout";
+import { useMemo } from 'react';
+import type { Node } from '@/types/flow';
+import type { GraphDef } from '../hooks/useGraphDef';
+import { isTerminalFlowStatus } from '@/constants/flow';
+import { NODE_KIND } from '@/constants/nodeKind';
+import { H, STATUS, W } from './graphLayout';
 
 export type NodePosition = { x: number; y: number };
-export type EdgeSpec = NonNullable<NonNullable<GraphDef["edgeSpecs"]>[number]>;
+export type EdgeSpec = NonNullable<NonNullable<GraphDef['edgeSpecs']>[number]>;
 
 /** SVG connectors for the original DAG, toned by the destination step. */
 export function GraphEdges({
@@ -20,13 +20,13 @@ export function GraphEdges({
   height,
 }: {
   nodes: Node[];
-  edges: GraphDef["edges"];
-  edgeSpecs?: GraphDef["edgeSpecs"];
+  edges: GraphDef['edges'];
+  edgeSpecs?: GraphDef['edgeSpecs'];
   positions: Map<string, NodePosition>;
   width: number;
   height: number;
 }) {
-  const byKey = new Map(nodes.map((node) => [node.nodeKey, node]));
+  const byKey = new Map(nodes.map(node => [node.nodeKey, node]));
   const takenEdges = new Set<string>();
   for (const edge of edgeSpecs ?? []) {
     if (!edge.label) continue;
@@ -80,8 +80,7 @@ export function GraphEdges({
         const target = byKey.get(to);
         if (!fromPosition || !toPosition || !target) return null;
         const spec = specByPair.get(`${from}>${to}`);
-        const taken =
-          spec?.label != null && takenEdges.has(`${from}>${to}:${spec.label}`);
+        const taken = spec?.label != null && takenEdges.has(`${from}>${to}:${spec.label}`);
         const targetStyle = STATUS[target.status] ?? STATUS.pending;
         const highlighted = taken || isTerminalFlowStatus(target.status);
 
@@ -91,8 +90,8 @@ export function GraphEdges({
             from={fromPosition}
             to={toPosition}
             height={height}
-            edgeClass={taken ? "stroke-success" : targetStyle.edge}
-            dashed={spec?.kind === "loop" || targetStyle.dashed}
+            edgeClass={taken ? 'stroke-success' : targetStyle.edge}
+            dashed={spec?.kind === 'loop' || targetStyle.dashed}
             highlighted={highlighted}
           />
         );
@@ -115,7 +114,7 @@ export function GraphEdges({
             x={middleX}
             y={middleY - 6}
             textAnchor="middle"
-            className={taken ? "fill-success" : "fill-muted-foreground"}
+            className={taken ? 'fill-success' : 'fill-muted-foreground'}
             fontSize="9.5"
             fontFamily="inherit"
           >
@@ -156,8 +155,8 @@ function EdgePath({
       className={edgeClass}
       strokeWidth={highlighted ? 1.75 : 1.25}
       strokeLinecap="round"
-      strokeDasharray={dashed ? "4 5" : undefined}
-      markerEnd={highlighted ? "url(#arr-taken)" : "url(#arr)"}
+      strokeDasharray={dashed ? '4 5' : undefined}
+      markerEnd={highlighted ? 'url(#arr-taken)' : 'url(#arr)'}
     />
   );
 }

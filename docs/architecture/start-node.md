@@ -14,12 +14,12 @@ The start node is a template's entry point — the branch trigger with no incomi
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | — | No chat rail; the start node has no agent. |
-| `chatMode` | — | — |
-| `promptNode` | — | — |
-| `panelTitle` | `Flow start` | Panel header title. |
+| Field        | Value        | UI / engine effect                         |
+| ------------ | ------------ | ------------------------------------------ |
+| `refinable`  | —            | No chat rail; the start node has no agent. |
+| `chatMode`   | —            | —                                          |
+| `promptNode` | —            | —                                          |
+| `panelTitle` | `Flow start` | Panel header title.                        |
 
 Engine-only:
 
@@ -121,17 +121,17 @@ Engine-only:
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
-| `POST /api/flows/:id/action` | `StartView` | `run_node` with the contract form values |
-| `POST /api/hooks/:id` | External senders | Webhook delivery → `startFromTemplate` (payload validated against the contract) |
-| `POST /api/templates/:id/validate` | Template editor | Contract + trigger binding validation |
+| Route                              | Caller           | Purpose                                                                         |
+| ---------------------------------- | ---------------- | ------------------------------------------------------------------------------- |
+| `POST /api/flows/:id/action`       | `StartView`      | `run_node` with the contract form values                                        |
+| `POST /api/hooks/:id`              | External senders | Webhook delivery → `startFromTemplate` (payload validated against the contract) |
+| `POST /api/templates/:id/validate` | Template editor  | Contract + trigger binding validation                                           |
 
 ### Flow actions
 
-| Action | When | Engine |
-|--------|------|--------|
-| `run_node` | User submits the start form | `runNodeManual` → `StartNode.run` |
+| Action         | When                                                | Engine                                                                                 |
+| -------------- | --------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `run_node`     | User submits the start form                         | `runNodeManual` → `StartNode.run`                                                      |
 | `approve_node` | Published values hold for the generic approval gate | `flowEngine.approvals.approveNode` → the `approve` transition + the downstream release |
 
 ### Actions not used
@@ -160,11 +160,11 @@ None — no artifacts, no agent runs, no worktrees.
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Node class | `lib/engine/nodes/kinds/start/startNode.ts` |
-| Contract schema/validation | `modules/startContract/schemas.ts`, `modules/startContract/utils.ts` |
-| Contract field renderer | `modules/startContract/components/StartFieldInput.tsx` |
-| Panel | `components/flows/panels/views/components/startView/StartView.tsx` |
-| Contract editor | `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx` |
-| Flow context variables | `lib/engine/context/flowVariables.ts` |
+| Concern                    | Location                                                                                                   |
+| -------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| Node class                 | `lib/engine/nodes/kinds/start/startNode.ts`                                                                |
+| Contract schema/validation | `modules/startContract/schemas.ts`, `modules/startContract/utils.ts`                                       |
+| Contract field renderer    | `modules/startContract/components/StartFieldInput.tsx`                                                     |
+| Panel                      | `components/flows/panels/views/components/startView/StartView.tsx`                                         |
+| Contract editor            | `components/templateEditor/components/configurator/components/contract/components/StartContractEditor.tsx` |
+| Flow context variables     | `lib/engine/context/flowVariables.ts`                                                                      |

@@ -49,8 +49,7 @@ const makePlanner = () => {
   };
 };
 
-const ctxWith = (task: Record<string, unknown>): FlowCtx =>
-  ({ flow: { id: 'flow-1' }, task }) as unknown as FlowCtx;
+const ctxWith = (task: Record<string, unknown>): FlowCtx => ({ flow: { id: 'flow-1' }, task }) as unknown as FlowCtx;
 
 const TASK_CTX = ctxWith({ key: 'T-1', summary: 'a task' });
 
@@ -93,7 +92,7 @@ describe('PlanTriggerPlanner — triggerRuns (node-trigger-approval-split plan �
     await expect(planner.triggerRuns(empty, node, 'body')).rejects.toThrow(InputContractError);
     await expect(planner.triggerRuns(empty, node, 'body')).rejects.toThrow(/input contract violation/);
     // one typed event per refused materialization (two calls above → two)
-    expect(emitCalls.map((c) => c.type)).toEqual([
+    expect(emitCalls.map(c => c.type)).toEqual([
       EVENT_KIND.INPUT_CONTRACT_VIOLATION,
       EVENT_KIND.INPUT_CONTRACT_VIOLATION,
     ]);

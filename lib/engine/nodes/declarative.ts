@@ -1,21 +1,17 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { NodeDefinition } from "./shared/nodeSharedExports";
-import {
-  declarativeDefCache,
-  declarativeKindRegistry,
-  type DeclarativeRow,
-} from "./declarativeRegistry";
-import { DeclarativeRowSchema } from "./schemas/declarativeRow";
+import { db } from '../../db/app';
+import { NodeDefinition } from './shared/nodeSharedExports';
+import { declarativeDefCache, declarativeKindRegistry, type DeclarativeRow } from './declarativeRegistry';
+import { DeclarativeRowSchema } from './schemas/declarativeRow';
 
-export type { DeclarativeRow } from "./declarativeRegistry";
+export type { DeclarativeRow } from './declarativeRegistry';
 
 const loadRow = async (defKey: string): Promise<DeclarativeRow | undefined> => {
   const decode = (r: Record<string, unknown> | undefined): DeclarativeRow | undefined => {
     if (!r) return undefined;
     let row = r;
-    if (typeof row.config === "string") {
+    if (typeof row.config === 'string') {
       try {
         row = { ...row, config: JSON.parse(row.config) };
       } catch {
@@ -39,13 +35,12 @@ const loadRow = async (defKey: string): Promise<DeclarativeRow | undefined> => {
 
 export const instantiateDeclarative = (
   row: DeclarativeRow,
-  inst?: string,
-): NodeDefinition<unknown, Record<string, unknown>> | undefined =>
-  declarativeKindRegistry.instantiate(row, inst);
+  inst?: string
+): NodeDefinition<unknown, Record<string, unknown>> | undefined => declarativeKindRegistry.instantiate(row, inst);
 
 export const declarativeDef = async (
   defKey: string,
-  inst?: string,
+  inst?: string
 ): Promise<NodeDefinition<unknown, Record<string, unknown>> | undefined> => {
   const ck = declarativeDefCache.cacheKey(defKey, inst);
   const hit = declarativeDefCache.get(ck);

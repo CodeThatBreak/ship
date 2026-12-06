@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { cursorAgent, type AgentRunResult } from "../cursorSdk";
-import type { StreamCallbacks } from "../utils/sdkMessageDispatch";
-import { parseModelSpec } from "../../modelSpec";
-import type { AgentRunQuery } from "../../engine/ports/agentPort";
+import { cursorAgent, type AgentRunResult } from '../cursorSdk';
+import type { StreamCallbacks } from '../utils/sdkMessageDispatch';
+import { parseModelSpec } from '../../modelSpec';
+import type { AgentRunQuery } from '../../engine/ports/agentPort';
 
 // ── cloud run result / usage shapes (SDK-native, re-exported) ───────────────
 // The cloud integration is now a thin adapter over the unified CursorAgentService
@@ -30,7 +30,7 @@ export interface RunUsage {
 export interface CreateAgentInput {
   prompt: string;
   repos?: { url: string; startingRef?: string }[];
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   autoCreatePR?: boolean;
   model?: string;
   name?: string;
@@ -65,7 +65,7 @@ export class CursorClient {
     return { agent: { id: started.agentId }, run: { id: started.runId } };
   }
 
-  async followUp(agentId: string, prompt: string, mode?: "agent" | "plan") {
+  async followUp(agentId: string, prompt: string, mode?: 'agent' | 'plan') {
     const started = await cursorAgent.createRun({
       prompt,
       mode,
@@ -79,7 +79,8 @@ export class CursorClient {
   }
 
   /** Per-run token usage + cost (cloud agents only). */
-  async getRunUsage(agentId: string, runId: string): Promise<RunUsage | null> {    const u = await cursorAgent.getRunUsage(agentId, runId);
+  async getRunUsage(agentId: string, runId: string): Promise<RunUsage | null> {
+    const u = await cursorAgent.getRunUsage(agentId, runId);
     if (!u) return null;
     return {
       inputTokens: u.usage.inputTokens,
@@ -97,11 +98,7 @@ export class CursorClient {
   }
 
   /** Stream a run to completion, invoking callbacks per event. */
-  async streamRun(
-    agentId: string,
-    runId: string,
-    cb: StreamCallbacks = {},
-  ): Promise<CursorRunResult> {
+  async streamRun(agentId: string, runId: string, cb: StreamCallbacks = {}): Promise<CursorRunResult> {
     // Prefer a live in-process handle; otherwise re-attach (post-restart) and
     // pump that, falling back to the already-terminal result.
     if (cursorAgent.hasActiveRun(runId)) {
@@ -111,8 +108,8 @@ export class CursorClient {
     const live = await cursorAgent.reattachRun(agentId, runId);
     if (live) return cursorAgent.pumpRun(live, cb);
     const query = await cursorAgent.getRun(agentId, runId);
-    if (query.state === "terminal") return query.result as CursorRunResult;
-    if (query.state === "unavailable") throw query.error;
+    if (query.state === 'terminal') return query.result as CursorRunResult;
+    if (query.state === 'unavailable') throw query.error;
     throw new Error(`run ${runId} is still running and could not be re-attached`);
   }
 }

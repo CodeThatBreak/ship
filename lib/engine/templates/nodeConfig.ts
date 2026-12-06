@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { getDb } from "../../db/dbAccess";
-import { settingUnknownRecord } from "../../schemas/settingValues";
-import { SETTING_SOURCES, type SettingSource } from "./schemas/mcpSources";
+import { getDb } from '../../db/dbAccess';
+import { settingUnknownRecord } from '../../schemas/settingValues';
+import { SETTING_SOURCES, type SettingSource } from './schemas/mcpSources';
 
 // ── MCP config sources (Cursor SDK `local.settingSources`) ───────────────────
 
@@ -12,17 +12,17 @@ import { SETTING_SOURCES, type SettingSource } from "./schemas/mcpSources";
  */
 export const mcpSourceConfigFields: readonly ConfigField[] = [
   {
-    key: "mcp_sources",
-    label: "MCP sources",
-    type: "multi",
+    key: 'mcp_sources',
+    label: 'MCP sources',
+    type: 'multi',
     help: "Which ambient settings layers supply MCP servers for this node's agent runs (Cursor's local.settingSources): project = .cursor/mcp.json in the checkout, user = ~/.cursor/mcp.json on this machine, plugins = servers shipped by Cursor plugins, team/mdm = managed layers, all = every source the runtime knows. Empty = the node's class default (SDLC plan and build enable ALL sources; every other agent-running node loads inline servers only). Local runtime only — cloud runs always load project/team/plugins plus the dashboard servers.",
     options: [
-      { value: "project", label: "project", description: ".cursor/mcp.json in the agent's checkout" },
-      { value: "user", label: "user", description: "~/.cursor/mcp.json on this machine" },
-      { value: "plugins", label: "plugins", description: "Servers shipped by Cursor plugins" },
-      { value: "team", label: "team", description: "Team-managed settings layer" },
-      { value: "mdm", label: "mdm", description: "Enterprise/MDM-managed settings layer" },
-      { value: "all", label: "all", description: "Every source the runtime knows about" },
+      { value: 'project', label: 'project', description: ".cursor/mcp.json in the agent's checkout" },
+      { value: 'user', label: 'user', description: '~/.cursor/mcp.json on this machine' },
+      { value: 'plugins', label: 'plugins', description: 'Servers shipped by Cursor plugins' },
+      { value: 'team', label: 'team', description: 'Team-managed settings layer' },
+      { value: 'mdm', label: 'mdm', description: 'Enterprise/MDM-managed settings layer' },
+      { value: 'all', label: 'all', description: 'Every source the runtime knows about' },
     ],
   },
 ] as const;
@@ -36,7 +36,7 @@ export function mcpSourcesOf(cfg: Record<string, unknown> | null | undefined): S
   const v = cfg?.mcp_sources;
   if (!Array.isArray(v)) return [];
   const allowed = SETTING_SOURCES as readonly string[];
-  return [...new Set(v.filter((x): x is SettingSource => typeof x === "string" && allowed.includes(x)))];
+  return [...new Set(v.filter((x): x is SettingSource => typeof x === 'string' && allowed.includes(x)))];
 }
 
 /** Descriptor for one config knob — drives the auto-generated form (Phase 2). */
@@ -49,7 +49,7 @@ export interface ConfigField {
    * `choices` is the decision branch editor, `multi` renders the options as
    * a checkbox group writing a string array (e.g. the MCP sources knob).
    */
-  type: "boolean" | "number" | "string" | "text" | "select" | "json" | "ts_output" | "choices" | "map" | "multi";
+  type: 'boolean' | 'number' | 'string' | 'text' | 'select' | 'json' | 'ts_output' | 'choices' | 'map' | 'multi';
   /** help text shown under the field */
   help?: string;
   /** for select fields — a description renders as gray text under the label
@@ -76,7 +76,7 @@ export interface ConfigField {
 export async function appLayerConfig(defKey: string): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
   const stored = await getDb().getSetting(`node_config.${defKey}`, settingUnknownRecord.nullable(), null);
-  if (stored && typeof stored === "object") Object.assign(out, stored);
+  if (stored && typeof stored === 'object') Object.assign(out, stored);
   return out;
 }
 
@@ -88,7 +88,7 @@ export function mergeConfigLayers(...layers: (Record<string, unknown> | null | u
     for (const [k, v] of Object.entries(layer)) {
       const prev = out[k];
       out[k] =
-        v && typeof v === "object" && !Array.isArray(v) && prev && typeof prev === "object" && !Array.isArray(prev)
+        v && typeof v === 'object' && !Array.isArray(v) && prev && typeof prev === 'object' && !Array.isArray(prev)
           ? { ...(prev as Record<string, unknown>), ...(v as Record<string, unknown>) }
           : v;
     }
@@ -104,18 +104,14 @@ export function mergeConfigLayers(...layers: (Record<string, unknown> | null | u
 export async function bakeNodeConfig(
   defKey: string,
   defDefaults: Record<string, unknown>,
-  templateConfig: unknown,
+  templateConfig: unknown
 ): Promise<string> {
-  const merged = mergeConfigLayers(
-    defDefaults,
-    await appLayerConfig(defKey),
-    normalize(templateConfig)
-  );
+  const merged = mergeConfigLayers(defDefaults, await appLayerConfig(defKey), normalize(templateConfig));
   return JSON.stringify(merged);
 }
 
 function normalize(v: unknown): Record<string, unknown> | null {
-  if (v && typeof v === "object" && !Array.isArray(v)) return v as Record<string, unknown>;
+  if (v && typeof v === 'object' && !Array.isArray(v)) return v as Record<string, unknown>;
   return null;
 }
 
@@ -133,17 +129,17 @@ export function parseConfigSnapshot(raw: string | null | undefined): Record<stri
 /** Typed read helpers used by nodes. */
 export function configNumber(cfg: Record<string, unknown>, key: string, fallback: number): number {
   const v = cfg[key];
-  if (typeof v === "number" && Number.isFinite(v) && v >= 0) return v;
+  if (typeof v === 'number' && Number.isFinite(v) && v >= 0) return v;
   return fallback;
 }
 
 export function configBool(cfg: Record<string, unknown>, key: string, fallback: boolean): boolean {
   const v = cfg[key];
-  if (typeof v === "boolean") return v;
+  if (typeof v === 'boolean') return v;
   return fallback;
 }
 
 export function configString(cfg: Record<string, unknown>, key: string): string | undefined {
   const v = cfg[key];
-  return typeof v === "string" && v.trim() ? v : undefined;
+  return typeof v === 'string' && v.trim() ? v : undefined;
 }

@@ -8,13 +8,15 @@ const asRepo = (fields: Partial<Repo>) => fields as Repo;
 describe('WorktreeDepSetup.depOverrides', () => {
   it('normalizes a repo row into the pure dep-policy override shape', () => {
     const setup = new WorktreeDepSetup(new WorktreeActivity());
-    const overrides = setup.depOverrides(asRepo({
-      installCommand: 'pnpm install',
-      skipInstall: true,
-      setupCommand: 'pnpm db:setup',
-      syncPaths: '.env*',
-      sharedDirs: 'data:uploads',
-    }));
+    const overrides = setup.depOverrides(
+      asRepo({
+        installCommand: 'pnpm install',
+        skipInstall: true,
+        setupCommand: 'pnpm db:setup',
+        syncPaths: '.env*',
+        sharedDirs: 'data:uploads',
+      })
+    );
 
     expect(overrides).toEqual({
       installCommand: 'pnpm install',

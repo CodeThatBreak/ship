@@ -1,17 +1,17 @@
-"use client";
-import { useCallback, useState } from "react";
-import { KeyRound, Plus } from "lucide-react";
-import type { Settings } from "../../context";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { SECRET_MODAL_TITLE, SECRETS_USAGE } from "../constants";
-import { formFromSecret, useSecretForm } from "../hooks/useSecretForm";
-import { useSecretMutations } from "../hooks/useSecretMutations";
-import { HttpAllowlist } from "./HttpAllowlist";
-import { SecretForm } from "./SecretForm";
-import { SecretModal } from "./SecretModal";
-import { SecretRow } from "./SecretRow";
-import { SectionHeading } from "./SectionHeading";
+'use client';
+import { useCallback, useState } from 'react';
+import { KeyRound, Plus } from 'lucide-react';
+import type { Settings } from '../../context';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { SECRET_MODAL_TITLE, SECRETS_USAGE } from '../constants';
+import { formFromSecret, useSecretForm } from '../hooks/useSecretForm';
+import { useSecretMutations } from '../hooks/useSecretMutations';
+import { HttpAllowlist } from './HttpAllowlist';
+import { SecretForm } from './SecretForm';
+import { SecretModal } from './SecretModal';
+import { SecretRow } from './SecretRow';
+import { SectionHeading } from './SectionHeading';
 
 /**
  * Settings → Custom nodes: write-only secrets for `{{secrets.NAME}}`
@@ -20,10 +20,7 @@ import { SectionHeading } from "./SectionHeading";
  * `secrets` independently — `{name: value}` upserts, `{name: null}` deletes,
  * absent keys stay untouched.
  */
-export function CustomNodesSection({ settings, onError }: {
-  settings: Settings;
-  onError: (e: string | null) => void;
-}) {
+export function CustomNodesSection({ settings, onError }: { settings: Settings; onError: (e: string | null) => void }) {
   const secrets = settings.secrets ?? [];
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -35,11 +32,14 @@ export function CustomNodesSection({ settings, onError }: {
     setEditingName(null);
     setEditorOpen(true);
   }, [reset]);
-  const openEdit = useCallback((name: string) => {
-    replace(formFromSecret(name));
-    setEditingName(name);
-    setEditorOpen(true);
-  }, [replace]);
+  const openEdit = useCallback(
+    (name: string) => {
+      replace(formFromSecret(name));
+      setEditingName(name);
+      setEditorOpen(true);
+    },
+    [replace]
+  );
   // closing (cancel, backdrop, or success) always rolls the form back;
   // `reset` is stable so this callback keeps its identity between renders
   const close = useCallback(() => {
@@ -63,12 +63,24 @@ export function CustomNodesSection({ settings, onError }: {
     if (editing !== null && name !== editing) {
       patchSecrets(
         { [name]: state.value, [editing]: null },
-        { onSuccess: () => { close(); onError(null); }, onError: (e) => onError(e.message) },
+        {
+          onSuccess: () => {
+            close();
+            onError(null);
+          },
+          onError: e => onError(e.message),
+        }
       );
     } else if (state.value) {
       patchSecrets(
         { [name]: state.value },
-        { onSuccess: () => { close(); onError(null); }, onError: (e) => onError(e.message) },
+        {
+          onSuccess: () => {
+            close();
+            onError(null);
+          },
+          onError: e => onError(e.message),
+        }
       );
     } else if (editing !== null) {
       // empty value on an edit keeps the stored value — close quietly
@@ -78,16 +90,19 @@ export function CustomNodesSection({ settings, onError }: {
 
   const deleteSecret = useCallback(
     (secretName: string) => {
-      patchSecrets({ [secretName]: null }, {
-        onSuccess: () => onError(null),
-        onError: (e) => onError(e.message),
-      });
+      patchSecrets(
+        { [secretName]: null },
+        {
+          onSuccess: () => onError(null),
+          onError: e => onError(e.message),
+        }
+      );
     },
-    [patchSecrets, onError],
+    [patchSecrets, onError]
   );
 
   /** allowlist textarea re-keys when the saved list changes (key-reset) */
-  const allowlistKey = settings.httpAllowlist?.join("\n") ?? "";
+  const allowlistKey = settings.httpAllowlist?.join('\n') ?? '';
 
   return (
     <section className="mb-8">
@@ -102,11 +117,12 @@ export function CustomNodesSection({ settings, onError }: {
           </div>
           {secrets.length === 0 ? (
             <p className="text-muted-foreground text-[12px]">
-              No secrets set yet — http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code> values.
+              No secrets set yet — http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code>{' '}
+              values.
             </p>
           ) : (
             <div className="grid gap-2 content-start">
-              {secrets.map((secretName) => (
+              {secrets.map(secretName => (
                 <SecretRow
                   key={secretName}
                   name={secretName}
@@ -118,17 +134,12 @@ export function CustomNodesSection({ settings, onError }: {
             </div>
           )}
           <p className="text-muted-foreground text-[12px] mt-2">
-            Referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http node
-            URLs / headers / bodies.
+            Referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http node URLs / headers / bodies.
           </p>
         </div>
 
         <div className="border-t border-border pt-4">
-          <HttpAllowlist
-            key={allowlistKey}
-            initial={settings.httpAllowlist ?? []}
-            onError={onError}
-          />
+          <HttpAllowlist key={allowlistKey} initial={settings.httpAllowlist ?? []} onError={onError} />
         </div>
       </Card>
 
@@ -136,7 +147,7 @@ export function CustomNodesSection({ settings, onError }: {
         open={editorOpen}
         onClose={close}
         title={editingName ? SECRET_MODAL_TITLE.EDIT : SECRET_MODAL_TITLE.ADD}
-        submitLabel={editingName ? "Save changes" : "Add secret"}
+        submitLabel={editingName ? 'Save changes' : 'Add secret'}
         canSubmit={canSubmit}
         submitting={isPending}
         onSubmit={submit}

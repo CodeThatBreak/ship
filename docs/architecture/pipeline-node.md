@@ -16,12 +16,12 @@ Unlike the other agent nodes it has no approval step and no dedicated conversati
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; a message reruns the gate with the text as `message`. |
-| `chatMode` | — | Generic `NodeChat` rail. |
-| `promptNode` | — | The prompt modal reads `GET /prompt?node=pipeline` directly (`previewPrompt`). |
-| `panelTitle` | `CI pipeline` | Panel header title. |
+| Field        | Value         | UI / engine effect                                                             |
+| ------------ | ------------- | ------------------------------------------------------------------------------ |
+| `refinable`  | `true`        | Chat rail is shown; a message reruns the gate with the text as `message`.      |
+| `chatMode`   | —             | Generic `NodeChat` rail.                                                       |
+| `promptNode` | —             | The prompt modal reads `GET /prompt?node=pipeline` directly (`previewPrompt`). |
+| `panelTitle` | `CI pipeline` | Panel header title.                                                            |
 
 Engine-only (not serialized to UI):
 
@@ -146,22 +146,22 @@ No approval: `done` flows straight through `advanceFrom(gate)` onto the pipeline
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
-| `POST /api/flows/:id/action` | Pipeline run/config dialogs and footer | `pipeline`, `retrigger_pipeline`, or `set_node_config`. |
-| `POST /api/flows/:id/chat` | `NodeChat` | Guidance turns → `PipelineNode.chat`. |
-| `GET /api/flows/:id/prompt?node=pipeline` | Composer prompt prefill | `previewPrompt`: fix body + rules assembly. |
-| `POST /api/webhooks/gitlab` | Git host | Pipeline/comment events can re-trigger the gate (via `commentIngestor`). |
+| Route                                     | Caller                                 | Purpose                                                                  |
+| ----------------------------------------- | -------------------------------------- | ------------------------------------------------------------------------ |
+| `POST /api/flows/:id/action`              | Pipeline run/config dialogs and footer | `pipeline`, `retrigger_pipeline`, or `set_node_config`.                  |
+| `POST /api/flows/:id/chat`                | `NodeChat`                             | Guidance turns → `PipelineNode.chat`.                                    |
+| `GET /api/flows/:id/prompt?node=pipeline` | Composer prompt prefill                | `previewPrompt`: fix body + rules assembly.                              |
+| `POST /api/webhooks/gitlab`               | Git host                               | Pipeline/comment events can re-trigger the gate (via `commentIngestor`). |
 
 ### Flow actions
 
-| Action | When | Engine |
-|--------|------|--------|
-| `pipeline` (`pipelineId?`, `branch?`, `message?`, `model?`) | Manual (re-)check | `triggerPipelineGate` → `runNode` + `advanceFrom`; `branch` feeds `branchName` and `message` steers automatic fix runs. |
-| `retrigger_pipeline` | Failed gate with a recorded failed pipeline | Panel verb retries that pipeline on the git host; the gate still needs a re-check/retry to observe the result. |
-| `set_node_config` | Pending or failed gate | Validates and merges this flow's config snapshot; the template is unchanged. |
-| `retry` | Failed gate | Standard node retry (re-runs `run`, re-reads the head). |
-| `cancel` | Stuck wait | Stops the loop at the next poll cycle. |
+| Action                                                      | When                                        | Engine                                                                                                                  |
+| ----------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `pipeline` (`pipelineId?`, `branch?`, `message?`, `model?`) | Manual (re-)check                           | `triggerPipelineGate` → `runNode` + `advanceFrom`; `branch` feeds `branchName` and `message` steers automatic fix runs. |
+| `retrigger_pipeline`                                        | Failed gate with a recorded failed pipeline | Panel verb retries that pipeline on the git host; the gate still needs a re-check/retry to observe the result.          |
+| `set_node_config`                                           | Pending or failed gate                      | Validates and merges this flow's config snapshot; the template is unchanged.                                            |
+| `retry`                                                     | Failed gate                                 | Standard node retry (re-runs `run`, re-reads the head).                                                                 |
+| `cancel`                                                    | Stuck wait                                  | Stops the loop at the next poll cycle.                                                                                  |
 
 ### Actions not used
 
@@ -213,16 +213,16 @@ The fix agent's reply is stored verbatim as the `fix` artifact; there is no stru
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Gate loop (watch / trigger / play / fix) | `lib/engine/nodes/kinds/pipeline/pipelineNode.ts` |
-| Watch-mode / MR-state release terminals | `lib/engine/nodes/kinds/pipeline/utils/watchTerminal.ts`, `lib/engine/nodes/kinds/pipeline/utils/mrStateRelease.ts` |
-| Head-pipeline classification | `lib/engine/nodes/kinds/pipeline/pipelineHead.ts` |
-| Input/output schemas | `lib/engine/nodes/kinds/pipeline/schema.ts` |
-| Node-owned fix prompt template | `lib/engine/nodes/kinds/pipeline/promptTemplate.ts` (registered in `promptDefaults.ts`) |
-| Chat first-turn guard | `lib/engine/nodes/kinds/pipeline/constants/chatHint.ts` |
-| Chain trigger + advance | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerPipelineGate`) |
-| Entry-position auto-start at creation | `lib/engine/runtime/flowFactory.ts` (`create`), `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts` |
-| Poller / webhook gate triggers | `lib/engine/runtime/flowPoller.ts`, `lib/engine/runtime/commentIngestor.ts` |
-| Git host port | `lib/engine/ports/gitHost.ts` |
-| Panel / config / chat rail | `components/flows/panels/views/components/pipelineView/PipelineView.tsx`, `modules/pipelineConfig/schemas.ts`, `components/flows/panels/components/node/NodeChat.tsx` |
+| Concern                                  | Location                                                                                                                                                              |
+| ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Gate loop (watch / trigger / play / fix) | `lib/engine/nodes/kinds/pipeline/pipelineNode.ts`                                                                                                                     |
+| Watch-mode / MR-state release terminals  | `lib/engine/nodes/kinds/pipeline/utils/watchTerminal.ts`, `lib/engine/nodes/kinds/pipeline/utils/mrStateRelease.ts`                                                   |
+| Head-pipeline classification             | `lib/engine/nodes/kinds/pipeline/pipelineHead.ts`                                                                                                                     |
+| Input/output schemas                     | `lib/engine/nodes/kinds/pipeline/schema.ts`                                                                                                                           |
+| Node-owned fix prompt template           | `lib/engine/nodes/kinds/pipeline/promptTemplate.ts` (registered in `promptDefaults.ts`)                                                                               |
+| Chat first-turn guard                    | `lib/engine/nodes/kinds/pipeline/constants/chatHint.ts`                                                                                                               |
+| Chain trigger + advance                  | `lib/engine/nodes/chains/sdlcChain.ts` (`triggerPipelineGate`)                                                                                                        |
+| Entry-position auto-start at creation    | `lib/engine/runtime/flowFactory.ts` (`create`), `lib/engine/runtime/flowFactory/utils/entryPositionStart.ts`                                                          |
+| Poller / webhook gate triggers           | `lib/engine/runtime/flowPoller.ts`, `lib/engine/runtime/commentIngestor.ts`                                                                                           |
+| Git host port                            | `lib/engine/ports/gitHost.ts`                                                                                                                                         |
+| Panel / config / chat rail               | `components/flows/panels/views/components/pipelineView/PipelineView.tsx`, `modules/pipelineConfig/schemas.ts`, `components/flows/panels/components/node/NodeChat.tsx` |

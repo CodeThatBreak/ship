@@ -10,8 +10,8 @@
  * Decomposed per AGENTS.md §2.2. The meta fields and composition stay here;
  * each section owns its collapsible wrapper in its own component.
  */
-"use client";
-import { Lock } from "lucide-react";
+'use client';
+import { Lock } from 'lucide-react';
 import { TextField } from '../../../ui/formFields/TextField';
 import { TextAreaField } from '../../../ui/formFields/TextAreaField';
 import { TaskContextSection } from '../configurator/components/prompt/components/TaskContextSection';
@@ -65,25 +65,23 @@ export function FlowSettingsBody({
   templateId: string;
   /** the start contract's fields — the delivery filter's payload vocabulary */
   triggerFields?: { key: string; label?: string; type?: string }[];
-  onChange: (t: Partial<FlowSettingsDraft["template"]>) => void;
+  onChange: (t: Partial<FlowSettingsDraft['template']>) => void;
 }) {
   const trigger = draft.template.trigger ?? {};
-  const setTrigger = (patch: Record<string, unknown>) =>
-    onChange({ trigger: { ...trigger, ...patch } });
+  const setTrigger = (patch: Record<string, unknown>) => onChange({ trigger: { ...trigger, ...patch } });
   /** the declared trigger only carries the schedule; manual starts and
    *  webhook deliveries are always available, so no picker for them */
-  const scheduled = String(trigger.type ?? "manual") === "schedule";
-  const scheduledOn = () => setTrigger({ type: scheduled ? "manual" : "schedule" });
+  const scheduled = String(trigger.type ?? 'manual') === 'schedule';
+  const scheduledOn = () => setTrigger({ type: scheduled ? 'manual' : 'schedule' });
   /** the bound repo row. SelectValue's label is computed from it, and the
    *  copy action's sample payload seeds its reserved `repo` key from it */
-  const triggerRepoId =
-    typeof trigger.repo_id === "string" ? trigger.repo_id : "";
-  const boundRepo = repos.find((r) => r.id === triggerRepoId) ?? null;
+  const triggerRepoId = typeof trigger.repo_id === 'string' ? trigger.repo_id : '';
+  const boundRepo = repos.find(r => r.id === triggerRepoId) ?? null;
   // the declared task type (Phase 3): which task type the template's flows
   // run on. When absent, the first registered provider (matching the
   // store's parse rule); its fields become the {{task.*}} vocabulary the
   // sections below document.
-  const taskType = String(trigger.task_type ?? providers[0]?.kind ?? "");
+  const taskType = String(trigger.task_type ?? providers[0]?.kind ?? '');
   return (
     <div className="grid px-5 py-4">
       <div className="grid gap-3 pb-5">
@@ -92,15 +90,15 @@ export function FlowSettingsBody({
           label="Template name"
           value={draft.template.name}
           disabled={readonly}
-          onChange={(name) => onChange({ name })}
+          onChange={name => onChange({ name })}
         />
         <TextAreaField
           id="flow-template-description"
           label="Description"
-          value={draft.template.description ?? ""}
+          value={draft.template.description ?? ''}
           rows={2}
           disabled={readonly}
-          onChange={(description) => onChange({ description: description || null })}
+          onChange={description => onChange({ description: description || null })}
           inputClassName="bg-card text-foreground border-border text-[13px] px-3 py-2 resize-y"
         />
       </div>
@@ -115,16 +113,14 @@ export function FlowSettingsBody({
           pending={providersPending}
           error={providersError}
           onRetry={onRetryProviders}
-          onPick={(v) => setTrigger({ task_type: v || undefined })}
+          onPick={v => setTrigger({ task_type: v || undefined })}
         />
 
         {/* When flows start (Phase 6 grouping): built-in options + schedule */}
         <FlowSettingsSchedule
           scheduled={scheduled}
           intervalMin={
-            typeof trigger.interval_min === "number" && trigger.interval_min > 0
-              ? trigger.interval_min
-              : undefined
+            typeof trigger.interval_min === 'number' && trigger.interval_min > 0 ? trigger.interval_min : undefined
           }
           repos={repos}
           boundRepo={boundRepo}
@@ -133,25 +129,24 @@ export function FlowSettingsBody({
           reposError={reposError}
           onRetryRepos={onRetryRepos}
           onToggleScheduled={scheduledOn}
-          onIntervalChange={(intervalMin) => setTrigger({ interval_min: intervalMin })}
-          onRepoChange={(repoId) => setTrigger({ repo_id: repoId })}
+          onIntervalChange={intervalMin => setTrigger({ interval_min: intervalMin })}
+          onRepoChange={repoId => setTrigger({ repo_id: repoId })}
         />
 
         {/* Delivery filter: which webhook deliveries start a flow */}
         <FlowSettingsFilter
-          filter={typeof trigger.filter === "string" ? trigger.filter : null}
+          filter={typeof trigger.filter === 'string' ? trigger.filter : null}
           templateId={templateId}
           triggerFields={triggerFields}
           readonly={readonly}
-          onFilterChange={(raw) => setTrigger({ filter: raw || undefined })}
+          onFilterChange={raw => setTrigger({ filter: raw || undefined })}
         />
       </div>
 
       {readonly && (
         <p className="text-[11.5px] text-muted-foreground m-0 pt-4 flex items-start gap-1.5">
           <Lock size={12} className="mt-0.5 shrink-0" />
-          Built-in templates are read-only. Use the gallery&apos;s duplicate
-          action to make an editable copy.
+          Built-in templates are read-only. Use the gallery&apos;s duplicate action to make an editable copy.
         </p>
       )}
     </div>

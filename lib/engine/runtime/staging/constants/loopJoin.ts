@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The declared loop-join descriptor's reset set (step 07 task 5): what a loop

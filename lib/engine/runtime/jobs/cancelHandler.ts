@@ -1,15 +1,15 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { NotFoundError } from "../../../errors";
-import { engineParts, nodeSupport } from "../../../composition/container";
-import { agentPortRegistry } from "../../ports/agentPort";
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { RUN_STATUS } from "../../constants/vocabulary";
-import { resolveRunMode } from "../../utils/runMode";
-import { JobQueue } from "./jobQueue";
-import { cancelPayloadSchema } from "./schemas/jobPayloads";
-import type { JobRecord } from "./types/job";
+import { db } from '../../../db/app';
+import { NotFoundError } from '../../../errors';
+import { engineParts, nodeSupport } from '../../../composition/container';
+import { agentPortRegistry } from '../../ports/agentPort';
+import { NODE_STATUS } from '../../constants/nodeStatus';
+import { RUN_STATUS } from '../../constants/vocabulary';
+import { resolveRunMode } from '../../utils/runMode';
+import { JobQueue } from './jobQueue';
+import { cancelPayloadSchema } from './schemas/jobPayloads';
+import type { JobRecord } from './types/job';
 
 /** The statuses a cancel may finalize (the `cancel` transition's from-set). */
 const CANCELABLE_STATUSES: readonly string[] = [
@@ -50,7 +50,7 @@ export class CancelHandler {
     }
     const { flowId, nodeKey } = parsed.data;
     const node = await nodeSupport.optionalNodeByKey(flowId, nodeKey);
-    if (!node) throw new NotFoundError("node", nodeKey);
+    if (!node) throw new NotFoundError('node', nodeKey);
     if (!CANCELABLE_STATUSES.includes(node.status)) return; // already terminal — the cancel landed before the crash
 
     const flow = await db.prisma.flow.findUnique({
@@ -72,7 +72,7 @@ export class CancelHandler {
       where: { nodeId: node.id, status: RUN_STATUS.RUNNING },
       data: { status: RUN_STATUS.ERROR, leaseUntil: null, updatedAt: db.now() },
     });
-    await engineParts.transitions.applyOrThrow(flowId, nodeKey, "cancel");
+    await engineParts.transitions.applyOrThrow(flowId, nodeKey, 'cancel');
     await db.prisma.flow.update({ where: { id: flowId }, data: { updatedAt: db.now() } });
     // free the dedup key so the node can be cancelled again after a retry
     await this.jobs.clearDedupKey(job.id);

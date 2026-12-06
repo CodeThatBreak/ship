@@ -32,7 +32,7 @@ vi.mock('../../../db/app', () => ({
 
 // keep the real pure helpers (containsPath / samePath / guards); stub only
 // the git-removing entry point the remover calls
-vi.mock('../../../git/worktrees', async (importOriginal) => ({
+vi.mock('../../../git/worktrees', async importOriginal => ({
   ...(await importOriginal<object>()),
   worktrees: { removeWorktree },
 }));
@@ -70,9 +70,7 @@ describe('WorktreeRemover safety gate', () => {
         branch: null,
       });
       expect(done).toBe(false);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('refusing removal outside the workspace dir'),
-      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refusing removal outside the workspace dir'));
       expect(removalCreateMany).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
@@ -91,9 +89,7 @@ describe('WorktreeRemover safety gate', () => {
         branch: 'mr/x',
       });
       expect(done).toBe(false);
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('refusing dangerous removal path'),
-      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refusing dangerous removal path'));
       expect(removalCreateMany).not.toHaveBeenCalled();
     } finally {
       warn.mockRestore();
@@ -104,7 +100,10 @@ describe('WorktreeRemover safety gate', () => {
 describe('WorktreeRemover journalFlowWorktreeRemoval', () => {
   it('returns null without recording when the flow has no worktree', async () => {
     flowFindUnique.mockResolvedValue({
-      worktreeDir: null, worktreeBranch: null, mrBranch: null, repoId: null,
+      worktreeDir: null,
+      worktreeBranch: null,
+      mrBranch: null,
+      repoId: null,
     });
     const remover = new WorktreeRemover();
     const target = await remover.journalFlowWorktreeRemoval('flow-1', { reason: 'flow deleted' });
@@ -116,7 +115,10 @@ describe('WorktreeRemover journalFlowWorktreeRemoval', () => {
     const wtPath = path.join(testRoot, 'flow-1');
     const hub = path.join(testRoot, 'hub');
     flowFindUnique.mockResolvedValue({
-      worktreeDir: wtPath, worktreeBranch: 'mr/x', mrBranch: 'mr/y', repoId: 'repo-1',
+      worktreeDir: wtPath,
+      worktreeBranch: 'mr/x',
+      mrBranch: 'mr/y',
+      repoId: 'repo-1',
     });
     repoById.mockResolvedValue({ localPath: hub });
     uid.mockReturnValue('wtrem_1');
@@ -125,15 +127,28 @@ describe('WorktreeRemover journalFlowWorktreeRemoval', () => {
     const target = await remover.journalFlowWorktreeRemoval('flow-1', { reason: 'flow deleted' });
 
     expect(removalCreateMany).toHaveBeenCalledWith({
-      data: [{
-        id: 'wtrem_1', flowId: 'flow-1', repoPath: hub, path: wtPath, branch: 'mr/x',
-        deleteBranch: false, reason: 'flow deleted', createdAt: expect.any(Date),
-      }],
+      data: [
+        {
+          id: 'wtrem_1',
+          flowId: 'flow-1',
+          repoPath: hub,
+          path: wtPath,
+          branch: 'mr/x',
+          deleteBranch: false,
+          reason: 'flow deleted',
+          createdAt: expect.any(Date),
+        },
+      ],
       skipDuplicates: true,
     });
     expect(target).toEqual({
-      flowId: 'flow-1', repoPath: hub, wtPath, branch: 'mr/x',
-      deleteBranch: false, reason: 'flow deleted', recordId: 'wtrem_1',
+      flowId: 'flow-1',
+      repoPath: hub,
+      wtPath,
+      branch: 'mr/x',
+      deleteBranch: false,
+      reason: 'flow deleted',
+      recordId: 'wtrem_1',
     });
     expect(removeWorktree).not.toHaveBeenCalled(); // journaling runs no git
   });
@@ -142,16 +157,16 @@ describe('WorktreeRemover journalFlowWorktreeRemoval', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     flowFindUnique.mockResolvedValue({
       worktreeDir: '/elsewhere-not-the-workspace/flow-1',
-      worktreeBranch: 'mr/x', mrBranch: null, repoId: null,
+      worktreeBranch: 'mr/x',
+      mrBranch: null,
+      repoId: null,
     });
     try {
       const remover = new WorktreeRemover();
       const target = await remover.journalFlowWorktreeRemoval('flow-1');
       expect(target).toBeNull();
       expect(removalCreateMany).not.toHaveBeenCalled();
-      expect(warn).toHaveBeenCalledWith(
-        expect.stringContaining('refusing removal outside the workspace dir'),
-      );
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refusing removal outside the workspace dir'));
     } finally {
       warn.mockRestore();
     }
@@ -170,9 +185,11 @@ describe('WorktreeRemover removal convergence', () => {
 
       const remover = new WorktreeRemover();
       const done = await remover.removeWorktreeDir({
-        flowId: 'flow-1', repoPath: hub,
+        flowId: 'flow-1',
+        repoPath: hub,
         wtPath: path.join(testRoot, 'gone-wt'), // never created — already gone
-        branch: null, recordId: 'wtrem_9',
+        branch: null,
+        recordId: 'wtrem_9',
       });
 
       expect(done).toBe(true);
@@ -195,7 +212,11 @@ describe('WorktreeRemover removal convergence', () => {
 
       const remover = new WorktreeRemover();
       const done = await remover.removeWorktreeDir({
-        flowId: 'flow-1', repoPath: hub, wtPath, branch: null, recordId: 'wtrem_8',
+        flowId: 'flow-1',
+        repoPath: hub,
+        wtPath,
+        branch: null,
+        recordId: 'wtrem_8',
       });
 
       expect(done).toBe(false);
@@ -217,7 +238,11 @@ describe('WorktreeRemover removal convergence', () => {
     try {
       const remover = new WorktreeRemover();
       const done = await remover.removeWorktreeDir({
-        flowId: 'flow-1', repoPath: null, wtPath, branch: null, recordId: 'wtrem_7',
+        flowId: 'flow-1',
+        repoPath: null,
+        wtPath,
+        branch: null,
+        recordId: 'wtrem_7',
       });
       expect(done).toBe(true);
       expect(fs.existsSync(wtPath)).toBe(false);

@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
 const httpsBaseUrl = z
   .string()
@@ -8,16 +8,16 @@ const httpsBaseUrl = z
   .min(1)
   .superRefine((value, ctx) => {
     try {
-      const url = new URL(value.includes("://") ? value : `https://${value}`);
-      if (url.protocol !== "https:") {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, message: "baseUrl must use https" });
+      const url = new URL(value.includes('://') ? value : `https://${value}`);
+      if (url.protocol !== 'https:') {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'baseUrl must use https' });
       }
     } catch {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message: "baseUrl must be a valid https URL" });
+      ctx.addIssue({ code: z.ZodIssueCode.custom, message: 'baseUrl must be a valid https URL' });
     }
   });
 
-const hasBaseUrl = (body: { baseUrl?: string }): boolean => Boolean((body.baseUrl ?? "").trim());
+const hasBaseUrl = (body: { baseUrl?: string }): boolean => Boolean((body.baseUrl ?? '').trim());
 
 export const gitHostInstanceCreateBodySchema = z
   .object({
@@ -25,10 +25,10 @@ export const gitHostInstanceCreateBodySchema = z
     baseUrl: httpsBaseUrl.optional(),
     token: z.string().min(1),
   })
-  .refine(hasBaseUrl, { message: "baseUrl and token are required", path: ["baseUrl"] })
-  .transform((body) => ({
+  .refine(hasBaseUrl, { message: 'baseUrl and token are required', path: ['baseUrl'] })
+  .transform(body => ({
     name: body.name ?? null,
-    baseUrl: (body.baseUrl ?? "").trim(),
+    baseUrl: (body.baseUrl ?? '').trim(),
     token: body.token,
   }));
 
@@ -52,10 +52,10 @@ export const taskInstanceCreateBodySchema = z
     email: z.string().min(1),
     token: z.string().min(1),
   })
-  .refine(hasBaseUrl, { message: "baseUrl and token are required", path: ["baseUrl"] })
-  .transform((body) => ({
+  .refine(hasBaseUrl, { message: 'baseUrl and token are required', path: ['baseUrl'] })
+  .transform(body => ({
     name: body.name ?? null,
-    baseUrl: (body.baseUrl ?? "").trim(),
+    baseUrl: (body.baseUrl ?? '').trim(),
     email: body.email.trim(),
     token: body.token,
   }));

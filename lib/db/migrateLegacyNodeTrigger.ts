@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The data-migration mapping SPEC (node-trigger-approval-split plan §8): the
@@ -23,7 +23,7 @@ import "server-only";
 
 /** The node-template ids the approval-flag rule targets (the builtin plan and
  *  build templates — see `lib/db/templateSeeder.ts`). */
-export const APPROVAL_FLAG_NODE_TEMPLATES: readonly string[] = ["nt_plan", "nt_build"];
+export const APPROVAL_FLAG_NODE_TEMPLATES: readonly string[] = ['nt_plan', 'nt_build'];
 
 export interface LegacyTriggerMigration {
   /** The rewritten trigger — write this object verbatim. */
@@ -37,29 +37,26 @@ export interface LegacyTriggerMigration {
  *  payload is already canonical (the migration is idempotent) or is not a
  *  mapping (garbage passes through — the canonical parser rejects it loudly
  *  elsewhere; the migration never "fixes" it into a valid shape). */
-export const migrateLegacyNodeTrigger = (
-  raw: unknown,
-  planOrBuild: boolean,
-): LegacyTriggerMigration | null => {
-  if (raw == null || typeof raw !== "object" || Array.isArray(raw)) return null;
+export const migrateLegacyNodeTrigger = (raw: unknown, planOrBuild: boolean): LegacyTriggerMigration | null => {
+  if (raw == null || typeof raw !== 'object' || Array.isArray(raw)) return null;
   const trigger = { ...(raw as Record<string, unknown>) };
   const type = trigger.type;
 
   // rule 1: the removed approval start mode — any kind
-  if (type === "approval") {
+  if (type === 'approval') {
     return {
-      trigger: { ...trigger, type: "auto", wait_for_approval: true },
+      trigger: { ...trigger, type: 'auto', wait_for_approval: true },
       approvalDropped: false,
     };
   }
 
   // rule 2 + 3: behavior preservation for plan/build
   if (planOrBuild) {
-    if (type === "auto" || type === "manual") {
+    if (type === 'auto' || type === 'manual') {
       if (trigger.wait_for_approval === true) return null;
       return { trigger: { ...trigger, wait_for_approval: true }, approvalDropped: false };
     }
-    if (type === "debounced" && "wait_for_approval" in trigger) {
+    if (type === 'debounced' && 'wait_for_approval' in trigger) {
       const { wait_for_approval: _dropped, ...rest } = trigger;
       void _dropped;
       return { trigger: rest, approvalDropped: true };
@@ -71,5 +68,4 @@ export const migrateLegacyNodeTrigger = (
 
 /** Whether a flow-template node spec targets the plan/build flag rule. */
 export const isPlanOrBuildNodeTemplate = (nodeTemplateId: unknown): boolean =>
-  typeof nodeTemplateId === "string" &&
-  (APPROVAL_FLAG_NODE_TEMPLATES as readonly string[]).includes(nodeTemplateId);
+  typeof nodeTemplateId === 'string' && (APPROVAL_FLAG_NODE_TEMPLATES as readonly string[]).includes(nodeTemplateId);

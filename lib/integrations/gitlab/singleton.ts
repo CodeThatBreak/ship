@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { getDb } from "../../db/dbAccess";
-import { GitLabService } from "./client";
+import { getDb } from '../../db/dbAccess';
+import { GitLabService } from './client';
 
 const createGitLabService = (): GitLabService => {
   let inner: GitLabService | undefined;
@@ -12,9 +12,7 @@ const createGitLabService = (): GitLabService => {
         inner = new GitLabService(database.gitlabInstances, database);
       }
       const value = inner[prop];
-      return typeof value === "function"
-        ? (value as (...args: never[]) => unknown).bind(inner)
-        : value;
+      return typeof value === 'function' ? (value as (...args: never[]) => unknown).bind(inner) : value;
     },
   });
 };

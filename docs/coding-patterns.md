@@ -6,15 +6,15 @@ Some primitives are marked **(added in Task NN)** with a link to the task in [`d
 
 **Reference implementations to copy from:**
 
-| Concern | Reference |
-| --- | --- |
-| Backend node kind layout | `lib/engine/nodes/kinds/plan/` (thin orchestrator, collaborators, `constants/`, `types/`, co-located tests) |
-| Node persistence seam | `lib/engine/nodes/shared/node-support.ts` (nodes never import `db`; the lint rule enforces it) |
-| Frontend feature layout | `components/flows/components/plan/` (`components/`, `hooks/`, `constants/`, `types/`, `utils/`, `reducer/`, barrel `index.ts`) |
-| Throwing fetch helpers | `hooks/fetch-json.ts` (`fetchJson`, `postJson`, `errorMessageOf`) |
-| Query keys | `constants/query-keys.ts` |
-| Domain constants | `constants/flow.ts` (`FLOW_STATUS` + derived type), `lib/engine/constants/` |
-| Process-bound services | `lib/composition/processServices.ts` (`pinnedProcessService`) |
+| Concern                  | Reference                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Backend node kind layout | `lib/engine/nodes/kinds/plan/` (thin orchestrator, collaborators, `constants/`, `types/`, co-located tests)                    |
+| Node persistence seam    | `lib/engine/nodes/shared/node-support.ts` (nodes never import `db`; the lint rule enforces it)                                 |
+| Frontend feature layout  | `components/flows/components/plan/` (`components/`, `hooks/`, `constants/`, `types/`, `utils/`, `reducer/`, barrel `index.ts`) |
+| Throwing fetch helpers   | `hooks/fetch-json.ts` (`fetchJson`, `postJson`, `errorMessageOf`)                                                              |
+| Query keys               | `constants/query-keys.ts`                                                                                                      |
+| Domain constants         | `constants/flow.ts` (`FLOW_STATUS` + derived type), `lib/engine/constants/`                                                    |
+| Process-bound services   | `lib/composition/processServices.ts` (`pinnedProcessService`)                                                                  |
 
 ---
 
@@ -59,13 +59,13 @@ lib/engine/runtime/**    orchestrators (poller, reconciler) -> stores
 ### 3.2 Route handler recipe
 
 ```ts
-import { z } from "zod";
-import { parseJson } from "@/lib/http/parse";        // added in Task 10
-import { toErrorResponse } from "@/lib/errors";      // added in Task 09
-import { flowEngine } from "@/lib/engine/flowEngine";
+import { z } from 'zod';
+import { parseJson } from '@/lib/http/parse'; // added in Task 10
+import { toErrorResponse } from '@/lib/errors'; // added in Task 09
+import { flowEngine } from '@/lib/engine/flowEngine';
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const ChatBody = z.object({
   nodeKey: z.string().min(1),
@@ -94,36 +94,51 @@ export const POST = async (req: Request, { params }: { params: Promise<{ id: str
 ```ts
 // lib/errors.ts
 export const ERROR_CODE = {
-  INVALID_INPUT: "invalid_input",
-  NOT_FOUND: "not_found",
-  CONFLICT: "conflict",
-  UPSTREAM: "upstream_error",
+  INVALID_INPUT: 'invalid_input',
+  NOT_FOUND: 'not_found',
+  CONFLICT: 'conflict',
+  UPSTREAM: 'upstream_error',
 } as const;
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
 
 export class DomainError extends Error {
-  constructor(message: string, readonly status: number, readonly code: ErrorCode) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: ErrorCode
+  ) {
     super(message);
     this.name = new.target.name;
   }
 }
 export class ValidationError extends DomainError {
-  constructor(message: string) { super(message, 400, ERROR_CODE.INVALID_INPUT); }
+  constructor(message: string) {
+    super(message, 400, ERROR_CODE.INVALID_INPUT);
+  }
 }
 export class NotFoundError extends DomainError {
-  constructor(what: string, id: string) { super(`${what} ${id} not found`, 404, ERROR_CODE.NOT_FOUND); }
+  constructor(what: string, id: string) {
+    super(`${what} ${id} not found`, 404, ERROR_CODE.NOT_FOUND);
+  }
 }
 export class ConflictError extends DomainError {
-  constructor(message: string) { super(message, 409, ERROR_CODE.CONFLICT); }
+  constructor(message: string) {
+    super(message, 409, ERROR_CODE.CONFLICT);
+  }
 }
 export class UpstreamError extends DomainError {
-  constructor(message: string, readonly upstreamStatus?: number) { super(message, 502, ERROR_CODE.UPSTREAM); }
+  constructor(
+    message: string,
+    readonly upstreamStatus?: number
+  ) {
+    super(message, 502, ERROR_CODE.UPSTREAM);
+  }
 }
 
 export const toErrorResponse = (e: unknown): Response => {
   if (e instanceof DomainError) return Response.json({ error: e.message, code: e.code }, { status: e.status });
-  console.error("[api] unhandled error", e);
-  return Response.json({ error: "Internal error" }, { status: 500 });
+  console.error('[api] unhandled error', e);
+  return Response.json({ error: 'Internal error' }, { status: 500 });
 };
 ```
 
@@ -133,14 +148,14 @@ export const toErrorResponse = (e: unknown): Response => {
 
 ### 3.4 Validation of everything that crosses a boundary
 
-| Boundary | Where it's checked |
-| --- | --- |
-| Request body and query | Route, via `parseJson` / `parseQuery` |
-| Webhook payloads | Zod schema in the integration's `parseWebhook`, after signature verification |
-| Node config | `configSchema.parse` at the top of `run()`/`turn()` and in `setNodeConfig`. An invalid config fails the node with a readable message and never silently falls back to catalog defaults |
-| Persisted JSON (artifact meta, events, trigger payloads) | Row mapper in `lib/db/rows.ts`, `safeParse` raising `RowDecodeError` with table, column and id |
-| Agent output | The agent-output pipeline (`AgentOutputPipeline` — contract validation + bounded feedback retry; §3.13) |
-| Env | `lib/config.ts` only |
+| Boundary                                                 | Where it's checked                                                                                                                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request body and query                                   | Route, via `parseJson` / `parseQuery`                                                                                                                                                  |
+| Webhook payloads                                         | Zod schema in the integration's `parseWebhook`, after signature verification                                                                                                           |
+| Node config                                              | `configSchema.parse` at the top of `run()`/`turn()` and in `setNodeConfig`. An invalid config fails the node with a readable message and never silently falls back to catalog defaults |
+| Persisted JSON (artifact meta, events, trigger payloads) | Row mapper in `lib/db/rows.ts`, `safeParse` raising `RowDecodeError` with table, column and id                                                                                         |
+| Agent output                                             | The agent-output pipeline (`AgentOutputPipeline` — contract validation + bounded feedback retry; §3.13)                                                                                |
+| Env                                                      | `lib/config.ts` only                                                                                                                                                                   |
 
 ### 3.5 Persistence
 
@@ -165,13 +180,14 @@ export const toErrorResponse = (e: unknown): Response => {
   The callback may `await` DB work only. Do the async I/O (git, HTTP, agent
   calls) before or after, and keep the transaction to DB writes — same
   discipline as the synchronous era, now enforced by the callback's types.
+
 - **Row counts over `.changes`.** A conditional `UPDATE … WHERE …` (claim,
   attempt-fenced terminal write) checks the affected-row count returned by
   `$executeRaw`/`updateMany` — `0` means lost race, `1` means claimed.
 - **External-I/O sequences journal through the `jobs` table** (Invariant 7):
   insert the job write-ahead (`dedupKey`, `runAt`), claim it atomically
   (`UPDATE … SET status='claimed', lease_until=… WHERE id=? AND
-  status='queued'` — `FOR UPDATE SKIP LOCKED`), do the host work, mark
+status='queued'` — `FOR UPDATE SKIP LOCKED`), do the host work, mark
   done/failed. A crash leaves a leased job whose lease expires → the worker
   sweep re-claims or flags it. Applies to webhook deliveries, schedule fires,
   MR creation, cancels (dedup keys are freed on terminal so a retry can
@@ -216,7 +232,7 @@ entire legal edge set — anything not listed there is a bug the tests reject.
   lifecycle event and the artifact save land in the same transaction
   (`applyOutcome` → §3.5). A crash between them leaves no partial state.
 - **`recover()` returns a `RecoveryResult`** — `{ kind: "recovered" } |
-  { kind: "manual", reason }` (`nodes/shared/types/recovery.ts`) — and never
+{ kind: "manual", reason }` (`nodes/shared/types/recovery.ts`) — and never
   throws. The single try/catch lives at the recovery seam
   (`RecoveryDriver` via the engine's `completeNodeFromResult`); a throw maps
   to `manual` + an error event, once.
@@ -258,6 +274,7 @@ Every node kind declares what it needs and what it publishes
   // FlowEngine (or a small BackgroundRunner)
   runInBackground(label: string, owner: { flowId: string; nodeKey: string | null }, work: () => Promise<void>): void
   ```
+
 - Never write `void somePromise()` or call an `async` function through an interface typed `void`. Interface methods that do async work return `Promise<void>`, and callers `await` them.
 - Long-lived loops (poller, pipeline gate) have a re-entrancy guard and a try/catch around each phase, and they schedule the next tick with `setTimeout` after the current one finishes.
 - `@typescript-eslint/no-floating-promises` is enabled for `lib/**` ([Task 03](review-tasks/03-lint-rule-hardening.md)).
@@ -283,12 +300,12 @@ Every node kind declares what it needs and what it publishes
 
 ### 3.10 Constants
 
-| Kind | Location |
-| --- | --- |
-| Client-safe shared values (statuses, actions, event types, execution modes, query keys) | `constants/<domain>.ts` |
-| Server-only engine values (node keys, trigger sources, declarative kinds) | `lib/engine/constants/` |
-| Values of one node kind or feature | That kind's or feature's `constants/` folder, named files per domain (`constants/waiting.ts` — never an `index.ts` barrel, AGENTS §2.3) |
-| A value used by a backend class | The owning feature's `constants/` folder — a class file stays pure (§12): no module-level constants parked inside it |
+| Kind                                                                                    | Location                                                                                                                                |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Client-safe shared values (statuses, actions, event types, execution modes, query keys) | `constants/<domain>.ts`                                                                                                                 |
+| Server-only engine values (node keys, trigger sources, declarative kinds)               | `lib/engine/constants/`                                                                                                                 |
+| Values of one node kind or feature                                                      | That kind's or feature's `constants/` folder, named files per domain (`constants/waiting.ts` — never an `index.ts` barrel, AGENTS §2.3) |
+| A value used by a backend class                                                         | The owning feature's `constants/` folder — a class file stays pure (§12): no module-level constants parked inside it                    |
 
 Always use an `as const` object plus a derived union type. Before adding a value, search for an existing one (`rg '"awaiting_approval"'`).
 
@@ -323,7 +340,9 @@ lib/engine/nodes/kinds/<kind>/
   ```ts
   // a runtime or kind module registers its own post-finish behavior
   registry.register(NODE_KEYS.PIPELINE, {
-    afterSuccess: async (ctx) => { /* gate green → the edges */ },
+    afterSuccess: async ctx => {
+      /* gate green → the edges */
+    },
   });
   ```
 
@@ -398,10 +417,10 @@ components/<feature>/
 
 ```ts
 // components/flows/queries.ts
-import { queryOptions } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/query-keys";
-import { fetchJson } from "@/hooks/fetch-json";
-import type { Artifact } from "@/types/flow";
+import { queryOptions } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/query-keys';
+import { fetchJson } from '@/hooks/fetch-json';
+import type { Artifact } from '@/types/flow';
 
 export const artifactQuery = (id: string) =>
   queryOptions({

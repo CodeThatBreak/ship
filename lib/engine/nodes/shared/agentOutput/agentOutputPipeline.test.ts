@@ -10,17 +10,14 @@
  * journals calls — no database is touched. The kind-facing request shape
  * mirrors how plan/resolve/agent/decision call it.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it } from 'vitest';
 
-import { AgentOutputPipeline } from "./agentOutputPipeline";
-import {
-  AGENT_OUTPUT_ERROR,
-  AgentOutputError,
-} from "../agent/outputError/outputErrorExports";
-import { RunSupersededError } from "../../../errors/runSupersededError";
-import type { AgentOutputRequest } from "./types/agentOutput";
-import type { NodeSupport } from "../nodeSupport";
-import type { FlowCtx } from "../nodeSharedExports";
+import { AgentOutputPipeline } from './agentOutputPipeline';
+import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../agent/outputError/outputErrorExports';
+import { RunSupersededError } from '../../../errors/runSupersededError';
+import type { AgentOutputRequest } from './types/agentOutput';
+import type { NodeSupport } from '../nodeSupport';
+import type { FlowCtx } from '../nodeSharedExports';
 
 /** One journaled pipeline event: the typed kind + message + structured data. */
 interface EmittedEvent {
@@ -32,36 +29,30 @@ interface EmittedEvent {
 /** A stub support whose only exercised method — `emit` — journals calls. */
 const journalingSupport = (events: EmittedEvent[]): NodeSupport =>
   ({
-    emit: async (
-      _flowId: string,
-      _nodeId: string,
-      kind: string,
-      message: string,
-      data?: Record<string, unknown>,
-    ) => {
+    emit: async (_flowId: string, _nodeId: string, kind: string, message: string, data?: Record<string, unknown>) => {
       events.push({ kind, message, data: data ?? {} });
     },
   }) as unknown as NodeSupport;
 
-const ctx = { flow: { id: "flow-1" } } as unknown as FlowCtx;
+const ctx = { flow: { id: 'flow-1' } } as unknown as FlowCtx;
 
 /** A no_json miss the way kinds build it (the standard error, no factories). */
 const noJsonError = (): AgentOutputError =>
   new AgentOutputError({
     code: AGENT_OUTPUT_ERROR.NO_JSON,
-    label: "decision",
-    message: "decision: no JSON object could be parsed from the response",
-    issues: [{ path: "", message: "no JSON object could be parsed" }],
-    response: "prose, not json",
+    label: 'decision',
+    message: 'decision: no JSON object could be parsed from the response',
+    issues: [{ path: '', message: 'no JSON object could be parsed' }],
+    response: 'prose, not json',
   });
 
 /** A `schema_mismatch` miss with one issue, for a multi-attempt budget test. */
 const schemaMismatchError = (): AgentOutputError =>
   new AgentOutputError({
     code: AGENT_OUTPUT_ERROR.SCHEMA_MISMATCH,
-    label: "decision",
-    message: "decision: the response violated the output schema",
-    issues: [{ path: "choice", message: "required" }],
+    label: 'decision',
+    message: 'decision: the response violated the output schema',
+    issues: [{ path: 'choice', message: 'required' }],
     response: '{"wrong": true}',
   });
 
@@ -69,11 +60,11 @@ const schemaMismatchError = (): AgentOutputError =>
 const agentReportedError = (): AgentOutputError =>
   new AgentOutputError({
     code: AGENT_OUTPUT_ERROR.AGENT_REPORTED,
-    label: "decision",
-    message: "decision: the agent could not satisfy the contract",
+    label: 'decision',
+    message: 'decision: the agent could not satisfy the contract',
     issues: [],
     response: '{"output_error": {"reason": "the task input is missing"}}',
-    reported: { reason: "the task input is missing" },
+    reported: { reason: 'the task input is missing' },
   });
 
 interface RequestOverrides {
@@ -88,13 +79,13 @@ interface RequestOverrides {
  *  and journals nothing itself — the events under test come from the pipeline. */
 const request = (events: EmittedEvent[], overrides: RequestOverrides = {}): AgentOutputRequest<string> => ({
   ctx,
-  nodeId: "node-1",
-  label: "decision",
-  text: "first response",
+  nodeId: 'node-1',
+  label: 'decision',
+  text: 'first response',
   budget: 1,
-  validate: () => "first-pass value",
+  validate: () => 'first-pass value',
   retryPrompt: (failure: AgentOutputError, attempt: number) => `retry prompt ${attempt} (${failure.code})`,
-  executeRetry: async () => "retry value",
+  executeRetry: async () => 'retry value',
   ...overrides,
 });
 
@@ -104,7 +95,7 @@ const recordingRetries = (): {
     readonly prompts: readonly { readonly failureCode: string; readonly attempt: number }[];
     readonly executed: readonly { readonly prompt: string; readonly attempt: number }[];
   };
-  readonly overrides: Pick<RequestOverrides, "retryPrompt" | "executeRetry">;
+  readonly overrides: Pick<RequestOverrides, 'retryPrompt' | 'executeRetry'>;
 } => {
   const prompts: { failureCode: string; attempt: number }[] = [];
   const executed: { prompt: string; attempt: number }[] = [];
@@ -123,16 +114,14 @@ const recordingRetries = (): {
   };
 };
 
-describe("AgentOutputPipeline — the one agent-output pipeline (Invariant 6)", () => {
-  it("a first-pass valid response emits NO events and returns the validated value", async () => {
+describe('AgentOutputPipeline — the one agent-output pipeline (Invariant 6)', () => {
+  it('a first-pass valid response emits NO events and returns the validated value', async () => {
     const events: EmittedEvent[] = [];
     const retries = recordingRetries();
 
-    const value = await new AgentOutputPipeline(journalingSupport(events)).run(
-      request(events, retries.overrides),
-    );
+    const value = await new AgentOutputPipeline(journalingSupport(events)).run(request(events, retries.overrides));
 
-    expect(value).toBe("first-pass value");
+    expect(value).toBe('first-pass value');
     expect(events).toEqual([]);
     expect(retries.calls.prompts).toEqual([]);
     expect(retries.calls.executed).toEqual([]);
@@ -148,125 +137,153 @@ describe("AgentOutputPipeline — the one agent-output pipeline (Invariant 6)", 
         validate: (text: string) => {
           call += 1;
           if (call === 1) throw noJsonError();
-          expect(text).toBe("retry value 1");
-          return "recovered value";
+          expect(text).toBe('retry value 1');
+          return 'recovered value';
         },
-      }),
+      })
     );
 
-    expect(value).toBe("recovered value");
+    expect(value).toBe('recovered value');
     expect(events.length).toBe(1);
     const [retry] = events;
     // the typed kind, asserted as the literal the activity feed keys on
-    expect(retry?.kind).toBe("output_retry");
-    expect(retry?.message).toContain("output contract failed");
+    expect(retry?.kind).toBe('output_retry');
+    expect(retry?.message).toContain('output contract failed');
     expect(retry?.data).toEqual({
-      code: "no_json",
+      code: 'no_json',
       attempt: 1,
       budget: 1,
-      issues: [{ path: "", message: "no JSON object could be parsed" }],
+      issues: [{ path: '', message: 'no JSON object could be parsed' }],
     });
     // the feedback loop: one retry prompt built from the failure, one turn
-    expect(retries.calls.prompts).toEqual([{ failureCode: "no_json", attempt: 1 }]);
-    expect(retries.calls.executed).toEqual([{ prompt: "retry prompt 1", attempt: 1 }]);
+    expect(retries.calls.prompts).toEqual([{ failureCode: 'no_json', attempt: 1 }]);
+    expect(retries.calls.executed).toEqual([{ prompt: 'retry prompt 1', attempt: 1 }]);
   });
 
-  it("an exhausted budget emits output_retry then output_exhausted and throws the AgentOutputError (code survives)", async () => {
+  it('an exhausted budget emits output_retry then output_exhausted and throws the AgentOutputError (code survives)', async () => {
     const events: EmittedEvent[] = [];
     const retries = recordingRetries();
 
     const thrown = await new AgentOutputPipeline(journalingSupport(events))
-      .run(request(events, { ...retries.overrides, validate: () => { throw noJsonError(); } }))
+      .run(
+        request(events, {
+          ...retries.overrides,
+          validate: () => {
+            throw noJsonError();
+          },
+        })
+      )
       .catch((e: unknown) => e);
 
     expect(thrown).toBeInstanceOf(AgentOutputError);
     const error = thrown as AgentOutputError;
-    expect(error.code).toBe("no_json");
-    expect(events.map((e) => e.kind)).toEqual(["output_retry", "output_exhausted"]);
-    expect(events[0]?.data).toMatchObject({ code: "no_json", attempt: 1, budget: 1 });
+    expect(error.code).toBe('no_json');
+    expect(events.map(e => e.kind)).toEqual(['output_retry', 'output_exhausted']);
+    expect(events[0]?.data).toMatchObject({ code: 'no_json', attempt: 1, budget: 1 });
     const exhausted = events[1] as EmittedEvent;
-    expect(exhausted.kind).toBe("output_exhausted");
-    expect(exhausted.message).toContain("still violated after 1 feedback retry(ies)");
+    expect(exhausted.kind).toBe('output_exhausted');
+    expect(exhausted.message).toContain('still violated after 1 feedback retry(ies)');
     expect(exhausted.data).toEqual({
-      code: "no_json",
+      code: 'no_json',
       budget: 1,
-      issues: [{ path: "", message: "no JSON object could be parsed" }],
+      issues: [{ path: '', message: 'no JSON object could be parsed' }],
     });
     // the budget was spent on exactly one feedback turn
     expect(retries.calls.executed.length).toBe(1);
   });
 
-  it("an agent-reported envelope emits the typed agent_reported event and throws immediately — never retried", async () => {
+  it('an agent-reported envelope emits the typed agent_reported event and throws immediately — never retried', async () => {
     const events: EmittedEvent[] = [];
     const retries = recordingRetries();
 
     const thrown = await new AgentOutputPipeline(journalingSupport(events))
-      .run(request(events, { ...retries.overrides, validate: () => { throw agentReportedError(); } }))
+      .run(
+        request(events, {
+          ...retries.overrides,
+          validate: () => {
+            throw agentReportedError();
+          },
+        })
+      )
       .catch((e: unknown) => e);
 
     expect(thrown).toBeInstanceOf(AgentOutputError);
-    expect((thrown as AgentOutputError).code).toBe("agent_reported");
+    expect((thrown as AgentOutputError).code).toBe('agent_reported');
     expect(events.length).toBe(1);
     const [reported] = events;
-    expect(reported?.kind).toBe("agent_reported");
-    expect(reported?.data).toEqual({ code: "agent_reported", reason: "the task input is missing" });
+    expect(reported?.kind).toBe('agent_reported');
+    expect(reported?.data).toEqual({ code: 'agent_reported', reason: 'the task input is missing' });
     // the agent's reason goes to the user, never back for another attempt —
     // even with the full budget unspent
     expect(retries.calls.prompts).toEqual([]);
     expect(retries.calls.executed).toEqual([]);
   });
 
-  it("the budget is per-request configurable: budget 2 spends TWO retries before exhaustion", async () => {
+  it('the budget is per-request configurable: budget 2 spends TWO retries before exhaustion', async () => {
     const events: EmittedEvent[] = [];
     const retries = recordingRetries();
     let call = 0;
 
     const thrown = await new AgentOutputPipeline(journalingSupport(events))
-      .run(request(events, {
-        ...retries.overrides,
-        budget: 2,
-        validate: () => {
-          call += 1;
-          // a different retryable miss per attempt — the payload carries each
-          throw call === 1 ? noJsonError() : schemaMismatchError();
-        },
-      }))
+      .run(
+        request(events, {
+          ...retries.overrides,
+          budget: 2,
+          validate: () => {
+            call += 1;
+            // a different retryable miss per attempt — the payload carries each
+            throw call === 1 ? noJsonError() : schemaMismatchError();
+          },
+        })
+      )
       .catch((e: unknown) => e);
 
-    expect((thrown as AgentOutputError).code).toBe("schema_mismatch");
-    expect(events.map((e) => e.kind)).toEqual(["output_retry", "output_retry", "output_exhausted"]);
-    expect(events[0]?.data).toMatchObject({ code: "no_json", attempt: 1, budget: 2 });
-    expect(events[1]?.data).toMatchObject({ code: "schema_mismatch", attempt: 2, budget: 2 });
-    expect(events[2]?.data).toMatchObject({ code: "schema_mismatch", budget: 2 });
-    expect(retries.calls.executed.map((c) => c.attempt)).toEqual([1, 2]);
+    expect((thrown as AgentOutputError).code).toBe('schema_mismatch');
+    expect(events.map(e => e.kind)).toEqual(['output_retry', 'output_retry', 'output_exhausted']);
+    expect(events[0]?.data).toMatchObject({ code: 'no_json', attempt: 1, budget: 2 });
+    expect(events[1]?.data).toMatchObject({ code: 'schema_mismatch', attempt: 2, budget: 2 });
+    expect(events[2]?.data).toMatchObject({ code: 'schema_mismatch', budget: 2 });
+    expect(retries.calls.executed.map(c => c.attempt)).toEqual([1, 2]);
   });
 
-  it("a non-AgentOutputError throw from validate propagates untouched (no events, no retry)", async () => {
+  it('a non-AgentOutputError throw from validate propagates untouched (no events, no retry)', async () => {
     const events: EmittedEvent[] = [];
-    const superseded = new RunSupersededError("node-1", "running", "run-1");
+    const superseded = new RunSupersededError('node-1', 'running', 'run-1');
 
     const thrown = await new AgentOutputPipeline(journalingSupport(events))
-      .run(request(events, { validate: () => { throw superseded; } }))
+      .run(
+        request(events, {
+          validate: () => {
+            throw superseded;
+          },
+        })
+      )
       .catch((e: unknown) => e);
 
     expect(thrown).toBe(superseded);
     expect(events).toEqual([]);
   });
 
-  it("a non-AgentOutputError throw from executeRetry propagates untouched (past the retry event)", async () => {
+  it('a non-AgentOutputError throw from executeRetry propagates untouched (past the retry event)', async () => {
     const events: EmittedEvent[] = [];
-    const superseded = new RunSupersededError("node-1", "running", "run-1");
+    const superseded = new RunSupersededError('node-1', 'running', 'run-1');
 
     const thrown = await new AgentOutputPipeline(journalingSupport(events))
-      .run(request(events, {
-        validate: () => { throw noJsonError(); },
-        executeRetry: async () => { throw superseded; },
-      }))
+      .run(
+        request(events, {
+          validate: () => {
+            throw noJsonError();
+          },
+          executeRetry: async () => {
+            throw superseded;
+          },
+        })
+      )
       .catch((e: unknown) => e);
 
     expect(thrown).toBe(superseded);
     // the retry was announced before the turn executed — the turn's own throw
     // (not an output-contract miss) is the kind's execution path's business
-    expect(events.map((e) => e.kind)).toEqual(["output_retry"]);
+    expect(events.map(e => e.kind)).toEqual(['output_retry']);
   });
 });

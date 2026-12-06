@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { GitHostRegistry } from "./gitHost/gitHostRegistry";
-import { AuthedUrlResolutionError } from "../../git/gitErrors";
-import type { GitRemoteContext } from "../../git/local";
+import { GitHostRegistry } from './gitHost/gitHostRegistry';
+import { AuthedUrlResolutionError } from '../../git/gitErrors';
+import type { GitRemoteContext } from '../../git/local';
 
 /**
  * The engine's git-host seam — the registry pin plus the repo-auth helpers
@@ -40,8 +40,8 @@ export const authedCloneUrlFor = async (repoUrl: string): Promise<string> => {
   }
 };
 
-export { hostOf } from "./gitHost/utils/hostOf";
-export { normalizeCloneUrl } from "./gitHost/utils/normalizeCloneUrl";
+export { hostOf } from './gitHost/utils/hostOf';
+export { normalizeCloneUrl } from './gitHost/utils/normalizeCloneUrl';
 export type {
   ChangeRequest,
   ChangeRequestDiffRefs,
@@ -59,5 +59,5 @@ export type {
   InlineCommentInput,
   InlineCommentPositionContext,
   Pipeline,
-} from "./gitHost/types/gitHost";
-export type { GitHostResolver } from "./gitHost/types/gitHostResolver";
+} from './gitHost/types/gitHost';
+export type { GitHostResolver } from './gitHost/types/gitHostResolver';

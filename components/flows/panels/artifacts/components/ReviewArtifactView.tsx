@@ -1,11 +1,11 @@
-"use client";
-import { Badge } from "@/components/ui/badge";
-import { ThreadList } from "../../review/components/ThreadList";
-import { PlainArtifact } from "./PlainArtifact";
-import { REVIEW_FACT_META, REVIEW_VERDICT_VARIANT } from "../constants/reviewFactMeta";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import { parseReviewPayload, reviewVerdictOf } from "../utils/reviewPayload";
-import { projectedThread } from "../utils/projectedThread";
+'use client';
+import { Badge } from '@/components/ui/badge';
+import { ThreadList } from '../../review/components/ThreadList';
+import { PlainArtifact } from './PlainArtifact';
+import { REVIEW_FACT_META, REVIEW_VERDICT_VARIANT } from '../constants/reviewFactMeta';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { parseReviewPayload, reviewVerdictOf } from '../utils/reviewPayload';
+import { projectedThread } from '../utils/projectedThread';
 
 /**
  * The `review` artifact renderer (task 19): the comment threads a review run
@@ -22,14 +22,15 @@ export const ReviewArtifactView = ({ artifact }: { artifact: ArtifactPayload }) 
     return <PlainArtifact content={artifact.content} />;
   }
   const verdict = reviewVerdictOf(artifact.meta);
-  const posted = typeof artifact.meta?.[REVIEW_FACT_META.POSTED] === "number"
-    ? (artifact.meta[REVIEW_FACT_META.POSTED] as number)
-    : payload.comments.length;
+  const posted =
+    typeof artifact.meta?.[REVIEW_FACT_META.POSTED] === 'number'
+      ? (artifact.meta[REVIEW_FACT_META.POSTED] as number)
+      : payload.comments.length;
   return (
     <div>
       {verdict && (
-        <Badge className={`mb-2 ${REVIEW_VERDICT_VARIANT[verdict] ?? ""}`}>
-          {verdict.replaceAll("_", " ")} · {posted} posted
+        <Badge className={`mb-2 ${REVIEW_VERDICT_VARIANT[verdict] ?? ''}`}>
+          {verdict.replaceAll('_', ' ')} · {posted} posted
         </Badge>
       )}
       <ThreadList threads={payload.comments.map(projectedThread)} />

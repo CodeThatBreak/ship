@@ -1,20 +1,20 @@
-"use client";
-import Link from "next/link";
-import { useCallback, useMemo, useState } from "react";
-import { useRouter } from "next/navigation";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Inbox, SquareCheckBig, Trash2, Workflow } from "lucide-react";
-import { Alert, AlertAction } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
-import { DataTable, type DataTableAction } from "@/components/shared/dataTable/DataTable";
-import { queryKeys } from "@/constants/queryKeys";
-import { apiFetch } from "@/hooks/localApiToken";
-import { FLOW_STATUS } from "@/constants/flow";
-import type { FlowSummary } from "@/types/flows";
+'use client';
+import Link from 'next/link';
+import { useCallback, useMemo, useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Inbox, SquareCheckBig, Trash2, Workflow } from 'lucide-react';
+import { Alert, AlertAction } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { DataTable, type DataTableAction } from '@/components/shared/dataTable/DataTable';
+import { queryKeys } from '@/constants/queryKeys';
+import { apiFetch } from '@/hooks/localApiToken';
+import { FLOW_STATUS } from '@/constants/flow';
+import type { FlowSummary } from '@/types/flows';
 import { EXECUTION_MODE_LOCAL } from '../constants';
-import { DeleteFlowDialog } from "./DeleteFlowDialog";
-import { flowColumns } from "./FlowColumns";
+import { DeleteFlowDialog } from './DeleteFlowDialog';
+import { flowColumns } from './FlowColumns';
 import { useFlowsQuery } from '../hooks/useFlowsQuery';
 import { useWorktreeStatus } from '../hooks/useWorktreeStatus';
 
@@ -33,15 +33,13 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
 
   // Branch identity is persisted on the flow row. This slower scan only adds
   // live dirty/ahead/behind metrics and never controls branch visibility.
-  const hasLocal = (flows.data ?? []).some(
-    (f) => f.executionMode === EXECUTION_MODE_LOCAL,
-  );
+  const hasLocal = (flows.data ?? []).some(f => f.executionMode === EXECUTION_MODE_LOCAL);
   const worktrees = useWorktreeStatus(hasLocal);
 
   /** The delete confirm's destructive action: remove flow+children+worktree. */
   const removeFlow = useMutation({
     mutationFn: async (flow: FlowSummary) => {
-      const res = await apiFetch(`/api/flows/${flow.id}`, { method: "DELETE" });
+      const res = await apiFetch(`/api/flows/${flow.id}`, { method: 'DELETE' });
       const body = (await res.json().catch(() => ({}))) as DeleteErrorBody;
       if (!res.ok || body.error) {
         throw new Error(body.error ?? `Request failed (${res.status})`);
@@ -55,33 +53,27 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   });
 
   const data = flows.data ?? [];
-  const active = data.filter((f) => f.status === FLOW_STATUS.ACTIVE);
-  const finished = data.filter((f) => f.status !== FLOW_STATUS.ACTIVE);
-  const columns = useMemo(
-    () => flowColumns(worktrees.data ?? {}),
-    [worktrees.data],
-  );
+  const active = data.filter(f => f.status === FLOW_STATUS.ACTIVE);
+  const finished = data.filter(f => f.status !== FLOW_STATUS.ACTIVE);
+  const columns = useMemo(() => flowColumns(worktrees.data ?? {}), [worktrees.data]);
 
-  const openFlow = useCallback(
-    (f: FlowSummary) => router.push(`/flows/${f.id}`),
-    [router],
-  );
+  const openFlow = useCallback((f: FlowSummary) => router.push(`/flows/${f.id}`), [router]);
 
   // row actions — the DataTable renders the first action as an upfront button
   // and any further ones in a ⋯ menu (delete collapses there, destructive)
   const getActions = useCallback(
     (f: FlowSummary): DataTableAction<FlowSummary>[] => [
-      { label: "Open", onSelect: () => openFlow(f) },
+      { label: 'Open', onSelect: () => openFlow(f) },
       {
-        label: "Delete",
+        label: 'Delete',
         icon: <Trash2 size={13} />,
-        title: "Delete the whole flow (nodes, runs, comments and local worktree)",
+        title: 'Delete the whole flow (nodes, runs, comments and local worktree)',
         destructive: true,
         disabled: removeFlow.isPending,
         onSelect: () => setPendingDelete(f),
       },
     ],
-    [openFlow, removeFlow.isPending],
+    [openFlow, removeFlow.isPending]
   );
 
   const retryList = useCallback(() => {
@@ -100,8 +92,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
 
   const listError = flows.error?.message ?? null;
   const worktreeError = worktrees.error?.message ?? null;
-  const deleteError =
-    pendingDelete && removeFlow.error ? removeFlow.error.message : null;
+  const deleteError = pendingDelete && removeFlow.error ? removeFlow.error.message : null;
 
   const closeDeleteDialog = useCallback(() => {
     removeFlow.reset();
@@ -139,10 +130,10 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
           </div>
           <div className="text-sm font-medium text-foreground">No flows yet</div>
           <div className="text-[12.5px]">
-            Kick one off from a task on the{" "}
+            Kick one off from a task on the{' '}
             <Link href="/" className="underline">
               Tasks
-            </Link>{" "}
+            </Link>{' '}
             page.
           </div>
         </Card>
@@ -196,7 +187,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
         flow={pendingDelete}
         busy={removeFlow.isPending && removeFlow.variables?.id === pendingDelete?.id}
         errorMessage={deleteError}
-        onConfirm={(f) => removeFlow.mutate(f)}
+        onConfirm={f => removeFlow.mutate(f)}
         onClose={closeDeleteDialog}
       />
     </div>

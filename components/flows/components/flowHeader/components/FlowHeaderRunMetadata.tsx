@@ -1,5 +1,10 @@
 import { RUN_MODE } from '@/constants/execution';
-import { FLOW_HEADER_CLASSES, FLOW_HEADER_RUN_SUFFIX_PATTERN, FLOW_HEADER_TEXT, RUN_MODE_ICON } from '../constants/flowHeader';
+import {
+  FLOW_HEADER_CLASSES,
+  FLOW_HEADER_RUN_SUFFIX_PATTERN,
+  FLOW_HEADER_TEXT,
+  RUN_MODE_ICON,
+} from '../constants/flowHeader';
 import type { FlowHeaderRunMetadataProps } from '../types/flowHeader';
 import { RUN_MODE_LABEL } from '../../../constants/runOverview';
 import FlowRunStats from './FlowRunStats';

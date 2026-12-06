@@ -69,7 +69,9 @@ describe('PlanPromptBuilder.refineTurn — the conversation contract template (�
     expect(tpl.internalBlocks[0]?.text).toBe(AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA));
     expect(tpl.userTemplate).toContain('The conversation continues');
     // the base `plan` template body is untouched by this phase
-    expect(DEFAULT_PROMPT_TEMPLATES.plan.userTemplate.startsWith('You are planning the implementation of a {{task.type}}')).toBe(true);
+    expect(
+      DEFAULT_PROMPT_TEMPLATES.plan.userTemplate.startsWith('You are planning the implementation of a {{task.type}}')
+    ).toBe(true);
   });
 });
 
@@ -81,7 +83,9 @@ describe('planBodyDiverged — the §8/§6c "start" divergence check', () => {
   });
 
   it('a clearly edited body diverges', () => {
-    expect(planBodyDiverged(`${DEFAULT_PROMPT_TEMPLATES.plan.userTemplate}\nExtra step: check the migrations.`)).toBe(true);
+    expect(planBodyDiverged(`${DEFAULT_PROMPT_TEMPLATES.plan.userTemplate}\nExtra step: check the migrations.`)).toBe(
+      true
+    );
   });
 
   it('null/blank bodies never count as a divergence (default when in doubt: NO provenance)', () => {

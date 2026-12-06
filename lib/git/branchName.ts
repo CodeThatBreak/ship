@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { gitRunner } from "./gitRunner";
+import { gitRunner } from './gitRunner';
 
 export class InvalidBranchNameError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "InvalidBranchNameError";
+    this.name = 'InvalidBranchNameError';
   }
 }
 
@@ -13,13 +13,13 @@ export class InvalidBranchNameError extends Error {
 export const rejectInvalidBranchNameShape = (name: string): void => {
   const trimmed = name.trim();
   if (!trimmed) {
-    throw new InvalidBranchNameError("branch name must not be empty");
+    throw new InvalidBranchNameError('branch name must not be empty');
   }
-  if (trimmed.startsWith("-")) {
+  if (trimmed.startsWith('-')) {
     throw new InvalidBranchNameError(`branch name must not start with "-": ${trimmed}`);
   }
-  if (trimmed.includes("\0")) {
-    throw new InvalidBranchNameError("branch name must not contain NUL bytes");
+  if (trimmed.includes('\0')) {
+    throw new InvalidBranchNameError('branch name must not contain NUL bytes');
   }
 };
 
@@ -30,7 +30,7 @@ export const rejectInvalidBranchNameShape = (name: string): void => {
 export const assertValidBranchName = async (name: string): Promise<void> => {
   rejectInvalidBranchNameShape(name);
   try {
-    await gitRunner.run(["check-ref-format", "--branch", name], { timeout: 5_000 });
+    await gitRunner.run(['check-ref-format', '--branch', name], { timeout: 5_000 });
   } catch (e: unknown) {
     const detail = e instanceof Error ? e.message : String(e);
     throw new InvalidBranchNameError(`invalid branch name "${name}": ${detail}`);

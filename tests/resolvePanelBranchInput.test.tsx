@@ -8,44 +8,44 @@
  */
 // @vitest-environment jsdom
 
-import "@/tests/setupDom";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { render, screen, waitFor, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { describe, expect, it, vi } from "vitest";
+import '@/tests/setupDom';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { describe, expect, it, vi } from 'vitest';
 
-import ResolveView from "@/components/flows/panels/views/components/ResolveView";
-import { NodePanelContext, type ActionPayload, type NodePanelContextValue } from "@/components/flows/panels/context";
-import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
-import type { FlowData, Node } from "@/types/flow";
+import ResolveView from '@/components/flows/panels/views/components/ResolveView';
+import { NodePanelContext, type ActionPayload, type NodePanelContextValue } from '@/components/flows/panels/context';
+import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
+import type { FlowData, Node } from '@/types/flow';
 
 const node: Node = {
-  id: "node-1",
-  nodeKey: "resolve",
-  type: "resolve",
+  id: 'node-1',
+  nodeKey: 'resolve',
+  type: 'resolve',
   status: FLOW_STATUS.DONE,
   artifacts: [],
 };
 
 const flow: FlowData = {
-  id: "flow-1",
-  name: "Resolve flow",
-  status: "running",
-  mrUrl: "https://git.example.com/o/r/-/merge_requests/1",
+  id: 'flow-1',
+  name: 'Resolve flow',
+  status: 'running',
+  mrUrl: 'https://git.example.com/o/r/-/merge_requests/1',
   branches: [],
   task: {
-    key: "REL-1",
-    summary: "Resolve",
-    status: "done",
-    issueType: "task",
-    priority: "medium",
-    externalUrl: "",
+    key: 'REL-1',
+    summary: 'Resolve',
+    status: 'done',
+    issueType: 'task',
+    priority: 'medium',
+    externalUrl: '',
   },
   nodes: [node],
 };
 
 type RenderOptions = {
-  actionAsync?: NodePanelContextValue["actionAsync"];
+  actionAsync?: NodePanelContextValue['actionAsync'];
   actionPending?: boolean;
 };
 
@@ -65,7 +65,7 @@ const renderResolve = (options: RenderOptions = {}) => {
           resetAction: vi.fn(),
           retryAction: () => undefined,
           events: [],
-          model: "model-x",
+          model: 'model-x',
           modelChoice: null,
           setModelChoice: () => undefined,
         }}
@@ -78,71 +78,73 @@ const renderResolve = (options: RenderOptions = {}) => {
   return { actionAsync };
 };
 
-describe("resolve panel — modal branch input", () => {
-  it("keeps the footer action-only — the branch input lives in the dialog", () => {
+describe('resolve panel — modal branch input', () => {
+  it('keeps the footer action-only — the branch input lives in the dialog', () => {
     renderResolve();
 
-    expect(screen.queryByRole("textbox", { name: "Branch with an open MR" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Resolve comments" })).toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Branch with an open MR' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Resolve comments' })).toBeInTheDocument();
   });
 
-  it("opens the dialog, submits the trimmed branch, and closes", async () => {
+  it('opens the dialog, submits the trimmed branch, and closes', async () => {
     const user = userEvent.setup();
     const { actionAsync } = renderResolve();
 
-    await user.click(screen.getByRole("button", { name: "Resolve comments" }));
-    const dialog = await screen.findByRole("dialog");
-    expect(within(dialog).getByRole("heading", { name: "Resolve open comments" })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Resolve comments' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Resolve open comments' })).toBeInTheDocument();
 
-    await user.type(within(dialog).getByRole("textbox", { name: "Branch with an open MR" }), "  feat/external  ");
-    await user.click(within(dialog).getByRole("button", { name: "Resolve comments" }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Branch with an open MR' }), '  feat/external  ');
+    await user.click(within(dialog).getByRole('button', { name: 'Resolve comments' }));
 
     await waitFor(() =>
       expect(actionAsync).toHaveBeenCalledWith(FLOW_ACTION.RESOLVE, {
-        model: "model-x",
-        branch: "feat/external",
-      }),
+        model: 'model-x',
+        branch: 'feat/external',
+      })
     );
-    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it("submits without a branch — the no-branch affordance", async () => {
+  it('submits without a branch — the no-branch affordance', async () => {
     const user = userEvent.setup();
     const { actionAsync } = renderResolve();
 
-    await user.click(screen.getByRole("button", { name: "Resolve comments" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Resolve comments" }));
+    await user.click(screen.getByRole('button', { name: 'Resolve comments' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Resolve comments' }));
 
     await waitFor(() =>
       expect(actionAsync).toHaveBeenCalledWith(FLOW_ACTION.RESOLVE, {
-        model: "model-x",
+        model: 'model-x',
         branch: undefined,
-      }),
+      })
     );
   });
 
-  it("keeps the dialog open with the inline error when the action rejects", async () => {
+  it('keeps the dialog open with the inline error when the action rejects', async () => {
     const user = userEvent.setup();
     const { actionAsync } = renderResolve({
-      actionAsync: vi.fn<(a: string, b?: ActionPayload) => Promise<unknown>>().mockRejectedValue(new Error("the node is running")),
+      actionAsync: vi
+        .fn<(a: string, b?: ActionPayload) => Promise<unknown>>()
+        .mockRejectedValue(new Error('the node is running')),
     });
 
-    await user.click(screen.getByRole("button", { name: "Resolve comments" }));
-    const dialog = await screen.findByRole("dialog");
-    await user.click(within(dialog).getByRole("button", { name: "Resolve comments" }));
+    await user.click(screen.getByRole('button', { name: 'Resolve comments' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Resolve comments' }));
 
-    expect(await within(dialog).findByText("Unable to resolve the comments")).toBeInTheDocument();
-    expect(await within(dialog).findByText("the node is running")).toBeInTheDocument();
-    expect(screen.queryByRole("dialog")).toBeInTheDocument();
+    expect(await within(dialog).findByText('Unable to resolve the comments')).toBeInTheDocument();
+    expect(await within(dialog).findByText('the node is running')).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeInTheDocument();
     expect(actionAsync).toHaveBeenCalledTimes(1);
   });
 
-  it("disables the footer button while the action is pending", () => {
+  it('disables the footer button while the action is pending', () => {
     renderResolve({ actionPending: true });
 
     // the in-button spinner carries aria-label="Loading", so the accessible
     // name is "Loading Resolve comments" — match by substring
-    expect(screen.getByRole("button", { name: /Resolve comments/ })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Resolve comments/ })).toBeDisabled();
   });
 });

@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { PrismaClient } from "@prisma/client";
-import { db } from "../db/app";
+import type { PrismaClient } from '@prisma/client';
+import { db } from '../db/app';
 import {
   EventStore,
   GitLabInstanceStore,
@@ -9,23 +9,23 @@ import {
   MessageStore,
   RepoStore,
   SettingsStore,
-} from "../db/stores/storeExports";
-import { NodeSupport } from "../engine/nodes/shared/nodeSupport";
-import { NodeStore } from "../engine/runtime/nodeStore";
-import { NodeAttemptRegistry } from "../engine/runtime/nodeAttemptRegistry";
-import { ContractPipeline } from "../engine/runtime/contractPipeline";
-import { TransitionAuthority } from "../engine/runtime/transitions/nodeTransitions";
-import { TransitionEvents } from "../engine/runtime/transitions/transitionEvents";
-import { TriggerGateway } from "../engine/runtime/triggers/triggerGateway";
-import { ToolRegistry } from "../engine/agentTools/toolRegistry";
-import { ReadFlowStateTool } from "../engine/agentTools/tools/readFlowStateTool";
-import { ClaimChecklistProgressTool } from "../engine/agentTools/tools/claimChecklistProgressTool";
-import { ReportFailureTool } from "../engine/agentTools/tools/reportFailureTool";
-import { CreateChangeRequestTool } from "../engine/agentTools/tools/createChangeRequestTool";
-import { AgentToolService } from "../engine/agentTools/agentToolService";
-import { FactStore } from "../engine/facts/factStore";
-import { branchStore } from "../engine/nodes/kinds/build/branchStore";
-import { planSteps } from "../engine/runtime/planStepStore";
+} from '../db/stores/storeExports';
+import { NodeSupport } from '../engine/nodes/shared/nodeSupport';
+import { NodeStore } from '../engine/runtime/nodeStore';
+import { NodeAttemptRegistry } from '../engine/runtime/nodeAttemptRegistry';
+import { ContractPipeline } from '../engine/runtime/contractPipeline';
+import { TransitionAuthority } from '../engine/runtime/transitions/nodeTransitions';
+import { TransitionEvents } from '../engine/runtime/transitions/transitionEvents';
+import { TriggerGateway } from '../engine/runtime/triggers/triggerGateway';
+import { ToolRegistry } from '../engine/agentTools/toolRegistry';
+import { ReadFlowStateTool } from '../engine/agentTools/tools/readFlowStateTool';
+import { ClaimChecklistProgressTool } from '../engine/agentTools/tools/claimChecklistProgressTool';
+import { ReportFailureTool } from '../engine/agentTools/tools/reportFailureTool';
+import { CreateChangeRequestTool } from '../engine/agentTools/tools/createChangeRequestTool';
+import { AgentToolService } from '../engine/agentTools/agentToolService';
+import { FactStore } from '../engine/facts/factStore';
+import { branchStore } from '../engine/nodes/kinds/build/branchStore';
+import { planSteps } from '../engine/runtime/planStepStore';
 
 /**
  * Composition root (decision Q9 — lands incrementally through step 09).
@@ -99,12 +99,14 @@ export const createEngineParts = (): EngineParts => {
   // node outcome consults it. Both dependencies are call-time imports — the
   // policy's graph read would cycle the boot graph as a static import (the
   // CreateChangeRequestTool precedent).
-  const approvalPolicy: import("../engine/runtime/triggers/nodeApprovalPolicy").NodeApprovalPolicy = {
+  const approvalPolicy: import('../engine/runtime/triggers/nodeApprovalPolicy').NodeApprovalPolicy = {
     requiresApproval: async (flowId, nodeKey) => {
-      const { GraphNodeApprovalPolicy } = await import("../engine/runtime/triggers/graphNodeApprovalPolicy");
-      const { templateStore } = await import("../engine/templates/templateStore");
-      return new GraphNodeApprovalPolicy({ graphForFlow: (id) => templateStore.graphForFlow(id) })
-        .requiresApproval(flowId, nodeKey);
+      const { GraphNodeApprovalPolicy } = await import('../engine/runtime/triggers/graphNodeApprovalPolicy');
+      const { templateStore } = await import('../engine/templates/templateStore');
+      return new GraphNodeApprovalPolicy({ graphForFlow: id => templateStore.graphForFlow(id) }).requiresApproval(
+        flowId,
+        nodeKey
+      );
     },
   };
   const nodeSupport = new NodeSupport(transitions, approvalPolicy);
@@ -121,17 +123,25 @@ export const createEngineParts = (): EngineParts => {
   // engine pins (a static import here would cycle the boot graph)
   agentToolRegistry.register(
     new CreateChangeRequestTool(async (verb, ctx) => {
-      const { verbRegistry } = await import("../engine/runtime/effects/verbs/verbWiring");
+      const { verbRegistry } = await import('../engine/runtime/effects/verbs/verbWiring');
       return verbRegistry.run(verb, ctx);
-    }),
+    })
   );
   const agentTools = new AgentToolService(nodeSupport, transitions, agentToolRegistry);
   // task 06 (design §4.1): the fact vocabulary over the existing homes —
   // branch rows, diff artifacts, flow MR columns
   const facts = new FactStore(nodeSupport, branchStore);
   return {
-    nodeSupport, nodeStore, attemptRegistry, contracts, transitions, events, triggers,
-    agentTools, agentToolRegistry, facts,
+    nodeSupport,
+    nodeStore,
+    attemptRegistry,
+    contracts,
+    transitions,
+    events,
+    triggers,
+    agentTools,
+    agentToolRegistry,
+    facts,
   };
 };
 
@@ -142,4 +152,3 @@ export const engineParts = createEngineParts();
  * until their step threads construction through the container (steps 05+).
  */
 export const nodeSupport = engineParts.nodeSupport;
-

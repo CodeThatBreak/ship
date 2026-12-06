@@ -56,7 +56,7 @@ containment verification, no chat guard, no gate guards, no action branch (those
 ### 1. The classifier — `lib/engine/nodes/kinds/mergeRequest/utils/classifyPushFailure.ts` (new)
 
 - `PUSH_FAILURE_CLASSES = { DENIED: "denied", REBASE: "rebase", HOOK: "hook", INFRA: "infra" } as const`
-  + `export type PushFailureClass = (typeof PUSH_FAILURE_CLASSES)[keyof typeof PUSH_FAILURE_CLASSES];`
+  - `export type PushFailureClass = (typeof PUSH_FAILURE_CLASSES)[keyof typeof PUSH_FAILURE_CLASSES];`
 - `classifyPushFailure(stderr: string): PushFailureClass` — checks groups in FIXED order:
   **denied → rebase → hook → infra (default)**. The order is the fix for motivation §9:
   non-FF and permission-denied output both contain `error: failed to push some refs`, so the
@@ -81,7 +81,7 @@ New param `repair: boolean` on the call object; return
 - First push failure → `classifyPushFailure(msg)`:
   - `denied` → **no repair turn even when `repair` is true** (F-R7): emit the denied event
     (naming the permission, e.g. `push of branch X denied by the git host — the flow's
-    credentials may not push to this branch; replies will post, threads stay open`), return
+credentials may not push to this branch; replies will post, threads stay open`), return
     `{ pushed: false, reason, terminalReason: null }` — the run degrades `done` exactly like
     infra, but with the explicit event.
   - `rebase` → when `repair` is false: classified emit (F-R10), return not-pushed. When true:
@@ -95,10 +95,10 @@ New param `repair: boolean` on the call object; return
   - `infra` → today's degrade exactly (F-R9).
 - Re-push failure → re-classify:
   - `hook` → `terminalReason` = today's loud copy, verbatim: `` `the repo's hooks rejected
-    branch ${mrBranch} again after the fix turn — fix the code and retry the node:
-    ${detail}` `` (F-R8) — **no throw**.
+branch ${mrBranch} again after the fix turn — fix the code and retry the node:
+${detail}` `` (F-R8) — **no throw**.
   - `rebase` → `terminalReason` = F-R6 copy: `` `remote moved ahead and the rebase did not
-    land — rebase ${mrBranch} manually and retry` ``.
+land — rebase ${mrBranch} manually and retry` ``.
   - `denied` → denied event + degrade (no terminal).
   - `infra` → today's degrade (F-R9).
 - Delete the `throw` entirely; the method always returns. The two repair turns share one
@@ -120,7 +120,7 @@ New param `repair: boolean` on the call object; return
   thread — F-R17 unchanged for 404/locked). Add the flag to `ResolveEffectCounts` /
   the apply result. When `counts.authFailure` is set, `finish` also returns a `failed`
   outcome with explicit token/scope copy (e.g. `host authentication failed (401/403) —
-  check the git host token and its scope; effects could not be applied`), remaining effects
+check the git host token and its scope; effects could not be applied`), remaining effects
   having already run (the flag is set during the loop, so by construction they have).
   Both conditions can co-occur — one failed outcome, one event naming both facts.
 

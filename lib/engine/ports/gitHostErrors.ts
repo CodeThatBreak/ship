@@ -1,10 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { UpstreamError } from "../../errors";
+import { UpstreamError } from '../../errors';
 
 /** Typed errors for the git-host port: timeouts, API failures (with HTTP status + `retryAfterMs`), missing resources and auth failures. Route handlers map them to responses; never throw these outside the git-host path. */
 export class GitHostTimeoutError extends UpstreamError {
-  constructor(readonly path: string, timeoutMs: number) {
+  constructor(
+    readonly path: string,
+    timeoutMs: number
+  ) {
     super(`Git host request timed out after ${timeoutMs}ms (${path})`);
   }
 }
@@ -15,7 +18,7 @@ export class GitHostApiError extends UpstreamError {
     message: string,
     readonly path: string,
     readonly httpStatus: number,
-    readonly retryAfterMs?: number,
+    readonly retryAfterMs?: number
   ) {
     super(message, httpStatus);
   }

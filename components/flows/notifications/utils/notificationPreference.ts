@@ -38,7 +38,7 @@ export const writeNotificationPreference = (enabled: boolean): void => {
     try {
       window.localStorage.setItem(
         NODE_NOTIFICATION_PREFERENCE_KEY,
-        enabled ? NODE_NOTIFICATION_PREFERENCE_VALUE.ON : NODE_NOTIFICATION_PREFERENCE_VALUE.OFF,
+        enabled ? NODE_NOTIFICATION_PREFERENCE_VALUE.ON : NODE_NOTIFICATION_PREFERENCE_VALUE.OFF
       );
     } catch {
       // session-only preference, see above

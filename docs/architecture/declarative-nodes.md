@@ -38,12 +38,12 @@ Declarative defs declare **no `consumes` schema on the def**: the run input is i
 
 ### Kind contracts (`declarativeSchemas.ts`)
 
-| Kind | Runtime class | Config highlights | Output contract |
-|------|---------------|-------------------|-----------------|
-| `agent` | `AgentTemplateNode` (`kinds/agent/agentNode.ts`) | `prompt`, `mode` (`plan` read-only / `agent` workspace run), `model`, `mcp_sources`, `output` (`markdown` / `json` + `output_schema`) | markdown → `{markdown}` + artifact; json + schema → converted-Zod-validated payload; json without a schema → `{}`-shaped record |
-| `decision` | `DecisionTemplateNode` (`kinds/decision/decisionNode.ts`) | `source` (`expression` / `manual` / `agent`), `question`, `choices` (label + optional JSONata `condition`), `pass` variables forwarded downstream | `{chosen: string[], rationale?}` + pass-mapped fields |
-| `http` | `HttpTemplateNode` (`kinds/http/httpNode.ts`) | `url` / `headers` / `body` with `{{vars}}` and `{{secrets.NAME}}` interpolation, `method`, `timeout_ms`, `response_map` JSONata | strict default contract `{status, ok, body, headers}` (response body redacted before parsing), reshaped by `response_map` |
-| `script` | `ScriptTemplateNode` (`kinds/script/scriptNode.ts`) | `runtime` (`shell` / `node` / `python`), `script`, `cwd` (`repo` / `workspace`), `timeout_ms`, allowlisted `env`, `output_schema` | `$DEVFLOW_OUTPUT` payload validated against `output_schema` (no schema + output ⇒ typed violation) |
+| Kind       | Runtime class                                             | Config highlights                                                                                                                                 | Output contract                                                                                                                 |
+| ---------- | --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| `agent`    | `AgentTemplateNode` (`kinds/agent/agentNode.ts`)          | `prompt`, `mode` (`plan` read-only / `agent` workspace run), `model`, `mcp_sources`, `output` (`markdown` / `json` + `output_schema`)             | markdown → `{markdown}` + artifact; json + schema → converted-Zod-validated payload; json without a schema → `{}`-shaped record |
+| `decision` | `DecisionTemplateNode` (`kinds/decision/decisionNode.ts`) | `source` (`expression` / `manual` / `agent`), `question`, `choices` (label + optional JSONata `condition`), `pass` variables forwarded downstream | `{chosen: string[], rationale?}` + pass-mapped fields                                                                           |
+| `http`     | `HttpTemplateNode` (`kinds/http/httpNode.ts`)             | `url` / `headers` / `body` with `{{vars}}` and `{{secrets.NAME}}` interpolation, `method`, `timeout_ms`, `response_map` JSONata                   | strict default contract `{status, ok, body, headers}` (response body redacted before parsing), reshaped by `response_map`       |
+| `script`   | `ScriptTemplateNode` (`kinds/script/scriptNode.ts`)       | `runtime` (`shell` / `node` / `python`), `script`, `cwd` (`repo` / `workspace`), `timeout_ms`, allowlisted `env`, `output_schema`                 | `$DEVFLOW_OUTPUT` payload validated against `output_schema` (no schema + output ⇒ typed violation)                              |
 
 ### Per-kind behavior
 
@@ -60,11 +60,11 @@ The `mergeRequest` kind is **not** declarative — MR creation is the graph-leve
 
 ## API surface
 
-| Route | Purpose |
-|-------|---------|
-| `GET/POST /api/node-templates`, `GET/PUT/DELETE /api/node-templates/:id` | Catalog CRUD; configs validated by the kind schemas at creation |
-| `POST /api/flows/:id/action` | `choose_node` (decision), generic `approve_node` (any hold at `awaiting_approval`); neither `run_node` nor `set_node_config` is dispatched from `AgentView` — the agent's first run and prompt edits happen through `/chat` |
-| `POST /api/flows/:id/chat` | Agent-kind first-turn prompt-body runs AND refine turns |
+| Route                                                                    | Purpose                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET/POST /api/node-templates`, `GET/PUT/DELETE /api/node-templates/:id` | Catalog CRUD; configs validated by the kind schemas at creation                                                                                                                                                             |
+| `POST /api/flows/:id/action`                                             | `choose_node` (decision), generic `approve_node` (any hold at `awaiting_approval`); neither `run_node` nor `set_node_config` is dispatched from `AgentView` — the agent's first run and prompt edits happen through `/chat` |
+| `POST /api/flows/:id/chat`                                               | Agent-kind first-turn prompt-body runs AND refine turns                                                                                                                                                                     |
 
 ## Data model
 
@@ -80,14 +80,14 @@ The `mergeRequest` kind is **not** declarative — MR creation is the graph-leve
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Resolution + cache | `lib/engine/nodes/declarative.ts`, `declarativeRegistry.ts` |
-| Bootstrap / wiring | `lib/engine/nodes/declarativeBootstrap.ts`, `declarativeWiring.ts` |
-| Kind config schemas | `lib/engine/nodes/schemas/declarativeSchemas.ts` |
-| Base classes | `lib/engine/nodes/shared/declarativeNode.ts`, `declarativeRunConfig.ts` |
-| Agent kind | `lib/engine/nodes/kinds/agent/agentNode.ts` |
-| Decision kind | `lib/engine/nodes/kinds/decision/decisionNode.ts` |
-| HTTP kind | `lib/engine/nodes/kinds/http/httpNode.ts` |
-| Script kind | `lib/engine/nodes/kinds/script/scriptNode.ts` |
-| Panels | `components/flows/panels/panelFactory.tsx` |
+| Concern             | Location                                                                |
+| ------------------- | ----------------------------------------------------------------------- |
+| Resolution + cache  | `lib/engine/nodes/declarative.ts`, `declarativeRegistry.ts`             |
+| Bootstrap / wiring  | `lib/engine/nodes/declarativeBootstrap.ts`, `declarativeWiring.ts`      |
+| Kind config schemas | `lib/engine/nodes/schemas/declarativeSchemas.ts`                        |
+| Base classes        | `lib/engine/nodes/shared/declarativeNode.ts`, `declarativeRunConfig.ts` |
+| Agent kind          | `lib/engine/nodes/kinds/agent/agentNode.ts`                             |
+| Decision kind       | `lib/engine/nodes/kinds/decision/decisionNode.ts`                       |
+| HTTP kind           | `lib/engine/nodes/kinds/http/httpNode.ts`                               |
+| Script kind         | `lib/engine/nodes/kinds/script/scriptNode.ts`                           |
+| Panels              | `components/flows/panels/panelFactory.tsx`                              |

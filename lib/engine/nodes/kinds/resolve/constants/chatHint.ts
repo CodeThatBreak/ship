@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * C-R2: the resolve chat guard's first-turn hint — returned when the MR

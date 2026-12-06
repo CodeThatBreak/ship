@@ -5,10 +5,7 @@ import { AlertTriangle, CheckCircle2, Play } from 'lucide-react';
 import { NodeActionButton } from '@/modules/nodeStatus/components/NodeActionButton';
 import { NodeActionState } from '@/modules/nodeStatus/components/NodeActionState';
 import { StartPublishedVariables } from '../../StartPublishedVariables';
-import {
-  START_VIEW_CTA_ACTION,
-  type StartViewCtaAction,
-} from '../constants/startViewCta';
+import { START_VIEW_CTA_ACTION, type StartViewCtaAction } from '../constants/startViewCta';
 import { START_VIEW_PHASE } from '../constants/startViewPhases';
 import type { StartViewContentProps } from '../types/startViewComponents';
 
@@ -27,16 +24,12 @@ function assertNeverPhase(phase: never): never {
   throw new Error(`Unhandled Start view phase: ${String(phase)}`);
 }
 
-type AwaitingCopyInput = Pick<
-  StartViewContentProps,
-  'needsInput' | 'missingRequiredCount' | 'fieldCount'
->;
+type AwaitingCopyInput = Pick<StartViewContentProps, 'needsInput' | 'missingRequiredCount' | 'fieldCount'>;
 
-function getAwaitingCopy({
-  needsInput,
-  missingRequiredCount,
-  fieldCount,
-}: AwaitingCopyInput): { heading: string; description: string } {
+function getAwaitingCopy({ needsInput, missingRequiredCount, fieldCount }: AwaitingCopyInput): {
+  heading: string;
+  description: string;
+} {
   if (fieldCount === 0) {
     return {
       heading: 'Ready to start',
@@ -74,10 +67,7 @@ export function StartViewContent({
   output,
   nodeKey,
 }: StartViewContentProps) {
-  const handleAction = useCallback(
-    (actionId: string) => onAction(assertStartViewCtaAction(actionId)),
-    [onAction],
-  );
+  const handleAction = useCallback((actionId: string) => onAction(assertStartViewCtaAction(actionId)), [onAction]);
 
   switch (phase) {
     case START_VIEW_PHASE.AWAITING: {
@@ -104,7 +94,7 @@ export function StartViewContent({
         <div className="grid gap-4">
           <StartPublishedVariables output={output} nodeKey={nodeKey} />
           <div className="flex justify-end gap-2">
-            {actions.map((action) => (
+            {actions.map(action => (
               <NodeActionButton key={action.id} action={action} onAction={handleAction} />
             ))}
           </div>

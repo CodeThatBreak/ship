@@ -1,18 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
-import { localGit } from "../../../../git/local";
-import { worktrees } from "../../../../git/worktrees";
-import { gitRemoteContextFor } from "../../../ports/gitHost";
-import { taskRegistry } from "../../../tasks/registry";
-import { untrustedData } from "../../../prompts/untrustedData";
-import { resolveRunMode } from "../../../utils/runMode";
-import { TASK_CONTEXT_CAP } from "../../../prompts/caps";
-import { branchNamer } from "../branchNamer";
-import type { ExecMode, FlowCtx } from "./types/flowContext";
-import { DIFF_ATTRIBUTION } from "../../../facts/constants/diffFactMeta";
-import type { DiffCapture, DiffProjection } from "../../../facts/types/facts";
+import fs from 'fs';
+import path from 'path';
+import { localGit } from '../../../../git/local';
+import { worktrees } from '../../../../git/worktrees';
+import { gitRemoteContextFor } from '../../../ports/gitHost';
+import { taskRegistry } from '../../../tasks/registry';
+import { untrustedData } from '../../../prompts/untrustedData';
+import { resolveRunMode } from '../../../utils/runMode';
+import { TASK_CONTEXT_CAP } from '../../../prompts/caps';
+import { branchNamer } from '../branchNamer';
+import type { ExecMode, FlowCtx } from './types/flowContext';
+import { DIFF_ATTRIBUTION } from '../../../facts/constants/diffFactMeta';
+import type { DiffCapture, DiffProjection } from '../../../facts/types/facts';
 
 /**
  * Derived facts about a flow context: execution mode, local path, branch
@@ -33,7 +33,7 @@ export class FlowContextHelper {
     const p = this.localPath(ctx);
     if (!p) {
       throw new Error(
-        "This flow runs in local mode but its repo has no local path configured. Set one on the Settings page."
+        'This flow runs in local mode but its repo has no local path configured. Set one on the Settings page.'
       );
     }
     return p;
@@ -49,8 +49,10 @@ export class FlowContextHelper {
     const wt = ctx.flow.worktreeDir;
     if (wt) {
       try {
-        if (fs.existsSync(path.join(wt, ".git"))) return wt;
-      } catch { /* fall through to the hub */ }
+        if (fs.existsSync(path.join(wt, '.git'))) return wt;
+      } catch {
+        /* fall through to the hub */
+      }
     }
     return this.localPath(ctx);
   }
@@ -60,7 +62,7 @@ export class FlowContextHelper {
     const p = this.runCwd(ctx);
     if (!p) {
       throw new Error(
-        "This flow runs in local mode but its repo has no local path configured. Set one on the Settings page."
+        'This flow runs in local mode but its repo has no local path configured. Set one on the Settings page.'
       );
     }
     return p;
@@ -71,18 +73,18 @@ export class FlowContextHelper {
     // the description is untrusted provider content — fenced with the loud
     // cap (the plan/build/step-build prompts all embed this block)
     const description = t.description
-      ? untrustedData({ source: "task description", text: t.description, cap: TASK_CONTEXT_CAP }).text
-      : "(none)";
+      ? untrustedData({ source: 'task description', text: t.description, cap: TASK_CONTEXT_CAP }).text
+      : '(none)';
     return [
       `# ${this.taskLabel(ctx)} ${t.key}: ${t.summary}`,
       `Status: ${t.status} · Type: ${t.issueType} · Priority: ${t.priority}`,
       `\n## Description\n${description}`,
-    ].join("\n");
+    ].join('\n');
   }
 
   /** The task provider's UI label for the flow's task type ("task" when unregistered). */
   taskLabel(ctx: FlowCtx): string {
-    return taskRegistry.maybe(ctx.task.type)?.label ?? "task";
+    return taskRegistry.maybe(ctx.task.type)?.label ?? 'task';
   }
 
   /**
@@ -146,7 +148,7 @@ export class FlowContextHelper {
     // from origin, which can hang for a minute+ when the remote is unreachable.
     const lp = this.localPath(ctx);
     if (lp) {
-      const s = await localGit.localBranchState(lp, branch, ctx.repo?.defaultBranch ?? "main").catch(() => null);
+      const s = await localGit.localBranchState(lp, branch, ctx.repo?.defaultBranch ?? 'main').catch(() => null);
       if (s && s.exists) {
         const attributed = opts.baseSha
           ? await this.attributedCapture(lp, ctx, s.headSha, s.stat, s.raw, opts.baseSha)
@@ -156,13 +158,29 @@ export class FlowContextHelper {
         // plain whole-branch capture, with the head anchor recorded so a
         // later refresh can detect branch movement
         if (s.raw) {
-          return { files: [], stat: s.stat, raw: s.raw, baseSha: null, headSha: s.headSha || null, attribution: DIFF_ATTRIBUTION.ALL };
+          return {
+            files: [],
+            stat: s.stat,
+            raw: s.raw,
+            baseSha: null,
+            headSha: s.headSha || null,
+            attribution: DIFF_ATTRIBUTION.ALL,
+          };
         }
       }
     }
-    const d = await localGit.diffBranch(ctx.flow.id, ctx.flow.repoUrl ?? "", branch, undefined, lp, gitRemoteContextFor).catch(() => null);
+    const d = await localGit
+      .diffBranch(ctx.flow.id, ctx.flow.repoUrl ?? '', branch, undefined, lp, gitRemoteContextFor)
+      .catch(() => null);
     if (!d) return null;
-    return { files: d.files, stat: d.stat, raw: d.raw, baseSha: null, headSha: d.headSha || null, attribution: DIFF_ATTRIBUTION.ALL };
+    return {
+      files: d.files,
+      stat: d.stat,
+      raw: d.raw,
+      baseSha: null,
+      headSha: d.headSha || null,
+      attribution: DIFF_ATTRIBUTION.ALL,
+    };
   }
 
   /**
@@ -180,17 +198,24 @@ export class FlowContextHelper {
     headSha: string,
     wholeStat: string,
     wholeRaw: string,
-    baseSha: string,
+    baseSha: string
   ): Promise<DiffCapture | null> {
     const whole: DiffProjection = { attribution: DIFF_ATTRIBUTION.ALL, stat: wholeStat, raw: wholeRaw };
     if (!headSha) return null;
     const agent = await localGit.diffShaRange(lp, baseSha, headSha).catch(() => null);
     if (!agent) return null;
-    const uncommitted = !agent.raw.trim() && !whole.raw.trim()
-      ? await this.uncommittedCapture(ctx, baseSha, headSha)
-      : null;
+    const uncommitted =
+      !agent.raw.trim() && !whole.raw.trim() ? await this.uncommittedCapture(ctx, baseSha, headSha) : null;
     if (uncommitted) return uncommitted;
-    return { files: [], stat: agent.stat, raw: agent.raw, baseSha, headSha, attribution: DIFF_ATTRIBUTION.AGENT, alt: whole };
+    return {
+      files: [],
+      stat: agent.stat,
+      raw: agent.raw,
+      baseSha,
+      headSha,
+      attribution: DIFF_ATTRIBUTION.AGENT,
+      alt: whole,
+    };
   }
 
   /**
@@ -205,6 +230,14 @@ export class FlowContextHelper {
     if (!(await worktrees.isWorktreeDirty(dir))) return null;
     const wt = await localGit.worktreeDiff(dir, baseSha).catch(() => null);
     if (!wt) return null;
-    return { files: [], stat: wt.stat, raw: wt.raw, baseSha, headSha, attribution: DIFF_ATTRIBUTION.AGENT, uncommitted: true };
+    return {
+      files: [],
+      stat: wt.stat,
+      raw: wt.raw,
+      baseSha,
+      headSha,
+      attribution: DIFF_ATTRIBUTION.AGENT,
+      uncommitted: true,
+    };
   }
 }

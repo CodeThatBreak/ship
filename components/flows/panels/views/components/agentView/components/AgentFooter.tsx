@@ -28,14 +28,9 @@ export default function AgentFooter({
         </Button>
       )}
       {model.openPrVisible && (
-        <Button
-          variant="outline"
-          onClick={() => action(FLOW_ACTION.CREATE_CHANGE_REQUEST, { nodeKey: node.nodeKey })}
-        >
+        <Button variant="outline" onClick={() => action(FLOW_ACTION.CREATE_CHANGE_REQUEST, { nodeKey: node.nodeKey })}>
           <GitMerge size={13} />{' '}
-          {model.changeRequestExists
-            ? CHANGE_REQUEST_ACTION_LABEL.PUSH
-            : CHANGE_REQUEST_ACTION_LABEL.OPEN}
+          {model.changeRequestExists ? CHANGE_REQUEST_ACTION_LABEL.PUSH : CHANGE_REQUEST_ACTION_LABEL.OPEN}
         </Button>
       )}
     </>

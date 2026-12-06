@@ -3,10 +3,7 @@
 import '@/tests/setupDom';
 import { act, renderHook } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
-import {
-  useFormState,
-  type FormValidationResult,
-} from '@/hooks/useFormState';
+import { useFormState, type FormValidationResult } from '@/hooks/useFormState';
 
 type Values = { name: string };
 type ValidationError = { fieldKey: string; message: string };
@@ -27,7 +24,7 @@ describe('useFormState', () => {
         initialValues: { name: '' },
         validate,
         onSubmit,
-      }),
+      })
     );
 
     await act(async () => {
@@ -57,7 +54,7 @@ describe('useFormState', () => {
         initialValues: { name: 'Apollo' },
         validate,
         onSubmit,
-      }),
+      })
     );
 
     await act(async () => {
@@ -77,7 +74,7 @@ describe('useFormState', () => {
         initialValues: { name: '' },
         validate,
         onSubmit,
-      }),
+      })
     );
 
     await act(async () => {
@@ -102,7 +99,7 @@ describe('useFormState', () => {
           validate,
           onSubmit,
         }),
-      { initialProps },
+      { initialProps }
     );
 
     await act(async () => {
@@ -120,9 +117,10 @@ describe('useFormState', () => {
   it('defers a reset until an in-flight submission finishes', async () => {
     let resolveSubmission: ((value: unknown) => void) | undefined;
     const onSubmit = vi.fn(
-      () => new Promise((resolve) => {
-        resolveSubmission = resolve;
-      }),
+      () =>
+        new Promise(resolve => {
+          resolveSubmission = resolve;
+        })
     );
     const initialProps: { resetKey: string; initialValues: Values } = {
       resetKey: 'first',
@@ -136,7 +134,7 @@ describe('useFormState', () => {
           validate,
           onSubmit,
         }),
-      { initialProps },
+      { initialProps }
     );
 
     act(() => {
@@ -163,7 +161,7 @@ describe('useFormState', () => {
         initialValues: { name: '' },
         validate,
         onSubmit,
-      }),
+      })
     );
 
     expect(result.current.validation).toEqual({

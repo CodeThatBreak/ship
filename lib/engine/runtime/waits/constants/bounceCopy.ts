@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * F4 (review-standalone-flows.md): the comment-bounce lifecycle copy — the
@@ -9,8 +9,5 @@ import "server-only";
  * template), never a downstream chain stage; the old "then the pipeline
  * gate" tail is gone (a standalone flow may have no gate at all).
  */
-export const bounceQueuedCopy = (
-  waitingNodeKey: string,
-  schedule: string,
-  quietMinutes: number,
-): string => `${waitingNodeKey} queued for ${schedule} (${quietMinutes} min quiet)`;
+export const bounceQueuedCopy = (waitingNodeKey: string, schedule: string, quietMinutes: number): string =>
+  `${waitingNodeKey} queued for ${schedule} (${quietMinutes} min quiet)`;

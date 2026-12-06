@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeDefinition } from "../../../nodes/shared/nodeDefinition";
+import type { NodeDefinition } from '../../../nodes/shared/nodeDefinition';
 
 /**
  * The def-resolution port the transition authority's contract seam reads

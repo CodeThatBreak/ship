@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The advisory-lock key that marks the single writer process (decision Q1's

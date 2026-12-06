@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { parseNodeTrigger } from "../../templates/nodeTrigger";
-import type { TemplateGraph } from "../../types/template";
-import type { NodeApprovalPolicy } from "./nodeApprovalPolicy";
+import { parseNodeTrigger } from '../../templates/nodeTrigger';
+import type { TemplateGraph } from '../../types/template';
+import type { NodeApprovalPolicy } from './nodeApprovalPolicy';
 
 /**
  * The production `NodeApprovalPolicy`: reads the flow's normalized template
@@ -19,7 +19,7 @@ export class GraphNodeApprovalPolicy implements NodeApprovalPolicy {
     private readonly graphs: {
       /** the flow's frozen template graph (null when the flow has none) */
       graphForFlow(flowId: string): Promise<TemplateGraph | null>;
-    },
+    }
   ) {}
 
   async requiresApproval(flowId: string, nodeKey: string): Promise<boolean> {

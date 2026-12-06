@@ -14,8 +14,7 @@ export interface UsagePayloadView {
   durationMs: number | null;
 }
 
-const numOf = (value: unknown): number =>
-  typeof value === "number" && Number.isFinite(value) ? value : 0;
+const numOf = (value: unknown): number => (typeof value === 'number' && Number.isFinite(value) ? value : 0);
 
 export const parseUsagePayload = (content: string): UsagePayloadView | null => {
   let parsed: unknown;
@@ -24,14 +23,14 @@ export const parseUsagePayload = (content: string): UsagePayloadView | null => {
   } catch {
     return null;
   }
-  if (parsed == null || typeof parsed !== "object" || Array.isArray(parsed)) return null;
+  if (parsed == null || typeof parsed !== 'object' || Array.isArray(parsed)) return null;
   const o = parsed as Record<string, unknown>;
   const inputTokens = numOf(o.inputTokens);
   const outputTokens = numOf(o.outputTokens);
   const cacheReadTokens = numOf(o.cacheReadTokens);
   const cacheWriteTokens = numOf(o.cacheWriteTokens);
   const costCents = o.costCents == null ? null : numOf(o.costCents);
-  const model = typeof o.model === "string" && o.model ? o.model : undefined;
+  const model = typeof o.model === 'string' && o.model ? o.model : undefined;
   const durationMs = o.durationMs == null ? null : numOf(o.durationMs);
   // no usage facts at all → the empty state, not a zeroed table
   if (model == null && !inputTokens && !outputTokens && !cacheReadTokens && !cacheWriteTokens && costCents == null) {

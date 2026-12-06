@@ -1,25 +1,25 @@
-"use client";
+'use client';
 
-import { useCallback, useEffect, useState } from "react";
-import { resolveClockLabel } from "../../utils/resolveClockLabel";
-import { CheckCheck, Clock, Gauge } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { TabsContent } from "@/components/ui/tabs";
-import { PanelShell } from "../../components/shell/PanelShell";
-import { GenericArtifact } from "../../artifacts/components/GenericArtifact";
-import { useNodePanel } from "../../context";
-import { BranchInputDialog } from "../../components/shared/BranchInputDialog";
-import { FLOW_ACTION, FLOW_STATUS } from "@/constants/flow";
-import { RESOLVE_DIALOG_COPY } from "../constants/resolveDialogCopy";
-import { RESOLVE_TAB, type ResolveTab } from "../constants/tabs";
-import { ControlledTabs } from "@/components/shared/ControlledTabs";
-import { PANEL_TABS_LIST_CLASS } from "../../constants/tabs";
-import { UsageArtifact } from "./tabs/UsageArtifact";
+import { useCallback, useEffect, useState } from 'react';
+import { resolveClockLabel } from '../../utils/resolveClockLabel';
+import { CheckCheck, Clock, Gauge } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { TabsContent } from '@/components/ui/tabs';
+import { PanelShell } from '../../components/shell/PanelShell';
+import { GenericArtifact } from '../../artifacts/components/GenericArtifact';
+import { useNodePanel } from '../../context';
+import { BranchInputDialog } from '../../components/shared/BranchInputDialog';
+import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
+import { RESOLVE_DIALOG_COPY } from '../constants/resolveDialogCopy';
+import { RESOLVE_TAB, type ResolveTab } from '../constants/tabs';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { PANEL_TABS_LIST_CLASS } from '../../constants/tabs';
+import { UsageArtifact } from './tabs/UsageArtifact';
 
 const RESOLVE_TABS = [
-  { value: RESOLVE_TAB.RESULT, label: "Result", icon: CheckCheck },
-  { value: RESOLVE_TAB.USAGE, label: "Usage", icon: Gauge },
+  { value: RESOLVE_TAB.RESULT, label: 'Result', icon: CheckCheck },
+  { value: RESOLVE_TAB.USAGE, label: 'Usage', icon: Gauge },
 ] as const;
 
 /**
@@ -39,8 +39,7 @@ export default function ResolveView() {
   useEffect(() => {
     setNowMs(Date.now());
   }, [scheduledAt]);
-  const clock =
-    running || nowMs === null ? null : resolveClockLabel(scheduledAt, nowMs);
+  const clock = running || nowMs === null ? null : resolveClockLabel(scheduledAt, nowMs);
 
   // the dialog's submit: the optional branch trims to absent (the engine's
   // `branch` passthrough resolves the flow-level MR when unnamed)
@@ -53,12 +52,14 @@ export default function ResolveView() {
       });
       setDialogOpen(false);
     },
-    [actionAsync, model, resetAction],
+    [actionAsync, model, resetAction]
   );
 
   const footer = !running ? (
     <>
-      <span className="text-xs text-muted-foreground">Fix every open MR comment with an agent, then close the discussions.</span>
+      <span className="text-xs text-muted-foreground">
+        Fix every open MR comment with an agent, then close the discussions.
+      </span>
       <div className="flex-1" />
       <Button onClick={() => setDialogOpen(true)} disabled={actionPending}>
         {actionPending ? <Spinner className="size-3.5" /> : <CheckCheck size={14} />} Resolve comments
@@ -102,9 +103,14 @@ export default function ResolveView() {
           {clock && (
             <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Clock size={12} />
-              {clock === "pipeline-gated"
-                ? "Auto-resolve is queued — it starts once the pipeline passes."
-                : <>Auto-resolve of open comments starts at <span className="font-medium text-foreground">{clock}</span> (after the waiting period, once the pipeline passes).</>}
+              {clock === 'pipeline-gated' ? (
+                'Auto-resolve is queued — it starts once the pipeline passes.'
+              ) : (
+                <>
+                  Auto-resolve of open comments starts at <span className="font-medium text-foreground">{clock}</span>{' '}
+                  (after the waiting period, once the pipeline passes).
+                </>
+              )}
             </div>
           )}
           <GenericArtifact node={node} kind="resolve" icon={CheckCheck} empty="Nothing resolved yet." />

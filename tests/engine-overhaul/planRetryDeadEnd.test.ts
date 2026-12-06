@@ -11,22 +11,22 @@
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
  */
-import { testGet, testRun } from "@/tests/helpers/rawTestDb";
-import { beforeAll, describe, expect, test } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
-import { FlowHarness, until } from "../helpers/flowHarness";
-import { registerFakeAgentPort } from "../helpers/fakeAgentPort";
+import { testGet, testRun } from '@/tests/helpers/rawTestDb';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
+import { FlowHarness, until } from '../helpers/flowHarness';
+import { registerFakeAgentPort } from '../helpers/fakeAgentPort';
 
 assignTestDatabase();
 
-const { db } = await import("@/lib/db/app");
-const { flowEngine } = await import("@/lib/engine/flowEngine");
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
-const { PlanInput } = await import("@/lib/engine/nodes/kinds/plan/schema");
-const { PLAN_CHAT_READY_LIFECYCLE } = await import("@/lib/engine/nodes/kinds/plan/planRetryRevert");
-const { NODE_KEYS } = await import("@/lib/engine/constants/nodeKeys");
+const { db } = await import('@/lib/db/app');
+const { flowEngine } = await import('@/lib/engine/flowEngine');
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
+const { PlanInput } = await import('@/lib/engine/nodes/kinds/plan/schema');
+const { PLAN_CHAT_READY_LIFECYCLE } = await import('@/lib/engine/nodes/kinds/plan/planRetryRevert');
+const { NODE_KEYS } = await import('@/lib/engine/constants/nodeKeys');
 
-const agent = registerFakeAgentPort((v) => db.setSetting("default_harness", v));
+const agent = registerFakeAgentPort(v => db.setSetting('default_harness', v));
 const harness = new FlowHarness({ db, flowEngine, templateStore });
 
 beforeAll(resetTestDatabase);
@@ -34,75 +34,84 @@ beforeAll(resetTestDatabase);
 const planNodeRow = async (flowId: string) => {
   const row = await testGet<{ id: string }>(
     `SELECT id FROM nodes WHERE flow_id=$1 AND node_key=$2`,
-    flowId, NODE_KEYS.PLAN,
+    flowId,
+    NODE_KEYS.PLAN
   );
   if (!row) throw new Error(`no plan node on ${flowId}`);
   return row;
 };
 
 const PLAN_TURN = JSON.stringify({
-  reply: "Moved step 2 below step 1.",
+  reply: 'Moved step 2 below step 1.',
   plan: {
-    markdown: "# Plan (refined)",
+    markdown: '# Plan (refined)',
     steps: [
-      { id: "s1", title: "First", detail: "d", files: ["a.ts"] },
-      { id: "s2", title: "Second", detail: "d", files: ["b.ts"] },
+      { id: 's1', title: 'First', detail: 'd', files: ['a.ts'] },
+      { id: 's2', title: 'Second', detail: 'd', files: ['b.ts'] },
     ],
   },
 });
 
-describe("plan node Retry is never a dead end", () => {
+describe('plan node Retry is never a dead end', () => {
   // OVERHAUL: flip in step 05 (green — the F2 fix landed ahead of the overhaul)
-  test("retry replays a recorded turn via the chat refiner and lands awaiting_approval", async () => {
+  test('retry replays a recorded turn via the chat refiner and lands awaiting_approval', async () => {
     const flowId = await harness.seedSdlcFlow();
     const plan = await planNodeRow(flowId);
     // a plan version exists, and the failed node recorded the refine turn
     await testRun(
       `INSERT INTO artifacts (id, node_id, flow_id, kind, version, content, meta, status, created_at)
        VALUES ($1,$2,$3,$4,$5,$6,$7,'draft',$8)`,
-      `art_plan_${flowId}`, plan.id, flowId, "plan", 1, "# Plan",
-      JSON.stringify({ steps: [] }), db.now(),
+      `art_plan_${flowId}`,
+      plan.id,
+      flowId,
+      'plan',
+      1,
+      '# Plan',
+      JSON.stringify({ steps: [] }),
+      db.now()
     );
     const recorded = PlanInput.parse({
-      turnUserMessage: "move step 2 below step 1",
-      previousStatus: "awaiting_approval",
-      planTurnKind: "whole",
+      turnUserMessage: 'move step 2 below step 1',
+      previousStatus: 'awaiting_approval',
+      planTurnKind: 'whole',
       model: null,
     });
     await testRun(
       `UPDATE nodes SET status='failed', input=$1, updated_at=$2 WHERE id=$3`,
-      JSON.stringify(recorded), db.now(), plan.id,
+      JSON.stringify(recorded),
+      db.now(),
+      plan.id
     );
-    agent.pushRun({ status: "finished", result: PLAN_TURN });
+    agent.pushRun({ status: 'finished', result: PLAN_TURN });
 
     flowEngine.retries.retryNode(flowId, NODE_KEYS.PLAN);
 
     await until(
-      async () => (await harness.nodeStatus(flowId, NODE_KEYS.PLAN)) === "awaiting_approval",
-      "the plan retry to land awaiting_approval",
+      async () => (await harness.nodeStatus(flowId, NODE_KEYS.PLAN)) === 'awaiting_approval',
+      'the plan retry to land awaiting_approval'
     );
-    expect(agent.prompts().some((p) => p.includes("move step 2 below step 1"))).toBe(true);
+    expect(agent.prompts().some(p => p.includes('move step 2 below step 1'))).toBe(true);
   }, 15_000);
 
   // OVERHAUL: flip in step 05 (green — F2 landed)
-  test("retry with no recorded turn reverts to an actionable status with the chat-ready event", async () => {
+  test('retry with no recorded turn reverts to an actionable status with the chat-ready event', async () => {
     const flowId = await harness.seedSdlcFlow();
     const plan = await planNodeRow(flowId);
     await testRun(
       `UPDATE nodes SET status='failed', input=$1, updated_at=$2 WHERE id=$3`,
       JSON.stringify(PlanInput.parse({ turnUserMessage: null, previousStatus: null })),
-      db.now(), plan.id,
+      db.now(),
+      plan.id
     );
 
     flowEngine.retries.retryNode(flowId, NODE_KEYS.PLAN);
 
     await until(
-      async () => (await harness.nodeStatus(flowId, NODE_KEYS.PLAN)) === "pending",
-      "plan retry to revert to pending",
+      async () => (await harness.nodeStatus(flowId, NODE_KEYS.PLAN)) === 'pending',
+      'plan retry to revert to pending'
     );
-    expect(await harness.nodeStatus(flowId, NODE_KEYS.PLAN)).toBe("pending");
-    const messages = (await harness.events(flowId, { nodeKey: NODE_KEYS.PLAN, type: "lifecycle" }))
-      .map((e) => e.message);
+    expect(await harness.nodeStatus(flowId, NODE_KEYS.PLAN)).toBe('pending');
+    const messages = (await harness.events(flowId, { nodeKey: NODE_KEYS.PLAN, type: 'lifecycle' })).map(e => e.message);
     expect(messages).toContain(PLAN_CHAT_READY_LIFECYCLE);
   });
 });

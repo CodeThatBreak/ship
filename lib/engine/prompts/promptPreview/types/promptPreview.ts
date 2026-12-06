@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { PromptSections } from "../../promptLibrary/types/promptLibrary";
-import type { PromptSource } from "../../../nodes/shared/nodeSharedExports";
+import type { PromptSections } from '../../promptLibrary/types/promptLibrary';
+import type { PromptSource } from '../../../nodes/shared/nodeSharedExports';
 
 /**
  * The prompt modal's truth layer (Phase 1): the live prompt resolution —
@@ -22,13 +22,13 @@ export interface PromptPreviewPayload {
   description: string;
   variables: string[];
   mode: string;
-  source: "template";
+  source: 'template';
   appendsInternal: boolean;
   // three-part sections
-  bodySource: "config" | "default";
+  bodySource: 'config' | 'default';
   engineRules: string;
   outputContract: string;
-  runData: PromptSections["runData"];
+  runData: PromptSections['runData'];
   final: string;
   finalChars: number;
   /** strictness warnings from the assembly (§3.5): unregistered `{{token}}`s found in a user body, token left verbatim */
@@ -44,7 +44,7 @@ export interface PromptPreviewPayload {
    * resolution is intact and only the run-data slots differ. Undefined when
    * nothing diverges.
    */
-  divergesReason?: "template-edited" | "run-data";
+  divergesReason?: 'template-edited' | 'run-data';
   /** where the last run's prompt came from (recorded for agent kinds, inferred from the config knob for built-ins) */
   promptSource: PromptSource;
 }
@@ -52,11 +52,7 @@ export interface PromptPreviewPayload {
 /** The failure member both reads share (the routes map it to an HTTP status). */
 export type PromptFailure = { ok: false; status: number; error: string };
 
-export type PromptPreviewResult =
-  | { ok: true; payload: PromptPreviewPayload }
-  | PromptFailure;
+export type PromptPreviewResult = { ok: true; payload: PromptPreviewPayload } | PromptFailure;
 
 /** The composer's bulk prompt read — every promptable node body, keyed by node key. */
-export type AllPromptsResult =
-  | { ok: true; prompts: Record<string, string> }
-  | PromptFailure;
+export type AllPromptsResult = { ok: true; prompts: Record<string, string> } | PromptFailure;

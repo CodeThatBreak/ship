@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * MR-creation failure that an agent can plausibly fix in the build step —
@@ -8,10 +8,10 @@ import "server-only";
 export class CommitError extends Error {
   constructor(
     message: string,
-    readonly detail: string,
+    readonly detail: string
   ) {
     super(message);
-    this.name = "CommitError";
+    this.name = 'CommitError';
   }
 }
 
@@ -19,9 +19,9 @@ export class CommitError extends Error {
 export class MrCreationFailed extends Error {
   constructor(
     message: string,
-    override readonly cause?: unknown,
+    override readonly cause?: unknown
   ) {
     super(message);
-    this.name = "MrCreationFailed";
+    this.name = 'MrCreationFailed';
   }
 }

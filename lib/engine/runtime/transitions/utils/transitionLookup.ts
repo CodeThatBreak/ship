@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_STATUS, type EngineNodeStatus } from "../../../constants/nodeStatus";
-import type { TransitionKey, TransitionRow } from "../types/transitions";
-import { TRANSITION_TABLE } from "../constants/transitionTable";
+import { NODE_STATUS, type EngineNodeStatus } from '../../../constants/nodeStatus';
+import type { TransitionKey, TransitionRow } from '../types/transitions';
+import { TRANSITION_TABLE } from '../constants/transitionTable';
 
 /**
  * Pure lookups over the declared transition table — the vocabulary check
@@ -36,7 +36,7 @@ export function resolveToStatus(key: TransitionKey, toStatus?: EngineNodeStatus)
     return row.to[0];
   }
   if (!row.to.includes(toStatus)) {
-    throw new Error(`transition "${key}" cannot target "${toStatus}" (declared: ${row.to.join("/")})`);
+    throw new Error(`transition "${key}" cannot target "${toStatus}" (declared: ${row.to.join('/')})`);
   }
   return toStatus;
 }
@@ -48,16 +48,16 @@ export function resolveToStatus(key: TransitionKey, toStatus?: EngineNodeStatus)
  */
 export function toStatusOf(key: TransitionKey, toStatus: string): EngineNodeStatus {
   const row: TransitionRow = TRANSITION_TABLE[key];
-  const match = row.to.find((t) => t === toStatus);
+  const match = row.to.find(t => t === toStatus);
   if (match == null) {
-    throw new Error(`transition "${key}" cannot target "${toStatus}" (declared: ${row.to.join("/")})`);
+    throw new Error(`transition "${key}" cannot target "${toStatus}" (declared: ${row.to.join('/')})`);
   }
   return match;
 }
 
 /** Placeholder SQL parameter list builder: `$6,$7,…` for IN (…) sets. */
 export function sqlMarks(from: readonly EngineNodeStatus[], offset: number): string {
-  return from.map((_, i) => `$${offset + i}`).join(",");
+  return from.map((_, i) => `$${offset + i}`).join(',');
 }
 
 /** Claims are the only rows that move a node INTO `running`. */
@@ -70,5 +70,5 @@ export function isClaimKey(key: TransitionKey): boolean {
  *  boundary for fence pre-checks on data-shaped statuses (the caller still
  *  claims through the authority; the read only selects). */
 export function isInFromSet(key: TransitionKey, status: string): boolean {
-  return TRANSITION_TABLE[key].from.some((member) => member === status);
+  return TRANSITION_TABLE[key].from.some(member => member === status);
 }

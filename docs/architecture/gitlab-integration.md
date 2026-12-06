@@ -59,12 +59,12 @@ The service path is:
 
 `lib/engine/ports/gitHostErrors.ts` defines the upstream-error family, all extending `UpstreamError`:
 
-| Class | When | Carries |
-|-------|------|---------|
-| `GitHostTimeoutError` | 15s wall-clock exceeded | `path`, timeout ms |
-| `GitHostAuthError` | HTTP 401/403 | `path`, status, truncated body |
-| `GitHostNotFoundError` | HTTP 404 | `path`, status, truncated body |
-| `GitHostApiError` | any other non-2xx | `path`, `httpStatus`, `retryAfterMs` |
+| Class                  | When                    | Carries                              |
+| ---------------------- | ----------------------- | ------------------------------------ |
+| `GitHostTimeoutError`  | 15s wall-clock exceeded | `path`, timeout ms                   |
+| `GitHostAuthError`     | HTTP 401/403            | `path`, status, truncated body       |
+| `GitHostNotFoundError` | HTTP 404                | `path`, status, truncated body       |
+| `GitHostApiError`      | any other non-2xx       | `path`, `httpStatus`, `retryAfterMs` |
 
 `gitHostErrorFromResponse` maps responses; upstream bodies are truncated to 500 chars (`truncateUpstreamBody`) and scrubbed of the instance token (`redactSecretsInText`) before they reach logs or error messages. `parseRetryAfterMs` reads both delta-seconds and HTTP-date `retry-after` forms.
 
@@ -85,16 +85,16 @@ flowchart LR
 
 ### HTTP
 
-| Route | Purpose |
-|-------|---------|
-| `GET /api/git-hosts` | Registered hosts: kind, label, `configured`, instances with masked tokens (settings UI) |
-| `GET /api/host-instances/[host]` | Instances for one host kind |
-| `POST /api/host-instances/[host]` | Add an instance (`gitHostInstanceCreateBodySchema`; base URL validated by `lib/integrations/instanceRouteValidation.ts`) |
-| `PATCH /api/host-instances/[host]/[id]` | Update name/baseUrl/token (blank token keeps the stored one) |
-| `DELETE /api/host-instances/[host]/[id]` | Remove an instance |
-| `POST /api/host-instances/[host]/[id]` | Test connectivity/auth (`testInstance`; optional baseUrl/token overrides) |
-| `POST /api/webhooks/gitlab` | GitLab webhook: verifies `x-gitlab-token` against `GITLAB_WEBHOOK_SECRET` (timing-safe SHA-256 compare; `GITLAB_WEBHOOK_ALLOW_UNSIGNED=1` opts out), normalizes note/pipeline deliveries, hands them to `flowEngine.handleHostEvent` |
-| `GET/POST /api/repos`, `GET/PATCH/DELETE /api/repos/[id]` | Repo registry: `cloudUrl` links flows to a GitLab project (validated by `gitLabRepoCloudUrlSchema`) |
+| Route                                                     | Purpose                                                                                                                                                                                                                              |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET /api/git-hosts`                                      | Registered hosts: kind, label, `configured`, instances with masked tokens (settings UI)                                                                                                                                              |
+| `GET /api/host-instances/[host]`                          | Instances for one host kind                                                                                                                                                                                                          |
+| `POST /api/host-instances/[host]`                         | Add an instance (`gitHostInstanceCreateBodySchema`; base URL validated by `lib/integrations/instanceRouteValidation.ts`)                                                                                                             |
+| `PATCH /api/host-instances/[host]/[id]`                   | Update name/baseUrl/token (blank token keeps the stored one)                                                                                                                                                                         |
+| `DELETE /api/host-instances/[host]/[id]`                  | Remove an instance                                                                                                                                                                                                                   |
+| `POST /api/host-instances/[host]/[id]`                    | Test connectivity/auth (`testInstance`; optional baseUrl/token overrides)                                                                                                                                                            |
+| `POST /api/webhooks/gitlab`                               | GitLab webhook: verifies `x-gitlab-token` against `GITLAB_WEBHOOK_SECRET` (timing-safe SHA-256 compare; `GITLAB_WEBHOOK_ALLOW_UNSIGNED=1` opts out), normalizes note/pipeline deliveries, hands them to `flowEngine.handleHostEvent` |
+| `GET/POST /api/repos`, `GET/PATCH/DELETE /api/repos/[id]` | Repo registry: `cloudUrl` links flows to a GitLab project (validated by `gitLabRepoCloudUrlSchema`)                                                                                                                                  |
 
 ### UI surface
 
@@ -118,21 +118,21 @@ Settings → Integrations → Git tab (`components/settings/integrations/GitTab.
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Port interfaces + registry | `lib/engine/ports/gitHost.ts` |
-| Upstream error taxonomy | `lib/engine/ports/gitHostErrors.ts` |
-| GitLab adapter (port impl) | `lib/integrations/gitlab/gitHost.ts` |
-| HTTP client + instance routing | `lib/integrations/gitlab/client.ts` |
-| Repo URL parsing/validation | `lib/integrations/gitlab/repoUrl.ts` |
-| HTTP constants | `lib/integrations/gitlab/constants.ts` |
-| Service singleton | `lib/integrations/gitlab/singleton.ts` |
-| Instance rows + token sealing | `lib/db/stores/gitlabInstanceStore.ts`, `lib/db/integrationSecretStore.ts` |
-| Registry wiring | `lib/db/wireGitHostBuiltins.ts` (called from `lib/db/database.ts`) |
-| MR creation service + errors | `lib/engine/nodes/kinds/mergeRequest/mergeRequestService/mergeRequestService.ts`, `lib/engine/nodes/kinds/mergeRequest/errors.ts` |
-| Declarative named-fact MR verb | `lib/engine/runtime/effects/verbs/createChangeRequest.ts` |
-| Chain caller (approve-build → MR) | `lib/engine/nodes/chains/sdlcChain.ts` |
-| Settings routes | `app/api/git-hosts/route.ts`, `app/api/host-instances/[host]/route.ts`, `app/api/host-instances/[host]/[id]/route.ts` |
-| Webhook route | `app/api/webhooks/gitlab/route.ts` |
-| Repo linking | `lib/repos/repoService.ts`, `app/api/repos/route.ts` |
-| Settings UI | `components/settings/integrations/GitTab.tsx` |
+| Concern                           | Location                                                                                                                          |
+| --------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| Port interfaces + registry        | `lib/engine/ports/gitHost.ts`                                                                                                     |
+| Upstream error taxonomy           | `lib/engine/ports/gitHostErrors.ts`                                                                                               |
+| GitLab adapter (port impl)        | `lib/integrations/gitlab/gitHost.ts`                                                                                              |
+| HTTP client + instance routing    | `lib/integrations/gitlab/client.ts`                                                                                               |
+| Repo URL parsing/validation       | `lib/integrations/gitlab/repoUrl.ts`                                                                                              |
+| HTTP constants                    | `lib/integrations/gitlab/constants.ts`                                                                                            |
+| Service singleton                 | `lib/integrations/gitlab/singleton.ts`                                                                                            |
+| Instance rows + token sealing     | `lib/db/stores/gitlabInstanceStore.ts`, `lib/db/integrationSecretStore.ts`                                                        |
+| Registry wiring                   | `lib/db/wireGitHostBuiltins.ts` (called from `lib/db/database.ts`)                                                                |
+| MR creation service + errors      | `lib/engine/nodes/kinds/mergeRequest/mergeRequestService/mergeRequestService.ts`, `lib/engine/nodes/kinds/mergeRequest/errors.ts` |
+| Declarative named-fact MR verb    | `lib/engine/runtime/effects/verbs/createChangeRequest.ts`                                                                         |
+| Chain caller (approve-build → MR) | `lib/engine/nodes/chains/sdlcChain.ts`                                                                                            |
+| Settings routes                   | `app/api/git-hosts/route.ts`, `app/api/host-instances/[host]/route.ts`, `app/api/host-instances/[host]/[id]/route.ts`             |
+| Webhook route                     | `app/api/webhooks/gitlab/route.ts`                                                                                                |
+| Repo linking                      | `lib/repos/repoService.ts`, `app/api/repos/route.ts`                                                                              |
+| Settings UI                       | `components/settings/integrations/GitTab.tsx`                                                                                     |

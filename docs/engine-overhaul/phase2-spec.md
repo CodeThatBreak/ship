@@ -34,7 +34,7 @@ case rows B1–B11 and E-R3; the rollout row "2 — the listener"; the testing-m
 - `lib/engine/nodes/chains/sdlcEffects.ts` (52 lines): the resolve registration
   `loopReentry: async (ctx) => { await host.advanceFrom(ctx.flowId, ctx.nodeKey); }` —
   the doc's designated re-arm hook. Wired via `engineBoot.registerRuntimeEffects(effects,
-  host, chain)` (called in the FlowEngine constructor, `flowEngine.ts:97`; the engine exposes
+host, chain)` (called in the FlowEngine constructor, `flowEngine.ts:97`; the engine exposes
   `get waitsStore()` at line 225 — `this.parts` is initialized before that call, the subagent
   must verify constructor order before passing the store through).
   - ORDER MATTERS (the B6/B7 composition): inside the registration, `advanceFrom` runs the
@@ -47,13 +47,13 @@ case rows B1–B11 and E-R3; the rollout row "2 — the listener"; the testing-m
 - Manual claims: `manualResolve`/`chatRefine` from-sets already include `WAITING`
   (transitionTable lines 24–28, 40–44) — B9 needs NO table change, only a pin.
 - Graph shape (`lib/engine/types/template.ts:69–88`): `TemplateEdgeSpec { from, to, kind:
-  "next" | "loop", ... }`; `TemplateNodeSpec.trigger` = `{ type: "debounced", minutes?,
-  waitFor: "comments" | ... }` (waitStore reads exactly these fields).
+"next" | "loop", ... }`; `TemplateNodeSpec.trigger` = `{ type: "debounced", minutes?,
+waitFor: "comments" | ... }` (waitStore reads exactly these fields).
 - Existing test anchors: `lib/engine/runtime/waits/waitStore.test.ts` (arm/bounce/sweep
   patterns), `tests/engine-overhaul/waitResume.test.ts` (sweep firing end-to-end),
   `tests/engine-overhaul/loopReentryReset.test.ts` (LoopJoin resets),
   `tests/engine-overhaul/effectRegistrySnapshot.test.ts` + `lib/engine/runtime/effects/
-  effectRegistry.test.ts` (the registration snapshot + the `inert<ChainHost>()` call that
+effectRegistry.test.ts` (the registration snapshot + the `inert<ChainHost>()` call that
   must be updated when `registerSdlcEffects` gains a parameter),
   `tests/helpers/flowHarness.ts` (`seedInlineFlow` — how inline flows with node defs are
   seeded in engine tests).
@@ -70,7 +70,7 @@ Iterate `templateStore.graphForFlow(flowId).nodes`; for each spec where
 - **Status guard**: `nodeStatus === "pending"` only (an already-running/waiting/done node is
   never touched; the pending guard inside `armNodeWait` backs this up).
 - Arm with `armNodeWait(flowId, spec.key, "comments", await this.debounceMinutesForNode(flowId,
-  spec.key, spec))` — the per-node config's `quiet_minutes` wins over the 10-min default.
+spec.key, spec))` — the per-node config's `quiet_minutes` wins over the 10-min default.
 
 ### 2. `flowEngine.start` — the flow-start walk arms entry listeners
 
@@ -83,7 +83,7 @@ their quiet window here).
 ### 3. `rearmWait` — the declared transition
 
 - `transitionTable.ts`: `rearmWait: { from: [NODE_STATUS.DONE], to: [NODE_STATUS.WAITING],
-  actor: "effect" }` — placed beside the waits/reset rows with a doc comment
+actor: "effect" }` — placed beside the waits/reset rows with a doc comment
   ("a finished debounced-comments listener re-arms its quiet window; the fresh `wait_until`
   rides the same statement as the status write").
 - `transitionMessages.ts`: `rearmWait: "{nodeKey} {detail}"` (the armWait pattern; the
@@ -96,10 +96,10 @@ their quiet window here).
 - Guard 2: the node's template spec is `debounced` + `waitFor: "comments"` (a non-listener
   resolve — e.g. a manual trigger — never re-arms).
 - Apply `host.setNodeStatus(flowId, nodeKey, "rearmWait", { patch: { wait_until: new
-  Date(Date.now() + minutes*60_000) }, detail: <the window copy> })` where minutes comes from
+Date(Date.now() + minutes*60_000) }, detail: <the window copy> })` where minutes comes from
   `debounceMinutesForNode`. Detail copy, consistent with armWait's comments line:
   `re-armed for new comments (quiet period ${minutes} min — new comments restart it; the poller
-  fires it when the gate is clear)`.
+fires it when the gate is clear)`.
 - App-clock stamping matches `armNodeWait` (only the sweep compares, and it compares on DB
   time — the existing rule, stated in the class doc).
 
@@ -142,7 +142,7 @@ Anchor new cases beside the existing harnesses (`waitStore.test.ts` for unit-lev
 `waitResume.test.ts` / `loopReentryReset.test.ts` style for end-to-end):
 
 - **B1**: a resolve-only (gateless) inline flow, resolve trigger `{ type: "debounced",
-  minutes: 10, wait_for: "comments" }`, created with autoStart → the resolve node holds
+minutes: 10, wait_for: "comments" }`, created with autoStart → the resolve node holds
   `waiting` with `wait_until` stamped; no run started.
 - **B2**: armed + zero open comments → `sweepDueWaits` defers (re-stamps `wait_until`,
   status stays `waiting`, no run).

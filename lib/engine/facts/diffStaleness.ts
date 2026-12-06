@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { DiffStalenessProbe } from "./diffStalenessProbe";
+import { DiffStalenessProbe } from './diffStalenessProbe';
 
 /**
  * Process pin for the diff-fact staleness probe (decision Q9 — the runContext

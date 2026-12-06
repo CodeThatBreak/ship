@@ -1,5 +1,5 @@
-import type { ArtifactRenderer } from "../types/artifactRenderer";
-import { DryRunArtifactBadge } from "../components/DryRunArtifactBadge";
+import type { ArtifactRenderer } from '../types/artifactRenderer';
+import { DryRunArtifactBadge } from '../components/DryRunArtifactBadge';
 
 /** The composition glue the registry dispatch point applies once per entry
  *  (at registration, so the wrapped component's identity is stable): a

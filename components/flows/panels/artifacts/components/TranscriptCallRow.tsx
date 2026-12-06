@@ -1,6 +1,6 @@
-"use client";
-import { SquareTerminal } from "lucide-react";
-import { fmtDuration } from "@/lib/format";
+'use client';
+import { SquareTerminal } from 'lucide-react';
+import { fmtDuration } from '@/lib/format';
 import {
   TraceCollapsible,
   TraceCollapsibleContent,
@@ -9,8 +9,8 @@ import {
   TraceIcon,
   TraceLine,
   TraceTitle,
-} from "@/components/ui/trace";
-import type { TranscriptCallView } from "../utils/transcriptPayload";
+} from '@/components/ui/trace';
+import type { TranscriptCallView } from '../utils/transcriptPayload';
 
 /**
  * One timeline row: the call's name, its redacted args summary and duration
@@ -22,12 +22,12 @@ export const TranscriptCallRow = ({ call }: { call: TranscriptCallView }) => {
   return (
     <TraceCollapsible>
       <TraceCollapsibleTrigger>
-        <TraceLine status={failed ? "error" : undefined}>
+        <TraceLine status={failed ? 'error' : undefined}>
           <TraceIcon>
             <SquareTerminal size={14} />
           </TraceIcon>
           <TraceTitle>
-            {failed ? "Failed" : "Ran"} {call.name}
+            {failed ? 'Failed' : 'Ran'} {call.name}
           </TraceTitle>
           {/* the redacted args summary can be long: let it shrink and ellipsize
               instead of pushing the duration (and the row) past the panel */}
@@ -41,9 +41,7 @@ export const TranscriptCallRow = ({ call }: { call: TranscriptCallView }) => {
           )}
         </TraceLine>
       </TraceCollapsibleTrigger>
-      <TraceCollapsibleContent>
-        {call.summary ?? "no arguments recorded"}
-      </TraceCollapsibleContent>
+      <TraceCollapsibleContent>{call.summary ?? 'no arguments recorded'}</TraceCollapsibleContent>
     </TraceCollapsible>
   );
 };

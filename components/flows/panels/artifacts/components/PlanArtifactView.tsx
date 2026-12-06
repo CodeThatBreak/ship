@@ -1,9 +1,9 @@
-"use client";
-import { Info, Layers } from "lucide-react";
-import { Markdown } from "@/components/shared/Markdown";
-import { Card } from "@/components/ui/card";
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import type { ArtifactPayload } from "../types/artifactPayload";
+'use client';
+import { Info, Layers } from 'lucide-react';
+import { Markdown } from '@/components/shared/Markdown';
+import { Card } from '@/components/ui/card';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import type { ArtifactPayload } from '../types/artifactPayload';
 
 /**
  * The plan artifact body — the master plan section's rendered DOM, promoted out
@@ -11,8 +11,7 @@ import type { ArtifactPayload } from "../types/artifactPayload";
  * by kind. Loading/error states stay with the fetching section that owns them.
  */
 export const PlanArtifactView = ({ artifact }: { artifact: ArtifactPayload }) => {
-  const feedback =
-    typeof artifact.meta?.feedback === "string" ? artifact.meta.feedback : null;
+  const feedback = typeof artifact.meta?.feedback === 'string' ? artifact.meta.feedback : null;
 
   return (
     <div>
@@ -21,9 +20,7 @@ export const PlanArtifactView = ({ artifact }: { artifact: ArtifactPayload }) =>
         {feedback ? (
           <Tooltip>
             <TooltipTrigger
-              render={
-                <button type="button" aria-label="Plan refinement feedback" className="inline-flex" />
-              }
+              render={<button type="button" aria-label="Plan refinement feedback" className="inline-flex" />}
             >
               <Info size={12} className="text-muted-foreground" />
             </TooltipTrigger>

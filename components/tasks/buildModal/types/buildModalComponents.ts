@@ -1,5 +1,5 @@
-import type { ExecutionMode, RepoSummary, TemplateOption } from "@/types/tasks";
-import type { BuildModalAction } from "./buildModalActions";
+import type { ExecutionMode, RepoSummary, TemplateOption } from '@/types/tasks';
+import type { BuildModalAction } from './buildModalActions';
 
 export interface BuildModalFooterProps {
   onCancel: () => void;

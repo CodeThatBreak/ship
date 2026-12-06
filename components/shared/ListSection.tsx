@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 /**
  * One labeled list section: the small uppercase header row (icon + title +
@@ -24,9 +24,7 @@ export function ListSection({
       <h2 className="text-[12px] font-medium mb-3 text-muted-foreground uppercase tracking-[1.2px] flex items-center gap-2">
         {icon} {label}
         {count != null && count > 0 && (
-          <span className="normal-case tracking-normal text-[11px] text-muted-foreground/60">
-            {count}
-          </span>
+          <span className="normal-case tracking-normal text-[11px] text-muted-foreground/60">{count}</span>
         )}
         {meta}
       </h2>

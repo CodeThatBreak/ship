@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { engineParts } from "@/lib/composition/container";
-import { worktrees } from "../../../../git/worktrees";
-import { DIFF_FACT_META } from "../../../facts/constants/diffFactMeta";
-import { parseDiffFactMeta } from "../../../facts/schemas/diffFactMeta";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
+import { engineParts } from '@/lib/composition/container';
+import { worktrees } from '../../../../git/worktrees';
+import { DIFF_FACT_META } from '../../../facts/constants/diffFactMeta';
+import { parseDiffFactMeta } from '../../../facts/schemas/diffFactMeta';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 
 /**
  * The write-path reuse guard for an agent node's diff fact (the write half of
@@ -25,7 +25,7 @@ export const diffFactUnchanged = async (
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
   branch: string,
-  baseSha: string | null,
+  baseSha: string | null
 ): Promise<boolean> => {
   const anchors = await latestDiffAnchors(ctx.flow.id, branch);
   if (!anchors?.headSha) return false;
@@ -38,7 +38,7 @@ export const diffFactUnchanged = async (
   if (head == null || head !== anchors.headSha) return false;
 
   const dir = ctxHelper.runCwd(ctx) ?? ctxHelper.localPath(ctx);
-  if (dir && await worktrees.isWorktreeDirty(dir)) return false;
+  if (dir && (await worktrees.isWorktreeDirty(dir))) return false;
 
   return true;
 };
@@ -48,7 +48,7 @@ export const diffFactUnchanged = async (
  *  another branch is skipped — a missing anchor never fabricates a match. */
 const latestDiffAnchors = async (
   flowId: string,
-  branch: string,
+  branch: string
 ): Promise<{ headSha: string | null; baseSha: string | null; uncommitted: boolean } | null> => {
   for (const fact of await engineParts.facts.diffFacts(flowId)) {
     const meta = parseDiffFactMeta(fact.meta);

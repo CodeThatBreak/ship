@@ -1,6 +1,6 @@
-import type { ComponentType } from "react";
-import type { ActionPayload } from "../../context";
-import type { ArtifactPayload } from "./artifactPayload";
+import type { ComponentType } from 'react';
+import type { ActionPayload } from '../../context';
+import type { ArtifactPayload } from './artifactPayload';
 
 /** The panel-action dispatcher a renderer may fire through — the same
  *  `action(a, payload)` the panels read off `useNodePanel`. Optional: the

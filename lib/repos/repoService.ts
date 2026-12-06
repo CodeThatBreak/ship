@@ -1,14 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
-import { db, type Database, type Repo } from "../db/app";
-import { ConflictError, NotFoundError, ValidationError } from "../errors";
-import {
-  expandRepoLocalPath,
-  type RepoCreateBody,
-  type RepoPatchBody,
-} from "../schemas/repo";
+import fs from 'fs';
+import path from 'path';
+import { db, type Database, type Repo } from '../db/app';
+import { ConflictError, NotFoundError, ValidationError } from '../errors';
+import { expandRepoLocalPath, type RepoCreateBody, type RepoPatchBody } from '../schemas/repo';
 
 export class RepoService {
   constructor(private readonly database: Database) {}
@@ -18,16 +14,16 @@ export class RepoService {
   }
 
   assertGitCheckout(localPath: string): void {
-    if (!fs.existsSync(path.join(localPath, ".git"))) {
+    if (!fs.existsSync(path.join(localPath, '.git'))) {
       throw new ValidationError(`Local path is not a git repository: ${localPath}`);
     }
   }
 
   async listWithPathStatus(): Promise<Array<Repo & { localPathExists: boolean }>> {
     const repos = await this.database.listRepos();
-    return repos.map((r) => ({
+    return repos.map(r => ({
       ...r,
-      localPathExists: r.localPath ? fs.existsSync(path.join(r.localPath, ".git")) : false,
+      localPathExists: r.localPath ? fs.existsSync(path.join(r.localPath, '.git')) : false,
     }));
   }
 
@@ -40,7 +36,7 @@ export class RepoService {
       name: input.name,
       cloudUrl: input.cloudUrl,
       localPath,
-      defaultBranch: input.defaultBranch ?? "main",
+      defaultBranch: input.defaultBranch ?? 'main',
       useWorktrees: input.useWorktrees ?? true,
       installCommand: input.installCommand ?? null,
       skipInstall: Boolean(input.skipInstall),
@@ -54,7 +50,7 @@ export class RepoService {
   async update(id: string, patch: RepoPatchBody): Promise<Repo> {
     const existing = await this.database.repoById(id);
     if (!existing) {
-      throw new NotFoundError("repo", id);
+      throw new NotFoundError('repo', id);
     }
     const localPath = patch.localPath !== undefined ? patch.localPath : existing.localPath;
     if (localPath) {
@@ -71,29 +67,24 @@ export class RepoService {
       cloudUrl: patch.cloudUrl ?? existing.cloudUrl,
       localPath: localPath || null,
       defaultBranch: patch.defaultBranch ?? existing.defaultBranch,
-      useWorktrees:
-        patch.useWorktrees !== undefined ? Boolean(patch.useWorktrees) : Boolean(existing.useWorktrees),
+      useWorktrees: patch.useWorktrees !== undefined ? Boolean(patch.useWorktrees) : Boolean(existing.useWorktrees),
       installCommand: trimOrKeep(patch.installCommand, existing.installCommand),
-      skipInstall:
-        patch.skipInstall !== undefined ? Boolean(patch.skipInstall) : Boolean(existing.skipInstall),
+      skipInstall: patch.skipInstall !== undefined ? Boolean(patch.skipInstall) : Boolean(existing.skipInstall),
       syncPaths: trimOrKeep(patch.syncPaths, existing.syncPaths),
       sharedDirs: trimOrKeep(patch.sharedDirs, existing.sharedDirs),
       setupCommand: trimOrKeep(patch.setupCommand, existing.setupCommand),
-      worktreeTimeoutMs:
-        patch.worktreeTimeoutS !== undefined ? patch.worktreeTimeoutS : existing.worktreeTimeoutMs,
+      worktreeTimeoutMs: patch.worktreeTimeoutS !== undefined ? patch.worktreeTimeoutS : existing.worktreeTimeoutMs,
     });
   }
 
   async delete(id: string): Promise<void> {
     const existing = await this.database.repoById(id);
     if (!existing) {
-      throw new NotFoundError("repo", id);
+      throw new NotFoundError('repo', id);
     }
     const inUse = await this.database.countFlowsByRepoId(id);
     if (inUse > 0) {
-      throw new ConflictError(
-        `Cannot delete repo: ${inUse} flow${inUse === 1 ? "" : "s"} still reference it`,
-      );
+      throw new ConflictError(`Cannot delete repo: ${inUse} flow${inUse === 1 ? '' : 's'} still reference it`);
     }
     await this.database.deleteRepo(id);
   }

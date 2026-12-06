@@ -1,19 +1,19 @@
-"use client";
+'use client';
 /**
  * JSON object config knob: local authoring text, parse on blur, emit only
  * valid `Record<string, unknown>` values (never a raw string).
  */
-import { useState } from "react";
+import { useState } from 'react';
 import { Card } from '../../../../../../ui/card';
 import { Textarea } from '../../../../../../ui/textarea';
 import { describeDefault } from '../../../../../configFieldLogic';
 
 const formatJson = (value: unknown): string => {
-  if (value == null) return "";
-  if (typeof value === "object" && !Array.isArray(value)) {
+  if (value == null) return '';
+  if (typeof value === 'object' && !Array.isArray(value)) {
     return JSON.stringify(value, null, 2);
   }
-  return "";
+  return '';
 };
 
 export const ConfigJsonField = ({
@@ -39,14 +39,14 @@ export const ConfigJsonField = ({
     }
     try {
       const parsed: unknown = JSON.parse(src);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        setErr("Expected a JSON object");
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        setErr('Expected a JSON object');
         return;
       }
       setErr(null);
       onChange(parsed);
     } catch {
-      setErr("Invalid JSON");
+      setErr('Invalid JSON');
     }
   };
 
@@ -55,7 +55,7 @@ export const ConfigJsonField = ({
       <Textarea
         id={controlId}
         value={text}
-        onChange={(e) => {
+        onChange={e => {
           setText(e.target.value);
           if (err) setErr(null);
         }}
@@ -64,11 +64,7 @@ export const ConfigJsonField = ({
         className="font-mono text-[12px]"
         placeholder={describeDefault(defaultValue)}
       />
-      {err && (
-        <Card className="p-2.5 text-[12px] text-destructive border-destructive/30">
-          {err}
-        </Card>
-      )}
+      {err && <Card className="p-2.5 text-[12px] text-destructive border-destructive/30">{err}</Card>}
     </>
   );
 };

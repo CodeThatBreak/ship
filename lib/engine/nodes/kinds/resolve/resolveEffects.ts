@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Applies the resolve contract's decisions against the MR and the local
@@ -15,21 +15,21 @@ import "server-only";
  * has instead of replying to itself (G10). Domain constants live in
  * `constants/` and the shared types in `types/resolveEffects.ts`.
  */
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import type { GitHostResolver } from "../../../ports/gitHost";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import { RESOLVE_COMMENT_ACTION } from "./constants/commentActions";
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import type { GitHostResolver } from '../../../ports/gitHost';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { RESOLVE_COMMENT_ACTION } from './constants/commentActions';
 import type {
   HostRetrySleep,
   ResolveEffectCounts,
   ResolveEffectInput,
   ResolveEffectLedger,
   ResolveEffectResult,
-} from "./types/resolveEffects";
-import { planResolveEffects } from "./utils/planResolveEffects";
-import { defaultSleep, withHostRetry, isAuthHostError } from "./utils/hostRetry";
-import { replyHash } from "./utils/replyHash";
-import { errorMessage } from "./utils/errorMessage";
+} from './types/resolveEffects';
+import { planResolveEffects } from './utils/planResolveEffects';
+import { defaultSleep, withHostRetry, isAuthHostError } from './utils/hostRetry';
+import { replyHash } from './utils/replyHash';
+import { errorMessage } from './utils/errorMessage';
 
 // ── application ──────────────────────────────────────────────────────────────
 
@@ -46,7 +46,7 @@ export class ResolveEffects {
   constructor(
     private readonly support: NodeSupport,
     private readonly gitHosts: GitHostResolver,
-    private readonly sleep: HostRetrySleep = defaultSleep,
+    private readonly sleep: HostRetrySleep = defaultSleep
   ) {}
 
   async apply(input: ResolveEffectInput): Promise<ResolveEffectResult> {
@@ -59,7 +59,7 @@ export class ResolveEffects {
       replies: [...input.ledger.replies],
       resolvedDiscussions: [...input.ledger.resolvedDiscussions],
     };
-    const postedHashes = new Set(ledger.replies.map((r) => r.hash));
+    const postedHashes = new Set(ledger.replies.map(r => r.hash));
     const resolvedThreads = new Set(ledger.resolvedDiscussions);
     const counts: ResolveEffectCounts = {
       resolved: 0,
@@ -69,24 +69,22 @@ export class ResolveEffects {
       hostFailures: 0,
       authFailure: false,
     };
-    counts.wontfix += input.response.decisions.filter(
-      (d) => d.action === RESOLVE_COMMENT_ACTION.WONTFIX,
-    ).length;
-    counts.skipped += plan.degradedSkips.length + input.response.decisions.filter(
-      (d) => d.action === RESOLVE_COMMENT_ACTION.SKIPPED,
-    ).length;
+    counts.wontfix += input.response.decisions.filter(d => d.action === RESOLVE_COMMENT_ACTION.WONTFIX).length;
+    counts.skipped +=
+      plan.degradedSkips.length +
+      input.response.decisions.filter(d => d.action === RESOLVE_COMMENT_ACTION.SKIPPED).length;
 
     const host = await this.gitHosts.forRepo(input.repoUrl, input.executionMode);
     const persist = async () => input.persistProgress(ledger);
 
     for (const effect of plan.effects) {
-      if (effect.kind === "reply") {
+      if (effect.kind === 'reply') {
         const hash = replyHash(input.mrIid, effect.threadId, effect.body);
         if (postedHashes.has(hash)) continue; // re-application: the host already has the reply (G10)
         try {
           const note = await withHostRetry(
             () => host.replyToComment(input.repoUrl, input.mrIid, effect.threadId, effect.body),
-            this.sleep,
+            this.sleep
           );
           ledger.replies.push({ hash, noteId: note.id });
           counts.replied += 1;
@@ -107,13 +105,13 @@ export class ResolveEffects {
             input.flowId,
             input.nodeId,
             EVENT_KIND.ERROR,
-            `could not post reply to MR thread ${effect.threadId} for comment ${effect.commentId}: ${errorMessage(e).slice(0, 200)}`,
+            `could not post reply to MR thread ${effect.threadId} for comment ${effect.commentId}: ${errorMessage(e).slice(0, 200)}`
           );
         }
         continue;
       }
 
-      if (effect.kind === "localClose") {
+      if (effect.kind === 'localClose') {
         // G8: nothing on the host — never a failure, just bookkeeping
         await this.support.resolveComments(effect.rowIds);
         counts.resolved += 1;
@@ -123,10 +121,7 @@ export class ResolveEffects {
 
       if (resolvedThreads.has(effect.threadId)) continue; // re-application: the host already closes it
       try {
-        await withHostRetry(
-          () => host.resolveComment(input.repoUrl, input.mrIid, effect.threadId, true),
-          this.sleep,
-        );
+        await withHostRetry(() => host.resolveComment(input.repoUrl, input.mrIid, effect.threadId, true), this.sleep);
         ledger.resolvedDiscussions.push(effect.threadId);
         counts.resolved += 1;
         // G9: mark every open row of the discussion behind the one host call
@@ -139,7 +134,7 @@ export class ResolveEffects {
           input.flowId,
           input.nodeId,
           EVENT_KIND.ERROR,
-          `could not resolve MR thread ${effect.threadId}: ${errorMessage(e).slice(0, 200)}`,
+          `could not resolve MR thread ${effect.threadId}: ${errorMessage(e).slice(0, 200)}`
         );
       }
     }

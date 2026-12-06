@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { RUN_MODE } from "../../../../constants/execution";
-import { HARNESS_KEYS } from "../../constants/harnesses";
-import type { GitHostService } from "./types/gitHost";
+import { RUN_MODE } from '../../../../constants/execution';
+import { HARNESS_KEYS } from '../../constants/harnesses';
+import type { GitHostService } from './types/gitHost';
 
 /**
  * The git-host registry — the engine's single seam for anything host-shaped.
@@ -14,7 +14,7 @@ export class GitHostRegistry {
 
   private assertReady(): void {
     if (this.registry.size === 0) {
-      throw new Error("Git host registry is empty — import @/lib/db before using gitHostRegistry");
+      throw new Error('Git host registry is empty — import @/lib/db before using gitHostRegistry');
     }
   }
 
@@ -57,8 +57,6 @@ export class GitHostRegistry {
     for (const svc of this.list()) {
       if (await svc.ownsRepo(repoUrl)) return svc;
     }
-    throw new Error(
-      `no git host configured for repo "${repoUrl}" — add one on the Settings page`
-    );
+    throw new Error(`no git host configured for repo "${repoUrl}" — add one on the Settings page`);
   }
 }

@@ -19,14 +19,7 @@
  * search filters the fields flat across groups.
  */
 
-export type VarGroupId =
-  | "inputs"
-  | "task"
-  | "upstream"
-  | "trigger"
-  | "payload"
-  | "http-secrets"
-  | "registry";
+export type VarGroupId = 'inputs' | 'task' | 'upstream' | 'trigger' | 'payload' | 'http-secrets' | 'registry';
 
 export interface VarField {
   name: string;
@@ -68,9 +61,9 @@ export interface RegistryVar {
  */
 export function registryVarGroup(vars: RegistryVar[]): VarGroup {
   return {
-    id: "registry",
-    title: "Prompt variables",
-    fields: vars.map((v) => ({
+    id: 'registry',
+    title: 'Prompt variables',
+    fields: vars.map(v => ({
       name: v.label,
       description: v.description,
       insert: `{{${v.name}}}`,
@@ -79,7 +72,7 @@ export function registryVarGroup(vars: RegistryVar[]): VarGroup {
 }
 
 /** The unregistered-token reason (the underline's tooltip on built-in bodies). */
-export const REGISTRY_VAR_PROBLEM = "is not a prompt variable of this node";
+export const REGISTRY_VAR_PROBLEM = 'is not a prompt variable of this node';
 
 /**
  * The built-in bodies' token lint (§3.5): every `{{token}}` in the body must
@@ -89,11 +82,8 @@ export const REGISTRY_VAR_PROBLEM = "is not a prompt variable of this node";
  * mechanism). Declarative bodies don't call this — they lint through the
  * server linter against the flow-context universe.
  */
-export function registryVarProblems(
-  body: string,
-  registryVars: RegistryVar[],
-): Record<string, string> {
-  const allowed = new Set(registryVars.map((v) => v.name));
+export function registryVarProblems(body: string, registryVars: RegistryVar[]): Record<string, string> {
+  const allowed = new Set(registryVars.map(v => v.name));
   const problems: Record<string, string> = {};
   for (const m of body.matchAll(/\{\{([^{}]+)\}\}/g)) {
     const ref = m[1].trim();
@@ -116,9 +106,7 @@ export interface UpstreamVarSource {
  * parent's output merged, last wins). `from` lists every parent publishing
  * the field; two entries is the silent-collision case the Inputs tab badges.
  */
-export function mergeUpstreamFields(
-  upstream: UpstreamVarSource[],
-): { name: string; type?: string; from: string[] }[] {
+export function mergeUpstreamFields(upstream: UpstreamVarSource[]): { name: string; type?: string; from: string[] }[] {
   const byName = new Map<string, { type?: string; from: string[] }>();
   for (const src of upstream) {
     for (const f of src.fields) {
@@ -141,11 +129,11 @@ export function mergeUpstreamFields(
  *  context universe that no contract declares. The Inputs tab's mapping
  *  source picker offers them as their own group. */
 export const FLOW_REPO_FIELDS: { path: string; label: string; type: string }[] = [
-  { path: "flow.mr_url", label: "MR url", type: "string" },
-  { path: "flow.mr_branch", label: "MR branch", type: "string" },
-  { path: "flow.mr_iid", label: "MR iid", type: "number" },
-  { path: "repo.cloud_url", label: "Repo cloud url", type: "string" },
-  { path: "repo.local_path", label: "Repo local path", type: "string" },
+  { path: 'flow.mr_url', label: 'MR url', type: 'string' },
+  { path: 'flow.mr_branch', label: 'MR branch', type: 'string' },
+  { path: 'flow.mr_iid', label: 'MR iid', type: 'number' },
+  { path: 'repo.cloud_url', label: 'Repo cloud url', type: 'string' },
+  { path: 'repo.local_path', label: 'Repo local path', type: 'string' },
 ];
 
 /**
@@ -162,14 +150,14 @@ export function resolveMapExpr(
     upstream?: UpstreamVarSource[];
     taskFields?: { key: string; label?: string; type?: string }[];
     triggerFields?: { key: string; label?: string; type?: string }[];
-  } = {},
+  } = {}
 ): { source: string; type?: string } | null {
   const s = expr.trim();
   let m = /^nodes\.([A-Za-z0-9_]+)\.output\.(.+)$/.exec(s);
   if (m) {
     const [nodeKey, field] = [m[1], m[2]];
-    const src = opts.upstream?.find((u) => u.key === nodeKey);
-    const f = src?.fields.find((x) => x.name === field);
+    const src = opts.upstream?.find(u => u.key === nodeKey);
+    const f = src?.fields.find(x => x.name === field);
     return {
       source: src ? `${src.label} · output.${field}` : s,
       type: f?.type,
@@ -178,19 +166,19 @@ export function resolveMapExpr(
   m = /^task\.([A-Za-z0-9_]+)$/.exec(s);
   if (m) {
     const key = m[1];
-    const f = opts.taskFields?.find((x) => x.key === key);
+    const f = opts.taskFields?.find(x => x.key === key);
     return { source: `Task · ${key}`, type: f?.type };
   }
   m = /^trigger\.payload\.([A-Za-z0-9_.]+)$/.exec(s);
   if (m) {
     const key = m[1];
-    const f = opts.triggerFields?.find((x) => x.key === key);
+    const f = opts.triggerFields?.find(x => x.key === key);
     return { source: `Trigger payload · ${key}`, type: f?.type };
   }
   m = /^(flow|repo)\.([A-Za-z0-9_]+)$/.exec(s);
   if (m) {
     const [kind, key] = [m[1], m[2]];
-    return { source: `${kind === "flow" ? "Flow" : "Repo"} · ${key}` };
+    return { source: `${kind === 'flow' ? 'Flow' : 'Repo'} · ${key}` };
   }
   return null;
 }
@@ -217,7 +205,7 @@ export function buildVarGroups(opts: {
   const upstream = opts.upstream ?? [];
   const inherited = mergeUpstreamFields(upstream);
   const mapEntries = Object.entries(opts.inputMap ?? {}).filter(
-    ([, v]) => typeof v === "string" && (v as string).trim(),
+    ([, v]) => typeof v === 'string' && (v as string).trim()
   ) as [string, string][];
   if (inherited.length || mapEntries.length) {
     const originOf = new Map<string, string>();
@@ -230,36 +218,34 @@ export function buildVarGroups(opts: {
       originOf.set(field, res?.source ?? expr);
     }
     const fields: VarField[] = inherited
-      .filter((f) => !originOf.has(f.name))
-      .map((f) => ({
+      .filter(f => !originOf.has(f.name))
+      .map(f => ({
         name: f.name,
         type: f.type,
-        description:
-          f.from.length > 1 ? `inherited from ${f.from.join(" + ")}` : undefined,
+        description: f.from.length > 1 ? `inherited from ${f.from.join(' + ')}` : undefined,
         insert: `{{input.${f.name}}}`,
       }));
     for (const [field, source] of originOf) {
       fields.push({
         name: field,
-        type: resolveMapExpr(
-          mapEntries.find(([k]) => k === field)?.[1] ?? "",
-          { upstream, taskFields: opts.taskFields, triggerFields: opts.triggerFields },
-        )?.type,
+        type: resolveMapExpr(mapEntries.find(([k]) => k === field)?.[1] ?? '', {
+          upstream,
+          taskFields: opts.taskFields,
+          triggerFields: opts.triggerFields,
+        })?.type,
         description: `mapped: ${source}`,
         insert: `{{input.${field}}}`,
       });
     }
     const origin = [
-      upstream.length
-        ? `merged from ${upstream.map((s) => s.label).join(" + ")}`
-        : null,
+      upstream.length ? `merged from ${upstream.map(s => s.label).join(' + ')}` : null,
       mapEntries.length ? `${mapEntries.length} mapped` : null,
     ]
       .filter(Boolean)
-      .join(" · ");
+      .join(' · ');
     groups.push({
-      id: "inputs",
-      title: "My inputs",
+      id: 'inputs',
+      title: 'My inputs',
       origin: origin || undefined,
       fields,
     });
@@ -269,10 +255,10 @@ export function buildVarGroups(opts: {
   const taskFields = opts.taskFields ?? [];
   if (taskFields.length) {
     groups.push({
-      id: "task",
-      title: "Task",
+      id: 'task',
+      title: 'Task',
       origin: "the flow's task, no wiring needed",
-      fields: taskFields.map((f) => ({
+      fields: taskFields.map(f => ({
         name: f.key,
         type: f.type,
         description: f.label && f.label !== f.key ? f.label : undefined,
@@ -285,10 +271,10 @@ export function buildVarGroups(opts: {
   for (const src of upstream) {
     if (!src.fields.length) continue;
     groups.push({
-      id: "upstream",
+      id: 'upstream',
       title: `Upstream: ${src.label}`,
       origin: src.key !== src.label ? src.key : undefined,
-      fields: src.fields.map((f) => ({
+      fields: src.fields.map(f => ({
         name: f.name,
         type: f.type,
         insert: `{{nodes.${src.key}.output.${f.name}}}`,
@@ -300,10 +286,10 @@ export function buildVarGroups(opts: {
   const triggerFields = opts.triggerFields ?? [];
   if (triggerFields.length) {
     groups.push({
-      id: "trigger",
-      title: "Trigger payload",
-      origin: "what starts the flow",
-      fields: triggerFields.map((f) => ({
+      id: 'trigger',
+      title: 'Trigger payload',
+      origin: 'what starts the flow',
+      fields: triggerFields.map(f => ({
         name: f.key,
         type: f.type,
         description: f.label && f.label !== f.key ? f.label : undefined,
@@ -322,26 +308,26 @@ export function buildVarGroups(opts: {
  */
 export function filterVarGroups(groups: VarGroup[], query: string): VarGroup[] {
   const q = query.trim().toLowerCase();
-  if (!q) return groups.filter((g) => g.fields.length > 0);
+  if (!q) return groups.filter(g => g.fields.length > 0);
   return groups
-    .map((g) => ({
+    .map(g => ({
       ...g,
       fields: g.fields.filter(
-        (f) =>
+        f =>
           f.name.toLowerCase().includes(q) ||
-          (f.description ?? "").toLowerCase().includes(q) ||
-          g.title.toLowerCase().includes(q),
+          (f.description ?? '').toLowerCase().includes(q) ||
+          g.title.toLowerCase().includes(q)
       ),
     }))
-    .filter((g) => g.fields.length > 0);
+    .filter(g => g.fields.length > 0);
 }
 
 /** Groups' fields as raw JSONata paths — for the expression boxes (the
  *  `{{...}}` wrapper is prompt syntax, not JSONata). */
 export function asJsonataGroups(groups: VarGroup[]): VarGroup[] {
-  return groups.map((g) => ({
+  return groups.map(g => ({
     ...g,
-    fields: g.fields.map((f) => ({ ...f, insert: stripBraces(f.insert) })),
+    fields: g.fields.map(f => ({ ...f, insert: stripBraces(f.insert) })),
   }));
 }
 
@@ -360,13 +346,13 @@ export interface JsonataPathOption {
  * (ConditionBuilder / ExpressionInput) offer as you type.
  */
 export function jsonataPathOptions(groups: VarGroup[]): JsonataPathOption[] {
-  return asJsonataGroups(groups).flatMap((g) =>
-    g.fields.map((f) => ({
+  return asJsonataGroups(groups).flatMap(g =>
+    g.fields.map(f => ({
       path: f.insert,
       group: g.title,
       type: f.type,
       description: f.description,
-    })),
+    }))
   );
 }
 
@@ -377,14 +363,14 @@ export function jsonataPathOptions(groups: VarGroup[]): JsonataPathOption[] {
 export function httpResponseVarGroups(): VarGroup[] {
   return [
     {
-      id: "upstream",
-      title: "Response",
-      origin: "the raw HTTP response",
+      id: 'upstream',
+      title: 'Response',
+      origin: 'the raw HTTP response',
       fields: [
-        { name: "status", type: "number", insert: "status" },
-        { name: "ok", type: "boolean", insert: "ok" },
-        { name: "body", type: "object", insert: "body" },
-        { name: "headers", type: "object", insert: "headers" },
+        { name: 'status', type: 'number', insert: 'status' },
+        { name: 'ok', type: 'boolean', insert: 'ok' },
+        { name: 'body', type: 'object', insert: 'body' },
+        { name: 'headers', type: 'object', insert: 'headers' },
       ],
     },
   ];
@@ -400,10 +386,10 @@ export function httpResponseVarGroups(): VarGroup[] {
 export function flowRepoVarGroups(): VarGroup[] {
   return [
     {
-      id: "trigger",
-      title: "Flow & repo",
+      id: 'trigger',
+      title: 'Flow & repo',
       origin: "the run's flow context",
-      fields: FLOW_REPO_FIELDS.map((f) => ({
+      fields: FLOW_REPO_FIELDS.map(f => ({
         name: f.path,
         type: f.type,
         insert: `{{${f.path}}}`,
@@ -419,7 +405,7 @@ export function flowRepoVarGroups(): VarGroup[] {
  * flow & repo group.
  */
 export function conditionVarGroups(groups: VarGroup[]): VarGroup[] {
-  return [...groups.filter((g) => g.id !== "inputs"), ...flowRepoVarGroups()];
+  return [...groups.filter(g => g.id !== 'inputs'), ...flowRepoVarGroups()];
 }
 
 /**
@@ -427,16 +413,14 @@ export function conditionVarGroups(groups: VarGroup[]): VarGroup[] {
  * `payload.*` (the start node's contract defines what a delivery carries),
  * beside the free-typed `headers.*` paths the field picker's input covers.
  */
-export function deliveryVarGroups(
-  triggerFields: { key: string; label?: string; type?: string }[],
-): VarGroup[] {
+export function deliveryVarGroups(triggerFields: { key: string; label?: string; type?: string }[]): VarGroup[] {
   if (!triggerFields.length) return [];
   return [
     {
-      id: "payload",
-      title: "Payload",
-      origin: "the delivery body",
-      fields: triggerFields.map((f) => ({
+      id: 'payload',
+      title: 'Payload',
+      origin: 'the delivery body',
+      fields: triggerFields.map(f => ({
         name: f.key,
         type: f.type,
         description: f.label && f.label !== f.key ? f.label : undefined,
@@ -447,7 +431,7 @@ export function deliveryVarGroups(
 }
 
 export function stripBraces(ref: string): string {
-  return ref.replace(/^\{\{/, "").replace(/\}\}$/, "");
+  return ref.replace(/^\{\{/, '').replace(/\}\}$/, '');
 }
 
 /**
@@ -456,21 +440,21 @@ export function stripBraces(ref: string): string {
  * other roots neutral. Takes the inner ref (no braces).
  */
 export function refColorClass(ref: string): string {
-  const root = ref.trim().split(".")[0];
-  if (root === "input") return "prompt-var-input";
-  if (root === "nodes") return "prompt-var-nodes";
-  return "prompt-var-other";
+  const root = ref.trim().split('.')[0];
+  if (root === 'input') return 'prompt-var-input';
+  if (root === 'nodes') return 'prompt-var-nodes';
+  return 'prompt-var-other';
 }
 
 /** The popover's accent for a group's refs — matches the inline color coding. */
 export function varGroupAccent(id: VarGroupId): string {
   switch (id) {
-    case "inputs":
-      return "text-blue-400";
-    case "upstream":
-      return "text-violet-400";
+    case 'inputs':
+      return 'text-blue-400';
+    case 'upstream':
+      return 'text-violet-400';
     default:
-      return "text-muted-foreground";
+      return 'text-muted-foreground';
   }
 }
 
@@ -478,24 +462,18 @@ export function varGroupAccent(id: VarGroupId): string {
  * A JSON-Schema object → its object rows (the contract tables and the
  * trigger-payload vocabulary). Non-object schemas list nothing.
  */
-export function schemaRows(
-  schema: unknown,
-): { name: string; type: string; required: boolean; description?: string }[] {
-  if (!schema || typeof schema !== "object") return [];
+export function schemaRows(schema: unknown): { name: string; type: string; required: boolean; description?: string }[] {
+  if (!schema || typeof schema !== 'object') return [];
   const s = schema as Record<string, unknown>;
-  if (s.type !== "object" || !s.properties) return [];
-  const required = Array.isArray(s.required) ? s.required.filter((r): r is string => typeof r === "string") : [];
-  return Object.entries(s.properties as Record<string, unknown>).map(
-    ([name, prop]) => {
-      const p = prop as { type?: string | string[]; enum?: unknown[]; description?: unknown };
-      return {
-        name,
-        type: Array.isArray(p.type)
-          ? p.type.join("|")
-          : (p.type ?? (p.enum ? "enum" : "any")),
-        required: required.includes(name),
-        description: typeof p.description === "string" ? p.description : undefined,
-      };
-    },
-  );
+  if (s.type !== 'object' || !s.properties) return [];
+  const required = Array.isArray(s.required) ? s.required.filter((r): r is string => typeof r === 'string') : [];
+  return Object.entries(s.properties as Record<string, unknown>).map(([name, prop]) => {
+    const p = prop as { type?: string | string[]; enum?: unknown[]; description?: unknown };
+    return {
+      name,
+      type: Array.isArray(p.type) ? p.type.join('|') : (p.type ?? (p.enum ? 'enum' : 'any')),
+      required: required.includes(name),
+      description: typeof p.description === 'string' ? p.description : undefined,
+    };
+  });
 }

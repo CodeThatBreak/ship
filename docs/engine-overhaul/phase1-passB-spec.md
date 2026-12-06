@@ -29,7 +29,7 @@ Pass B — Pass A (push taxonomy) is already landed; build on it, do not rework 
 - `lib/engine/nodes/kinds/resolve/resolveNode.ts` `chat` (line ~256): first turn runs the
   resolve straight into `run()` — the resolver throw IS the wall (C-R2).
 - Chat-guard precedent: `pipelineNode.ts` `chat` line 193 — `if (!ctx.flow.mrIid) return
-  "No merge request yet — …"` (probe then hint, no claim, no run).
+"No merge request yet — …"` (probe then hint, no claim, no run).
 - Gate guards: `flowPoller.ts` `checkPipeline` line ~278 (`if (pipe.status === "failed")` →
   `triggerPipelineGate`) and `commentIngestor.ts` `handleHostEvent` line ~97 — both ALREADY
   read `gateKey = await templateStore.waitNodeKey(f.id, "pipeline")` for the status-event
@@ -56,7 +56,7 @@ Consumed via the helper/constant, never raw strings.
   `cr?.state ?? null` from the SAME `getChangeRequest` call (no extra host I/O).
 - `resolveNode.run`: after `captureState`, when `isMrClosed(before.mrState)` → return
   `applyOutcome(ctx, { status: "done", output: zero counts, event: "MR merged/closed —
-  nothing to resolve", reply: "The MR is merged/closed — nothing to resolve." })` — no
+nothing to resolve", reply: "The MR is merged/closed — nothing to resolve." })` — no
   worktree, no flush, no agent (the zero-comments early exit stays where it is; this gate
   sits right after the capture, before the local-mode block).
 
@@ -66,7 +66,7 @@ Consumed via the helper/constant, never raw strings.
 - `planResolveEffects` input gains `mrClosed: boolean`; when true, closure effects are never
   planned (the `resolveAuthority`/slat closure branches are skipped entirely — replies still
   plan) and ONE warning line explains it once: `the MR is merged/closed — thread closes are
-  skipped; replies still post` (append to `warnings`, not per-thread).
+skipped; replies still post` (append to `warnings`, not per-thread).
 - `effects.apply` passes `mrClosed` through to the planner (add to `ResolveEffectInput`).
 - `finishEvent` gains a `mergedMidRun` note: `— MR merged/closed mid-run; closes skipped`
   appended when set. `finish` derives it from the verify result and passes it through.
@@ -87,21 +87,21 @@ Consumed via the helper/constant, never raw strings.
     the existing comment's "its MR-head movement lands inside this run's verified delta").
   - head moved AND no own push → containment: `localHeadInRemoteBranch` true → `PUSHED`
     (codeChanged true); false → `PUSH_STATE.NONE` + ONE explicit event: `the MR head moved
-    during the run but the movement is not this run's commits — a concurrent push on the
-    branch; threads stay open` (put the copy in `finishNotes.ts`, emit `EVENT_KIND.ERROR`
+during the run but the movement is not this run's commits — a concurrent push on the
+branch; threads stay open` (put the copy in `finishNotes.ts`, emit `EVENT_KIND.ERROR`
     from the finisher — it already has `support`).
   - cloud mode: unchanged movement-only (pin as the documented limitation).
 
 ### 5. F-R12 — deleted remote branch: skip the push, never re-create the ref
 
 - `localGit` gains the fetch-probe: `remoteBranchExists(localPath, branch, repoUrl, resolveRemote?):
-  Promise<boolean>` — fetch `origin --end-of-options <branch>` (catch → false), then
+Promise<boolean>` — fetch `origin --end-of-options <branch>` (catch → false), then
   `rev-parse --verify --quiet origin/<branch>`.
 - `BranchPusher.pushLocalBranch`: probe before the first push AND before the post-repair
   re-push (both are plain pushes that would silently re-create a deleted ref). When the
   probe says missing → emit the explicit event (`the remote branch <branch> is gone from
-  origin — the push is skipped so a ref the MR no longer tracks is not re-created; threads
-  stay open`, copy in `finishNotes.ts`), return
+origin — the push is skipped so a ref the MR no longer tracks is not re-created; threads
+stay open`, copy in `finishNotes.ts`), return
   `{ pushed: false, reason: <the skip note>, terminalReason: null }` — a degrade (replies
   post, threads stay open), never a repair turn.
 - The probe runs in LOCAL mode only (cloud has no local push path); when `repoUrl` is empty
@@ -116,7 +116,7 @@ Consumed via the helper/constant, never raw strings.
   chat stays branchless).
 - Hint copy (constant `RESOLVE_CHAT_HINT` in a new `lib/engine/nodes/kinds/resolve/constants/chatHint.ts`,
   or beside the node's other constants): `No merge request to resolve yet — name a branch with an
-  open MR (the resolve panel's branch input), or run a build to create one first.` — neutral,
+open MR (the resolve panel's branch input), or run a build to create one first.` — neutral,
   names the levers, no sermon.
 - Resolvable first turns run exactly as today (C-R3 — no behavior change; the probe succeeds
   and the run proceeds).

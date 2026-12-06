@@ -3,13 +3,7 @@ import { CircleStop } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 
 /** Running plan state: the headline distinguishes first generation from a refine. */
-export function PlanRunningState({
-  hasPlans,
-  onStop,
-}: {
-  hasPlans: boolean;
-  onStop: () => void;
-}) {
+export function PlanRunningState({ hasPlans, onStop }: { hasPlans: boolean; onStop: () => void }) {
   return (
     <div className="flex flex-col items-center justify-center text-center px-5 py-20 gap-1">
       <p className="text-muted-foreground text-sm font-medium m-0 shimmer">

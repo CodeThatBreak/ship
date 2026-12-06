@@ -1,20 +1,16 @@
-import "server-only";
+import 'server-only';
 
-import fs from "node:fs";
-import type { AgentOptions, Run, SDKAgent } from "@cursor/sdk";
-import { dispatchSdkMessage, type StreamCallbacks } from "../../utils/sdkMessageDispatch";
-import { parseAgentHostParentMessage } from "./agentHostMessages";
-import { AGENT_HOST_MESSAGE_KINDS } from "./constants/agentHostMessageKinds";
-import type {
-  AgentHostChildMessage,
-  AgentHostParentMessage,
-  AgentHostStartMessage,
-} from "./types/agentHostProtocol";
+import fs from 'node:fs';
+import type { AgentOptions, Run, SDKAgent } from '@cursor/sdk';
+import { dispatchSdkMessage, type StreamCallbacks } from '../../utils/sdkMessageDispatch';
+import { parseAgentHostParentMessage } from './agentHostMessages';
+import { AGENT_HOST_MESSAGE_KINDS } from './constants/agentHostMessageKinds';
+import type { AgentHostChildMessage, AgentHostParentMessage, AgentHostStartMessage } from './types/agentHostProtocol';
 
 /** How long a disconnecting child waits for `run.cancel()` before exiting. */
 const DISCONNECT_EXIT_MS = 5_000;
 
-const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
 
 const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : String(e));
 
@@ -89,16 +85,13 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
 
   // one child = one run: every dispatched SDK message becomes one IPC event
   const callbacks: StreamCallbacks = {
-    onStatus: (status) =>
-      port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: "status", status } }),
-    onAssistant: (text) =>
-      port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: "assistant", text } }),
-    onThinking: (text) =>
-      port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: "thinking", text } }),
+    onStatus: status => port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'status', status } }),
+    onAssistant: text => port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'assistant', text } }),
+    onThinking: text => port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'thinking', text } }),
     onTool: (name, status, args, callId, extra) =>
       port.post({
         kind: AGENT_HOST_MESSAGE_KINDS.EVENT,
-        event: { type: "tool", name, status, args, callId, result: extra?.result, truncated: extra?.truncated },
+        event: { type: 'tool', name, status, args, callId, result: extra?.result, truncated: extra?.truncated },
       }),
   };
 
@@ -117,7 +110,7 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
         port.post({ kind: AGENT_HOST_MESSAGE_KINDS.STARTED, agentId: agent.agentId, runId: run.id });
         const done = run.wait();
         try {
-          callbacks.onStatus?.("RUNNING");
+          callbacks.onStatus?.('RUNNING');
           for await (const m of run.stream()) {
             dispatchSdkMessage(m, callbacks);
           }
@@ -142,7 +135,7 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
     port.exit(exitCode);
   };
 
-  port.onParentMessage((raw) => {
+  port.onParentMessage(raw => {
     let msg: AgentHostParentMessage;
     try {
       msg = parseAgentHostParentMessage(raw);
@@ -153,7 +146,7 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
     }
     if (msg.kind === AGENT_HOST_MESSAGE_KINDS.START) {
       if (activeRun) {
-        port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: "start received while a run is already active" });
+        port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: 'start received while a run is already active' });
         port.exit(1);
         return;
       }

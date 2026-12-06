@@ -1,16 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { nodeRegistry } from "@/lib/engine/nodes/registry";
-import "@/lib/engine/nodes/declarativeBootstrap";
-import { isNodeDefinition } from "@/lib/engine/nodes/shared/nodeDefinitionGuard";
-import { templateStore } from "@/lib/engine/templates/templateStore";
-import { prompts } from "@/lib/engine/prompts/promptLibrary";
-import { instantiateDeclarative, type DeclarativeRow } from "@/lib/engine/nodes/declarative";
-import {
-  parseStartContract,
-  startContractJsonSchema,
-} from "@/modules/startContract/utils";
+import { z } from 'zod';
+import { nodeRegistry } from '@/lib/engine/nodes/registry';
+import '@/lib/engine/nodes/declarativeBootstrap';
+import { isNodeDefinition } from '@/lib/engine/nodes/shared/nodeDefinitionGuard';
+import { templateStore } from '@/lib/engine/templates/templateStore';
+import { prompts } from '@/lib/engine/prompts/promptLibrary';
+import { instantiateDeclarative, type DeclarativeRow } from '@/lib/engine/nodes/declarative';
+import { parseStartContract, startContractJsonSchema } from '@/modules/startContract/utils';
 
 export const contractParamsSchema = z.object({
   def: z.string().optional(),
@@ -23,7 +20,7 @@ export type ContractParams = z.infer<typeof contractParamsSchema>;
 
 const promptSections = (keys: readonly string[]) =>
   keys
-    .map((key) => {
+    .map(key => {
       const parts = prompts.templateParts(key);
       return parts ? { key, ...parts } : null;
     })
@@ -31,16 +28,14 @@ const promptSections = (keys: readonly string[]) =>
 
 export class ContractService {
   async resolve(params: ContractParams): Promise<Response> {
-    const defKey = params.def ?? "";
-    const kindParam = params.kind ?? "";
+    const defKey = params.def ?? '';
+    const kindParam = params.kind ?? '';
     if (!defKey && !kindParam) {
-      return Response.json({ error: "def or kind required" }, { status: 400 });
+      return Response.json({ error: 'def or kind required' }, { status: 400 });
     }
 
     const instanceConfig =
-      params.config && typeof params.config === "object" && !Array.isArray(params.config)
-        ? params.config
-        : null;
+      params.config && typeof params.config === 'object' && !Array.isArray(params.config) ? params.config : null;
 
     if (!kindParam) {
       let builtin = nodeRegistry.maybe(defKey);
@@ -49,13 +44,13 @@ export class ContractService {
         builtin = row?.isBuiltin ? nodeRegistry.maybe(row.key) : undefined;
       }
       if (builtin) {
-        const startFields = builtin.key === "start" ? parseStartContract(instanceConfig) : [];
+        const startFields = builtin.key === 'start' ? parseStartContract(instanceConfig) : [];
         if (startFields.length) {
           const schema = startContractJsonSchema(startFields);
           return Response.json({
             key: builtin.key,
             label: builtin.label,
-            kind: "builtin",
+            kind: 'builtin',
             input: schema,
             output: schema,
             capabilities: builtin.capabilities,
@@ -70,7 +65,7 @@ export class ContractService {
         return Response.json({
           key: builtin.key,
           label: builtin.label,
-          kind: "builtin",
+          kind: 'builtin',
           input: z.toJSONSchema(builtin.inputSchema),
           output: z.toJSONSchema(builtin.outputSchema),
           capabilities: builtin.capabilities,
@@ -88,7 +83,7 @@ export class ContractService {
     let catalogKey: string | undefined;
     if (kindParam) {
       row = {
-        id: defKey || "draft",
+        id: defKey || 'draft',
         name: params.name ?? kindParam,
         description: null,
         kind: kindParam,
@@ -97,8 +92,8 @@ export class ContractService {
     } else {
       const nt =
         (await templateStore.nodeTemplate(defKey)) ??
-        (await templateStore.listNodeTemplates()).find((r) => !r.isBuiltin && r.key === defKey);
-      if (!nt) return Response.json({ error: "unknown node type" }, { status: 404 });
+        (await templateStore.listNodeTemplates()).find(r => !r.isBuiltin && r.key === defKey);
+      if (!nt) return Response.json({ error: 'unknown node type' }, { status: 404 });
       row = {
         id: nt.id,
         name: nt.name,
@@ -118,15 +113,14 @@ export class ContractService {
     if (!isNodeDefinition(inst)) {
       return Response.json(
         {
-          error:
-            typeof inst === "string" ? `invalid node definition: ${inst}` : "unknown node type",
+          error: typeof inst === 'string' ? `invalid node definition: ${inst}` : 'unknown node type',
         },
-        { status: typeof inst === "string" ? 400 : 404 },
+        { status: typeof inst === 'string' ? 400 : 404 }
       );
     }
     const overrides = instanceConfig ?? {};
     const baseConfig =
-      row.config && typeof row.config === "object" && !Array.isArray(row.config)
+      row.config && typeof row.config === 'object' && !Array.isArray(row.config)
         ? (row.config as Record<string, unknown>)
         : {};
     const mergedDef = { ...baseConfig, ...overrides };

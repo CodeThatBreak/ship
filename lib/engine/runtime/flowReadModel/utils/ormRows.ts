@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { ArtifactRow, Task } from "../../../../db/rows";
-import type { Artifact, FlowData } from "@/types/flow";
+import { ArtifactRow, Task } from '../../../../db/rows';
+import type { Artifact, FlowData } from '@/types/flow';
 
 /**
  * Feature-local row→UI mappers for the flow read model. The shared row-decode
@@ -32,13 +32,13 @@ export const buildNodeTemplateIndex = (ntRows: NodeTemplateRow[]) => {
   return (type: string) => byId.get(type) ?? byBuiltinKey.get(type) ?? null;
 };
 
-export const toFlowTask = (task: Task): FlowData["task"] => ({
+export const toFlowTask = (task: Task): FlowData['task'] => ({
   key: task.key,
   summary: task.summary,
-  status: task.status ?? "",
-  issueType: task.issueType ?? "",
-  priority: task.priority ?? "",
-  externalUrl: task.externalUrl ?? "",
+  status: task.status ?? '',
+  issueType: task.issueType ?? '',
+  priority: task.priority ?? '',
+  externalUrl: task.externalUrl ?? '',
 });
 
 export const toFlowArtifact = (art: ArtifactRow): Artifact => ({

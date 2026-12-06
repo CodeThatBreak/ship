@@ -1,5 +1,5 @@
-"use client";
-import { ChevronDownIcon, ZapIcon } from "lucide-react";
+'use client';
+import { ChevronDownIcon, ZapIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -9,12 +9,12 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { InputGroupButton } from "@/components/ui/input-group";
-import { Switch } from "@/components/ui/switch";
-import { cn } from "@/lib/utils";
-import type { ModelParameterDefinition } from "./modelParams";
-import { isBoolParam, prettyParamValue } from "./modelParams";
+} from '@/components/ui/dropdown-menu';
+import { InputGroupButton } from '@/components/ui/input-group';
+import { Switch } from '@/components/ui/switch';
+import { cn } from '@/lib/utils';
+import type { ModelParameterDefinition } from './modelParams';
+import { isBoolParam, prettyParamValue } from './modelParams';
 
 /**
  * The options menu (§2.2 presentational subcomponent): fast mode / effort /
@@ -38,16 +38,16 @@ export function ModelOptionsMenu({
   disabled?: boolean;
 }) {
   const optionsPreview = paramDefs
-    .map((def) => {
-      const v = effectiveParams[def.id] ?? "";
+    .map(def => {
+      const v = effectiveParams[def.id] ?? '';
       if (isBoolParam(def)) {
         // boolean options preview by their on-label ("Fast"), omitted when off
-        return v === "true" ? prettyParamValue(def, v) : "";
+        return v === 'true' ? prettyParamValue(def, v) : '';
       }
       return prettyParamValue(def, v);
     })
     .filter(Boolean)
-    .join(" · ");
+    .join(' · ');
 
   return (
     <DropdownMenu>
@@ -59,8 +59,8 @@ export function ModelOptionsMenu({
             aria-label="Model options"
             title={
               disabled
-                ? "Connect an agent harness in Settings to change model options"
-                : "Model variants: fast mode, effort, context…"
+                ? 'Connect an agent harness in Settings to change model options'
+                : 'Model variants: fast mode, effort, context…'
             }
             disabled={disabled}
             className="max-w-[130px]"
@@ -69,11 +69,11 @@ export function ModelOptionsMenu({
       >
         <ZapIcon
           className={cn(
-            "size-3 shrink-0",
-            Object.keys(valueParams).length > 0 ? "text-warning" : "text-muted-foreground",
+            'size-3 shrink-0',
+            Object.keys(valueParams).length > 0 ? 'text-warning' : 'text-muted-foreground'
           )}
         />
-        <span className="truncate text-[11px]">{optionsPreview || "Options"}</span>
+        <span className="truncate text-[11px]">{optionsPreview || 'Options'}</span>
         <ChevronDownIcon className="text-muted-foreground size-2.5 shrink-0" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" side="top" className="w-64 max-h-80 overflow-y-auto">
@@ -87,17 +87,16 @@ export function ModelOptionsMenu({
                 </span>
                 <Switch
                   size="sm"
-                  checked={(effectiveParams[def.id] ?? "") === "true"}
-                  onCheckedChange={(checked) => onSetParam(def, checked === true ? "true" : "false")}
+                  checked={(effectiveParams[def.id] ?? '') === 'true'}
+                  onCheckedChange={checked => onSetParam(def, checked === true ? 'true' : 'false')}
                   aria-label={
-                    `${def.displayName ?? def.id}: ` +
-                    ((effectiveParams[def.id] ?? "") === "true" ? "on" : "off")
+                    `${def.displayName ?? def.id}: ` + ((effectiveParams[def.id] ?? '') === 'true' ? 'on' : 'off')
                   }
                 />
               </div>
             ) : (
               <DropdownMenuRadioGroup
-                value={effectiveParams[def.id] ?? ""}
+                value={effectiveParams[def.id] ?? ''}
                 onValueChange={(v: string | null) => onSetParam(def, v)}
               >
                 <DropdownMenuGroup>

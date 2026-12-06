@@ -1,17 +1,17 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { NodeRow } from "../../db/rows";
-import { ConflictError, NotFoundError, UpstreamError, ValidationError } from "../../errors";
-import { parseRow } from "@/lib/db/ormRowHelpers";
-import { ARTIFACT_KIND } from "../constants/vocabulary";
-import { NODE_STATUS } from "../constants/nodeStatus";
-import { engineParts } from "@/lib/composition/container";
-import { DIFF_ATTRIBUTION } from "../facts/constants/diffFactMeta";
-import { parseDiffFactMeta, type DiffFactMeta } from "../facts/schemas/diffFactMeta";
-import type { DiffCapture, DiffFactInput } from "../facts/types/facts";
-import { flowCtxHelper } from "../nodes/shared/runContext";
-import type { DiffRefreshHost } from "./types/diffRefreshHost";
+import { db } from '../../db/app';
+import { NodeRow } from '../../db/rows';
+import { ConflictError, NotFoundError, UpstreamError, ValidationError } from '../../errors';
+import { parseRow } from '@/lib/db/ormRowHelpers';
+import { ARTIFACT_KIND } from '../constants/vocabulary';
+import { NODE_STATUS } from '../constants/nodeStatus';
+import { engineParts } from '@/lib/composition/container';
+import { DIFF_ATTRIBUTION } from '../facts/constants/diffFactMeta';
+import { parseDiffFactMeta, type DiffFactMeta } from '../facts/schemas/diffFactMeta';
+import type { DiffCapture, DiffFactInput } from '../facts/types/facts';
+import { flowCtxHelper } from '../nodes/shared/runContext';
+import type { DiffRefreshHost } from './types/diffRefreshHost';
 
 /**
  * FlowDiffRefreshService — the diff fact's read-only re-capture (Task 08).
@@ -43,13 +43,13 @@ export class FlowDiffRefreshService {
 
   async refresh(flowId: string, artifactId: string): Promise<void> {
     const row = await db.prisma.artifact.findFirst({ where: { id: artifactId, flowId } });
-    if (!row) throw new NotFoundError("artifact", artifactId);
+    if (!row) throw new NotFoundError('artifact', artifactId);
     if (row.kind !== ARTIFACT_KIND.DIFF) throw new ValidationError(`artifact ${artifactId} is not a diff fact`);
     const meta = parseDiffFactMeta(row.meta);
     if (!meta) throw new ValidationError(`artifact ${artifactId} carries no readable diff meta`);
     const nodeRow = await db.prisma.node.findUnique({ where: { id: row.nodeId } });
     const node = nodeRow ? parseRow(NodeRow, nodeRow, `node ${row.nodeId} for flow ${flowId}`) : null;
-    if (!node || node.flowId !== flowId) throw new NotFoundError("node", row.nodeId);
+    if (!node || node.flowId !== flowId) throw new NotFoundError('node', row.nodeId);
     if (node.status === NODE_STATUS.RUNNING) {
       throw new ConflictError(`the run on ${node.nodeKey} owns the diff — refresh after it finishes`);
     }
@@ -57,10 +57,11 @@ export class FlowDiffRefreshService {
     // latest capture, and a superseded version must never win a version slot
     const top = await db.prisma.artifact.findFirst({
       where: { nodeId: node.id, kind: ARTIFACT_KIND.DIFF },
-      orderBy: { version: "desc" },
+      orderBy: { version: 'desc' },
       select: { id: true },
     });
-    if (top?.id !== artifactId) throw new ConflictError(`artifact ${artifactId} is superseded — refresh the newest diff instead`);
+    if (top?.id !== artifactId)
+      throw new ConflictError(`artifact ${artifactId} is superseded — refresh the newest diff instead`);
 
     // git I/O before any write (the stepRollup precedent)
     const ctx = await this.host.ctx(flowId);
@@ -72,7 +73,7 @@ export class FlowDiffRefreshService {
     await this.host.emitLifecycle(
       flowId,
       node.nodeKey,
-      `diff re-captured for ${meta.branch} (head ${fresh.headSha ? fresh.headSha.slice(0, 8) : "unknown"})`,
+      `diff re-captured for ${meta.branch} (head ${fresh.headSha ? fresh.headSha.slice(0, 8) : 'unknown'})`
     );
   }
 

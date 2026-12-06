@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import crypto from "node:crypto";
+import crypto from 'node:crypto';
 
 /**
  * The per-attempt capability token (step 08, Invariant 10): minted by the
@@ -17,12 +17,11 @@ import crypto from "node:crypto";
 const TOKEN_BYTES = 32;
 
 /** The `Bearer` credential the agent-tools endpoint authenticates. */
-export const generateCapabilityToken = (): string =>
-  crypto.randomBytes(TOKEN_BYTES).toString("hex");
+export const generateCapabilityToken = (): string => crypto.randomBytes(TOKEN_BYTES).toString('hex');
 
 export const capabilityTokensEqual = (provided: string, stored: string): boolean => {
   if (!provided || !stored) return false;
-  const a = crypto.createHash("sha256").update(provided).digest();
-  const b = crypto.createHash("sha256").update(stored).digest();
+  const a = crypto.createHash('sha256').update(provided).digest();
+  const b = crypto.createHash('sha256').update(stored).digest();
   return crypto.timingSafeEqual(a, b);
 };

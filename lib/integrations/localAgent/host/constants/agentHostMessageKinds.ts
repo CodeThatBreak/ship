@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * IPC message kinds of the agent host protocol (one child process per local
@@ -8,12 +8,12 @@ import "server-only";
  * what lets the parent key its per-run event buffer by runId.
  */
 export const AGENT_HOST_MESSAGE_KINDS = {
-  START: "start",
-  CANCEL: "cancel",
-  STARTED: "started",
-  EVENT: "event",
-  RESULT: "result",
-  ERROR: "error",
+  START: 'start',
+  CANCEL: 'cancel',
+  STARTED: 'started',
+  EVENT: 'event',
+  RESULT: 'result',
+  ERROR: 'error',
 } as const;
 
 export type AgentHostMessageKind = (typeof AGENT_HOST_MESSAGE_KINDS)[keyof typeof AGENT_HOST_MESSAGE_KINDS];

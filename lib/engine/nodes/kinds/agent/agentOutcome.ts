@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { NODE_RUN_STATUS } from "../../../../../constants/flow";
-import { AGENT_OUTPUT_FORMAT } from "../../../constants/declarative";
-import type { RunOutcome } from "../../shared/nodeSharedExports";
-import { validateStandardAgentOutput } from "../../shared/agentOutput/utils/standardOutput";
-import { AGENT_OUTPUT_ERROR, AgentOutputError } from "../../shared/agent/outputError/outputErrorExports";
-import type { AgentDef } from "../../schemas/declarativeSchemas";
-import type { RunOutcomeFacts } from "../../shared/types/runOutcome";
+import { z } from 'zod';
+import { NODE_RUN_STATUS } from '../../../../../constants/flow';
+import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
+import type { RunOutcome } from '../../shared/nodeSharedExports';
+import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
+import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
+import type { AgentDef } from '../../schemas/declarativeSchemas';
+import type { RunOutcomeFacts } from '../../shared/types/runOutcome';
 
 /**
  * The agent kind's output-contract shaping: the agent's raw response text
@@ -51,7 +51,7 @@ export const shapeAgentOutcome = (
   cfg: AgentDef,
   outputSchema: z.ZodType<Record<string, unknown>>,
   label: string,
-  facts?: RunOutcomeFacts,
+  facts?: RunOutcomeFacts
 ): RunOutcome => {
   if (cfg.output === AGENT_OUTPUT_FORMAT.JSON) {
     // the standard validation (step 05 — the private extractJson →

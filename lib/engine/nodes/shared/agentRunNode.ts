@@ -1,32 +1,32 @@
-import "server-only";
+import 'server-only';
 
-import type { z } from "zod";
-import { config } from "../../../config";
-import type { AgentRunResult } from "../../ports/agentPort";
-import { agentRunner, type AgentRunner, type AgentStartInput } from "../../harness/harnessExports";
-import { flowCtxHelper } from "./runContext";
-import type { FlowContextHelper } from "./runContext/flowContextHelper";
-import type { FlowCtx } from "./runContext/types/flowContext";
-import type { NodeSupport } from "./nodeSupport";
-import { nodeSupport, engineParts } from "@/lib/composition/container";
-import { NodeDefinition } from "./nodeDefinition";
-import type { RunOutcome } from "./types/runOutcome";
-import type { ChatTurnOpts } from "./nodeRoles/types/nodeRoles";
-import type { RunCostSummary } from "../../harness/types/runCostSummary";
-import { AGENT_TOKEN_ENV, AGENT_TOOL_SETS } from "../../agentTools/constants/agentTools";
-import type { ToolDescriptor } from "../../agentTools/types/tools";
-import { agentToolsBlock, redactCapabilityToken } from "../../agentTools/utils/toolsPromptBlock";
-import { appendRunBlock } from "./promptBlocks";
-import { TOOL_POLICY_INPUT_KEY } from "../../constants/agentRunPolicy";
-import { effectiveAgentTools, recordedRunToolPolicy } from "./runToolPolicy";
-import { hasRunUsage, runUsagePayload } from "../../usage/runUsagePayload";
-import { hasTranscript } from "../../transcript/transcriptPayload";
-import type { NodeRunStatus } from "../../../../constants/flow";
-import { FLOW_STATUS } from "../../../../constants/flow";
-import type { NodeRow } from "../../../db/rows";
-import { RunSupersededError } from "../../errors/runSupersededError";
-import { AGENT_OUTPUT_ERROR, AgentOutputError } from "./agent/outputError/outputErrorExports";
-import { toStatusOf } from "../../runtime/transitions/utils/transitionLookup";
+import type { z } from 'zod';
+import { config } from '../../../config';
+import type { AgentRunResult } from '../../ports/agentPort';
+import { agentRunner, type AgentRunner, type AgentStartInput } from '../../harness/harnessExports';
+import { flowCtxHelper } from './runContext';
+import type { FlowContextHelper } from './runContext/flowContextHelper';
+import type { FlowCtx } from './runContext/types/flowContext';
+import type { NodeSupport } from './nodeSupport';
+import { nodeSupport, engineParts } from '@/lib/composition/container';
+import { NodeDefinition } from './nodeDefinition';
+import type { RunOutcome } from './types/runOutcome';
+import type { ChatTurnOpts } from './nodeRoles/types/nodeRoles';
+import type { RunCostSummary } from '../../harness/types/runCostSummary';
+import { AGENT_TOKEN_ENV, AGENT_TOOL_SETS } from '../../agentTools/constants/agentTools';
+import type { ToolDescriptor } from '../../agentTools/types/tools';
+import { agentToolsBlock, redactCapabilityToken } from '../../agentTools/utils/toolsPromptBlock';
+import { appendRunBlock } from './promptBlocks';
+import { TOOL_POLICY_INPUT_KEY } from '../../constants/agentRunPolicy';
+import { effectiveAgentTools, recordedRunToolPolicy } from './runToolPolicy';
+import { hasRunUsage, runUsagePayload } from '../../usage/runUsagePayload';
+import { hasTranscript } from '../../transcript/transcriptPayload';
+import type { NodeRunStatus } from '../../../../constants/flow';
+import { FLOW_STATUS } from '../../../../constants/flow';
+import type { NodeRow } from '../../../db/rows';
+import { RunSupersededError } from '../../errors/runSupersededError';
+import { AGENT_OUTPUT_ERROR, AgentOutputError } from './agent/outputError/outputErrorExports';
+import { toStatusOf } from '../../runtime/transitions/utils/transitionLookup';
 
 /**
  * The middle tier of the node family (§T4b): a run here goes through the
@@ -67,7 +67,7 @@ export abstract class AgentRunNode<
   constructor(
     support: NodeSupport = nodeSupport,
     runner: AgentRunner = agentRunner,
-    ctxHelper: FlowContextHelper = flowCtxHelper,
+    ctxHelper: FlowContextHelper = flowCtxHelper
   ) {
     super(support, ctxHelper);
     this.runner = runner;
@@ -104,11 +104,7 @@ export abstract class AgentRunNode<
    * Every other throw still fails the node — a genuine harness or contract
    * error must stay loud.
    */
-  async turn(
-    ctx: FlowCtx,
-    content: string,
-    opts?: ChatTurnOpts,
-  ): Promise<string> {
+  async turn(ctx: FlowCtx, content: string, opts?: ChatTurnOpts): Promise<string> {
     try {
       return await this.chat(ctx, content, opts?.model);
     } catch (e: unknown) {
@@ -157,17 +153,14 @@ export abstract class AgentRunNode<
    * fresh run).
    */
   protected isFirstTurn(node: NodeRow): boolean {
-    return (
-      node.output == null &&
-      (node.status === FLOW_STATUS.PENDING || node.status === FLOW_STATUS.FAILED)
-    );
+    return node.output == null && (node.status === FLOW_STATUS.PENDING || node.status === FLOW_STATUS.FAILED);
   }
 
   async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     const outcome = await this.run(
       ctx,
       this.inputSchema.parse(this.chatInput(content, model)) as I,
-      await this.nodeConfig(ctx),
+      await this.nodeConfig(ctx)
     );
     return outcome.reply;
   }
@@ -195,14 +188,14 @@ export abstract class AgentRunNode<
       () =>
         this.runner.startAgent(ctx, {
           prompt,
-          mode: "plan",
+          mode: 'plan',
           name: `${this.label} chat ${ctx.task.key}`,
           followUpOn: agentId,
         }),
       `${this.label} chat`,
-      { ownsNodeStatus: false },
+      { ownsNodeStatus: false }
     );
-    return run.result.result ?? "Done.";
+    return run.result.result ?? 'Done.';
   }
 
   /**
@@ -223,7 +216,7 @@ export abstract class AgentRunNode<
     opts: {
       input: Record<string, unknown>;
       prompt: string;
-      agent: Omit<AgentStartInput, "prompt">;
+      agent: Omit<AgentStartInput, 'prompt'>;
       label: string;
       outputSchema?: z.ZodType<O>;
       finalize: (result: AgentRunResult) => Promise<RunOutcome>;
@@ -255,10 +248,7 @@ export abstract class AgentRunNode<
       tools: effectiveAgentTools(this.agentTools(), this.declaredAgentTools()),
     });
     await this.support.setNode(node.id, {
-      input: redactCapabilityToken(
-        JSON.stringify({ ...opts.input, [TOOL_POLICY_INPUT_KEY]: toolPolicy }),
-        apiToken,
-      ),
+      input: redactCapabilityToken(JSON.stringify({ ...opts.input, [TOOL_POLICY_INPUT_KEY]: toolPolicy }), apiToken),
     });
     const start = () =>
       this.runner.startAgent(ctx, {
@@ -281,9 +271,7 @@ export abstract class AgentRunNode<
       // Task 22 (use case 8c): the capped tool-call log rides the same
       // side-channel — persisted as a `transcript` artifact in the terminal
       // batch. A run with no tool calls attaches nothing.
-      const withTranscript: RunOutcome = hasTranscript(transcript)
-        ? { ...withUsage, transcript }
-        : withUsage;
+      const withTranscript: RunOutcome = hasTranscript(transcript) ? { ...withUsage, transcript } : withUsage;
       return this.applyOutcome(ctx, withTranscript, {
         fenceSuperseded: Boolean(attemptId),
         attemptId,
@@ -317,13 +305,12 @@ export abstract class AgentRunNode<
 
   private async supersededOutcome(ctx: FlowCtx, label: string): Promise<RunOutcome> {
     const current = await this.node(ctx);
-    const output =
-      current.output && typeof current.output === "object" ? current.output : {};
+    const output = current.output && typeof current.output === 'object' ? current.output : {};
     return {
       status: current.status as NodeRunStatus,
       output,
       event: `${label} superseded`,
-      reply: "",
+      reply: '',
     };
   }
 
@@ -334,9 +321,7 @@ export abstract class AgentRunNode<
    * chat/revert lifecycle instead of calling `execute()`.
    */
   protected withRunUsage(outcome: RunOutcome, usage?: RunCostSummary): RunOutcome {
-    return hasRunUsage(usage)
-      ? { ...outcome, usage: runUsagePayload(usage) }
-      : outcome;
+    return hasRunUsage(usage) ? { ...outcome, usage: runUsagePayload(usage) } : outcome;
   }
 
   /**
@@ -346,7 +331,7 @@ export abstract class AgentRunNode<
    */
   private startEnv(
     secrets: Record<string, string> | undefined,
-    apiToken: string | null,
+    apiToken: string | null
   ): Record<string, string> | undefined {
     const env: Record<string, string> = { ...(secrets ?? {}) };
     if (apiToken) env[AGENT_TOKEN_ENV] = apiToken;

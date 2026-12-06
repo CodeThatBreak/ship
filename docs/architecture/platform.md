@@ -76,14 +76,14 @@ Stateless, except: the local API token (process env), the JSONata compile cache 
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Env/config | `lib/config.ts` |
+| Concern           | Location                                                             |
+| ----------------- | -------------------------------------------------------------------- |
+| Env/config        | `lib/config.ts`                                                      |
 | Composition roots | `lib/composition/container.ts`, `lib/composition/processServices.ts` |
-| Typed errors | `lib/errors.ts` |
-| Body parsing | `lib/http/parse.ts`, `lib/net/readCappedBody.ts` |
-| SSRF guard | `lib/net/ssrfGuard.ts`, `ssrfHelpers.ts`, `ssrfError.ts` |
-| Local API token | `lib/localApi/token.ts`, `authorizeRequest.ts` |
-| Token masking | `lib/maskToken.ts` |
-| JSONata | `lib/jsonata.ts`, `lib/jsonata/eval.ts` |
-| Zod catalog | `lib/schemas/` |
+| Typed errors      | `lib/errors.ts`                                                      |
+| Body parsing      | `lib/http/parse.ts`, `lib/net/readCappedBody.ts`                     |
+| SSRF guard        | `lib/net/ssrfGuard.ts`, `ssrfHelpers.ts`, `ssrfError.ts`             |
+| Local API token   | `lib/localApi/token.ts`, `authorizeRequest.ts`                       |
+| Token masking     | `lib/maskToken.ts`                                                   |
+| JSONata           | `lib/jsonata.ts`, `lib/jsonata/eval.ts`                              |
+| Zod catalog       | `lib/schemas/`                                                       |

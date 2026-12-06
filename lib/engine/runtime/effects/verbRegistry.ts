@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { EffectVerb } from "./constants/effectVerbs";
-import type { VerbCtx, VerbDescriptor } from "./verbs/types/verbDescriptor";
+import type { EffectVerb } from './constants/effectVerbs';
+import type { VerbCtx, VerbDescriptor } from './verbs/types/verbDescriptor';
 
 /**
  * VerbRegistry — the single dispatch point for the declarative effect verbs

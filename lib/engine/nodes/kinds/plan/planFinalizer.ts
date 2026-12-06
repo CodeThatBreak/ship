@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { nodeSupport } from "@/lib/composition/container";
-import type { NodeSupport } from "../../shared/nodeSupport";
+import { nodeSupport } from '@/lib/composition/container';
+import type { NodeSupport } from '../../shared/nodeSupport';
 
 /**
  * PlanFinalizer — the plan kind's post-success finalization
@@ -26,14 +26,14 @@ export class PlanFinalizer {
     private readonly host: {
       bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
       advanceFrom(flowId: string, planKey: string): Promise<void>;
-    },
+    }
   ) {}
 
   async finalize(flowId: string, planKey: string): Promise<void> {
     // the plan artifact must exist before anything is written — a missing
     // plan is a loud error, not a finalization
-    const plan = await this.support.latestArtifact(flowId, "plan");
-    if (!plan) throw new Error("no plan to finalize");
+    const plan = await this.support.latestArtifact(flowId, 'plan');
+    if (!plan) throw new Error('no plan to finalize');
     await this.support.approveArtifact(plan.id);
     // The plan → build handoff is materialized by the build node's
     // triggerRuns and activated by the template edge evaluation in the

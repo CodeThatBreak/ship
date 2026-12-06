@@ -1,12 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { mcpSourcesSchema } from "../../templates/schemas/mcpSources";
-import { FACT_KIND, NEEDABLE_FACTS, PRODUCIBLE_FACTS } from "../../facts/types/facts";
-import {
-  EFFECT_VERBS_AFTER_APPROVAL,
-  EFFECT_VERBS_AFTER_SUCCESS,
-} from "../../runtime/effects/constants/effectVerbs";
+import { z } from 'zod';
+import { mcpSourcesSchema } from '../../templates/schemas/mcpSources';
+import { FACT_KIND, NEEDABLE_FACTS, PRODUCIBLE_FACTS } from '../../facts/types/facts';
+import { EFFECT_VERBS_AFTER_APPROVAL, EFFECT_VERBS_AFTER_SUCCESS } from '../../runtime/effects/constants/effectVerbs';
 import {
   AGENT_MODE,
   AGENT_MODES,
@@ -15,8 +12,8 @@ import {
   DECISION_SOURCES,
   HTTP_METHODS,
   SCRIPT_RUNTIMES,
-} from "../../constants/declarative";
-import { AGENT_TOOL, AGENT_TOOL_NAMES } from "../../agentTools/constants/agentTools";
+} from '../../constants/declarative';
+import { AGENT_TOOL, AGENT_TOOL_NAMES } from '../../agentTools/constants/agentTools';
 
 /** Closed value sets live in `constants/declarative.ts`; re-exported here so
  *  this module's public surface is unchanged. */
@@ -28,8 +25,8 @@ export {
   DECISION_SOURCES,
   HTTP_METHODS,
   SCRIPT_RUNTIMES,
-} from "../../constants/declarative";
-export type { AgentMode, AgentOutputFormat } from "../../constants/declarative";
+} from '../../constants/declarative';
+export type { AgentMode, AgentOutputFormat } from '../../constants/declarative';
 
 /**
  * The declarative effects map (task 10, design §4.2): what the engine should
@@ -54,7 +51,7 @@ const DeclarativeEffectsSchema = z
  */
 
 export const AgentDefSchema = z.looseObject({
-  prompt: z.string().default(""),
+  prompt: z.string().default(''),
   /** plan = read-only judgment run; agent = repo workspace run */
   mode: z.enum(AGENT_MODES).default(AGENT_MODE.PLAN),
   /** null = the flow/default model (settings.default_model) */
@@ -99,10 +96,7 @@ export const AgentDefSchema = z.looseObject({
    * allowlist, never widen it. The default preserves today's behavior
    * exactly (the agent-run tier's read + report_failure pair).
    */
-  agent_tools: z.array(z.enum(AGENT_TOOL_NAMES)).default([
-    AGENT_TOOL.READ_FLOW_STATE,
-    AGENT_TOOL.REPORT_FAILURE,
-  ]),
+  agent_tools: z.array(z.enum(AGENT_TOOL_NAMES)).default([AGENT_TOOL.READ_FLOW_STATE, AGENT_TOOL.REPORT_FAILURE]),
   /**
    * The flow secrets this node's runs may use (task 15, design §7, finding
    * C1): each ref resolves through the SecretStore at run start — the values
@@ -125,26 +119,28 @@ export const AgentDefSchema = z.looseObject({
 export type AgentDef = z.infer<typeof AgentDefSchema>;
 
 export const DecisionDefSchema = z.object({
-  source: z.enum(DECISION_SOURCES).default("manual"),
+  source: z.enum(DECISION_SOURCES).default('manual'),
   /** MCP sources for source=agent runs (see AgentDefSchema.mcp_sources) */
   mcp_sources: mcpSourcesSchema,
   /** source=agent: the decision prompt (how to make the call; {{vars}}
    *  allowed) — the branch list and the JSON return format are appended
    *  automatically by the runtime, so the answer maps to a branch */
-  question: z.string().default(""),
+  question: z.string().default(''),
   /** variables passed downstream with the pick: field → JSONata over the
    *  flow context, evaluated at run time and merged into the node's output
    *  beside chosen/rationale — every node attached to a branch inherits
    *  them as {{input.<field>}} (source-independent) */
   pass: z.record(z.string(), z.string()).default({}),
-  choices: z.array(
-    z.object({
-      label: z.string().min(1),
-      description: z.string().optional(),
-      /** source=expression: JSONata over the flow context — truthy picks this branch */
-      condition: z.string().optional().default(""),
-    }),
-  ).min(1, "a decision needs at least one choice"),
+  choices: z
+    .array(
+      z.object({
+        label: z.string().min(1),
+        description: z.string().optional(),
+        /** source=expression: JSONata over the flow context — truthy picks this branch */
+        condition: z.string().optional().default(''),
+      })
+    )
+    .min(1, 'a decision needs at least one choice'),
   /** the declarative effects map (task 10) — see DeclarativeEffectsSchema */
   effects: DeclarativeEffectsSchema,
   /** the declared fact needs (task 14) — see AgentDefSchema.needs */
@@ -154,8 +150,8 @@ export type DecisionDef = z.infer<typeof DecisionDefSchema>;
 
 export const HttpDefSchema = z.object({
   /** target URL — {{vars}} and {{secrets.NAME}} allowed, interpolated at run time */
-  url: z.string().default(""),
-  method: z.enum(HTTP_METHODS).default("GET"),
+  url: z.string().default(''),
+  method: z.enum(HTTP_METHODS).default('GET'),
   headers: z.record(z.string(), z.string()).default({}),
   /** request body as text ({{...}} interpolated); typed by the Content-Type header */
   body: z.string().nullable().default(null),
@@ -170,10 +166,10 @@ export const HttpDefSchema = z.object({
 export type HttpDef = z.infer<typeof HttpDefSchema>;
 
 export const ScriptDefSchema = z.looseObject({
-  runtime: z.enum(SCRIPT_RUNTIMES).default("shell"),
-  script: z.string().default(""),
+  runtime: z.enum(SCRIPT_RUNTIMES).default('shell'),
+  script: z.string().default(''),
   /** where the script runs: the repo's local checkout, or the flow workspace */
-  cwd: z.enum(["repo", "workspace"]).default("repo"),
+  cwd: z.enum(['repo', 'workspace']).default('repo'),
   timeout_ms: z.number().nonnegative().default(120_000),
   /** env vars passed through to the child process (PATH & HOME always) */
   env: z.array(z.string()).default([]),
@@ -188,4 +184,3 @@ export const ScriptDefSchema = z.looseObject({
   needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
 });
 export type ScriptDef = z.infer<typeof ScriptDefSchema>;
-

@@ -1,4 +1,4 @@
-import type { Artifact } from "@/types/flow";
+import type { Artifact } from '@/types/flow';
 
 /** Derived facts shared by the build footer and code-diff tab. */
 export interface BuildViewModel {

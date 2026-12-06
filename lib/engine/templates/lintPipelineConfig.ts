@@ -1,12 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { LintProblem } from "@/types/templateLint";
-import { PipelineConfigSchema } from "@/modules/pipelineConfig/schemas";
+import type { LintProblem } from '@/types/templateLint';
+import { PipelineConfigSchema } from '@/modules/pipelineConfig/schemas';
 
 function configRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object" && !Array.isArray(value)
-    ? value as Record<string, unknown>
-    : {};
+  return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
 }
 
 /** Validate the effective built-in pipeline config before a template saves. */
@@ -14,7 +12,7 @@ export function lintPipelineConfig(
   nodeKey: string,
   instanceConfig: unknown,
   definitionConfig: unknown,
-  problems: LintProblem[],
+  problems: LintProblem[]
 ): void {
   const config = {
     ...configRecord(definitionConfig),
@@ -24,10 +22,10 @@ export function lintPipelineConfig(
   if (parsed.success) return;
 
   const issue = parsed.error.issues[0];
-  const field = issue?.path.join(".") ?? "config";
+  const field = issue?.path.join('.') ?? 'config';
   problems.push({
     where: `node "${nodeKey}" config.${field}`,
-    message: issue?.message ?? "invalid pipeline config",
+    message: issue?.message ?? 'invalid pipeline config',
     nodeKey,
   });
 }

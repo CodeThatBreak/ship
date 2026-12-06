@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * `ResolveFinisher` — the finalize/recovery half of the resolve kind (engine
@@ -28,46 +28,36 @@ import "server-only";
  * or publish outcomes (that stays with the def's `applyOutcome`), or trust the
  * agent's self-report for the push state — only host-verified facts count (§6A).
  */
-import { localGit } from "../../../../git/local";
-import { gitRemoteContextFor, type GitHostResolver } from "../../../ports/gitHost";
-import type { AgentRunResult } from "../../../ports/agentPort";
+import { localGit } from '../../../../git/local';
+import { gitRemoteContextFor, type GitHostResolver } from '../../../ports/gitHost';
+import type { AgentRunResult } from '../../../ports/agentPort';
 import {
   flowCtxHelper,
   nodeSupport,
   type FlowContextHelper,
   type FlowCtx,
   type RunOutcome,
-} from "../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import { agentRunner, type AgentRunner } from "../../../harness/harnessExports";
-import { AgentOutputPipeline } from "../../shared/agentOutput/agentOutputPipeline";
-import { mrTargetResolver } from "../../shared/mrTargetResolver";
-import { EVENT_KIND } from "../../../constants/vocabulary";
-import { NODE_RUN_STATUS } from "../../../../../constants/flow";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import type { mcpSourcesOf } from "../../../templates/nodeConfig";
-import type { NodeRow } from "../../../../db/rows";
-import { BranchPusher } from "./branchPusher";
-import type { BranchPushParams, BranchPushResult } from "./types/branchPush";
-import { ResolveEffects } from "./resolveEffects";
-import { ResolveOutputContract } from "./resolveContract";
-import {
-  ResolveInput,
-  ResolveOutput,
-  RECOVERY_META,
-  type ResolveAgentResponse,
-} from "./schema";
-import { PUSH_STATE, type PushState } from "./constants/pushState";
-import { isMrClosed } from "./constants/mrStates";
-import { EMPTY_LEDGER, RESOLVE_ARTIFACT_KIND, RECHECK_MS } from "./constants/runFacts";
-import {
-  AUTH_FAILURE_NOTE,
-  CONCURRENT_PUSH_NOTE,
-  artifactContent,
-  finishEvent,
-} from "./utils/finishNotes";
-import type { CapturedState, FinishParams } from "./types/resolveFinish";
-import type { ResolveEffectLedger } from "./types/resolveEffects";
+} from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
+import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
+import { mrTargetResolver } from '../../shared/mrTargetResolver';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { NODE_RUN_STATUS } from '../../../../../constants/flow';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import type { mcpSourcesOf } from '../../../templates/nodeConfig';
+import type { NodeRow } from '../../../../db/rows';
+import { BranchPusher } from './branchPusher';
+import type { BranchPushParams, BranchPushResult } from './types/branchPush';
+import { ResolveEffects } from './resolveEffects';
+import { ResolveOutputContract } from './resolveContract';
+import { ResolveInput, ResolveOutput, RECOVERY_META, type ResolveAgentResponse } from './schema';
+import { PUSH_STATE, type PushState } from './constants/pushState';
+import { isMrClosed } from './constants/mrStates';
+import { EMPTY_LEDGER, RESOLVE_ARTIFACT_KIND, RECHECK_MS } from './constants/runFacts';
+import { AUTH_FAILURE_NOTE, CONCURRENT_PUSH_NOTE, artifactContent, finishEvent } from './utils/finishNotes';
+import type { CapturedState, FinishParams } from './types/resolveFinish';
+import type { ResolveEffectLedger } from './types/resolveEffects';
 
 /** The resolve kind's finisher (§3.11 collaborator): captures the agent's pushed state, applies the recheck/fix ledger and artifact, and finishes the node through NodeSupport + the effect layer. The ONLY writer for this kind's terminal outcome; never a direct status write, never a second agent-output path. */
 export class ResolveFinisher {
@@ -86,7 +76,7 @@ export class ResolveFinisher {
     private readonly ctxHelper: FlowContextHelper = flowCtxHelper,
     private readonly gitHosts: GitHostResolver,
     retryBudget: number = 1,
-    recheckMs: number = RECHECK_MS,
+    recheckMs: number = RECHECK_MS
   ) {
     this.contract = new ResolveOutputContract();
     this.effects = new ResolveEffects(support, gitHosts);
@@ -108,7 +98,7 @@ export class ResolveFinisher {
   async finish(ctx: FlowCtx, input: ResolveInput, result: AgentRunResult, p: FinishParams): Promise<RunOutcome> {
     // 1) the contract (§6 layer 1): retryable misses get exactly ONE feedback
     //    turn on the same agent session; a second miss fails the node
-    const openIds = p.open.map((row) => row.id);
+    const openIds = p.open.map(row => row.id);
     const response = await this.parseWithRetry(ctx, p, result, openIds);
     const content = artifactContent(response);
 
@@ -225,7 +215,7 @@ export class ResolveFinisher {
         : null;
     return (
       failed ?? {
-        status: "done" as const,
+        status: 'done' as const,
         output,
         artifact,
         event,
@@ -247,7 +237,7 @@ export class ResolveFinisher {
     node: NodeRow,
     result: AgentRunResult,
     repoUrl: string,
-    settingSources: ReturnType<typeof mcpSourcesOf>,
+    settingSources: ReturnType<typeof mcpSourcesOf>
   ): Promise<RunOutcome> {
     const recorded = ResolveInput.parse(node.input ?? {});
     const { mrIid, mrBranch } = await mrTargetResolver.resolve(ctx, recorded.branchName);
@@ -260,7 +250,7 @@ export class ResolveFinisher {
       open,
       before: null,
       worktree: ctx.flow.worktreeDir ?? null,
-      label: recorded.branchName ? `resolve (${recorded.branchName})` : "resolve",
+      label: recorded.branchName ? `resolve (${recorded.branchName})` : 'resolve',
       model: recorded.model,
       settingSources,
       // restart recovery has no baseline verify and no flush of its own —
@@ -275,17 +265,21 @@ export class ResolveFinisher {
     ctx: FlowCtx,
     repoUrl: string,
     mrIid: number | null,
-    mrBranch: string | null,
+    mrBranch: string | null
   ): Promise<CapturedState> {
     // the CR's `state` rides the SAME read as the head SHA — the F-R13
     // merged/closed gate is free (no extra host I/O)
     const cr = mrIid
-      ? await (await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode)).getChangeRequest(repoUrl, mrIid).catch(() => null)
+      ? await (
+          await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode)
+        )
+          .getChangeRequest(repoUrl, mrIid)
+          .catch(() => null)
       : null;
     const lp = this.ctxHelper.localPath(ctx);
     const localState =
       lp && mrBranch
-        ? await localGit.localBranchState(lp, mrBranch, ctx.repo?.defaultBranch ?? "main").catch(() => null)
+        ? await localGit.localBranchState(lp, mrBranch, ctx.repo?.defaultBranch ?? 'main').catch(() => null)
         : null;
     return { mrSha: cr?.sha ?? null, mrState: cr?.state ?? null, localRef: localState?.stat ?? null };
   }
@@ -310,32 +304,32 @@ export class ResolveFinisher {
     ctx: FlowCtx,
     p: FinishParams,
     result: AgentRunResult,
-    openIds: readonly string[],
+    openIds: readonly string[]
   ): Promise<ResolveAgentResponse> {
     return this.outputPipeline.run<ResolveAgentResponse>({
       ctx,
       nodeId: p.node.id,
       label: p.label,
-      text: result.result ?? "",
+      text: result.result ?? '',
       budget: this.retryBudget,
-      validate: (t) => this.contract.parse(t, openIds),
-      retryPrompt: (failure) => this.contract.retryPrompt(failure, openIds),
-      executeRetry: async (prompt) => {
+      validate: t => this.contract.parse(t, openIds),
+      retryPrompt: failure => this.contract.retryPrompt(failure, openIds),
+      executeRetry: async prompt => {
         const { result: retry } = await this.runner.executeRun(
           ctx,
           p.node.id,
           async () =>
             this.runner.startAgent(ctx, {
               prompt,
-              mode: "agent",
+              mode: 'agent',
               name: `${p.label} ${ctx.task.key}`,
               followUpOn: await this.support.lastAgentId(p.node.id),
               model: p.model,
               settingSources: p.settingSources,
             }),
-          `${p.label} contract retry`,
+          `${p.label} contract retry`
         );
-        return retry.result ?? "";
+        return retry.result ?? '';
       },
     });
   }
@@ -350,7 +344,7 @@ export class ResolveFinisher {
   private async verifyPushState(
     ctx: FlowCtx,
     p: FinishParams,
-    before: CapturedState | null,
+    before: CapturedState | null
   ): Promise<{ pushState: PushState; codeChanged: boolean; mrState: string | null }> {
     // 1) MR-head reads: a moved SHA wins immediately. The recheck only follows
     //    a baseline — recovery has none, so one read suffices.
@@ -360,9 +354,11 @@ export class ResolveFinisher {
     let readError: string | null = null;
     let headMoved = false;
     for (const delay of reads) {
-      if (delay) await new Promise((r) => setTimeout(r, delay));
+      if (delay) await new Promise(r => setTimeout(r, delay));
       try {
-        const cr = await (await this.gitHosts.forRepo(p.repoUrl, ctx.flow.executionMode)).getChangeRequest(p.repoUrl, p.mrIid);
+        const cr = await (
+          await this.gitHosts.forRepo(p.repoUrl, ctx.flow.executionMode)
+        ).getChangeRequest(p.repoUrl, p.mrIid);
         afterSha = cr?.sha ?? null;
         mrState = cr?.state ?? null;
         if (before?.mrSha && afterSha && afterSha !== before.mrSha) {
@@ -380,7 +376,7 @@ export class ResolveFinisher {
     //     stays movement-only (the documented limitation: no local checkout
     //     to verify containment against).
     if (headMoved) {
-      if (p.flushedPush || this.ctxHelper.execMode(ctx) !== "local") {
+      if (p.flushedPush || this.ctxHelper.execMode(ctx) !== 'local') {
         return { pushState: PUSH_STATE.PUSHED, codeChanged: true, mrState };
       }
       const lp = this.ctxHelper.localPath(ctx);
@@ -399,10 +395,9 @@ export class ResolveFinisher {
     const lp = this.ctxHelper.localPath(ctx);
     const after =
       lp && p.mrBranch
-        ? await localGit.localBranchState(lp, p.mrBranch, ctx.repo?.defaultBranch ?? "main").catch(() => null)
+        ? await localGit.localBranchState(lp, p.mrBranch, ctx.repo?.defaultBranch ?? 'main').catch(() => null)
         : null;
-    const codeChanged =
-      after?.stat != null && before?.localRef != null && after.stat !== before.localRef;
+    const codeChanged = after?.stat != null && before?.localRef != null && after.stat !== before.localRef;
     if (after && after.unpushedAhead > 0) {
       return { pushState: PUSH_STATE.LOCAL_ONLY, codeChanged, mrState };
     }
@@ -414,7 +409,7 @@ export class ResolveFinisher {
         ctx.flow.id,
         p.node.id,
         EVENT_KIND.ERROR,
-        `could not verify the MR head on the host${readError ? `: ${readError.slice(0, 300)}` : ""} — threads stay open until the state is verified`,
+        `could not verify the MR head on the host${readError ? `: ${readError.slice(0, 300)}` : ''} — threads stay open until the state is verified`
       );
       return { pushState: PUSH_STATE.UNKNOWN, codeChanged, mrState };
     }

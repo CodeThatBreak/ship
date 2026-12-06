@@ -1,19 +1,19 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Pure note builders for the resolve finalize pipeline: the artifact content,
  * the run's push-state story for the lifecycle event, and the composed
  * lifecycle event line. No I/O — the finisher owns when they are emitted.
  */
-import { TemplateRenderer } from "../../../shared/templateRenderer";
-import { PUSH_STATE, type PushState } from "../constants/pushState";
-import { PUSH_FAILURE_CLASSES, type PushFailureClass } from "../../mergeRequest/utils/classifyPushFailure";
-import type { ResolveAgentResponse, ResolveCommentDecision, ResolveInput } from "../schema";
+import { TemplateRenderer } from '../../../shared/templateRenderer';
+import { PUSH_STATE, type PushState } from '../constants/pushState';
+import { PUSH_FAILURE_CLASSES, type PushFailureClass } from '../../mergeRequest/utils/classifyPushFailure';
+import type { ResolveAgentResponse, ResolveCommentDecision, ResolveInput } from '../schema';
 
 /** Artifact content: the agent's summary plus the rendered per-comment decision list. */
 export const artifactContent = (response: ResolveAgentResponse): string => {
   const decisionLine = (d: ResolveCommentDecision): string =>
-    `- [${d.id}] ${d.action}${d.reply ? ` — replied: ${d.reply}` : ""}${d.note ? ` (${d.note})` : ""}`;
+    `- [${d.id}] ${d.action}${d.reply ? ` — replied: ${d.reply}` : ''}${d.note ? ` (${d.note})` : ''}`;
   return TemplateRenderer.compose(response.summary)
     .addBlankLine()
     .addLines(response.decisions.map(decisionLine))
@@ -25,15 +25,15 @@ export const artifactContent = (response: ResolveAgentResponse): string => {
 export const pushNote = (pushState: PushState, failedPush: string | null): string => {
   switch (pushState) {
     case PUSH_STATE.PUSHED:
-      return " — fixes pushed";
+      return ' — fixes pushed';
     case PUSH_STATE.LOCAL_ONLY:
       return failedPush
         ? ` — fixes committed locally but push failed: ${failedPush.slice(0, 200)}`
-        : " — fixes committed locally but not pushed";
+        : ' — fixes committed locally but not pushed';
     case PUSH_STATE.UNKNOWN:
-      return " — MR state could not be verified";
+      return ' — MR state could not be verified';
     default:
-      return "";
+      return '';
   }
 };
 
@@ -44,16 +44,16 @@ export const finishEvent = (
   failedPush: string | null,
   terminalPush: string | null = null,
   authFailure = false,
-  mergedMidRun = false,
+  mergedMidRun = false
 ): string =>
   `resolved ${counts.resolved} thread(s), replied ${counts.replied}` +
-  `${input.branchName ? ` (${input.branchName})` : ""}` +
+  `${input.branchName ? ` (${input.branchName})` : ''}` +
   (terminalPush
     ? ` — ${terminalPush}` // a terminal push story replaces the generic push note
     : pushNote(pushState, failedPush)) +
-  `${counts.hostFailures ? ` — ${counts.hostFailures} host effect(s) failed` : ""}` +
-  (authFailure ? ` — ${AUTH_FAILURE_NOTE}` : "") +
-  (mergedMidRun ? ` — ${MR_MERGED_MIDRUN_NOTE}` : "");
+  `${counts.hostFailures ? ` — ${counts.hostFailures} host effect(s) failed` : ''}` +
+  (authFailure ? ` — ${AUTH_FAILURE_NOTE}` : '') +
+  (mergedMidRun ? ` — ${MR_MERGED_MIDRUN_NOTE}` : '');
 
 /**
  * Push-failure event copy emitted inside `pushLocalBranch` (the finisher owns
@@ -87,22 +87,21 @@ export const hookTerminalNote = (branch: string, detail: string): string =>
 
 /** Permanent host-auth failure on effects (F-R18): the token/scope copy. */
 export const AUTH_FAILURE_NOTE =
-  "host authentication failed (401/403) — check the git host token and its scope; effects could not be applied";
+  'host authentication failed (401/403) — check the git host token and its scope; effects could not be applied';
 
 // ── the MR-state gate + concurrent-push attribution (F-R11/R13/R14) ────────
 
 /** F-R13: the MR merged/closed before the run — the skip event's copy. */
-export const MR_MERGED_BEFORE_EVENT = "MR merged/closed — nothing to resolve";
+export const MR_MERGED_BEFORE_EVENT = 'MR merged/closed — nothing to resolve';
 
 /** F-R13: the MR merged/closed before the run — the panel reply. */
-export const MR_MERGED_BEFORE_REPLY = "The MR is merged/closed — nothing to resolve.";
+export const MR_MERGED_BEFORE_REPLY = 'The MR is merged/closed — nothing to resolve.';
 
 /** F-R14: the ONE planner warning when the MR closed mid-run (not per-thread). */
-export const MR_MERGED_MIDRUN_WARNING =
-  "the MR is merged/closed — thread closes are skipped; replies still post";
+export const MR_MERGED_MIDRUN_WARNING = 'the MR is merged/closed — thread closes are skipped; replies still post';
 
 /** F-R14: the finishEvent segment appended when the MR merged/closed mid-run. */
-export const MR_MERGED_MIDRUN_NOTE = "MR merged/closed mid-run; closes skipped";
+export const MR_MERGED_MIDRUN_NOTE = 'MR merged/closed mid-run; closes skipped';
 
 /**
  * F-R11: the MR head moved during the run but the movement is not this run's

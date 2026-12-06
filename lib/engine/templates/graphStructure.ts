@@ -1,12 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { LintProblem } from "@/types/templateLint";
-import { NODE_TRIGGER_TYPE, WAIT_FOR } from "../constants/triggers";
-import { NODE_KEYS } from "../constants/nodeKeys";
-import {
-  edgeDedupeKey,
-  TEMPLATE_NODE_KEY_PATTERN,
-} from "@/constants/templateGraph";
+import type { LintProblem } from '@/types/templateLint';
+import { NODE_TRIGGER_TYPE, WAIT_FOR } from '../constants/triggers';
+import { NODE_KEYS } from '../constants/nodeKeys';
+import { edgeDedupeKey, TEMPLATE_NODE_KEY_PATTERN } from '@/constants/templateGraph';
 
 export interface GraphStructureNode {
   key: string;
@@ -42,8 +39,7 @@ export interface GraphStructureNodeTemplate {
   decisionChoices?: string[];
 }
 
-const NEXT_CYCLE_MESSAGE =
-  "the next-edge graph has a cycle — use a loop edge for re-entry";
+const NEXT_CYCLE_MESSAGE = 'the next-edge graph has a cycle — use a loop edge for re-entry';
 
 const DEBOUNCED_PIPELINE_MESSAGE =
   "a debounced node can only wait for comments — put the pipeline wait on an auto node's wait_for";
@@ -72,10 +68,10 @@ const ENTRY_REVIEW_BRANCH_MESSAGE =
  *  raw trigger keeps the snake_case `wait_for` key the client + seeder write;
  *  the camelCase spelling is accepted for parity with the TS vocabulary). */
 const lintDebouncedWaitFor = (node: GraphStructureNode, key: string, problems: LintProblem[]): void => {
-  if (node.trigger == null || typeof node.trigger !== "object" || Array.isArray(node.trigger)) return;
+  if (node.trigger == null || typeof node.trigger !== 'object' || Array.isArray(node.trigger)) return;
   const rec = node.trigger as Record<string, unknown>;
   if (rec.type !== NODE_TRIGGER_TYPE.DEBOUNCED) return;
-  const waitFor = typeof rec.wait_for === "string" ? rec.wait_for : rec.waitFor;
+  const waitFor = typeof rec.wait_for === 'string' ? rec.wait_for : rec.waitFor;
   if (waitFor === WAIT_FOR.PIPELINE) {
     problems.push({
       where: `node "${key}"`,
@@ -95,20 +91,20 @@ const lintEntryBuildPlanSource = (
   node: GraphStructureNode,
   key: string,
   nt: GraphStructureNodeTemplate | null,
-  problems: LintProblem[],
+  problems: LintProblem[]
 ): void => {
   // the built-in build row identifies itself by catalog key, not kind —
   // node_templates.kind is "builtin" for every built-in (lintTemplate reads
   // `isBuiltin && nt.key` the same way for its pipeline rule)
   if (!nt?.isBuiltin || nt.key !== NODE_KEYS.BUILD) return;
-  if (node.trigger == null || typeof node.trigger !== "object" || Array.isArray(node.trigger)) return;
+  if (node.trigger == null || typeof node.trigger !== 'object' || Array.isArray(node.trigger)) return;
   const rec = node.trigger as Record<string, unknown>;
   if (rec.type !== NODE_TRIGGER_TYPE.AUTO) return;
-  const waitFor = typeof rec.wait_for === "string" ? rec.wait_for : rec.waitFor;
+  const waitFor = typeof rec.wait_for === 'string' ? rec.wait_for : rec.waitFor;
   if (waitFor === WAIT_FOR.WEBHOOK || waitFor === WAIT_FOR.TIMER) return;
   // presence check only — value evaluation is runtime work (design trade-off 5)
   const planExpr = node.inputMap?.plan;
-  if (typeof planExpr === "string" && planExpr.trim()) return;
+  if (typeof planExpr === 'string' && planExpr.trim()) return;
   problems.push({
     where: `node "${key}"`,
     message: ENTRY_BUILD_PLAN_MESSAGE,
@@ -127,17 +123,17 @@ const lintEntryReviewBranchSource = (
   node: GraphStructureNode,
   key: string,
   nt: GraphStructureNodeTemplate | null,
-  problems: LintProblem[],
+  problems: LintProblem[]
 ): void => {
   if (!nt?.isBuiltin || nt.key !== NODE_KEYS.REVIEW) return;
-  if (node.trigger == null || typeof node.trigger !== "object" || Array.isArray(node.trigger)) return;
+  if (node.trigger == null || typeof node.trigger !== 'object' || Array.isArray(node.trigger)) return;
   const rec = node.trigger as Record<string, unknown>;
   if (rec.type !== NODE_TRIGGER_TYPE.AUTO) return;
-  const waitFor = typeof rec.wait_for === "string" ? rec.wait_for : rec.waitFor;
+  const waitFor = typeof rec.wait_for === 'string' ? rec.wait_for : rec.waitFor;
   if (waitFor === WAIT_FOR.WEBHOOK || waitFor === WAIT_FOR.TIMER) return;
   // presence check only — value evaluation is runtime work (the A4 trade-off)
   const branchExpr = node.inputMap?.branchName;
-  if (typeof branchExpr === "string" && branchExpr.trim()) return;
+  if (typeof branchExpr === 'string' && branchExpr.trim()) return;
   problems.push({
     where: `node "${key}"`,
     message: ENTRY_REVIEW_BRANCH_MESSAGE,
@@ -149,11 +145,11 @@ const lintEntryReviewBranchSource = (
 export const lintGraphStructure = (
   nodes: GraphStructureNode[],
   edges: GraphStructureEdge[],
-  resolveNodeTemplate: (node: GraphStructureNode) => GraphStructureNodeTemplate | null,
+  resolveNodeTemplate: (node: GraphStructureNode) => GraphStructureNodeTemplate | null
 ): LintProblem[] => {
   const problems: LintProblem[] = [];
   if (!Array.isArray(nodes)) {
-    problems.push({ where: "template", message: "a template needs a nodes array" });
+    problems.push({ where: 'template', message: 'a template needs a nodes array' });
     return problems;
   }
 
@@ -161,10 +157,10 @@ export const lintGraphStructure = (
   const kindByKey = new Map<string, string>();
 
   for (const n of nodes) {
-    const key = (n.key ?? "").trim();
+    const key = (n.key ?? '').trim();
     if (!TEMPLATE_NODE_KEY_PATTERN.test(key)) {
       problems.push({
-        where: `node "${key || "(empty)"}"`,
+        where: `node "${key || '(empty)'}"`,
         message: `invalid node key "${key}" (letters, digits, underscores)`,
         nodeKey: key || undefined,
       });
@@ -176,7 +172,7 @@ export const lintGraphStructure = (
         nodeKey: key,
       });
     }
-    const ntId = n.nodeTemplateId?.trim() ?? "";
+    const ntId = n.nodeTemplateId?.trim() ?? '';
     if (!ntId) {
       problems.push({
         where: `node "${key}"`,
@@ -209,7 +205,7 @@ export const lintGraphStructure = (
   const normalizedEdges: {
     from: string;
     to: string;
-    kind: "next" | "loop";
+    kind: 'next' | 'loop';
     label: string | null;
     condition: string | null;
     edgeIndex: number;
@@ -238,30 +234,30 @@ export const lintGraphStructure = (
         edgeIndex: i,
       });
     }
-    const kind = e.kind === "loop" ? "loop" : "next";
+    const kind = e.kind === 'loop' ? 'loop' : 'next';
     const label = e.label?.trim() || null;
     const dedupe = edgeDedupeKey(e.from, e.to, label);
     if (seenDedupe.has(dedupe)) {
       problems.push({
         where: `edge ${e.from} → ${e.to}`,
-        message: `duplicate edge ${e.from} → ${e.to}${label ? ` (${label})` : ""}`,
+        message: `duplicate edge ${e.from} → ${e.to}${label ? ` (${label})` : ''}`,
         edgeIndex: i,
       });
     }
     seenDedupe.add(dedupe);
 
     const sourceKind = kindByKey.get(e.from);
-    if (label && sourceKind && sourceKind !== "decision") {
+    if (label && sourceKind && sourceKind !== 'decision') {
       problems.push({
         where: `edge ${e.from} → ${e.to}`,
-        message: "branch labels are only allowed on decision out-edges",
+        message: 'branch labels are only allowed on decision out-edges',
         edgeIndex: i,
       });
     }
-    if (e.condition?.trim() && sourceKind === "decision" && kind === "next") {
+    if (e.condition?.trim() && sourceKind === 'decision' && kind === 'next') {
       problems.push({
         where: `edge ${e.from} → ${e.to}`,
-        message: "decision branches are chosen by label, not edge conditions",
+        message: 'decision branches are chosen by label, not edge conditions',
         edgeIndex: i,
       });
     }
@@ -277,11 +273,11 @@ export const lintGraphStructure = (
   }
 
   for (const n of nodes) {
-    const key = (n.key ?? "").trim();
+    const key = (n.key ?? '').trim();
     const nt = resolveNodeTemplate(n);
-    if (!nt || nt.kind !== "decision") continue;
+    if (!nt || nt.kind !== 'decision') continue;
     const choices = new Set(nt.decisionChoices ?? []);
-    const outEdges = normalizedEdges.filter((e) => e.from === key && e.kind === "next");
+    const outEdges = normalizedEdges.filter(e => e.from === key && e.kind === 'next');
     if (!outEdges.length) {
       problems.push({
         where: `node "${key}"`,
@@ -299,7 +295,7 @@ export const lintGraphStructure = (
       } else if (choices.size && !choices.has(e.label)) {
         problems.push({
           where: `edge ${e.from} → ${e.to}`,
-          message: `edge ${e.from} → ${e.to} label "${e.label}" is not one of decision "${key}"'s choices (${[...choices].join(", ")})`,
+          message: `edge ${e.from} → ${e.to} label "${e.label}" is not one of decision "${key}"'s choices (${[...choices].join(', ')})`,
           edgeIndex: e.edgeIndex,
         });
       }
@@ -309,11 +305,9 @@ export const lintGraphStructure = (
   // A4's entry-position check needs the edge kinds, so it runs as a second
   // node pass over the normalized edges — the decision rules' pattern (the
   // edges loop normalizes kinds before any per-node rule reads them).
-  const incomingNext = new Set(
-    normalizedEdges.filter((e) => e.kind === "next").map((e) => e.to),
-  );
+  const incomingNext = new Set(normalizedEdges.filter(e => e.kind === 'next').map(e => e.to));
   for (const n of nodes) {
-    const key = (n.key ?? "").trim();
+    const key = (n.key ?? '').trim();
     // mirror entryPositionStart.isEntryPosition: an incoming `next` edge means
     // an upstream completion will arm the node; loop edges do not disqualify
     if (incomingNext.has(key)) continue;
@@ -324,13 +318,13 @@ export const lintGraphStructure = (
 
   const nextAdj = new Map<string, string[]>();
   for (const e of normalizedEdges) {
-    if (e.kind !== "next") continue;
+    if (e.kind !== 'next') continue;
     const list = nextAdj.get(e.from) ?? [];
     list.push(e.to);
     nextAdj.set(e.from, list);
   }
   if (hasNextEdgeCycle(keys, nextAdj)) {
-    problems.push({ where: "template", message: NEXT_CYCLE_MESSAGE });
+    problems.push({ where: 'template', message: NEXT_CYCLE_MESSAGE });
   }
 
   return problems;
@@ -359,6 +353,4 @@ const hasNextEdgeCycle = (keys: Set<string>, adj: Map<string, string[]>): boolea
 };
 
 export const graphStructureError = (problems: LintProblem[]): string | null =>
-  problems.length
-    ? problems.map((p) => (p.where ? `${p.where}: ${p.message}` : p.message)).join("\n")
-    : null;
+  problems.length ? problems.map(p => (p.where ? `${p.where}: ${p.message}` : p.message)).join('\n') : null;

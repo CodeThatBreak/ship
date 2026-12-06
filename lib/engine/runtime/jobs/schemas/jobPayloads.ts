@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
 /**
  * JSONB payload schemas per job kind (step 03). Enqueue validates; the
@@ -10,7 +10,7 @@ import { z } from "zod";
 
 /** A generic-hook delivery snapshot: the hook binding at enqueue time. */
 export const hookDeliveryPayloadSchema = z.object({
-  source: z.literal("hook"),
+  source: z.literal('hook'),
   hookId: z.string().min(1),
   /** snapshot of the hook binding (template start vs node resume) */
   templateId: z.string().nullable(),
@@ -22,11 +22,11 @@ export const hookDeliveryPayloadSchema = z.object({
 
 /** A GitLab webhook delivery: the raw event body (the host adapter re-parses). */
 export const gitlabDeliveryPayloadSchema = z.object({
-  source: z.literal("gitlab"),
+  source: z.literal('gitlab'),
   body: z.unknown(),
 });
 
-export const webhookDeliveryPayloadSchema = z.discriminatedUnion("source", [
+export const webhookDeliveryPayloadSchema = z.discriminatedUnion('source', [
   hookDeliveryPayloadSchema,
   gitlabDeliveryPayloadSchema,
 ]);

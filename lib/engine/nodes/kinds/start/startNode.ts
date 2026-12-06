@@ -1,16 +1,13 @@
-import "server-only";
+import 'server-only';
 
 // ── the flow entry node ──────────────────────────────────────────────────────
-import { NodeDefinition, type FlowCtx, type NodeTriggerRun, type RunOutcome } from "../../shared/nodeSharedExports";
-import type { RecoveryResult } from "../../shared/types/recovery";
-import type { NodeCapabilities } from "../../shared/capabilities";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import { StartPayload } from "./schema";
-import { StartContractConfigSchema } from "@/modules/startContract/schemas";
-import {
-  parseStartContract,
-  validateAgainstContract,
-} from "@/modules/startContract/utils";
+import { NodeDefinition, type FlowCtx, type NodeTriggerRun, type RunOutcome } from '../../shared/nodeSharedExports';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import type { NodeCapabilities } from '../../shared/capabilities';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { StartPayload } from './schema';
+import { StartContractConfigSchema } from '@/modules/startContract/schemas';
+import { parseStartContract, validateAgainstContract } from '@/modules/startContract/utils';
 
 /**
  * The Start node — a template's entry point. It carries the branch trigger
@@ -32,13 +29,13 @@ import {
 
 export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
   readonly key = NODE_KEYS.START;
-  readonly label = "Start";
+  readonly label = 'Start';
   readonly promptKeys = [] as const;
   /** ahead of the plan node (10) so graphs display flow entry first */
   readonly order = 5;
   override readonly edges = [] as const;
   override readonly isEntry = true;
-  override readonly capabilities: NodeCapabilities = { panelTitle: "Flow start" };
+  override readonly capabilities: NodeCapabilities = { panelTitle: 'Flow start' };
   /** nothing to recover — it just completes */
   override readonly retryable = false;
 
@@ -59,7 +56,7 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
   async run(ctx: FlowCtx, input: StartPayload, config: Record<string, unknown>): Promise<RunOutcome> {
     const fields = parseStartContract(config);
     let output: Record<string, unknown> = {};
-    let event = "Flow started";
+    let event = 'Flow started';
     if (fields.length) {
       const v = validateAgainstContract(fields, input);
       if (!v.ok) {
@@ -68,21 +65,19 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
         throw new Error(`start contract violated — ${v.error}`);
       }
       output = v.values;
-      event = `Flow started — publishing ${Object.keys(output).join(", ") || "no values"}`;
+      event = `Flow started — publishing ${Object.keys(output).join(', ') || 'no values'}`;
     }
     return await this.applyOutcome(ctx, {
       output,
-      status: "done",
+      status: 'done',
       event,
-      reply: fields.length
-        ? `Flow started with ${Object.keys(output).length} input value(s).`
-        : "Flow started.",
+      reply: fields.length ? `Flow started with ${Object.keys(output).length} input value(s).` : 'Flow started.',
     });
   }
 
   /** Nothing to recover — a start run finishing while the server was down is
    *  just done (the node already completes synchronously in one stage). */
   async recover(): Promise<RecoveryResult> {
-    return { kind: "recovered" };
+    return { kind: 'recovered' };
   }
 }

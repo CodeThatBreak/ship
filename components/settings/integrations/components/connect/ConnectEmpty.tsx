@@ -1,11 +1,12 @@
-"use client";
-import {
-  Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle,
-} from "@/components/ui/empty";
-import { ConnectButton } from "./ConnectButton";
+'use client';
+import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty';
+import { ConnectButton } from './ConnectButton';
 
 export function ConnectEmpty({
-  icon, title, description, onConnect,
+  icon,
+  title,
+  description,
+  onConnect,
 }: {
   icon: React.ReactNode;
   title: string;

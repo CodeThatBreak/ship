@@ -1,18 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_KEYS } from "../../constants/nodeKeys";
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { NotFoundError, ValidationError } from "../../../errors";
-import { TRIGGER_SOURCE } from "../../runtime/triggers/constants/triggerSources";
-import { configNumber } from "../../templates/nodeConfig";
-import type { CommitError } from "../kinds/mergeRequest/mergeRequestExports";
-import { JobQueue } from "../../runtime/jobs/jobQueue";
-import { MrCreateHandler } from "../../runtime/jobs/mrCreateHandler";
-import { JOB_KIND } from "../../runtime/jobs/constants/jobVocabulary";
-import { mrCreateDedupKey } from "../../runtime/jobs/utils/jobDedupKeys";
-import type { ChangeRequest } from "../../ports/gitHost";
-import type { TriggerResult, TriggerSource } from "../../runtime/triggers/types/triggerGateway";
-import type { ChainHost } from "./types/chainHost";
+import { NODE_KEYS } from '../../constants/nodeKeys';
+import { NODE_STATUS } from '../../constants/nodeStatus';
+import { NotFoundError, ValidationError } from '../../../errors';
+import { TRIGGER_SOURCE } from '../../runtime/triggers/constants/triggerSources';
+import { configNumber } from '../../templates/nodeConfig';
+import type { CommitError } from '../kinds/mergeRequest/mergeRequestExports';
+import { JobQueue } from '../../runtime/jobs/jobQueue';
+import { MrCreateHandler } from '../../runtime/jobs/mrCreateHandler';
+import { JOB_KIND } from '../../runtime/jobs/constants/jobVocabulary';
+import { mrCreateDedupKey } from '../../runtime/jobs/utils/jobDedupKeys';
+import type { ChangeRequest } from '../../ports/gitHost';
+import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';
+import type { ChainHost } from './types/chainHost';
 
 /**
  * The SDLC builtin chain (pristine plan §2.2): the flow actions that drive the
@@ -69,12 +69,17 @@ export class SdlcChain {
     this.host.bg(flowId, null, async () => {
       const gate = await this.host.gateKey(flowId);
       const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
-      const maxAttempts = configNumber(
-        await this.host.nodeConfigFor(flowId, buildKey), "max_commit_fix_attempts", 2);
+      const maxAttempts = configNumber(await this.host.nodeConfigFor(flowId, buildKey), 'max_commit_fix_attempts', 2);
       const approvalRequired = await this.host.requiresApproval(flowId, buildKey);
       const jobs = new JobQueue();
       const outcome = await this.dispatchJournaledMrCreate(
-        flowId, buildKey, gate, reviewKey, maxAttempts, approvalRequired, jobs,
+        flowId,
+        buildKey,
+        gate,
+        reviewKey,
+        maxAttempts,
+        approvalRequired,
+        jobs
       );
       if (outcome == null) return;
       await this.host.advanceFrom(flowId, buildKey);
@@ -94,7 +99,7 @@ export class SdlcChain {
     reviewKey: string | null,
     maxAttempts: number,
     approvalRequired: boolean,
-    jobs: JobQueue,
+    jobs: JobQueue
   ): Promise<ChangeRequest | null> {
     // C4 (build-standalone-flows.md): the build's recorded input carries the
     // `branchName` the whole build ran on — the named-MR path's target
@@ -123,7 +128,7 @@ export class SdlcChain {
     if (!job) return null;
     try {
       return await new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
-        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error),
+        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
       ).handle(job);
     } catch (e: unknown) {
       await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
@@ -142,7 +147,7 @@ export class SdlcChain {
     const input = await this.host.nodeInput(flowId, buildKey);
     if (!input) return null;
     const branchName: unknown = input.branchName;
-    if (typeof branchName !== "string" || branchName.length === 0) return null;
+    if (typeof branchName !== 'string' || branchName.length === 0) return null;
     return branchName;
   }
 
@@ -162,13 +167,16 @@ export class SdlcChain {
     attempt: number,
     maxAttempts: number,
     approvalRequired: boolean,
-    error: CommitError,
+    error: CommitError
   ): Promise<void> {
-    await this.host.emitLifecycle(flowId, buildKey,
-            `push rejected — running a commit-fix agent on the build step (attempt ${attempt}/${maxAttempts})`,
-            { nodeKey: buildKey });
+    await this.host.emitLifecycle(
+      flowId,
+      buildKey,
+      `push rejected — running a commit-fix agent on the build step (attempt ${attempt}/${maxAttempts})`,
+      { nodeKey: buildKey }
+    );
     // declared effect claim: approved/done → running (fresh attempt token)
-    await this.host.claimNode(flowId, buildKey, "commitFix");
+    await this.host.claimNode(flowId, buildKey, 'commitFix');
     try {
       await this.host.runNode(flowId, buildKey, {
         plan: null,
@@ -188,7 +196,7 @@ export class SdlcChain {
       // fix run — or any terminal the run published outside those — is left
       // untouched; the old unconditional "back to approved" hid real
       // outcomes (step-02 risk item, covered by the characterization tests).
-      await this.host.setNodeStatus(flowId, buildKey, "commitFixHandback", {
+      await this.host.setNodeStatus(flowId, buildKey, 'commitFixHandback', {
         toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
       });
     }
@@ -214,7 +222,7 @@ export class SdlcChain {
     source: TriggerSource = TRIGGER_SOURCE.UI,
     branch?: string,
     message?: string,
-    nodeKey?: string,
+    nodeKey?: string
   ): Promise<TriggerResult> {
     if (nodeKey !== undefined) {
       const pipelineKeys = await this.host.keysOfType(flowId, NODE_KEYS.PIPELINE);
@@ -223,18 +231,21 @@ export class SdlcChain {
       }
     }
     const gate = nodeKey === undefined ? await this.host.gateKey(flowId) : nodeKey;
-    if (!gate) throw new Error("this flow template has no pipeline gate node");
+    if (!gate) throw new Error('this flow template has no pipeline gate node');
     const result = await this.host.claimTrigger({
       flowId,
       nodeKey: gate,
       source,
-      key: "manualStage",
+      key: 'manualStage',
       chainKeys: await this.host.chainKeys(flowId),
     });
     if (!result.started) return result;
     this.host.bg(flowId, gate, async () => {
       await this.host.runNode(flowId, gate, {
-        branchName: branch ?? null, pipelineId: pipelineId ?? null, message: message ?? null, model: model ?? null,
+        branchName: branch ?? null,
+        pipelineId: pipelineId ?? null,
+        message: message ?? null,
+        model: model ?? null,
       });
       await this.host.postTerminal(flowId, gate);
     });
@@ -254,21 +265,23 @@ export class SdlcChain {
     flowId: string,
     model?: string,
     source: TriggerSource = TRIGGER_SOURCE.UI,
-    branch?: string,
+    branch?: string
   ): Promise<TriggerResult> {
     const resolveKey = await this.host.keyOfRole(flowId, NODE_KEYS.RESOLVE);
-    if (!resolveKey) throw new NotFoundError("node", "resolve");
+    if (!resolveKey) throw new NotFoundError('node', 'resolve');
     const result = await this.host.claimTrigger({
       flowId,
       nodeKey: resolveKey,
       source,
-      key: "manualResolve",
+      key: 'manualResolve',
       chainKeys: await this.host.chainKeys(flowId),
     });
     if (!result.started) return result;
     this.host.bg(flowId, resolveKey, async () => {
       await this.host.runNode(flowId, resolveKey, {
-        instructions: null, branchName: branch ?? null, model: model ?? null,
+        instructions: null,
+        branchName: branch ?? null,
+        model: model ?? null,
       });
       await this.host.postTerminal(flowId, resolveKey);
     });
@@ -289,25 +302,26 @@ export class SdlcChain {
     flowId: string,
     model?: string,
     source: TriggerSource = TRIGGER_SOURCE.UI,
-    branch?: string,
+    branch?: string
   ): Promise<TriggerResult> {
     const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
-    if (!reviewKey) throw new NotFoundError("node", "review");
+    if (!reviewKey) throw new NotFoundError('node', 'review');
     const result = await this.host.claimTrigger({
       flowId,
       nodeKey: reviewKey,
       source,
-      key: "manualStage",
+      key: 'manualStage',
       chainKeys: await this.host.chainKeys(flowId),
     });
     if (!result.started) return result;
     this.host.bg(flowId, reviewKey, async () => {
       await this.host.runNode(flowId, reviewKey, {
-        instructions: null, branchName: branch ?? null, model: model ?? null,
+        instructions: null,
+        branchName: branch ?? null,
+        model: model ?? null,
       });
       await this.host.postTerminal(flowId, reviewKey);
     });
     return result;
   }
 }
-

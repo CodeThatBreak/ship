@@ -1,6 +1,6 @@
-import { RUN_MODE } from "@/constants/execution";
-import { FakeAgentPort } from "@/lib/engine/ports/agentPort/fakeAgentPort";
-import { agentPortRegistry } from "@/lib/engine/ports/agentPort";
+import { RUN_MODE } from '@/constants/execution';
+import { FakeAgentPort } from '@/lib/engine/ports/agentPort/fakeAgentPort';
+import { agentPortRegistry } from '@/lib/engine/ports/agentPort';
 
 /**
  * The characterization-test adapter over the promoted fake agent port
@@ -10,7 +10,7 @@ import { agentPortRegistry } from "@/lib/engine/ports/agentPort";
  * `forMode("cloud")` resolves it after `default_harness` is set.
  */
 export { FakeAgentPort };
-export type { AgentCall } from "@/lib/engine/ports/agentPort/types/fakeAgentPort";
+export type { AgentCall } from '@/lib/engine/ports/agentPort/types/fakeAgentPort';
 
 /**
  * Register a fresh fake into the global registry and select it as the default
@@ -21,8 +21,8 @@ export type { AgentCall } from "@/lib/engine/ports/agentPort/types/fakeAgentPort
  */
 export const registerFakeAgentPort = (setDefaultHarness: (value: string) => void): FakeAgentPort => {
   const fake = new FakeAgentPort({
-    kind: "fake-overhaul",
-    harness: "fake-overhaul",
+    kind: 'fake-overhaul',
+    harness: 'fake-overhaul',
     execMode: RUN_MODE.CLOUD,
   });
   agentPortRegistry.register(fake);

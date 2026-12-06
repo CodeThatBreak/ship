@@ -1,25 +1,25 @@
-"use client";
-import { useEffect, useRef } from "react";
-import { useEditor, type Editor } from "@tiptap/react";
-import { Extension } from "@tiptap/core";
-import type { Extension as CoreExtension } from "@tiptap/core";
-import StarterKit from "@tiptap/starter-kit";
-import { Plugin } from "@tiptap/pm/state";
-import { Decoration, DecorationSet } from "@tiptap/pm/view";
-import { cn } from "@/lib/utils";
-import { refColorClass } from "../../../../../variables";
+'use client';
+import { useEffect, useRef } from 'react';
+import { useEditor, type Editor } from '@tiptap/react';
+import { Extension } from '@tiptap/core';
+import type { Extension as CoreExtension } from '@tiptap/core';
+import StarterKit from '@tiptap/starter-kit';
+import { Plugin } from '@tiptap/pm/state';
+import { Decoration, DecorationSet } from '@tiptap/pm/view';
+import { cn } from '@/lib/utils';
+import { refColorClass } from '../../../../../variables';
 
 const textToHtml = (text: string): string => {
-  const escape = (l: string) =>
-    l.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
-  return (text ?? "").split("\n").map((l) => `<p>${escape(l)}</p>`).join("");
+  const escape = (l: string) => l.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return (text ?? '')
+    .split('\n')
+    .map(l => `<p>${escape(l)}</p>`)
+    .join('');
 };
 
-function refHighlightFactory(
-  invalid: { current: Record<string, string> | undefined },
-): CoreExtension {
+function refHighlightFactory(invalid: { current: Record<string, string> | undefined }): CoreExtension {
   return Extension.create({
-    name: "refHighlight",
+    name: 'refHighlight',
     addProseMirrorPlugins() {
       return [
         new Plugin({
@@ -31,14 +31,14 @@ function refHighlightFactory(
                 for (const m of node.text.matchAll(/\{\{([^{}]+)\}\}/g)) {
                   const start = pos + (m.index ?? 0);
                   const ref = m[1].trim();
-                  const classes = ["prompt-var", refColorClass(ref)];
+                  const classes = ['prompt-var', refColorClass(ref)];
                   const problem = invalid.current?.[ref];
-                  if (problem) classes.push("prompt-var-invalid");
+                  if (problem) classes.push('prompt-var-invalid');
                   decos.push(
                     Decoration.inline(start, start + m[0].length, {
-                      class: classes.join(" "),
+                      class: classes.join(' '),
                       ...(problem ? { title: problem } : {}),
-                    }),
+                    })
                   );
                 }
               });
@@ -94,18 +94,18 @@ export const usePromptEditor = ({
     immediatelyRender: false,
     editorProps: {
       attributes: {
-        role: "textbox",
-        ...(ariaLabel ? { "aria-label": ariaLabel } : {}),
-        "aria-multiline": "true",
+        role: 'textbox',
+        ...(ariaLabel ? { 'aria-label': ariaLabel } : {}),
+        'aria-multiline': 'true',
         class: cn(
-          "min-h-[120px] max-h-[320px] overflow-y-auto w-full rounded-lg border border-border bg-card px-3 py-2",
-          "text-[12.5px] leading-relaxed outline-none focus:border-info/60",
-          className,
+          'min-h-[120px] max-h-[320px] overflow-y-auto w-full rounded-lg border border-border bg-card px-3 py-2',
+          'text-[12.5px] leading-relaxed outline-none focus:border-info/60',
+          className
         ),
       },
     },
     onUpdate: ({ editor: ed }) => {
-      const text = ed.getText({ blockSeparator: "\n" });
+      const text = ed.getText({ blockSeparator: '\n' });
       lastEmitted.current = text;
       onChange(text);
     },

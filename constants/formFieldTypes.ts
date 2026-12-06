@@ -1,9 +1,9 @@
 export const FORM_FIELD_TYPES = {
-  STRING: "string",
-  NUMBER: "number",
-  BOOLEAN: "boolean",
-  OBJECT: "object",
-  ARRAY: "array",
+  STRING: 'string',
+  NUMBER: 'number',
+  BOOLEAN: 'boolean',
+  OBJECT: 'object',
+  ARRAY: 'array',
 } as const;
 
 export const FORM_FIELD_TYPE_VALUES = [

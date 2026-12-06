@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx, NodeDefinition } from "../../nodes/shared/nodeSharedExports";
-import type { TransitionKey } from "../../runtime/transitions/types/transitions";
-import type { TriggerResult, TriggerSource } from "../../runtime/triggers/types/triggerGateway";
+import type { FlowCtx, NodeDefinition } from '../../nodes/shared/nodeSharedExports';
+import type { TransitionKey } from '../../runtime/transitions/types/transitions';
+import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';
 
 /**
  * The orchestrator surface {@link FlowChatService} drives — the engine

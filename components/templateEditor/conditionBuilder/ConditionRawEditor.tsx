@@ -1,14 +1,10 @@
-"use client";
-import { Button } from "../../ui/button";
-import { ExpressionInput } from "./ExpressionInput";
-import {
-  DEFAULT_RAW_SCOPE_HINT,
-  RAW_EXPRESSION_PLACEHOLDER,
-  RAW_SCOPE_HINTS,
-} from "./constants";
-import type { VarGroup } from "../variables";
-import type { DecomposedCondition } from "./useConditionState";
-import type { PreviewScope } from "./types";
+'use client';
+import { Button } from '../../ui/button';
+import { ExpressionInput } from './ExpressionInput';
+import { DEFAULT_RAW_SCOPE_HINT, RAW_EXPRESSION_PLACEHOLDER, RAW_SCOPE_HINTS } from './constants';
+import type { VarGroup } from '../variables';
+import type { DecomposedCondition } from './useConditionState';
+import type { PreviewScope } from './types';
 
 export const ConditionRawEditor = ({
   rawDraft,
@@ -39,12 +35,7 @@ export const ConditionRawEditor = ({
       <div className="flex items-center justify-between gap-2">
         <span className="text-[11.5px] text-muted-foreground">Raw expression</span>
         {rawDecomposed && (
-          <Button
-            variant="link"
-            size="xs"
-            className="h-auto px-0 text-info"
-            onClick={onBuildVisually}
-          >
+          <Button variant="link" size="xs" className="h-auto px-0 text-info" onClick={onBuildVisually}>
             Back to builder
           </Button>
         )}

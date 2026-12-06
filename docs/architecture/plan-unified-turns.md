@@ -6,10 +6,10 @@ All plan-mode agent turns go through one user-facing send — `POST /api/flows/:
 
 Routing depends only on whether a published plan artifact exists:
 
-| State | Turn kind | Prompt |
-| --- | --- | --- |
+| State                | Turn kind     | Prompt                                                                       |
+| -------------------- | ------------- | ---------------------------------------------------------------------------- |
 | No plan artifact yet | `pre-publish` | `plan` template, with the user message as the editable body (`promptIsBody`) |
-| Plan artifact exists | `whole` | `plan_refine`, with the developer message in `{{dev.message}}` |
+| Plan artifact exists | `whole`       | `plan_refine`, with the developer message in `{{dev.message}}`               |
 
 `PlanNode.turn()` records the resolved turn kind, user message, pre-claim status and exact prompt in `nodes.input` (`PlanInput`) so a retry or recovery can replay the same turn.
 

@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowRow } from "../../../db/rows";
-import type { TransitionAuthority } from "../transitions/nodeTransitions";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import type { WaitStore } from "../waits/waitStore";
-import { deadUpstreamKey } from "./utils/deadUpstream";
+import type { FlowRow } from '../../../db/rows';
+import type { TransitionAuthority } from '../transitions/nodeTransitions';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import type { WaitStore } from '../waits/waitStore';
+import { deadUpstreamKey } from './utils/deadUpstream';
 
 /**
  * WaitingHandler — the `waiting` rows of the reconcile matrix: an expired
@@ -22,18 +22,18 @@ export class WaitingHandler {
   constructor(
     private readonly transitions: TransitionAuthority,
     private readonly events: TransitionEvents,
-    private readonly waits: WaitStore,
+    private readonly waits: WaitStore
   ) {}
 
   async handle(flow: FlowRow, node: { nodeKey: string; waitDue: boolean }): Promise<void> {
     const deadUpstream = await deadUpstreamKey(flow.id, node.nodeKey);
     if (deadUpstream) {
-      const applied = await this.transitions.apply(flow.id, node.nodeKey, "cancel");
+      const applied = await this.transitions.apply(flow.id, node.nodeKey, 'cancel');
       if (applied) {
         await this.events.error(
           flow.id,
           node.nodeKey,
-          `${node.nodeKey}: upstream ${deadUpstream} failed while it was waiting — retry ${deadUpstream} to continue`,
+          `${node.nodeKey}: upstream ${deadUpstream} failed while it was waiting — retry ${deadUpstream} to continue`
         );
       }
       return;

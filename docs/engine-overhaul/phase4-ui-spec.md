@@ -11,7 +11,7 @@ AGENTS.md §2.8 (every async UI has loading, error and empty states) and §2.9.
   "Resolve comments" button dispatches `action(FLOW_ACTION.RESOLVE, { model: model || undefined })`
   — no branch entry point. `ResolveInput.branchName` exists and the `resolve` action's
   `branch` passthrough is landed (Phase 1 Pass B, C-R1 — `tests/engine-overhaul/
-  resolveBranchAction.test.ts` pins the engine side).
+resolveBranchAction.test.ts` pins the engine side).
 - The context (`components/flows/panels/context.ts`): `action(a, payload)` posts
   `{ action, ...payload }` to `/api/flows/:id/action` (`useFlowMutation`); `actionPending`
   and `actionError` are exposed. **Errors already surface through `PanelShell`**

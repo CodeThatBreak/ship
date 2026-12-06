@@ -10,26 +10,26 @@
  * explicit connectionString so `.env`'s DATABASE_URL can never leak the wrong
  * database into a seed run.
  */
-import { PrismaClient } from "@prisma/client";
-import { PrismaPg } from "@prisma/adapter-pg";
-import fs from "fs";
-import path from "path";
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import fs from 'fs';
+import path from 'path';
 
 // ── target vocabulary (mirrors lib/config.ts DatabaseConfig) ─────────────────
 
 /** Demo/dev database — the sanctioned default seed target. */
-export const DEMO_DB_NAME = "devflow";
+export const DEMO_DB_NAME = 'devflow';
 
 /** Test database — disposable, truncated by the test harness; allowed for dev. */
-export const TEST_DB_NAME = "devflow_test";
+export const TEST_DB_NAME = 'devflow_test';
 
 /** Production database — never a seed/migration target. */
-export const PROD_DB_NAME = "devflow_prod";
+export const PROD_DB_NAME = 'devflow_prod';
 
 /** Demo/dev URL — mirrors DatabaseConfig.demoUrl()'s default. */
-export const DEFAULT_DEMO_URL = "postgresql://devflow:devflow@localhost:5432/devflow";
+export const DEFAULT_DEMO_URL = 'postgresql://devflow:devflow@localhost:5432/devflow';
 
-const ALLOW_NON_DEMO_FLAG = "--allow-non-demo-db";
+const ALLOW_NON_DEMO_FLAG = '--allow-non-demo-db';
 
 /**
  * Parse the database name out of a Postgres connection string. Falls back to a
@@ -37,10 +37,10 @@ const ALLOW_NON_DEMO_FLAG = "--allow-non-demo-db";
  */
 export function databaseNameFromUrl(url) {
   try {
-    return decodeURIComponent(new URL(url).pathname.replace(/^\//, "").split("?")[0]);
+    return decodeURIComponent(new URL(url).pathname.replace(/^\//, '').split('?')[0]);
   } catch {
     const match = /\/([^/?]+)(?:\?.*)?$/.exec(url);
-    return match ? decodeURIComponent(match[1]) : "";
+    return match ? decodeURIComponent(match[1]) : '';
   }
 }
 
@@ -51,8 +51,7 @@ export function databaseNameFromUrl(url) {
  */
 export function resolveSeedUrl(options = {}) {
   const allowNonDemo =
-    options.allowNonDemo ??
-    (process.argv.includes(ALLOW_NON_DEMO_FLAG) || process.env.SEED_ALLOW_NON_DEMO_DB === "1");
+    options.allowNonDemo ?? (process.argv.includes(ALLOW_NON_DEMO_FLAG) || process.env.SEED_ALLOW_NON_DEMO_DB === '1');
 
   const url = (options.url ?? process.env.DATABASE_URL ?? DEFAULT_DEMO_URL).trim();
   const name = databaseNameFromUrl(url);
@@ -64,7 +63,7 @@ export function resolveSeedUrl(options = {}) {
   if (name === PROD_DB_NAME) {
     console.error(
       `Refusing to seed the production database (${PROD_DB_NAME}).\n` +
-        `Seed scripts target the demo database (${DEMO_DB_NAME}) only — mock data must not reach production.`,
+        `Seed scripts target the demo database (${DEMO_DB_NAME}) only — mock data must not reach production.`
     );
     process.exit(1);
   }
@@ -72,7 +71,7 @@ export function resolveSeedUrl(options = {}) {
     console.error(
       `Refusing to seed database "${name}".\n` +
         `Only the demo database (${DEMO_DB_NAME}) or the disposable test database (${TEST_DB_NAME}) is allowed.\n` +
-        `Point DATABASE_URL there, or pass ${ALLOW_NON_DEMO_FLAG} (dangerous).`,
+        `Point DATABASE_URL there, or pass ${ALLOW_NON_DEMO_FLAG} (dangerous).`
     );
     process.exit(1);
   }
@@ -93,9 +92,8 @@ export function openSeedPrisma(options = {}) {
 }
 
 export const now = () => new Date();
-export const minsAgo = (m) => new Date(Date.now() - m * 60_000);
-export const uid = (p = "") =>
-  p + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
+export const minsAgo = m => new Date(Date.now() - m * 60_000);
+export const uid = (p = '') => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 9);
 
 // ── flow deletion (mirrors FlowEngine.delete / FLOW_CHILD_TABLES) ────────────
 
@@ -106,9 +104,7 @@ export const uid = (p = "") =>
  */
 export async function deleteFlowCascadePg(prisma, flowId) {
   const ids = [flowId];
-  const hookIds = (
-    await prisma.hook.findMany({ where: { flowId: { in: ids } }, select: { id: true } })
-  ).map((h) => h.id);
+  const hookIds = (await prisma.hook.findMany({ where: { flowId: { in: ids } }, select: { id: true } })).map(h => h.id);
 
   await prisma.$transaction([
     prisma.planStep.deleteMany({ where: { flowId: { in: ids } } }),
@@ -119,9 +115,7 @@ export async function deleteFlowCascadePg(prisma, flowId) {
     prisma.comment.deleteMany({ where: { flowId: { in: ids } } }),
     prisma.branch.deleteMany({ where: { flowId: { in: ids } } }),
     prisma.node.deleteMany({ where: { flowId: { in: ids } } }),
-    ...(hookIds.length
-      ? [prisma.hookDelivery.deleteMany({ where: { hookId: { in: hookIds } } })]
-      : []),
+    ...(hookIds.length ? [prisma.hookDelivery.deleteMany({ where: { hookId: { in: hookIds } } })] : []),
     prisma.hook.deleteMany({ where: { OR: [{ flowId: { in: ids } }, { id: { in: hookIds } }] } }),
     prisma.flow.deleteMany({ where: { id: { in: ids } } }),
   ]);
@@ -151,24 +145,24 @@ export async function deleteTaskDemoFlows(prisma, taskId, flowIds) {
  * (tests/seedDb.test.ts asserts they match).
  */
 export const FLOW_CHILD_TABLES = [
-  "plan_steps",
-  "events",
-  "messages",
-  "runs",
-  "artifacts",
-  "comments",
-  "branches",
-  "nodes",
-  "hooks",
+  'plan_steps',
+  'events',
+  'messages',
+  'runs',
+  'artifacts',
+  'comments',
+  'branches',
+  'nodes',
+  'hooks',
 ];
 
 /** Demo/dev DB file — legacy sqlite default (pre step-01). */
-export const DEMO_DB_REL = "./data/devflow.db";
+export const DEMO_DB_REL = './data/devflow.db';
 
 /** Production DB file — legacy sqlite default (pre step-01). */
-export const PROD_DB_REL = "./data/devflow.prod.db";
+export const PROD_DB_REL = './data/devflow.prod.db';
 
-const canonicalPath = (filePath) => {
+const canonicalPath = filePath => {
   try {
     return fs.realpathSync(filePath);
   } catch {
@@ -183,9 +177,7 @@ const canonicalPath = (filePath) => {
  */
 export function resolveSeedDb(root, options = {}) {
   const allowNonDemo =
-    options.allowNonDemo ??
-    (process.argv.includes(ALLOW_NON_DEMO_FLAG) ||
-      process.env.SEED_ALLOW_NON_DEMO_DB === "1");
+    options.allowNonDemo ?? (process.argv.includes(ALLOW_NON_DEMO_FLAG) || process.env.SEED_ALLOW_NON_DEMO_DB === '1');
 
   const file = path.resolve(root, process.env.DATABASE_PATH ?? DEMO_DB_REL);
   const prod = path.resolve(root, PROD_DB_REL);
@@ -194,7 +186,7 @@ export function resolveSeedDb(root, options = {}) {
   if (canonicalPath(file) === canonicalPath(prod)) {
     console.error(
       `Refusing to seed the production DB (${prod}).\n` +
-        `Seed scripts target the demo DB (${demo}) only — mock data must not reach production.`,
+        `Seed scripts target the demo DB (${demo}) only — mock data must not reach production.`
     );
     process.exit(1);
   }
@@ -202,7 +194,7 @@ export function resolveSeedDb(root, options = {}) {
   if (!allowNonDemo && canonicalPath(file) !== canonicalPath(demo)) {
     console.error(
       `Refusing to seed ${file}.\n` +
-        `Only the demo database (${demo}) is allowed. Set DATABASE_PATH to that path, or pass ${ALLOW_NON_DEMO_FLAG} (dangerous).`,
+        `Only the demo database (${demo}) is allowed. Set DATABASE_PATH to that path, or pass ${ALLOW_NON_DEMO_FLAG} (dangerous).`
     );
     process.exit(1);
   }
@@ -224,5 +216,5 @@ export function deleteFlowCascade(db, flowId) {
       db.prepare(`DELETE FROM ${table} WHERE flow_id=?`).run(fid);
     }
   }
-  db.prepare(`DELETE FROM flows WHERE id IN (${ids.map(() => "?").join(",")})`).run(...ids);
+  db.prepare(`DELETE FROM flows WHERE id IN (${ids.map(() => '?').join(',')})`).run(...ids);
 }

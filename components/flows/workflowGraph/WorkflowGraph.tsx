@@ -35,22 +35,18 @@ export default function WorkflowGraph({
 }) {
   const graphQuery = useGraphDef(flowId ?? '');
   const graphDef = graphQuery.data;
-  const keys = useMemo(() => nodes.map((n) => n.nodeKey), [nodes]);
+  const keys = useMemo(() => nodes.map(n => n.nodeKey), [nodes]);
   const graphReady = !graphQuery.isPending && !graphQuery.isPlaceholderData;
-  const { ref: surfaceRef, width: surfaceWidth } = useGraphWidth<HTMLDivElement>(
-    keys.length > 0 && graphReady,
-  );
+  const { ref: surfaceRef, width: surfaceWidth } = useGraphWidth<HTMLDivElement>(keys.length > 0 && graphReady);
   const edges = useMemo(() => graphDef?.edges ?? [], [graphDef?.edges]);
   const layoutSignature = useMemo(
     () =>
-      keys.length === 0
-        ? ''
-        : `${keys.join('\0')}\n${edges.map(([a, b, label]) => `${a}\t${b}\t${label}`).join('\n')}`,
-    [keys, edges],
+      keys.length === 0 ? '' : `${keys.join('\0')}\n${edges.map(([a, b, label]) => `${a}\t${b}\t${label}`).join('\n')}`,
+    [keys, edges]
   );
   const layoutGraph = useMemo(
     () => (layoutSignature ? layout(keys, edges, surfaceWidth || undefined) : null),
-    [layoutSignature, keys, edges, surfaceWidth],
+    [layoutSignature, keys, edges, surfaceWidth]
   );
 
   if (!keys.length) return null;
@@ -68,10 +64,7 @@ export default function WorkflowGraph({
   // pending — a smaller dagre layout (single-row graphs come out under the
   // fixed skeleton height) would otherwise collapse the band on resolve and
   // shift the content below it up (§2.8)
-  const height = Math.max(
-    Math.max(...keys.map(k => g.node(k).y)) + H / 2 + 12,
-    GRAPH_SKELETON_HEIGHT,
-  );
+  const height = Math.max(Math.max(...keys.map(k => g.node(k).y)) + H / 2 + 12, GRAPH_SKELETON_HEIGHT);
   const positions = new Map(keys.map(k => [k, { x: g.node(k).x, y: g.node(k).y } satisfies NodePosition]));
   const meta = graphDef?.meta ?? {};
 
@@ -100,10 +93,7 @@ export default function WorkflowGraph({
           onSelect={onSelect}
         />
       ))}
-      <GraphStatusChips
-        isError={graphQuery.isError}
-        onRetry={() => void graphQuery.refetch()}
-      />
+      <GraphStatusChips isError={graphQuery.isError} onRetry={() => void graphQuery.refetch()} />
     </div>
   );
 }

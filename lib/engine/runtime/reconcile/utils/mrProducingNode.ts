@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import { nodeRegistry } from "../../../nodes/registry";
-import { templateStore } from "../../../templates/templateStore";
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { nodeRegistry } from '../../../nodes/registry';
+import { templateStore } from '../../../templates/templateStore';
 
 /**
  * Whether a node is an MR-producing one — the reconcile matrix's scope guard

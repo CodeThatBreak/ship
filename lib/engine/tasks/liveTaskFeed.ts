@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { pinnedProcessService } from "@/lib/composition/processServices";
-import { LiveTaskFeed } from "./liveTaskFeed/liveTaskFeed";
-import { taskRegistry } from "./registry";
+import { pinnedProcessService } from '@/lib/composition/processServices';
+import { LiveTaskFeed } from './liveTaskFeed/liveTaskFeed';
+import { taskRegistry } from './registry';
 
 /**
  * Shared live-task feed pin. Process-pinned via the process-services
@@ -14,7 +14,4 @@ import { taskRegistry } from "./registry";
  * surface (`liveTaskFeed`) is unchanged. Class files are pure
  * (classFilePurity arch test), so the instance is pinned here.
  */
-export const liveTaskFeed = pinnedProcessService(
-  "liveTaskFeed",
-  () => new LiveTaskFeed(taskRegistry),
-);
+export const liveTaskFeed = pinnedProcessService('liveTaskFeed', () => new LiveTaskFeed(taskRegistry));

@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The node configurator's Trigger tab: the start mode, the approval gate
  * (every kind — ApprovalGateField), the debounced quiet period, the auto
@@ -7,27 +7,26 @@
  */
 import { Input } from '../../../../ui/input';
 import { Field, FieldDescription, FieldLabel } from '../../../../ui/field';
-import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '../../../../ui/select';
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from '../../../../ui/select';
 import { TRIGGER_TYPES, WAIT_FOR_GROUPS, WAIT_FOR_SOURCES } from '../../../constants';
 import type { EditorNode } from '../../../types';
 import { ApprovalGateField } from './ApprovalGateField';
 import { SelectOption } from '@/components/shared/SelectOption';
 import { WebhookRequestExample } from './WebhookRequestExample';
-import {
-  contractFieldsOf,
-  withContextFields,
-} from './contract/utils/startContract';
+import { contractFieldsOf, withContextFields } from './contract/utils/startContract';
 import { startModeChange } from './startModeChange';
 
-export function TriggerTab({
-  node,
-  onChange,
-}: {
-  node: EditorNode;
-  onChange: (p: Partial<EditorNode>) => void;
-}) {
+export function TriggerTab({ node, onChange }: { node: EditorNode; onChange: (p: Partial<EditorNode>) => void }) {
   const t = node.trigger;
-  const source = WAIT_FOR_SOURCES.find((w) => w.value === t.wait_for);
+  const source = WAIT_FOR_SOURCES.find(w => w.value === t.wait_for);
   const contractFields = contractFieldsOf(node.config);
   return (
     <div className="grid gap-5">
@@ -35,7 +34,7 @@ export function TriggerTab({
         <FieldLabel htmlFor="node-trigger-type">Start this node</FieldLabel>
         <Select
           value={t.type}
-          onValueChange={(v) => {
+          onValueChange={v => {
             const next = v ?? t.type;
             if (next === t.type) return;
             const patch = startModeChange(t, next, contractFields);
@@ -66,20 +65,18 @@ export function TriggerTab({
       </Field>
       <ApprovalGateField
         approval={t.wait_for_approval === true}
-        disabled={t.type === "debounced"}
-        onChange={(next) => onChange({ trigger: { ...t, wait_for_approval: next } })}
+        disabled={t.type === 'debounced'}
+        onChange={next => onChange({ trigger: { ...t, wait_for_approval: next } })}
       />
-      {t.type === "debounced" && (
+      {t.type === 'debounced' && (
         <Field>
-          <FieldLabel htmlFor="node-trigger-quiet-period">
-            Wait for inactivity (minutes)
-          </FieldLabel>
+          <FieldLabel htmlFor="node-trigger-quiet-period">Wait for inactivity (minutes)</FieldLabel>
           <Input
             id="node-trigger-quiet-period"
             type="number"
             min={0}
             value={t.minutes ?? 10}
-            onChange={(e) =>
+            onChange={e =>
               onChange({
                 trigger: { ...t, minutes: Number(e.target.value) || 0 },
               })
@@ -90,14 +87,12 @@ export function TriggerTab({
       {/* wait-for events only make sense for an auto trigger — the other
           types decide their own start (user click / quiet period); the
           approval gate is independent of the start mode */}
-      {t.type === "auto" && (
+      {t.type === 'auto' && (
         <Field>
-          <FieldLabel htmlFor="node-trigger-wait-for">
-            Resume when
-          </FieldLabel>
+          <FieldLabel htmlFor="node-trigger-wait-for">Resume when</FieldLabel>
           <Select
             value={t.wait_for ?? null}
-            onValueChange={(v) => {
+            onValueChange={v => {
               const waitFor = (v as string) || undefined;
               const nextContract = withContextFields(contractFields, waitFor);
               const contractPatch =
@@ -121,15 +116,12 @@ export function TriggerTab({
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
-              {WAIT_FOR_GROUPS.map((g) => (
+              {WAIT_FOR_GROUPS.map(g => (
                 <SelectGroup key={g.label}>
                   <SelectLabel>{g.label}</SelectLabel>
-                  {g.sources.map((w) => (
+                  {g.sources.map(w => (
                     <SelectItem key={w.value} value={w.value}>
-                      <SelectOption
-                        label={w.label}
-                        description={w.description}
-                      />
+                      <SelectOption label={w.label} description={w.description} />
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -138,28 +130,22 @@ export function TriggerTab({
           </Select>
         </Field>
       )}
-      {t.wait_for === "webhook" && (
-        <WebhookRequestExample fields={contractFields} />
-      )}
-      {t.wait_for === "timer" && (
+      {t.wait_for === 'webhook' && <WebhookRequestExample fields={contractFields} />}
+      {t.wait_for === 'timer' && (
         <Field>
-          <FieldLabel htmlFor="node-trigger-timer">
-            Delay (minutes)
-          </FieldLabel>
+          <FieldLabel htmlFor="node-trigger-timer">Delay (minutes)</FieldLabel>
           <Input
             id="node-trigger-timer"
             type="number"
             min={0}
             value={t.minutes ?? 1}
-            onChange={(e) =>
+            onChange={e =>
               onChange({
                 trigger: { ...t, minutes: Number(e.target.value) || 0 },
               })
             }
           />
-          <FieldDescription>
-            Starts automatically after this delay.
-          </FieldDescription>
+          <FieldDescription>Starts automatically after this delay.</FieldDescription>
         </Field>
       )}
     </div>

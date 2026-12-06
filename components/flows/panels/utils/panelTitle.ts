@@ -1,4 +1,4 @@
-import type { Node } from "@/types/flow";
+import type { Node } from '@/types/flow';
 
 /** The panel header title: the node contract's panel title wins, then the
  *  template label override, the template's own display name, the instance key. */

@@ -1,5 +1,5 @@
 /** What a line in a parsed unified diff represents. */
-export type DiffLineType = "add" | "del" | "hunk" | "ctx";
+export type DiffLineType = 'add' | 'del' | 'hunk' | 'ctx';
 
 /** One line of a parsed unified diff. */
 export type DiffLine = { text: string; type: DiffLineType };

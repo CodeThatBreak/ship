@@ -1,7 +1,7 @@
-"use client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { patchSettings } from "../../queries";
+'use client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { patchSettings } from '../../queries';
 
 /**
  * Set or clear the Cursor API key (empty string disconnects). The key lives

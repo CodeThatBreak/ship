@@ -1,9 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowCtx, NodeDefinition } from "../nodes/shared/nodeSharedExports";
-import type { EngineNodeStatus } from "../constants/nodeStatus";
-import type { TransitionKey } from "./transitions/types/transitions";
-import type { TriggerResult, TriggerSource } from "./triggers/types/triggerGateway";
+import type { FlowCtx, NodeDefinition } from '../nodes/shared/nodeSharedExports';
+import type { EngineNodeStatus } from '../constants/nodeStatus';
+import type { TransitionKey } from './transitions/types/transitions';
+import type { TriggerResult, TriggerSource } from './triggers/types/triggerGateway';
 
 /** The keyed transition opts the engine's wrappers forward to the authority. */
 export type KeyedTransitionOpts = {
@@ -34,7 +34,7 @@ export type WaitStoreHost = {
   startNodeStage(
     flowId: string,
     nodeKey: string,
-    opts?: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource },
+    opts?: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource }
   ): Promise<void>;
 };
 

@@ -3,20 +3,12 @@
  * The node configurator drawer: identity header, shared configuration body,
  * and destructive action kept out of the editing flow.
  */
-import {
-  Sheet,
-  SheetBody,
-  SheetContent,
-} from '@/components/ui/sheet';
+import { Sheet, SheetBody, SheetContent } from '@/components/ui/sheet';
 import {
   NodeConfiguratorBody,
   type IncomingLink,
 } from '@/components/templateEditor/components/configurator/NodeConfigurator';
-import type {
-  EditorNode,
-  TaskProviderInfo,
-  EditorNodePatch,
-} from '@/components/templateEditor/types';
+import type { EditorNode, TaskProviderInfo, EditorNodePatch } from '@/components/templateEditor/types';
 import type { TriggerField } from '../../../../hooks/useInstanceContracts';
 import { EditorNodeDrawerFooter } from './components/EditorNodeDrawerFooter';
 import { EditorNodeDrawerHeader } from './components/EditorNodeDrawerHeader';
@@ -68,15 +60,8 @@ export function EditorNodeDrawer({
       }}
     >
       {node && (
-        <SheetContent
-          className="w-full sm:w-[640px] sm:max-w-[calc(100vw-18rem)]"
-          showCloseButton={false}
-        >
-          <EditorNodeDrawerHeader
-            node={node}
-            readonly={readonly}
-            onPatch={onPatch}
-          />
+        <SheetContent className="w-full sm:w-[640px] sm:max-w-[calc(100vw-18rem)]" showCloseButton={false}>
+          <EditorNodeDrawerHeader node={node} readonly={readonly} onPatch={onPatch} />
           <SheetBody>
             <NodeConfiguratorBody
               node={node}
@@ -92,11 +77,7 @@ export function EditorNodeDrawer({
               registerPendingFlush={registerPendingFlush}
             />
           </SheetBody>
-          <EditorNodeDrawerFooter
-            node={node}
-            readonly={readonly}
-            onRemove={onRemove}
-          />
+          <EditorNodeDrawerFooter node={node} readonly={readonly} onRemove={onRemove} />
         </SheetContent>
       )}
     </Sheet>

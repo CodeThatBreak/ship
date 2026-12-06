@@ -1,4 +1,4 @@
-import type { FormFieldBaseProps } from "@/types/formFields";
+import type { FormFieldBaseProps } from '@/types/formFields';
 
 /** Shared accessibility wiring for a control rendered inside {@link FormField}. */
 export function getFormFieldControlProps({
@@ -10,19 +10,17 @@ export function getFormFieldControlProps({
   description,
   error,
 }: FormFieldBaseProps) {
-  const describedBy = [
-    description ? `${id}-description` : "",
-    error ? `${id}-error` : "",
-  ].filter(Boolean).join(" ") || undefined;
+  const describedBy =
+    [description ? `${id}-description` : '', error ? `${id}-error` : ''].filter(Boolean).join(' ') || undefined;
 
   return {
     id,
     name,
     disabled,
-    "aria-label": typeof label === "string" ? label : undefined,
-    "aria-labelledby": typeof label === "string" ? undefined : `${id}-label`,
-    "aria-required": required || undefined,
-    "aria-invalid": Boolean(error),
-    "aria-describedby": describedBy,
+    'aria-label': typeof label === 'string' ? label : undefined,
+    'aria-labelledby': typeof label === 'string' ? undefined : `${id}-label`,
+    'aria-required': required || undefined,
+    'aria-invalid': Boolean(error),
+    'aria-describedby': describedBy,
   };
 }

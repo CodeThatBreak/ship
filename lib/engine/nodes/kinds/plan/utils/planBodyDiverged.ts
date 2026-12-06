@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import { DEFAULT_PROMPT_TEMPLATES } from '../../../../prompts/promptDefaults';
 

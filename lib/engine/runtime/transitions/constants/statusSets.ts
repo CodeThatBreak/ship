@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_STATUS } from "../../../constants/nodeStatus";
+import { NODE_STATUS } from '../../../constants/nodeStatus';
 
 /**
  * Node status predicate sets (moved from `constants/nodeStatus.ts` in step 02
@@ -19,27 +19,17 @@ export const NODE_STARTED_STATUSES: readonly string[] = [
   NODE_STATUS.SKIPPED,
 ];
 
-export const isNodeStarted = (status: string): boolean =>
-  NODE_STARTED_STATUSES.includes(status);
+export const isNodeStarted = (status: string): boolean => NODE_STARTED_STATUSES.includes(status);
 
-export const childFlowHasStarted = (statuses: readonly string[]): boolean =>
-  statuses.some(isNodeStarted);
+export const childFlowHasStarted = (statuses: readonly string[]): boolean => statuses.some(isNodeStarted);
 
 /** Terminal success terminals that advance outgoing edges. */
-export const NODE_TERMINAL_SUCCESS_STATUSES: readonly string[] = [
-  NODE_STATUS.DONE,
-  NODE_STATUS.APPROVED,
-];
+export const NODE_TERMINAL_SUCCESS_STATUSES: readonly string[] = [NODE_STATUS.DONE, NODE_STATUS.APPROVED];
 
-export const isNodeTerminalSuccess = (status: string): boolean =>
-  NODE_TERMINAL_SUCCESS_STATUSES.includes(status);
+export const isNodeTerminalSuccess = (status: string): boolean => NODE_TERMINAL_SUCCESS_STATUSES.includes(status);
 
 /** Split rollup / aggregate success membership. */
-export const NODE_SUCCESS_STATUSES: readonly string[] = [
-  NODE_STATUS.DONE,
-  NODE_STATUS.APPROVED,
-  NODE_STATUS.SKIPPED,
-];
+export const NODE_SUCCESS_STATUSES: readonly string[] = [NODE_STATUS.DONE, NODE_STATUS.APPROVED, NODE_STATUS.SKIPPED];
 
 export const NODE_TERMINAL_STATUSES: readonly string[] = [
   NODE_STATUS.DONE,

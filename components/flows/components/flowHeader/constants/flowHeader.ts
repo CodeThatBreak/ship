@@ -44,8 +44,7 @@ export const FLOW_HEADER_CLASSES = {
   TASK_KEY: 'shrink-0 font-mono text-[11px] font-semibold tracking-[0.01em] text-info',
   TASK_KEY_LINK:
     'rounded-sm underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
-  TASK_STATUS_BADGE:
-    'hidden h-5 max-w-40 shrink-0 gap-1.5 rounded-full px-2 text-[10.5px] font-medium sm:inline-flex',
+  TASK_STATUS_BADGE: 'hidden h-5 max-w-40 shrink-0 gap-1.5 rounded-full px-2 text-[10.5px] font-medium sm:inline-flex',
   FLOW_STATUS_BADGE: 'h-7 max-w-36 shrink-0 gap-2 rounded-full px-3 text-xs font-medium sm:max-w-none',
   STATUS_DOT: 'size-1.5 shrink-0 rounded-full bg-current',
   STATUS_DOT_LIVE: 'motion-safe:animate-pulse',

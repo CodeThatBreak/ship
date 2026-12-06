@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The pipeline gate's durable wait progress (step 05, Invariant 9): the

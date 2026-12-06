@@ -1,35 +1,32 @@
-import type { Repo } from "@/components/settings/context";
-import type { RepoFormState } from "../types";
+import type { Repo } from '@/components/settings/context';
+import type { RepoFormState } from '../types';
 
 /** Policy fields persisted only when the user explicitly edits them. */
 export const REPO_POLICY_FIELDS = [
-  "useWorktrees",
-  "installCommand",
-  "skipInstall",
-  "syncPaths",
-  "sharedDirs",
-  "setupCommand",
-  "worktreeTimeoutS",
+  'useWorktrees',
+  'installCommand',
+  'skipInstall',
+  'syncPaths',
+  'sharedDirs',
+  'setupCommand',
+  'worktreeTimeoutS',
 ] as const satisfies readonly (keyof RepoFormState)[];
 
 export type RepoPolicyField = (typeof REPO_POLICY_FIELDS)[number];
 
-export type RepoSavePayload = Pick<
-  RepoFormState,
-  "name" | "cloudUrl" | "localPath" | "defaultBranch"
-> &
+export type RepoSavePayload = Pick<RepoFormState, 'name' | 'cloudUrl' | 'localPath' | 'defaultBranch'> &
   Partial<Pick<RepoFormState, RepoPolicyField>> & { id?: string | null };
 
 /** Which policy columns already had explicit DB values when editing started. */
 export const touchedPolicyFromRepo = (repo: Repo): Set<RepoPolicyField> => {
   const touched = new Set<RepoPolicyField>();
-  if (repo.installCommand != null) touched.add("installCommand");
-  if (repo.syncPaths != null) touched.add("syncPaths");
-  if (repo.sharedDirs != null) touched.add("sharedDirs");
-  if (repo.setupCommand != null) touched.add("setupCommand");
-  if (repo.skipInstall) touched.add("skipInstall");
-  if (!repo.useWorktrees) touched.add("useWorktrees");
-  if (repo.worktreeTimeoutMs) touched.add("worktreeTimeoutS");
+  if (repo.installCommand != null) touched.add('installCommand');
+  if (repo.syncPaths != null) touched.add('syncPaths');
+  if (repo.sharedDirs != null) touched.add('sharedDirs');
+  if (repo.setupCommand != null) touched.add('setupCommand');
+  if (repo.skipInstall) touched.add('skipInstall');
+  if (!repo.useWorktrees) touched.add('useWorktrees');
+  if (repo.worktreeTimeoutMs) touched.add('worktreeTimeoutS');
   return touched;
 };
 
@@ -43,7 +40,7 @@ export const isRepoPolicyField = (key: keyof RepoFormState): key is RepoPolicyFi
 export const buildRepoSavePayload = (
   state: RepoFormState,
   touched: ReadonlySet<RepoPolicyField>,
-  editingId: string | null,
+  editingId: string | null
 ): RepoSavePayload => {
   const payload: RepoSavePayload = {
     id: editingId,
@@ -56,25 +53,25 @@ export const buildRepoSavePayload = (
   for (const key of REPO_POLICY_FIELDS) {
     if (!touched.has(key)) continue;
     switch (key) {
-      case "installCommand":
+      case 'installCommand':
         payload.installCommand = state.installCommand;
         break;
-      case "syncPaths":
+      case 'syncPaths':
         payload.syncPaths = state.syncPaths;
         break;
-      case "sharedDirs":
+      case 'sharedDirs':
         payload.sharedDirs = state.sharedDirs;
         break;
-      case "setupCommand":
+      case 'setupCommand':
         payload.setupCommand = state.setupCommand;
         break;
-      case "skipInstall":
+      case 'skipInstall':
         payload.skipInstall = state.skipInstall;
         break;
-      case "useWorktrees":
+      case 'useWorktrees':
         payload.useWorktrees = state.useWorktrees;
         break;
-      case "worktreeTimeoutS":
+      case 'worktreeTimeoutS':
         payload.worktreeTimeoutS = state.worktreeTimeoutS;
         break;
     }

@@ -1,8 +1,8 @@
-import "server-only";
+import 'server-only';
 
-import { NotFoundError } from "../../errors";
-import { RepoRow, type Repo } from "../rows";
-import type { Database } from "../database";
+import { NotFoundError } from '../../errors';
+import { RepoRow, type Repo } from '../rows';
+import type { Database } from '../database';
 
 const toRepo = (raw: unknown): Repo | undefined => {
   const result = RepoRow.safeParse(raw);
@@ -14,7 +14,7 @@ export class RepoStore {
   constructor(private readonly db: Database) {}
 
   async listRepos(): Promise<Repo[]> {
-    const rows = await this.db.prisma.repo.findMany({ orderBy: { name: "asc" } });
+    const rows = await this.db.prisma.repo.findMany({ orderBy: { name: 'asc' } });
     return rows.map(toRepo).filter((r): r is Repo => r !== undefined);
   }
 
@@ -26,11 +26,14 @@ export class RepoStore {
   async repoByCloudUrl(cloudUrl: string): Promise<Repo | undefined> {
     const norm = this.normalizeRepoUrl(cloudUrl);
     const repos = await this.listRepos();
-    return repos.find((r) => this.normalizeRepoUrl(r.cloudUrl) === norm);
+    return repos.find(r => this.normalizeRepoUrl(r.cloudUrl) === norm);
   }
 
   normalizeRepoUrl(url: string): string {
-    return url.trim().replace(/\.git$/, "").replace(/\/+$/, "");
+    return url
+      .trim()
+      .replace(/\.git$/, '')
+      .replace(/\/+$/, '');
   }
 
   async upsertRepo(input: {
@@ -52,7 +55,7 @@ export class RepoStore {
       name: input.name,
       cloudUrl,
       localPath: input.localPath ?? null,
-      defaultBranch: input.defaultBranch ?? "main",
+      defaultBranch: input.defaultBranch ?? 'main',
       useWorktrees: input.useWorktrees ?? true,
       installCommand: input.installCommand ?? null,
       skipInstall: input.skipInstall ?? false,
@@ -66,16 +69,16 @@ export class RepoStore {
         where: { id: input.id },
         data: { ...data, updatedAt: new Date() },
       });
-      if (res.count === 0) throw new NotFoundError("repo", input.id);
+      if (res.count === 0) throw new NotFoundError('repo', input.id);
       const repo = await this.repoById(input.id);
-      if (!repo) throw new NotFoundError("repo", input.id);
+      if (!repo) throw new NotFoundError('repo', input.id);
       return repo;
     }
-    const id = this.db.uid("repo_");
+    const id = this.db.uid('repo_');
     const ts = new Date();
     await this.db.prisma.repo.create({ data: { id, ...data, createdAt: ts, updatedAt: ts } });
     const repo = await this.repoById(id);
-    if (!repo) throw new NotFoundError("repo", id);
+    if (!repo) throw new NotFoundError('repo', id);
     return repo;
   }
 

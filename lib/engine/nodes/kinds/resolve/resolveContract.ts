@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The resolve output contract (the `PlanOutputContract` precedent): validate
@@ -13,31 +13,22 @@ import "server-only";
  * refinements) carrying every violation. Contracts themselves live in
  * `schema.ts` and domain constants in `constants/` — this file is behavior.
  */
-import {
-  AgentOutputError,
-  type AgentOutputIssue,
-} from "../../shared/agent/outputError/outputErrorExports";
-import { retryFeedbackBody } from "../../shared/agentOutput/utils/retryFeedback";
-import { validateStandardAgentOutput } from "../../shared/agentOutput/utils/standardOutput";
-import { TemplateRenderer } from "../../shared/templateRenderer";
-import { untrustedData } from "../../../prompts/untrustedData";
-import type { CommentRow } from "../../../../db/rows";
-import {
-  RESOLVE_COMMENT_ACTION,
-  RESOLVED_BY_AGENT,
-} from "./constants/commentActions";
-import { RESOLVE_LABEL } from "./constants/label";
+import { AgentOutputError, type AgentOutputIssue } from '../../shared/agent/outputError/outputErrorExports';
+import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
+import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
+import { TemplateRenderer } from '../../shared/templateRenderer';
+import { untrustedData } from '../../../prompts/untrustedData';
+import type { CommentRow } from '../../../../db/rows';
+import { RESOLVE_COMMENT_ACTION, RESOLVED_BY_AGENT } from './constants/commentActions';
+import { RESOLVE_LABEL } from './constants/label';
 import {
   RESOLVE_BODY_CAP,
   RESOLVE_COMMENTS_BLOCK_CAP,
   RESOLVE_COMMENTS_TRUNCATION_NOTE,
-} from "./constants/presentedComments";
-import {
-  ResolveAgentResponse,
-  RESOLVE_RESPONSE_JSON_SCHEMA,
-} from "./schema";
-import type { PresentedComments } from "./types/presentedComments";
-import { commentResolvable } from "./utils/commentResolvable";
+} from './constants/presentedComments';
+import { ResolveAgentResponse, RESOLVE_RESPONSE_JSON_SCHEMA } from './schema';
+import type { PresentedComments } from './types/presentedComments';
+import { commentResolvable } from './utils/commentResolvable';
 
 /**
  * Validate, present, and retry the resolve contract — stateless (a single
@@ -62,9 +53,9 @@ export class ResolveOutputContract {
       label: this.label,
       text,
       schema: ResolveAgentResponse,
-      noJsonNote: "the resolve response must be a single JSON object",
+      noJsonNote: 'the resolve response must be a single JSON object',
       mismatchNote: `${this.label}: the resolve response violated its schema`,
-      semantic: (value) => this.semanticIssues(value, openIds),
+      semantic: value => this.semanticIssues(value, openIds),
     });
   }
 
@@ -76,19 +67,16 @@ export class ResolveOutputContract {
    * reviewer" marker so the agent skips those threads on the next cycle
    * instead of re-answering its own words.
    */
-  presentComments(
-    open: readonly CommentRow[],
-    agentReplies: readonly CommentRow[] = [],
-  ): PresentedComments {
+  presentComments(open: readonly CommentRow[], agentReplies: readonly CommentRow[] = []): PresentedComments {
     const replyDates = this.latestAgentReplyDates(agentReplies);
     // the loud-cap signal travels back to the node (a pure class has no
     // support/ctx): one entry per cap that bit, for the caller's log event
     const truncations: string[] = [];
-    const lines = open.map((row) => this.commentLine(row, replyDates.get(row.discussionId ?? "") ?? null, truncations));
+    const lines = open.map(row => this.commentLine(row, replyDates.get(row.discussionId ?? '') ?? null, truncations));
 
-    const block = lines.join("\n");
+    const block = lines.join('\n');
     if (block.length <= RESOLVE_COMMENTS_BLOCK_CAP) {
-      return { text: block, ids: open.map((row) => row.id), truncations };
+      return { text: block, ids: open.map(row => row.id), truncations };
     }
 
     // keep whole id-tagged lines (each is a decision target) that fit, then the note
@@ -102,10 +90,10 @@ export class ResolveOutputContract {
       kept.push(line);
     }
     truncations.push(
-      `open-comment list capped to ${RESOLVE_COMMENTS_BLOCK_CAP} characters — ${open.length - kept.length} of ${open.length} comment(s) omitted`,
+      `open-comment list capped to ${RESOLVE_COMMENTS_BLOCK_CAP} characters — ${open.length - kept.length} of ${open.length} comment(s) omitted`
     );
-    const text = [...kept, RESOLVE_COMMENTS_TRUNCATION_NOTE].join("\n");
-    return { text, ids: kept.length ? open.slice(0, kept.length).map((row) => row.id) : [], truncations };
+    const text = [...kept, RESOLVE_COMMENTS_TRUNCATION_NOTE].join('\n');
+    return { text, ids: kept.length ? open.slice(0, kept.length).map(row => row.id) : [], truncations };
   }
 
   /**
@@ -115,7 +103,7 @@ export class ResolveOutputContract {
    * contracts never drift.
    */
   retryPrompt(failure: AgentOutputError, openIds: readonly string[]): string {
-    const extra = `Re-emit a single JSON object with exactly one decision per open comment (${openIds.join(", ")}).`;
+    const extra = `Re-emit a single JSON object with exactly one decision per open comment (${openIds.join(', ')}).`;
     return TemplateRenderer.compose(retryFeedbackBody(failure, { extraInstruction: extra }))
       .addBlankLine()
       .addBlankLine()
@@ -124,10 +112,7 @@ export class ResolveOutputContract {
   }
 
   /** Coverage + per-action refinement violations — [] means the response is in-contract. */
-  private semanticIssues(
-    response: ResolveAgentResponse,
-    openIds: readonly string[],
-  ): AgentOutputIssue[] {
+  private semanticIssues(response: ResolveAgentResponse, openIds: readonly string[]): AgentOutputIssue[] {
     const issues: AgentOutputIssue[] = [];
     const openIdSet = new Set(openIds);
     const covered = new Set<string>();
@@ -172,7 +157,7 @@ export class ResolveOutputContract {
 
     for (const id of openIds) {
       if (!covered.has(id)) {
-        issues.push({ path: "decisions", message: `missing decision for comment "${id}"` });
+        issues.push({ path: 'decisions', message: `missing decision for comment "${id}"` });
       }
     }
     return issues;
@@ -186,20 +171,18 @@ export class ResolveOutputContract {
     const meta: string[] = [];
     if (row.author) meta.push(`author: @${row.author}`);
     if (repliedAt) meta.push(`you replied on ${repliedAt.slice(0, 10)} — awaiting reviewer`);
-    const metaPart = meta.length ? ` (${meta.join("; ")})` : "";
-    const body = row.body ?? "";
+    const metaPart = meta.length ? ` (${meta.join('; ')})` : '';
+    const body = row.body ?? '';
     const fenced = body ? untrustedData({ source: `comment ${row.id}`, text: body, cap: RESOLVE_BODY_CAP }) : null;
     if (fenced?.truncated) {
       truncations.push(`comment ${row.id} body capped to ${RESOLVE_BODY_CAP} of ${fenced.originalLength} characters`);
     }
-    const bodyPart = fenced?.text ?? "";
+    const bodyPart = fenced?.text ?? '';
 
-    const location = row.filePath
-      ? `${row.filePath}${row.line != null ? `:${row.line}` : ""}`
-      : null;
-    const marker = !commentResolvable(row) ? "(MR note, not resolvable)" : null;
-    const head = [`[${row.id}]`, location ?? marker].filter(Boolean).join(" ");
-    const separator = location || marker ? " — " : " ";
+    const location = row.filePath ? `${row.filePath}${row.line != null ? `:${row.line}` : ''}` : null;
+    const marker = !commentResolvable(row) ? '(MR note, not resolvable)' : null;
+    const head = [`[${row.id}]`, location ?? marker].filter(Boolean).join(' ');
+    const separator = location || marker ? ' — ' : ' ';
     return `- ${head}${separator}${bodyPart}${metaPart}`;
   }
 

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import type { ContextBlockSpec, ContextBlockId } from '../types/contextBlocks';
 
@@ -18,8 +18,7 @@ export const CONTEXT_BLOCKS: ContextBlockSpec[] = [
   {
     id: 'edits',
     label: 'Hand edits',
-    description:
-      'Your live checklist edits across the plan, passed as intent the refine must respect',
+    description: 'Your live checklist edits across the plan, passed as intent the refine must respect',
     wholeDefault: true,
   },
 ];

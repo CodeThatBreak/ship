@@ -1,27 +1,25 @@
-"use client";
-import { useMutation } from "@tanstack/react-query";
-import { FAILED_ACTION } from "@/constants/api";
-import { apiFetch } from "@/hooks/localApiToken";
-import { readError } from "../../queries";
-import type { RepoFormState, SetupTestResult } from "../types";
+'use client';
+import { useMutation } from '@tanstack/react-query';
+import { FAILED_ACTION } from '@/constants/api';
+import { apiFetch } from '@/hooks/localApiToken';
+import { readError } from '../../queries';
+import type { RepoFormState, SetupTestResult } from '../types';
 
 /** The form fields the probe uses (identity fields beyond these are ignored). */
 type TestPayload = Pick<
   RepoFormState,
-  | "localPath"
-  | "defaultBranch"
-  | "installCommand"
-  | "skipInstall"
-  | "setupCommand"
-  | "syncPaths"
-  | "sharedDirs"
-  | "worktreeTimeoutS"
+  | 'localPath'
+  | 'defaultBranch'
+  | 'installCommand'
+  | 'skipInstall'
+  | 'setupCommand'
+  | 'syncPaths'
+  | 'sharedDirs'
+  | 'worktreeTimeoutS'
 >;
 
 /** One streamed probe line (NDJSON): a progress event or the final result. */
-type ProbeLine =
-  | { type: "event"; message: string }
-  | { type: "result"; result: SetupTestResult };
+type ProbeLine = { type: 'event'; message: string } | { type: 'result'; result: SetupTestResult };
 
 /** Line protocol: one JSON object per line, whitespace/newline tolerant. */
 function parseProbeLine(line: string): ProbeLine | null {
@@ -29,8 +27,10 @@ function parseProbeLine(line: string): ProbeLine | null {
   if (!trimmed) return null;
   try {
     const parsed = JSON.parse(trimmed) as ProbeLine;
-    if ((parsed.type === "event" && typeof parsed.message === "string")
-      || (parsed.type === "result" && typeof parsed.result === "object")) {
+    if (
+      (parsed.type === 'event' && typeof parsed.message === 'string') ||
+      (parsed.type === 'result' && typeof parsed.result === 'object')
+    ) {
       return parsed;
     }
     return null;
@@ -45,33 +45,33 @@ function parseProbeLine(line: string): ProbeLine | null {
  * happens; the final `{"type":"result"}` resolves the mutation.
  */
 async function testSetup(form: TestPayload, onStep: (message: string) => void): Promise<SetupTestResult> {
-  const res = await apiFetch("/api/repos/test-setup", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+  const res = await apiFetch('/api/repos/test-setup', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(form),
   });
   if (!res.ok) throw await readError(res, FAILED_ACTION.TEST);
-  if (!res.body) throw new Error("the test-setup response carried no stream");
+  if (!res.body) throw new Error('the test-setup response carried no stream');
 
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
-  let buffer = "";
+  let buffer = '';
   let result: SetupTestResult | null = null;
   for (;;) {
     const { done, value } = await reader.read();
     if (done) break;
     buffer += decoder.decode(value, { stream: true });
-    let newline = buffer.indexOf("\n");
+    let newline = buffer.indexOf('\n');
     while (newline >= 0) {
       const line = buffer.slice(0, newline);
       buffer = buffer.slice(newline + 1);
       const parsed = parseProbeLine(line);
-      if (parsed?.type === "event") onStep(parsed.message);
-      if (parsed?.type === "result") result = parsed.result;
-      newline = buffer.indexOf("\n");
+      if (parsed?.type === 'event') onStep(parsed.message);
+      if (parsed?.type === 'result') result = parsed.result;
+      newline = buffer.indexOf('\n');
     }
   }
-  if (!result) throw new Error("the test-setup stream ended without a result");
+  if (!result) throw new Error('the test-setup stream ended without a result');
   return result;
 }
 

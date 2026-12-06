@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** The staleness read the artifact detail payload carries (Task 08). */
 export interface DiffStaleness {

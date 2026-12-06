@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { JiraInstanceRow, type JiraInstance } from "../rows";
-import type { Database } from "../database";
-import type { IntegrationSecretStore } from "../integrationSecretStore";
+import { JiraInstanceRow, type JiraInstance } from '../rows';
+import type { Database } from '../database';
+import type { IntegrationSecretStore } from '../integrationSecretStore';
 
-export type JiraInstanceMeta = Omit<JiraInstance, "token">;
+export type JiraInstanceMeta = Omit<JiraInstance, 'token'>;
 
 const metaSchema = JiraInstanceRow.omit({ token: true });
 
@@ -12,12 +12,12 @@ const metaSchema = JiraInstanceRow.omit({ token: true });
 export class JiraInstanceStore {
   constructor(
     private readonly db: Database,
-    private readonly secrets: IntegrationSecretStore,
+    private readonly secrets: IntegrationSecretStore
   ) {}
 
   async listMeta(): Promise<JiraInstanceMeta[]> {
     const rows = await this.db.prisma.jiraInstance.findMany({
-      orderBy: { baseUrl: "asc" },
+      orderBy: { baseUrl: 'asc' },
       select: { id: true, name: true, baseUrl: true, email: true, createdAt: true },
     });
     const decoded: JiraInstanceMeta[] = [];
@@ -30,7 +30,7 @@ export class JiraInstanceStore {
 
   async get(id: string): Promise<JiraInstance | undefined> {
     const metas = await this.listMeta();
-    const meta = metas.find((row) => row.id === id);
+    const meta = metas.find(row => row.id === id);
     if (!meta) return undefined;
     return { ...meta, token: await this.secrets.readJiraToken(id) };
   }
@@ -40,8 +40,8 @@ export class JiraInstanceStore {
   }
 
   async add(input: { name?: string | null; baseUrl: string; email: string; token: string }): Promise<JiraInstance> {
-    const baseUrl = input.baseUrl.trim().replace(/\/+$/, "");
-    const id = this.db.uid("jri_");
+    const baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
+    const id = this.db.uid('jri_');
     // one Date for the row and the return value (see gitlabInstanceStore)
     const createdAt = new Date();
     const sealed = this.secrets.seal(input.token);
@@ -61,14 +61,14 @@ export class JiraInstanceStore {
   async update(
     id: string,
     input: { name?: string | null; baseUrl?: string; email?: string; token?: string },
-    existing: JiraInstance,
+    existing: JiraInstance
   ): Promise<void> {
     const token = input.token || existing.token;
     await this.db.prisma.jiraInstance.update({
       where: { id },
       data: {
         name: input.name ?? existing.name,
-        baseUrl: (input.baseUrl ?? existing.baseUrl).trim().replace(/\/+$/, ""),
+        baseUrl: (input.baseUrl ?? existing.baseUrl).trim().replace(/\/+$/, ''),
         email: (input.email ?? existing.email).trim(),
         token: this.secrets.seal(token),
       },

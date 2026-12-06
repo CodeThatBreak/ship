@@ -1,22 +1,22 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { FlowRow } from "../../../db/rows";
-import { engineParts } from "../../../composition/container";
-import { flowEngine } from "../../flowEngine";
-import { usageTracker } from "../../harness/usageTracker";
-import type { TransitionAuthority } from "../transitions/nodeTransitions";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import type { WaitStore } from "../waits/waitStore";
-import { ApprovedHandler } from "./approvedHandler";
-import { AwaitingApprovalHandler } from "./awaitingApprovalHandler";
-import { FLOW_SELECT } from "./constants/flowSelect";
-import { RECENTLY_SETTLED_SECONDS } from "./constants/recencyWindow";
-import { DoneHandler } from "./doneHandler";
-import { RecoveryDriver } from "./recoveryDriver";
-import { RunningHandler } from "./runningHandler";
-import type { NodeStateView, RecoveryHost } from "./types/reconcile";
-import { WaitingHandler } from "./waitingHandler";
+import { db } from '../../../db/app';
+import type { FlowRow } from '../../../db/rows';
+import { engineParts } from '../../../composition/container';
+import { flowEngine } from '../../flowEngine';
+import { usageTracker } from '../../harness/usageTracker';
+import type { TransitionAuthority } from '../transitions/nodeTransitions';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import type { WaitStore } from '../waits/waitStore';
+import { ApprovedHandler } from './approvedHandler';
+import { AwaitingApprovalHandler } from './awaitingApprovalHandler';
+import { FLOW_SELECT } from './constants/flowSelect';
+import { RECENTLY_SETTLED_SECONDS } from './constants/recencyWindow';
+import { DoneHandler } from './doneHandler';
+import { RecoveryDriver } from './recoveryDriver';
+import { RunningHandler } from './runningHandler';
+import type { NodeStateView, RecoveryHost } from './types/reconcile';
+import { WaitingHandler } from './waitingHandler';
 
 /**
  * Reconciler v2 — walks EVERY non-terminal node state of a flow and drives
@@ -43,12 +43,14 @@ export class Reconciler {
   private readonly approved: ApprovedHandler;
   private readonly done: DoneHandler;
 
-  constructor(opts: {
-    transitions?: TransitionAuthority;
-    events?: TransitionEvents;
-    waits?: WaitStore;
-    host?: RecoveryHost;
-  } = {}) {
+  constructor(
+    opts: {
+      transitions?: TransitionAuthority;
+      events?: TransitionEvents;
+      waits?: WaitStore;
+      host?: RecoveryHost;
+    } = {}
+  ) {
     const transitions = opts.transitions ?? engineParts.transitions;
     const events = opts.events ?? engineParts.events;
     const recovery = new RecoveryDriver(opts.host ?? flowEngine);
@@ -69,7 +71,7 @@ export class Reconciler {
     // our list-price calculation — once per process, non-blocking
     void usageTracker.backfillCosts().catch(() => {});
     const flow = await db.prisma.flow.findUnique({ where: { id: flowId }, select: FLOW_SELECT });
-    if (!flow || flow.status !== "active") return;
+    if (!flow || flow.status !== 'active') return;
     await this.reconcileNodeStates(flow as unknown as FlowRow);
   }
 
@@ -88,36 +90,33 @@ export class Reconciler {
        FROM nodes
        WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved','done')`,
       flow.id,
-      RECENTLY_SETTLED_SECONDS,
+      RECENTLY_SETTLED_SECONDS
     );
     for (const node of nodes) {
       try {
-        if (node.status === "running") {
+        if (node.status === 'running') {
           // the walker only surfaces running nodes whose lease lapsed —
           // lease-current ones never reach a handler
           if (node.leaseExpired) await this.running.handle(flow, node);
           continue;
         }
-        if (node.status === "waiting") {
+        if (node.status === 'waiting') {
           await this.waiting.handle(flow, node);
           continue;
         }
-        if (node.status === "awaiting_approval") {
+        if (node.status === 'awaiting_approval') {
           await this.awaitingApproval.handle(flow, node);
           continue;
         }
-        if (node.status === "approved") {
+        if (node.status === 'approved') {
           await this.approved.handle(flow, node);
           continue;
         }
-        if (node.status === "done") {
+        if (node.status === 'done') {
           await this.done.handle(flow, node);
         }
       } catch (e: unknown) {
-        await db.emitEvent(
-          flow.id, node.id, "error",
-          `reconcile: ${e instanceof Error ? e.message : e}`,
-        );
+        await db.emitEvent(flow.id, node.id, 'error', `reconcile: ${e instanceof Error ? e.message : e}`);
       }
     }
   }

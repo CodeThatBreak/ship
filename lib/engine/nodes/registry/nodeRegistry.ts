@@ -1,13 +1,13 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeDefinition } from "../shared/nodeSharedExports";
-import { PlanNode } from "../kinds/plan/planExports";
-import { BuildNode } from "../kinds/build/buildExports";
-import { PipelineNode } from "../kinds/pipeline/pipelineExports";
-import { ReviewNode } from "../kinds/review/reviewExports";
-import { ResolveNode } from "../kinds/resolve/resolveExports";
-import { StartNode } from "../kinds/start/startExports";
-import { wiredDeclarativeResolver } from "../utils/declarativeResolverWire";
+import type { NodeDefinition } from '../shared/nodeSharedExports';
+import { PlanNode } from '../kinds/plan/planExports';
+import { BuildNode } from '../kinds/build/buildExports';
+import { PipelineNode } from '../kinds/pipeline/pipelineExports';
+import { ReviewNode } from '../kinds/review/reviewExports';
+import { ResolveNode } from '../kinds/resolve/resolveExports';
+import { StartNode } from '../kinds/start/startExports';
+import { wiredDeclarativeResolver } from '../utils/declarativeResolverWire';
 
 /**
  * The registry-level def shape: generics erased *honestly* (unknown /
@@ -97,16 +97,16 @@ export class NodeRegistry {
   /** Node keys in graph order — used for display + node-row creation. */
   order(): string[] {
     this.ensureBuiltins();
-    return this.all().map((d) => d.key);
+    return this.all().map(d => d.key);
   }
 
   /**
    * Graph edges as [from, to, kind] tuples, derived from each node's `edges`.
    * Used by the workflow graph UI.
    */
-  edges(): [string, string, "next" | "loop"][] {
+  edges(): [string, string, 'next' | 'loop'][] {
     this.ensureBuiltins();
-    const out: [string, string, "next" | "loop"][] = [];
+    const out: [string, string, 'next' | 'loop'][] = [];
     for (const def of this.registry.values()) {
       for (const [target, kind] of def.edges) {
         out.push([def.key, target, kind]);
@@ -128,6 +128,6 @@ export class NodeRegistry {
   /** The registry key of the node kind that opens a flow (the entry/start kind). */
   entryKey(): string | null {
     this.ensureBuiltins();
-    return this.all().find((d) => d.isEntry)?.key ?? null;
+    return this.all().find(d => d.isEntry)?.key ?? null;
   }
 }

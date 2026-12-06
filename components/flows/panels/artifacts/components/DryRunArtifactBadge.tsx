@@ -1,8 +1,8 @@
-"use client";
-import type { ReactNode } from "react";
-import { FlaskConical } from "lucide-react";
-import type { ArtifactPayload } from "../types/artifactPayload";
-import { isDryRunArtifact } from "../utils/dryRunMeta";
+'use client';
+import type { ReactNode } from 'react';
+import { FlaskConical } from 'lucide-react';
+import type { ArtifactPayload } from '../types/artifactPayload';
+import { isDryRunArtifact } from '../utils/dryRunMeta';
 
 /**
  * The one shared dry-run provenance wrapper (Task 23): composed around every
@@ -13,13 +13,7 @@ import { isDryRunArtifact } from "../utils/dryRunMeta";
  * mistaken for a real artifact (use case 8h). Without the flag the output
  * renders unchanged.
  */
-export const DryRunArtifactBadge = ({
-  artifact,
-  children,
-}: {
-  artifact: ArtifactPayload;
-  children: ReactNode;
-}) => {
+export const DryRunArtifactBadge = ({ artifact, children }: { artifact: ArtifactPayload; children: ReactNode }) => {
   if (!isDryRunArtifact(artifact.meta)) return <>{children}</>;
   return (
     <div className="rounded-lg border border-warning/40 bg-warning/5 p-3.5">

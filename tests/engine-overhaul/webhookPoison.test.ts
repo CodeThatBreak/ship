@@ -12,20 +12,20 @@
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
  */
-import { testAll, testGet, testRun } from "@/tests/helpers/rawTestDb";
-import { beforeAll, describe, expect, test } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
-import { FlowHarness } from "../helpers/flowHarness";
+import { testAll, testGet, testRun } from '@/tests/helpers/rawTestDb';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
+import { FlowHarness } from '../helpers/flowHarness';
 
 assignTestDatabase();
 
-const { db } = await import("@/lib/db/app");
-const { flowEngine } = await import("@/lib/engine/flowEngine");
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
-const { JobQueue } = await import("@/lib/engine/runtime/jobs/jobQueue");
-const { JOB_KIND, JOB_LIMITS, JOB_STATUS } = await import("@/lib/engine/runtime/jobs/constants/jobVocabulary");
-const { hookDeliveryDedupKey } = await import("@/lib/engine/runtime/jobs/utils/jobDedupKeys");
-const { EVENT_KIND } = await import("@/lib/engine/constants/vocabulary");
+const { db } = await import('@/lib/db/app');
+const { flowEngine } = await import('@/lib/engine/flowEngine');
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
+const { JobQueue } = await import('@/lib/engine/runtime/jobs/jobQueue');
+const { JOB_KIND, JOB_LIMITS, JOB_STATUS } = await import('@/lib/engine/runtime/jobs/constants/jobVocabulary');
+const { hookDeliveryDedupKey } = await import('@/lib/engine/runtime/jobs/utils/jobDedupKeys');
+const { EVENT_KIND } = await import('@/lib/engine/constants/vocabulary');
 
 const harness = new FlowHarness({ db, flowEngine, templateStore });
 
@@ -33,11 +33,11 @@ beforeAll(resetTestDatabase);
 
 /** The dispatch never succeeds — every attempt throws. */
 const poisonHandler = async (): Promise<never> => {
-  throw new Error("poison delivery");
+  throw new Error('poison delivery');
 };
 
-describe("webhook poison handling", () => {
-  test("a handler that always throws exhausts its attempts, lands failed and emits a typed error event on the flow", async () => {
+describe('webhook poison handling', () => {
+  test('a handler that always throws exhausts its attempts, lands failed and emits a typed error event on the flow', async () => {
     const flowId = await harness.seedFlowFromTemplate(null);
 
     // write-ahead enqueue + claim (what the hooks route does)
@@ -45,13 +45,13 @@ describe("webhook poison handling", () => {
     const { id: jobId, deduplicated } = await jobs.enqueue({
       kind: JOB_KIND.WEBHOOK_DELIVERY,
       flowId,
-      dedupKey: hookDeliveryDedupKey("hk_poison", "msg_poison_1"),
+      dedupKey: hookDeliveryDedupKey('hk_poison', 'msg_poison_1'),
       payload: {
-        source: "hook",
-        hookId: "hk_poison",
+        source: 'hook',
+        hookId: 'hk_poison',
         templateId: null,
         flowId,
-        nodeKey: "plan",
+        nodeKey: 'plan',
         body: { delivery: true },
       },
     });
@@ -72,11 +72,11 @@ describe("webhook poison handling", () => {
     const events = await testAll<{ type: string; message: string }>(
       `SELECT type, message FROM events WHERE flow_id=$1 AND type=$2 ORDER BY created_at`,
       flowId,
-      EVENT_KIND.ERROR,
+      EVENT_KIND.ERROR
     );
     expect(events.length).toBe(1);
     expect(events[0]?.message).toContain(`job ${JOB_KIND.WEBHOOK_DELIVERY} (${jobId})`);
     expect(events[0]?.message).toContain(`failed after ${JOB_LIMITS.MAX_ATTEMPTS} attempts`);
-    expect(events[0]?.message).toContain("poison delivery");
+    expect(events[0]?.message).toContain('poison delivery');
   }, 15_000);
 });

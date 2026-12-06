@@ -32,12 +32,7 @@ describe('PlanTurnOutput envelope', () => {
 });
 
 describe('PlanOutputContract.parseTurnEnvelope', () => {
-  const contract = new PlanOutputContract(
-    {} as NodeSupport,
-    {} as PlanStore,
-    {} as AgentRunner,
-    'Plan'
-  );
+  const contract = new PlanOutputContract({} as NodeSupport, {} as PlanStore, {} as AgentRunner, 'Plan');
 
   it('parses a valid unified turn', () => {
     expect(contract.parseTurnEnvelope(JSON.stringify({ reply: 'hi' })).reply).toBe('hi');

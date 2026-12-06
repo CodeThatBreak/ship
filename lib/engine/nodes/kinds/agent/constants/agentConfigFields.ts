@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { ConfigField } from "../../../../templates/nodeConfig";
-import { AGENT_TOOL_DESCRIPTORS, AGENT_TOOL_NAMES } from "../../../../agentTools/constants/agentTools";
+import type { ConfigField } from '../../../../templates/nodeConfig';
+import { AGENT_TOOL_DESCRIPTORS, AGENT_TOOL_NAMES } from '../../../../agentTools/constants/agentTools';
 
 /**
  * The agent node's `base_ref` knob (Task 03): the ref the node's runs branch
@@ -10,9 +10,9 @@ import { AGENT_TOOL_DESCRIPTORS, AGENT_TOOL_NAMES } from "../../../../agentTools
  */
 export const baseRefConfigFields: readonly ConfigField[] = [
   {
-    key: "base_ref",
-    label: "Base ref",
-    type: "string",
+    key: 'base_ref',
+    label: 'Base ref',
+    type: 'string',
     nullable: true,
     help: "branch/ref the agent runs start from — text, or a {{...}} ref (e.g. {{task.key}}); empty = the flow's MR branch",
   },
@@ -25,10 +25,10 @@ export const baseRefConfigFields: readonly ConfigField[] = [
  */
 export const retryBudgetConfigFields: readonly ConfigField[] = [
   {
-    key: "retry_budget",
-    label: "Retry budget",
-    type: "number",
-    help: "feedback retries the json output contract may spend on a schema miss (0–5; 0 = the first miss fails the node; default 1)",
+    key: 'retry_budget',
+    label: 'Retry budget',
+    type: 'number',
+    help: 'feedback retries the json output contract may spend on a schema miss (0–5; 0 = the first miss fails the node; default 1)',
   },
 ] as const;
 
@@ -42,11 +42,11 @@ export const retryBudgetConfigFields: readonly ConfigField[] = [
  */
 export const agentToolsConfigFields: readonly ConfigField[] = [
   {
-    key: "agent_tools",
-    label: "Agent tools",
-    type: "multi",
+    key: 'agent_tools',
+    label: 'Agent tools',
+    type: 'multi',
     help: "engine tools this node's running agent may call — intersected with the kind's allowlist (default: read_flow_state + report_failure)",
-    options: AGENT_TOOL_NAMES.map((name) => ({
+    options: AGENT_TOOL_NAMES.map(name => ({
       value: name,
       label: name,
       description: AGENT_TOOL_DESCRIPTORS[name].description,
@@ -64,9 +64,9 @@ export const agentToolsConfigFields: readonly ConfigField[] = [
  */
 export const secretRefsConfigFields: readonly ConfigField[] = [
   {
-    key: "secret_refs",
-    label: "Secret refs",
-    type: "multi",
+    key: 'secret_refs',
+    label: 'Secret refs',
+    type: 'multi',
     help: "flow secrets this node's runs may use — referenced as {{secrets.NAME}} in the prompt and injected into the agent's env; resolved at run start, never persisted (default: none)",
   },
 ] as const;

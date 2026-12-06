@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { ConflictError } from "../../../errors";
-import { flowEngine } from "../../flowEngine";
-import { gitHostRegistry } from "../../ports/gitHost";
-import { webhookDeliveryPayloadSchema } from "./schemas/jobPayloads";
-import type { JobRecord, WebhookDispatchResult } from "./types/job";
+import { ConflictError } from '../../../errors';
+import { flowEngine } from '../../flowEngine';
+import { gitHostRegistry } from '../../ports/gitHost';
+import { webhookDeliveryPayloadSchema } from './schemas/jobPayloads';
+import type { JobRecord, WebhookDispatchResult } from './types/job';
 
 /**
  * WebhookDeliveryHandler — dispatches a claimed `webhook_delivery` job
@@ -33,9 +33,9 @@ export class WebhookDeliveryHandler {
       throw new Error(`webhook_delivery payload failed validation: ${parsed.error.message}`);
     }
     const payload = parsed.data;
-    if (payload.source === "gitlab") {
-      const host = gitHostRegistry.maybe("gitlab");
-      if (!host) throw new Error("no gitlab host registered");
+    if (payload.source === 'gitlab') {
+      const host = gitHostRegistry.maybe('gitlab');
+      if (!host) throw new Error('no gitlab host registered');
       const event = host.parseWebhook(payload.body);
       if (event) await flowEngine.handleHostEvent(event);
       return {};
@@ -55,6 +55,6 @@ export class WebhookDeliveryHandler {
       }
       return { resumedNodeKey: payload.nodeKey };
     }
-    throw new Error("hook is bound to nothing — rebind it to a template or a waiting node");
+    throw new Error('hook is bound to nothing — rebind it to a template or a waiting node');
   }
 }

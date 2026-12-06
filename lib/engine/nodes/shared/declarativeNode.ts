@@ -1,18 +1,15 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowContextHelper } from "./runContext/flowContextHelper";
-import { flowCtxHelper } from "./runContext";
-import type { NodeSupport } from "./nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import { NodeDefinition } from "./nodeDefinition";
-import { AgentRunNode } from "./agentRunNode";
-import type { AgentRunner } from "../../harness/harnessExports";
-import { agentRunner } from "../../harness/harnessExports";
-import {
-  parseDeclarativeRunConfig,
-  type DeclarativeTemplateKind,
-} from "./declarativeRunConfig";
-import type { DeclarativeTemplateRow } from "./types/declarativeTemplateRow";
+import type { FlowContextHelper } from './runContext/flowContextHelper';
+import { flowCtxHelper } from './runContext';
+import type { NodeSupport } from './nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import { NodeDefinition } from './nodeDefinition';
+import { AgentRunNode } from './agentRunNode';
+import type { AgentRunner } from '../../harness/harnessExports';
+import { agentRunner } from '../../harness/harnessExports';
+import { parseDeclarativeRunConfig, type DeclarativeTemplateKind } from './declarativeRunConfig';
+import type { DeclarativeTemplateRow } from './types/declarativeTemplateRow';
 
 /**
  * Shared identity + config validation for declarative `node_templates` rows
@@ -36,7 +33,7 @@ export abstract class DeclarativeNode<
     def: Def,
     kind: DeclarativeTemplateKind,
     support: NodeSupport = nodeSupport,
-    ctxHelper: FlowContextHelper = flowCtxHelper,
+    ctxHelper: FlowContextHelper = flowCtxHelper
   ) {
     super(support, ctxHelper);
     this.key = instanceKey ?? tmpl.id;
@@ -81,7 +78,7 @@ export abstract class DeclarativeAgentNode<
       support?: NodeSupport;
       runner?: AgentRunner;
       ctxHelper?: FlowContextHelper;
-    } = {},
+    } = {}
   ) {
     super(services.support, services.runner ?? agentRunner, services.ctxHelper);
     this.key = instanceKey ?? tmpl.id;

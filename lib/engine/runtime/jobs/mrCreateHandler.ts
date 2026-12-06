@@ -1,15 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import type { ChangeRequest } from "../../ports/gitHost";
-import {
-  isCommitError,
-  mergeRequests,
-  type CommitError,
-} from "../../nodes/kinds/mergeRequest/mergeRequestExports";
-import { JobQueue } from "./jobQueue";
-import { mrCreatePayloadSchema } from "./schemas/jobPayloads";
-import { MR_CREATE_DEFAULTS } from "./constants/jobVocabulary";
-import type { JobRecord, MrCreateEngine, MrCreateFixTarget } from "./types/job";
+import type { ChangeRequest } from '../../ports/gitHost';
+import { isCommitError, mergeRequests, type CommitError } from '../../nodes/kinds/mergeRequest/mergeRequestExports';
+import { JobQueue } from './jobQueue';
+import { mrCreatePayloadSchema } from './schemas/jobPayloads';
+import { MR_CREATE_DEFAULTS } from './constants/jobVocabulary';
+import type { JobRecord, MrCreateEngine, MrCreateFixTarget } from './types/job';
 /**
  * MrCreateHandler — dispatches a claimed `mr_create` job (step 06 task 5,
  * Invariant 7): the MR-creation sequence (create-or-adopt + the bounded
@@ -41,11 +37,7 @@ export class MrCreateHandler {
   constructor(
     private readonly engine: MrCreateEngine,
     private readonly jobs: JobQueue,
-    private readonly runFix: (
-      target: MrCreateFixTarget,
-      attempt: number,
-      error: CommitError,
-    ) => Promise<void>,
+    private readonly runFix: (target: MrCreateFixTarget, attempt: number, error: CommitError) => Promise<void>
   ) {}
 
   /** `null` = the branch's creation ended in a recorded failure (or a live
@@ -62,7 +54,7 @@ export class MrCreateHandler {
     const approvalRequired = p.approvalRequired ?? true;
     const target: MrCreateFixTarget = {
       flowId: p.flowId,
-      buildKey: p.emitNodeKey ?? "",
+      buildKey: p.emitNodeKey ?? '',
       branch: p.branchName ?? null,
       maxAttempts,
       approvalRequired,
@@ -75,7 +67,7 @@ export class MrCreateHandler {
         reviewKey: p.reviewKey,
         skipGateReviewReset: p.skipGateReviewReset,
         runFix: (attempt, error) => this.runFix(target, attempt, error),
-        onPersist: async (tx) => {
+        onPersist: async tx => {
           // the flows-row update + the job's completion land in the SAME
           // transaction (the step's explicit requirement) — the dedup key
           // frees with them so a re-approve can enqueue a fresh intent
@@ -91,21 +83,12 @@ export class MrCreateHandler {
       const message = approvalRequired
         ? `MR creation failed: ${e.message} — fix the issue, then click "Approve & create MR" again to retry`
         : `MR creation failed: ${e.message} — the build is marked failed; retry it once the push issue is fixed`;
-      await this.engine.emitMrFailed(
-        p.flowId,
-        p.emitNodeKey,
-        message,
-        {
-          branchName: p.branchName,
-          nodeKey: p.emitNodeKey,
-          detail: e.detail !== e.message ? e.detail : undefined,
-        },
-      );
-      await this.engine.setNodeStatus(
-        p.flowId,
-        p.emitNodeKey,
-        approvalRequired ? "mrHandback" : "mrFail",
-      );
+      await this.engine.emitMrFailed(p.flowId, p.emitNodeKey, message, {
+        branchName: p.branchName,
+        nodeKey: p.emitNodeKey,
+        detail: e.detail !== e.message ? e.detail : undefined,
+      });
+      await this.engine.setNodeStatus(p.flowId, p.emitNodeKey, approvalRequired ? 'mrHandback' : 'mrFail');
       await this.jobs.complete(job.id);
       await this.jobs.clearDedupKey(job.id);
       return null;

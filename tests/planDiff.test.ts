@@ -33,11 +33,7 @@ const step = (id: string, title: string): DiffStep => ({
 
 const V1 = [step('s0', 'Overview')];
 const V2 = [step('s1', 'Auth setup'), step('s0', 'Overview'), step('s3', 'Billing page')];
-const V3 = [
-  step('s0', 'Overview'),
-  step('s1', 'Auth setup with OAuth'),
-  step('s4', 'Invoices export'),
-];
+const V3 = [step('s0', 'Overview'), step('s1', 'Auth setup with OAuth'), step('s4', 'Invoices export')];
 
 const planSet = (latestMeta: unknown): Artifact[] => [art(1, { steps: V1 }), art(2, { steps: V2 }), art(3, latestMeta)];
 

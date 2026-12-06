@@ -12,10 +12,10 @@
  * `PromptVars` (a mapped key union of the registry), so a call site passing
  * an unregistered name fails `tsc`, not this suite.
  */
-import { describe, expect, it } from "vitest";
-import { DEFAULT_PROMPT_TEMPLATES } from "@/lib/engine/prompts/promptDefaults";
-import { PROMPT_VARS } from "@/lib/engine/prompts/vars/promptVars";
-import { PROMPT_VAR_RENAMES } from "@/lib/engine/prompts/utils/migratePromptVars";
+import { describe, expect, it } from 'vitest';
+import { DEFAULT_PROMPT_TEMPLATES } from '@/lib/engine/prompts/promptDefaults';
+import { PROMPT_VARS } from '@/lib/engine/prompts/vars/promptVars';
+import { PROMPT_VAR_RENAMES } from '@/lib/engine/prompts/utils/migratePromptVars';
 
 /** `{{token}}` — dotted registry names included (the render regex's shape). */
 const TOKEN = /\{\{([\w.]+)\}\}/g;
@@ -24,15 +24,14 @@ const TOKEN = /\{\{([\w.]+)\}\}/g;
 const templateTexts = (): { nodeKey: string; text: string }[] =>
   Object.entries(DEFAULT_PROMPT_TEMPLATES).flatMap(([nodeKey, tpl]) => [
     { nodeKey, text: tpl.userTemplate },
-    ...tpl.internalBlocks.map((b) => ({ nodeKey, text: b.text })),
+    ...tpl.internalBlocks.map(b => ({ nodeKey, text: b.text })),
   ]);
 
 /** The distinct `{{token}}` names appearing in one text. */
-const tokensIn = (text: string): string[] =>
-  [...text.matchAll(TOKEN)].map((m) => m[1]);
+const tokensIn = (text: string): string[] => [...text.matchAll(TOKEN)].map(m => m[1]);
 
-describe("promptVarsRegistered", () => {
-  it("every {{token}} in template text (bodies + internal blocks) is a registry key", () => {
+describe('promptVarsRegistered', () => {
+  it('every {{token}} in template text (bodies + internal blocks) is a registry key', () => {
     const unknown: string[] = [];
     for (const { nodeKey, text } of templateTexts()) {
       for (const name of tokensIn(text)) {
@@ -42,7 +41,7 @@ describe("promptVarsRegistered", () => {
     expect(unknown).toEqual([]);
   });
 
-  it("every registered var is referenced by some template text or marked internal", () => {
+  it('every registered var is referenced by some template text or marked internal', () => {
     // run.mode is declared-but-unreferenced by design (F3.5: build stopped
     // passing it; no default template carries it). It stays registered for
     // user bodies — the popover offers it and a custom body ref resolves at
@@ -50,15 +49,15 @@ describe("promptVarsRegistered", () => {
     // task.summary: the review template's `{{task.summary}}` slot folded into
     // `{{task.context}}` when the PRD split was retired; custom bodies still
     // resolve it (the review vars builder keeps passing it).
-    const USER_BODY_ONLY_VARS = new Set(["run.mode", "task.summary"]);
+    const USER_BODY_ONLY_VARS = new Set(['run.mode', 'task.summary']);
     const referenced = new Set(templateTexts().flatMap(({ text }) => tokensIn(text)));
     const dead = Object.values(PROMPT_VARS)
-      .filter((def) => !def.internal && !USER_BODY_ONLY_VARS.has(def.name) && !referenced.has(def.name))
-      .map((def) => def.name);
+      .filter(def => !def.internal && !USER_BODY_ONLY_VARS.has(def.name) && !referenced.has(def.name))
+      .map(def => def.name);
     expect(dead).toEqual([]);
   });
 
-  it("no old flat variable name appears in any template text (the rename is complete)", () => {
+  it('no old flat variable name appears in any template text (the rename is complete)', () => {
     const stale: string[] = [];
     for (const { nodeKey, text } of templateTexts()) {
       for (const old of Object.keys(PROMPT_VAR_RENAMES)) {

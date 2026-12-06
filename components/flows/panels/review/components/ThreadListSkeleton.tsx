@@ -1,10 +1,10 @@
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Card } from '@/components/ui/card';
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** Loading skeleton mirroring the thread cards (header row + body lines). */
 export const ThreadListSkeleton = () => (
   <div className="grid gap-2.5 mt-1">
-    {[0, 1].map((i) => (
+    {[0, 1].map(i => (
       <Card key={i} className="p-3.5">
         <div className="flex items-center gap-2 mb-2">
           <Skeleton className="h-3 w-24 rounded-full" />

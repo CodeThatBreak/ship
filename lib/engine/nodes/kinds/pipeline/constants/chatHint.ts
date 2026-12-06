@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * C5: the pipeline chat guard's first-turn hint — returned when the MR
@@ -6,4 +6,4 @@ import "server-only";
  * branch with an open MR, or a build that creates the MR), no sermon.
  */
 export const PIPELINE_CHAT_HINT =
-  "No merge request to watch yet — name a branch with an open MR, or run a build to create one first.";
+  'No merge request to watch yet — name a branch with an open MR, or run a build to create one first.';

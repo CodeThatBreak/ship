@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import { config } from "../../../config";
-import type { Database } from "../../../db/app";
-import type { AgentRunResult, SettingSource } from "../../ports/agentPort";
-import type { WorktreeManager } from "../../runtime/worktreeLifecycle/worktreeManager";
-import type { TranscriptPayload } from "../../transcript/transcriptPayload";
-import type { RunCostSummary } from "./runCostSummary";
+import { config } from '../../../config';
+import type { Database } from '../../../db/app';
+import type { AgentRunResult, SettingSource } from '../../ports/agentPort';
+import type { WorktreeManager } from '../../runtime/worktreeLifecycle/worktreeManager';
+import type { TranscriptPayload } from '../../transcript/transcriptPayload';
+import type { RunCostSummary } from './runCostSummary';
 
 export interface ExecuteRunOptions {
   /** When false, skip the late-write guard (chat-only turns that do not own node status). */
@@ -35,7 +35,7 @@ export interface Started {
 
 export interface AgentStartInput {
   prompt: string;
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   name: string;
   startingRef?: string;
   followUpOn?: string | null; // cloud agent id / local session id to continue
@@ -53,7 +53,7 @@ export interface AgentStartInput {
   env?: Record<string, string>;
 }
 
-export type AgentRunnerDatabase = Pick<Database, "prisma" | "now" | "emitEvent" | "getSetting">;
-export type AgentPortRegistry = Pick<typeof import("../../ports/agentPort").agentPortRegistry, "forMode">;
-export type AppConfig = Pick<typeof config, "defaultModel">;
-export type WorktreeRunManager = Pick<WorktreeManager, "ensureForRun">;
+export type AgentRunnerDatabase = Pick<Database, 'prisma' | 'now' | 'emitEvent' | 'getSetting'>;
+export type AgentPortRegistry = Pick<typeof import('../../ports/agentPort').agentPortRegistry, 'forMode'>;
+export type AppConfig = Pick<typeof config, 'defaultModel'>;
+export type WorktreeRunManager = Pick<WorktreeManager, 'ensureForRun'>;

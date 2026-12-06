@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Process-services container (decision Q9 close-out — step 09 task 7).
@@ -29,7 +29,7 @@ import "server-only";
  * error).
  */
 
-const PROCESS_SERVICE_PREFIX = "devflow.processService.";
+const PROCESS_SERVICE_PREFIX = 'devflow.processService.';
 
 const globalSlots = globalThis as Record<PropertyKey, unknown>;
 

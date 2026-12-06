@@ -26,8 +26,7 @@ const isNotifiableStatus = (status: string): status is NotifiableNodeStatus =>
   (NOTIFIABLE_NODE_STATUSES as readonly string[]).includes(status);
 
 /** Template label first, then the instance label, then the raw key. */
-const nodeLabelOf = (node: NodeStatusSnapshot): string =>
-  node.label || node.templateName || node.nodeKey;
+const nodeLabelOf = (node: NodeStatusSnapshot): string => node.label || node.templateName || node.nodeKey;
 
 /**
  * The bell's state, derived from the stored preference and the browser
@@ -36,20 +35,16 @@ const nodeLabelOf = (node: NodeStatusSnapshot): string =>
  */
 export const notificationToggleState = (
   enabled: boolean,
-  permission: NotificationPermissionState,
+  permission: NotificationPermissionState
 ): NotificationToggleState => {
   if (permission === 'unsupported') return NOTIFICATION_TOGGLE_STATE.UNSUPPORTED;
   if (permission === 'denied') return NOTIFICATION_TOGGLE_STATE.BLOCKED;
   if (!enabled) return NOTIFICATION_TOGGLE_STATE.OFF;
-  return permission === 'granted'
-    ? NOTIFICATION_TOGGLE_STATE.ON
-    : NOTIFICATION_TOGGLE_STATE.PROMPT;
+  return permission === 'granted' ? NOTIFICATION_TOGGLE_STATE.ON : NOTIFICATION_TOGGLE_STATE.PROMPT;
 };
 
 /** What clicking the bell does in each state — the toggle stays a pure decision. */
-export const notificationToggleAction = (
-  state: NotificationToggleState,
-): NotificationToggleAction => {
+export const notificationToggleAction = (state: NotificationToggleState): NotificationToggleAction => {
   switch (state) {
     case NOTIFICATION_TOGGLE_STATE.UNSUPPORTED:
     case NOTIFICATION_TOGGLE_STATE.BLOCKED:
@@ -74,10 +69,10 @@ export const notificationToggleAction = (
  */
 export const nodeTransitionsOf = (
   previous: readonly NodeStatusSnapshot[],
-  next: readonly NodeStatusSnapshot[],
+  next: readonly NodeStatusSnapshot[]
 ): NodeCompletion[] => {
-  const before = new Map(previous.map((node) => [node.nodeKey, node.status]));
-  return next.flatMap((node) => {
+  const before = new Map(previous.map(node => [node.nodeKey, node.status]));
+  return next.flatMap(node => {
     const was = before.get(node.nodeKey);
     if (was === undefined || was === node.status) return [];
     if (!isNotifiableStatus(node.status)) return [];

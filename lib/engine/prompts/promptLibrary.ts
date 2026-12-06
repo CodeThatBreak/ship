@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { PromptLibrary } from "./promptLibrary/promptLibrary";
+import { PromptLibrary } from './promptLibrary/promptLibrary';
 
 /**
  * Process pin for the prompt library (decision Q9). The PromptLibrary class

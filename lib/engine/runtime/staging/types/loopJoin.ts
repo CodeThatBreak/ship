@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import type { TemplateGraph } from "../../../templates/templateStore";
-import type { LOOP_JOIN_RESETS } from "../constants/loopJoin";
+import type { TemplateGraph } from '../../../templates/templateStore';
+import type { LOOP_JOIN_RESETS } from '../constants/loopJoin';
 
 /**
  * The join descriptor a loop edge carries into the LoopJoin (step 07 task 5):
@@ -15,4 +15,4 @@ export interface LoopJoinDescriptor {
 }
 
 /** The graph context the LoopJoin walks (the target plus its `next` downstream). */
-export type LoopJoinGraph = Pick<TemplateGraph, "edges">;
+export type LoopJoinGraph = Pick<TemplateGraph, 'edges'>;

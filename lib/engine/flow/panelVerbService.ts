@@ -1,19 +1,19 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { NodeRow } from "../../db/rows";
-import { ConflictError, NotFoundError, ValidationError } from "../../errors";
-import { parseRow } from "@/lib/db/ormRowHelpers";
-import { nodeCatalogKind } from "../nodes/declarativeEffects";
-import { isDeclarativeKind } from "../nodes/declarativeRegistry/utils/isDeclarativeKind";
-import type { EffectVerb } from "../runtime/effects/constants/effectVerbs";
-import { verbRegistry } from "../runtime/effects/verbs/verbWiring";
-import type { VerbCtx } from "../runtime/effects/verbs/types/verbDescriptor";
-import { isInFromSet, toStatusOf } from "../runtime/transitions/utils/transitionLookup";
-import { TRIGGER_SOURCE } from "../runtime/triggers/constants/triggerSources";
-import type { TriggerResult } from "../runtime/triggers/types/triggerGateway";
-import { PANEL_VERB_BUILTIN_DEFS } from "./constants/panelVerbBuiltinDefs";
-import type { PanelVerbHost } from "./types/panelVerbHost";
+import { db } from '../../db/app';
+import { NodeRow } from '../../db/rows';
+import { ConflictError, NotFoundError, ValidationError } from '../../errors';
+import { parseRow } from '@/lib/db/ormRowHelpers';
+import { nodeCatalogKind } from '../nodes/declarativeEffects';
+import { isDeclarativeKind } from '../nodes/declarativeRegistry/utils/isDeclarativeKind';
+import type { EffectVerb } from '../runtime/effects/constants/effectVerbs';
+import { verbRegistry } from '../runtime/effects/verbs/verbWiring';
+import type { VerbCtx } from '../runtime/effects/verbs/types/verbDescriptor';
+import { isInFromSet, toStatusOf } from '../runtime/transitions/utils/transitionLookup';
+import { TRIGGER_SOURCE } from '../runtime/triggers/constants/triggerSources';
+import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
+import { PANEL_VERB_BUILTIN_DEFS } from './constants/panelVerbBuiltinDefs';
+import type { PanelVerbHost } from './types/panelVerbHost';
 
 /**
  * PanelVerbService — the panel's direct verb door (task 12, design §4.2 use
@@ -51,8 +51,8 @@ export class PanelVerbService {
   async run(flowId: string, nodeKey: string, verb: EffectVerb, branchName?: string): Promise<TriggerResult> {
     const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
-    if (!node) throw new NotFoundError("node", nodeKey);
-    if (!isInFromSet("panelVerb", node.status)) {
+    if (!node) throw new NotFoundError('node', nodeKey);
+    if (!isInFromSet('panelVerb', node.status)) {
       throw new ConflictError(`${nodeKey} is ${node.status} — open the change request after its run finishes`);
     }
     // two doors, one capability rule (the verb's own required-fact contract
@@ -78,8 +78,8 @@ export class PanelVerbService {
       flowId,
       nodeKey,
       source: TRIGGER_SOURCE.UI,
-      key: "panelVerb",
-      toStatus: toStatusOf("panelVerb", node.status),
+      key: 'panelVerb',
+      toStatus: toStatusOf('panelVerb', node.status),
     });
     if (!triggered.started) return triggered;
     const def = await this.host.defOf(flowId, nodeKey);

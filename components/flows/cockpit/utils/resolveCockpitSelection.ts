@@ -1,5 +1,5 @@
-import { FLOW_STATUS } from "@/constants/flow";
-import type { Node } from "@/types/flow";
+import { FLOW_STATUS } from '@/constants/flow';
+import type { Node } from '@/types/flow';
 
 /**
  * Every running node key — the graph highlights all of them (several nodes
@@ -7,11 +7,7 @@ import type { Node } from "@/types/flow";
  * exactly what a null `current_node` depicted before the column was deleted.
  */
 export const runningNodeKeysOf = (nodes: Node[]): Set<string> =>
-  new Set(
-    nodes
-      .filter((n) => n.status === FLOW_STATUS.RUNNING)
-      .map((n) => n.nodeKey),
-  );
+  new Set(nodes.filter(n => n.status === FLOW_STATUS.RUNNING).map(n => n.nodeKey));
 
 /**
  * Cockpit graph selection: follow the first running node (the payload arrives
@@ -19,4 +15,4 @@ export const runningNodeKeysOf = (nodes: Node[]): Set<string> =>
  * picks a node.
  */
 export const resolveCockpitSelectedKey = (selected: string, nodes: Node[]): string =>
-  selected || nodes.find((n) => n.status === FLOW_STATUS.RUNNING)?.nodeKey || "";
+  selected || nodes.find(n => n.status === FLOW_STATUS.RUNNING)?.nodeKey || '';

@@ -1,25 +1,19 @@
-import "server-only";
+import 'server-only';
 
-import { fork, type ChildProcess } from "node:child_process";
-import path from "node:path";
-import { AgentHostExitError, AgentRunLookupError } from "../../../engine/ports/agentErrors";
-import { UpstreamError } from "../../../errors";
-import type { AgentRunResult, ModelSelection } from "../../cursorSdk";
-import type { StreamCallbacks } from "../../utils/sdkMessageDispatch";
-import { buildAgentHostEnv } from "./agentHostEnv";
-import { parseAgentHostChildMessage } from "./agentHostMessages";
-import { AGENT_HOST_MESSAGE_KINDS } from "./constants/agentHostMessageKinds";
-import type { LocalAgentHostOptions, LocalAgentHostRunInput } from "./types/localAgentHostTypes";
-import type {
-  AgentHostChildMessage,
-  AgentHostEvent,
-  AgentHostParentMessage,
-} from "./types/agentHostProtocol";
+import { fork, type ChildProcess } from 'node:child_process';
+import path from 'node:path';
+import { AgentHostExitError, AgentRunLookupError } from '../../../engine/ports/agentErrors';
+import { UpstreamError } from '../../../errors';
+import type { AgentRunResult, ModelSelection } from '../../cursorSdk';
+import type { StreamCallbacks } from '../../utils/sdkMessageDispatch';
+import { buildAgentHostEnv } from './agentHostEnv';
+import { parseAgentHostChildMessage } from './agentHostMessages';
+import { AGENT_HOST_MESSAGE_KINDS } from './constants/agentHostMessageKinds';
+import type { LocalAgentHostOptions, LocalAgentHostRunInput } from './types/localAgentHostTypes';
+import type { AgentHostChildMessage, AgentHostEvent, AgentHostParentMessage } from './types/agentHostProtocol';
 
 /** How the stream of one hosted run settles. */
-type HostStreamOutcome =
-  | { ok: true; result: AgentRunResult }
-  | { ok: false; error: unknown };
+type HostStreamOutcome = { ok: true; result: AgentRunResult } | { ok: false; error: unknown };
 
 /** One forked child process and its run state. */
 interface HostedRun {
@@ -62,15 +56,13 @@ export class LocalAgentHost {
 
   private readonly runs = new Map<string, HostedRun>();
 
-  constructor(
-    private readonly options: LocalAgentHostOptions = LocalAgentHost.defaultOptions(),
-  ) {}
+  constructor(private readonly options: LocalAgentHostOptions = LocalAgentHost.defaultOptions()) {}
 
   private static defaultOptions(): LocalAgentHostOptions {
     return {
       // the web and worker processes both run from the repo root
-      childModulePath: path.resolve(process.cwd(), "worker/agentHost/main.ts"),
-      tsconfigPath: path.resolve(process.cwd(), "worker/tsconfig.json"),
+      childModulePath: path.resolve(process.cwd(), 'worker/agentHost/main.ts'),
+      tsconfigPath: path.resolve(process.cwd(), 'worker/tsconfig.json'),
       killGraceMs: LocalAgentHost.KILL_GRACE_MS,
     };
   }
@@ -84,14 +76,14 @@ export class LocalAgentHost {
       TSX_TSCONFIG_PATH: this.options.tsconfigPath,
     };
     const child = fork(this.options.childModulePath, [], {
-      execArgv: ["--import", "tsx"],
+      execArgv: ['--import', 'tsx'],
       env: childEnv as NodeJS.ProcessEnv,
-      stdio: ["ignore", "inherit", "inherit", "ipc"],
+      stdio: ['ignore', 'inherit', 'inherit', 'ipc'],
     });
     const run: HostedRun = {
       child,
-      agentId: "",
-      runId: "",
+      agentId: '',
+      runId: '',
       buffered: [],
       consumer: null,
       pendingOutcome: null,
@@ -106,23 +98,20 @@ export class LocalAgentHost {
       run.resolveStart = resolveStart;
       run.rejectStart = rejectStart;
     });
-    child.on("message", (raw: unknown) => this.handleChildMessage(run, raw));
-    child.on("exit", (code, signal) => this.handleChildExit(run, code, signal));
-    child.on("error", (err: Error) => this.handleChildExit(run, null, null, err.message));
+    child.on('message', (raw: unknown) => this.handleChildMessage(run, raw));
+    child.on('exit', (code, signal) => this.handleChildExit(run, code, signal));
+    child.on('error', (err: Error) => this.handleChildExit(run, null, null, err.message));
     child.send(LocalAgentHost.startMessage(input));
     return started;
   }
 
   /** Stream a run to completion, replaying events buffered before attach. */
-  async streamRun(
-    runId: string,
-    cb: StreamCallbacks = {},
-  ): Promise<{ result: AgentRunResult; agentId: string }> {
+  async streamRun(runId: string, cb: StreamCallbacks = {}): Promise<{ result: AgentRunResult; agentId: string }> {
     const run = this.runs.get(runId);
     if (!run) throw new AgentRunLookupError(`unknown run ${runId} (server restarted?)`, runId);
     try {
       return await new Promise<{ result: AgentRunResult; agentId: string }>((resolve, reject) => {
-        run.settle = (result) => resolve({ result, agentId: run.agentId });
+        run.settle = result => resolve({ result, agentId: run.agentId });
         run.fail = reject;
         for (const event of run.buffered) LocalAgentHost.dispatchEvent(cb, event);
         run.buffered = [];
@@ -146,7 +135,7 @@ export class LocalAgentHost {
     if (!run) return false;
     const delivered = run.child.send({ kind: AGENT_HOST_MESSAGE_KINDS.CANCEL });
     this.clearKillTimer(run);
-    run.killTimer = setTimeout(() => run.child.kill("SIGTERM"), this.options.killGraceMs);
+    run.killTimer = setTimeout(() => run.child.kill('SIGTERM'), this.options.killGraceMs);
     return delivered;
   }
 
@@ -162,7 +151,7 @@ export class LocalAgentHost {
     this.runs.delete(runId);
     this.clearKillTimer(run);
     // a settled run's child is exiting on its own — SIGTERM only live runs
-    if (!run.settledStream) run.child.kill("SIGTERM");
+    if (!run.settledStream) run.child.kill('SIGTERM');
   }
 
   // ── internals ─────────────────────────────────────────────────────────────
@@ -190,7 +179,7 @@ export class LocalAgentHost {
     } catch (e) {
       // protocol violation — fail the run and kill the broken child
       this.failRun(run, e);
-      run.child.kill("SIGTERM");
+      run.child.kill('SIGTERM');
       return;
     }
     switch (msg.kind) {
@@ -214,12 +203,7 @@ export class LocalAgentHost {
     }
   }
 
-  private handleChildExit(
-    run: HostedRun,
-    code: number | null,
-    signal: string | null,
-    reason?: string,
-  ): void {
+  private handleChildExit(run: HostedRun, code: number | null, signal: string | null, reason?: string): void {
     if (reason) console.error(`[local-agent-host] child process error: ${reason}`);
     if (run.runId && this.runs.get(run.runId) === run) {
       if (run.pendingOutcome || run.settledStream) return; // stream not attached yet / already settled
@@ -263,16 +247,16 @@ export class LocalAgentHost {
 
   private static dispatchEvent(cb: StreamCallbacks, event: AgentHostEvent): void {
     switch (event.type) {
-      case "status":
+      case 'status':
         cb.onStatus?.(event.status);
         break;
-      case "assistant":
+      case 'assistant':
         cb.onAssistant?.(event.text);
         break;
-      case "thinking":
+      case 'thinking':
         cb.onThinking?.(event.text);
         break;
-      case "tool":
+      case 'tool':
         cb.onTool?.(event.name, event.status, event.args, event.callId, {
           result: event.result,
           truncated: event.truncated,

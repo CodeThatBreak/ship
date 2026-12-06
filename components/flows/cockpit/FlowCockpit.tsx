@@ -76,22 +76,24 @@ export default function FlowCockpit({
 
   const flowAction = useFlowMutation({ flowId });
   const resetFlowAction = flowAction.reset;
-  const currentNodeKey = node ? node.nodeKey : "";
-  const selectNode = useCallback((nodeKey: string) => {
-    if (nodeKey === currentNodeKey) return;
-    setSelected(nodeKey);
-    resetFlowAction();
-  }, [currentNodeKey, resetFlowAction]);
+  const currentNodeKey = node ? node.nodeKey : '';
+  const selectNode = useCallback(
+    (nodeKey: string) => {
+      if (nodeKey === currentNodeKey) return;
+      setSelected(nodeKey);
+      resetFlowAction();
+    },
+    [currentNodeKey, resetFlowAction]
+  );
   const action = useCallback(
     (act: string, body?: Record<string, unknown>) => {
       flowAction.mutate({ action: act, ...body });
     },
-    [flowAction],
+    [flowAction]
   );
   const actionAsync = useCallback(
-    (act: string, body?: Record<string, unknown>) =>
-      flowAction.mutateAsync({ action: act, ...body }),
-    [flowAction],
+    (act: string, body?: Record<string, unknown>) => flowAction.mutateAsync({ action: act, ...body }),
+    [flowAction]
   );
   const resetAction = useCallback(() => {
     flowAction.reset();
@@ -104,9 +106,7 @@ export default function FlowCockpit({
     flowAction.reset();
   }, [flowAction]);
   const stopRun = useCallback(() => {
-    void Promise.allSettled(
-      [...runningNodeKeys].map(nodeKey => actionAsync(FLOW_ACTION.CANCEL, { nodeKey }))
-    );
+    void Promise.allSettled([...runningNodeKeys].map(nodeKey => actionAsync(FLOW_ACTION.CANCEL, { nodeKey })));
   }, [actionAsync, runningNodeKeys]);
 
   return (
@@ -132,7 +132,7 @@ export default function FlowCockpit({
         <WorkflowGraph
           flowId={flow.id}
           nodes={flow.nodes}
-          selected={node ? node.nodeKey : ""}
+          selected={node ? node.nodeKey : ''}
           onSelect={selectNode}
           runningKeys={runningNodeKeys}
         />

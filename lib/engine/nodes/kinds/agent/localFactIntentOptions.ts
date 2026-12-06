@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { localGit } from "../../../../git/local";
-import { RUN_MODE } from "@/constants/execution";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
-import type { AgentFactIntentOptions } from "./agentFactIntents";
+import { localGit } from '../../../../git/local';
+import { RUN_MODE } from '@/constants/execution';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { AgentFactIntentOptions } from './agentFactIntents';
 
 /**
  * Binds the local-mode branch fallback for `agentFactIntents`: cloud runs

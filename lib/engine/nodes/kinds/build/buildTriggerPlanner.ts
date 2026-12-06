@@ -1,12 +1,12 @@
-import "server-only";
+import 'server-only';
 
-import type { NodeTriggerRun } from "../../shared/nodeSharedExports";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import { NODE_KEYS } from "../../../constants/nodeKeys";
-import { parsePlanArtifactMeta, PlanOutput } from "../plan/schema";
-import { NO_PLAN_YET } from "./constants/planSource";
+import type { NodeTriggerRun } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { parsePlanArtifactMeta, PlanOutput } from '../plan/schema';
+import { NO_PLAN_YET } from './constants/planSource';
 
 /**
  * One plan materialization for a build trigger: the plan node's published
@@ -61,7 +61,9 @@ export class BuildTriggerPlanner {
       if (plan.meta != null) {
         const parsed = parsePlanArtifactMeta(plan.meta);
         if (parsed == null) {
-          throw new Error(`the approved plan artifact's meta does not satisfy the plan contract — re-approve a valid plan instead of building from corrupt meta`);
+          throw new Error(
+            `the approved plan artifact's meta does not satisfy the plan contract — re-approve a valid plan instead of building from corrupt meta`
+          );
         }
       }
 
@@ -72,14 +74,18 @@ export class BuildTriggerPlanner {
       const parsedPlanOutput = PlanOutput.safeParse(planNode?.output ?? null);
       const planModel = parsedPlanOutput.success ? (parsedPlanOutput.data.model ?? undefined) : undefined;
 
-      return [{
-        input: { plan: plan.content, prompt: null, branchName: null, feedback: null, model: planModel ?? null },
-      }];
+      return [
+        {
+          input: { plan: plan.content, prompt: null, branchName: null, feedback: null, model: planModel ?? null },
+        },
+      ];
     }
 
-    return [{
-      input: { plan: source.content, prompt: null, branchName: null, feedback: null, model: null },
-    }];
+    return [
+      {
+        input: { plan: source.content, prompt: null, branchName: null, feedback: null, model: null },
+      },
+    ];
   }
 
   /**
@@ -102,7 +108,7 @@ export class BuildTriggerPlanner {
    * {@link planSource} (the map fallback exists only there).
    */
   async approvedPlan(ctx: FlowCtx): Promise<{ id: string; version: number; content: string; meta: unknown }> {
-    const plan = await this.support.latestArtifact(ctx.flow.id, "plan", { nodeType: NODE_KEYS.PLAN });
+    const plan = await this.support.latestArtifact(ctx.flow.id, 'plan', { nodeType: NODE_KEYS.PLAN });
     if (!plan) throw new Error(NO_PLAN_YET);
     return plan;
   }
@@ -116,14 +122,14 @@ export class BuildTriggerPlanner {
    * "build" — the type lookup keeps custom-instance templates correct).
    */
   private async planSource(ctx: FlowCtx): Promise<PlanMaterialization | null> {
-    const artifact = await this.support.latestArtifact(ctx.flow.id, "plan", { nodeType: NODE_KEYS.PLAN });
+    const artifact = await this.support.latestArtifact(ctx.flow.id, 'plan', { nodeType: NODE_KEYS.PLAN });
     if (artifact) return { artifact, content: artifact.content };
 
     const buildNode = await this.support.nodeByType(ctx.flow.id, NODE_KEYS.BUILD);
     if (!buildNode) return null;
     const mapped = await this.support.evalNodeInputMap(ctx, buildNode.nodeKey);
     const plan = mapped.plan;
-    if (typeof plan !== "string" || !plan.trim()) return null;
+    if (typeof plan !== 'string' || !plan.trim()) return null;
     return { content: plan };
   }
 }

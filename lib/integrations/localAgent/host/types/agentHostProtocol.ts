@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { ModelSelection, RunResult, SettingSource } from "@cursor/sdk";
+import type { ModelSelection, RunResult, SettingSource } from '@cursor/sdk';
 
 /**
  * The agent host IPC protocol (docs/local-agents-in-worker-plan.md): the
@@ -12,11 +12,11 @@ import type { ModelSelection, RunResult, SettingSource } from "@cursor/sdk";
 
 /** One streamed run event, as the child forwards SDK messages to the parent. */
 export type AgentHostEvent =
-  | { type: "status"; status: string }
-  | { type: "assistant"; text: string }
-  | { type: "thinking"; text: string }
+  | { type: 'status'; status: string }
+  | { type: 'assistant'; text: string }
+  | { type: 'thinking'; text: string }
   | {
-      type: "tool";
+      type: 'tool';
       name: string;
       status: string;
       args?: unknown;
@@ -27,11 +27,11 @@ export type AgentHostEvent =
 
 /** Parent → child: start (or resume) one agent run in this child. */
 export interface AgentHostStartMessage {
-  kind: "start";
+  kind: 'start';
   apiKey: string;
   cwd: string;
   prompt: string;
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   name?: string;
   /** already fast-pinned by the parent (`CursorAgentService.resolveModel`) */
   model?: ModelSelection;
@@ -45,7 +45,7 @@ export interface AgentHostStartMessage {
 
 /** Parent → child: cancel the in-flight run. */
 export interface AgentHostCancelMessage {
-  kind: "cancel";
+  kind: 'cancel';
 }
 
 export type AgentHostParentMessage = AgentHostStartMessage | AgentHostCancelMessage;
@@ -56,14 +56,14 @@ export type AgentHostParentMessage = AgentHostStartMessage | AgentHostCancelMess
  * `constants/agentHostMessageKinds.ts`.
  */
 export interface AgentHostStartedMessage {
-  kind: "started";
+  kind: 'started';
   agentId: string;
   runId: string;
 }
 
 /** Child → parent: one streamed run event. */
 export interface AgentHostEventMessage {
-  kind: "event";
+  kind: 'event';
   event: AgentHostEvent;
 }
 
@@ -72,18 +72,15 @@ export interface AgentHostEventMessage {
  * layer validates the load-bearing fields the engine consumes).
  */
 export interface AgentHostResultMessage {
-  kind: "result";
+  kind: 'result';
   result: RunResult;
 }
 
 /** Child → parent: the run (or start) failed. */
 export interface AgentHostErrorMessage {
-  kind: "error";
+  kind: 'error';
   message: string;
 }
 
 export type AgentHostChildMessage =
-  | AgentHostStartedMessage
-  | AgentHostEventMessage
-  | AgentHostResultMessage
-  | AgentHostErrorMessage;
+  AgentHostStartedMessage | AgentHostEventMessage | AgentHostResultMessage | AgentHostErrorMessage;

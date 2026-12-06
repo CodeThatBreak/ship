@@ -1,8 +1,8 @@
-"use client";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import type { WorktreeStatus } from "@/types/flows";
+'use client';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import type { WorktreeStatus } from '@/types/flows';
 
 /** Detailed git scans are I/O-heavy on large repos; branch names come from the
  *  flow row, so these optional indicators can refresh less often. */
@@ -19,7 +19,7 @@ export function useWorktreeStatus(enabled: boolean) {
   return useQuery({
     queryKey: queryKeys.flows.worktreeStatus,
     queryFn: async () => {
-      const payload = await fetchJson<WorktreeStatusPayload>("/api/flows/worktree-status");
+      const payload = await fetchJson<WorktreeStatusPayload>('/api/flows/worktree-status');
       return payload.statuses ?? {};
     },
     enabled,

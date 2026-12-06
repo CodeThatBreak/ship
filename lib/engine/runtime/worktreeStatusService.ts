@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "@/lib/db/app";
-import { samePath, worktrees } from "@/lib/git/worktrees";
-import { localGit } from "@/lib/git/local";
-import { mapPool } from "./utils/mapPool";
-import type { FlowWorktreeRow, WorktreeStatusEntry } from "./types/worktreeStatus";
+import { db } from '@/lib/db/app';
+import { samePath, worktrees } from '@/lib/git/worktrees';
+import { localGit } from '@/lib/git/local';
+import { mapPool } from './utils/mapPool';
+import type { FlowWorktreeRow, WorktreeStatusEntry } from './types/worktreeStatus';
 
 /** Batched git worktree status probes for every active flow's worktree (dirtiness, branch drift) — concurrency-capped per repo batch. Read-only: probes and reports, never mutates git state or node status. */
 export class WorktreeStatusService {
@@ -17,10 +17,12 @@ export class WorktreeStatusService {
   /** Live metrics for the optional dirty/ahead/behind indicators. Branch identity
    *  comes from `flows.worktreeBranch`, not from this probe. */
   async statusesForActiveFlows(): Promise<Record<string, WorktreeStatusEntry>> {
-    const flowRows = (await db.prisma.flow.findMany({
-      where: { worktreeDir: { not: null } },
-      select: { id: true, worktreeDir: true, worktreeBranch: true, mrBranch: true, repoId: true },
-    })).filter((f): f is typeof f & { worktreeDir: string } => f.worktreeDir != null);
+    const flowRows = (
+      await db.prisma.flow.findMany({
+        where: { worktreeDir: { not: null } },
+        select: { id: true, worktreeDir: true, worktreeBranch: true, mrBranch: true, repoId: true },
+      })
+    ).filter((f): f is typeof f & { worktreeDir: string } => f.worktreeDir != null);
     const byRepo = new Map<string, FlowWorktreeRow[]>();
     const noRepo: FlowWorktreeRow[] = [];
     for (const f of flowRows) {
@@ -38,7 +40,7 @@ export class WorktreeStatusService {
       out[f.id] = {
         path: f.worktreeDir,
         registered: false,
-        reason: "hub checkout missing or unregistered",
+        reason: 'hub checkout missing or unregistered',
       };
     }
 
@@ -49,13 +51,13 @@ export class WorktreeStatusService {
           out[f.id] = {
             path: f.worktreeDir,
             registered: false,
-            reason: "hub checkout missing or unregistered",
+            reason: 'hub checkout missing or unregistered',
           };
         }
         return;
       }
       const localPath = repo.localPath;
-      const baseBranch = repo.defaultBranch || "main";
+      const baseBranch = repo.defaultBranch || 'main';
       let list;
       try {
         list = await worktrees.listWorktrees(localPath);
@@ -67,7 +69,7 @@ export class WorktreeStatusService {
         return;
       }
 
-      await mapPool(flows, WorktreeStatusService.GIT_CONCURRENCY, async (flow) => {
+      await mapPool(flows, WorktreeStatusService.GIT_CONCURRENCY, async flow => {
         out[flow.id] = await this.detailedStatusForFlow(flow, localPath, baseBranch, list);
       });
     });
@@ -77,14 +79,14 @@ export class WorktreeStatusService {
 
   private baseStatusForFlow(
     flow: FlowWorktreeRow,
-    list: Awaited<ReturnType<typeof worktrees.listWorktrees>>,
+    list: Awaited<ReturnType<typeof worktrees.listWorktrees>>
   ): WorktreeStatusEntry {
-    const wt = list.find((w) => samePath(w.path, flow.worktreeDir));
+    const wt = list.find(w => samePath(w.path, flow.worktreeDir));
     if (!wt) {
       return {
         path: flow.worktreeDir,
         registered: false,
-        reason: "not a registered worktree of this repo",
+        reason: 'not a registered worktree of this repo',
       };
     }
     return {
@@ -99,7 +101,7 @@ export class WorktreeStatusService {
     flow: FlowWorktreeRow,
     localPath: string,
     baseBranch: string,
-    list: Awaited<ReturnType<typeof worktrees.listWorktrees>>,
+    list: Awaited<ReturnType<typeof worktrees.listWorktrees>>
   ): Promise<WorktreeStatusEntry> {
     const base = this.baseStatusForFlow(flow, list);
     if (!base.registered) return base;

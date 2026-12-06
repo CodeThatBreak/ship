@@ -6,11 +6,4 @@
  * module stays as the chat feature's formatting seam until its consumers
  * collapse onto `@/lib/format` (Phase 6 checklist).
  */
-export {
-  fmtCost,
-  fmtDuration,
-  fmtTokens,
-  prettyJson,
-  summarizeArgs,
-  truncateChars,
-} from "../../lib/format";
+export { fmtCost, fmtDuration, fmtTokens, prettyJson, summarizeArgs, truncateChars } from '../../lib/format';

@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import type { FlowRow } from "../../../db/rows";
-import type { NodeApprovalPolicy } from "../triggers/nodeApprovalPolicy";
-import type { TransitionAuthority } from "../transitions/nodeTransitions";
-import type { TransitionEvents } from "../transitions/transitionEvents";
-import { hasLiveMrCreateJob } from "./utils/liveMrCreateJob";
-import { isMrProducingNode } from "./utils/mrProducingNode";
+import type { FlowRow } from '../../../db/rows';
+import type { NodeApprovalPolicy } from '../triggers/nodeApprovalPolicy';
+import type { TransitionAuthority } from '../transitions/nodeTransitions';
+import type { TransitionEvents } from '../transitions/transitionEvents';
+import { hasLiveMrCreateJob } from './utils/liveMrCreateJob';
+import { isMrProducingNode } from './utils/mrProducingNode';
 
 /**
  * DoneHandler — the `done` (build) row of the reconcile matrix
@@ -36,13 +36,10 @@ export class DoneHandler {
   constructor(
     private readonly transitions: TransitionAuthority,
     private readonly events: TransitionEvents,
-    private readonly approvalPolicy: NodeApprovalPolicy,
+    private readonly approvalPolicy: NodeApprovalPolicy
   ) {}
 
-  async handle(
-    flow: FlowRow,
-    node: { nodeKey: string; recentlySettled: boolean },
-  ): Promise<void> {
+  async handle(flow: FlowRow, node: { nodeKey: string; recentlySettled: boolean }): Promise<void> {
     if (node.recentlySettled) return;
     if (!(await isMrProducingNode(flow.id, node.nodeKey))) return;
     // the automatic path is the gate-off publish; a gate-on build resting
@@ -50,12 +47,12 @@ export class DoneHandler {
     if (await this.approvalPolicy.requiresApproval(flow.id, node.nodeKey)) return;
     if (flow.mrIid != null) return;
     if (await hasLiveMrCreateJob(flow.id)) return;
-    const applied = await this.transitions.apply(flow.id, node.nodeKey, "mrFail");
+    const applied = await this.transitions.apply(flow.id, node.nodeKey, 'mrFail');
     if (!applied) return;
     await this.events.error(
       flow.id,
       node.nodeKey,
-      `${node.nodeKey} finished but no MR exists (automatic creation was interrupted) — reverted to failed; retry it to create the MR`,
+      `${node.nodeKey} finished but no MR exists (automatic creation was interrupted) — reverted to failed; retry it to create the MR`
     );
   }
 }

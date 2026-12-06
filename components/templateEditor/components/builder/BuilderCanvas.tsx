@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The visual flow builder canvas (Phase 5A): a drag-drop editor over the
  * template graph, built on @xyflow/react. Layout: persisted x/y positions win
@@ -13,7 +13,7 @@
  * the flow body (see `components/builder-flow.tsx`, and the node/edge
  * renderers in `components/builder-*`).
  */
-import { ReactFlowProvider } from "@xyflow/react";
+import { ReactFlowProvider } from '@xyflow/react';
 import { BuilderFlow } from './BuilderFlow';
 import type { BuilderNodeData } from './BuilderNodeView';
 import type { BuilderEdgeData } from './BuilderEdgeView';

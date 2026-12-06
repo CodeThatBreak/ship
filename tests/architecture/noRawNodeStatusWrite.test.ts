@@ -10,22 +10,22 @@
  * suite, not just code review. The runtime mirror is the authority's declared
  * table (see `transitionTable.test.ts` and the transition-log assert).
  */
-import { describe, expect, it } from "vitest";
-import fs from "node:fs";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { describe, expect, it } from 'vitest';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
+const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
-const ENGINE_ROOT = path.join(repoRoot, "lib/engine");
-const AUTHORITY_ROOT = path.join(repoRoot, "lib/engine/runtime/transitions");
+const ENGINE_ROOT = path.join(repoRoot, 'lib/engine');
+const AUTHORITY_ROOT = path.join(repoRoot, 'lib/engine/runtime/transitions');
 
 const walk = (dir: string, out: string[] = []): string[] => {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     const full = path.join(dir, entry.name);
     if (entry.isDirectory()) {
       walk(full, out);
-    } else if (entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts")) {
+    } else if (entry.name.endsWith('.ts') && !entry.name.endsWith('.test.ts')) {
       out.push(full);
     }
   }
@@ -47,8 +47,8 @@ const offenders = (): string[] => {
   const found: string[] = [];
   for (const abs of walk(ENGINE_ROOT)) {
     if (abs.startsWith(AUTHORITY_ROOT)) continue; // the authority itself
-    const rel = path.relative(repoRoot, abs).replaceAll("\\", "/");
-    const text = fs.readFileSync(abs, "utf8");
+    const rel = path.relative(repoRoot, abs).replaceAll('\\', '/');
+    const text = fs.readFileSync(abs, 'utf8');
     if (RAW_WRITE.test(text) || PRISMA_WRITE.test(text) || SETSTATUS_WRITE.test(text)) {
       found.push(rel);
     }
@@ -56,12 +56,12 @@ const offenders = (): string[] => {
   return found.sort();
 };
 
-describe("noRawNodeStatusWrite", () => {
-  it("no raw nodes.status/attempt_id write outside the transition authority", () => {
+describe('noRawNodeStatusWrite', () => {
+  it('no raw nodes.status/attempt_id write outside the transition authority', () => {
     expect(offenders()).toEqual([]);
   });
 
-  it("the gate stays at zero — any new writer fails here loudly", () => {
+  it('the gate stays at zero — any new writer fails here loudly', () => {
     // a NEW raw writer fails the test above; this second assertion exists so
     // the empty-list contract is pinned even if the first is skipped
     expect(offenders().length).toBe(0);

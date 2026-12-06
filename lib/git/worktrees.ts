@@ -1,10 +1,10 @@
-import "server-only";
+import 'server-only';
 
-import fs from "fs";
-import path from "path";
-import { pinnedProcessService } from "../composition/processServices";
-import { resolveWorktreeBaseRef } from "./baseRef";
-import { GitCommandError } from "./gitErrors";
+import fs from 'fs';
+import path from 'path';
+import { pinnedProcessService } from '../composition/processServices';
+import { resolveWorktreeBaseRef } from './baseRef';
+import { GitCommandError } from './gitErrors';
 import {
   GitRunner,
   GIT_COMMAND_TIMEOUT_MS,
@@ -12,8 +12,8 @@ import {
   GIT_WORKTREE_ADD_TIMEOUT_MS,
   MAX_GIT_BUFFER,
   gitRunner,
-} from "./gitRunner";
-import { assertValidBranchName } from "./branchName";
+} from './gitRunner';
+import { assertValidBranchName } from './branchName';
 
 const GIT_TIMEOUT_MS = GIT_COMMAND_TIMEOUT_MS;
 const MAX_BUFFER = MAX_GIT_BUFFER;
@@ -36,8 +36,8 @@ export interface GitWorktreeInfo {
 }
 
 /** "refs/heads/bugfix/x" → "bugfix/x"; ""/detached → null. */
-export function worktreeBranchName(wt: Pick<GitWorktreeInfo, "branch">): string | null {
-  return wt.branch.startsWith("refs/heads/") ? wt.branch.slice("refs/heads/".length) : null;
+export function worktreeBranchName(wt: Pick<GitWorktreeInfo, 'branch'>): string | null {
+  return wt.branch.startsWith('refs/heads/') ? wt.branch.slice('refs/heads/'.length) : null;
 }
 
 /** Path equality, tolerant of spelling/symlink differences and trailing slashes. */
@@ -55,7 +55,7 @@ export function samePath(a: string, b: string): boolean {
 /** True when `inner` equals `outer` or lives inside it. */
 export function containsPath(outer: string, inner: string): boolean {
   const rel = path.relative(path.resolve(outer), path.resolve(inner));
-  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
 }
 
 /**
@@ -63,11 +63,7 @@ export function containsPath(outer: string, inner: string): boolean {
  * itself, the filesystem root, a path that CONTAINS the repo (the repo would
  * be nested inside the removal target), or the user's home.
  */
-export function isDangerousWorktreeRemovalPath(
-  wtPath: string,
-  repoPath: string,
-  home?: string
-): boolean {
+export function isDangerousWorktreeRemovalPath(wtPath: string, repoPath: string, home?: string): boolean {
   if (!wtPath.trim()) return true;
   if (samePath(wtPath, repoPath)) return true;
   const resolved = path.resolve(wtPath);
@@ -83,49 +79,51 @@ export function isDangerousWorktreeRemovalPath(
  * rejects it), no leading/trailing separators, capped at 48 chars.
  */
 export function sanitizeWorktreeName(input: string): string {
-  return input
-    .replace(/[\u2018\u2019]/g, "'")
-    // contractions and possessives must not become stray "t"/"s" tokens
-    .replace(/([\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, "$1")
-    .replace(/(^|[^\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, "$1")
-    .replace(/([\p{L}\p{N}])'(?=$|[^\p{L}\p{N}])/gu, "$1")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "") // fold accented letters to ASCII
-    .trim()
-    .toLowerCase()
-    .replace(/[\\/]+/g, "-")
-    .replace(/\s+/g, "-")
-    .replace(/[^a-z0-9._-]+/g, "-")
-    .replace(/-{2,}/g, "-")
-    .replace(/\.{2,}/g, ".")
-    .replace(/^[.-]+|[.-]+$/g, "")
-    .slice(0, 48)
-    .replace(/[-._]+$/g, "");
+  return (
+    input
+      .replace(/[\u2018\u2019]/g, "'")
+      // contractions and possessives must not become stray "t"/"s" tokens
+      .replace(/([\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, '$1')
+      .replace(/(^|[^\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, '$1')
+      .replace(/([\p{L}\p{N}])'(?=$|[^\p{L}\p{N}])/gu, '$1')
+      .normalize('NFKD')
+      .replace(/[\u0300-\u036f]/g, '') // fold accented letters to ASCII
+      .trim()
+      .toLowerCase()
+      .replace(/[\\/]+/g, '-')
+      .replace(/\s+/g, '-')
+      .replace(/[^a-z0-9._-]+/g, '-')
+      .replace(/-{2,}/g, '-')
+      .replace(/\.{2,}/g, '.')
+      .replace(/^[.-]+|[.-]+$/g, '')
+      .slice(0, 48)
+      .replace(/[-._]+$/g, '')
+  );
 }
 
 /**
  * Parse the output of `git worktree list --porcelain` (NUL-delimited when
  * `nulDelimited`, the format the `-z` flag produces — paths can contain \n).
  */
-export function parseWorktreeList(
-  output: string,
-  options: { nulDelimited?: boolean } = {}
-): GitWorktreeInfo[] {
+export function parseWorktreeList(output: string, options: { nulDelimited?: boolean } = {}): GitWorktreeInfo[] {
   const blocks = options.nulDelimited
     ? splitNul(output)
-    : output.trim().split(/\r?\n\r?\n/).map((b) => b.trim().split(/\r?\n/));
+    : output
+        .trim()
+        .split(/\r?\n\r?\n/)
+        .map(b => b.trim().split(/\r?\n/));
 
   const worktrees: GitWorktreeInfo[] = [];
   for (const lines of blocks) {
     if (lines.length === 0) continue;
     let wt: GitWorktreeInfo | null = null;
     for (const line of lines) {
-      if (line.startsWith("worktree ")) {
+      if (line.startsWith('worktree ')) {
         // `git worktree list` always emits the main working tree first
         wt = {
-          path: line.slice("worktree ".length),
-          head: "",
-          branch: "",
+          path: line.slice('worktree '.length),
+          head: '',
+          branch: '',
           isBare: false,
           isMainWorktree: worktrees.length === 0,
           locked: false,
@@ -133,15 +131,15 @@ export function parseWorktreeList(
         };
       } else if (!wt) {
         continue; // field before any "worktree" header — ignore
-      } else if (line.startsWith("HEAD ")) {
-        wt.head = line.slice("HEAD ".length);
-      } else if (line.startsWith("branch ")) {
-        wt.branch = line.slice("branch ".length);
-      } else if (line === "bare") {
+      } else if (line.startsWith('HEAD ')) {
+        wt.head = line.slice('HEAD '.length);
+      } else if (line.startsWith('branch ')) {
+        wt.branch = line.slice('branch '.length);
+      } else if (line === 'bare') {
         wt.isBare = true;
-      } else if (line === "locked" || line.startsWith("locked ")) {
+      } else if (line === 'locked' || line.startsWith('locked ')) {
         wt.locked = true;
-      } else if (line === "prunable" || line.startsWith("prunable ")) {
+      } else if (line === 'prunable' || line.startsWith('prunable ')) {
         wt.prunable = true;
       }
     }
@@ -151,16 +149,16 @@ export function parseWorktreeList(
 }
 
 function splitNul(output: string): string[][] {
-  if (!output.includes("\0")) {
+  if (!output.includes('\0')) {
     // older git or a defensive fallback: line-delimited records
     return output
       .trim()
       .split(/\r?\n\r?\n/)
-      .map((b) => b.trim().split(/\r?\n/));
+      .map(b => b.trim().split(/\r?\n/));
   }
   const blocks: string[][] = [];
   let current: string[] = [];
-  for (const field of output.split("\0")) {
+  for (const field of output.split('\0')) {
     if (field) {
       current.push(field);
     } else if (current.length > 0) {
@@ -233,7 +231,7 @@ export interface WorktreeRemovalResult {
   dirty?: boolean;
   /** outcome of the (optional) branch cleanup */
   branchDeleted?: boolean;
-  branchKeptReason?: "unmerged" | "checked-out" | "missing";
+  branchKeptReason?: 'unmerged' | 'checked-out' | 'missing';
 }
 
 /**
@@ -268,8 +266,8 @@ export class Worktrees {
       key,
       run.then(
         () => undefined,
-        () => undefined,
-      ),
+        () => undefined
+      )
     );
     return run;
   }
@@ -279,20 +277,17 @@ export class Worktrees {
    * never be published as an empty list (it would make sweepers prune live
    * worktrees). Callers decide how to soften.
    */
-  async listWorktrees(
-    repoPath: string,
-    opts?: { fresh?: boolean },
-  ): Promise<GitWorktreeInfo[]> {
+  async listWorktrees(repoPath: string, opts?: { fresh?: boolean }): Promise<GitWorktreeInfo[]> {
     const key = path.resolve(repoPath);
     if (!opts?.fresh) {
       const existing = this.inflight.get(key);
       if (existing) return existing;
     }
     const scan = (async () => {
-      const { stdout } = await this.git(
-        ["-C", repoPath, "worktree", "list", "--porcelain", "-z"],
-        { timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_BUFFER }
-      );
+      const { stdout } = await this.git(['-C', repoPath, 'worktree', 'list', '--porcelain', '-z'], {
+        timeout: GIT_TIMEOUT_MS,
+        maxBuffer: MAX_BUFFER,
+      });
       return parseWorktreeList(stdout, { nulDelimited: true });
     })().finally(() => this.inflight.delete(key));
     this.inflight.set(key, scan);
@@ -301,7 +296,7 @@ export class Worktrees {
 
   /** Drop stale worktree registrations (directories deleted behind git's back). */
   async pruneWorktrees(repoPath: string): Promise<void> {
-    await this.git(["-C", repoPath, "worktree", "prune"], { timeout: GIT_TIMEOUT_MS });
+    await this.git(['-C', repoPath, 'worktree', 'prune'], { timeout: GIT_TIMEOUT_MS });
   }
 
   /**
@@ -331,14 +326,12 @@ export class Worktrees {
     const { repoPath, dir, branch } = input;
     await assertValidBranchName(branch);
     const worktrees = await this.listWorktrees(repoPath);
-    const existing = worktrees.find((w) => !w.isMainWorktree && samePath(w.path, dir));
+    const existing = worktrees.find(w => !w.isMainWorktree && samePath(w.path, dir));
 
     if (existing) {
       const sw = await this.switchWorktreeBranch(dir, branch, input.base);
       if (!sw.switched && sw.headBranch !== branch) {
-        throw new Error(
-          `cannot switch worktree to ${branch}: ${sw.reason ?? "branch switch refused"}`,
-        );
+        throw new Error(`cannot switch worktree to ${branch}: ${sw.reason ?? 'branch switch refused'}`);
       }
       return { dir, branch, headBranch: sw.headBranch, base: null, reused: true };
     }
@@ -349,7 +342,7 @@ export class Worktrees {
     let base: string | null = null;
     if (await this.refExists(repoPath, `refs/heads/${branch}`)) {
       // branch already exists (e.g. a crashed run left it with commits) — check it out
-      await this.gitWorktreeAdd(repoPath, [dir, "--end-of-options", branch], input.addTimeoutMs);
+      await this.gitWorktreeAdd(repoPath, [dir, '--end-of-options', branch], input.addTimeoutMs);
     } else {
       // origin-only external branch (resolve D-R1): before fabricating a fresh
       // branch off base — silent wrong work, the worst failure class — fetch
@@ -358,16 +351,12 @@ export class Worktrees {
       await this.fetchBranchBestEffort(repoPath, branch);
       if (await this.refExists(repoPath, `refs/remotes/origin/${branch}`)) {
         base = `origin/${branch}`;
-        await this.gitWorktreeAdd(
-          repoPath,
-          ["--track", "-b", branch, dir, base],
-          input.addTimeoutMs,
-        );
+        await this.gitWorktreeAdd(repoPath, ['--track', '-b', branch, dir, base], input.addTimeoutMs);
       } else {
         base = await this.resolveBaseRef(repoPath, input.base);
         // --no-track: don't inherit the base's upstream (status would misreport
         // "behind by N" pre-push; the first push sets tracking via autoSetupRemote)
-        await this.gitWorktreeAdd(repoPath, ["--no-track", "-b", branch, dir, base], input.addTimeoutMs);
+        await this.gitWorktreeAdd(repoPath, ['--no-track', '-b', branch, dir, base], input.addTimeoutMs);
         await this.setBranchBaseConfig(repoPath, branch, base);
       }
     }
@@ -395,7 +384,7 @@ export class Worktrees {
     const { repoPath, wtPath, home } = input;
     // 1. fresh strict re-list; refuse unregistered paths outright
     const worktrees = await this.listWorktrees(repoPath, { fresh: true });
-    const wt = worktrees.find((w) => samePath(w.path, wtPath));
+    const wt = worktrees.find(w => samePath(w.path, wtPath));
     if (!wt) {
       return { ok: false, dirty: false, reason: `worktree is no longer registered with git: ${wtPath}` };
     }
@@ -405,14 +394,18 @@ export class Worktrees {
       return { ok: false, dirty: false, reason: `refusing to remove protected path: ${wtPath}` };
     }
     if (wt.isMainWorktree) {
-      return { ok: false, dirty: false, reason: "refusing to remove the main working tree" };
+      return { ok: false, dirty: false, reason: 'refusing to remove the main working tree' };
     }
     // 3. `git worktree remove --force` treats nested worktrees as ordinary
     //    untracked dirs — their files would be deleted while git keeps a
     //    prunable child registration
-    const nested = worktrees.find((w) => !samePath(w.path, wtPath) && containsPath(wtPath, w.path));
+    const nested = worktrees.find(w => !samePath(w.path, wtPath) && containsPath(wtPath, w.path));
     if (nested) {
-      return { ok: false, dirty: false, reason: `refusing to remove ${wtPath}: it contains a nested worktree ${nested.path}` };
+      return {
+        ok: false,
+        dirty: false,
+        reason: `refusing to remove ${wtPath}: it contains a nested worktree ${nested.path}`,
+      };
     }
     // 4. dirty report (last gate; informational — the caller decides on force)
     const dirty = await this.isWorktreeDirty(wtPath);
@@ -431,19 +424,21 @@ export class Worktrees {
   private async removeWorktreeUnlocked(input: RemoveWorktreeInput): Promise<WorktreeRemovalResult> {
     const { repoPath, wtPath, force } = input;
     const preflight = await this.preflightRemoval({ repoPath, wtPath, home: input.home });
-    if (!preflight.ok) throw new Error(preflight.reason ?? "worktree removal refused by preflight");
+    if (!preflight.ok) throw new Error(preflight.reason ?? 'worktree removal refused by preflight');
     if (preflight.dirty && !force) {
       throw new Error(`worktree ${wtPath} has uncommitted changes — pass force to remove anyway`);
     }
 
     let gitRemoved = false;
     try {
-      await this.git(["-C", repoPath, "worktree", "remove", wtPath, "--force"], {
+      await this.git(['-C', repoPath, 'worktree', 'remove', wtPath, '--force'], {
         timeout: GIT_TIMEOUT_MS,
         maxBuffer: MAX_BUFFER,
       });
       gitRemoved = true;
-    } catch { /* fall through to the fs fallback */ }
+    } catch {
+      /* fall through to the fs fallback */
+    }
     if (!fs.existsSync(wtPath)) {
       gitRemoved = true; // registration prune may lag; the dir is what matters
     }
@@ -480,8 +475,8 @@ export class Worktrees {
   /** Prepare the target dir: gone, empty, or an orphaned-worktree dir → clean. */
   private prepareDir(dir: string, worktrees: GitWorktreeInfo[]): void {
     if (!fs.existsSync(dir)) return;
-    if (worktrees.some((w) => samePath(w.path, dir))) return; // registered → handled above
-    const dotGit = path.join(dir, ".git");
+    if (worktrees.some(w => samePath(w.path, dir))) return; // registered → handled above
+    const dotGit = path.join(dir, '.git');
     const empty = fs.statSync(dir).isDirectory() && fs.readdirSync(dir).length === 0;
     const orphanedWorktree = fs.existsSync(dotGit) && fs.lstatSync(dotGit).isFile();
     if (empty || orphanedWorktree) {
@@ -497,7 +492,7 @@ export class Worktrees {
     timeoutMs: number = GIT_WORKTREE_ADD_TIMEOUT_MS
   ): Promise<void> {
     try {
-      await this.git(["-C", repoPath, "worktree", "add", ...args], {
+      await this.git(['-C', repoPath, 'worktree', 'add', ...args], {
         timeout: timeoutMs,
         maxBuffer: MAX_BUFFER,
       });
@@ -506,8 +501,8 @@ export class Worktrees {
         const last = e.stderr.trim().slice(-200);
         throw new Error(
           `git worktree add timed out after ${Math.round(timeoutMs / 1000)}s — ` +
-          `raise the repo's worktree timeout in Settings for very large checkouts` +
-          (last ? ` (last output: ${last})` : "")
+            `raise the repo's worktree timeout in Settings for very large checkouts` +
+            (last ? ` (last output: ${last})` : '')
         );
       }
       const msg = e instanceof GitCommandError ? e.message : String(e);
@@ -517,7 +512,7 @@ export class Worktrees {
 
   /** Resolve the base ref through the shared candidate chain (never the hub HEAD). */
   private async resolveBaseRef(repoPath: string, base?: string): Promise<string> {
-    return resolveWorktreeBaseRef((ref) => this.refExists(repoPath, ref), base);
+    return resolveWorktreeBaseRef(ref => this.refExists(repoPath, ref), base);
   }
 
   /**
@@ -527,14 +522,14 @@ export class Worktrees {
    * the same trust model as the first origin push attempt.
    */
   private async fetchBranchBestEffort(runDir: string, branch: string): Promise<void> {
-    await this.git(["-C", runDir, "fetch", "origin", "--end-of-options", branch], {
+    await this.git(['-C', runDir, 'fetch', 'origin', '--end-of-options', branch], {
       timeout: GIT_FETCH_TIMEOUT_MS,
     }).catch(() => {});
   }
 
   private async refExists(repoPath: string, ref: string): Promise<boolean> {
     try {
-      await this.git(["-C", repoPath, "rev-parse", "--verify", "--quiet", ref]);
+      await this.git(['-C', repoPath, 'rev-parse', '--verify', '--quiet', ref]);
       return true;
     } catch {
       return false;
@@ -550,7 +545,7 @@ export class Worktrees {
   private async switchWorktreeBranch(
     dir: string,
     branch: string,
-    base?: string,
+    base?: string
   ): Promise<{ headBranch: string; switched: boolean; reason?: string }> {
     const cur = await this.headBranch(dir);
     if (cur === branch) return { headBranch: branch, switched: true };
@@ -558,12 +553,12 @@ export class Worktrees {
       return {
         headBranch: cur ?? branch,
         switched: false,
-        reason: "worktree has uncommitted changes",
+        reason: 'worktree has uncommitted changes',
       };
     }
     try {
       if (await this.refExists(dir, `refs/heads/${branch}`)) {
-        await this.git(["-C", dir, "checkout", "--end-of-options", branch], { timeout: GIT_TIMEOUT_MS });
+        await this.git(['-C', dir, 'checkout', '--end-of-options', branch], { timeout: GIT_TIMEOUT_MS });
         return { headBranch: branch, switched: true };
       }
       // origin-only external branch (resolve D-R2): the same fallback as the
@@ -572,14 +567,13 @@ export class Worktrees {
       // fabricating a fresh branch off base
       await this.fetchBranchBestEffort(dir, branch);
       if (await this.refExists(dir, `refs/remotes/origin/${branch}`)) {
-        await this.git(
-          ["-C", dir, "checkout", "--track", "-b", branch, "--end-of-options", `origin/${branch}`],
-          { timeout: GIT_TIMEOUT_MS },
-        );
+        await this.git(['-C', dir, 'checkout', '--track', '-b', branch, '--end-of-options', `origin/${branch}`], {
+          timeout: GIT_TIMEOUT_MS,
+        });
         return { headBranch: branch, switched: true };
       }
       const baseRef = await this.resolveBaseRef(dir, base);
-      await this.git(["-C", dir, "checkout", "-b", branch, "--end-of-options", baseRef], { timeout: GIT_TIMEOUT_MS });
+      await this.git(['-C', dir, 'checkout', '-b', branch, '--end-of-options', baseRef], { timeout: GIT_TIMEOUT_MS });
       return { headBranch: branch, switched: true };
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -591,9 +585,9 @@ export class Worktrees {
   /** The checked-out branch of a worktree/repo dir, or null when detached (or git failed). */
   async headBranch(dir: string): Promise<string | null> {
     try {
-      const { stdout } = await this.git(["-C", dir, "rev-parse", "--abbrev-ref", "HEAD"]);
+      const { stdout } = await this.git(['-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD']);
       const b = stdout.trim();
-      return b && b !== "HEAD" ? b : null;
+      return b && b !== 'HEAD' ? b : null;
     } catch {
       return null;
     }
@@ -603,11 +597,11 @@ export class Worktrees {
   private async setBranchBaseConfig(repoPath: string, branch: string, base: string): Promise<void> {
     const key = `branch.${branch}.base`;
     try {
-      await this.git(["-C", repoPath, "config", "--local", "--replace-all", key, base]);
+      await this.git(['-C', repoPath, 'config', '--local', '--replace-all', key, base]);
     } catch (e: unknown) {
       console.warn(`worktrees: failed to set ${key} — ${e instanceof Error ? e.message : e}`);
       // stale lineage must never be trusted: unset it when the write failed
-      await this.git(["-C", repoPath, "config", "--local", "--unset-all", key]).catch(() => {});
+      await this.git(['-C', repoPath, 'config', '--local', '--unset-all', key]).catch(() => {});
     }
   }
 
@@ -619,14 +613,14 @@ export class Worktrees {
   private async setPushAutoSetupRemote(repoPath: string): Promise<void> {
     try {
       try {
-        await this.git(["-C", repoPath, "config", "--get", "push.autoSetupRemote"]);
+        await this.git(['-C', repoPath, 'config', '--get', 'push.autoSetupRemote']);
         return; // already set anywhere — don't override the user's choice
       } catch (e: unknown) {
         // exit 1 = unset (expected); anything else is a real read failure
-        const code = typeof e === "object" && e !== null ? (e as { code?: unknown }).code : undefined;
+        const code = typeof e === 'object' && e !== null ? (e as { code?: unknown }).code : undefined;
         if (code !== 1) throw e;
       }
-      await this.git(["-C", repoPath, "config", "--local", "push.autoSetupRemote", "true"]);
+      await this.git(['-C', repoPath, 'config', '--local', 'push.autoSetupRemote', 'true']);
     } catch (e: unknown) {
       console.warn(`worktrees: failed to set push.autoSetupRemote — ${e instanceof Error ? e.message : e}`);
     }
@@ -641,11 +635,13 @@ export class Worktrees {
   private async verifyCreated(repoPath: string, dir: string, branch: string): Promise<boolean> {
     try {
       const worktrees = await this.listWorktrees(repoPath, { fresh: true });
-      if (worktrees.some((w) => samePath(w.path, dir))) return true;
-    } catch { /* fall through to the probe */ }
+      if (worktrees.some(w => samePath(w.path, dir))) return true;
+    } catch {
+      /* fall through to the probe */
+    }
     try {
-      const { stdout: head } = await this.git(["-C", dir, "rev-parse", "--verify", "HEAD"]);
-      const { stdout: ref } = await this.git(["-C", dir, "rev-parse", "--abbrev-ref", "HEAD"]);
+      const { stdout: head } = await this.git(['-C', dir, 'rev-parse', '--verify', 'HEAD']);
+      const { stdout: ref } = await this.git(['-C', dir, 'rev-parse', '--abbrev-ref', 'HEAD']);
       if (!head.trim() || ref.trim() !== branch) return false;
       // the probe's second opinion: the worktree must share the repo's common dir
       return samePath(await this.absoluteCommonDir(dir), await this.absoluteCommonDir(repoPath));
@@ -662,10 +658,10 @@ export class Worktrees {
    */
   private async absoluteCommonDir(dir: string): Promise<string> {
     try {
-      const { stdout } = await this.git(["-C", dir, "rev-parse", "--path-format=absolute", "--git-common-dir"]);
+      const { stdout } = await this.git(['-C', dir, 'rev-parse', '--path-format=absolute', '--git-common-dir']);
       return stdout.trim();
     } catch {
-      const { stdout } = await this.git(["-C", dir, "rev-parse", "--git-common-dir"]);
+      const { stdout } = await this.git(['-C', dir, 'rev-parse', '--git-common-dir']);
       return path.resolve(dir, stdout.trim());
     }
   }
@@ -680,7 +676,7 @@ export class Worktrees {
   async isWorktreeDirty(wtPath: string): Promise<boolean> {
     try {
       const { stdout } = await this.git(
-        ["-C", wtPath, "status", "--porcelain", "-z", "--untracked-files=normal", "--ignore-submodules=none"],
+        ['-C', wtPath, 'status', '--porcelain', '-z', '--untracked-files=normal', '--ignore-submodules=none'],
         { timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_BUFFER }
       );
       return stdout.trim().length > 0;
@@ -699,38 +695,44 @@ export class Worktrees {
     repoPath: string,
     branch: string,
     force: boolean
-  ): Promise<{ deleted: boolean; reason?: "unmerged" | "checked-out" | "missing" }> {
+  ): Promise<{ deleted: boolean; reason?: 'unmerged' | 'checked-out' | 'missing' }> {
     try {
       await assertValidBranchName(branch);
       const branchRef = `refs/heads/${branch}`;
-      if (!(await this.refExists(repoPath, branchRef))) return { deleted: false, reason: "missing" };
+      if (!(await this.refExists(repoPath, branchRef))) return { deleted: false, reason: 'missing' };
 
       // fresh worktree registrations can still hold the branch → cannot delete
       try {
         const worktrees = await this.listWorktrees(repoPath, { fresh: true });
-        if (worktrees.some((w) => worktreeBranchName(w) === branch)) {
-          return { deleted: false, reason: "checked-out" };
+        if (worktrees.some(w => worktreeBranchName(w) === branch)) {
+          return { deleted: false, reason: 'checked-out' };
         }
-      } catch { /* strict listing failed — skip the guard, -d still refuses below */ }
+      } catch {
+        /* strict listing failed — skip the guard, -d still refuses below */
+      }
 
       let merged = false;
       const targets: string[] = [];
       try {
-        const { stdout } = await this.git(["-C", repoPath, "config", "--get", `branch.${branch}.base`]);
+        const { stdout } = await this.git(['-C', repoPath, 'config', '--get', `branch.${branch}.base`]);
         if (stdout.trim()) targets.push(stdout.trim());
-      } catch { /* no recorded base */ }
-      targets.push("HEAD");
+      } catch {
+        /* no recorded base */
+      }
+      targets.push('HEAD');
       for (const target of targets) {
         try {
-          const { stdout: oid } = await this.git(["-C", repoPath, "rev-parse", "--verify", `${target}^{commit}`]);
+          const { stdout: oid } = await this.git(['-C', repoPath, 'rev-parse', '--verify', `${target}^{commit}`]);
           // exit 0 = the branch tip is an ancestor of the target → fully merged
-          await this.git(["-C", repoPath, "merge-base", "--is-ancestor", branchRef, oid.trim()]);
+          await this.git(['-C', repoPath, 'merge-base', '--is-ancestor', branchRef, oid.trim()]);
           merged = true;
           break;
-        } catch { /* try next target */ }
+        } catch {
+          /* try next target */
+        }
       }
-      if (!merged && !force) return { deleted: false, reason: "unmerged" };
-      await this.git(["-C", repoPath, "branch", force ? "-D" : "-d", branch]);
+      if (!merged && !force) return { deleted: false, reason: 'unmerged' };
+      await this.git(['-C', repoPath, 'branch', force ? '-D' : '-d', branch]);
       return { deleted: true };
     } catch (e: unknown) {
       console.warn(`worktrees: branch cleanup for ${branch} failed — ${e instanceof Error ? e.message : e}`);
@@ -741,7 +743,7 @@ export class Worktrees {
   /** Run a git command (never hangs the engine: bounded timeouts). */
   private async git(
     args: string[],
-    opts: { timeout?: number; maxBuffer?: number } = {},
+    opts: { timeout?: number; maxBuffer?: number } = {}
   ): Promise<{ stdout: string; stderr: string }> {
     return this.gitExec.run(args, opts);
   }
@@ -754,4 +756,4 @@ export class Worktrees {
  * bundles run concurrent mutations on the same worktree directory. The
  * `inflight` scan map is only a benign coalescing cache that rides along.
  */
-export const worktrees = pinnedProcessService("worktrees", () => new Worktrees());
+export const worktrees = pinnedProcessService('worktrees', () => new Worktrees());

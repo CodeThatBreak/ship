@@ -1,16 +1,16 @@
-import "server-only";
+import 'server-only';
 
-import { localGit } from "../../../../git/local";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import { flowCtxHelper } from "../../shared/runContext";
-import type { FlowContextHelper } from "../../shared/runContext/flowContextHelper";
-import type { NodeSupport } from "../../shared/nodeSupport";
-import { nodeSupport } from "@/lib/composition/container";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import { branchNamer } from "../../shared/branchNamer";
-import { setupAdvisory } from "../../shared/constants/setupAdvisory";
-import { configString } from "../../../templates/nodeConfig";
-import { worktreeManager } from "../../../runtime/worktreeLifecycle";
+import { localGit } from '../../../../git/local';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import { branchNamer } from '../../shared/branchNamer';
+import { setupAdvisory } from '../../shared/constants/setupAdvisory';
+import { configString } from '../../../templates/nodeConfig';
+import { worktreeManager } from '../../../runtime/worktreeLifecycle';
 
 /**
  * The run machinery for the build def: branch assignment, the local worktree
@@ -22,7 +22,7 @@ import { worktreeManager } from "../../../runtime/worktreeLifecycle";
 export class BuildRunSupport {
   constructor(
     private readonly support: NodeSupport = nodeSupport,
-    private readonly ctxHelper: FlowContextHelper = flowCtxHelper,
+    private readonly ctxHelper: FlowContextHelper = flowCtxHelper
   ) {}
 
   // ── branch assignment ──────────────────────────────────────────────────────
@@ -33,7 +33,7 @@ export class BuildRunSupport {
    * branch-name patterns via pre-receive hooks.
    */
   branchName(ctx: FlowCtx, config: Record<string, unknown>): string {
-    const pattern = configString(config, "branch_pattern");
+    const pattern = configString(config, 'branch_pattern');
     return branchNamer.branchName(ctx, pattern);
   }
 
@@ -52,7 +52,7 @@ export class BuildRunSupport {
   async worktree(
     ctx: FlowCtx,
     branch: string,
-    nodeId: string,
+    nodeId: string
   ): Promise<{ worktree: string | null; setupNote: string | null }> {
     const binding = await worktreeManager.ensureFlowWorktree(ctx, branch, { nodeId });
     return { worktree: binding.dir, setupNote: binding.setupNote };
@@ -74,7 +74,7 @@ export class BuildRunSupport {
   /** The run cwd's actual git HEAD (local mode only — the developer's hub
    *  checkout must never be read as the build branch). */
   async currentBranch(ctx: FlowCtx): Promise<string | null> {
-    if (this.ctxHelper.execMode(ctx) !== "local") return null;
+    if (this.ctxHelper.execMode(ctx) !== 'local') return null;
     return (await localGit.currentBranch(this.ctxHelper.requireRunCwd(ctx))) ?? null;
   }
 
@@ -89,9 +89,10 @@ export class BuildRunSupport {
    * the branch the run was assigned at start.
    */
   async resultBranch(ctx: FlowCtx, result: AgentRunResult, fallback: string): Promise<string> {
-    const branch = this.ctxHelper.execMode(ctx) === "local"
-      ? (await localGit.currentBranch(this.ctxHelper.requireRunCwd(ctx)))
-      : this.reportedBranch(result);
+    const branch =
+      this.ctxHelper.execMode(ctx) === 'local'
+        ? await localGit.currentBranch(this.ctxHelper.requireRunCwd(ctx))
+        : this.reportedBranch(result);
     return branch ?? fallback;
   }
 
@@ -102,10 +103,9 @@ export class BuildRunSupport {
    * reply as the diff content instead.
    */
   async refineBranch(ctx: FlowCtx, result: AgentRunResult): Promise<string | null> {
-    return ctx.flow.mrBranch ?? (
-      this.ctxHelper.execMode(ctx) === "local"
-        ? await this.currentBranch(ctx)
-        : this.reportedBranch(result)
+    return (
+      ctx.flow.mrBranch ??
+      (this.ctxHelper.execMode(ctx) === 'local' ? await this.currentBranch(ctx) : this.reportedBranch(result))
     );
   }
 
@@ -119,13 +119,15 @@ export class BuildRunSupport {
     ctx: FlowCtx,
     nodeId: string,
     branch: string,
-    opts: { noDiffContent?: string; extraMeta?: Record<string, unknown> } = {},
+    opts: { noDiffContent?: string; extraMeta?: Record<string, unknown> } = {}
   ): Promise<{ id: string; stat: string | undefined }> {
     const diff = await this.ctxHelper.makeDiff(ctx, branch);
     const art = await this.support.saveArtifact(
-      nodeId, ctx.flow.id, "diff",
-      diff ? diff.raw : (opts.noDiffContent ?? "(diff unavailable)"),
-      { branch, stat: diff?.stat ?? "", ...opts.extraMeta },
+      nodeId,
+      ctx.flow.id,
+      'diff',
+      diff ? diff.raw : (opts.noDiffContent ?? '(diff unavailable)'),
+      { branch, stat: diff?.stat ?? '', ...opts.extraMeta }
     );
     return { id: art.id, stat: diff?.stat };
   }

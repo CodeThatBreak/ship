@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import type { FlowCtx } from '../../shared/nodeSharedExports';
 import type { NodeSupport } from '../../shared/nodeSupport';

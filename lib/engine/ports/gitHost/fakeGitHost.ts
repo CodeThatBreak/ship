@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { HARNESS_KEYS } from "../../constants/harnesses";
+import { HARNESS_KEYS } from '../../constants/harnesses';
 import type {
   ChangeRequest,
   ChangeRequestDiffs,
@@ -17,8 +17,8 @@ import type {
   InlineCommentInput,
   InlineCommentPositionContext,
   Pipeline,
-} from "./types/gitHost";
-import type { FakeGitHostIdentity, GitHostCall } from "./types/fakeGitHost";
+} from './types/gitHost';
+import type { FakeGitHostIdentity, GitHostCall } from './types/fakeGitHost';
 
 /**
  * The in-memory scripted git host (design §7 dry-run, task 27 — the test
@@ -45,10 +45,10 @@ export class FakeGitHost implements GitHostService {
     identity: FakeGitHostIdentity = {
       kind: HARNESS_KEYS.DRY_RUN,
       claimsAllRepos: false,
-    },
+    }
   ) {
     this.kind = identity.kind;
-    this.label = identity.label ?? "Dry-run git host";
+    this.label = identity.label ?? 'Dry-run git host';
     this.claimsAllRepos = identity.claimsAllRepos;
   }
 
@@ -74,10 +74,10 @@ export class FakeGitHost implements GitHostService {
       id: `mr_${number}`,
       number,
       title: partial.title ?? `fake MR ${number}`,
-      state: partial.state ?? "opened",
+      state: partial.state ?? 'opened',
       webUrl: partial.webUrl ?? `https://git.example.com/o/r/-/merge_requests/${number}`,
       sourceBranch: partial.sourceBranch ?? `devflow/fake-${number}`,
-      targetBranch: partial.targetBranch ?? "main",
+      targetBranch: partial.targetBranch ?? 'main',
       sha: partial.sha ?? `sha_${number}`,
       headPipeline: partial.headPipeline ?? null,
       projectId: partial.projectId ?? 1,
@@ -98,13 +98,13 @@ export class FakeGitHost implements GitHostService {
     return id;
   }
 
-  addPipeline(status: string, sha = "sha_head"): number {
+  addPipeline(status: string, sha = 'sha_head'): number {
     this.pipelineCounter += 1;
     const id = this.pipelineCounter;
     this.pipelines.set(id, {
       id,
       status,
-      ref: "main",
+      ref: 'main',
       sha,
       webUrl: `https://git.example.com/p/${id}`,
     });
@@ -130,7 +130,7 @@ export class FakeGitHost implements GitHostService {
   mergeMr(crNumber: number): void {
     const cr = this.changeRequests.get(crNumber);
     if (!cr) throw new Error(`FakeGitHost: unknown MR ${crNumber}`);
-    this.changeRequests.set(crNumber, { ...cr, state: "merged" });
+    this.changeRequests.set(crNumber, { ...cr, state: 'merged' });
   }
 
   // ── service-level plumbing (all thin delegations + recording) ─────────────
@@ -164,19 +164,19 @@ export class FakeGitHost implements GitHostService {
   }
 
   async addInstance(): Promise<HostInstance> {
-    throw new Error("FakeGitHost: instance admin is not scripted");
+    throw new Error('FakeGitHost: instance admin is not scripted');
   }
 
   async updateInstance(): Promise<void> {
-    throw new Error("FakeGitHost: instance admin is not scripted");
+    throw new Error('FakeGitHost: instance admin is not scripted');
   }
 
   async removeInstance(): Promise<void> {
-    throw new Error("FakeGitHost: instance admin is not scripted");
+    throw new Error('FakeGitHost: instance admin is not scripted');
   }
 
   async testInstance(): Promise<{ ok: boolean; detail: string }> {
-    return { ok: true, detail: "fake" };
+    return { ok: true, detail: 'fake' };
   }
 
   verifyWebhook(): boolean {
@@ -190,9 +190,9 @@ export class FakeGitHost implements GitHostService {
   // ── repo-scoped surface (what engine code calls) ─────────────────────────
 
   private readonly client: GitHostClient = {
-    getChangeRequest: async (crNumber) => this.requireCr(crNumber),
-    createChangeRequest: async (input) => {
-      this.calls.push({ kind: "createChangeRequest", input, repoUrl: "" });
+    getChangeRequest: async crNumber => this.requireCr(crNumber),
+    createChangeRequest: async input => {
+      this.calls.push({ kind: 'createChangeRequest', input, repoUrl: '' });
       const number = this.addChangeRequest({
         title: input.title,
         sourceBranch: input.sourceBranch,
@@ -200,54 +200,54 @@ export class FakeGitHost implements GitHostService {
       });
       return this.requireCr(number);
     },
-    listChangeRequestsByBranch: async (sourceBranch) =>
-      [...this.changeRequests.values()].filter((cr) => cr.sourceBranch === sourceBranch),
+    listChangeRequestsByBranch: async sourceBranch =>
+      [...this.changeRequests.values()].filter(cr => cr.sourceBranch === sourceBranch),
     getChanges: async (): Promise<ChangeRequestDiffs> => ({ changes: [], truncated: false }),
-    getPipeline: async (pipelineId) => {
+    getPipeline: async pipelineId => {
       const p = this.pipelines.get(pipelineId);
       if (!p) throw new Error(`FakeGitHost: unknown pipeline ${pipelineId}`);
       return p;
     },
-    createCRPipeline: async (crNumber) => {
-      this.calls.push({ kind: "createCRPipeline", crNumber, repoUrl: "" });
-      const id = this.addPipeline("created");
+    createCRPipeline: async crNumber => {
+      this.calls.push({ kind: 'createCRPipeline', crNumber, repoUrl: '' });
+      const id = this.addPipeline('created');
       return this.requirePipeline(id);
     },
-    createPipeline: async (ref) => {
-      this.calls.push({ kind: "createPipeline", ref, repoUrl: "" });
-      const id = this.addPipeline("created");
+    createPipeline: async ref => {
+      this.calls.push({ kind: 'createPipeline', ref, repoUrl: '' });
+      const id = this.addPipeline('created');
       return this.requirePipeline(id);
     },
     listPipelineJobs: async (): Promise<HostJob[]> => [],
-    playJob: async (jobId) => {
-      this.calls.push({ kind: "playJob", jobId, repoUrl: "" });
+    playJob: async jobId => {
+      this.calls.push({ kind: 'playJob', jobId, repoUrl: '' });
       return {};
     },
-    retryPipeline: async (pipelineId) => {
-      this.calls.push({ kind: "retryPipeline", pipelineId, repoUrl: "" });
+    retryPipeline: async pipelineId => {
+      this.calls.push({ kind: 'retryPipeline', pipelineId, repoUrl: '' });
       return this.requirePipeline(pipelineId);
     },
-    getJobTrace: async () => "",
-    listComments: async (crNumber) => this.comments.get(crNumber) ?? [],
+    getJobTrace: async () => '',
+    listComments: async crNumber => this.comments.get(crNumber) ?? [],
     createComment: async (crNumber, body) => {
-      this.calls.push({ kind: "createComment", crNumber, body, repoUrl: "" });
+      this.calls.push({ kind: 'createComment', crNumber, body, repoUrl: '' });
       return {};
     },
     createInlineComment: async (crNumber, input, positionContext: InlineCommentPositionContext) => {
       void positionContext;
-      this.calls.push({ kind: "createInlineComment", crNumber, input, repoUrl: "" });
+      this.calls.push({ kind: 'createInlineComment', crNumber, input, repoUrl: '' });
       return {};
     },
     resolveComment: async (crNumber, threadId, resolved = true) => {
-      this.calls.push({ kind: "resolveComment", crNumber, threadId, resolved, repoUrl: "" });
+      this.calls.push({ kind: 'resolveComment', crNumber, threadId, resolved, repoUrl: '' });
       return {};
     },
     replyToComment: async (crNumber, threadId, body): Promise<HostNote> => {
-      this.calls.push({ kind: "replyToComment", crNumber, threadId, body, repoUrl: "" });
+      this.calls.push({ kind: 'replyToComment', crNumber, threadId, body, repoUrl: '' });
       this.noteCounter += 1;
-      return { id: `note_${this.noteCounter}`, author: "fake-bot", createdAt: new Date().toISOString() };
+      return { id: `note_${this.noteCounter}`, author: 'fake-bot', createdAt: new Date().toISOString() };
     },
-    getProject: async (): Promise<HostProject> => ({ id: 1, webUrl: "https://git.example.com/o/r" }),
+    getProject: async (): Promise<HostProject> => ({ id: 1, webUrl: 'https://git.example.com/o/r' }),
   };
 
   private requireCr(crNumber: number): ChangeRequest {
@@ -268,9 +268,9 @@ export class FakeGitHost implements GitHostService {
     return this.client.getChangeRequest(crNumber);
   }
   createChangeRequest(repoUrl: string, input: CreateChangeRequestInput) {
-    return this.client.createChangeRequest(input).then((cr) => {
+    return this.client.createChangeRequest(input).then(cr => {
       const last = this.calls[this.calls.length - 1];
-      if (last?.kind === "createChangeRequest") last.repoUrl = repoUrl;
+      if (last?.kind === 'createChangeRequest') last.repoUrl = repoUrl;
       return cr;
     });
   }
@@ -322,7 +322,7 @@ export class FakeGitHost implements GitHostService {
     repoUrl: string,
     crNumber: number,
     input: InlineCommentInput,
-    positionContext: InlineCommentPositionContext,
+    positionContext: InlineCommentPositionContext
   ) {
     void repoUrl;
     return this.client.createInlineComment(crNumber, input, positionContext);

@@ -10,71 +10,75 @@
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
  */
-import { testGet, testRun } from "@/tests/helpers/rawTestDb";
-import { beforeAll, describe, expect, test } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../helpers/testDatabase";
-import { FlowHarness, until } from "../helpers/flowHarness";
-import { registerFakeAgentPort } from "../helpers/fakeAgentPort";
-import { registerFakeGitHost } from "../helpers/fakeGitHost";
+import { testGet, testRun } from '@/tests/helpers/rawTestDb';
+import { beforeAll, describe, expect, test } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
+import { FlowHarness, until } from '../helpers/flowHarness';
+import { registerFakeAgentPort } from '../helpers/fakeAgentPort';
+import { registerFakeGitHost } from '../helpers/fakeGitHost';
 
 assignTestDatabase();
 
-const { db } = await import("@/lib/db/app");
-const { flowEngine } = await import("@/lib/engine/flowEngine");
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
-const { Reconciler } = await import("@/lib/engine/runtime/reconcile/reconciler");
+const { db } = await import('@/lib/db/app');
+const { flowEngine } = await import('@/lib/engine/flowEngine');
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
+const { Reconciler } = await import('@/lib/engine/runtime/reconcile/reconciler');
 
 registerFakeGitHost();
-const agent = registerFakeAgentPort((v) => db.setSetting("default_harness", v));
+const agent = registerFakeAgentPort(v => db.setSetting('default_harness', v));
 const harness = new FlowHarness({ db, flowEngine, templateStore });
 const reconciler = new Reconciler();
 
 beforeAll(resetTestDatabase);
 
-describe("reconciler resolves every non-terminal state", () => {
+describe('reconciler resolves every non-terminal state', () => {
   // OVERHAUL: flipped green in step 03 (ApprovedHandler → mrHandback revert)
-  test("approved-without-MR ⇒ revert-or-adopt", async () => {
+  test('approved-without-MR ⇒ revert-or-adopt', async () => {
     const flowId = await harness.seedSdlcFlow();
     // a build approved but its MR never landed: approved, no mr_iid
-    await harness.setNodeForFixture(flowId, "build", "approved");
+    await harness.setNodeForFixture(flowId, 'build', 'approved');
 
     await reconciler.reconcileFlow(flowId);
 
     // the reconciler reverts the build to awaiting_approval with a loud
     // event (adopt/recreate lands with the step-07 effect layer)
-    const status = await harness.nodeStatus(flowId, "build");
-    expect(status === "awaiting_approval" || status === "done" || status === "approved").toBe(true);
+    const status = await harness.nodeStatus(flowId, 'build');
+    expect(status === 'awaiting_approval' || status === 'done' || status === 'approved').toBe(true);
     const resolved = await testGet<{ mr_iid: number | null }>(`SELECT mr_iid FROM flows WHERE id=$1`, flowId);
-    const revertedOrAdopted = status === "awaiting_approval" || resolved?.mr_iid != null;
+    const revertedOrAdopted = status === 'awaiting_approval' || resolved?.mr_iid != null;
     expect(revertedOrAdopted).toBe(true);
     const event = await testGet<{ message: string }>(
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%no MR exists%'`,
-      flowId);
-    expect(event?.message).toContain("reverted to awaiting approval");
+      flowId
+    );
+    expect(event?.message).toContain('reverted to awaiting approval');
   }, 15_000);
 
-  test("an unrelated branch-fact MR does not satisfy built-in build approval", async () => {
+  test('an unrelated branch-fact MR does not satisfy built-in build approval', async () => {
     const flowId = await harness.seedSdlcFlow();
-    await harness.setNodeForFixture(flowId, "build", "approved");
+    await harness.setNodeForFixture(flowId, 'build', 'approved');
     await testRun(
       `INSERT INTO branches (id, flow_id, name, status, mr_iid, created_at, updated_at)
        VALUES ($1,$2,$3,'approved',$4,now(),now())`,
-      "br_unrelated", flowId, "feat/declarative-agent", 99,
+      'br_unrelated',
+      flowId,
+      'feat/declarative-agent',
+      99
     );
 
     await reconciler.reconcileFlow(flowId);
 
-    expect(await harness.nodeStatus(flowId, "build")).toBe("awaiting_approval");
+    expect(await harness.nodeStatus(flowId, 'build')).toBe('awaiting_approval');
     const event = await testGet<{ message: string }>(
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%no MR exists%'`,
-      flowId,
+      flowId
     );
-    expect(event?.message).toContain("reverted to awaiting approval");
+    expect(event?.message).toContain('reverted to awaiting approval');
   }, 15_000);
 
   // OVERHAUL: flipped green in step 03 (WaitingHandler → durable wait fire)
-  test("expired waiting ⇒ the wait fires", async () => {
-    const { importTemplateYaml } = await import("@/lib/engine/templates/templateYaml");
+  test('expired waiting ⇒ the wait fires', async () => {
+    const { importTemplateYaml } = await import('@/lib/engine/templates/templateYaml');
     const timerYaml = `
 name: Overhaul reconcile wait
 trigger:
@@ -93,43 +97,42 @@ nodes:
 edges: []
 `;
     const { id: templateId } = await importTemplateYaml(templateStore, timerYaml, {
-      namePrefix: "ovh-reconcile-wait",
+      namePrefix: 'ovh-reconcile-wait',
     });
     const flowId = await harness.seedFlowFromTemplate(templateId);
     // the gate is waiting with a deadline already in the past (the process
     // that armed it is gone) — the reconciler must fire it
-    await harness.setNodeForFixture(flowId, "gate", "waiting");
+    await harness.setNodeForFixture(flowId, 'gate', 'waiting');
     await testRun(
       `UPDATE nodes SET wait_until = now() - interval '10 minutes' WHERE flow_id=$1 AND node_key='gate'`,
-      flowId);
+      flowId
+    );
     agent.drainQueue();
-    agent.pushRun({ status: "finished", result: "acknowledged." });
+    agent.pushRun({ status: 'finished', result: 'acknowledged.' });
 
     await reconciler.reconcileFlow(flowId);
 
     // the fired wait claims the node out of `waiting` (the stage then runs to
     // a terminal in the background)
-    await until(
-      async () => (await harness.nodeStatus(flowId, "gate")) !== "waiting",
-      "the expired wait to fire",
-    );
-    expect(await harness.nodeStatus(flowId, "gate")).not.toBe("waiting");
+    await until(async () => (await harness.nodeStatus(flowId, 'gate')) !== 'waiting', 'the expired wait to fire');
+    expect(await harness.nodeStatus(flowId, 'gate')).not.toBe('waiting');
   }, 15_000);
 
   // OVERHAUL: flipped green in step 03 (AwaitingApprovalHandler → dead upstream)
-  test("awaiting_approval with a dead upstream ⇒ failed", async () => {
+  test('awaiting_approval with a dead upstream ⇒ failed', async () => {
     const flowId = await harness.seedSdlcFlow();
     // build awaiting approval, but its upstream plan failed (dead upstream)
-    await harness.setNodeForFixture(flowId, "plan", "failed");
-    await harness.setNodeForFixture(flowId, "build", "awaiting_approval");
+    await harness.setNodeForFixture(flowId, 'plan', 'failed');
+    await harness.setNodeForFixture(flowId, 'build', 'awaiting_approval');
 
     await reconciler.reconcileFlow(flowId);
 
     // a node awaiting approval whose upstream is dead fails with a typed event
-    expect(await harness.nodeStatus(flowId, "build")).toBe("failed");
+    expect(await harness.nodeStatus(flowId, 'build')).toBe('failed');
     const event = await testGet<{ message: string }>(
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%upstream plan failed%'`,
-      flowId);
-    expect(event?.message).toContain("upstream plan failed");
+      flowId
+    );
+    expect(event?.message).toContain('upstream plan failed');
   }, 15_000);
 });

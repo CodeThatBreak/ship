@@ -10,7 +10,4 @@
  * `NodeCapabilities` is the same plain-data shape, re-exported for consumers
  * that hold a def directly.
  */
-export type {
-  NodeCapabilities,
-  NodeUiCapabilities,
-} from "@/lib/engine/nodes/shared/capabilities";
+export type { NodeCapabilities, NodeUiCapabilities } from '@/lib/engine/nodes/shared/capabilities';

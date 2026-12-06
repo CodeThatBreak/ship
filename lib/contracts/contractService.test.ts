@@ -10,29 +10,29 @@
  * migrates it; `resetTestDatabase` truncates + re-seeds per file — AGENTS.md
  * §1 — never a real database).
  */
-import { beforeAll, describe, expect, it } from "vitest";
-import { assignTestDatabase, resetTestDatabase } from "../../tests/helpers/testDatabase";
+import { beforeAll, describe, expect, it } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../../tests/helpers/testDatabase';
 
 assignTestDatabase();
 
-const { templateStore } = await import("@/lib/engine/templates/templateStore");
-const { contractService } = await import("./contractService");
-const { DECLARATIVE_KINDS } = await import("@/lib/engine/nodes/declarativeRegistry/constants/declarativeKinds");
+const { templateStore } = await import('@/lib/engine/templates/templateStore');
+const { contractService } = await import('./contractService');
+const { DECLARATIVE_KINDS } = await import('@/lib/engine/nodes/declarativeRegistry/constants/declarativeKinds');
 
 /** Minimal valid defs — one per declarative kind (schemas in declarativeSchemas.ts). */
 const MIN_CONFIG: Record<string, Record<string, unknown>> = {
-  agent: { prompt: "inspect the repo", mode: "plan", output: "markdown" },
-  http: { url: "https://example.com", method: "GET" },
-  script: { runtime: "shell", script: "echo hi" },
-  decision: { choices: [{ label: "yes" }] },
+  agent: { prompt: 'inspect the repo', mode: 'plan', output: 'markdown' },
+  http: { url: 'https://example.com', method: 'GET' },
+  script: { runtime: 'shell', script: 'echo hi' },
+  decision: { choices: [{ label: 'yes' }] },
 };
 
-describe("ContractService.resolve — declarative defs", () => {
+describe('ContractService.resolve — declarative defs', () => {
   beforeAll(async () => {
     await resetTestDatabase();
   });
 
-  it("resolves every declarative kind by its node_templates row id (200)", async () => {
+  it('resolves every declarative kind by its node_templates row id (200)', async () => {
     for (const kind of DECLARATIVE_KINDS) {
       const row = await templateStore.createNodeTemplate({
         name: `contract test ${kind}`,
@@ -47,14 +47,14 @@ describe("ContractService.resolve — declarative defs", () => {
     }
   });
 
-  it("resolves a draft def by kind param without a stored row (200)", async () => {
-    const res = await contractService.resolve({ kind: "agent", config: { prompt: "hi" } });
+  it('resolves a draft def by kind param without a stored row (200)', async () => {
+    const res = await contractService.resolve({ kind: 'agent', config: { prompt: 'hi' } });
     expect(res.status).toBe(200);
-    expect(((await res.json()) as { kind: string }).kind).toBe("agent");
+    expect(((await res.json()) as { kind: string }).kind).toBe('agent');
   });
 
-  it("keeps 404 unknown-node-type for a def with no row", async () => {
-    const res = await contractService.resolve({ def: "nt_missing" });
+  it('keeps 404 unknown-node-type for a def with no row', async () => {
+    const res = await contractService.resolve({ def: 'nt_missing' });
     expect(res.status).toBe(404);
   });
 });

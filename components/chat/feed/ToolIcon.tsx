@@ -1,11 +1,4 @@
-import {
-  FilePenLineIcon,
-  FileTextIcon,
-  GlobeIcon,
-  SearchIcon,
-  TerminalIcon,
-  WrenchIcon,
-} from "lucide-react";
+import { FilePenLineIcon, FileTextIcon, GlobeIcon, SearchIcon, TerminalIcon, WrenchIcon } from 'lucide-react';
 
 /** Icon for a tool-call row, matched from the tool's name. */
 export function ToolIcon({ name }: { name: string }) {

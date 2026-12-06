@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode } from 'react';
 
 export type FormFieldBaseProps = {
   id: string;
@@ -62,7 +62,7 @@ export type BooleanFieldProps = FormFieldBaseProps & {
 };
 
 export type SwitchFieldProps = BooleanFieldProps & {
-  size?: "sm" | "default";
+  size?: 'sm' | 'default';
 };
 
 export type JsonFieldProps = FormFieldBaseProps & {

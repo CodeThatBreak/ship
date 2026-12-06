@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { NodeRegistry } from "./registry/nodeRegistry";
+import { NodeRegistry } from './registry/nodeRegistry';
 
 /**
  * The single source of truth for the workflow graph (built-ins registered in

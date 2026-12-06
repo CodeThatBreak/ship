@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
+import { z } from 'zod';
 
 /**
  * Lowercased host from an HTTPS, ssh://, or scp-style (`git@host:path`) repo URL.
@@ -18,13 +18,13 @@ export const hostOfRepoUrl = (url: string): string | null => {
   }
 };
 
-const stripGitSuffix = (path: string): string => path.replace(/\.git$/i, "").replace(/\/+$/, "");
+const stripGitSuffix = (path: string): string => path.replace(/\.git$/i, '').replace(/\/+$/, '');
 
 /**
  * Project path (`group/sub/repo`) without URL-encoding — suitable for display.
  */
 export const projectPathFromRepoUrl = (repoUrl: string): string => {
-  const trimmed = repoUrl.trim().replace(/\/+$/, "");
+  const trimmed = repoUrl.trim().replace(/\/+$/, '');
   const sshWithPort = trimmed.match(/^ssh:\/\/(?:[^/@]+@)?[^/:]+:\d+\/(.+)$/i);
   if (sshWithPort) return stripGitSuffix(sshWithPort[1]);
   const ssh = trimmed.match(/^ssh:\/\/(?:[^/@]+@)?[^/]+\/(.+)$/i);
@@ -41,14 +41,15 @@ export const encodedProjectPathFromRepoUrl = (repoUrl: string): string =>
 
 const repoUrlRefine = (value: string, ctx: z.RefinementCtx): void => {
   const path = projectPathFromRepoUrl(value);
-  if (!path || !path.includes("/")) {
+  if (!path || !path.includes('/')) {
     ctx.addIssue({
-      code: "custom",
-      message: "cloud_url must include a project path (e.g. https://gitlab.example.com/group/repo or git@host:group/repo.git)",
+      code: 'custom',
+      message:
+        'cloud_url must include a project path (e.g. https://gitlab.example.com/group/repo or git@host:group/repo.git)',
     });
   }
   if (!hostOfRepoUrl(value)) {
-    ctx.addIssue({ code: "custom", message: "cloud_url host is not parseable" });
+    ctx.addIssue({ code: 'custom', message: 'cloud_url host is not parseable' });
   }
 };
 

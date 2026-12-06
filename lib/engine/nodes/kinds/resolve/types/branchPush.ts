@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * The §6A engine-push contracts (the design doc's "engine push + repair
@@ -6,7 +6,7 @@ import "server-only";
  * `BranchPusher` collaborator. Behavior lives in `branchPusher.ts` — these
  * are the shared shapes only.
  */
-import type { mcpSourcesOf } from "../../../../templates/nodeConfig";
+import type { mcpSourcesOf } from '../../../../templates/nodeConfig';
 
 /** Push params + the classified result (the §6A push seam every caller shares). */
 export type BranchPushParams = {

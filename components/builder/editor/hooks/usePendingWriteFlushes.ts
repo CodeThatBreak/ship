@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { useCallback, useRef } from "react";
+import { useCallback, useRef } from 'react';
 
 /** Registers debounced prompt/config writers so structural Save can flush them first. */
 export const usePendingWriteFlushes = () => {
