@@ -414,6 +414,12 @@ describe("retryNode — plan node chat replay", () => {
       async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === "pending",
       "plan retry to revert to pending",
     );
+    // the status write and the lifecycle line are separate writes — poll the
+    // line instead of reading it the instant the status flips
+    await until(
+      async () => (await lifecycleMessages(flowId, plan.id)).includes(PLAN_CHAT_READY_LIFECYCLE),
+      "the plan chat ready lifecycle line",
+    );
     expect(await nodeStatus(flowId, NODE_KEYS.PLAN)).toBe("pending");
     expect(await lifecycleMessages(flowId, plan.id)).toContain(PLAN_CHAT_READY_LIFECYCLE);
   });
@@ -434,6 +440,12 @@ describe("retryNode — plan node chat replay", () => {
     await until(
       async () => (await nodeStatus(flowId, NODE_KEYS.PLAN)) === "awaiting_approval",
       "plan retry to revert to awaiting_approval",
+    );
+    // the status write and the lifecycle line are separate writes — poll the
+    // line instead of reading it the instant the status flips
+    await until(
+      async () => (await lifecycleMessages(flowId, plan.id)).includes(PLAN_CHAT_READY_LIFECYCLE),
+      "the plan chat ready lifecycle line",
     );
     expect(await nodeStatus(flowId, NODE_KEYS.PLAN)).toBe("awaiting_approval");
     expect(await lifecycleMessages(flowId, plan.id)).toContain(PLAN_CHAT_READY_LIFECYCLE);

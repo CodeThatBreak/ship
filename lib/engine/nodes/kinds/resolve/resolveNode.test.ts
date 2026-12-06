@@ -164,11 +164,14 @@ const make = (
 ): { def: ResolveNode; j: Journal } => {
   const support = new NodeSupport(engineParts.transitions);
   const j = newJournal();
+  // 0ms recheck: the §6A MR-head recheck is the run's only wait — injecting a
+  // zero window keeps the two-read FIFO seam without a real RECHECK_MS pause.
   const def = new ResolveNode(
     support,
     stubRunner(support, j, responses),
     ctxHelper,
     hostResolver(host),
+    0,
   );
   return { def, j };
 };
@@ -260,17 +263,6 @@ const stubLocalStates = (...states: LocalBranchState[]): void => {
 const stubRemoteBranchProbe = (exists = true) =>
   vi.spyOn(localGit, "remoteBranchExists").mockResolvedValue(exists);
 
-/**
- * Run the resolve flow with REAL timers: Postgres made the path to the
- * bounded MR-head recheck (RECHECK_MS) genuinely async, so flushing it with
- * fake timers races the run's real DB I/O (a pre-advanced fake clock misses
- * timers scheduled after the I/O settled). The recheck is the run's only
- * wait — real timers are deterministic, at the cost of RECHECK_MS per test.
- */
-const withFlushedTimers = async (run: () => Promise<unknown>): Promise<unknown> => {
-  return await run();
-};
-
 const eventsByType = (type: string) =>
   testAll<{ type: string; message: string }>(
     `SELECT type, message FROM events WHERE flow_id='flw_rn' AND type=$1 ORDER BY created_at ASC`,
@@ -333,7 +325,7 @@ describe("ResolveNode — verifyPushState", () => {
     );
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // unknown ⇒ no resolution authority: the answer posts, the thread stays open
     expect(host.resolveCalls).toEqual([]);
@@ -352,7 +344,7 @@ describe("ResolveNode — cloud mode (§6A)", () => {
     const { def, j } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // no local path exists in cloud mode — the cloud agent owns pushing
     expect(pushSpy).not.toHaveBeenCalled();
@@ -370,7 +362,7 @@ describe("ResolveNode — the MR-state gate (F-R13/R14)", () => {
     const { def, j } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // no agent run, no repair turn, no host effects — nothing to resolve
     expect(j.startAgentInputs).toEqual([]);
@@ -387,7 +379,7 @@ describe("ResolveNode — the MR-state gate (F-R13/R14)", () => {
     const { def, j } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     expect(j.startAgentInputs).toEqual([]);
     expect((await eventsByType("lifecycle")).some((e) => e.message.includes("MR merged/closed — nothing to resolve"))).toBe(true);
@@ -399,7 +391,7 @@ describe("ResolveNode — the MR-state gate (F-R13/R14)", () => {
     const { def } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // the reply posted; the threaded close never ran; the closure counts as skipped
     expect(host.replyCalls).toHaveLength(1);
@@ -437,7 +429,7 @@ describe("ResolveNode — concurrent-push attribution (F-R11)", () => {
     const { def } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // the flush is the credited pusher — no containment probe needed
     expect(pushSpy).toHaveBeenCalledTimes(1);
@@ -461,7 +453,7 @@ describe("ResolveNode — concurrent-push attribution (F-R11)", () => {
     const { def } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // the movement is verified ours via containment — the fix closes its thread
     expect(containSpy).toHaveBeenCalledTimes(1);
@@ -484,7 +476,7 @@ describe("ResolveNode — concurrent-push attribution (F-R11)", () => {
     const { def } = make([fixedNoReply], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // a teammate's concurrent push is never credited as this run's fix:
     // the thread stays open, nothing was pushed by the engine
@@ -506,7 +498,7 @@ describe("ResolveNode — concurrent-push attribution (F-R11)", () => {
     const { def } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // cloud mode has no local checkout to verify against — head movement wins
     expect(containSpy).not.toHaveBeenCalled();
@@ -533,7 +525,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // exactly one engine push — the finalize one (no pre-run backlog this cycle)
     expect(pushSpy).toHaveBeenCalledTimes(1);
@@ -565,7 +557,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     await seedComment("gl_1");
 
     // no throw — the run's work survives its own failure
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // exactly one bounded fix turn carrying the hook output, then the re-push
     expect(j.startAgentInputs).toHaveLength(2);
@@ -612,7 +604,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def, j } = make([JSON.stringify(contractResponse()), '{"summary": "rebased onto origin"}'], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // exactly ONE rebase turn — the misrouted hook instruction never runs
     expect(j.startAgentInputs).toHaveLength(2);
@@ -648,7 +640,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def, j } = make([JSON.stringify(contractResponse()), '{"summary": "rebased onto origin"}'], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {})); // no throw
+    await def.run(ctx, runInput, {}); // no throw
 
     // exactly 2 agent turns: the main run + the one bounded rebase turn
     expect(j.startAgentInputs).toHaveLength(2);
@@ -689,7 +681,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def, j } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // ZERO repair turns, ONE push attempt — denied is never retried by an agent
     expect(j.startAgentInputs).toHaveLength(1);
@@ -735,7 +727,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     );
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {})); // no throw
+    await def.run(ctx, runInput, {}); // no throw
 
     // the flush pushed (and failed) once, spent NO repair turn; the run still
     // reached its own agent and finished
@@ -767,7 +759,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def } = make([JSON.stringify(contractResponse())], authHost as unknown as FakeResolveHost);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // remaining effects continue past the auth failure: the threaded resolve ran
     expect(resolveCalls).toEqual(["d_gl_1"]);
@@ -797,7 +789,7 @@ describe("ResolveNode — the engine push (§6A)", () => {
     const { def } = make([JSON.stringify(contractResponse())], host);
     await seedComment("gl_1");
 
-    await withFlushedTimers(() => def.run(ctx, runInput, {}));
+    await def.run(ctx, runInput, {});
 
     // the agent's work is real: the run completes, the reply posts…
     expect(host.replyCalls).toHaveLength(1);

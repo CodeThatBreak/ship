@@ -77,6 +77,8 @@ export class ResolveFinisher {
   private readonly outputPipeline: AgentOutputPipeline;
   /** the def's bounded feedback-retry budget, spent on contract misses (§6 layer 1) */
   private readonly retryBudget: number;
+  /** the §6A MR-head recheck window, injected so a test can run it without a real wait */
+  private readonly recheckMs: number;
 
   constructor(
     private readonly support: NodeSupport = nodeSupport,
@@ -84,12 +86,14 @@ export class ResolveFinisher {
     private readonly ctxHelper: FlowContextHelper = flowCtxHelper,
     private readonly gitHosts: GitHostResolver,
     retryBudget: number = 1,
+    recheckMs: number = RECHECK_MS,
   ) {
     this.contract = new ResolveOutputContract();
     this.effects = new ResolveEffects(support, gitHosts);
     this.outputPipeline = new AgentOutputPipeline(support);
     this.pusher = new BranchPusher(support, runner, ctxHelper);
     this.retryBudget = retryBudget;
+    this.recheckMs = recheckMs;
   }
 
   /** the §6A engine push + repair turns (the `BranchPusher` collaborator) */
@@ -350,7 +354,7 @@ export class ResolveFinisher {
   ): Promise<{ pushState: PushState; codeChanged: boolean; mrState: string | null }> {
     // 1) MR-head reads: a moved SHA wins immediately. The recheck only follows
     //    a baseline — recovery has none, so one read suffices.
-    const reads = before?.mrSha ? [0, RECHECK_MS] : [0];
+    const reads = before?.mrSha ? [0, this.recheckMs] : [0];
     let afterSha: string | null = null;
     let mrState: string | null = null;
     let readError: string | null = null;

@@ -110,6 +110,7 @@ describe("WaitStore durable waits", () => {
 
     await store.sweepDueWaits(flowId);
     // the fired stage runs in the background (host.bg) — wait for its claim
+    await until("the wait to fire once", () => started === 1);
     await untilStatus(flowId, "gate", "running");
     await store.sweepDueWaits(flowId); // idempotent: a second pass finds nothing waiting
 
@@ -132,6 +133,7 @@ describe("WaitStore durable waits", () => {
     // only the table carries the deadline
     const restarted = new WaitStore(makeHost(() => { started++; }), engineParts.events);
     await restarted.sweepDueWaits(flowId);
+    await until("the restarted sweep to fire once", () => started === 1);
     await untilStatus(flowId, "gate", "running");
 
     expect(started).toBe(1);
@@ -143,12 +145,19 @@ describe("WaitStore durable waits", () => {
 
 /** Poll a seeded node's status until it reaches `want` (the fired stage claims async). */
 const untilStatus = async (flowId: string, nodeKey: string, want: string): Promise<void> => {
-  const deadline = Date.now() + 3_000;
-  for (;;) {
+  await until(`${nodeKey} to be ${want}`, async () => {
     const status = (await testGet<{ status: string }>(
       `SELECT status FROM nodes WHERE flow_id=$1 AND node_key=$2`, flowId, nodeKey))?.status;
-    if (status === want) return;
-    if (Date.now() > deadline) throw new Error(`timed out waiting for ${nodeKey} to be ${want}`);
+    return status === want;
+  });
+};
+
+/** Poll an in-process condition (the fired stage's counter lands after its claim). */
+const until = async (what: string, done: () => boolean | Promise<boolean>): Promise<void> => {
+  const deadline = Date.now() + 3_000;
+  for (;;) {
+    if (await done()) return;
+    if (Date.now() > deadline) throw new Error(`timed out waiting for ${what}`);
     await new Promise((r) => setTimeout(r, 10));
   }
 };

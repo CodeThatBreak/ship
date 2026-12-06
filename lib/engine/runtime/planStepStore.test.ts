@@ -2,7 +2,10 @@
  * Plan checklist bulk edit + sync integrity (Task 27 / CR-013, CR-192).
  */
 import { testRun } from "@/tests/helpers/rawTestDb";
+import { assignTestDatabase } from "@/tests/helpers/testDatabase";
 import { describe, expect, it } from "vitest";
+
+assignTestDatabase();
 
 const { planSteps } = await import("./planStepStore");
 const { parsePlanArtifactMeta } = await import("../nodes/kinds/plan/schema");

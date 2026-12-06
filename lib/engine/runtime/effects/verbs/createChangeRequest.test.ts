@@ -14,7 +14,7 @@ const { TRIGGER_SOURCE } = await import("../../triggers/constants/triggerSources
 const { verbRegistry } = await import("./verbWiring");
 const { EffectContractViolation } = await import("./effectContractViolation");
 const { testAll, testGet, testRun } = await import("@/tests/helpers/rawTestDb");
-const { FlowHarness } = await import("@/tests/helpers/flowHarness");
+const { FlowHarness, until } = await import("@/tests/helpers/flowHarness");
 const { registerFakeAgentPort } = await import("@/tests/helpers/fakeAgentPort");
 const { registerFakeGitHost } = await import("@/tests/helpers/fakeGitHost");
 
@@ -78,7 +78,10 @@ describe("create_change_request verb (task 11 — design §4.2, findings A4/F2)"
     agent.pushRun({ status: "finished", result: "# changelog", git: { branches: [{ branch: "feat/changelog" }] } });
 
     await flowEngine.startNodeStage(flowId, "changelog");
-    // the run established the branch fact and held for approval
+    // the run established the branch fact and held for approval — the stage
+    // hands off to the queued runner, so poll instead of reading immediately
+    await until(async () => (await harness.nodeStatus(flowId, "changelog")) === "awaiting_approval",
+      "the changelog node to hold awaiting_approval");
     expect(await harness.nodeStatus(flowId, "changelog")).toBe("awaiting_approval");
     expect((await branchRow(flowId, "feat/changelog"))?.status).toBe("building");
 
@@ -117,6 +120,8 @@ describe("create_change_request verb (task 11 — design §4.2, findings A4/F2)"
     agent.pushRun({ status: "finished", result: "# no git work reported" });
 
     await flowEngine.startNodeStage(flowId, "changelog");
+    await until(async () => (await harness.nodeStatus(flowId, "changelog")) === "awaiting_approval",
+      "the changelog node to hold awaiting_approval");
     expect(await harness.nodeStatus(flowId, "changelog")).toBe("awaiting_approval");
     const callsBefore = git.calls.length;
 

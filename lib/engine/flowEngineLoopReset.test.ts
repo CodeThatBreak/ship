@@ -1,8 +1,11 @@
 import { testGet, testRun } from "@/tests/helpers/rawTestDb";
+import { assignTestDatabase } from "@/tests/helpers/testDatabase";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
+
+assignTestDatabase();
 
 process.env.DATABASE_PATH = path.join(
   fs.mkdtempSync(path.join(os.tmpdir(), "devflow-loop-reset-")),

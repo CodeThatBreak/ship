@@ -31,6 +31,7 @@ import { mrTargetResolver } from "../../shared/mrTargetResolver";
 import { worktreeManager } from "../../../runtime/worktreeLifecycle";
 import { EVENT_KIND } from "../../../constants/vocabulary";
 import { isMrClosed } from "./constants/mrStates";
+import { RECHECK_MS } from "./constants/runFacts";
 import { RESOLVE_CHAT_HINT } from "./constants/chatHint";
 import { MR_MERGED_BEFORE_EVENT, MR_MERGED_BEFORE_REPLY } from "./utils/finishNotes";
 import { ResolveConsumes, ResolveInput, ResolveOutput, RESOLVE_RESPONSE_JSON_SCHEMA } from "./schema";
@@ -85,10 +86,11 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     runner: AgentRunner = agentRunner,
     ctxHelper: FlowContextHelper = flowCtxHelper,
     gitHosts: GitHostResolver = gitHostRegistry,
+    recheckMs: number = RECHECK_MS,
   ) {
     super(support, runner, ctxHelper);
     this.contract = new ResolveOutputContract();
-    this.finisher = new ResolveFinisher(support, runner, ctxHelper, gitHosts, this.retryBudget);
+    this.finisher = new ResolveFinisher(support, runner, ctxHelper, gitHosts, this.retryBudget, recheckMs);
   }
 
   /**
