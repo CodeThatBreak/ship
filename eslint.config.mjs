@@ -123,6 +123,91 @@ const LIB_CLIENT_IMPORT_PATTERNS = [
   },
 ];
 
+/**
+ * Rule split between the UI and backend surfaces.
+ *
+ * The React surface (app/ pages and layouts, components, hooks, modules) keeps
+ * the React, React Hooks, Next.js and jsx-a11y rules from
+ * `next/core-web-vitals`. The server surface listed in BACKEND_FILES has no
+ * JSX and no React lifecycle, so those rules are switched off there. Tests are
+ * left untouched (they render UI components).
+ *
+ * This is a rule-scope split only: the TypeScript parser and TS rules still
+ * apply to every file.
+ */
+const BACKEND_FILES = [
+  "lib/**/*.{ts,tsx}",
+  "app/api/**/*.{ts,tsx}",
+  "scripts/**/*.{ts,tsx}",
+  "worker/**/*.{ts,tsx}",
+  "prisma/**/*.ts",
+  "loaders/**/*.{ts,tsx}",
+  "constants/**/*.ts",
+  "types/**/*.ts",
+  "*.ts",
+];
+
+// Every React/Next/JSX rule enabled by next/core-web-vitals. Kept explicit
+// (no plugin enumeration) so the split is readable and stable across plugin
+// upgrades.
+const UI_ONLY_RULES = [
+  // react
+  "react/display-name",
+  "react/jsx-key",
+  "react/jsx-no-comment-textnodes",
+  "react/jsx-no-duplicate-props",
+  "react/jsx-no-target-blank",
+  "react/jsx-no-undef",
+  "react/jsx-uses-react",
+  "react/jsx-uses-vars",
+  "react/no-children-prop",
+  "react/no-danger-with-children",
+  "react/no-deprecated",
+  "react/no-direct-mutation-state",
+  "react/no-find-dom-node",
+  "react/no-is-mounted",
+  "react/no-render-return-value",
+  "react/no-string-refs",
+  "react/no-unescaped-entities",
+  "react/no-unknown-property",
+  "react/no-unsafe",
+  "react/prop-types",
+  "react/react-in-jsx-scope",
+  "react/require-render-return",
+  // react-hooks
+  "react-hooks/rules-of-hooks",
+  "react-hooks/exhaustive-deps",
+  // @next/next
+  "@next/next/google-font-display",
+  "@next/next/google-font-preconnect",
+  "@next/next/next-script-for-ga",
+  "@next/next/no-async-client-component",
+  "@next/next/no-before-interactive-script-outside-document",
+  "@next/next/no-css-tags",
+  "@next/next/no-head-element",
+  "@next/next/no-html-link-for-pages",
+  "@next/next/no-img-element",
+  "@next/next/no-page-custom-font",
+  "@next/next/no-styled-jsx-in-document",
+  "@next/next/no-sync-scripts",
+  "@next/next/no-title-in-document-head",
+  "@next/next/no-typos",
+  "@next/next/no-unwanted-polyfillio",
+  "@next/next/inline-script-id",
+  "@next/next/no-assign-module-variable",
+  "@next/next/no-document-import-in-page",
+  "@next/next/no-duplicate-head",
+  "@next/next/no-head-import-in-document",
+  "@next/next/no-script-component-in-head",
+  // jsx-a11y
+  "jsx-a11y/alt-text",
+  "jsx-a11y/aria-props",
+  "jsx-a11y/aria-proptypes",
+  "jsx-a11y/aria-unsupported-elements",
+  "jsx-a11y/role-has-required-aria-props",
+  "jsx-a11y/role-supports-aria-props",
+];
+
 const NO_BARREL_MESSAGE =
   "Do not import through index barrels or bare feature paths — import the concrete module file (see AGENTS.md §2.3).";
 
@@ -176,6 +261,13 @@ const eslintConfig = [
   {
     files: FROZEN_PHASE0_OFFENDERS,
     rules: PHASE0_DOWNGRADED_RULES,
+  },
+
+  // UI-only rules off on the server surface (see UI_ONLY_RULES). Placed after
+  // the phase-0 downgrades so it also wins for frozen lib/ files.
+  {
+    files: BACKEND_FILES,
+    rules: Object.fromEntries(UI_ONLY_RULES.map((rule) => [rule, "off"])),
   },
 
   {

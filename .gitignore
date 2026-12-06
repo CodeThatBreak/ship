@@ -8,7 +8,8 @@ workspaces/
 *.log
 .DS_Store
 tsconfig.tsbuildinfo
+.cache/
 .impeccable/config.local.json
 .impeccable/live/roots.json
 .impeccable/live/sessions/
-.impeccable/live/annotations/
+.impeccable/live/annotations/   
