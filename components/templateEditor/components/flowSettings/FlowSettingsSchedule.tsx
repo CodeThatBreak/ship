@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { RefreshCw } from "lucide-react";
+import { ConfigFieldSection } from '../configurator/components/fields/components/ConfigFieldSection';
 import { Field, FieldDescription, FieldLabel } from '../../../ui/field';
 import { Input } from '../../../ui/input';
 import { Button } from '../../../ui/button';
@@ -64,10 +65,7 @@ export const FlowSettingsSchedule = ({
   };
 
   return (
-    <div className="grid gap-3">
-      <div className="text-[11.5px] font-medium text-muted-foreground uppercase tracking-[0.8px]">
-        When flows start
-      </div>
+    <ConfigFieldSection title="When flows start" defaultOpen bleed>
       <p className="text-[12px] text-muted-foreground m-0">
         Every flow can be started manually from the home page&apos;s task
         picker or by a delivery to this template&apos;s webhook — no switch
@@ -168,6 +166,6 @@ export const FlowSettingsSchedule = ({
           </Field>
         </>
       )}
-    </div>
+    </ConfigFieldSection>
   );
 };

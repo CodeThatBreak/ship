@@ -1,11 +1,12 @@
 /**
- * The settings drawer's task-context section (Phase 3): the template's
- * declared task type picker plus the picked provider's {{task.*}} field chips
- * — the variable vocabulary every node's config offers. Presentational: the
- * picked type travels up through `onPick`.
+ * The settings drawer's collapsible task-context section (Phase 3): the
+ * template's declared task type picker plus the picked provider's {{task.*}}
+ * field chips — the variable vocabulary every node's config offers.
+ * Presentational: the picked type travels up through `onPick`.
  */
 import { RefreshCw } from "lucide-react";
-import { Field, FieldDescription, FieldLabel } from '../../../../../../ui/field';
+import { ConfigFieldSection } from '../../fields/components/ConfigFieldSection';
+import { FieldDescription } from '../../../../../../ui/field';
 import { Button } from '../../../../../../ui/button';
 import { Skeleton } from '../../../../../../ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../../../ui/select';
@@ -36,8 +37,7 @@ export function TaskContextSection({
   const taskProvider =
     providers.find((p) => p.kind === taskType) ?? providers[0] ?? null;
   return (
-    <Field>
-      <FieldLabel htmlFor="task-context">Task context</FieldLabel>
+    <ConfigFieldSection title="Task context" defaultOpen bleed>
       {pending ? (
         <Skeleton className="h-9 w-full rounded-lg" />
       ) : error ? (
@@ -59,6 +59,7 @@ export function TaskContextSection({
         >
           <SelectTrigger
             id="task-context"
+            aria-label="Task context"
             className="w-full rounded-lg border-border bg-card"
           >
             <SelectValue placeholder="no task providers registered">
@@ -75,7 +76,7 @@ export function TaskContextSection({
         </Select>
       )}
       {!pending && !error && taskProvider && (
-        <div className="flex gap-1 flex-wrap pt-1">
+        <div className="flex gap-1 flex-wrap">
           {taskProvider.contextFields.map((f) => (
             <span
               key={f.key}
@@ -94,6 +95,6 @@ export function TaskContextSection({
           available to every node as {"{{task.*}}"} variables, no wiring needed.
         </FieldDescription>
       )}
-    </Field>
+    </ConfigFieldSection>
   );
 }
