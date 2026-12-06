@@ -30,6 +30,7 @@ export const ExpressionInput = ({
   disabled,
   autoFocus,
   align = "left",
+  showValid = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -42,6 +43,8 @@ export const ExpressionInput = ({
   disabled?: boolean;
   autoFocus?: boolean;
   align?: "left" | "right";
+  /** show the "Valid expression" line while the JSONata lints clean */
+  showValid?: boolean;
 }) => {
   const options = useMemo(
     () => jsonataPathOptions(varGroups ?? []),
@@ -147,6 +150,9 @@ export const ExpressionInput = ({
       </div>
       {compileErr && (
         <p className="text-[11px] text-destructive m-0">{compileErr}</p>
+      )}
+      {!compileErr && showValid && value.trim() && (
+        <p className="text-[11px] text-success m-0">Valid expression</p>
       )}
       {!compileErr && <PreviewLine state={preview} retry={retryPreview} />}
     </div>

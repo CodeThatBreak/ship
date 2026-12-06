@@ -48,6 +48,7 @@ export function FlowSettingsBody({
   reposError = null,
   onRetryRepos,
   templateId,
+  triggerFields,
   onChange,
 }: {
   draft: FlowSettingsDraft;
@@ -62,6 +63,8 @@ export function FlowSettingsBody({
   onRetryRepos?: () => void;
   /** the owning template's id (Phase 5), the filter's live preview */
   templateId: string;
+  /** the start contract's fields — the delivery filter's payload vocabulary */
+  triggerFields?: { key: string; label?: string; type?: string }[];
   onChange: (t: Partial<FlowSettingsDraft["template"]>) => void;
 }) {
   const trigger = draft.template.trigger ?? {};
@@ -138,6 +141,7 @@ export function FlowSettingsBody({
         <FlowSettingsFilter
           filter={typeof trigger.filter === "string" ? trigger.filter : null}
           templateId={templateId}
+          triggerFields={triggerFields}
           readonly={readonly}
           onFilterChange={(raw) => setTrigger({ filter: raw || undefined })}
         />

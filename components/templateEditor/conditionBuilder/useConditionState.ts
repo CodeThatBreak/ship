@@ -65,6 +65,16 @@ export const useConditionState = ({
   const removeRow = (index: number) =>
     emit(rows.filter((_, j) => j !== index), combinator);
   const addCondition = () => emit([...rows, { ...EMPTY_ROW, id: newRowId() }], combinator);
+  /** Re-enters a removed row at its old position (the undo action). */
+  const insertRow = (index: number, row: ConditionRow) =>
+    emit(
+      [
+        ...rows.slice(0, index),
+        { ...row, id: newRowId() },
+        ...rows.slice(index),
+      ],
+      combinator,
+    );
   const changeCombinator = (raw: Combinator | null) => emit(rows, raw ?? "and");
 
   const editRawDraft = (v: string) => setRawDraft(v);
@@ -100,6 +110,7 @@ export const useConditionState = ({
     patchRow,
     removeRow,
     addCondition,
+    insertRow,
     changeCombinator,
     editRawDraft,
     commitRaw,

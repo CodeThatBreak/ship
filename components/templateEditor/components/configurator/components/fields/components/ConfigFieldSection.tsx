@@ -8,19 +8,22 @@ export function ConfigFieldSection({
   title,
   defaultOpen = false,
   bleed = false,
+  hint,
   children,
 }: {
   title: string;
   defaultOpen?: boolean;
   /** Extend the header surface to the drawer edges while keeping fields aligned. */
   bleed?: boolean;
+  /** Muted right-aligned summary in the collapsed header; hidden while open. */
+  hint?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <details
       open={defaultOpen}
       className={cn(
-        "group/section border-b border-border last:border-b-0",
+        "group/section min-w-0 border-b border-border last:border-b-0",
         bleed && "-mx-5",
       )}
     >
@@ -32,6 +35,11 @@ export function ConfigFieldSection({
       >
         <ChevronRight className="size-3.5 shrink-0 text-muted-foreground transition-transform group-open/section:rotate-90" />
         {title}
+        {hint && (
+          <span className="ml-auto min-w-0 max-w-[55%] truncate pl-3 text-[11.5px] font-normal text-muted-foreground group-open/section:hidden">
+            {hint}
+          </span>
+        )}
       </summary>
       <div className={cn("grid gap-5 pt-4 pb-5", bleed && "px-5")}>{children}</div>
     </details>

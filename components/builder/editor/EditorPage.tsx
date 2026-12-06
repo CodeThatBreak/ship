@@ -357,6 +357,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         reposError={reposError}
         onRetryRepos={() => void reposQuery.refetch()}
         templateId={draft.template.id}
+        triggerFields={contracts.triggerFields}
         onTemplateChange={(t) =>
           machine.apply((cur) => ({
             ...cur,

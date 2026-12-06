@@ -24,6 +24,7 @@ export type VarGroupId =
   | "task"
   | "upstream"
   | "trigger"
+  | "payload"
   | "http-secrets"
   | "registry";
 
@@ -419,6 +420,30 @@ export function flowRepoVarGroups(): VarGroup[] {
  */
 export function conditionVarGroups(groups: VarGroup[]): VarGroup[] {
   return [...groups.filter((g) => g.id !== "inputs"), ...flowRepoVarGroups()];
+}
+
+/**
+ * The delivery-filter vocabulary: the delivery body's contract fields as
+ * `payload.*` (the start node's contract defines what a delivery carries),
+ * beside the free-typed `headers.*` paths the field picker's input covers.
+ */
+export function deliveryVarGroups(
+  triggerFields: { key: string; label?: string; type?: string }[],
+): VarGroup[] {
+  if (!triggerFields.length) return [];
+  return [
+    {
+      id: "payload",
+      title: "Payload",
+      origin: "the delivery body",
+      fields: triggerFields.map((f) => ({
+        name: f.key,
+        type: f.type,
+        description: f.label && f.label !== f.key ? f.label : undefined,
+        insert: `payload.${f.key}`,
+      })),
+    },
+  ];
 }
 
 export function stripBraces(ref: string): string {

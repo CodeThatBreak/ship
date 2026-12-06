@@ -32,6 +32,8 @@ export interface EditorSettingsDrawerProps {
   reposError?: string | null;
   onRetryRepos?: () => void;
   templateId: string;
+  /** the start contract's fields — the delivery filter's payload vocabulary */
+  triggerFields?: { key: string; label?: string; type?: string }[];
   onTemplateChange: (patch: Partial<Draft["template"]>) => void;
 }
 
@@ -49,6 +51,7 @@ export function EditorSettingsDrawer({
   reposError,
   onRetryRepos,
   templateId,
+  triggerFields,
   onTemplateChange,
 }: EditorSettingsDrawerProps) {
   return (
@@ -76,6 +79,7 @@ export function EditorSettingsDrawer({
             reposError={reposError}
             onRetryRepos={onRetryRepos}
             templateId={templateId}
+            triggerFields={triggerFields}
             onChange={onTemplateChange}
           />
         </SheetBody>
