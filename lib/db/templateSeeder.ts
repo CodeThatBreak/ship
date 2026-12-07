@@ -36,6 +36,7 @@ type StarterTemplateNodeSeed = {
   readonly trigger: Prisma.InputJsonValue;
   readonly config: Prisma.InputJsonValue;
   readonly inputMap: Prisma.InputJsonValue;
+  readonly label?: string;
 };
 
 type StarterTemplateEdgeSeed = {
@@ -454,6 +455,118 @@ export class TemplateSeeder {
           output_schema_ts: '{ branch: string, branchName: string }',
         },
       },
+      {
+        id: 'nt_st_coverage_gate',
+        key: 'coverage_gate',
+        kind: 'script',
+        name: 'Coverage gate',
+        icon: 'Terminal',
+        description:
+          "Local coverage-report gate (.gitlab-ci.yml equivalent): publishes {passed, failures} — never fails the node, the graph routes on it",
+        config: {
+          runtime: 'node',
+          cwd: 'workspace',
+          timeout_ms: 3_600_000,
+          env: ['TARGET_BRANCH'],
+          script: [
+            "const { execFileSync } = require('node:child_process');",
+            "const fs = require('node:fs');",
+            "const path = require('node:path');",
+            '',
+            "const LOG_FILE = './coverage-data/local-coverage-run.log';",
+            'const TAIL_LINES = 60;',
+            'const FAILURE_CAP = 8000;',
+            '',
+            'const run = (cmd, args, extraEnv = {}) => {',
+            '  try {',
+            "    return { ok: true, out: execFileSync(cmd, args, {",
+            "      encoding: 'utf8',",
+            '      maxBuffer: 64 * 1024 * 1024,',
+            '      env: { ...process.env, ...extraEnv },',
+            '    }) };',
+            '  } catch (e) {',
+            "    const out = e && typeof e === 'object' ? `${e.stdout ?? ''}${e.stderr ?? ''}` : String(e);",
+            '    return { ok: false, out };',
+            '  }',
+            '};',
+            '',
+            '// Diff base: explicit TARGET_BRANCH wins, otherwise the merge-base with',
+            '// origin/main — the same SHA the CI job passes as',
+            '// $CI_MERGE_REQUEST_DIFF_BASE_SHA.',
+            "let targetBranch = process.env.TARGET_BRANCH || '';",
+            'if (!targetBranch) {',
+            "  const mergeBase = run('git', ['merge-base', 'HEAD', 'origin/main']);",
+            '  if (!mergeBase.ok) {',
+            '    return {',
+            '      passed: false,',
+            '      failures:',
+            "        'Could not resolve the merge-base with origin/main. ' +",
+            '        "Run \'git fetch origin main\' first, or set TARGET_BRANCH explicitly.",',
+            '    };',
+            '  }',
+            '  targetBranch = mergeBase.out.trim();',
+            '}',
+            '',
+            '// The pipeline script (packages/internal-scripts/testCoverage/',
+            '// testCoverage.sh) deliberately ignores jest\'s exit code — test',
+            '// pass/fail is gated by the separate test job in CI. So we capture',
+            '// everything and detect jest failures from the summary ourselves.',
+            'fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });',
+            "const coverage = run('yarn', ['test-coverage'], { TARGET_BRANCH: targetBranch });",
+            'fs.writeFileSync(LOG_FILE, coverage.out);',
+            '',
+            "const lines = coverage.out.split('\\n');",
+            "const testsLine = lines.filter((line) => /^Tests:/.test(line)).pop() ?? '';",
+            "const testsFailed = testsLine.includes(' failed');",
+            'const passed = coverage.ok && !testsFailed;',
+            "if (passed) return { passed: true, failures: '' };",
+            '',
+            '// Failure details: compliance failures are printed with the 🚨 marker',
+            '// by calculateCoveragePercentage; without one, keep the output tail.',
+            "let failures = '';",
+            "const marker = lines.findIndex((line) => line.includes('🚨'));",
+            'failures = (marker >= 0 ? lines.slice(marker, marker + TAIL_LINES) : lines.slice(-TAIL_LINES)).join(\'\\n\');',
+            'if (testsFailed) {',
+            "  const failing = lines.filter((line) => /^(FAIL|Tests:|Snapshots:)/.test(line)).join('\\n');",
+            "  failures += `\\n\\nFailing tests:\\n${failing || `(no failure lines found; see ${LOG_FILE})`}`;",
+            '}',
+            "return { passed: false, failures: failures.slice(0, FAILURE_CAP) };",
+          ].join('\n'),
+          output_schema: {
+            type: 'object',
+            required: ['passed', 'failures'],
+            properties: {
+              passed: { type: 'boolean' },
+              failures: { type: 'string' },
+            },
+          },
+          output_schema_ts: '{ passed: boolean, failures: string }',
+        },
+      },
+      {
+        id: 'nt_st_fix_coverage',
+        key: 'fix_coverage',
+        kind: 'agent',
+        name: 'Fix coverage failures',
+        icon: 'Bot',
+        description: 'Agent-mode run that fixes the coverage-gate failures on the MR branch',
+        config: {
+          mode: 'agent',
+          mcp_sources: ['all'],
+          retry_budget: 1,
+          produces: ['branch', 'diff'],
+          prompt:
+            'You are working on task "{{task.key}} — {{task.summary}}".\n\n' +
+            'The local coverage gate failed on branch {{flow.mr_branch}}. Fix the failures\n' +
+            '(failing tests and/or changed-file coverage compliance) on that branch.\n\n' +
+            'Failing output from the coverage gate:\n' +
+            '{{nodes.coverage_gate.output.failures}}\n\n' +
+            'The full run log is at `./coverage-data/local-coverage-run.log` in the repo —\n' +
+            'read it if the excerpt above is not enough. Do not create a new change request:\n' +
+            'commit the fixes to the current branch. Verify the pre-commit hooks pass and\n' +
+            'there are no type errors before committing.',
+        },
+      },
     ];
     for (const node of starterNodeTemplates) {
       await tx.nodeTemplate.upsert({
@@ -561,10 +674,26 @@ export class TemplateSeeder {
         id: 'tpl_a11y_fixer',
         name: 'A11y fixer',
         description:
-          'Fix accessibility issues from a Jira ticket via the a11y-agent workflow, then run pipeline → review → resolve.',
+          'Fix accessibility issues from a Jira ticket via the a11y-agent workflow, gate the change against the local coverage gate, then run the standard pipeline → review → resolve loop.',
         trigger: { type: 'manual', taskType: 'jira' },
         nodes: [
-          { key: 'a11y_fix', nodeTemplateId: 'nt_st_a11y_fix', trigger: { type: 'auto' }, config: {}, inputMap: {} },
+          { key: 'a11y_fix', nodeTemplateId: 'nt_st_a11y_fix', trigger: { type: 'auto', wait_for_approval: true }, config: {}, inputMap: {} },
+          {
+            key: 'coverage_gate',
+            nodeTemplateId: 'nt_st_coverage_gate',
+            trigger: { type: 'auto' },
+            config: {},
+            inputMap: {},
+            label: 'Coverage gate',
+          },
+          {
+            key: 'fix_coverage',
+            nodeTemplateId: 'nt_st_fix_coverage',
+            trigger: { type: 'auto' },
+            config: {},
+            inputMap: {},
+            label: 'Fix coverage failures',
+          },
           {
             key: 'pipeline',
             nodeTemplateId: 'nt_pipeline',
@@ -572,7 +701,18 @@ export class TemplateSeeder {
             config: {},
             inputMap: {},
           },
-          { key: 'review', nodeTemplateId: 'nt_review', trigger: { type: 'auto' }, config: {}, inputMap: {} },
+          {
+            key: 'review',
+            nodeTemplateId: 'nt_review',
+            trigger: { type: 'auto' },
+            config: {
+              excluded_data_blocks: ['taskContext', 'diff'],
+              prompt_body:
+                'Run the code-review agent: read `.cursor/agents/code-review` and review this\n' +
+                'merge request following it.',
+            },
+            inputMap: {},
+          },
           {
             key: 'resolve',
             nodeTemplateId: 'nt_resolve',
@@ -582,7 +722,22 @@ export class TemplateSeeder {
           },
         ],
         edges: [
-          { from: 'a11y_fix', to: 'pipeline', kind: 'next', label: null },
+          { from: 'a11y_fix', to: 'coverage_gate', kind: 'next', label: null },
+          {
+            from: 'coverage_gate',
+            to: 'fix_coverage',
+            kind: 'next',
+            label: null,
+            condition: 'nodes.coverage_gate.output.passed = false',
+          },
+          {
+            from: 'coverage_gate',
+            to: 'pipeline',
+            kind: 'next',
+            label: null,
+            condition: 'nodes.coverage_gate.output.passed = true',
+          },
+          { from: 'fix_coverage', to: 'pipeline', kind: 'next', label: null },
           { from: 'pipeline', to: 'review', kind: 'next', label: null },
           { from: 'review', to: 'resolve', kind: 'next', label: null },
           {
@@ -619,7 +774,7 @@ export class TemplateSeeder {
           templateId: template.id,
           nodeKey: node.key,
           nodeTemplateId: node.nodeTemplateId,
-          label: null,
+          label: node.label ?? null,
           trigger: node.trigger,
           joinMode: 'all',
           config: node.config,
