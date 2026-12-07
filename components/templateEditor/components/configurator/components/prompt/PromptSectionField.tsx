@@ -5,8 +5,9 @@
  *
  *   • Your prompt — the rich PromptEditor ("@" variables, live ref linting).
  *     For built-ins the built-in body fills the input itself (editing it
- *     creates the override — no separate "built-in body" block), and the
- *     engine's rules render under the body as locked, non-deletable rows
+ *     creates the override — no separate "built-in body" block)
+ *   • Engine rules — the engine's locked rules, the collapsible LockedBlock
+ *     idiom (built-ins only)
  *   • Variables — the template's shipped registry defs (name / label /
  *     description), the refs this prompt understands (§3.7)
  *   • Run data — the engine's locked data blocks, shown unrendered ({{...}}
@@ -37,7 +38,7 @@ import type { VarGroup } from '../../../../variables/types';
 import { useOpenSections } from './hooks/useOpenSections';
 import { VariablesSection } from './components/VariablesSection';
 import { PromptSectionHeader } from './components/PromptSectionHeader';
-import { RUN_DATA_TITLE } from './constants/promptSection';
+import { RUN_DATA_TITLE, ENGINE_RULES_TITLE } from './constants/promptSection';
 import type { PromptTemplateSection } from './types/promptSection';
 
 export type { PromptVarInfo, PromptTemplateSection } from './types/promptSection';
@@ -78,7 +79,8 @@ export const PromptSectionField = ({
   // set, otherwise the effective default fills the editor itself (the
   // built-in body for built-ins, the catalog definition's prompt for
   // declarative kinds — editing it writes the whole thing back as the
-  // override); the engine's locked rules ride along as non-deletable rows
+  // override); the engine's locked rules render below it as a collapsible
+  // block (built-ins only)
   const defaultBody = typeof defaultValue === 'string' ? defaultValue : '';
   const editorValue = hasOverride ? bodyText : (section?.body || defaultBody);
   // locked-block-only refs ({{engine.contract}}) never surface here
@@ -86,6 +88,7 @@ export const PromptSectionField = ({
   const dataBlocks = (section?.dataBlocks ?? []).filter(block => block.text.trim().length > 0);
   // the prop is optional — absence (declarative/free prompts) means nothing is excluded
   const excludedIds = excludedDataBlocks ?? [];
+  const engineRules = (section?.engineRules ?? '').trim();
 
   return (
     <div className="grid gap-2.5">
@@ -96,7 +99,7 @@ export const PromptSectionField = ({
         onReset={() => onBodyChange(undefined)}
       />
 
-      {/* ── part 1: your prompt (built-in body prefilled, engine rules locked) ─ */}
+      {/* ── part 1: your prompt (built-in body prefilled) ───────────────────── */}
       <PromptEditor
         value={editorValue}
         groups={varGroups ?? []}
@@ -106,15 +109,30 @@ export const PromptSectionField = ({
             : undefined
         }
         invalidRefs={invalidRefs}
-        lockedText={section?.engineRules}
         ariaLabel={field.label}
         onChange={text => onBodyChange(text || undefined)}
       />
 
-      {/* ── part 2: the shipped prompt variables ───────────────────────────── */}
+      {/* ── part 2: the locked engine rules (built-ins only) ─────────────────── */}
+      {engineRules.length > 0 && (
+        <LockedBlock
+          title={ENGINE_RULES_TITLE}
+          badge={
+            <>
+              <Lock size={10} /> locked
+            </>
+          }
+          open={openSections.has('engineRules')}
+          onToggle={() => toggle('engineRules')}
+          text={engineRules}
+          note="The engine appends these rules after the prompt body at run time — they can't be edited."
+        />
+      )}
+
+      {/* ── part 3: the shipped prompt variables ───────────────────────────── */}
       <VariablesSection open={openSections.has('vars')} onToggle={() => toggle('vars')} vars={visibleVars} />
 
-      {/* ── part 3: the locked run-data blocks (unrendered, placeholders intact,
+      {/* ── part 4: the locked run-data blocks (unrendered, placeholders intact,
           id-first, with the omitted state this node's config produces) ────── */}
       {dataBlocks.map((block, index) => {
         // a block without an id is not excludable — it always rides, no checkbox
@@ -170,7 +188,7 @@ export const PromptSectionField = ({
         );
       })}
 
-      {/* ── part 4: the locked output contract ──────────────────────────────── */}
+      {/* ── part 5: the locked output contract ──────────────────────────────── */}
       {section?.outputContract && (
         <LockedBlock
           title="Output contract"
