@@ -1,50 +1,34 @@
-"use client";
-import { useCallback, useMemo } from "react";
-import { AlertTriangle, RefreshCw, Unplug } from "lucide-react";
-import { Button } from '../../../ui/button';
+'use client';
+import { useCallback, useMemo } from 'react';
+import { cn } from '@/lib/utils';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
 import { ScrollArea } from '../../../ui/scroll-area';
-import { Tabs, TabsList, TabsTrigger } from '../../../ui/tabs';
+import { TabsContent } from '../../../ui/tabs';
 import type { EditorNode, EditorNodePatch } from '../../types';
-import {
-  NEXT_EDGE_KIND,
-  useUpstreamGroups,
-  type IncomingLink,
-} from '../../hooks/useUpstreamGroups';
-import { useNodeContractView } from '../../hooks/useNodeContractView';
-import { TAB_LABELS, useConfiguratorTabs } from '../../hooks/useConfiguratorTabs';
-import { buildVarGroups } from '../../variables';
-import { InputsTab } from "./InputsTab";
-import { PromptTab } from "./PromptTab";
-import { TriggerTab } from './TriggerTab';
-import { ConfigTab } from './ConfigTab';
-import { StartContractEditor } from './contract/StartContractEditor';
-import { ContractView } from './contract/ContractView';
+import { NEXT_EDGE_KIND, useUpstreamGroups, type IncomingLink } from './hooks/useUpstreamGroups';
+import { useNodeContractView } from './hooks/useNodeContractView';
+import { CONFIGURATOR_TAB, TAB_LABELS, useConfiguratorTabs } from './hooks/useConfiguratorTabs';
+import { buildVarGroups } from '../../variables/groupBuilders';
+import { InputsTab } from './components/InputsTab';
+import { PromptTab } from './components/PromptTab';
+import { TriggerTab } from './components/TriggerTab';
+import { ConfigTab } from './components/ConfigTab';
+import { StartContractEditor } from './components/contract/components/StartContractEditor';
+import { ContractView } from './components/contract/ContractView';
+import { ConfiguratorNotices } from './components/ConfiguratorNotices';
 
-export type { IncomingLink, UpstreamGroup } from '../../hooks/useUpstreamGroups';
+export type { IncomingLink, UpstreamGroup } from './hooks/useUpstreamGroups';
 
 /**
- * The node configurator (§8): Trigger / Inputs / Config / Inputs & outputs
- * tabs ("Start fields" replaces the start node's Config/Contract tabs — its
- * fields ARE the contract). Built-ins get the schema-driven config form from
- * their `configFields`; declarative kinds (agent / decision / http / script)
- * edit instance overrides through the same schema-driven form (their runtime
- * classes declare `configFields`). The Inputs tab (Phase 4) makes the node's
- * effective input visible and mappable: inherited rows from the connected
- * parents' published outputs, plus `input_map` mappings (the engine's
- * §3 overlay). The Inputs & outputs tab shows the per-source upstream inputs
- * and the node's own published outputs.
- *
- * The tabbed body is exported for any host surface — the visual builder
- * (Phase 5) embeds it in a node drawer. The tabs render from their own
- * components (`./components/`) and the data layer lives in the feature hooks
- * (`./hooks/`).
+ * Shared node configuration body. Prompt-carrying nodes open on Prompt;
+ * other nodes open on Settings. Run, Inputs, and Data contract remain
+ * available without adding controls to the primary editing path.
  */
 export function NodeConfiguratorBody({
   node,
   onChange,
   incoming,
   locked,
-  planDownstream,
   taskFields,
   triggerFields,
   invalidRefs,
@@ -61,11 +45,6 @@ export function NodeConfiguratorBody({
   /** Node has no edges at all — shows a connect hint above the form; the
    *  prompt/knobs stay editable (task context variables remain available). */
   locked?: boolean;
-  /** The node is reachable from a plan node through next edges (the host
-   *  computes it over the whole template graph) — the Fanout config section
-   *  only applies here; an unplanned fan-out would fail save-time lint
-   *  rule 1 and silently runs whole at runtime. */
-  planDownstream?: boolean;
   /** The template's declared task type's contextFields (Phase 3) — the
    *  {{task.*}} vocabulary offered on EVERY node (base context, no wiring). */
   taskFields?: { key: string; label: string; type: string; required?: boolean }[];
@@ -90,7 +69,7 @@ export function NodeConfiguratorBody({
       if (readOnly) return;
       onChange(patch);
     },
-    [readOnly, onChange],
+    [readOnly, onChange]
   );
   const { contractQuery, contract } = useNodeContractView(node);
 
@@ -103,16 +82,16 @@ export function NodeConfiguratorBody({
   const upstreamSources = useMemo(
     () =>
       groups
-        .filter((g) => g.edge.kind === NEXT_EDGE_KIND)
-        .map((g) => ({
+        .filter(g => g.edge.kind === NEXT_EDGE_KIND)
+        .map(g => ({
           key: g.source.key,
           label: g.label,
-          fields: g.fields.map((f) => ({ name: f.name, type: f.type })),
+          fields: g.fields.map(f => ({ name: f.name, type: f.type })),
         })),
-    [groups],
+    [groups]
   );
   // the full picker vocabulary (Phase 3 + 4): my inputs (the inherited merge
-  // overlaid with the node's input_map) → task context → upstream nodes →
+  // overlaid with the node's inputMap) → task context → upstream nodes →
   // trigger payload — one shape for every variable surface
   const varGroups = useMemo(
     () =>
@@ -120,133 +99,90 @@ export function NodeConfiguratorBody({
         taskFields: taskFields ?? [],
         triggerFields: triggerFields ?? [],
         upstream: upstreamSources,
-        inputMap: (node?.input_map ?? {}) as Record<string, unknown>,
+        inputMap: (node?.inputMap ?? {}) as Record<string, unknown>,
       }),
-    [upstreamSources, taskFields, triggerFields, node?.input_map],
+    [upstreamSources, taskFields, triggerFields, node?.inputMap]
   );
   // only `next` edges inherit — the isolation hint keys on them
-  const hasUpstream = groups.some((g) => g.edge.kind === NEXT_EDGE_KIND);
+  const hasUpstream = groups.some(g => g.edge.kind === NEXT_EDGE_KIND);
 
   const { tab, setTab, tabs } = useConfiguratorTabs({ node, contract });
+  const tabItems = tabs.map(value => ({
+    value,
+    label: TAB_LABELS[value],
+  }));
 
   return (
     <div className="flex flex-col min-h-0 flex-1">
-      {/* isolation note — non-blocking: the node stays editable while it's
-          unconnected (the amber canvas dot keeps flagging it) */}
-      {locked && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/[0.04] px-3 py-2">
-          <Unplug size={13} className="mt-0.5 shrink-0 text-warning" />
-          <p className="text-[12px] text-warning/90 m-0">
-            Not connected yet — drag from a node&apos;s handle on the canvas to
-            wire it in. You can edit it meanwhile: the task context is available
-            as variables, and connected upstream nodes&apos; outputs join them
-            once an edge arrives.
-          </p>
-        </div>
-      )}
-      {/* this node's lint problems (Phase 5) — visible without hunting; the
-          prompt editor's underlines + the expression editors' preview lines
-          localize the same errors where they're typed */}
-      {problems && problems.length > 0 && (
-        <div className="mb-3 grid gap-1 rounded-lg border border-destructive/30 bg-destructive/[0.04] px-3 py-2">
-          {problems.map((p, i) => (
-            <p key={i} className="text-[12px] text-destructive m-0 first:pt-0.5">
-              {p}
-            </p>
-          ))}
-        </div>
-      )}
-      {/* the contract read failed — the Config/Contract/Prompt tabs depend on
-          it; offer a retry instead of spinning forever */}
-      {contractQuery.isError && (
-        <div className="mb-3 flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/[0.04] px-3 py-2">
-          <AlertTriangle size={13} className="mt-0.5 shrink-0 text-destructive" />
-          <p className="text-[12px] text-destructive m-0">
-            Couldn&apos;t load this node&apos;s contract — the config and
-            outputs stay unavailable until it loads.
-          </p>
-          <Button
-            variant="outline"
-            size="xs"
-            className="shrink-0"
-            onClick={() => void contractQuery.refetch()}
-          >
-            <RefreshCw size={12} /> Retry
-          </Button>
-        </div>
-      )}
+      <ConfiguratorNotices
+        locked={Boolean(locked)}
+        problems={problems}
+        contractError={contractQuery.isError}
+        onRetryContract={() => void contractQuery.refetch()}
+      />
       {/* tabs */}
-      <Tabs
+      <ControlledTabs
+        items={tabItems}
         value={tab}
-        onValueChange={(value) => setTab(value as typeof tab)}
+        onValueChange={setTab}
+        ariaLabel="Node configuration sections"
+        variant="line"
         className="flex flex-col min-h-0 flex-1 gap-0"
+        listClassName="h-10 w-full justify-start overflow-x-auto rounded-none border-b border-border bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        triggerClassName="h-full flex-none rounded-none px-2.5 py-2 text-[12px] font-medium text-muted-foreground sm:px-3 sm:text-[12.5px]"
       >
-        <TabsList
-          variant="line"
-          aria-label="Node configuration sections"
-          className="h-auto w-full justify-start rounded-none border-b border-border -mx-2 px-2 bg-transparent"
-        >
-          {tabs.map((t) => (
-            <TabsTrigger
-              key={t}
-              value={t}
-              className="rounded-none px-3 py-1.5 text-[12.5px] font-medium data-active:border-info"
-            >
-              {TAB_LABELS[t] ?? t}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-
-      <ScrollArea className="flex-1">
-        <fieldset
-          disabled={readOnly}
-          className="min-w-0 border-0 p-0 m-0 pt-4 pr-1 disabled:opacity-100"
-        >
-        {tab === "trigger" ? (
-          <TriggerTab node={node} onChange={emitChange} />
-        ) : tab === "inputs" ? (
-          <InputsTab
-            key={node.key}
-            node={node}
-            upstream={upstreamSources}
-            taskFields={taskFields}
-            triggerFields={triggerFields}
-            templateId={templateId}
-            onChange={emitChange}
-          />
-        ) : tab === "prompt" ? (
-          <PromptTab
-            node={node}
-            contract={contract}
-            varGroups={varGroups}
-            invalidRefs={invalidRefs}
-            onChange={emitChange}
-            registerPendingFlush={registerPendingFlush}
-          />
-        ) : tab === "config" ? (
-          <ConfigTab
-            node={node}
-            onChange={emitChange}
-            contract={contract}
-            varGroups={varGroups}
-            hasUpstream={hasUpstream}
-            planDownstream={planDownstream}
-            invalidRefs={invalidRefs}
-            templateId={templateId}
-          />
-        ) : tab === "output" ? (
-          <StartContractEditor
-            key={node.key}
-            node={node}
-            onChange={emitChange}
-            taskFields={taskFields}
-          />
-        ) : (
-          <ContractView contract={contract} node={node} groups={groups} />
-        )}
-        </fieldset>
-      </ScrollArea>
-      </Tabs>
+        <ScrollArea className="flex-1">
+          <fieldset
+            disabled={readOnly}
+            className={cn(
+              'min-w-0 border-0 p-0 m-0 px-5 pb-8 disabled:opacity-100',
+              tab === CONFIGURATOR_TAB.CONFIG ? 'pt-0' : 'pt-5'
+            )}
+          >
+            <TabsContent value={CONFIGURATOR_TAB.TRIGGER}>
+              <TriggerTab node={node} onChange={emitChange} />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.INPUTS}>
+              <InputsTab
+                key={node.key}
+                node={node}
+                upstream={upstreamSources}
+                taskFields={taskFields}
+                triggerFields={triggerFields}
+                templateId={templateId}
+                onChange={emitChange}
+              />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.PROMPT}>
+              <PromptTab
+                node={node}
+                contract={contract}
+                varGroups={varGroups}
+                invalidRefs={invalidRefs}
+                onChange={emitChange}
+                registerPendingFlush={registerPendingFlush}
+              />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.CONFIG}>
+              <ConfigTab
+                node={node}
+                onChange={emitChange}
+                contract={contract}
+                varGroups={varGroups}
+                hasUpstream={hasUpstream}
+                invalidRefs={invalidRefs}
+                templateId={templateId}
+              />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.OUTPUT}>
+              <StartContractEditor key={node.key} node={node} onChange={emitChange} />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.CONTRACT}>
+              <ContractView contract={contract} node={node} groups={groups} />
+            </TabsContent>
+          </fieldset>
+        </ScrollArea>
+      </ControlledTabs>
     </div>
   );
 }

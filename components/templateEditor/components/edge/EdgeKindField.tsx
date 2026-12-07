@@ -1,33 +1,14 @@
 /**
- * The edge's kind field (next / loop): the labeled select and the trailing
- * description for the picked kind. The stored values stay "next"/"loop".
+ * The edge's kind field (next / loop): a shared select whose options describe
+ * each kind; the field description below is static. The stored values stay
+ * "next"/"loop".
  */
-import { Field, FieldDescription, FieldLabel } from '../../../ui/field';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '../../../ui/select';
-import { SelectOption } from '../configurator/fields/SelectOption';
+import { SelectOption } from '@/components/shared/SelectOption';
+import { SelectField } from '../../../ui/formFields/SelectField';
+import { EDGE_KIND_OPTIONS } from '../../constants/edgeKindOptions';
 
 /** The edge kinds the editor can author (the stored values stay these strings). */
-const EDGE_KINDS = ["next", "loop"] as const;
-
-/** Edge kinds as labeled options (the kind select's friendly labels). */
-export const EDGE_KIND_OPTIONS: Record<string, { label: string; description: string }> = {
-  next: {
-    label: "Next",
-    description:
-      "Runs the target after the source finishes; its output joins the target's input.",
-  },
-  loop: {
-    label: "Loop",
-    description:
-      "Runs the target again after it finishes, up to the target's retry limit.",
-  },
-};
+const EDGE_KINDS = ['next', 'loop'] as const;
 
 export function EdgeKindField({
   kind,
@@ -40,36 +21,20 @@ export function EdgeKindField({
   onKindChange: (kind: string) => void;
 }) {
   return (
-    <Field>
-      <FieldLabel htmlFor="edge-kind">Kind</FieldLabel>
-      <Select
-        value={kind}
-        disabled={readonly}
-        onValueChange={(v) => {
-          if (v != null) onKindChange(v);
-        }}
-      >
-        <SelectTrigger id="edge-kind" className="w-full rounded-lg border-border bg-card">
-          <SelectValue>
-            {EDGE_KIND_OPTIONS[kind]?.label ?? kind}
-          </SelectValue>
-        </SelectTrigger>
-        <SelectContent>
-          {EDGE_KINDS.map((k) => (
-            <SelectItem key={k} value={k}>
-              <SelectOption
-                label={EDGE_KIND_OPTIONS[k]?.label ?? k}
-                description={EDGE_KIND_OPTIONS[k]?.description ?? ""}
-              />
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-      <FieldDescription>
-        {kind === "loop"
-          ? "A loop edge runs the target again after it finishes, up to the target's retry limit."
-          : "Runs the target when the source finishes."}
-      </FieldDescription>
-    </Field>
+    <SelectField
+      id="edge-kind"
+      label="Kind"
+      value={kind}
+      disabled={readonly}
+      options={EDGE_KINDS.map(k => ({
+        value: k,
+        label: EDGE_KIND_OPTIONS[k].label,
+        hint: EDGE_KIND_OPTIONS[k].description,
+      }))}
+      onValueChange={onKindChange}
+      triggerClassName="w-full rounded-lg border-border bg-card"
+      description="Chooses what runs after the source finishes: the next node, or the target again for a loop."
+      renderOption={o => <SelectOption label={String(o.label)} description={o.hint != null ? String(o.hint) : ''} />}
+    />
   );
 }

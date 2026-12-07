@@ -1,8 +1,7 @@
 /**
  * PlanOutputContract — the parse half of the contract (the three standard
  * failures: no_json / agent_reported / schema_mismatch with the issue payload)
- * plus the whole-outcome shape. The scoped merge/replace path is covered by
- * BranchRefinement's tests; the whole outcome here uses a stub store.
+ * plus the whole-outcome shape. The whole outcome here uses a stub store.
  * Isolated temp SQLite DB per AGENTS.md §1.
  */
 import fs from 'node:fs';
@@ -33,8 +32,6 @@ const makeContract = () => {
     meta?: unknown;
     text?: string;
     planMeta?: unknown;
-    plannerExecution?: unknown;
-    knob?: string;
   }[] = [];
   const support = {
     nodeByKey: () => ({ id: 'node-1', node_key: 'plan', status: 'awaiting_approval' }),
@@ -42,21 +39,13 @@ const makeContract = () => {
       saved.push({ kind, meta, content });
       return { id: 'art_new', version: 7 };
     },
+    requiresApproval: () => Promise.resolve(false),
   } as unknown as NodeSupport;
   const store = {
     // no previous version in this stubbed world — provenance records version 0
     latestPlan: () => null,
-    normalizePlannerExecution: (w: unknown) =>
-      (w as { execution?: string })?.execution === 'steps'
-        ? { value: 'steps', rationale: null }
-        : { value: 'whole', rationale: null },
-    persistPlan: (args: { text: string; planMeta: unknown; plannerExecution: unknown; knob: string }) => {
-      saved.push({
-        text: args.text,
-        planMeta: args.planMeta,
-        plannerExecution: args.plannerExecution,
-        knob: args.knob,
-      });
+    persistPlan: (args: { text: string; planMeta: unknown }) => {
+      saved.push({ text: args.text, planMeta: args.planMeta });
       return { art: { id: 'art_new', version: 7 }, stepCount: 2 };
     },
   } as unknown as PlanStore;
@@ -68,7 +57,7 @@ const makeContract = () => {
       throw new Error('retry should not start an agent in this test');
     },
   } as unknown as AgentRunner;
-  const contract = new PlanOutputContract(support, store, runner, () => 'whole', 'Plan');
+  const contract = new PlanOutputContract(support, store, runner, 'Plan');
   return { contract, saved };
 };
 
@@ -115,19 +104,17 @@ describe('PlanOutputContract.parse — the three standard failures', () => {
   });
 
   it('a valid plan parses through the whole contract', () => {
-    expect(
-      parse(JSON.stringify({ markdown: '# P', steps: [{ title: 'T', detail: '', files: [], branch: null }] }))
-    ).toEqual({
+    expect(parse(JSON.stringify({ markdown: '# P', steps: [{ title: 'T', detail: '', files: [] }] }))).toEqual({
       markdown: '# P',
-      steps: [{ title: 'T', detail: '', files: [], branch: null }],
+      steps: [{ title: 'T', detail: '', files: [] }],
     });
   });
 });
 
 describe('PlanOutputContract.applyTurnResult (whole publish)', () => {
-  it('awaits approval with the fresh artifact version; persist + sync happen in the store', () => {
+  it('awaits approval with the fresh artifact version; persist + sync happen in the store', async () => {
     const { contract, saved } = makeContract();
-    const { outcome } = contract.applyTurnResult(
+    const { outcome } = await contract.applyTurnResult(
       ctx,
       node,
       PlanTurnKind.Whole,
@@ -136,53 +123,23 @@ describe('PlanOutputContract.applyTurnResult (whole publish)', () => {
         reply: 'done',
         plan: {
           markdown: '# P',
-          steps: [{ id: 's1', title: 'T', detail: '', files: [], branch: null }],
-          execution: 'steps',
-          execution_rationale: 'independent',
+          steps: [{ id: 's1', title: 'T', detail: '', files: [] }],
         },
-      }),
-      null
+      })
     );
     if (!outcome) throw new Error('expected plan-bearing outcome');
-    expect(outcome.status).toBe('awaiting_approval');
+    // the outcome finishes done — the central approval gate (applyOutcome +
+    // NodeApprovalPolicy) holds it, not the plan contract
+    expect(outcome.status).toBe('done');
     expect(outcome.output).toMatchObject({ latestArtifact: 'art_new', version: 7 });
     expect(outcome.event).toBe('plan v7 ready for review · 2 steps');
     expect(saved[0]?.text).toBe('# P');
-    const persisted = saved[0] as { planMeta: { steps: { id: string }[] }; plannerExecution: { value: string } };
+    const persisted = saved[0] as { planMeta: { steps: { id: string }[] } };
     expect(persisted.planMeta.steps[0].id).toBe('s1');
-    expect(persisted.plannerExecution.value).toBe('steps');
   });
 });
 
 describe('PlanOutputContract.applyTurnResult', () => {
-  it('forbids plan on branch turns at parse/apply time', () => {
-    const { contract } = makeContract();
-    expect(() =>
-      contract.applyTurnResult(
-        ctx,
-        node,
-        PlanTurnKind.Branch,
-        'msg',
-        JSON.stringify({
-          reply: 'updated',
-          plan: { markdown: '# P', steps: [{ title: 'T', detail: '', files: [], branch: null }] },
-        }),
-        {
-          branch: { name: 'auth', title: 'Auth', scope: '', files: [], steps: [], dependsOn: [] },
-          latest: {
-            art: { id: 'a', version: 1, content: '# P' },
-            meta: {
-              steps: [],
-              branches: [{ name: 'auth', title: 'Auth', scope: '', files: [], steps: [], dependsOn: [] }],
-            },
-            rawMeta: {},
-            liveRows: [],
-          },
-        } as never
-      )
-    ).toThrow(/must not include a whole "plan"/);
-  });
-
   it('parseTurnEnvelope accepts reply-only turns', () => {
     const { contract } = makeContract();
     expect(contract.parseTurnEnvelope(JSON.stringify({ reply: 'only chat' })).reply).toBe('only chat');
@@ -190,8 +147,10 @@ describe('PlanOutputContract.applyTurnResult', () => {
 });
 
 describe('PlanOutputContract.recoverOutcome — unified turns only', () => {
-  it('returns null without planTurnKind on the recorded input', () => {
+  it('returns null without planTurnKind on the recorded input', async () => {
     const { contract } = makeContract();
-    expect(contract.recoverOutcome(ctx, node, { status: 'error', result: 'garbage' } as never)).toBeNull();
+    await expect(
+      contract.recoverOutcome(ctx, node, { status: 'error', result: 'garbage' } as never)
+    ).resolves.toBeNull();
   });
 });

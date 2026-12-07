@@ -6,24 +6,21 @@
  * the draft mutation through `onChange` patches. The field block lives in
  * `components/`.
  */
-import { useMemo } from "react";
-import { RefreshCw } from "lucide-react";
+import { useMemo } from 'react';
+import { RefreshCw } from 'lucide-react';
 import { Button } from '../../../ui/button';
-import { Field, FieldLabel } from '../../../ui/field';
+import { SelectOption } from '@/components/shared/SelectOption';
+import { SelectField } from '../../../ui/formFields/SelectField';
 import { useNodeContract } from '../../hooks/useNodeContract';
-import { EdgeSelect } from './EdgeSelect';
 import { EdgeKindField } from './EdgeKindField';
 import { EdgeLabelField } from './EdgeLabelField';
 import { EdgeConditionField } from './EdgeConditionField';
 import type { EditorEdge, EditorNode } from '../../types';
 import { nodeLabel } from '../../types';
 import { isDuplicateTemplateEdge } from '../../utils/graphEdges';
-import {
-  asJsonataGroups,
-  buildVarGroups,
-  conditionVarGroups,
-  schemaRows,
-} from '../../variables';
+import { asJsonataGroups } from '../../variables/jsonata';
+import { buildVarGroups, conditionVarGroups } from '../../variables/groupBuilders';
+import { schemaRows } from '../../variables/schema';
 
 export function EdgeEditor({
   edge,
@@ -53,7 +50,7 @@ export function EdgeEditor({
   taskFields: { key: string; label?: string; type?: string }[];
   triggerFields: { key: string; label?: string; type?: string }[];
 }) {
-  const isDecision = sourceNode?.kind === "decision";
+  const isDecision = sourceNode?.kind === 'decision';
   // the source node's contract (Phase 2 data layer): a decision source means
   // the edge label must be one of its choices — quick-picked; any source's
   // published fields become the nodes.<key>.output.* paths the condition
@@ -70,38 +67,28 @@ export function EdgeEditor({
           {
             key: sourceNode.key,
             label: nodeLabel(sourceNode),
-            fields: schemaRows(contract?.output ?? null).map((f) => ({
+            fields: schemaRows(contract?.output ?? null).map(f => ({
               name: f.name,
               type: f.type,
             })),
           },
         ]
       : [];
-    return asJsonataGroups(
-      conditionVarGroups(
-        buildVarGroups({ taskFields, triggerFields, upstream }),
-      ),
-    );
+    return asJsonataGroups(conditionVarGroups(buildVarGroups({ taskFields, triggerFields, upstream })));
   }, [sourceNode, contract, taskFields, triggerFields]);
 
   const fromOptions = useMemo(
     () =>
-      nodes.filter(
-        (n) =>
-          n.key !== edge.to &&
-          !isDuplicateTemplateEdge(edges, n.key, edge.to, edge.label, edgeIndex),
-      ),
-    [nodes, edges, edge.to, edge.label, edgeIndex],
+      nodes.filter(n => n.key !== edge.to && !isDuplicateTemplateEdge(edges, n.key, edge.to, edge.label, edgeIndex)),
+    [nodes, edges, edge.to, edge.label, edgeIndex]
   );
 
   const toOptions = useMemo(
     () =>
       nodes.filter(
-        (n) =>
-          n.key !== edge.from &&
-          !isDuplicateTemplateEdge(edges, edge.from, n.key, edge.label, edgeIndex),
+        n => n.key !== edge.from && !isDuplicateTemplateEdge(edges, edge.from, n.key, edge.label, edgeIndex)
       ),
-    [nodes, edges, edge.from, edge.label, edgeIndex],
+    [nodes, edges, edge.from, edge.label, edgeIndex]
   );
 
   const patchFrom = (from: string) => {
@@ -116,61 +103,76 @@ export function EdgeEditor({
   return (
     <div className="grid gap-3">
       <div className="grid grid-cols-2 gap-3">
-        <Field>
-          <FieldLabel>From</FieldLabel>
-          <EdgeSelect
-            value={edge.from}
-            nodes={fromOptions}
-            disabled={readonly}
-            onChange={patchFrom}
-          />
-        </Field>
-        <Field>
-          <FieldLabel>To</FieldLabel>
-          <EdgeSelect
-            value={edge.to}
-            nodes={toOptions}
-            disabled={readonly}
-            onChange={(v) => onChange({ to: v })}
-          />
-        </Field>
+        <SelectField
+          id="edge-from"
+          label="From"
+          value={edge.from}
+          disabled={readonly}
+          options={fromOptions.map(n => ({
+            value: n.key,
+            label: nodeLabel(n),
+            hint: n.key !== nodeLabel(n) ? n.key : undefined,
+          }))}
+          onValueChange={patchFrom}
+          triggerClassName="w-full rounded-lg border-border bg-card font-mono"
+          contentClassName="font-mono"
+          renderOption={o =>
+            o.hint != null ? (
+              <SelectOption label={String(o.label)} description={String(o.hint)} />
+            ) : (
+              <span>{o.label}</span>
+            )
+          }
+        />
+        <SelectField
+          id="edge-to"
+          label="To"
+          value={edge.to}
+          disabled={readonly}
+          options={toOptions.map(n => ({
+            value: n.key,
+            label: nodeLabel(n),
+            hint: n.key !== nodeLabel(n) ? n.key : undefined,
+          }))}
+          onValueChange={v => onChange({ to: v })}
+          triggerClassName="w-full rounded-lg border-border bg-card font-mono"
+          contentClassName="font-mono"
+          renderOption={o =>
+            o.hint != null ? (
+              <SelectOption label={String(o.label)} description={String(o.hint)} />
+            ) : (
+              <span>{o.label}</span>
+            )
+          }
+        />
       </div>
       {/* the contract read failed — a silent failure would drop the source's
           outputs from the condition vocabulary; surface it with a retry */}
       {sourceNode && contractQuery.isError && (
         <div className="flex items-center gap-2">
           <p className="text-[11px] text-destructive m-0">
-            Couldn&apos;t load the source node&apos;s contract — its outputs
-            are missing from the condition vocabulary.
+            Couldn&apos;t load the source node&apos;s contract, so its outputs are missing from the condition
+            vocabulary.
           </p>
-          <Button
-            variant="outline"
-            size="xs"
-            className="shrink-0"
-            onClick={() => void contractQuery.refetch()}
-          >
+          <Button variant="outline" size="xs" className="shrink-0" onClick={() => void contractQuery.refetch()}>
             <RefreshCw size={11} /> Retry
           </Button>
         </div>
       )}
-      <EdgeKindField
-        kind={edge.kind}
-        readonly={readonly}
-        onKindChange={(kind) => onChange({ kind })}
-      />
+      <EdgeKindField kind={edge.kind} readonly={readonly} onKindChange={kind => onChange({ kind })} />
       <EdgeLabelField
         label={edge.label}
         decision={isDecision}
-        choices={isDecision ? contract?.choices ?? null : null}
+        choices={isDecision ? (contract?.choices ?? null) : null}
         readonly={readonly}
-        onLabelChange={(label) => onChange({ label })}
+        onLabelChange={label => onChange({ label })}
       />
       <EdgeConditionField
         condition={edge.condition}
         varGroups={condGroups}
         templateId={templateId}
         readonly={readonly}
-        onConditionChange={(raw) => onChange({ condition: raw })}
+        onConditionChange={raw => onChange({ condition: raw })}
       />
     </div>
   );

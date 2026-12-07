@@ -1,52 +1,60 @@
-import "server-only";
+import 'server-only';
 
-import { EventRow } from "../rows";
-import type { Database } from "../database";
-import type { RowGateway } from "../rows";
+import { EventRow } from '../rows';
+import type { Database, QueryExecutor } from '../database';
 
+/** Append-only event log (drives the live activity feed + polling). */
 export class EventStore {
-  constructor(
-    private readonly db: Database,
-    private readonly rows: RowGateway,
-  ) {}
+  constructor(private readonly db: Database) {}
 
-  listEvents(flowId: string, after: string, limit: number) {
-    return this.rows.all(
-      EventRow,
-      `SELECT * FROM events WHERE flow_id=? AND id > ? ORDER BY created_at, id LIMIT ?`,
-      flowId,
-      after,
-      limit,
-    );
+  async listEvents(flowId: string, after: string, limit: number) {
+    const rows = await this.db.prisma.event.findMany({
+      where: { flowId, id: { gt: after } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    const decoded: EventRow[] = [];
+    for (const raw of rows) {
+      const result = EventRow.safeParse(raw);
+      if (result.success) decoded.push(result.data);
+      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
+    }
+    return decoded;
   }
 
-  listEventsTail(flowId: string, limit: number) {
-    const rows = this.rows.all(
-      EventRow,
-      `SELECT * FROM events WHERE flow_id=? ORDER BY created_at DESC, id DESC LIMIT ?`,
-      flowId,
-      limit,
-    );
-    return rows.reverse();
+  async listEventsTail(flowId: string, limit: number) {
+    const rows = await this.db.prisma.event.findMany({
+      where: { flowId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    const decoded: EventRow[] = [];
+    for (const raw of rows) {
+      const result = EventRow.safeParse(raw);
+      if (result.success) decoded.push(result.data);
+      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
+    }
+    return decoded.reverse();
   }
 
-  emitEvent(
+  async emitEvent(
     flowId: string,
     nodeId: string | null,
     type: string,
     message: string,
     data?: Record<string, unknown>,
-  ): void {
-    this.db.run(
-      `INSERT INTO events (id, flow_id, node_id, type, message, data, created_at)
-       VALUES (?,?,?,?,?,?,?)`,
-      this.db.uid("ev_"),
-      flowId,
-      nodeId,
-      type,
-      message,
-      data ? JSON.stringify(data) : null,
-      this.db.now(),
-    );
+    tx?: QueryExecutor
+  ): Promise<void> {
+    await (tx ?? this.db.prisma).event.create({
+      data: {
+        id: this.db.uid('ev_'),
+        flowId,
+        nodeId,
+        type,
+        message,
+        data: (data ?? null) as never,
+        createdAt: new Date(),
+      },
+    });
   }
 }

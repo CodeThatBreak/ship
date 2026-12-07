@@ -1,24 +1,33 @@
 /** Shared draft types for the template editor + node configurator. */
-import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from "@/constants/nodeKind";
+import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from '@/constants/nodeKind';
 
 export interface EditorNode {
   /** instance key — unique in the template */
   key: string;
   /** the node_templates row backing this instance */
   nodeTemplateId: string;
-  /** the backing row's catalog key ("plan", "start", …) — builtin fan-out
-   *  gating checks it (isPlanNode) the same way the save-time lint does */
+  /** the backing row's catalog key ("plan", "start", …) — used to identify
+   *  builtin nodes (isPlanNode) the same way the save-time lint does */
   catalogKey?: string | null;
   label: string;
   overrideLabel?: string | null;
-  trigger: { type: string; minutes?: number; wait_for?: string };
-  join_mode: string;
+  /** the stored/editor trigger shape — the ONE draft spelling is snake_case
+   *  (`wait_for`, `wait_for_approval`), matching what the save path writes
+   *  (templateStore.nodeTrigger). The canonical parser
+   *  (lib/engine/templates/nodeTrigger.ts) normalizes it at runtime. */
+  trigger: {
+    type: string;
+    minutes?: number;
+    wait_for?: string;
+    wait_for_approval?: boolean;
+  };
+  joinMode: string;
   config: Record<string, unknown>;
-  input_map: Record<string, unknown>;
+  inputMap: Record<string, unknown>;
   kind: string | null;
   icon: string | null;
-  catalog_name: string | null;
-  is_builtin: boolean;
+  catalogName: string | null;
+  isBuiltin: boolean;
   description?: string | null;
   /** the backing node_templates row is private to this template (the canvas
    *  creator's rows) — not yet promoted to the shared Library */
@@ -26,15 +35,10 @@ export interface EditorNode {
 }
 
 /** Partial node patch, or a functional patch from the current node row. */
-export type EditorNodePatch =
-  | Partial<EditorNode>
-  | ((node: EditorNode) => Partial<EditorNode>);
+export type EditorNodePatch = Partial<EditorNode> | ((node: EditorNode) => Partial<EditorNode>);
 
-export const resolveEditorNodePatch = (
-  node: EditorNode,
-  patch: EditorNodePatch,
-): EditorNode => {
-  const partial = typeof patch === "function" ? patch(node) : patch;
+export const resolveEditorNodePatch = (node: EditorNode, patch: EditorNodePatch): EditorNode => {
+  const partial = typeof patch === 'function' ? patch(node) : patch;
   return { ...node, ...partial };
 };
 
@@ -50,7 +54,7 @@ export interface EditorEdge {
  * A draft declarative node template (Phase 2): the palette's kind tiles place
  * in-memory instances backed by `nodeTemplateId: "draft:<n>"` — the def rides
  * in the draft's `pendingDefs` and becomes a persisted `node_templates` row
- * only when the template is Saved (PATCH `new_node_templates`).
+ * only when the template is Saved (PATCH `newNodeTemplates`).
  */
 export interface DraftNodeDef {
   /** `draft:<n>` — matches the referencing instances' nodeTemplateId */
@@ -64,7 +68,7 @@ export interface DraftNodeDef {
 
 /** Draft ids are reserved by the save contract — never a real row id. */
 export function isDraftNodeTemplateId(nodeTemplateId: string): boolean {
-  return nodeTemplateId.startsWith("draft:");
+  return nodeTemplateId.startsWith('draft:');
 }
 
 export {
@@ -74,7 +78,21 @@ export {
   nodeContractRequest,
   type NodeContractRequest,
   type NodeContractRequestBody,
-} from "./utils/contractRequest";
+} from './utils/contractRequest';
+
+/** One unrendered run-data block as the contract ships it. `id` marks the
+ *  block as excludable via the node's `excluded_data_blocks` config (absent
+ *  id = not excludable); `notice` is the developer-facing alert that rides
+ *  the preview warnings when the node omits the block
+ *  (run-data-selection.md §3.2). */
+export interface TemplateDataBlock {
+  /** the block's stable id — optional: blocks without one are not excludable */
+  id?: string;
+  /** the exclusion's consequence, surfaced when the block is omitted */
+  notice?: string;
+  /** the block's text with the {{placeholders}} intact */
+  text: string;
+}
 
 /** A /api/contracts response. */
 export interface NodeContract {
@@ -90,16 +108,26 @@ export interface NodeContract {
    * Built-ins only: the def's prompt templates as unrendered three-part
    * sections (body / locked rules / locked output contract) — the Prompt
    * tab's reference data. Absent for declarative kinds (their prompts are
-   * free-standing, no split).
+   * free-standing).
    */
   prompt?: {
     key: string;
     label: string;
     description: string;
     variables: string[];
+    /** the registry metadata per variable (popover, Variables section — §3.7) */
+    variableDefs: {
+      name: string;
+      label: string;
+      description: string;
+      group: string;
+      internal: boolean;
+    }[];
     body: string;
     engineRules: string;
     outputContract: string;
+    /** the unrendered run-data blocks (placeholders intact) */
+    dataBlocks: TemplateDataBlock[];
   }[];
   config: {
     fields?: {
@@ -111,6 +139,10 @@ export interface NodeContract {
       optionIcons?: Record<string, string>;
       /** string fields: clearing writes an explicit null override */
       nullable?: boolean;
+      /** numeric input constraints mirrored from the runtime schema */
+      min?: number;
+      max?: number;
+      step?: number;
     }[];
     defaults?: Record<string, unknown>;
   };
@@ -126,53 +158,22 @@ export interface TaskProviderInfo {
 }
 
 /** Display label used everywhere: override wins, then catalog name, then key. */
-export function nodeLabel(n: Pick<EditorNode, "key" | "overrideLabel" | "catalog_name">): string {
-  return n.overrideLabel || n.catalog_name || n.key;
+export function nodeLabel(n: Pick<EditorNode, 'key' | 'overrideLabel' | 'catalogName'>): string {
+  return n.overrideLabel || n.catalogName || n.key;
 }
 
 /**
  * A builtin plan node - the only kind that publishes plan-meta / the
- * plan_steps checklist (the fanout expansion's source; the save-time lint's
- * fan-out rule 1 requires exactly this shape). Mirrors isStartNode's
- * id-or-name check: the seeded row plus any future builtin "plan" row.
+ * plan_steps checklist. Mirrors isStartNode's id-or-name check: the seeded
+ * row plus any future builtin "plan" row.
  */
 export function isPlanNode(n: EditorNode): boolean {
   return (
-    Boolean(n.is_builtin) &&
+    Boolean(n.isBuiltin) &&
     (n.nodeTemplateId === BUILTIN_TEMPLATE_ID.PLAN ||
       n.catalogKey === CATALOG_KEY.PLAN ||
-      (n.catalog_name ?? "").toLowerCase() === CATALOG_KEY.PLAN)
+      (n.catalogName ?? '').toLowerCase() === CATALOG_KEY.PLAN)
   );
-}
-
-/**
- * Fan-out gating (the save-time lint's rule 1, mirrored for the editor UI):
- * is `key` reachable from any plan node through `next` edges - direct or
- * transitively? Only `next` edges count (they carry execution flow; loop
- * edges re-trigger and don't join the reachability graph, same as the lint).
- */
-export function isPlanDownstream(
-  nodes: EditorNode[],
-  edges: EditorEdge[],
-  key: string,
-): boolean {
-  const upstream = new Map<string, string[]>();
-  for (const e of edges) {
-    if (e.kind !== "next") continue;
-    upstream.set(e.to, [...(upstream.get(e.to) ?? []), e.from]);
-  }
-  const seen = new Set([key]);
-  const queue = [key];
-  while (queue.length) {
-    const k = queue.shift();
-    if (k === undefined) break;
-    for (const from of upstream.get(k) ?? []) {
-      if (seen.has(from)) continue;
-      seen.add(from);
-      queue.push(from);
-    }
-  }
-  return nodes.some((n) => isPlanNode(n) && n.key !== key && seen.has(n.key));
 }
 
 /** Connection-derived relationships for one node (sidebar + configurator Inputs tab). */
@@ -198,15 +199,15 @@ export function nodeRelationships(nodes: EditorNode[], edges: EditorEdge[]): Rec
   const map: Record<string, NodeRelationships> = {};
   for (const n of nodes) map[n.key] = { incoming: [], outgoing: [], isEntry: true, isolated: true };
   for (const e of edges) {
-    if (map[e.to]) { map[e.to].incoming.push(e); map[e.to].isolated = false; map[e.to].isEntry = false; }
-    if (map[e.from]) { map[e.from].outgoing.push(e); map[e.from].isolated = false; }
+    if (map[e.to]) {
+      map[e.to].incoming.push(e);
+      map[e.to].isolated = false;
+      map[e.to].isEntry = false;
+    }
+    if (map[e.from]) {
+      map[e.from].outgoing.push(e);
+      map[e.from].isolated = false;
+    }
   }
   return map;
-}
-
-export function describeTrigger(t: { type: string; minutes?: number; wait_for?: string }): string {
-  const bits: string[] = [t.type];
-  if (t.type === "debounced" && t.minutes != null) bits.push(`${t.minutes} min`);
-  if (t.wait_for) bits.push(`waits ${t.wait_for}`);
-  return bits.join(" · ");
 }

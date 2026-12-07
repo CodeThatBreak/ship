@@ -1,16 +1,12 @@
-import { NextResponse } from "next/server";
-import { processSingleton } from "@/lib/singleton";
-import { WorktreeStatusService } from "@/lib/engine/runtime/worktreeStatusService";
+import { NextResponse } from 'next/server';
+import { WorktreeStatusService } from '@/lib/engine/runtime/worktreeStatusService';
 
-export const dynamic = "force-dynamic";
-export const runtime = "nodejs";
+export const dynamic = 'force-dynamic';
+export const runtime = 'nodejs';
 
-const worktreeStatusService = processSingleton(
-  "worktreeStatusService",
-  () => new WorktreeStatusService(),
-);
-
+/** Live dirty/ahead/behind metrics. Branch identity is read from the flow row,
+ *  so this slower probe can never hide a branch name in the flows table. */
 export const GET = async () => {
-  const statuses = await worktreeStatusService.statusesForActiveFlows();
+  const statuses = await new WorktreeStatusService().statusesForActiveFlows();
   return NextResponse.json({ statuses });
 };

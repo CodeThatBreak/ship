@@ -1,48 +1,45 @@
-import "server-only";
+import 'server-only';
 
-import { localGit } from "../../../../git/local";
-import type { FlowCtx } from "../../shared/nodeSharedExports";
-import { flowCtxHelper, type FlowContextHelper } from "../../shared/runContext";
-import { nodeSupport, type NodeSupport } from "../../shared/nodeSupport";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import { branchNamer } from "../../shared/branchNamer";
-import { configString } from "../../../templates/nodeConfig";
-import { worktreeManager } from "../../../runtime/worktreeLifecycle";
+import { localGit } from '../../../../git/local';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import { branchNamer } from '../../shared/branchNamer';
+import { setupAdvisory } from '../../shared/constants/setupAdvisory';
+import { configString } from '../../../templates/nodeConfig';
+import { worktreeManager } from '../../../runtime/worktreeLifecycle';
 
 /**
- * The run machinery the build defs share (§T6): branch assignment, the local
- * worktree lifecycle, result-branch detection and the per-branch review diff
- * artifact. Composition, not inheritance — `BuildNode` (the whole-plan /
- * multi-branch build) and `StepBuildNode` (one fan-out step) each own their
- * `run()` end-to-end over this helper, and the step child no longer inherits
- * the parent's machinery. Both construct it from their own injected services
- * (§T1), so a test stub rides the same seam into every method.
+ * The run machinery for the build def: branch assignment, the local worktree
+ * lifecycle, result-branch detection and the review diff artifact.
+ * Composition, not inheritance — `BuildNode` owns its `run()` end-to-end over
+ * this helper and builds it from its own injected services, so a test stub
+ * rides the same seam into every method.
  */
 export class BuildRunSupport {
   constructor(
     private readonly support: NodeSupport = nodeSupport,
-    private readonly ctxHelper: FlowContextHelper = flowCtxHelper,
+    private readonly ctxHelper: FlowContextHelper = flowCtxHelper
   ) {}
 
   // ── branch assignment ──────────────────────────────────────────────────────
 
   /**
    * Branch name from the `branch_pattern` knob (empty = built-in bugfix/feature
-   * naming). Tokens: {prefix} {slug} {ticket} {id} {suffix} — many repos enforce
+   * naming). Tokens: {prefix} {slug} {ticket} {id} — many repos enforce
    * branch-name patterns via pre-receive hooks.
    */
-  branchName(ctx: FlowCtx, config: Record<string, unknown>, suffix?: string): string {
-    const pattern = configString(config, "branch_pattern");
-    return branchNamer.branchName(ctx, pattern, suffix);
+  branchName(ctx: FlowCtx, config: Record<string, unknown>): string {
+    const pattern = configString(config, 'branch_pattern');
+    return branchNamer.branchName(ctx, pattern);
   }
 
-  /**
-   * The branch a run was assigned before it started: the flow row's branch
-   * (the StepFlowManager pre-assigns each step child's branch on
-   * `flows.mr_branch`), else the built-in naming.
-   */
-  flowBranch(ctx: FlowCtx, suffix?: string): string {
-    return ctx.flow.mr_branch ?? this.ctxHelper.buildBranch(ctx, suffix);
+  /** The flow's existing branch, or the built-in name before the first build. */
+  flowBranch(ctx: FlowCtx): string {
+    return ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
   }
 
   // ── worktree lifecycle (local mode; `ensureFlowWorktree` is a no-op in cloud) ──
@@ -55,7 +52,7 @@ export class BuildRunSupport {
   async worktree(
     ctx: FlowCtx,
     branch: string,
-    nodeId: string,
+    nodeId: string
   ): Promise<{ worktree: string | null; setupNote: string | null }> {
     const binding = await worktreeManager.ensureFlowWorktree(ctx, branch, { nodeId });
     return { worktree: binding.dir, setupNote: binding.setupNote };
@@ -64,12 +61,12 @@ export class BuildRunSupport {
   /**
    * The deps-setup advisory appended to run/refine instructions (empty when
    * setup succeeded): the agent self-repairs by running the repo's dependency
-   * setup itself before building/testing.
+   * setup itself before building/testing. Delegates to the ONE author in
+   * `shared/constants/setupAdvisory` (prompt-mechanism §3.4) — the harness's
+   * worktree-ensure path renders through the same constant.
    */
   setupAdvisory(setupNote: string | null | undefined): string {
-    return setupNote
-      ? `\n${setupNote} If the changes need dependencies, run the repo's dependency setup yourself before building/testing.`
-      : "";
+    return setupAdvisory(setupNote);
   }
 
   // ── run-finish facts ────────────────────────────────────────────────────────
@@ -77,7 +74,7 @@ export class BuildRunSupport {
   /** The run cwd's actual git HEAD (local mode only — the developer's hub
    *  checkout must never be read as the build branch). */
   async currentBranch(ctx: FlowCtx): Promise<string | null> {
-    if (this.ctxHelper.execMode(ctx) !== "local") return null;
+    if (this.ctxHelper.execMode(ctx) !== 'local') return null;
     return (await localGit.currentBranch(this.ctxHelper.requireRunCwd(ctx))) ?? null;
   }
 
@@ -92,9 +89,10 @@ export class BuildRunSupport {
    * the branch the run was assigned at start.
    */
   async resultBranch(ctx: FlowCtx, result: AgentRunResult, fallback: string): Promise<string> {
-    const branch = this.ctxHelper.execMode(ctx) === "local"
-      ? (await localGit.currentBranch(this.ctxHelper.requireRunCwd(ctx)))
-      : this.reportedBranch(result);
+    const branch =
+      this.ctxHelper.execMode(ctx) === 'local'
+        ? await localGit.currentBranch(this.ctxHelper.requireRunCwd(ctx))
+        : this.reportedBranch(result);
     return branch ?? fallback;
   }
 
@@ -105,10 +103,9 @@ export class BuildRunSupport {
    * reply as the diff content instead.
    */
   async refineBranch(ctx: FlowCtx, result: AgentRunResult): Promise<string | null> {
-    return ctx.flow.mr_branch ?? (
-      this.ctxHelper.execMode(ctx) === "local"
-        ? await this.currentBranch(ctx)
-        : this.reportedBranch(result)
+    return (
+      ctx.flow.mrBranch ??
+      (this.ctxHelper.execMode(ctx) === 'local' ? await this.currentBranch(ctx) : this.reportedBranch(result))
     );
   }
 
@@ -122,13 +119,15 @@ export class BuildRunSupport {
     ctx: FlowCtx,
     nodeId: string,
     branch: string,
-    opts: { noDiffContent?: string; extraMeta?: Record<string, unknown> } = {},
+    opts: { noDiffContent?: string; extraMeta?: Record<string, unknown> } = {}
   ): Promise<{ id: string; stat: string | undefined }> {
     const diff = await this.ctxHelper.makeDiff(ctx, branch);
-    const art = this.support.saveArtifact(
-      nodeId, ctx.flow.id, "diff",
-      diff ? diff.raw : (opts.noDiffContent ?? "(diff unavailable)"),
-      { branch, stat: diff?.stat ?? "", ...opts.extraMeta },
+    const art = await this.support.saveArtifact(
+      nodeId,
+      ctx.flow.id,
+      'diff',
+      diff ? diff.raw : (opts.noDiffContent ?? '(diff unavailable)'),
+      { branch, stat: diff?.stat ?? '', ...opts.extraMeta }
     );
     return { id: art.id, stat: diff?.stat };
   }

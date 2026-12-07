@@ -1,50 +1,52 @@
-"use client";
-import type { ColumnDef } from "@tanstack/react-table";
-import { Cloud, FolderGit2, GitMerge } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import type { FlowSummary, WorktreeStatus } from "@/types/flows";
-import { EXECUTION_MODE_LOCAL } from '../constants';
-import { EMPTY_CELL, StatusBadge, WorktreeBadge, FlowStatusDot } from '../flowStatus/flowStatusExports';
+'use client';
+import type { ColumnDef } from '@tanstack/react-table';
+import { Cloud, FlaskConical, FolderGit2, GitMerge } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import type { FlowSummary, WorktreeStatus } from '@/types/flows';
+import { RUN_MODE } from '@/constants/execution';
+import { EXECUTION_MODE_LOCAL } from '../constants/execution';
+import { EMPTY_CELL } from '../flowStatus/emptyCell';
+import { StatusBadge } from '../flowStatus/StatusBadge';
+import { WorktreeBadge } from '../flowStatus/WorktreeBadge';
+import { FlowStatusDot } from '../flowStatus/FlowStatusDot';
 
 /**
- * Column definitions for the flows list. Rebuilt when the polled worktree
- * statuses change (the Branch column reads the current record) — memoize the
- * call's result at the call site. The action column is appended separately
- * through DataTable's `getActions`.
+ * Column definitions for the flows list. Branch identity comes from the flow
+ * row; polled worktree status only enriches it with live git metrics.
  */
-export function flowColumns(
-  worktrees: Record<string, WorktreeStatus>,
-): ColumnDef<FlowSummary>[] {
+export function flowColumns(worktrees: Record<string, WorktreeStatus>): ColumnDef<FlowSummary>[] {
   return [
     {
-      accessorKey: "task_key",
-      header: "Flow",
+      accessorKey: 'taskKey',
+      header: 'Flow',
       cell: ({ row }) => {
         const f = row.original;
         return (
           <div className="flex items-center gap-2.5 min-w-[240px] max-w-[560px]">
             <FlowStatusDot status={f.status} />
-            <span className="font-mono text-[12px] text-info shrink-0">{f.task_key}</span>
-            <span className="block truncate text-[13px] font-medium leading-tight">
-              {f.task_summary}
-            </span>
+            <span className="font-mono text-[12px] text-info shrink-0">{f.taskKey}</span>
+            <span className="block truncate text-[13px] font-medium leading-tight">{f.taskSummary}</span>
           </div>
         );
       },
     },
     {
-      accessorKey: "status",
-      header: "Status",
+      accessorKey: 'status',
+      header: 'Status',
       cell: ({ row }) => <StatusBadge status={row.original.status} />,
     },
     {
-      id: "mode",
-      accessorFn: (f) => f.execution_mode ?? "",
-      header: "Mode",
+      id: 'mode',
+      accessorFn: f => f.executionMode ?? '',
+      header: 'Mode',
       cell: ({ row }) =>
-        row.original.execution_mode === EXECUTION_MODE_LOCAL ? (
+        row.original.executionMode === EXECUTION_MODE_LOCAL ? (
           <Badge variant="outline">
             <FolderGit2 size={11} /> local
+          </Badge>
+        ) : row.original.executionMode === RUN_MODE.DRY_RUN ? (
+          <Badge variant="outline">
+            <FlaskConical size={11} /> dry-run
           </Badge>
         ) : (
           <Badge variant="outline">
@@ -53,44 +55,25 @@ export function flowColumns(
         ),
     },
     {
-      id: "worktree",
-      header: "Branch",
+      id: 'worktree',
+      header: 'Branch',
       enableSorting: false,
       cell: ({ row }) => {
         const f = row.original;
+        if (f.executionMode !== EXECUTION_MODE_LOCAL) return EMPTY_CELL;
         const wt = worktrees[f.id];
-        return f.execution_mode === EXECUTION_MODE_LOCAL && wt ? (
-          <WorktreeBadge status={wt} />
-        ) : (
-          EMPTY_CELL
-        );
+        if (wt?.registered) return <WorktreeBadge status={wt} branch={f.worktreeBranch} />;
+        if (f.worktreeBranch) return <WorktreeBadge branch={f.worktreeBranch} />;
+        if (wt) return <WorktreeBadge status={wt} />;
+        return EMPTY_CELL;
       },
     },
     {
-      id: "fanout",
-      header: "Fanout",
-      enableSorting: false,
-      cell: ({ row }) => {
-        const fanout = row.original.fanout;
-        return fanout?.active ? (
-          <Badge
-            variant="outline"
-            className="gap-1"
-            title="This flow is fanned out into step sub-flows — open it to monitor each step"
-          >
-            <GitMerge size={11} /> {fanout.steps} steps · {fanout.done} merged
-          </Badge>
-        ) : (
-          EMPTY_CELL
-        );
-      },
-    },
-    {
-      id: "mr",
-      header: "MR",
+      id: 'mr',
+      header: 'MR',
       enableSorting: false,
       cell: ({ row }) =>
-        row.original.mr_url ? (
+        row.original.mrUrl ? (
           <Badge className="bg-violet-500/10 text-violet-400">
             <GitMerge size={11} /> MR open
           </Badge>

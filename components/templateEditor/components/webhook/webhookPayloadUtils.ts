@@ -1,7 +1,7 @@
-import { fetchJson } from "@/hooks/fetchJson";
-import { schemaRows } from '../../variables';
-import { BUILTIN_TEMPLATE_ID } from "@/constants/nodeKind";
-import type { Repo } from "@/types/repos";
+import { fetchJson } from '@/hooks/fetchJson';
+import { schemaRows } from '../../variables/schema';
+import { BUILTIN_TEMPLATE_ID } from '@/constants/nodeKind';
+import type { Repo } from '@/types/repos';
 
 /** The saved template's start-node row (same catalog id the editor looks
  *  for); its instance config carries the start contract. */
@@ -21,19 +21,17 @@ export type HookInfo = { id: string; secret: string; filter: string | null };
 type TemplateDetailPayload = {
   hook?: HookInfo | null;
   nodes?: {
-    node_template_id: string;
+    nodeTemplateId: string;
     config: Record<string, unknown> | null;
   }[];
 };
 
-async function fetchContractFields(
-  config: Record<string, unknown> | null,
-): Promise<ContractField[]> {
+async function fetchContractFields(config: Record<string, unknown> | null): Promise<ContractField[]> {
   const p = new URLSearchParams();
-  p.set("def", START_NODE_TEMPLATE_ID);
-  if (config && Object.keys(config).length) p.set("config", JSON.stringify(config));
+  p.set('def', START_NODE_TEMPLATE_ID);
+  if (config && Object.keys(config).length) p.set('config', JSON.stringify(config));
   const contract = await fetchJson<{ output?: unknown }>(`/api/contracts?${p.toString()}`);
-  return schemaRows(contract.output).map((r) => ({
+  return schemaRows(contract.output).map(r => ({
     key: r.name,
     label: r.description,
     type: r.type,
@@ -44,10 +42,10 @@ async function fetchContractFields(
 /** The dialog's context: the input fields + the provisioned hook (null until
  *  the template is saved with its side effects — the curl needs it). */
 export async function fetchWebhookContext(
-  templateId: string,
+  templateId: string
 ): Promise<{ fields: ContractField[]; hook: HookInfo | null }> {
   const detail = await fetchJson<TemplateDetailPayload>(`/api/templates/${templateId}`);
-  const start = detail.nodes?.find((n) => n.node_template_id === START_NODE_TEMPLATE_ID);
+  const start = detail.nodes?.find(n => n.nodeTemplateId === START_NODE_TEMPLATE_ID);
   const fields = start ? await fetchContractFields(start.config ?? null) : [];
   return { fields, hook: detail.hook ?? null };
 }
@@ -56,13 +54,13 @@ export async function fetchWebhookContext(
  *  whatever applies). */
 export const sampleValue = (field: ContractField): unknown => {
   switch (field.type) {
-    case "number":
+    case 'number':
       return 0;
-    case "boolean":
+    case 'boolean':
       return true;
-    case "object":
+    case 'object':
       return {};
-    case "array":
+    case 'array':
       return [];
     default:
       return `<${field.key}>`;
@@ -70,7 +68,7 @@ export const sampleValue = (field: ContractField): unknown => {
 };
 
 /** The friendly repo label (the "(local)" suffix marks the local checkout). */
-export const repoLabel = (r: Repo) => `${r.name}${r.local_path ? " (local)" : ""}`;
+export const repoLabel = (r: Repo) => `${r.name}${r.localPath ? ' (local)' : ''}`;
 
 /** Shell-quote a string for the curl's `-d '…'` (embedds safely even when the
  *  body carries apostrophes). */

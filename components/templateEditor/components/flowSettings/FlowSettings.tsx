@@ -1,33 +1,30 @@
 /**
- * The flow-settings drawer body (Phase 6 grouping, F2): template meta, the
- * declared task context, then "When flows start" — manual (the task picker)
- * and webhook deliveries are built-in levers for every flow, so the declared
- * trigger only toggles the optional Schedule (interval + bound repo). The
- * webhook block under "Advanced" carries the delivery filter, a copyable
- * sample payload and the hook details (the secret masked, reveal/copy).
+ * The flow-settings drawer body (Phase 6 grouping, F2): template meta, then
+ * the collapsible sections from the Config tab's ConfigFieldSection groups.
+ * The sections are the declared task context, "When flows start" and the
+ * delivery filter. Manual starts (the task picker) and webhook deliveries
+ * are built in for every flow, so the declared trigger only toggles the
+ * optional Schedule (interval + bound repo); the webhook hook details
+ * (endpoint, secret, curl) live in the gallery's WebhookPayloadDialog.
  *
- * Decomposed per AGENTS.md §2.2: the meta fields + composition stay here; the
- * schedule and advanced sections live in `components/`.
+ * Decomposed per AGENTS.md §2.2. The meta fields and composition stay here;
+ * each section owns its collapsible wrapper in its own component.
  */
-"use client";
-import { Lock } from "lucide-react";
-import { Field, FieldLabel } from '../../../ui/field';
-import { Input } from '../../../ui/input';
-import { Textarea } from '../../../ui/textarea';
-import { TaskContextSection } from '../configurator/prompt/TaskContextSection';
-import { FlowSettingsAdvanced } from './FlowSettingsAdvanced';
+'use client';
+import { Lock } from 'lucide-react';
+import { TextField } from '../../../ui/formFields/TextField';
+import { TextAreaField } from '../../../ui/formFields/TextAreaField';
+import { TaskContextSection } from '../configurator/components/prompt/components/TaskContextSection';
 import { FlowSettingsSchedule } from './FlowSettingsSchedule';
+import { FlowSettingsFilter } from './FlowSettingsFilter';
 import type { TaskProviderInfo } from '../../types';
 
-/** A registered repo (GET /repos list slice) — the Bound-repo picker's option. */
+/** A registered repo (a GET /repos list slice), the Bound-repo picker's option. */
 export type RepoOption = {
   id: string;
   name: string;
-  local_path: string | null;
+  localPath: string | null;
 };
-
-/** An inbound hook — the template's always-provisioned webhook endpoint. */
-export type FlowSettingsHook = { id: string; secret: string } | null;
 
 /** The slice of the template draft this drawer edits. */
 export type FlowSettingsDraft = {
@@ -42,7 +39,6 @@ export type FlowSettingsDraft = {
 export function FlowSettingsBody({
   draft,
   readonly,
-  hook,
   providers,
   repos,
   providersPending = false,
@@ -52,11 +48,11 @@ export function FlowSettingsBody({
   reposError = null,
   onRetryRepos,
   templateId,
+  triggerFields,
   onChange,
 }: {
   draft: FlowSettingsDraft;
   readonly: boolean;
-  hook: FlowSettingsHook;
   providers: TaskProviderInfo[];
   repos: RepoOption[];
   providersPending?: boolean;
@@ -65,95 +61,92 @@ export function FlowSettingsBody({
   reposPending?: boolean;
   reposError?: string | null;
   onRetryRepos?: () => void;
-  /** the owning template's id (Phase 5) — the filter's live preview */
+  /** the owning template's id (Phase 5), the filter's live preview */
   templateId: string;
-  onChange: (t: Partial<FlowSettingsDraft["template"]>) => void;
+  /** the start contract's fields — the delivery filter's payload vocabulary */
+  triggerFields?: { key: string; label?: string; type?: string }[];
+  onChange: (t: Partial<FlowSettingsDraft['template']>) => void;
 }) {
   const trigger = draft.template.trigger ?? {};
-  const setTrigger = (patch: Record<string, unknown>) =>
-    onChange({ trigger: { ...trigger, ...patch } });
-  /** the declared trigger only carries the schedule — manual starts and
-   *  webhook deliveries are always available, no picker for them */
-  const scheduled = String(trigger.type ?? "manual") === "schedule";
-  const scheduledOn = () => setTrigger({ type: scheduled ? "manual" : "schedule" });
-  /** the bound repo row — SelectValue's label is computed from it, and the
+  const setTrigger = (patch: Record<string, unknown>) => onChange({ trigger: { ...trigger, ...patch } });
+  /** the declared trigger only carries the schedule; manual starts and
+   *  webhook deliveries are always available, so no picker for them */
+  const scheduled = String(trigger.type ?? 'manual') === 'schedule';
+  const scheduledOn = () => setTrigger({ type: scheduled ? 'manual' : 'schedule' });
+  /** the bound repo row. SelectValue's label is computed from it, and the
    *  copy action's sample payload seeds its reserved `repo` key from it */
-  const triggerRepoId =
-    typeof trigger.repo_id === "string" ? trigger.repo_id : "";
-  const boundRepo = repos.find((r) => r.id === triggerRepoId) ?? null;
-  // the declared task type (Phase 3): which task type the template's flows run
-  // on. Absent → the first registered provider (matching the store's parse
-  // rule); its fields become the {{task.*}} vocabulary the sections below
-  // advertise.
-  const taskType = String(trigger.task_type ?? providers[0]?.kind ?? "");
+  const triggerRepoId = typeof trigger.repo_id === 'string' ? trigger.repo_id : '';
+  const boundRepo = repos.find(r => r.id === triggerRepoId) ?? null;
+  // the declared task type (Phase 3): which task type the template's flows
+  // run on. When absent, the first registered provider (matching the
+  // store's parse rule); its fields become the {{task.*}} vocabulary the
+  // sections below document.
+  const taskType = String(trigger.task_type ?? providers[0]?.kind ?? '');
   return (
-    <div className="grid gap-4">
-      <div className="grid gap-3">
-        <Field>
-          <FieldLabel htmlFor="flow-template-name">Template name</FieldLabel>
-          <Input
-            id="flow-template-name"
-            value={draft.template.name}
-            disabled={readonly}
-            onChange={(e) => onChange({ name: e.target.value })}
-          />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="flow-template-description">Description</FieldLabel>
-          <Textarea
-            id="flow-template-description"
-            value={draft.template.description ?? ""}
-            rows={2}
-            disabled={readonly}
-            onChange={(e) => onChange({ description: e.target.value || null })}
-            className="bg-card text-foreground border-border text-[13px] px-3 py-2 resize-y"
-          />
-        </Field>
+    <div className="grid px-5 py-4">
+      <div className="grid gap-3 pb-5">
+        <TextField
+          id="flow-template-name"
+          label="Template name"
+          value={draft.template.name}
+          disabled={readonly}
+          onChange={name => onChange({ name })}
+        />
+        <TextAreaField
+          id="flow-template-description"
+          label="Description"
+          value={draft.template.description ?? ''}
+          rows={2}
+          disabled={readonly}
+          onChange={description => onChange({ description: description || null })}
+          inputClassName="bg-card text-foreground border-border text-[13px] px-3 py-2 resize-y"
+        />
       </div>
 
-      {/* ── Task context (Phase 3): the declared task type + its fields ── */}
-      <TaskContextSection
-        providers={providers}
-        taskType={taskType}
-        readonly={readonly}
-        pending={providersPending}
-        error={providersError}
-        onRetry={onRetryProviders}
-        onPick={(v) => setTrigger({ task_type: v || undefined })}
-      />
+      {/* Collapsible sections: flush groups, edge-to-edge headers */}
+      <div className="grid">
+        {/* Task (Phase 3): the declared task provider + its fields */}
+        <TaskContextSection
+          providers={providers}
+          taskType={taskType}
+          readonly={readonly}
+          pending={providersPending}
+          error={providersError}
+          onRetry={onRetryProviders}
+          onPick={v => setTrigger({ task_type: v || undefined })}
+        />
 
-      {/* ── When flows start (Phase 6 grouping): built-in levers + schedule ── */}
-      <FlowSettingsSchedule
-        scheduled={scheduled}
-        intervalMin={
-          typeof trigger.interval_min === "number" && trigger.interval_min > 0
-            ? trigger.interval_min
-            : undefined
-        }
-        repos={repos}
-        boundRepo={boundRepo}
-        readonly={readonly}
-        reposPending={reposPending}
-        reposError={reposError}
-        onRetryRepos={onRetryRepos}
-        onToggleScheduled={scheduledOn}
-        onIntervalChange={(interval_min) => setTrigger({ interval_min })}
-        onRepoChange={(repo_id) => setTrigger({ repo_id })}
-      />
+        {/* When flows start (Phase 6 grouping): built-in options + schedule */}
+        <FlowSettingsSchedule
+          scheduled={scheduled}
+          intervalMin={
+            typeof trigger.interval_min === 'number' && trigger.interval_min > 0 ? trigger.interval_min : undefined
+          }
+          repos={repos}
+          boundRepo={boundRepo}
+          readonly={readonly}
+          reposPending={reposPending}
+          reposError={reposError}
+          onRetryRepos={onRetryRepos}
+          onToggleScheduled={scheduledOn}
+          onIntervalChange={intervalMin => setTrigger({ interval_min: intervalMin })}
+          onRepoChange={repoId => setTrigger({ repo_id: repoId })}
+        />
 
-      {/* ── Advanced (webhook is always available): filter + payload + hook ── */}
-      <FlowSettingsAdvanced
-        filter={typeof trigger.filter === "string" ? trigger.filter : null}
-        templateId={templateId}
-        readonly={readonly}
-        hook={hook}
-        onFilterChange={(raw) => setTrigger({ filter: raw || undefined })}
-      />
+        {/* Delivery filter: which webhook deliveries start a flow */}
+        <FlowSettingsFilter
+          filter={typeof trigger.filter === 'string' ? trigger.filter : null}
+          templateId={templateId}
+          triggerFields={triggerFields}
+          readonly={readonly}
+          onFilterChange={raw => setTrigger({ filter: raw || undefined })}
+        />
+      </div>
+
       {readonly && (
-        <p className="text-[11.5px] text-muted-foreground m-0 flex items-start gap-1.5">
+        <p className="text-[11.5px] text-muted-foreground m-0 pt-4 flex items-start gap-1.5">
           <Lock size={12} className="mt-0.5 shrink-0" />
-          Built-in templates are read-only. Use the gallery&apos;s duplicate
-          action to make an editable copy.
+          Built-in templates are read-only. Use the gallery&apos;s duplicate action to make an editable copy.
         </p>
       )}
     </div>

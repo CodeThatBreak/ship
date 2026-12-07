@@ -1,0 +1,154 @@
+import 'server-only';
+
+import type { PrismaClient } from '@prisma/client';
+import { db } from '../db/app';
+import {
+  EventStore,
+  GitLabInstanceStore,
+  JiraInstanceStore,
+  MessageStore,
+  RepoStore,
+  SettingsStore,
+} from '../db/stores/storeExports';
+import { NodeSupport } from '../engine/nodes/shared/nodeSupport';
+import { NodeStore } from '../engine/runtime/nodeStore';
+import { NodeAttemptRegistry } from '../engine/runtime/nodeAttemptRegistry';
+import { ContractPipeline } from '../engine/runtime/contractPipeline';
+import { TransitionAuthority } from '../engine/runtime/transitions/nodeTransitions';
+import { TransitionEvents } from '../engine/runtime/transitions/transitionEvents';
+import { TriggerGateway } from '../engine/runtime/triggers/triggerGateway';
+import { ToolRegistry } from '../engine/agentTools/toolRegistry';
+import { ReadFlowStateTool } from '../engine/agentTools/tools/readFlowStateTool';
+import { ClaimChecklistProgressTool } from '../engine/agentTools/tools/claimChecklistProgressTool';
+import { ReportFailureTool } from '../engine/agentTools/tools/reportFailureTool';
+import { CreateChangeRequestTool } from '../engine/agentTools/tools/createChangeRequestTool';
+import { AgentToolService } from '../engine/agentTools/agentToolService';
+import { FactStore } from '../engine/facts/factStore';
+import { branchStore } from '../engine/nodes/kinds/build/branchStore';
+import { planSteps } from '../engine/runtime/planStepStore';
+
+/**
+ * Composition root (decision Q9 — lands incrementally through step 09).
+ *
+ * Request-scoped, cheap, stateless: every service is constructor-injected
+ * here, holding only its dependencies — all truth lives in Postgres
+ * (Invariant 2), so two instances can never disagree. Routes, loaders and
+ * server components migrate to `createContainer(prisma)` as their step
+ * touches them.
+ *
+ * The DB client is the ONLY singleton (`lib/db/prismaClient.ts`).
+ */
+export const createContainer = (prisma: PrismaClient) => {
+  return {
+    stores: {
+      events: EventStore,
+      gitlabInstances: GitLabInstanceStore,
+      jiraInstances: JiraInstanceStore,
+      messages: MessageStore,
+      repos: RepoStore,
+      settings: SettingsStore,
+    },
+    prisma,
+    engine: engineParts,
+  };
+};
+
+export type Container = ReturnType<typeof createContainer>;
+
+/** The engine-cluster parts (step 02+): the transition authority's collaborators. */
+export interface EngineParts {
+  nodeSupport: NodeSupport;
+  nodeStore: NodeStore;
+  attemptRegistry: NodeAttemptRegistry;
+  contracts: ContractPipeline;
+  transitions: TransitionAuthority;
+  events: TransitionEvents;
+  /** the trigger claim door (step 06, Invariant 11) */
+  triggers: TriggerGateway;
+  /** the agent self-repair surface (step 08, Invariant 10) */
+  agentTools: AgentToolService;
+  /** the tool registry behind `agentTools` (exposed for tests) */
+  agentToolRegistry: ToolRegistry;
+  /** the typed fact vocabulary (task 06, design §4.1): persists facts into
+   *  the existing homes and resolves fact lookups */
+  facts: FactStore;
+}
+
+/**
+ * The engine wiring (step 02, decision Q9): one place constructs
+ * `NodeSupport`, `NodeStore`, `NodeAttemptRegistry` and the
+ * `TransitionAuthority` — the former module/process singletons become
+ * constructor-injected from here.
+ *
+ * The shared `engineParts` instance is deliberately NOT process-pinned:
+ * every part is stateless or DB-fenced, so per-module-graph copies cannot
+ * disagree (the authority's writes are conditional UPDATEs against the same
+ * rows). The one in-memory map — the attempt registry — no longer carries
+ * a liveness role (step 03 replaced it with durable leases); it is a
+ * per-process cache of currently-held attempt tokens only. Modules not yet
+ * container-owned (node-kind helpers) import `engineParts` until their step
+ * rewires them.
+ */
+export const createEngineParts = (): EngineParts => {
+  const nodeStore = new NodeStore();
+  const attemptRegistry = new NodeAttemptRegistry();
+  const events = new TransitionEvents();
+  const contracts = new ContractPipeline();
+  const transitions = new TransitionAuthority(attemptRegistry, events, contracts);
+  // the central approval gate (node-trigger-approval-split-plan §3.1): every
+  // node outcome consults it. Both dependencies are call-time imports — the
+  // policy's graph read would cycle the boot graph as a static import (the
+  // CreateChangeRequestTool precedent).
+  const approvalPolicy: import('../engine/runtime/triggers/nodeApprovalPolicy').NodeApprovalPolicy = {
+    requiresApproval: async (flowId, nodeKey) => {
+      const { GraphNodeApprovalPolicy } = await import('../engine/runtime/triggers/graphNodeApprovalPolicy');
+      const { templateStore } = await import('../engine/templates/templateStore');
+      return new GraphNodeApprovalPolicy({ graphForFlow: id => templateStore.graphForFlow(id) }).requiresApproval(
+        flowId,
+        nodeKey
+      );
+    },
+  };
+  const nodeSupport = new NodeSupport(transitions, approvalPolicy);
+  const triggers = new TriggerGateway(transitions, events);
+  // step 08 (Invariant 10): the agent self-repair surface — built-in tool
+  // executors registered here; per-kind capability lives on the defs.
+  const agentToolRegistry = new ToolRegistry();
+  agentToolRegistry.register(new ReadFlowStateTool(nodeStore, planSteps, nodeSupport));
+  agentToolRegistry.register(new ClaimChecklistProgressTool(planSteps, db));
+  agentToolRegistry.register(new ReportFailureTool(transitions, db));
+  // task 13 (C4): the agent's create-MR tool runs the SAME verb the
+  // declarative effects dispatch — the verb-run seam is injected with a
+  // call-time import because verbWiring's module init dereferences the
+  // engine pins (a static import here would cycle the boot graph)
+  agentToolRegistry.register(
+    new CreateChangeRequestTool(async (verb, ctx) => {
+      const { verbRegistry } = await import('../engine/runtime/effects/verbs/verbWiring');
+      return verbRegistry.run(verb, ctx);
+    })
+  );
+  const agentTools = new AgentToolService(nodeSupport, transitions, agentToolRegistry);
+  // task 06 (design §4.1): the fact vocabulary over the existing homes —
+  // branch rows, diff artifacts, flow MR columns
+  const facts = new FactStore(nodeSupport, branchStore);
+  return {
+    nodeSupport,
+    nodeStore,
+    attemptRegistry,
+    contracts,
+    transitions,
+    events,
+    triggers,
+    agentTools,
+    agentToolRegistry,
+    facts,
+  };
+};
+
+export const engineParts = createEngineParts();
+
+/**
+ * The shared `NodeSupport` instance — node-kind helpers import it directly
+ * until their step threads construction through the container (steps 05+).
+ */
+export const nodeSupport = engineParts.nodeSupport;

@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { LOCAL_API } from "../../constants/localApi";
-import { localApiToken } from "./token";
+import { LOCAL_API } from '../../constants/localApi';
+import { localApiToken } from './token';
 
 const tokensEqual = (a: string, b: string): boolean => {
   if (a.length !== b.length) return false;
@@ -12,8 +12,11 @@ const tokensEqual = (a: string, b: string): boolean => {
 
 const readRequestToken = (req: Request): string =>
   req.headers.get(LOCAL_API.TOKEN_HEADER)?.trim() ??
-  req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ??
-  "";
+  req.headers
+    .get('authorization')
+    ?.replace(/^Bearer\s+/i, '')
+    .trim() ??
+  '';
 
 /** True when the request carries the process-local API token (browser UI or same host). */
 export const localApiRequestAuthorized = (req: Request): boolean => {

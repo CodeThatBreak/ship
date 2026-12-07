@@ -27,8 +27,4 @@ type ResetAction = {
   type: typeof ACTION_TYPES.RESET;
 };
 
-export type ChatAction =
-  | SetModelAction
-  | ThreadChangedAction
-  | DraftChangedAction
-  | ResetAction;
+export type ChatAction = SetModelAction | ThreadChangedAction | DraftChangedAction | ResetAction;

@@ -1,6 +1,6 @@
-import { LOCAL_API } from "@/constants/localApi";
+import { LOCAL_API } from '@/constants/localApi';
 
-let clientToken = "";
+let clientToken = '';
 
 export const setClientLocalApiToken = (token: string): void => {
   clientToken = token.trim();
@@ -20,5 +20,4 @@ export const withLocalApiAuth = (init: RequestInit = {}): RequestInit => {
   return { ...init, headers };
 };
 
-export const apiFetch = (url: string, init?: RequestInit): Promise<Response> =>
-  fetch(url, withLocalApiAuth(init));
+export const apiFetch = (url: string, init?: RequestInit): Promise<Response> => fetch(url, withLocalApiAuth(init));

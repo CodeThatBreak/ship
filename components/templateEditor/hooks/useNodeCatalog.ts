@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The palette's catalog data layer (Phase 2 migration): one GET for both
  * the shared node catalog (built-ins + Library) and this template's
@@ -7,9 +7,9 @@
  * a promotion may have moved one to the Library — the cache must not
  * outlive either).
  */
-import { useEffect } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
+import { useEffect } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
 
 /** One /api/node-templates row as the palette renders it. */
 export interface NodeCatalogEntry {
@@ -18,12 +18,12 @@ export interface NodeCatalogEntry {
   name: string;
   kind: string;
   version: number;
-  is_builtin: boolean;
+  isBuiltin: boolean;
   description: string | null;
   icon: string | null;
   /** owning template — set = template-local (the palette's "This template") */
-  template_id?: string | null;
-  is_local?: boolean;
+  templateId?: string | null;
+  isLocal?: boolean;
 }
 
 type NodeCatalogPayload = {

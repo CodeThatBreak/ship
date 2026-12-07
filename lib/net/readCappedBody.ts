@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
 export class RequestBodyTooLargeError extends Error {
-  override readonly name = "RequestBodyTooLargeError";
+  override readonly name = 'RequestBodyTooLargeError';
 
   constructor(maxBytes: number) {
     super(`payload too large (${maxBytes} byte cap)`);
@@ -14,11 +14,11 @@ export class RequestBodyTooLargeError extends Error {
  * the cap (byte-accurate, not JS string length).
  */
 export const readCappedUtf8Body = async (req: Request, maxBytes: number): Promise<string> => {
-  const contentLength = req.headers.get("content-length");
+  const contentLength = req.headers.get('content-length');
   if (contentLength) {
     const len = Number(contentLength);
     if (!Number.isFinite(len) || len < 0) {
-      throw new Error("invalid Content-Length");
+      throw new Error('invalid Content-Length');
     }
     if (len > maxBytes) {
       throw new RequestBodyTooLargeError(maxBytes);
@@ -26,7 +26,7 @@ export const readCappedUtf8Body = async (req: Request, maxBytes: number): Promis
   }
 
   const stream = req.body;
-  if (!stream) return "";
+  if (!stream) return '';
 
   const reader = stream.getReader();
   const chunks: Uint8Array[] = [];
@@ -47,5 +47,5 @@ export const readCappedUtf8Body = async (req: Request, maxBytes: number): Promis
     reader.releaseLock();
   }
 
-  return Buffer.concat(chunks).toString("utf8");
+  return Buffer.concat(chunks).toString('utf8');
 };

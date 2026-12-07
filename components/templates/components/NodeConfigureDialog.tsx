@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The catalog's create/configure dialog: identity + the kind's full
  * definition, boilerplate-seeded so a new node runs as-is (authors remap
@@ -7,30 +7,31 @@
  * http secret-names chip query and the save — validation problems stay in
  * the dialog, next to the definition they point at.
  */
-import { useCallback, useState } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Plus } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
-import { NODE_KIND_DESCRIPTIONS, type NodeTemplateKind, boilerplateFor } from "@/components/templateEditor/boilerplate";
-import { queryKeys } from "@/constants/queryKeys";
-import { apiFetch } from "@/hooks/localApiToken";
-import { settingsQueryOptions } from "@/components/settings/queries";
-import { isNodeKind } from "../constants";
-import { useNodeSchemaContract } from "../hooks/useNodeSchemaContract";
-import type { NodeFormState, NodeRow } from "../types";
-import { NodeFormFields } from "./NodeFormFields";
+import { useCallback, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Plus } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { NODE_KIND_DESCRIPTIONS, type NodeTemplateKind, boilerplateFor } from '@/components/templateEditor/boilerplate';
+import { secretRefFields } from '@/components/templateEditor/configFieldLogic';
+import { queryKeys } from '@/constants/queryKeys';
+import { apiFetch } from '@/hooks/localApiToken';
+import { settingsQueryOptions } from '@/components/settings/queries';
+import { isNodeKind } from '../constants';
+import { useNodeSchemaContract } from '../hooks/useNodeSchemaContract';
+import type { NodeFormState, NodeRow } from '../types';
+import { NodeFormFields } from './NodeFormFields';
 
 /** A fresh create form: boilerplate definition + boilerplate description,
  *  so the node runs (and reads) as-is out of the box. */
 function emptyForm(): NodeFormState {
   return {
-    name: "",
+    name: '',
     description: NODE_KIND_DESCRIPTIONS.agent,
-    kind: "agent",
-    config: boilerplateFor("agent"),
+    kind: 'agent',
+    config: boilerplateFor('agent'),
   };
 }
 
@@ -46,35 +47,34 @@ export function NodeConfigureDialog({
     node
       ? {
           name: node.name,
-          description: node.description ?? "",
-          kind: isNodeKind(node.kind) ? node.kind : "agent",
+          description: node.description ?? '',
+          kind: isNodeKind(node.kind) ? node.kind : 'agent',
           // the stored definition round-trips untouched (including the
           // `_ts` companions the schema boxes authored with)
           config: structuredClone(node.config ?? {}),
         }
-      : emptyForm(),
+      : emptyForm()
   );
   const [formError, setFormError] = useState<string | null>(null);
-  const onPatch = useCallback(
-    (patch: Partial<NodeFormState>) => setForm((f) => ({ ...f, ...patch })),
-    [],
-  );
+  const onPatch = useCallback((patch: Partial<NodeFormState>) => setForm(f => ({ ...f, ...patch })), []);
 
   // the contract rides the dialog's kind + current definition (the drawer's
-  // draft pattern); the http kinds' {{secrets.NAME}} chips need the secret
-  // names
+  // draft pattern); the http kinds' {{secrets.NAME}} chips and the declarative
+  // secret-refs options (task 15) need the configured secret names
   const contract = useNodeSchemaContract(form.kind, form.config);
+  const needsSecretNames =
+    form.kind === 'http' || (contract?.config?.fields ?? []).some(f => secretRefFields.has(f.key));
   const { data: settingsData } = useQuery({
     ...settingsQueryOptions(),
-    enabled: form.kind === "http",
+    enabled: needsSecretNames,
   });
-  const secretNames = form.kind === "http" ? (settingsData?.secrets ?? null) : null;
+  const secretNames = needsSecretNames ? (settingsData?.secrets ?? null) : null;
 
   /** A kind switch on create re-seeds the definition — boilerplate per kind,
    *  never a mixed leftover of the previous kind's shape. The description
    *  follows too, unless the author already customized it. */
   const switchKind = useCallback((kind: NodeTemplateKind) => {
-    setForm((f) => ({
+    setForm(f => ({
       ...f,
       kind,
       config: boilerplateFor(kind),
@@ -96,11 +96,11 @@ export function NodeConfigureDialog({
         kind: form.kind,
         config: form.config,
       });
-      return apiFetch(node ? `/api/node-templates/${node.id}` : "/api/node-templates", {
-        method: node ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
+      return apiFetch(node ? `/api/node-templates/${node.id}` : '/api/node-templates', {
+        method: node ? 'PATCH' : 'POST',
+        headers: { 'Content-Type': 'application/json' },
         body,
-      }).then(async (r) => {
+      }).then(async r => {
         const payload = (await r.json().catch(() => null)) as { error?: string } | null;
         if (!r.ok || payload?.error) {
           throw new Error(payload?.error ?? `Request failed (${r.status})`);
@@ -112,22 +112,27 @@ export function NodeConfigureDialog({
       void queryClient.invalidateQueries({ queryKey: queryKeys.nodeTemplates });
       onClose();
     },
-    onError: (e) => setFormError(e.message),
+    onError: e => setFormError(e.message),
   });
 
   const save = () => {
     if (!form.name.trim()) {
-      setFormError("name is required");
+      setFormError('name is required');
       return;
     }
     saveMutation.mutate();
   };
 
   return (
-    <Dialog open onOpenChange={(v) => { if (!v) onClose(); }}>
+    <Dialog
+      open
+      onOpenChange={v => {
+        if (!v) onClose();
+      }}
+    >
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>{node ? "Configure node" : "New node"}</DialogTitle>
+          <DialogTitle>{node ? 'Configure node' : 'New node'}</DialogTitle>
         </DialogHeader>
         {formError && <Alert variant="destructive">{formError}</Alert>}
         <NodeFormFields
@@ -144,7 +149,7 @@ export function NodeConfigureDialog({
           </Button>
           <Button onClick={save} disabled={saveMutation.isPending}>
             {saveMutation.isPending ? <Spinner /> : <Plus size={13} />}
-            {node ? "Save node" : "Create node"}
+            {node ? 'Save node' : 'Create node'}
           </Button>
         </DialogFooter>
       </DialogContent>

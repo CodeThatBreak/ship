@@ -1,37 +1,39 @@
 /**
  * Client-side grouping for the activity feed (Phase 1B/1C).
  *
- * Events arrive ordered by (created_at, id). We group them into run sections —
+ * Events arrive ordered by (createdAt, id). We group them into run sections —
  * one per agent run — and within each section, coalesce consecutive same-type
  * events (thinking/assistant) into merged cards and pair tool_call start/finish
  * events into single invocation rows.
  *
  * New events carry `data.run_id`; for rows written before that, we fall back to
- * node + contiguity + a <30s gap heuristic.
+ * node + contiguity + a <30s gap heuristic. Emitters can also stamp
+ * `data.activityGroup` (e.g. the worktree lifecycle) to force otherwise loose
+ * events into one named section regardless of gaps.
  */
+
+import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, type ActivityGroup } from '@/constants/events';
 
 export interface FeedEvent {
   id: string;
-  flow_id: string;
-  node_id: string | null;
+  flowId: string;
+  nodeId: string | null;
   type: string;
   message: string | null;
-  data: string | null;
-  created_at: string;
+  /** event payload — Prisma JSONB, already parsed by the row validator */
+  data: Record<string, unknown> | null;
+  createdAt: string;
 }
 
-const eventString = (value: unknown): string | undefined =>
-  typeof value === "string" ? value : undefined;
+const eventString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
 
-const eventNumber = (value: unknown): number | undefined =>
-  typeof value === "number" ? value : undefined;
+const eventNumber = (value: unknown): number | undefined => (typeof value === 'number' ? value : undefined);
 
-const eventBoolean = (value: unknown): boolean | undefined =>
-  typeof value === "boolean" ? value : undefined;
+const eventBoolean = (value: unknown): boolean | undefined => (typeof value === 'boolean' ? value : undefined);
 
 const eventPayloadString = (value: unknown): string | undefined => {
   if (value == null) return undefined;
-  if (typeof value === "string") return value;
+  if (typeof value === 'string') return value;
   try {
     return JSON.stringify(value);
   } catch {
@@ -51,16 +53,14 @@ export interface ToolCall {
 
 export interface FeedGroup {
   key: string;
-  kind: "thinking" | "assistant" | "status";
+  kind: 'thinking' | 'assistant' | 'status';
   text: string; // joined
   events: FeedEvent[];
   lastAt: string;
 }
 
 export type FeedItem =
-  | { kind: "group"; group: FeedGroup }
-  | { kind: "tool"; tool: ToolCall }
-  | { kind: "event"; event: FeedEvent }; // lifecycle / error / pipeline etc.
+  { kind: 'group'; group: FeedGroup } | { kind: 'tool'; tool: ToolCall } | { kind: 'event'; event: FeedEvent }; // lifecycle / error / pipeline etc.
 
 export interface RunSection {
   key: string; // run_id or synthetic
@@ -85,36 +85,33 @@ export class EventGrouper {
 
   private parseData(e: FeedEvent): Record<string, unknown> {
     if (this.parsedData.has(e)) return this.parsedData.get(e) ?? {};
-    let parsed: Record<string, unknown>;
-    try {
-      const raw: unknown = e.data ? JSON.parse(e.data) : {};
-      parsed =
-        raw && typeof raw === "object" && !Array.isArray(raw)
-          ? (raw as Record<string, unknown>)
-          : {};
-    } catch {
-      parsed = {};
-    }
-    this.parsedData.set(e, parsed);
-    return parsed;
+    const data = e.data ?? {};
+    this.parsedData.set(e, data);
+    return data;
   }
 
   private nodeKeyOf(e: FeedEvent, nodeKeysByNodeId?: Map<string, string>): string | undefined {
     if (this.nodeKeys.has(e)) return this.nodeKeys.get(e);
-    const key = e.node_id ? nodeKeysByNodeId?.get(e.node_id) : undefined;
+    const key = e.nodeId ? nodeKeysByNodeId?.get(e.nodeId) : undefined;
     this.nodeKeys.set(e, key);
     return key;
   }
 
   private isStreamType(t: string): boolean {
-    return t === "thinking" || t === "assistant" || t === "status";
+    return t === 'thinking' || t === 'assistant' || t === 'status';
   }
 
   /** Best-effort run identity for an event row. */
   private runIdOf(e: FeedEvent): string | undefined {
     const d = this.parseData(e);
     const runId = d.run_id ?? d.runId;
-    return typeof runId === "string" ? runId : undefined;
+    return typeof runId === 'string' ? runId : undefined;
+  }
+
+  /** Emitter-declared activity group, when it is one the feed knows about. */
+  private activityGroupOf(e: FeedEvent): ActivityGroup | undefined {
+    const raw = this.parseData(e).activityGroup;
+    return typeof raw === 'string' ? Object.values(ACTIVITY_GROUP).find(group => group === raw) : undefined;
   }
 
   /** Group ordered events into run sections. */
@@ -132,18 +129,43 @@ export class EventGrouper {
       const nodeKey = this.nodeKeyOf(e, nodeKeysByNodeId);
       const runId = this.runIdOf(e);
 
+      // ── emitter-declared activity groups ───────────────────────────────
+      // One stable section per group + node. Worktree setup and creation can
+      // be minutes apart (git worktree add + deps copy), so the generic
+      // node/contiguity/gap heuristic would otherwise show two "<node>
+      // activity" blocks for what is a single piece of work.
+      const activityGroup = this.activityGroupOf(e);
+      if (activityGroup) {
+        const key = `activity_${activityGroup}_${e.nodeId ?? 'flow'}`;
+        let section = sections.find(s => s.key === key);
+        if (!section) {
+          section = {
+            key,
+            nodeId: e.nodeId,
+            nodeKey: eventString(d.nodeKey) ?? nodeKey,
+            label: ACTIVITY_SECTION_LABEL[activityGroup],
+            startedAt: e.createdAt,
+            active: false,
+            items: [],
+          };
+          sections.push(section);
+        }
+        this.addToSection(section, e);
+        continue;
+      }
+
       // ── section boundaries ─────────────────────────────────────────────
-      const startsRun = e.type === "lifecycle" && /started/.test(e.message ?? "") && runId;
+      const startsRun = e.type === 'lifecycle' && /started/.test(e.message ?? '') && runId;
       if (startsRun) {
         closeCurrent();
         const section: RunSection = {
           key: runId,
           runId,
-          nodeId: e.node_id,
+          nodeId: e.nodeId,
           nodeKey,
-          label: (e.message ?? "").replace(/\s*started.*$/, ""),
+          label: (e.message ?? '').replace(/\s*started.*$/, ''),
           mode: eventString(d.mode),
-          startedAt: e.created_at,
+          startedAt: e.createdAt,
           active: true,
           items: [],
         };
@@ -155,7 +177,7 @@ export class EventGrouper {
       // attach to current run section when possible
       if (runId && current?.runId === runId) {
         this.addToSection(current, e);
-        if (e.type === "lifecycle" && /finished/.test(e.message ?? "")) {
+        if (e.type === 'lifecycle' && /finished/.test(e.message ?? '')) {
           current.active = false;
           current.finished = {
             durationMs: eventNumber(d.durationMs),
@@ -166,7 +188,7 @@ export class EventGrouper {
           };
           closeCurrent();
           current = null;
-        } else if (e.type === "error") {
+        } else if (e.type === 'error') {
           current.active = false;
           closeCurrent();
           current = null;
@@ -176,7 +198,7 @@ export class EventGrouper {
       if (runId) {
         // event belongs to a run we didn't see the start of (page loaded mid-run
         // with a limited backlog, or start row fell outside the 500-event window)
-        const existing = sections.find((s) => s.runId === runId && s.active);
+        const existing = sections.find(s => s.runId === runId && s.active);
         if (existing) {
           this.addToSection(existing, e);
           continue;
@@ -184,10 +206,10 @@ export class EventGrouper {
         current = {
           key: runId,
           runId,
-          nodeId: e.node_id,
+          nodeId: e.nodeId,
           nodeKey,
-          label: nodeKey ?? "run",
-          startedAt: e.created_at,
+          label: nodeKey ?? 'run',
+          startedAt: e.createdAt,
           active: true,
           items: [],
         };
@@ -198,20 +220,20 @@ export class EventGrouper {
 
       // legacy rows without run_id: fold into the current section if it's the
       // same node and within the gap window, else a loose section
-      const ts = Date.parse(e.created_at);
-      const last = current?.items.length ? this.lastEvent(current)?.created_at : current?.startedAt;
+      const ts = Date.parse(e.createdAt);
+      const last = current?.items.length ? this.lastEvent(current)?.createdAt : current?.startedAt;
       const lastTs = last ? Date.parse(last) : 0;
-      if (current && e.node_id === current.nodeId && ts - lastTs < EventGrouper.GAP_MS) {
+      if (current && e.nodeId === current.nodeId && ts - lastTs < EventGrouper.GAP_MS) {
         this.addToSection(current, e);
         continue;
       }
       closeCurrent();
       current = {
         key: `loose_${e.id}`,
-        nodeId: e.node_id,
+        nodeId: e.nodeId,
         nodeKey,
-        label: nodeKey ? `${nodeKey} activity` : "flow activity",
-        startedAt: e.created_at,
+        label: nodeKey ? `${nodeKey} activity` : 'flow activity',
+        startedAt: e.createdAt,
         active: false,
         items: [],
       };
@@ -225,9 +247,9 @@ export class EventGrouper {
   private lastEvent(s: RunSection): FeedEvent | undefined {
     for (let i = s.items.length - 1; i >= 0; i--) {
       const it = s.items[i];
-      if (it.kind === "event") return it.event;
-      if (it.kind === "group") return it.group.events[it.group.events.length - 1];
-      if (it.kind === "tool") return it.tool.events[it.tool.events.length - 1];
+      if (it.kind === 'event') return it.event;
+      if (it.kind === 'group') return it.group.events[it.group.events.length - 1];
+      if (it.kind === 'tool') return it.tool.events[it.tool.events.length - 1];
     }
     return undefined;
   }
@@ -236,37 +258,37 @@ export class EventGrouper {
     const d = this.parseData(e);
     if (this.isStreamType(e.type)) {
       const last = s.items[s.items.length - 1];
-      const ts = Date.parse(e.created_at);
+      const ts = Date.parse(e.createdAt);
       if (
-        last?.kind === "group" &&
+        last?.kind === 'group' &&
         last.group.kind === e.type &&
         ts - Date.parse(last.group.lastAt) < EventGrouper.GAP_MS
       ) {
-        last.group.text += e.type === "status" ? `\n${e.message}` : (e.message ?? "");
+        last.group.text += e.type === 'status' ? `\n${e.message}` : (e.message ?? '');
         last.group.events.push(e);
-        last.group.lastAt = e.created_at;
+        last.group.lastAt = e.createdAt;
       } else {
         s.items.push({
-          kind: "group",
+          kind: 'group',
           group: {
             key: e.id,
-            kind: e.type as FeedGroup["kind"],
-            text: e.message ?? "",
+            kind: e.type as FeedGroup['kind'],
+            text: e.message ?? '',
             events: [e],
-            lastAt: e.created_at,
+            lastAt: e.createdAt,
           },
         });
       }
       return;
     }
-    if (e.type === "tool") {
+    if (e.type === 'tool') {
       const callIdRaw = d.callId ?? d.call_id;
       const callId = eventString(callIdRaw);
       if (callId) {
         // pair with an existing invocation row (same callId) in this section
         for (let i = s.items.length - 1; i >= 0; i--) {
           const it = s.items[i];
-          if (it.kind === "tool" && it.tool.key === callId) {
+          if (it.kind === 'tool' && it.tool.key === callId) {
             it.tool.events.push(e);
             it.tool.status = eventString(d.status) ?? it.tool.status;
             const args = eventPayloadString(d.args);
@@ -279,11 +301,11 @@ export class EventGrouper {
           }
         }
         s.items.push({
-          kind: "tool",
+          kind: 'tool',
           tool: {
             key: callId,
-            name: eventString(d.name) ?? (e.message ?? "tool").split(":")[0],
-            status: eventString(d.status) ?? "started",
+            name: eventString(d.name) ?? (e.message ?? 'tool').split(':')[0],
+            status: eventString(d.status) ?? 'started',
             args: eventPayloadString(d.args),
             result: eventPayloadString(d.result),
             durationMs: eventNumber(d.durationMs),
@@ -294,43 +316,34 @@ export class EventGrouper {
       }
       // legacy tool row (no callId) — keep as standalone invocation
       s.items.push({
-        kind: "tool",
+        kind: 'tool',
         tool: {
           key: e.id,
-          name: (e.message ?? "tool").split(":")[0],
-          status: (e.message ?? "").split(":")[1]?.trim() || "started",
+          name: (e.message ?? 'tool').split(':')[0],
+          status: (e.message ?? '').split(':')[1]?.trim() || 'started',
           args: eventPayloadString(d.args),
           events: [e],
         },
       });
       return;
     }
-    s.items.push({ kind: "event", event: e });
+    s.items.push({ kind: 'event', event: e });
   }
 }
 
 export const eventGrouper = new EventGrouper();
 
 /**
- * Flow-level events (node_id = null) are emitted for the whole flow even though
+ * Flow-level events (nodeId = null) are emitted for the whole flow even though
  * most of them concern a single stage. Emitters that know the owning node
  * stamp it into the event data at emit time (§3.3) — no message-text guessing
  * here. Returns null for generic events (infra errors and the like) that every
  * tab should still see.
  */
 export function flowEventNodeKeys(e: FeedEvent): string[] | null {
-  if (e.node_id != null) return null; // node-scoped — already filtered by the caller
+  if (e.nodeId != null) return null; // node-scoped — already filtered by the caller
 
-  let data: Record<string, unknown> = {};
-  try {
-    const parsed: unknown = e.data ? JSON.parse(e.data) : {};
-    data =
-      parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? (parsed as Record<string, unknown>)
-        : {};
-  } catch {
-    data = {};
-  }
+  const data = e.data ?? {};
   const nodeKey = data.nodeKey;
-  return typeof nodeKey === "string" && nodeKey ? [nodeKey] : null;
+  return typeof nodeKey === 'string' && nodeKey ? [nodeKey] : null;
 }

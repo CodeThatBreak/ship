@@ -1,63 +1,69 @@
-import "server-only";
+import 'server-only';
 
-import { GitLabInstanceRow, type GitLabInstance } from "../rows";
-import type { Database } from "../database";
-import type { RowGateway } from "../rows";
-import type { IntegrationSecretStore } from "../integrationSecretStore";
+import { GitLabInstanceRow, type GitLabInstance } from '../rows';
+import type { Database } from '../database';
+import type { IntegrationSecretStore } from '../integrationSecretStore';
 
-export type GitLabInstanceMeta = Omit<GitLabInstance, "token">;
+export type GitLabInstanceMeta = Omit<GitLabInstance, 'token'>;
 
+const metaSchema = GitLabInstanceRow.omit({ token: true });
+
+/** Self-hosted GitLab instances: repo host → API token (sealed at rest). */
 export class GitLabInstanceStore {
   constructor(
     private readonly db: Database,
-    private readonly rows: RowGateway,
-    private readonly secrets: IntegrationSecretStore,
+    private readonly secrets: IntegrationSecretStore
   ) {}
 
-  listMeta(): GitLabInstanceMeta[] {
-    return this.rows.all(
-      GitLabInstanceRow.omit({ token: true }),
-      `SELECT id, name, base_url, created_at FROM gitlab_instances ORDER BY base_url`,
-    );
+  async listMeta(): Promise<GitLabInstanceMeta[]> {
+    const rows = await this.db.prisma.gitlabInstance.findMany({
+      orderBy: { baseUrl: 'asc' },
+      select: { id: true, name: true, baseUrl: true, createdAt: true },
+    });
+    const decoded: GitLabInstanceMeta[] = [];
+    for (const raw of rows) {
+      const result = metaSchema.safeParse(raw);
+      if (result.success) decoded.push(result.data);
+    }
+    return decoded;
   }
 
-  get(id: string): GitLabInstance | undefined {
-    const meta = this.listMeta().find((row) => row.id === id);
+  async get(id: string): Promise<GitLabInstance | undefined> {
+    const metas = await this.listMeta();
+    const meta = metas.find(row => row.id === id);
     if (!meta) return undefined;
-    return { ...meta, token: this.secrets.readGitLabToken(id) };
+    return { ...meta, token: await this.secrets.readGitLabToken(id) };
   }
 
-  readToken(id: string): string {
+  readToken(id: string): Promise<string> {
     return this.secrets.readGitLabToken(id);
   }
 
-  add(input: { name?: string | null; base_url: string; token: string }): GitLabInstance {
-    const baseUrl = input.base_url.trim().replace(/\/+$/, "");
-    const id = this.db.uid("gli_");
-    const createdAt = this.db.now();
+  async add(input: { name?: string | null; baseUrl: string; token: string }): Promise<GitLabInstance> {
+    const baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
+    const id = this.db.uid('gli_');
+    // one Date for the row and the return value — a second `new Date()` can
+    // land a millisecond later and disagree with what listMeta reads back
+    const createdAt = new Date();
     const sealed = this.secrets.seal(input.token);
-    this.db.run(
-      `INSERT INTO gitlab_instances (id,name,base_url,token,created_at) VALUES (?,?,?,?,?)`,
-      id,
-      input.name ?? null,
-      baseUrl,
-      sealed,
-      createdAt,
-    );
-    return { id, name: input.name ?? null, base_url: baseUrl, token: input.token, created_at: createdAt };
+    await this.db.prisma.gitlabInstance.create({
+      data: { id, name: input.name ?? null, baseUrl, token: sealed, createdAt },
+    });
+    return { id, name: input.name ?? null, baseUrl, token: input.token, createdAt: createdAt.toISOString() };
   }
 
-  update(id: string, input: { name?: string | null; base_url: string; token: string }): void {
-    this.db.run(
-      `UPDATE gitlab_instances SET name=?, base_url=?, token=? WHERE id=?`,
-      input.name ?? null,
-      input.base_url.trim().replace(/\/+$/, ""),
-      this.secrets.seal(input.token),
-      id,
-    );
+  async update(id: string, input: { name?: string | null; baseUrl: string; token: string }): Promise<void> {
+    await this.db.prisma.gitlabInstance.update({
+      where: { id },
+      data: {
+        name: input.name ?? null,
+        baseUrl: input.baseUrl.trim().replace(/\/+$/, ''),
+        token: this.secrets.seal(input.token),
+      },
+    });
   }
 
-  delete(id: string): void {
-    this.db.run(`DELETE FROM gitlab_instances WHERE id=?`, id);
+  async delete(id: string): Promise<void> {
+    await this.db.prisma.gitlabInstance.deleteMany({ where: { id } });
   }
 }

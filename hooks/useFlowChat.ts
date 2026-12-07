@@ -4,20 +4,18 @@ import { fetchJson, postJson } from './fetchJson';
 
 const CHAT_REFETCH_MS = 4000;
 
-/** One chat turn, scoped to a node (or flow-level when node_key is unset).
- *  `thread` (the plan node's branch names) puts the turn in a refinement tab
- *  instead of the main conversation. */
+/** One chat turn, scoped to a node (or flow-level when nodeKey is unset). */
 export type ChatMessage = {
   id: string;
-  node_key?: string;
+  nodeKey?: string;
   thread?: string | null;
   role: 'user' | 'assistant';
   content: string;
-  created_at: string;
+  createdAt: string;
 };
 
 type ChatPayload = { messages?: ChatMessage[] };
-type PromptPayload = { prompt?: string };
+type PromptPayload = { prompt?: string; warnings?: string[] };
 type AllPromptsPayload = { prompts?: Record<string, string> };
 type ChatSendOptions = { model?: string; thread?: string | null };
 
@@ -35,6 +33,9 @@ export function useFlowChatMessages(flowId: string) {
  * A node's prompt preview (the plan composer's prompt state — the prefilled
  * plan body before the first run, §4a). `enabled: false` skips the fetch
  * entirely; a failed read leaves the send gated and the retry inline.
+ * The selection also carries the strict-render warnings (prompt-mechanism
+ * §3.5): unregistered `{{token}}`s found in a user body, reported advisory —
+ * the only consumer (the composer prefill) surfaces them non-blockingly.
  */
 export function useNodePrompt(flowId: string, nodeKey: string, options: { enabled?: boolean } = {}) {
   return useQuery({
@@ -43,7 +44,7 @@ export function useNodePrompt(flowId: string, nodeKey: string, options: { enable
     enabled: options.enabled ?? true,
     // null (not "") so a missing template fails loudly in the composer
     // instead of seeding an empty, sendable body
-    select: d => d.prompt ?? null,
+    select: d => ({ prompt: d.prompt ?? null, warnings: d.warnings ?? [] }),
   });
 }
 
@@ -66,28 +67,10 @@ export function useFetchAllNodePrompt(flowId: string) {
 }
 
 /**
- * A node's branch-scoped prompt body (the plan composer's scoped-refine
- * prefill, §4c). The route answers 400 when the ref'd branch is no longer in
- * the latest plan — the read stays failed and the chip shows invalidated.
- */
-export function useNodeBranchPrompt(flowId: string, nodeKey: string, branch: string | null) {
-  return useQuery({
-    queryKey: queryKeys.flows.nodeBranchPrompt(flowId, nodeKey, branch ?? ''),
-    queryFn: () =>
-      fetchJson<PromptPayload>(
-        `/api/flows/${flowId}/prompt?node=${encodeURIComponent(nodeKey)}&branch=${encodeURIComponent(branch ?? '')}`
-      ),
-    enabled: branch != null,
-    // null (not "") so a missing branch body fails loudly in the composer
-    select: d => d.prompt ?? null,
-  });
-}
-
-/**
  * Send a chat message to the flow's agent (the options passed as one object
  * so the gating and model pick are always current) and refresh the
- * transcript on success. `thread` tags the turn with the active refinement
- * tab (the plan's sub-plan refines) instead of the main conversation.
+ * transcript on success. `thread` tags the turn for consumers that split the
+ * conversation into tabs.
  */
 export function useSendChatMessage(flowId: string, nodeKey: string, options: ChatSendOptions) {
   const queryClient = useQueryClient();
@@ -106,10 +89,11 @@ export function useSendChatMessage(flowId: string, nodeKey: string, options: Cha
       void queryClient.invalidateQueries({
         queryKey: queryKeys.flows.chat(flowId),
       });
-      // the send flips flow state synchronously (claim → running + current_node)
-      // before the POST resolves — invalidate the snapshot too, so the status-
-      // driven UIs ("Agent is cooking up the plan...", the feed's busy/pending
-      // row) move without waiting for the events poll to catch the run event
+      // the send flips flow state synchronously (claim → the node's status
+      // turns running) before the POST resolves — invalidate the snapshot
+      // too, so the status-driven UIs ("Agent is cooking up the plan...", the
+      // feed's busy/pending row) move without waiting for the events poll to
+      // catch the run event
       void queryClient.invalidateQueries({
         queryKey: queryKeys.flows.detail(flowId),
       });

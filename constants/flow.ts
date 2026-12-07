@@ -7,27 +7,39 @@
  *
  * - Flow-level: `active` — a flow that is not finished/archived.
  * - Node / branch build statuses: the run-state machine shared by nodes
- *   (`Node.status`, `PlanStepRow.sub_flow.nodeStatus`) and MR branches
+ *   (`Node.status`, `PlanStepRow.subFlow.nodeStatus`) and MR branches
  *   (`BranchRow.status`).
  */
 export const FLOW_STATUS = {
-  PENDING: "pending",
-  RUNNING: "running",
-  AWAITING_APPROVAL: "awaiting_approval",
-  APPROVED: "approved",
-  DONE: "done",
-  FAILED: "failed",
+  PENDING: 'pending',
+  RUNNING: 'running',
+  AWAITING_APPROVAL: 'awaiting_approval',
+  APPROVED: 'approved',
+  DONE: 'done',
+  FAILED: 'failed',
   /** node eligible but its event source hasn't delivered yet (wait_for) */
-  WAITING: "waiting",
+  WAITING: 'waiting',
   /** non-taken branches / skipped steps */
-  SKIPPED: "skipped",
+  SKIPPED: 'skipped',
   /** branch status only: the step build is running on the branch */
-  BUILDING: "building",
+  BUILDING: 'building',
   /** flow status only: the flow is live */
-  ACTIVE: "active",
+  ACTIVE: 'active',
 } as const;
 
 export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
+
+/** Client-safe mirror of the engine's per-node trigger vocabulary. The legacy
+ *  `approval` start mode was removed by the node-trigger-approval split —
+ *  approval is the independent `wait_for_approval` gate on the stored/editor
+ *  shape (canonical parser: lib/engine/templates/nodeTrigger.ts). */
+export const NODE_TRIGGER_TYPE = {
+  AUTO: 'auto',
+  MANUAL: 'manual',
+  DEBOUNCED: 'debounced',
+} as const;
+
+export type NodeTriggerType = (typeof NODE_TRIGGER_TYPE)[keyof typeof NODE_TRIGGER_TYPE];
 
 /**
  * The final statuses a finished node run can persist (the engine's
@@ -39,6 +51,10 @@ export const NODE_RUN_STATUS = {
   AWAITING_APPROVAL: FLOW_STATUS.AWAITING_APPROVAL,
   DONE: FLOW_STATUS.DONE,
   FAILED: FLOW_STATUS.FAILED,
+  /** the single non-terminal run status — the mid-run input hold: the running
+   *  agent asked the developer something (the reply envelope); a chat answer
+   *  re-claims through chatRefine (agent-converse-input-wait §3.3) */
+  WAITING: FLOW_STATUS.WAITING,
 } as const;
 
 export type NodeRunStatus = (typeof NODE_RUN_STATUS)[keyof typeof NODE_RUN_STATUS];
@@ -48,52 +64,69 @@ export type NodeRunStatus = (typeof NODE_RUN_STATUS)[keyof typeof NODE_RUN_STATU
  * action route's dispatch (`app/api/flows/[id]/action/route.ts`).
  */
 export const FLOW_ACTION = {
-  APPROVE_PLAN: "approve_plan",
-  UPDATE_PLAN_STEPS: "update_plan_steps",
-  SET_PLAN_STEP: "set_plan_step",
-  APPROVE_BUILD: "approve_build",
-  PIPELINE: "pipeline",
-  RESOLVE: "resolve",
-  REVIEW: "review",
-  RETRY: "retry",
-  CANCEL: "cancel",
-  RUN_NODE: "run_node",
-  APPROVE_NODE: "approve_node",
-  SET_NODE_CONFIG: "set_node_config",
-  CHOOSE_NODE: "choose_node",
-  APPROVE_FANOUT_STEP: "approve_fanout_step",
-  RETRY_FANOUT_STEP: "retry_fanout_step",
-  SKIP_FANOUT_STEP: "skip_fanout_step",
-  SKIP_SPLIT_UNIT: "skip_split_unit",
-  RETRY_SPLIT_UNIT: "retry_split_unit",
-  APPROVE_SPLIT_UNIT: "approve_split_unit",
-  CANCEL_SPLIT_UNIT: "cancel_split_unit",
+  UPDATE_PLAN_STEPS: 'update_plan_steps',
+  SET_PLAN_STEP: 'set_plan_step',
+  PIPELINE: 'pipeline',
+  RESOLVE: 'resolve',
+  REVIEW: 'review',
+  RETRY: 'retry',
+  CANCEL: 'cancel',
+  RUN_NODE: 'run_node',
+  APPROVE_NODE: 'approve_node',
+  SET_NODE_CONFIG: 'set_node_config',
+  CHOOSE_NODE: 'choose_node',
+  /** Diff fact refresh (Task 08): re-run the read-only diff capture under the
+   *  node's current state — the panel offers it when the branch moved past
+   *  the capture. */
+  REFRESH_DIFF: 'refresh_diff',
+  /** Panel "Open PR" (task 12): fire the declarative `create_change_request`
+   *  verb directly — the same gateway-claimed action route the approval uses,
+   *  without the approval hold. */
+  CREATE_CHANGE_REQUEST: 'create_change_request',
+  /** Panel "Retrigger pipeline" (task 17): press retry on the failed
+   *  pipeline the gate recorded — the `retrigger_pipeline` verb through the
+   *  same gateway-claimed panel-verb door. */
+  RETRIGGER_PIPELINE: 'retrigger_pipeline',
 } as const;
 
 export type FlowActionName = (typeof FLOW_ACTION)[keyof typeof FLOW_ACTION];
 
-/** Plan fan-out aggregate child state (Phase 4 monitoring, §5): the node's
- *  own status stays `running` while it orchestrates, so the per-step rollup
- *  is an AGGREGATE over the children — see `components/flows/cockpit/fanout-progress.ts`. */
-export const FANOUT_STATE = {
-  FAILED: "failed",
-  AWAITING: "awaiting",
-  IN_FLIGHT: "in-flight",
-  RESOLVED: "resolved",
+/**
+ * The declarative effects config's client mirror of the engine's closed verb
+ * vocabulary (`lib/engine/runtime/effects/constants/effectVerbs.ts`) — the
+ * client never imports `lib/`. The declaration gates the engine's AUTOMATIC
+ * `afterApproval` dispatch (task 10); a MANUAL panel verb needs no
+ * declaration — the verb's own required-fact contract is the capability
+ * (the panel shows the affordance from the fact the verb targets).
+ */
+export const DECLARED_EFFECTS = {
+  CONFIG_KEY: 'effects',
+  AFTER_APPROVAL: 'afterApproval',
+  CREATE_CHANGE_REQUEST: 'create_change_request',
 } as const;
 
-export type FanoutState = (typeof FANOUT_STATE)[keyof typeof FANOUT_STATE];
+/**
+ * The node statuses the panel's direct verb affordances offer — the client
+ * mirror of the engine's `panelVerb` transition row's from-set (`lib/engine/
+ * runtime/transitions/constants/transitionTable.ts`): a live run still owns
+ * its branch, so the affordance hides for every non-terminal status (the
+ * engine's fence would skip the trigger anyway).
+ */
+export const PANEL_VERB_STATUSES: readonly FlowStatus[] = [FLOW_STATUS.DONE, FLOW_STATUS.APPROVED, FLOW_STATUS.FAILED];
 
 /** Badge color per run status — the one statusVariant lookup the panels,
  *  graph nodes and plan header share. Unlisted statuses render muted
  *  (undefined) — `failed` intentionally carries only the `destructive`
  *  variant (callers pair it with `isFailedStatus`). */
 export const STATUS_VARIANT: Partial<Record<FlowStatus, string>> = {
-  [FLOW_STATUS.APPROVED]: "bg-success/10 text-success",
-  [FLOW_STATUS.DONE]: "bg-success/10 text-success",
-  [FLOW_STATUS.RUNNING]: "bg-info/10 text-info",
-  [FLOW_STATUS.BUILDING]: "bg-info/10 text-info",
-  [FLOW_STATUS.AWAITING_APPROVAL]: "bg-warning/10 text-warning",
+  [FLOW_STATUS.APPROVED]: 'bg-success/10 text-success',
+  [FLOW_STATUS.DONE]: 'bg-success/10 text-success',
+  [FLOW_STATUS.RUNNING]: 'bg-info/10 text-info',
+  [FLOW_STATUS.BUILDING]: 'bg-info/10 text-info',
+  [FLOW_STATUS.AWAITING_APPROVAL]: 'bg-warning/10 text-warning',
+  /** same attention tone as awaiting_approval — a held node still needs the
+   *  developer (input hold) or an event source (agent-converse-input-wait §3.8) */
+  [FLOW_STATUS.WAITING]: 'bg-warning/10 text-warning',
 };
 
 /** The badge color for a status (muted when the status has no color). */

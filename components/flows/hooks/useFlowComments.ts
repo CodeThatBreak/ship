@@ -1,6 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
 
 const COMMENTS_REFETCH_MS = 8000;
 
@@ -27,10 +27,7 @@ type CommentsPayload = { comments?: MrComment[] };
 export const useFlowComments = (flowId: string, enabled: boolean) =>
   useQuery({
     queryKey: queryKeys.flows.comments(flowId),
-    queryFn: () =>
-      fetchJson<CommentsPayload>(`/api/flows/${flowId}/comments`).then(
-        (d) => d.comments ?? [],
-      ),
+    queryFn: () => fetchJson<CommentsPayload>(`/api/flows/${flowId}/comments`).then(d => d.comments ?? []),
     enabled,
     refetchInterval: COMMENTS_REFETCH_MS,
   });

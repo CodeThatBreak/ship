@@ -34,18 +34,18 @@ flowchart TD
 
 - **Pure layer** takes plain inputs (repo path, branch, dir) and returns plain results; it never imports `lib/db` or `lib/engine`.
 - **Engine layer** joins the pure layer to db/config state: `flows.worktree_dir`, repo rows, lifecycle events.
-- Long-lived instances (`gitRunner`, `worktrees`, `worktreeSetup`, `localGit`, `worktreeManager`) are `processSingleton`s so `next dev` module-graph splits keep one instance per process.
+- Long-lived instances: the worktree-coordination classes (`worktrees`, `worktreeManager`) pin through `pinnedProcessService` (`lib/composition/processServices.ts`) — their in-flight-listing/coalescing state is per-process; `gitRunner`, `worktreeSetup` and `localGit` are plain module consts (stateless over injected deps).
 
 ## Bounded exec (`GitRunner`)
 
 All git subprocess I/O goes through `GitRunner` (`lib/git/gitRunner.ts`): `execFile` (no shell), per-call `env` merged over `process.env`, and typed errors. `boundedExec.ts` re-exports the thin `runGit` wrapper plus the timeout constants.
 
-| Constant | Value | Applies to |
-|----------|-------|-----------|
-| `GIT_COMMAND_TIMEOUT_MS` | 20 s | default git command |
-| `GIT_FETCH_TIMEOUT_MS` | 15 s | fetch/push network ops |
-| `GIT_WORKTREE_ADD_TIMEOUT_MS` | 120 s | `git worktree add` (per-repo override: `repos.worktree_timeout_ms`) |
-| `MAX_GIT_BUFFER` | 50 MiB | stdout/stderr cap |
+| Constant                      | Value  | Applies to                                                          |
+| ----------------------------- | ------ | ------------------------------------------------------------------- |
+| `GIT_COMMAND_TIMEOUT_MS`      | 20 s   | default git command                                                 |
+| `GIT_FETCH_TIMEOUT_MS`        | 15 s   | fetch/push network ops                                              |
+| `GIT_WORKTREE_ADD_TIMEOUT_MS` | 120 s  | `git worktree add` (per-repo override: `repos.worktree_timeout_ms`) |
+| `MAX_GIT_BUFFER`              | 50 MiB | stdout/stderr cap                                                   |
 
 Failures throw `GitCommandError` (see error taxonomy). A timed-out `worktree add` is rethrown with a hint to raise the repo's worktree timeout in Settings.
 
@@ -60,11 +60,10 @@ Failures throw `GitCommandError` (see error taxonomy). A timed-out `worktree add
 
 `WorkspacePaths` (`lib/git/workspacePaths.ts`) roots everything under `config.workspace.dir()` (`WORKSPACE_DIR`, default `./workspaces`):
 
-| Path | Use |
-|------|-----|
-| `workspaces/clones/<flowId>` | Full clone for cloud-mode diffs (`.git` **directory**) |
-| `workspaces/worktrees/<flowId>` | Linked worktree for local-mode runs (`.git` **file**) |
-| `workspaces/arenas/<parentFlowId>` | Merge-back checkout for plan fan-out |
+| Path                            | Use                                                    |
+| ------------------------------- | ------------------------------------------------------ |
+| `workspaces/clones/<flowId>`    | Full clone for cloud-mode diffs (`.git` **directory**) |
+| `workspaces/worktrees/<flowId>` | Linked worktree for local-mode runs (`.git` **file**)  |
 
 Clones and worktrees never share a directory — the sweep distinguishes them by the `.git` file-vs-directory test, and `WorktreeSetup` refuses nested or overlapping hub/worktree trees.
 
@@ -95,7 +94,8 @@ Clones and worktrees never share a directory — the sweep distinguishes them by
 
 - **`ensureFlowWorktree`** — local mode only (`execution_mode !== "local"` returns a null dir). Requires the repo's `local_path`; creates or reuses `workspaces/worktrees/<flowId>`, persists the canonical realpath on `flows.worktree_dir`, and emits lifecycle events. Dependency setup runs **once per flow** on create (reuse skips it). Create failure **throws** — agent runs never fall back to the developer's checkout, which must not be mutated.
 - **`ensureForRun`** (called by `lib/engine/harness/agentRunner.ts`) resolves a run's cwd: an explicit pin wins; read-only (`plan`) runs get none; otherwise the worktree's **current** branch is kept (never an implicit switch), falling back to `flows.mr_branch`, then the caller's default. One in-flight ensure per flow.
-- **Removal** (`removeFlowWorktree` / internal `removeWorktreeDir`) refuses paths outside the workspace root, persists a `worktree_removals` row **before** git runs, and clears the flow pointer + record on success; when the hub is gone the worktree is plain-deleted.
+- **Removal** (`removeFlowWorktree` / internal `removeWorktreeDir`) refuses paths outside the workspace root, persists a `worktree_removals` row **before** git runs, and clears the flow pointer + record on success; when the hub is gone the worktree is plain-deleted (async `fs.promises.rm` — a full-checkout delete never blocks the event loop). A target dir that is already gone counts as success, so replays converge and records never linger.
+- **Flow deletion** runs removal detached (`journalFlowWorktreeRemoval` → rows deleted → `runJournaledRemovals`): the DELETE response never waits for git — the journal is written before the flow rows die, the removal runs in the background after the commit, and a crash is healed by the startup sweep's replay.
 - **Startup sweep** (`sweepWorktrees`, kicked from `flowPoller.start`): resumes recorded removals, then per repo prunes and strictly reconciles registered worktrees against flows (flow gone, terminal, or repointed → remove with branch delete; a lost column write → adopt), and finally removes unregistered `.git`-file leftovers not owned by an active flow. A listing failure skips that repo entirely.
 
 ## Base refs and branch naming
@@ -105,33 +105,33 @@ Clones and worktrees never share a directory — the sweep distinguishes them by
 
 ## Error taxonomy
 
-| Error | Raised when |
-|-------|-------------|
-| `GitCommandError` | Any git exec failure; carries `args`, `killed` (timeout), and the redacted stderr tail (last 500 chars) |
-| `BaseRefNotFoundError` | No candidate base ref resolves (lists `configuredBranch` and `tried`) |
-| `AuthedUrlResolutionError` | The git-host resolver cannot produce a remote context for a repo URL |
-| `InvalidBranchNameError` | Branch name fails the shape guard or `check-ref-format` |
+| Error                      | Raised when                                                                                             |
+| -------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `GitCommandError`          | Any git exec failure; carries `args`, `killed` (timeout), and the redacted stderr tail (last 500 chars) |
+| `BaseRefNotFoundError`     | No candidate base ref resolves (lists `configuredBranch` and `tried`)                                   |
+| `AuthedUrlResolutionError` | The git-host resolver cannot produce a remote context for a repo URL                                    |
+| `InvalidBranchNameError`   | Branch name fails the shape guard or `check-ref-format`                                                 |
 
 ## API surface
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
+| Route                            | Caller                                                                                                    | Purpose                                        |
+| -------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | `GET /api/flows/worktree-status` | `useWorktreeStatus` (`components/flows/hooks/useWorktreeStatus.ts`, key `queryKeys.flows.worktreeStatus`) | Per-flow worktree git state for the flows list |
 
 The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `force-dynamic` handler over `WorktreeStatusService.statusesForActiveFlows` (`lib/engine/runtime/worktreeStatusService.ts`): flows with a `worktree_dir` are grouped by repo (one strict listing per repo, concurrency-pooled at 8), and each flow reports `{ path, registered, reason?, branch?, dirty?, ahead?, behind?, pushed?, stat?, mrBranch? }` — `ahead`/`behind`/`pushed` from `LocalGit.localBranchState`, `dirty` from the same `isWorktreeDirty` check removal preflight uses. Repos without a local checkout report `registered: false` with a reason.
 
 ### Module surface
 
-| Export | Location | Purpose |
-|--------|----------|---------|
-| `gitRunner` / `runGit` | `lib/git/gitRunner.ts`, `lib/git/boundedExec.ts` | Bounded git exec |
-| `worktrees` | `lib/git/worktrees.ts` | Worktree create/list/preflight/remove |
-| `worktreeSetup` | `lib/git/worktreeSetup.ts` | Setup pipeline + probe |
-| `depPolicies` | `lib/git/depPolicy.ts` | Dependency-policy resolution |
-| `localGit` | `lib/git/local.ts` | Clones, branch diffs, `localBranchState`, `pushBranch` |
-| `worktreeManager` | `lib/engine/runtime/worktreeLifecycle.ts` | Flow binding, crash-safe removal, sweep |
+| Export                 | Location                                         | Purpose                                                |
+| ---------------------- | ------------------------------------------------ | ------------------------------------------------------ |
+| `gitRunner` / `runGit` | `lib/git/gitRunner.ts`, `lib/git/boundedExec.ts` | Bounded git exec                                       |
+| `worktrees`            | `lib/git/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
+| `worktreeSetup`        | `lib/git/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
+| `depPolicies`          | `lib/git/depPolicy.ts`                           | Dependency-policy resolution                           |
+| `localGit`             | `lib/git/local.ts`                               | Clones, branch diffs, `localBranchState`, `pushBranch` |
+| `worktreeManager`      | `lib/engine/runtime/worktreeLifecycle.ts`        | Flow binding, crash-safe removal, sweep                |
 
 ## Data model
 
@@ -142,22 +142,21 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 ## Out of scope
 
 - Git-host REST/GraphQL operations (MRs, comments, pipelines) — `lib/integrations/**` behind the `gitHostRegistry` port.
-- Merge-arena execution and `step_merges` fan-out merge-back records.
 - Webhook ingestion and cloud-agent sandboxes (no local git involved).
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Bounded exec + timeouts | `lib/git/gitRunner.ts`, `lib/git/boundedExec.ts` |
-| Worktree mechanics | `lib/git/worktrees.ts` |
-| Setup pipeline | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy.ts` |
-| Clones / diffs / push | `lib/git/local.ts` |
-| Workspace layout | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`) |
-| Base refs / branch names | `lib/git/baseRef.ts`, `lib/git/branchName.ts` |
-| Credential hygiene | `lib/git/gitAuthEnv.ts`, `lib/git/redactGitSecrets.ts`, `lib/git/stripRemoteCredentials.ts`, `lib/integrations/gitlab/gitHost.ts` |
-| Error types | `lib/git/gitErrors.ts`, `lib/git/branchName.ts` (`InvalidBranchNameError`) |
-| Flow ↔ worktree binding | `lib/engine/runtime/worktreeLifecycle.ts` |
-| Run cwd resolution | `lib/engine/harness/agentRunner.ts` |
-| Status reads | `lib/engine/runtime/worktreeStatusService.ts`, `app/api/flows/worktree-status/route.ts` |
-| UI consumer | `components/flows/hooks/useWorktreeStatus.ts`, `components/flows/components/FlowsView.tsx` |
+| Concern                  | Location                                                                                                                          |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
+| Bounded exec + timeouts  | `lib/git/gitRunner.ts`, `lib/git/boundedExec.ts`                                                                                  |
+| Worktree mechanics       | `lib/git/worktrees.ts`                                                                                                            |
+| Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy.ts`                                                                                |
+| Clones / diffs / push    | `lib/git/local.ts`                                                                                                                |
+| Workspace layout         | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`)                                                                    |
+| Base refs / branch names | `lib/git/baseRef.ts`, `lib/git/branchName.ts`                                                                                     |
+| Credential hygiene       | `lib/git/gitAuthEnv.ts`, `lib/git/redactGitSecrets.ts`, `lib/git/stripRemoteCredentials.ts`, `lib/integrations/gitlab/gitHost.ts` |
+| Error types              | `lib/git/gitErrors.ts`, `lib/git/branchName.ts` (`InvalidBranchNameError`)                                                        |
+| Flow ↔ worktree binding  | `lib/engine/runtime/worktreeLifecycle.ts`                                                                                         |
+| Run cwd resolution       | `lib/engine/harness/agentRunner.ts`                                                                                               |
+| Status reads             | `lib/engine/runtime/worktreeStatusService.ts`, `app/api/flows/worktree-status/route.ts`                                           |
+| UI consumer              | `components/flows/hooks/useWorktreeStatus.ts`, `components/flows/components/FlowsView.tsx`                                        |

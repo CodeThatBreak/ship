@@ -1,0 +1,21 @@
+# Build output and generated artifacts
+.next/
+out/
+coverage/
+tsconfig.tsbuildinfo
+next-env.d.ts
+nextEnv.d.ts
+
+# Dependencies and caches
+node_modules/
+.cache/
+
+# Runtime data
+data/
+workspaces/
+
+# Nested agent workspace content
+.agents/
+
+# Lockfile is owned by npm
+package-lock.json

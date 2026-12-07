@@ -4,8 +4,8 @@
  */
 export const tildePath = (absolutePath: string, homeDir: string): string => {
   if (!homeDir) return absolutePath;
-  const home = homeDir.endsWith("/") ? homeDir.slice(0, -1) : homeDir;
-  if (absolutePath === home) return "~";
+  const home = homeDir.endsWith('/') ? homeDir.slice(0, -1) : homeDir;
+  if (absolutePath === home) return '~';
   const prefix = `${home}/`;
   if (absolutePath.startsWith(prefix)) {
     return `~/${absolutePath.slice(prefix.length)}`;

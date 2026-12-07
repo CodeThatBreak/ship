@@ -13,16 +13,13 @@
  *   agent ids stored without a prefix are retried as `agent-<uuid>` (the SDK
  *   requires 'agent-<uuid>' (local) or 'bc-<uuid>' (cloud)).
  */
-process.env.DATABASE_PATH ??= "./data/devflow.db";
-import { Agent, type AgentUsage } from "@cursor/sdk";
-import { db } from "../lib/db/app";
-import { cursorCredentials } from "../lib/integrations/cursor/credentials";
+import { Agent, type AgentUsage } from '@cursor/sdk';
+import { db } from '../lib/db/app';
+import { cursorCredentials } from '../lib/integrations/cursor/credentials';
 
-const apiKey = cursorCredentials.apiKey();
+const apiKey = await cursorCredentials.apiKey();
 if (!apiKey) {
-  console.error(
-    "No Cursor API key stored — save one on Settings → Integrations → Harness.",
-  );
+  console.error('No Cursor API key stored — save one on Settings → Integrations → Harness.');
   process.exit(1);
 }
 
@@ -39,17 +36,15 @@ function show(label: string, usage: AgentUsage | null) {
   }
   console.log(`\n=== ${label} ===`);
   console.log(JSON.stringify(usage, null, 2));
-  const rows = (usage.runs ?? []).map((e) => ({
+  const rows = (usage.runs ?? []).map(e => ({
     runId: e.runId,
     tokens: e.usage?.totalTokens,
     in: e.usage?.inputTokens,
     out: e.usage?.outputTokens,
     cache: e.usage?.cacheReadTokens,
-    cost: e.cost
-      ? { raw: e.cost.rawCostCents, charged: e.cost.chargedCents }
-      : null,
+    cost: e.cost ? { raw: e.cost.rawCostCents, charged: e.cost.chargedCents } : null,
   }));
-  console.table(rows.length ? rows : [{ note: "no per-run entries" }]);
+  console.table(rows.length ? rows : [{ note: 'no per-run entries' }]);
 }
 
 async function probeStatic(agentId: string, runId?: string): Promise<void> {
@@ -58,15 +53,9 @@ async function probeStatic(agentId: string, runId?: string): Promise<void> {
       apiKey,
       ...(runId ? { runId } : {}),
     });
-    show(
-      `static Agent.getUsage(${agentId}${runId ? `, runId=${runId}` : ""})`,
-      res,
-    );
+    show(`static Agent.getUsage(${agentId}${runId ? `, runId=${runId}` : ''})`, res);
   } catch (e) {
-    console.error(
-      `static Agent.getUsage(${agentId}) FAILED:`,
-      e instanceof Error ? e.message : e,
-    );
+    console.error(`static Agent.getUsage(${agentId}) FAILED:`, e instanceof Error ? e.message : e);
   }
 }
 
@@ -76,51 +65,44 @@ async function probeInstance(agentId: string, runId?: string): Promise<void> {
     const res = await agent.getUsage(runId ? { runId } : undefined);
     show(`instance (Agent.resume → .getUsage()) for ${agentId}`, res);
   } catch (e) {
-    console.error(
-      `instance getUsage(${agentId}) FAILED:`,
-      e instanceof Error ? e.message : e,
-    );
+    console.error(`instance getUsage(${agentId}) FAILED:`, e instanceof Error ? e.message : e);
   }
 }
 
 async function main() {
   const args = process.argv.slice(2);
-  const dbMode = args[0] === "--db";
+  const dbMode = args[0] === '--db';
 
   if (dbMode) {
     const limit = Math.max(1, Number(args[1]) || 5);
-    const agents = db.all<{
-      agent_ref: string;
-      run_ref: string;
-      status: string;
-    }>(
-      `SELECT DISTINCT agent_ref, run_ref, status FROM runs
-       WHERE agent_ref IS NOT NULL ORDER BY created_at DESC LIMIT ?`,
-      limit,
+    const agents = await db.prisma.$queryRawUnsafe<
+      {
+        agentRef: string;
+        runRef: string;
+        status: string;
+      }[]
+    >(
+      `SELECT DISTINCT agent_ref AS "agentRef", run_ref AS "runRef", status FROM runs
+       WHERE agent_ref IS NOT NULL ORDER BY created_at DESC LIMIT $1`,
+      limit
     );
     if (!agents.length) {
-      console.log("no runs with agent ids in the db");
+      console.log('no runs with agent ids in the db');
       return;
     }
-    for (const { agent_ref, run_ref, status } of agents) {
-      const id = normalizeAgentId(agent_ref);
-      console.log(
-        `\n── agent ${id} (row id ${agent_ref}, run ${run_ref}, ${status})`,
-      );
-      await probeInstance(id, run_ref);
+    for (const { agentRef, runRef, status } of agents) {
+      const id = normalizeAgentId(agentRef);
+      console.log(`\n── agent ${id} (row id ${agentRef}, run ${runRef}, ${status})`);
+      await probeInstance(id, runRef);
       await probeStatic(id);
     }
     return;
   }
 
-  const agentId = normalizeAgentId(args[0] ?? "");
+  const agentId = normalizeAgentId(args[0] ?? '');
   if (!agentId) {
-    console.error(
-      "usage: npx tsx --env-file=.env scripts/cursor-usage.ts <agentId> [runId]",
-    );
-    console.error(
-      "   or: npx tsx --env-file=.env scripts/cursor-usage.ts --db [limit]",
-    );
+    console.error('usage: npx tsx --env-file=.env scripts/cursor-usage.ts <agentId> [runId]');
+    console.error('   or: npx tsx --env-file=.env scripts/cursor-usage.ts --db [limit]');
     process.exit(1);
   }
   const runId = args[1];
@@ -128,7 +110,7 @@ async function main() {
   await probeStatic(agentId, runId);
 }
 
-void main().catch((e) => {
+void main().catch(e => {
   console.error(e);
   process.exit(1);
 });

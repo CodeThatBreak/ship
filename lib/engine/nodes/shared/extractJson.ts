@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Pull the JSON payload out of an agent's free-text answer: a bare JSON body,
@@ -6,7 +6,7 @@ import "server-only";
  * Returns null when nothing parseable is found.
  */
 export const extractJson = (text: string): unknown => {
-  const trimmed = (text ?? "").trim();
+  const trimmed = (text ?? '').trim();
   if (!trimmed) return null;
   try {
     return JSON.parse(trimmed);
@@ -21,7 +21,10 @@ export const extractJson = (text: string): unknown => {
       /* keep trying */
     }
   }
-  for (const [open, close] of [["{", "}"], ["[", "]"]] as const) {
+  for (const [open, close] of [
+    ['{', '}'],
+    ['[', ']'],
+  ] as const) {
     const start = trimmed.indexOf(open);
     const end = trimmed.lastIndexOf(close);
     if (start !== -1 && end > start) {

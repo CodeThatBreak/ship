@@ -1,4 +1,4 @@
-import type { Draft } from "../draft";
+import type { Draft } from '../draft';
 
 /** How many structural snapshots undo/redo keeps. */
 export const UNDO_STACK_LIMIT = 50;
@@ -19,16 +19,13 @@ export const planDraftHistoryAfterMutation = (
   cur: Draft,
   next: Draft,
   stacks: DraftHistoryStacks,
-  now: number,
+  now: number
 ): DraftHistoryStacks => {
   const structural = next.nodes !== cur.nodes || next.edges !== cur.edges;
   const redo: Draft[] = [];
   let undo = stacks.undo;
   let lastSnapAt = stacks.lastSnapAt;
-  if (
-    structural &&
-    (undo.length === 0 || now - lastSnapAt > SNAPSHOT_COALESCE_MS)
-  ) {
+  if (structural && (undo.length === 0 || now - lastSnapAt > SNAPSHOT_COALESCE_MS)) {
     undo = [...undo, cur];
     if (undo.length > UNDO_STACK_LIMIT) undo = undo.slice(1);
     lastSnapAt = now;

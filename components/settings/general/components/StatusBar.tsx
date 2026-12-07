@@ -1,11 +1,13 @@
-"use client";
-import type { ComponentType } from "react";
-import { CheckCircle2, Cpu, XCircle } from "lucide-react";
-import { CursorIcon, GitLabIcon, JiraIcon } from "../../integrationIcons";
-import { PROVIDER_KIND } from "../../integrations/constants";
-import type { Settings } from "@/types/settings";
-import { Badge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
+'use client';
+import type { ComponentType } from 'react';
+import { CheckCircle2, Cpu, XCircle } from 'lucide-react';
+import { CursorIcon } from '../../icons/CursorIcon';
+import { GitLabIcon } from '../../icons/GitLabIcon';
+import { JiraIcon } from '../../icons/JiraIcon';
+import { PROVIDER_KIND } from '../../integrations/constants/providers';
+import type { Settings } from '@/types/settings';
+import { Badge } from '@/components/ui/badge';
+import { Card } from '@/components/ui/card';
 
 /** One entry of the status strip: icon + label + how to read its readiness
  *  from the settings payload. Static — hoisted so the identity is stable. */
@@ -14,17 +16,17 @@ const STATUS_ITEMS: ReadonlyArray<{
   icon: ComponentType<{ className?: string }>;
   isOk: (s: Settings) => boolean;
 }> = [
-  { label: "Cursor (Harness)", icon: CursorIcon, isOk: (s) => Boolean(s.status.cursorApiKeySet) },
-  { label: "Local runtime", icon: Cpu, isOk: (s) => s.status.localAgentConfigured },
+  { label: 'Cursor (Harness)', icon: CursorIcon, isOk: s => Boolean(s.status.cursorApiKeySet) },
+  { label: 'Local runtime', icon: Cpu, isOk: s => s.status.localAgentConfigured },
   {
-    label: "GitLab",
+    label: 'GitLab',
     icon: GitLabIcon,
-    isOk: (s) => s.status.gitHosts?.[PROVIDER_KIND.GITLAB] ?? false,
+    isOk: s => s.status.gitHosts?.[PROVIDER_KIND.GITLAB] ?? false,
   },
   {
-    label: "Jira",
+    label: 'Jira',
     icon: JiraIcon,
-    isOk: (s) => s.status.taskProviders?.[PROVIDER_KIND.JIRA] ?? false,
+    isOk: s => s.status.taskProviders?.[PROVIDER_KIND.JIRA] ?? false,
   },
 ];
 
@@ -38,7 +40,7 @@ export function StatusBar({ settings }: { settings: Settings }) {
       {STATUS_ITEMS.map(({ label, icon: Icon, isOk }) => {
         const ok = isOk(settings);
         return (
-          <Badge key={label} className={ok ? "bg-success/10 text-success" : "bg-warning/10 text-warning"}>
+          <Badge key={label} className={ok ? 'bg-success/10 text-success' : 'bg-warning/10 text-warning'}>
             <Icon />
             {label}
             {ok ? <CheckCircle2 /> : <XCircle />}

@@ -1,20 +1,20 @@
 # DevFlow coding patterns
 
-Concrete recipes for writing code in this repo. [AGENTS.md](../AGENTS.md) holds the rules. This doc shows how to follow them for the problems DevFlow actually has: a long-running flow engine with a node state machine, background agent runs, git side effects, SQLite, and a polling React UI.
+Concrete recipes for writing code in this repo. [AGENTS.md](../AGENTS.md) holds the rules. This doc shows how to follow them for the problems DevFlow actually has: a long-running flow engine with a node state machine, background agent runs, git side effects, Postgres (Prisma), and a polling React UI.
 
-Some primitives below don't exist yet. Each one is marked **(added in Task NN)** and links to the task in [`docs/review-tasks/`](review-tasks/README.md) that creates it. Until it lands, follow the closest existing pattern and don't invent a parallel one.
+Some primitives are marked **(added in Task NN)** with a link to the task in [`docs/review-tasks/`](review-tasks/README.md) that introduced them — those tasks have landed; the links are provenance, not TODOs.
 
 **Reference implementations to copy from:**
 
-| Concern | Reference |
-| --- | --- |
-| Backend node kind layout | `lib/engine/nodes/kinds/plan/` (thin orchestrator, collaborators, `constants/`, `types/`, co-located tests) |
-| Node persistence seam | `lib/engine/nodes/shared/node-support.ts` (nodes never import `db`; the lint rule enforces it) |
-| Frontend feature layout | `components/flows/components/plan/` (`components/`, `hooks/`, `constants/`, `types/`, `utils/`, `reducer/`, barrel `index.ts`) |
-| Throwing fetch helpers | `hooks/fetch-json.ts` (`fetchJson`, `postJson`, `errorMessageOf`) |
-| Query keys | `constants/query-keys.ts` |
-| Domain constants | `constants/flow.ts` (`FLOW_STATUS` + derived type), `lib/engine/constants/` |
-| Process singletons | `lib/singleton.ts` (`processSingleton`) |
+| Concern                  | Reference                                                                                                                      |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
+| Backend node kind layout | `lib/engine/nodes/kinds/plan/` (thin orchestrator, collaborators, `constants/`, `types/`, co-located tests)                    |
+| Node persistence seam    | `lib/engine/nodes/shared/node-support.ts` (nodes never import `db`; the lint rule enforces it)                                 |
+| Frontend feature layout  | `components/flows/components/plan/` (`components/`, `hooks/`, `constants/`, `types/`, `utils/`, `reducer/`, barrel `index.ts`) |
+| Throwing fetch helpers   | `hooks/fetch-json.ts` (`fetchJson`, `postJson`, `errorMessageOf`)                                                              |
+| Query keys               | `constants/query-keys.ts`                                                                                                      |
+| Domain constants         | `constants/flow.ts` (`FLOW_STATUS` + derived type), `lib/engine/constants/`                                                    |
+| Process-bound services   | `lib/composition/processServices.ts` (`pinnedProcessService`)                                                                  |
 
 ---
 
@@ -49,7 +49,7 @@ lib/<domain>/*-store.ts     SQL for one table family, reads through lib/db/rows.
 lib/db                   connection, transaction(), schema, row mappers
 
 lib/engine/nodes/**      node kinds -> NodeSupport (the only node-side persistence seam)
-lib/engine/runtime/**    orchestrators (poller, reconciler, fan-out, split) -> stores
+lib/engine/runtime/**    orchestrators (poller, reconciler) -> stores
 ```
 
 - Routes and loaders never run SQL and never hold domain logic. If a route and a loader need the same payload, it comes from one service method.
@@ -59,13 +59,13 @@ lib/engine/runtime/**    orchestrators (poller, reconciler, fan-out, split) -> s
 ### 3.2 Route handler recipe
 
 ```ts
-import { z } from "zod";
-import { parseJson } from "@/lib/http/parse";        // added in Task 10
-import { toErrorResponse } from "@/lib/errors";      // added in Task 09
-import { flowEngine } from "@/lib/engine/flow-engine";
+import { z } from 'zod';
+import { parseJson } from '@/lib/http/parse'; // added in Task 10
+import { toErrorResponse } from '@/lib/errors'; // added in Task 09
+import { flowEngine } from '@/lib/engine/flowEngine';
 
-export const runtime = "nodejs";
-export const dynamic = "force-dynamic";
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
 
 const ChatBody = z.object({
   nodeKey: z.string().min(1),
@@ -94,36 +94,51 @@ export const POST = async (req: Request, { params }: { params: Promise<{ id: str
 ```ts
 // lib/errors.ts
 export const ERROR_CODE = {
-  INVALID_INPUT: "invalid_input",
-  NOT_FOUND: "not_found",
-  CONFLICT: "conflict",
-  UPSTREAM: "upstream_error",
+  INVALID_INPUT: 'invalid_input',
+  NOT_FOUND: 'not_found',
+  CONFLICT: 'conflict',
+  UPSTREAM: 'upstream_error',
 } as const;
 export type ErrorCode = (typeof ERROR_CODE)[keyof typeof ERROR_CODE];
 
 export class DomainError extends Error {
-  constructor(message: string, readonly status: number, readonly code: ErrorCode) {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code: ErrorCode
+  ) {
     super(message);
     this.name = new.target.name;
   }
 }
 export class ValidationError extends DomainError {
-  constructor(message: string) { super(message, 400, ERROR_CODE.INVALID_INPUT); }
+  constructor(message: string) {
+    super(message, 400, ERROR_CODE.INVALID_INPUT);
+  }
 }
 export class NotFoundError extends DomainError {
-  constructor(what: string, id: string) { super(`${what} ${id} not found`, 404, ERROR_CODE.NOT_FOUND); }
+  constructor(what: string, id: string) {
+    super(`${what} ${id} not found`, 404, ERROR_CODE.NOT_FOUND);
+  }
 }
 export class ConflictError extends DomainError {
-  constructor(message: string) { super(message, 409, ERROR_CODE.CONFLICT); }
+  constructor(message: string) {
+    super(message, 409, ERROR_CODE.CONFLICT);
+  }
 }
 export class UpstreamError extends DomainError {
-  constructor(message: string, readonly upstreamStatus?: number) { super(message, 502, ERROR_CODE.UPSTREAM); }
+  constructor(
+    message: string,
+    readonly upstreamStatus?: number
+  ) {
+    super(message, 502, ERROR_CODE.UPSTREAM);
+  }
 }
 
 export const toErrorResponse = (e: unknown): Response => {
   if (e instanceof DomainError) return Response.json({ error: e.message, code: e.code }, { status: e.status });
-  console.error("[api] unhandled error", e);
-  return Response.json({ error: "Internal error" }, { status: 500 });
+  console.error('[api] unhandled error', e);
+  return Response.json({ error: 'Internal error' }, { status: 500 });
 };
 ```
 
@@ -133,65 +148,123 @@ export const toErrorResponse = (e: unknown): Response => {
 
 ### 3.4 Validation of everything that crosses a boundary
 
-| Boundary | Where it's checked |
-| --- | --- |
-| Request body and query | Route, via `parseJson` / `parseQuery` |
-| Webhook payloads | Zod schema in the integration's `parseWebhook`, after signature verification |
-| Node config | `configSchema.parse` at the top of `run()`/`turn()` and in `setNodeConfig`. An invalid config fails the node with a readable message and never silently falls back to catalog defaults |
-| Persisted JSON (artifact meta, events, trigger payloads) | Row mapper in `lib/db/rows.ts`, `safeParse` raising `RowDecodeError` with table, column and id |
-| Agent output | The output contract (`PlanOutputContract`, `AgentOutputError`) |
-| Env | `lib/config.ts` only |
+| Boundary                                                 | Where it's checked                                                                                                                                                                     |
+| -------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request body and query                                   | Route, via `parseJson` / `parseQuery`                                                                                                                                                  |
+| Webhook payloads                                         | Zod schema in the integration's `parseWebhook`, after signature verification                                                                                                           |
+| Node config                                              | `configSchema.parse` at the top of `run()`/`turn()` and in `setNodeConfig`. An invalid config fails the node with a readable message and never silently falls back to catalog defaults |
+| Persisted JSON (artifact meta, events, trigger payloads) | Row mapper in `lib/db/rows.ts`, `safeParse` raising `RowDecodeError` with table, column and id                                                                                         |
+| Agent output                                             | The agent-output pipeline (`AgentOutputPipeline` — contract validation + bounded feedback retry; §3.13)                                                                                |
+| Env                                                      | `lib/config.ts` only                                                                                                                                                                   |
 
 ### 3.5 Persistence
 
-- **Stores own SQL.** One class per table family (`NodeStore`, `CommentStore`, `PlanStepStore`), reading through `rows.ts` mappers. Engine orchestrators call store methods, not `db.get`/`db.all`.
-- **Bind constants as parameters.** Write `status = ?` with `FLOW_STATUS.RUNNING`, never `status = 'running'` in a SQL string.
+- **Stores own queries.** One class per table family (`NodeStore`, `CommentStore`, `PlanStepStore`), all persistence through the Prisma query API — ORM-first. Raw SQL survives ONLY in the containment list (`docs/orm-migration/README.md`): sites whose Postgres invariant the ORM cannot express (SKIP LOCKED atomic claims, DB-clock interval arithmetic, the transition authority's attempt-fenced CAS, advisory locks, COALESCE partial updates) — each entry justified by that invariant and enforced by `tests/architecture/noRawSqlOutsideContainment.test.ts` plus the lib-scoped ESLint rule. Engine orchestrators call store methods, not `db.get`/`db.all`.
+- **Bind constants as parameters.** Tagged templates (`prisma.$executeRaw\`WHERE status = ${FLOW_STATUS.RUNNING}\``) or positional `$1, $2, …` params — never interpolate a literal into a SQL string.
 - **"Latest" means `ORDER BY`.** Any "latest/newest" read has an explicit `ORDER BY … DESC` and a test with more than one row (see CR-270).
-- **Transactions (added in [Task 12](review-tasks/12-db-transactions.md))** are synchronous, because better-sqlite3 is synchronous:
+- **Transactions** are async Prisma interactive transactions ([Task 12](review-tasks/12-db-transactions.md), carried over to step 01):
 
   ```ts
   // Database
-  transaction<T>(fn: () => T): T {
-    return this.conn.transaction(fn)();
+  transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.prisma.$transaction((inner) => fn(inner));
   }
 
   // caller
-  this.db.transaction(() => {
-    this.flows.insert(flow);
-    this.nodes.insertSnapshots(flow.id, graph);
+  await this.db.transaction(async (tx) => {
+    await this.flows.insert(flow, tx);
+    await this.nodes.insertSnapshots(flow.id, graph, tx);
   });
   ```
 
-  Never `await` inside the callback. Do the async work (git, HTTP) before or after, and keep the transaction to DB writes only.
-- **Schema changes** go through numbered migrations gated on `PRAGMA user_version`, each in one transaction, with `schema.sql` kept canonical ([Task 08](review-tasks/08-db-bootstrap-and-schema.md)). Ask before changing `schema.sql` and update `rows.ts` in the same PR.
-- **Secrets** are read only through a `SecretStore`. List queries never `SELECT *` from tables with token columns.
+  The callback may `await` DB work only. Do the async I/O (git, HTTP, agent
+  calls) before or after, and keep the transaction to DB writes — same
+  discipline as the synchronous era, now enforced by the callback's types.
 
-### 3.6 Node state machine
+- **Row counts over `.changes`.** A conditional `UPDATE … WHERE …` (claim,
+  attempt-fenced terminal write) checks the affected-row count returned by
+  `$executeRaw`/`updateMany` — `0` means lost race, `1` means claimed.
+- **External-I/O sequences journal through the `jobs` table** (Invariant 7):
+  insert the job write-ahead (`dedupKey`, `runAt`), claim it atomically
+  (`UPDATE … SET status='claimed', lease_until=… WHERE id=? AND
+status='queued'` — `FOR UPDATE SKIP LOCKED`), do the host work, mark
+  done/failed. A crash leaves a leased job whose lease expires → the worker
+  sweep re-claims or flags it. Applies to webhook deliveries, schedule fires,
+  MR creation, cancels (dedup keys are freed on terminal so a retry can
+  re-enqueue).
+- **Schema changes** go through Prisma migrations (`prisma/schema.prisma` +
+  `prisma migrate dev`). Ask before changing the schema, keep
+  `lib/db/rows.ts` (JSONB payload validators) in the same PR, and remember
+  enum values are sticky (adding values is easy, removing is not). Model
+  fields are camelCase with explicit `@map("snake_case")` columns (Q11);
+  the DB stays snake_case.
+- **Secrets** are read only through a `SecretStore`. List queries never
+  select token columns (`rows.ts` `.omit({ token: true })`).
 
-The engine decides node ownership through the database, not through in-memory checks.
+### 3.6 Node state machine and the transition authority
 
-- **Claim atomically (added in [Task 17](review-tasks/17-node-claim-and-attempts.md)).** Every trigger path (run, retry, chat, approve, webhook resume) claims the node synchronously, before handing work to the background:
+The `TransitionAuthority` (`lib/engine/runtime/transitions/nodeTransitions.ts`)
+is the ONLY writer of `nodes.status` / `attempt_id` (Invariant 1). The declared
+transition table (`runtime/transitions/constants/transitionTable.ts`) is the
+entire legal edge set — anything not listed there is a bug the tests reject.
 
-  ```ts
-  // NodeStore
-  claim(flowId: string, nodeKey: string, from: readonly NodeStatus[]): AttemptId {
-    const attempt = this.db.uid("att_");
-    const marks = from.map(() => "?").join(",");
-    const { changes } = this.db.run(
-      `UPDATE nodes SET status = ?, attempt_id = ?, updated_at = ?
-       WHERE flow_id = ? AND node_key = ? AND status IN (${marks})`,
-      NODE_STATUS.RUNNING, attempt, Date.now(), flowId, nodeKey, ...from,
-    );
-    if (changes !== 1) throw new ConflictError(`Node ${nodeKey} is not in ${from.join("/")}`);
-    return attempt;
-  }
-  ```
+- **Every status write goes through the authority.** `claim` (atomic claim from
+  a declared from-set; stamps `attempt_id` + `lease_until`, clears
+  `wait_until`), `publishOutcome` / `publishAggregate` (terminal, attempt-
+  fenced, output-validated), `apply` / `applyFlowScope` for the rest. The
+  arch test rejects a raw status write, and `NodeSupport.setNode` refuses
+  `status`/`attempt_id` keys at runtime.
+- **Triggers funnel through the TriggerGateway** (`runtime/triggers/`): run,
+  retry, chat, approve, webhook resume, wait/schedule fires — every path
+  claims through it. The loser of the atomic claim emits one typed
+  `skipped_duplicate_trigger` event and returns `{ started: false }` — no
+  silent-return-vs-throw split.
+- **Adding a legal transition:**
+  1. Add a row to the transition table (`from` set → `to` set, actor) in
+     `runtime/transitions/constants/transitionTable.ts`.
+  2. If the actor is new, add it to the vocabulary in
+     `runtime/transitions/types/transitions.ts`.
+  3. Emit a typed event for the transition via `TransitionEvents` (new kind in
+     `EVENT_KIND` + the client mirror in `constants/events.ts`).
+  4. Write it through the authority's methods — never a direct Prisma status
+     write. The transition-table arch test pins the table.
+- **A terminal write is one atomic batch**: the validated output, the
+  lifecycle event and the artifact save land in the same transaction
+  (`applyOutcome` → §3.5). A crash between them leaves no partial state.
+- **`recover()` returns a `RecoveryResult`** — `{ kind: "recovered" } |
+{ kind: "manual", reason }` (`nodes/shared/types/recovery.ts`) — and never
+  throws. The single try/catch lives at the recovery seam
+  (`RecoveryDriver` via the engine's `completeNodeFromResult`); a throw maps
+  to `manual` + an error event, once.
+- **Status vocabulary** comes from the predicate sets in
+  `runtime/transitions/constants/statusSets.ts`. Never inline
+  `status === "done" || status === "approved"`.
+- **Chat-only turns don't own the node.** They must not run through code paths
+  that can set the node to `failed`.
 
-  (`attempt_id` is a schema change that needs approval.)
-- **Every later write is fenced by the attempt.** Terminal writes use `WHERE id = ? AND attempt_id = ?`. If `changes === 0`, the run was superseded. Throw `RunSupersededError` and let the caller stop without writing artifacts, comments or MR side effects.
-- **One terminal writer.** `applyOutcome` is the only code that sets a node's final status and emits its terminal event. `recover()` returns a `RunOutcome` and has no side effects.
-- **Status vocabulary** comes from one constant with named predicate sets (`STARTED`, `TERMINAL_SUCCESS`, `RESETTABLE`). Never repeat `status === "done" || status === "approved"` inline. Two guards already disagree on whether `skipped` counts as started (CR-180).
-- **Chat-only turns don't own the node.** They must not run through code paths that can set the node to `failed`.
+### 3.6.1 Contracts (`consumes` / `outputSchema`)
+
+Every node kind declares what it needs and what it publishes
+(`lib/engine/runtime/contractPipeline.ts`, Invariant 5):
+
+- **Stage start — `consumes`** (default `z.object({})` on `NodeDefinition`):
+  the materialized input map is validated before the def runs. A miss is a
+  typed `InputContractError` (`{nodeKey, missingField, producerKey}`) → the
+  stage fails with an `input_contract_violation` event. Refuse-to-proceed is
+  the default; never silently pass an empty input. Declarative kinds declare
+  their needs through the template node's `input_map` targets, validated at
+  the same seam (a mapped expression resolving to nothing fails loudly).
+- **Stage end — `outputSchema`**: the terminal write validates the published
+  output. A miss is a typed `OutputContractError` + an `output_contract_violation`
+  event — the node fails, nothing unvalidated is ever published. Failed/skipped
+  terminals are exempt (the violation detail travels in the event, not the
+  output column).
+- **Declarative configs author contracts in Zod**; `z.toJSONSchema()` produces
+  the agent-facing directive, and raw JSON Schema configs convert at the
+  boundary via `zod-from-json-schema` (`lib/engine/templates/jsonSchemaToZod.ts`).
+- **Edge/loop conditions** referencing `nodes.<key>.output.<field>` are
+  lint-checked at template save/validate against the producing node's schema
+  (`lib/jsonata/nodeOutputRefs.ts` + `templateLint.ts`).
 
 ### 3.7 Background work and promises
 
@@ -201,14 +274,19 @@ The engine decides node ownership through the database, not through in-memory ch
   // FlowEngine (or a small BackgroundRunner)
   runInBackground(label: string, owner: { flowId: string; nodeKey: string | null }, work: () => Promise<void>): void
   ```
+
 - Never write `void somePromise()` or call an `async` function through an interface typed `void`. Interface methods that do async work return `Promise<void>`, and callers `await` them.
 - Long-lived loops (poller, pipeline gate) have a re-entrancy guard and a try/catch around each phase, and they schedule the next tick with `setTimeout` after the current one finishes.
 - `@typescript-eslint/no-floating-promises` is enabled for `lib/**` ([Task 03](review-tasks/03-lint-rule-hardening.md)).
 
 ### 3.8 Process state
 
-- Any in-memory state (locks, run handles, throttles, caches, timers) lives in instance fields of a class created through `processSingleton("name", () => new Thing(deps))`. Never put state in a module-level `const map = new Map()`.
-- In-memory state is a cache, never the source of truth. Anything that must survive a restart (wait deadlines, merge state) is persisted, and the poller re-arms it on start.
+- **Composition-root rule (decision Q9).** Services are constructed in one of three composition roots in `lib/composition/` — never as ad-hoc globalThis pins:
+  - **Request container** (`container.ts` → `createContainer(prisma)`): stateless, DB-fenced services. Routes, loaders and server components get services from here.
+  - **Engine wiring** (`container.ts` → `engineParts`): the engine cluster's collaborators, wired once and exported as a plain module const. Every part is stateless or DB-fenced, so per-module-graph copies cannot disagree.
+  - **Process-services container** (`processServices.ts` → `pinnedProcessService(key, create)`): the ONLY home for genuinely process-bound in-memory state — run handles, mutexes, live-feed buffers, coalescing maps whose per-module-graph copies would diverge (e.g. `cursorAgent`, `localAgent`, `worktrees`, `worktreeManager`, `liveTaskFeed`). The defining module pins its own export, keeping the import graph unchanged. Never register a stateless service here.
+- The DB client (`lib/db/prismaClient.ts`) is the only other process-pinned service (its connection pool must survive HMR, pinned inline under `Symbol.for("devflow.singleton.prisma")`). The arch test `tests/architecture/noProcessSingletonOutsideDb.test.ts` enforces that nothing else pins process state.
+- In-memory state is a cache, never the source of truth. Anything that must survive a restart (wait deadlines, job leases) is persisted, and the poller re-arms it on start.
 - Maps are bounded (size cap or TTL sweep) and pruned when a flow is deleted or finishes.
 - Locks are keyed by the resource they protect. If the directory is per parent flow, the lock is per parent flow.
 
@@ -222,12 +300,12 @@ The engine decides node ownership through the database, not through in-memory ch
 
 ### 3.10 Constants
 
-| Kind | Location |
-| --- | --- |
-| Client-safe shared values (statuses, actions, event types, execution modes, query keys) | `constants/<domain>.ts` |
-| Server-only engine values (node keys, trigger sources, declarative kinds) | `lib/engine/constants/` |
-| Values of one node kind or feature | That kind's or feature's `constants/` folder, barrelled through `constants/index.ts` |
-| A value used inside one backend module | A module-level `const` |
+| Kind                                                                                    | Location                                                                                                                                |
+| --------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Client-safe shared values (statuses, actions, event types, execution modes, query keys) | `constants/<domain>.ts`                                                                                                                 |
+| Server-only engine values (node keys, trigger sources, declarative kinds)               | `lib/engine/constants/`                                                                                                                 |
+| Values of one node kind or feature                                                      | That kind's or feature's `constants/` folder, named files per domain (`constants/waiting.ts` — never an `index.ts` barrel, AGENTS §2.3) |
+| A value used by a backend class                                                         | The owning feature's `constants/` folder — a class file stays pure (§12): no module-level constants parked inside it                    |
 
 Always use an `as const` object plus a derived union type. Before adding a value, search for an existing one (`rg '"awaiting_approval"'`).
 
@@ -240,7 +318,7 @@ lib/engine/nodes/kinds/<kind>/
   <kind>-contract.ts    output parsing and validation
   <kind>-prompt.ts      prompt assembly (shared by run and previewPrompt, so the preview can't drift)
   schema.ts             config and output Zod schemas
-  constants/ types/     barrelled
+  constants/ types/     named files, no barrels (`constants/waiting.ts`, `types/gateProgress.ts`)
   *.test.ts             co-located
   index.ts              registration only
 ```
@@ -248,6 +326,68 @@ lib/engine/nodes/kinds/<kind>/
 - New kinds register in `lib/engine/nodes/registry.ts`. Don't add `switch (kind)` branches anywhere.
 - Declarative kinds share one `DeclarativeNode<Def>` base (config parsing, approval hold, description), added in [Task 49](review-tasks/49-node-kind-structure.md).
 - `previewPrompt` and `run` call the same builder. A test asserts the preview equals the sent prompt for a fixture.
+
+### 3.12 The effects registry (post-terminal sequencing)
+
+"What happens after Y finishes" is registered data, not call-site chaining
+(`lib/engine/runtime/effects/`, Invariant 8).
+
+- **Register `NodeEffects` at engine boot** — the FlowEngine constructor's
+  registry dispatch, keyed by `(defKey, lifecycle)` over the four declared
+  lifecycles (`afterSuccess | afterFailure | afterApproval | loopReentry`,
+  `constants/effectLifecycles.ts`):
+
+  ```ts
+  // a runtime or kind module registers its own post-finish behavior
+  registry.register(NODE_KEYS.PIPELINE, {
+    afterSuccess: async ctx => {
+      /* gate green → the edges */
+    },
+  });
+  ```
+
+- **Implementations stay in their owning module** (`sdlcEffects.ts` over the
+  SDLC chain); the registry never parks sequencing logic. Declarative effects
+  register under the wildcard key (`EFFECT_KEY_ANY`) and decide relevance
+  themselves from the node's config; built-in kinds register under their
+  concrete defKey.
+- **Dispatch is centralized**: the StageRunner's `postTerminal` runs
+  `afterSuccess` → `loopReentry` → falls through to the default edge walk;
+  `afterFailure` never advances; the approval door dispatches `afterApproval`
+  on a won approve. Never add a sequencing call site — register an effect
+  instead. Unclaimed lifecycles fall through to the template's edge walk
+  (the edges stay the stage-ordering data).
+- **Effect-driven stage starts claim through the TriggerGateway**, so a lost
+  claim emits the same typed skip event a user click would. Never add a
+  dispatch path that skips a claim.
+
+### 3.13 The agent-output pipeline
+
+Every agent-emitting node consumes one output path
+(`lib/engine/nodes/shared/agentOutput/`, Invariant 6):
+
+```text
+agent text → extractJson → validate against the node's contract
+           ├─ ok            → typed success event → outcome
+           ├─ no_json / schema_mismatch
+           │     → output_error envelope → bounded feedback retry (per-node budget)
+           │     → exhausted → typed output_contract_violation event → failed
+           └─ agent_reported → typed event → failed (never retried)
+```
+
+- **A node integrates by running its response through the pipeline with its
+  own schema** (`NodeDefinition.retryBudget` is the per-kind knob — default 1;
+  review/build validate at 0 and map misses to failed outcomes themselves).
+  Never hand-roll a parse/fallback loop beside it.
+- **Missing/malformed output is a first-class, distinguishable failure** —
+  never a default. Banned by test: `(empty response)` fabrication, `markDone`
+  title salvage, empty-pass review, stdout scavenging, `?? {}`/`?? []`
+  fallbacks, case-insensitive label salvage. Node kinds differ only in output
+  shape, never in fallback language.
+- **The retry feedback is one shared builder** (`utils/retryFeedback.ts`); the
+  "return JSON" directive is schema-generated (`AgentOutputError.directive`)
+  so the advertised schema and the validator cannot drift — first turn and
+  retry render the same bytes.
 
 ---
 
@@ -262,7 +402,7 @@ components/<feature>/
   queries.ts            queryOptions factories for this feature's server data
   components/           presentational subcomponents (props in, JSX out)
   hooks/                useThing.ts: stateful and data logic, mutations
-  constants/ types/     barrelled through index.ts
+  constants/ types/     named files, no barrels — import the concrete module (AGENTS §2.3)
   utils/                pure TS, no React, no fetching
 ```
 
@@ -277,10 +417,10 @@ components/<feature>/
 
 ```ts
 // components/flows/queries.ts
-import { queryOptions } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/query-keys";
-import { fetchJson } from "@/hooks/fetch-json";
-import type { Artifact } from "@/types/flow";
+import { queryOptions } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/query-keys';
+import { fetchJson } from '@/hooks/fetch-json';
+import type { Artifact } from '@/types/flow';
 
 export const artifactQuery = (id: string) =>
   queryOptions({
@@ -376,7 +516,7 @@ The skeleton mirrors the real layout and lives next to the real component. Share
 
 - **Where:** co-located `*.test.ts` next to the module for `lib/` (Vitest, `npm test`). UI logic that can be pulled out (reducers, `utils/`, hooks with injected fetchers) gets tests under the feature or in `tests/`.
 - **What must have tests:** every service, store and row mapper (AGENTS.md DoD), every state-machine transition you touch, and every bug fix. Write the failing test first.
-- **DB tests** use an in-memory database built from `schema.sql` through the shared test helper ([Task 05](review-tasks/05-test-coverage-baseline.md)). Never use the dev DB file.
+- **DB tests** run against the Postgres test database (`devflow_test`, dockerized via `npm run db:up`) through the shared harness (`tests/helpers/testDatabase.ts`, `tests/globalSetup.ts`). Never use the dev DB.
 - **"Latest", ordering and idempotency** tests always use at least two rows or two calls.
 - **Fixtures:** every `docs/flow-templates/*.yaml` is imported by a test, so the fixtures can't rot.
 - Vitest doesn't type-check, so `npm run typecheck` is part of the gate.
@@ -390,3 +530,11 @@ The skeleton mirrors the real layout and lives next to the real component. Share
 - [ ] Multi-statement writes are in a transaction. State transitions are conditional updates.
 - [ ] No legacy shim added. Legacy code you touched is deleted.
 - [ ] If the work closes review findings, their status in [`docs/code-review.md`](code-review.md) and the task checkbox in [`docs/review-tasks/README.md`](review-tasks/README.md) are updated.
+
+## 7. Engine module design (target-architecture §12)
+
+New `lib/engine/**` code lands in the target layout — [`docs/engine-overhaul/target-architecture.md`](engine-overhaul/target-architecture.md) §12 is the source of truth; the recipes here defer to it.
+
+- **Class files are pure.** A file that exports a class exports only that class — no module-scope functions, constants, schemas or types parked at its edges. Constants go to `constants/` named files, Zod schemas to `schema.ts`/`schemas/`, types to `types/`, pure helpers to `utils/` (enforced by `tests/architecture/classFilePurity.test.ts` and `oneClassPerFile.test.ts`).
+- **Every exported class carries a JSDoc header** directly above the declaration: its role in the mental model, the invariant(s) it upholds, and what it must never do (enforced by `tests/architecture/engineClassHeaderDoc.test.ts`).
+- **Casing** follows AGENTS §2.9 (lint-enforced): camelCase variables/functions/methods, SCREAMING_SNAKE_CASE for true constants only, PascalCase type-likes; Prisma fields camelCase with `@map` columns (`tests/architecture/prismaSchemaCasing.test.ts`).

@@ -4,12 +4,13 @@
  * default path stays short). Rows group by authoring kind; leftover kinds
  * land under "Other".
  */
-import Link from "next/link";
-import { ChevronDown, ChevronRight, Library } from "lucide-react";
-import { Button } from '../../../ui/button';
+import Link from 'next/link';
+import { ChevronDown, ChevronRight, Library } from 'lucide-react';
+import { cn } from '@/lib/utils';
 import type { NodeCatalogEntry } from '../../hooks/useNodeCatalog';
 import type { LibraryKindGroup } from '../../hooks/usePaletteCatalog';
-import { PaletteRow } from "./PaletteRow";
+import { PALETTE_COPY, PALETTE_SECTION_LABEL } from '../../constants/paletteStyles';
+import { PaletteRow } from './PaletteRow';
 
 export function PaletteLibrary({
   open,
@@ -30,44 +31,53 @@ export function PaletteLibrary({
 }) {
   const libraryCount = libByKind.reduce((m, g) => m + g.entries.length, 0) + other.length;
   return (
-    <div className="px-2 pb-2">
-      <Button
-        variant="ghost"
-        size="sm"
-        className="w-full justify-start gap-1.5 px-1.5 py-1 h-auto text-[10px] uppercase tracking-wider text-muted-foreground hover:text-foreground"
+    <section className="px-2 pb-3 pt-2">
+      <button
+        type="button"
         onClick={onToggle}
+        aria-expanded={open}
+        className={cn(
+          'flex w-full items-center gap-1.5 rounded-md px-1.5 pb-1 text-left transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
+          PALETTE_SECTION_LABEL
+        )}
       >
-        {open ? <ChevronDown size={11} /> : <ChevronRight size={11} />}
-        <Library size={11} />
+        {open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+        <Library size={12} className="text-muted-foreground" />
         Library
-        {libraryCount > 0 && <span className="normal-case tracking-normal text-[10px]">({libraryCount})</span>}
-      </Button>
+        {libraryCount > 0 && (
+          <span className="ml-auto text-[10px] normal-case tracking-normal tabular-nums text-muted-foreground/60">
+            {libraryCount}
+          </span>
+        )}
+      </button>
       {open && (
-        <div className="grid gap-1 pt-1">
+        <div className="grid gap-1.5 pt-1">
           {libraryCount === 0 && (
-            <p className="text-[11px] text-muted-foreground px-2.5 m-0">
-              Reusable nodes are managed on the{" "}
-              <Link href="/templates/nodes" className="underline hover:text-foreground">
-                Template Nodes
-              </Link>{" "}
-              page.
-            </p>
+            <div className="grid gap-0.5 px-2 py-1">
+              <p className="m-0 text-[11px] leading-snug text-muted-foreground">{PALETTE_COPY.EMPTY_LIBRARY_BODY}</p>
+              <Link
+                href="/templates/nodes"
+                className="text-[11px] leading-snug text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+              >
+                {PALETTE_COPY.EMPTY_LIBRARY_ACTION}
+              </Link>
+            </div>
           )}
-          {libByKind.map((g) => (
-            <div key={g.kind} className="px-2.5">
-              <div className="text-[10px] text-muted-foreground/80 mb-1">{g.title} nodes</div>
-              <div className="grid gap-1">
-                {g.entries.map((n) => (
+          {libByKind.map(g => (
+            <div key={g.kind} className="grid">
+              <div className="px-2 pb-1 pt-1.5 text-[10px] font-medium text-muted-foreground/60">{g.title} nodes</div>
+              <div className="grid gap-1.5">
+                {g.entries.map(n => (
                   <PaletteRow key={n.id} n={n} disabled={readonly} onAdd={onAddCatalogNode} />
                 ))}
               </div>
             </div>
           ))}
           {other.length > 0 && (
-            <div className="px-2.5">
-              <div className="text-[10px] text-muted-foreground/80 mb-1">Other</div>
-              <div className="grid gap-1">
-                {other.map((n) => (
+            <div className="grid">
+              <div className="px-2 pb-1 pt-1.5 text-[10px] font-medium text-muted-foreground/60">Other</div>
+              <div className="grid gap-1.5">
+                {other.map(n => (
                   <PaletteRow key={n.id} n={n} disabled={readonly} onAdd={onAddCatalogNode} />
                 ))}
               </div>
@@ -75,6 +85,6 @@ export function PaletteLibrary({
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }

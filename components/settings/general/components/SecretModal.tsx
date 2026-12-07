@@ -1,10 +1,17 @@
-"use client";
-import { KeyRound } from "lucide-react";
-import { FormModal } from "@/components/shared/FormModal";
+'use client';
+import { KeyRound } from 'lucide-react';
+import { FormModal } from '@/components/shared/FormModal';
 
 /** Modal chrome for the add/edit secret form. */
 export const SecretModal = ({
-  open, onClose, title, submitLabel, children, canSubmit, submitting, onSubmit,
+  open,
+  onClose,
+  title,
+  submitLabel,
+  children,
+  canSubmit,
+  submitting,
+  onSubmit,
 }: {
   open: boolean;
   onClose: () => void;

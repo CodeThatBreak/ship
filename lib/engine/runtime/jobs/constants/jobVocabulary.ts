@@ -1,0 +1,66 @@
+import 'server-only';
+
+/**
+ * The `jobs` table vocabulary (engine overhaul step 03, Invariant 7 —
+ * target-architecture §3). Every kind here must have a dispatcher registered
+ * in the worker's job sweep by the step that first enqueues it:
+ *  - `webhook_delivery` — hooks routes + the GitLab webhook route (write-ahead
+ *    insert, claim, dispatch, mark done — exactly-once across the crash window)
+ *  - `schedule_fire` — the poller's template-schedule sweep enqueues; the
+ *    handler fires and advances `schedule_next_at` in the same transaction as
+ *    the job's completion
+ *  - `wait_fire` — the durable wait sweep (step 03) claims and fires waits
+ *    directly through the WaitStore instead of enqueueing jobs
+ *  - `cancel` — the cancel-intent journal (step 06 task 4): written ahead of
+ *    the remote cancel + finalize; the worker sweep's re-claim completes an
+ *    interrupted cancel exactly as the inline path would
+ *  - `mr_create` — the MR-creation journal (step 06 task 5): one job per
+ *    branch target; a crash between the build approval and the persisted MR
+ *    is healed by the re-claim's adopt path
+ */
+export const JOB_KIND = {
+  WEBHOOK_DELIVERY: 'webhook_delivery',
+  SCHEDULE_FIRE: 'schedule_fire',
+  WAIT_FIRE: 'wait_fire',
+  CANCEL: 'cancel',
+  MR_CREATE: 'mr_create',
+} as const;
+
+export type JobKind = (typeof JOB_KIND)[keyof typeof JOB_KIND];
+
+export const JOB_STATUS = {
+  QUEUED: 'queued',
+  CLAIMED: 'claimed',
+  DONE: 'done',
+  FAILED: 'failed',
+} as const;
+
+export type JobStatus = (typeof JOB_STATUS)[keyof typeof JOB_STATUS];
+
+/**
+ * Retry budget: a failing job requeues with exponential backoff until the
+ * attempt cap, then lands `failed` with a typed event — the "GitLab retries
+ * forever" path dies here.
+ */
+export const JOB_LIMITS = {
+  MAX_ATTEMPTS: 5,
+  /** Claim lease: a `claimed` job whose lease lapses is reclaimable (crash recovery). */
+  LEASE_SECONDS: 120,
+  /** Requeue backoff base: `run_at = now() + BASE * 2^(attempts - 1)` seconds. */
+  BACKOFF_BASE_SECONDS: 30,
+} as const;
+
+/** The commit-fix budget a hand-authored `mr_create` payload falls back to
+ *  (the inline path always carries the build node's configured value). */
+export const MR_CREATE_DEFAULTS = {
+  MAX_COMMIT_FIX_ATTEMPTS: 2,
+} as const;
+
+/** The kinds with a dispatcher registered today (step 03; step 06 adds the
+ *  cancel + MR-create journals). */
+export const DISPATCHABLE_JOB_KINDS: readonly JobKind[] = [
+  JOB_KIND.WEBHOOK_DELIVERY,
+  JOB_KIND.SCHEDULE_FIRE,
+  JOB_KIND.CANCEL,
+  JOB_KIND.MR_CREATE,
+];

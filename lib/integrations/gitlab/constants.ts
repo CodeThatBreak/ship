@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /** Wall-clock limit for outbound GitLab HTTP calls (settings checks, poller, nodes). */
 export const GITLAB_HTTP_TIMEOUT_MS = 15_000;

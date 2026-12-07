@@ -3,14 +3,16 @@ import type { ComponentType } from 'react';
 import type { Node } from '@/types/flow';
 import PlanNodeChat from '../components/plan/PlanNodeChat';
 import PlanView from '../components/plan/PlanView';
-import AgentView from './views/AgentView';
-import BuildView from './views/BuildView';
-import DeclarativeView from './views/DeclarativeView';
-import NodeChat from './NodeChat';
-import PipelineView from './views/PipelineView';
-import ResolveView from './views/ResolveView';
-import ReviewView from './views/ReviewView';
-import StartView from './views/StartView';
+import AgentView from './views/components/agentView/AgentView';
+import BuildView from './views/components/BuildView';
+import DeclarativeView from './views/components/DeclarativeView';
+import { GenericDeclarativePanel } from './components/node/GenericDeclarativePanel';
+import NodeChat from './components/node/NodeChat';
+import { isAgenticNode } from './utils/isAgenticNode';
+import PipelineView from './views/components/pipelineView/PipelineView';
+import ResolveView from './views/components/ResolveView';
+import ReviewView from './views/components/ReviewView';
+import StartView from './views/components/startView/StartView';
 
 /**
  * The node workspace factory (§3.1's registry, resolved explicitly): a
@@ -25,7 +27,7 @@ import StartView from './views/StartView';
 /** The workspace a node's column resolves into: a panel plus, when the node
  *  contract says so, its chat rail. */
 export interface NodeWorkspace {
-  panel: ComponentType | null;
+  panel: ComponentType;
   chat: ComponentType | null;
 }
 
@@ -34,8 +36,6 @@ const PANEL_BY_TYPE: Record<string, ComponentType> = {
   plan: PlanView,
   review: ReviewView,
   build: BuildView,
-  // the step_build child def shares this panel on its own child flow screen
-  step_build: BuildView,
   pipeline: PipelineView,
   resolve: ResolveView,
   start: StartView,
@@ -51,13 +51,14 @@ const PANEL_BY_KIND: Record<string, ComponentType> = {
 
 /** The chat rail for the node's chat-capability grade (or null: nothing to converse with). */
 const resolveChat = (node: Node): ComponentType | null => {
-  const capabilities = node.capabilities;
-  if (!capabilities?.refinable) return null;
-  return capabilities.chatMode === 'plan' ? PlanNodeChat : NodeChat;
+  if (!isAgenticNode(node)) return null;
+  return node.capabilities?.chatMode === 'plan' ? PlanNodeChat : NodeChat;
 };
 
-/** The workspace serving this node — `panel: null` means the caller renders the fallback. */
+/** The workspace serving this node — every node resolves to a panel; unknown
+ *  declarative kinds get the generic panel and its capability-driven chat rail. */
 export function resolveNodePanel(node: Node): NodeWorkspace {
-  const panel = PANEL_BY_TYPE[node.type] ?? (node.kind ? (PANEL_BY_KIND[node.kind] ?? null) : null);
-  return { panel, chat: panel ? resolveChat(node) : null };
+  const panel =
+    PANEL_BY_TYPE[node.type] ?? (node.kind ? PANEL_BY_KIND[node.kind] : undefined) ?? GenericDeclarativePanel;
+  return { panel, chat: resolveChat(node) };
 }

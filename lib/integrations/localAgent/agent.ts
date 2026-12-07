@@ -1,35 +1,44 @@
-import "server-only";
+import 'server-only';
 
 import {
   cursorAgent,
   type AgentRunResult,
+  type ModelSelection,
   type SDKSettingSource,
-  type StreamCallbacks,
   type TokenUsage,
-} from "../cursorSdk";
-import { parseModelSpec } from "../../modelSpec";
-import { db, type Database } from "../../db/app";
-import { processSingleton } from "../../singleton";
-import { SETTINGS_KEYS } from "@/constants/settings";
-import { settingBoolean, settingNumber } from "../../schemas/settingValues";
-import { GIT_FETCH_TIMEOUT_MS, runGit } from "../../git/boundedExec";
-import { assertValidBranchName } from "../../git/branchName";
-import { AgentRunTimeoutError } from "../../engine/ports/agentErrors";
+} from '../cursorSdk';
+import type { StreamCallbacks } from '../utils/sdkMessageDispatch';
+import { parseModelSpec } from '../../modelSpec';
+import { db, type Database } from '../../db/app';
+import { pinnedProcessService } from '../../composition/processServices';
+import { SETTINGS_KEYS } from '@/constants/settings';
+import { settingBoolean, settingNumber } from '../../schemas/settingValues';
+import { GIT_FETCH_TIMEOUT_MS, runGit } from '../../git/boundedExec';
+import { assertValidBranchName } from '../../git/branchName';
+import { AgentBranchCheckoutError, AgentRunTimeoutError } from '../../engine/ports/agentErrors';
+import { LocalAgentHost } from './host/localAgentHost';
+import type { LocalAgentHostRunInput } from './host/types/localAgentHostTypes';
 
 export interface LocalAgentInput {
   prompt: string;
   workspace: string; // local repo path
-  mode?: "agent" | "plan";
+  mode?: 'agent' | 'plan';
   model?: string;
-  branch?: string; // best-effort checkout before starting
+  branch?: string; // checkout before starting — a failed checkout fails the run
   sessionId?: string; // resume a previous local agent (follow-ups)
   cwd?: string; // worktree override (defaults to workspace)
   /** ambient setting layers supplying MCP servers (Cursor local.settingSources) */
   settingSources?: SDKSettingSource[];
+  /**
+   * Per-run env vars injected into the agent's shell (`AgentStartSpec.env` —
+   * declared secrets and the agent-tools capability token). Merged over the
+   * scrubbed server env inside the agent host child.
+   */
+  env?: Record<string, string>;
 }
 
 export interface LocalEvent {
-  kind: "assistant" | "thinking" | "tool" | "status";
+  kind: 'assistant' | 'thinking' | 'tool' | 'status';
   text?: string;
   name?: string;
   status?: string;
@@ -69,34 +78,39 @@ export interface LocalSessionInspection {
 }
 
 /**
- * Local agent integration: drives local agent runs through the @cursor/sdk
- * local runtime (files stay on disk; the agent loop runs in-process) via the
- * unified CursorAgentService, plus branch checkout and settings.
- *
- * This adapter adds the local-only concerns (branch checkout, worktree cwd,
- * settings defaults) and maps SDK results into the LocalRunResult shape the
- * engine consumes.
+ * Local agent integration: drives local agent runs through the per-run agent
+ * host child process (`LocalAgentHost` forks `worker/agentHost/main.ts` for
+ * every run, so the agent loop — and every shell it spawns — runs in a
+ * scrubbed environment instead of inheriting the server's). This adapter adds
+ * the local-only concerns (branch checkout, worktree cwd, settings defaults)
+ * and maps the host's results into the LocalRunResult shape the engine
+ * consumes. Model resolution, the key check and the persisted-session probe
+ * stay in-process in the parent (`cursorAgent`): they spawn no shells.
  */
 export class LocalAgentService {
-  constructor(private readonly database: Pick<Database, "getSetting">) {}
+  constructor(private readonly database: Pick<Database, 'getSetting'>) {}
 
   /** True if this server process still owns the given local run (false after restart). */
   hasActiveRun(runId: string): boolean {
-    return cursorAgent.hasActiveRun(runId);
+    return localAgentHost.hasActiveRun(runId);
   }
 
-  defaults() {
+  async defaults(): Promise<{
+    force: boolean;
+    sandbox: boolean;
+    timeoutMs: number;
+  }> {
     return {
-      force: this.database.getSetting(SETTINGS_KEYS.LOCAL_AGENT_FORCE, settingBoolean, true),
-      sandbox: this.database.getSetting(SETTINGS_KEYS.LOCAL_AGENT_SANDBOX, settingBoolean, false),
-      timeoutMs: this.database.getSetting(SETTINGS_KEYS.LOCAL_AGENT_TIMEOUT_MS, settingNumber, 30 * 60 * 1000),
+      force: await this.database.getSetting(SETTINGS_KEYS.LOCAL_AGENT_FORCE, settingBoolean, true),
+      sandbox: await this.database.getSetting(SETTINGS_KEYS.LOCAL_AGENT_SANDBOX, settingBoolean, false),
+      timeoutMs: await this.database.getSetting(SETTINGS_KEYS.LOCAL_AGENT_TIMEOUT_MS, settingNumber, 30 * 60 * 1000),
     };
   }
 
   /**
-   * Whether the local runtime is usable: the @cursor/sdk runs the agent loop
-   * in-process (Node >= 22.13) and authenticates with CURSOR_API_KEY, so the
-   * cursor-agent CLI is no longer required.
+   * Whether the local runtime is usable: the agent host children run the
+   * @cursor/sdk agent loop (Node >= 22.13) and authenticate with the stored
+   * Cursor API key.
    */
   async cliAvailable(): Promise<boolean> {
     return cursorAgent.available();
@@ -116,69 +130,98 @@ export class LocalAgentService {
     return cursorAgent.listCatalog();
   }
 
-  /** Best-effort: make sure the workspace is on the requested branch. */
+  /**
+   * Make sure the workspace is on the requested branch — or, when the branch
+   * itself cannot be checked out, detached at its origin ref. Ordered fallbacks
+   * (each strictly widens the previous):
+   *  1. plain checkout — the branch exists locally or DWIM-creates off origin;
+   *  2. `checkout -b` off origin/<branch> — covers DWIM being off;
+   *  3. detached at origin/<branch> — covers the branch being checked out in
+   *     another worktree (git's same-branch guard): a fresh `-b` can never fix
+   *     that, the branch already exists, so the run starts at the same commit
+   *     without stealing the ref.
+   * Throws when every checkout fails — starting the run on whatever ref the
+   * workspace already had on is silent wrong work, the worst failure class.
+   */
   private async ensureBranch(workspace: string, branch: string): Promise<void> {
     await assertValidBranchName(branch);
-    const prefix = ["-C", workspace];
-    await runGit([...prefix, "fetch", "origin", "--end-of-options", branch], {
+    const prefix = ['-C', workspace];
+    await runGit([...prefix, 'fetch', 'origin', '--end-of-options', branch], {
       timeout: GIT_FETCH_TIMEOUT_MS,
     }).catch(() => {});
-    const { stdout: cur } = await runGit([...prefix, "rev-parse", "--abbrev-ref", "HEAD"]);
+    const { stdout: cur } = await runGit([...prefix, 'rev-parse', '--abbrev-ref', 'HEAD']);
     if (cur.trim() === branch) return;
-    await runGit([...prefix, "checkout", "--end-of-options", branch]).catch(async () => {
-      await runGit([...prefix, "checkout", "-b", branch, "--end-of-options", `origin/${branch}`]);
-    });
+    const attempts: readonly string[][] = [
+      ['checkout', '--end-of-options', branch],
+      ['checkout', '-b', branch, '--end-of-options', `origin/${branch}`],
+      ['checkout', '--detach', '--end-of-options', `origin/${branch}`],
+    ];
+    let lastError: unknown = null;
+    for (const args of attempts) {
+      try {
+        await runGit([...prefix, ...args]);
+        return;
+      } catch (e: unknown) {
+        lastError = e;
+      }
+    }
+    throw new AgentBranchCheckoutError(branch, workspace, lastError);
   }
 
   /**
-   * Split a model spec into a ModelSelection: "composer-2.5[fast=false]" →
-   * { id: "composer-2.5", params: [{ id: "fast", value: "false" }] }.
+   * Parse the raw model spec and pin fast mode off in the parent — the child
+   * receives the resolved ModelSelection and passes it to the SDK verbatim.
    */
-  private modelSelection(raw: string | undefined) {
-    return parseModelSpec(raw);
+  private async resolveRunModel(raw: string | undefined): Promise<ModelSelection | undefined> {
+    const parsed = parseModelSpec(raw);
+    return parsed ? await cursorAgent.resolveModel(parsed) : undefined;
   }
 
   /**
-   * Spawn a local agent run on the SDK runtime.
+   * Spawn a local agent run in its own agent host child process.
    *
-   * Performs branch checkout, creates/resumes the agent, and issues the first
-   * send before returning so agentId/runId are real. Consume events and the
-   * final result via streamRun(runId, callbacks).
+   * Performs branch checkout, resolves the model and API key in-process, and
+   * forks the child whose first send is issued before returning so
+   * agentId/runId are real. Consume events and the final result via
+   * streamRun(runId, callbacks).
    */
-  async createRun(
-    input: LocalAgentInput,
-  ): Promise<{ agentId: string; runId: string }> {
-    if (!cursorAgent.available()) {
+  async createRun(input: LocalAgentInput): Promise<{ agentId: string; runId: string }> {
+    if (!(await cursorAgent.available())) {
       throw new Error(
-        "Local agent runs require Node 22.13+ and the Cursor API key. Set the key in Settings → Integrations → Harness.",
+        'Local agent runs require Node 22.13+ and the Cursor API key. Set the key in Settings → Integrations → Harness.'
       );
     }
-    const opts = this.defaults();
-    if (input.branch && input.mode !== "plan") {
-      await this.ensureBranch(input.workspace, input.branch).catch(() => {});
+    const opts = await this.defaults();
+    if (input.branch && input.mode !== 'plan') {
+      // A failed checkout fails the run BEFORE the agent starts — running on
+      // the workspace's existing ref after an explicit branch request is the
+      // silent-wrong-work failure the AgentBranchCheckoutError exists for.
+      await this.ensureBranch(input.workspace, input.branch);
     }
 
-    const runCwd = input.cwd ?? input.workspace;
-    return cursorAgent.createRun({
+    const run: LocalAgentHostRunInput = {
       prompt: input.prompt,
-      cloud: false,
-      cwd: runCwd,
-      mode: input.mode,
-      model: this.modelSelection(input.model),
+      cwd: input.cwd ?? input.workspace,
+      ...(input.mode ? { mode: input.mode } : {}),
+      model: await this.resolveRunModel(input.model),
       sandbox: opts.sandbox,
       force: opts.force,
-      resumeAgentId: input.sessionId,
-      settingSources: input.settingSources,
-    });
+      ...(input.sessionId ? { resumeAgentId: input.sessionId } : {}),
+      ...(input.settingSources?.length ? { settingSources: input.settingSources } : {}),
+      ...(input.env ? { env: input.env } : {}),
+      apiKey: await cursorAgent.apiKey(),
+    };
+    return localAgentHost.createRun(run);
   }
 
   /**
-   * Stop an in-process local run (cancels the SDK run). The run's streamRun
-   * rejects, so any executor awaiting it marks its node failed (retryable).
-   * No-op after restart (handle gone) — reconcile handles orphaned nodes.
+   * Stop an in-flight local run (cancels the SDK run in the child). The run's
+   * streamRun rejects, so any executor awaiting it marks its node failed
+   * (retryable). No-op after restart (handle gone) — reconcile handles
+   * orphaned nodes.
    */
   cancelRun(runId: string): Promise<boolean> {
-    return cursorAgent.cancelRun(runId);
+    return localAgentHost.cancelRun(runId);
   }
 
   /**
@@ -186,20 +229,13 @@ export class LocalAgentService {
    * last turn. Used by reconcile after a server restart. Returns null when
    * the run can't be loaded — callers should fail the node.
    */
-  async inspectSession(
-    sessionId: string,
-    runId: string,
-    workspace: string,
-  ): Promise<LocalSessionInspection | null> {
+  async inspectSession(sessionId: string, runId: string, workspace: string): Promise<LocalSessionInspection | null> {
     return cursorAgent.inspectLocalRun(sessionId, runId, workspace);
   }
 
   /** Stream events of a local run to completion. */
-  async streamRun(
-    runId: string,
-    cb: StreamCallbacks = {},
-  ): Promise<LocalRunResult> {
-    const { timeoutMs } = this.defaults();
+  async streamRun(runId: string, cb: StreamCallbacks = {}): Promise<LocalRunResult> {
+    const { timeoutMs } = await this.defaults();
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onTimeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
@@ -208,10 +244,7 @@ export class LocalAgentService {
       }, timeoutMs);
     });
     try {
-      const { result, agentId } = await Promise.race([
-        cursorAgent.streamRun(runId, cb),
-        onTimeout,
-      ]);
+      const { result, agentId } = await Promise.race([localAgentHost.streamRun(runId, cb), onTimeout]);
       return {
         result,
         sessionId: agentId,
@@ -223,7 +256,7 @@ export class LocalAgentService {
   }
 
   releaseRun(runId: string): void {
-    cursorAgent.releaseRun(runId);
+    localAgentHost.releaseRun(runId);
   }
 }
 
@@ -243,7 +276,19 @@ function usageFromResult(result: AgentRunResult): LocalUsage | null {
   };
 }
 
-export const localAgent = processSingleton(
-  "localAgent",
-  () => new LocalAgentService(db),
-);
+/**
+ * Shared local agent host — process-pinned via the process-services
+ * container (decision Q9): it holds live child-process handles, so it must be
+ * the one instance per process that the run registry lives in. Pinned here
+ * (not next to the class) because class files stay pure (target-architecture
+ * §12, enforced by tests/architecture/classFilePurity.test.ts).
+ */
+export const localAgentHost = pinnedProcessService('localAgentHost', () => new LocalAgentHost());
+
+/**
+ * Shared local-agent service — process-pinned via the process-services
+ * container (decision Q9): it drives {@link localAgentHost}'s live child
+ * handles (stream/cancel/timeout), so it must be the same one instance per
+ * process the run registry lives in.
+ */
+export const localAgent = pinnedProcessService('localAgent', () => new LocalAgentService(db));

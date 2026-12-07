@@ -1,16 +1,17 @@
-import "server-only";
+import 'server-only';
 
-import { FLOW_STATUS } from "@/constants/flow";
-import { RUN_MODE } from "@/constants/execution";
-import { db, type Database } from "../db/app";
-import { processSingleton } from "../singleton";
+import { FLOW_STATUS } from '@/constants/flow';
+import { RUN_MODE } from '@/constants/execution';
+import { db, type Database } from '../db/app';
 
 export type StatusSnapshot = {
   agents: {
+    nodeId: string;
     flowId: string;
     taskKey: string;
     summary: string;
-    node: string | null;
+    node: string;
+    label: string | null;
     mode: string;
     status: string;
     mrOpen: boolean;
@@ -31,54 +32,59 @@ export type StatusSnapshot = {
 export class StatusService {
   constructor(private readonly database: Database) {}
 
-  snapshot(): StatusSnapshot {
-    const agents = this.database.all<{
-      flow_id: string;
-      task_key: string;
-      task_summary: string;
-      current_node: string | null;
-      execution_mode: string | null;
-      status: string;
-      mr_url: string | null;
-      mr_iid: number | null;
-    }>(
-      `SELECT f.id AS flow_id, t.key AS task_key, t.summary AS task_summary,
-              f.current_node, f.execution_mode, f.status, f.mr_url, f.mr_iid
-       FROM flows f JOIN tasks t ON t.id = f.task_id
-       WHERE f.status = ?
-       ORDER BY f.updated_at DESC`,
-      FLOW_STATUS.ACTIVE,
+  async snapshot(): Promise<StatusSnapshot> {
+    // Active flows own the MR summary; only their running nodes own agent badges.
+    const flows = await this.database.prisma.flow.findMany({
+      where: { status: FLOW_STATUS.ACTIVE },
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        executionMode: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        task: { select: { key: true, summary: true } },
+        nodes: {
+          where: { status: FLOW_STATUS.RUNNING },
+          orderBy: [{ createdAt: 'asc' }, { nodeKey: 'asc' }],
+          select: { id: true, nodeKey: true, label: true },
+        },
+      },
+    });
+
+    const agents = flows.flatMap(flow =>
+      flow.nodes.map(node => ({
+        nodeId: node.id,
+        flowId: flow.id,
+        taskKey: flow.task.key,
+        summary: flow.task.summary,
+        node: node.nodeKey,
+        label: node.label,
+        mode: flow.executionMode,
+        status: flow.status,
+        mrOpen: Boolean(flow.mrUrl),
+      }))
     );
 
-    const runsRunning =
-      this.database.get<{ c: number }>(`SELECT COUNT(*) AS c FROM runs WHERE status = ?`, FLOW_STATUS.RUNNING)
-        ?.c ?? 0;
-    const repoCount = this.database.get<{ c: number }>(`SELECT COUNT(*) AS c FROM repos`)?.c ?? 0;
+    const runsRunning = await this.database.prisma.run.count({ where: { status: FLOW_STATUS.RUNNING } });
+    const repoCount = await this.database.prisma.repo.count();
 
-    const openMrs = agents.flatMap((a) =>
-      a.mr_url
+    const openMrs = flows.flatMap(flow =>
+      flow.mrUrl && flow.executionMode !== RUN_MODE.DRY_RUN
         ? [
             {
-              flowId: a.flow_id,
-              taskKey: a.task_key,
-              summary: a.task_summary,
-              mrUrl: a.mr_url,
-              mrIid: a.mr_iid,
+              flowId: flow.id,
+              taskKey: flow.task.key,
+              summary: flow.task.summary,
+              mrUrl: flow.mrUrl,
+              mrIid: flow.mrIid,
             },
           ]
-        : [],
+        : []
     );
 
     return {
-      agents: agents.map((a) => ({
-        flowId: a.flow_id,
-        taskKey: a.task_key,
-        summary: a.task_summary,
-        node: a.current_node,
-        mode: a.execution_mode ?? RUN_MODE.CLOUD,
-        status: a.status,
-        mrOpen: Boolean(a.mr_url),
-      })),
+      agents,
       agentsRunning: agents.length,
       runsRunning,
       openMrs,
@@ -88,4 +94,5 @@ export class StatusService {
   }
 }
 
-export const statusService = processSingleton("statusService", () => new StatusService(db));
+/** Shared system-status service (stateless, db-injected — decision Q9, plain module const). */
+export const statusService = new StatusService(db);

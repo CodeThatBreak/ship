@@ -7,21 +7,17 @@
  * `initialData`; the live parts (event stream, chat, node panels) render
  * client-side (see components/flows-cockpit).
  */
-import { notFound } from "next/navigation";
-import FlowCockpit from "@/components/flows/cockpit/FlowCockpit";
-import { getFlowCockpitData } from "@/loaders/flows";
+import { notFound } from 'next/navigation';
+import FlowCockpit from '@/components/flows/cockpit/FlowCockpit';
+import { getFlowCockpitData } from '@/loaders/flows';
 
 // the cockpit is live server data polling an append-only SQLite log — never
 // prerendered (same as the API routes it mirrors)
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
-export default async function FlowPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function FlowPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const initialFlow = getFlowCockpitData(id);
+  const initialFlow = await getFlowCockpitData(id);
   if (!initialFlow) notFound();
   // the id in the key resets the island's selection/event buffers on a
   // client-side navigation to a different flow (§2.6 key-reset)
@@ -33,11 +29,4 @@ export default async function FlowPage({
  * types from this page; the definitions moved to client-safe `types/flow.ts`
  * (Phase 0 guidance). New code imports from `@/types/flow` directly.
  */
-export type {
-  Artifact,
-  Node,
-  NodeCost,
-  BranchRow,
-  PlanStepRow,
-  FlowData,
-} from "@/types/flow";
+export type { Artifact, Node, NodeCost, BranchRow, PlanStepRow, FlowData } from '@/types/flow';

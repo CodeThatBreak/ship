@@ -9,14 +9,14 @@ and `constants/`). See also [AGENTS.md §2.1–2.3](../../AGENTS.md).
 Client code must not import `lib/**` except these **pure** modules (grep-verified
 no `server-only`, DB, or Node-only imports):
 
-| Module | Role |
-|--------|------|
-| `lib/utils` | `cn()` / className helpers |
-| `lib/modelSpec` | Model-spec helpers and types |
-| `lib/format` | Run/tool meta formatters |
-| `lib/usage` | Token-usage semantics |
-| `lib/groupEvents` | Activity-feed grouping |
-| `lib/jsonata` | JSONata evaluation (template editor + engine share it) |
+| Module            | Role                                                   |
+| ----------------- | ------------------------------------------------------ |
+| `lib/utils`       | `cn()` / className helpers                             |
+| `lib/modelSpec`   | Model-spec helpers and types                           |
+| `lib/format`      | Run/tool meta formatters                               |
+| `lib/usage`       | Token-usage semantics                                  |
+| `lib/groupEvents` | Activity-feed grouping                                 |
+| `lib/jsonata`     | JSONata evaluation (template editor + engine share it) |
 
 Everything else under `lib/` — engine, DB, integrations, config — stays on the
 server. UI data crosses the boundary through **API routes** and the **`loaders/`**

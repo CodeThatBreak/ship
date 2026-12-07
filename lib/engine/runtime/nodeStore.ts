@@ -1,121 +1,97 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { type NodeStatus } from "../../db/rows";
-import { ConflictError } from "../../errors";
-import { NODE_STATUS } from "../constants/nodeStatus";
-import { processSingleton } from "../../singleton";
-import { appLayerConfig, mergeConfigLayers } from "../templates/nodeConfig";
-import type { TemplateGraph } from "../types/template";
-import { nodeRegistry } from "../nodes/registry";
-import { hookStore } from "./hookStore";
-import { nodeAttemptRegistry } from "./nodeAttemptRegistry";
-
-export type InsertNodeSnapshotsOptions = {
-  /** When true, provision wait_for webhook hooks per node (top-level flow create). */
-  provisionWebhookHooks?: boolean;
-  ts?: string;
-};
+import { db } from '../../db/app';
+import { type NodeStatus } from '../../db/constants/rowStatuses';
+import { NODE_STATUS } from '../constants/nodeStatus';
+import { appLayerConfig, mergeConfigLayers } from '../templates/nodeConfig';
+import type { TemplateGraph } from '../types/template';
+import type { QueryExecutor } from '../../db/database';
+import type { Prisma } from '@prisma/client';
+import { hookStore } from './hookStore';
+import type { InsertNodeSnapshotsOptions } from './types/nodeStore';
 
 /**
  * Node table access for engine orchestrators (flow engine, fan-out, reconciler).
- * Node kind implementations use {@link NodeSupport} instead.
+ * Node kind implementations use {@link NodeSupport} instead. Statusless
+ * after step 02: every status/attempt write belongs to the
+ * `TransitionAuthority` (`runtime/transitions/`); this class only reads node
+ * rows, inserts flow-creation snapshots (`[*] → pending`, the state
+ * machine's birth edge) and emits events. Constructed in `lib/composition`
+ * (decision Q9).
  */
 export class NodeStore {
-  idOf(flowId: string, nodeKey: string): string | null {
-    return db.get<{ id: string }>(
-      `SELECT id FROM nodes WHERE flow_id=? AND node_key=?`,
-      flowId,
-      nodeKey,
-    )?.id ?? null;
+  async idOf(flowId: string, nodeKey: string, tx?: QueryExecutor): Promise<string | null> {
+    const row = await (tx ?? db.prisma).node.findFirst({
+      where: { flowId, nodeKey },
+      select: { id: true },
+    });
+    return row?.id ?? null;
   }
 
-  statusOf(flowId: string, nodeKey: string): NodeStatus | null {
-    return db.get<{ status: NodeStatus }>(
-      `SELECT status FROM nodes WHERE flow_id=? AND node_key=?`,
-      flowId,
-      nodeKey,
-    )?.status ?? null;
+  async statusOf(flowId: string, nodeKey: string, tx?: QueryExecutor): Promise<NodeStatus | null> {
+    const row = await (tx ?? db.prisma).node.findFirst({
+      where: { flowId, nodeKey },
+      select: { status: true },
+    });
+    return row?.status ?? null;
   }
 
-  statusesOfFlow(flowId: string): NodeStatus[] {
-    return db.all<{ status: NodeStatus }>(`SELECT status FROM nodes WHERE flow_id=?`, flowId)
-      .map((n) => n.status);
+  async statusesOfFlow(flowId: string, tx?: QueryExecutor): Promise<NodeStatus[]> {
+    const rows = await (tx ?? db.prisma).node.findMany({
+      where: { flowId },
+      select: { status: true },
+    });
+    return rows.map(n => n.status);
   }
 
-  setStatus(flowId: string, nodeKey: string, status: NodeStatus): void {
-    db.run(
-      `UPDATE nodes SET status=?, updated_at=? WHERE flow_id=? AND node_key=?`,
-      status,
-      db.now(),
-      flowId,
-      nodeKey,
-    );
-    if (status !== NODE_STATUS.RUNNING) {
-      const nodeId = this.idOf(flowId, nodeKey);
-      if (nodeId) nodeAttemptRegistry.clear(nodeId);
-    }
-  }
-
-  /**
-   * Atomically move a node to `running` and stamp a fresh attempt token.
-   * Throws {@link ConflictError} when the node is not in one of `from`.
-   */
-  claim(flowId: string, nodeKey: string, from: readonly NodeStatus[]): string {
-    const attempt = db.uid("att_");
-    const marks = from.map(() => "?").join(",");
-    const { changes } = db.run(
-      `UPDATE nodes SET status = ?, attempt_id = ?, updated_at = ?
-       WHERE flow_id = ? AND node_key = ? AND status IN (${marks})`,
-      NODE_STATUS.RUNNING,
-      attempt,
-      db.now(),
-      flowId,
-      nodeKey,
-      ...from,
-    );
-    if (changes !== 1) {
-      throw new ConflictError(`Node ${nodeKey} is not in ${from.join("/")}`);
-    }
-    return attempt;
-  }
-
-  emitEvent(
+  async emitEvent(
     flowId: string,
     nodeKey: string | null,
     type: string,
     message: string,
     data?: Record<string, unknown>,
-  ): void {
-    const nodeId = nodeKey ? this.idOf(flowId, nodeKey) : null;
-    db.emitEvent(flowId, nodeId, type, message, data);
+    tx?: QueryExecutor
+  ): Promise<void> {
+    const nodeId = nodeKey ? await this.idOf(flowId, nodeKey, tx) : null;
+    await db.emitEvent(flowId, nodeId, type, message, data, tx);
   }
 
   /** Insert node rows from a template graph snapshot (flow / step / split create). */
-  insertSnapshots(flowId: string, graph: TemplateGraph, opts: InsertNodeSnapshotsOptions = {}): void {
-    const ts = opts.ts ?? db.now();
+  async insertSnapshots(
+    flowId: string,
+    graph: TemplateGraph,
+    opts: InsertNodeSnapshotsOptions = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<void> {
+    // CONSTRUCTION-CYCLE BREAK (step 02): the node registry statically imports
+    // the node kinds, whose base classes import the composition root for the
+    // shared `nodeSupport` — importing the registry here at module scope would
+    // loop `composition → nodeStore → registry → kinds → composition`. The
+    // lazy import resolves against the module cache on first use, after both
+    // sides of the cycle have finished evaluating.
+    const { nodeRegistry } = await import('../nodes/registry');
+    const client = tx ?? db.prisma;
+    const ts = opts.ts ? new Date(opts.ts) : new Date();
     for (const spec of graph.nodes) {
-      const def = nodeRegistry.resolve(spec.defKey, spec.key);
-      const config = mergeConfigLayers(def.defaultConfig(), appLayerConfig(def.key), spec.config);
-      db.run(
-        `INSERT INTO nodes (id,flow_id,node_key,type,label,config,join_mode,status,created_at,updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
-        db.uid("node_"),
-        flowId,
-        spec.key,
-        spec.defKey,
-        spec.label === def.label ? null : spec.label,
-        JSON.stringify(config),
-        spec.joinMode,
-        NODE_STATUS.PENDING,
-        ts,
-        ts,
-      );
-      if (opts.provisionWebhookHooks && spec.trigger.wait_for === "webhook") {
-        hookStore.ensureForNode(flowId, spec.key);
+      const def = await nodeRegistry.resolve(spec.defKey, spec.key);
+      const config = mergeConfigLayers(def.defaultConfig(), await appLayerConfig(def.key), spec.config);
+      await client.node.create({
+        data: {
+          id: db.uid('node_'),
+          flowId,
+          nodeKey: spec.key,
+          type: spec.defKey,
+          label: spec.label === def.label ? null : spec.label,
+          config: config as never,
+          joinMode: spec.joinMode,
+          status: NODE_STATUS.PENDING,
+          createdAt: ts,
+          updatedAt: ts,
+        },
+      });
+      if (opts.provisionWebhookHooks && spec.trigger.waitFor === 'webhook') {
+        await hookStore.ensureForNode(flowId, spec.key, tx);
       }
     }
   }
 }
-
-export const nodeStore = processSingleton("nodeStore", () => new NodeStore());

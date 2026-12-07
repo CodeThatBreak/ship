@@ -1,11 +1,11 @@
-import type { NextRequest } from "next/server";
-import { NextResponse } from "next/server";
+import type { NextRequest } from 'next/server';
+import { NextResponse } from 'next/server';
 
-import { LOCAL_API } from "./constants/localApi";
-import { evaluateLocalApiMiddleware } from "./localApiMiddleware";
+import { LOCAL_API } from './constants/localApi';
+import { evaluateLocalApiMiddleware } from './localApiMiddleware';
 
 export const middleware = (req: NextRequest): NextResponse => {
-  const expected = process.env[LOCAL_API.TOKEN_ENV]?.trim() ?? "";
+  const expected = process.env[LOCAL_API.TOKEN_ENV]?.trim() ?? '';
   const blocked = evaluateLocalApiMiddleware(req, expected);
   if (blocked) {
     return new NextResponse(blocked.body, {
@@ -17,5 +17,5 @@ export const middleware = (req: NextRequest): NextResponse => {
 };
 
 export const config = {
-  matcher: "/api/:path*",
+  matcher: '/api/:path*',
 };

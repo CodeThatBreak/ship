@@ -1,10 +1,10 @@
 #!/usr/bin/env node
 /** Expand @/components/templateEditor barrel imports to concrete modules. */
-import fs from "node:fs";
-import path from "node:path";
+import fs from 'node:fs';
+import path from 'node:path';
 
-const ROOT = path.resolve(import.meta.dirname, "..");
-const BASE = "@/components/templateEditor";
+const ROOT = path.resolve(import.meta.dirname, '..');
+const BASE = '@/components/templateEditor';
 
 /** @type {Record<string, string>} */
 const SYMBOL_TO_MODULE = {
@@ -28,7 +28,6 @@ const SYMBOL_TO_MODULE = {
   contractConfigSignature: `${BASE}/utils/contractRequest`,
   contractRelevantConfig: `${BASE}/utils/contractRequest`,
   nodeContractQueryOptions: `${BASE}/queries`,
-  describeTrigger: `${BASE}/types`,
   nodeLabel: `${BASE}/types`,
   nodeRelationships: `${BASE}/types`,
   isPlanDownstream: `${BASE}/types`,
@@ -52,7 +51,6 @@ const SYMBOL_TO_MODULE = {
   FlowSettingsBody: `${BASE}/FlowSettings`,
   RepoOption: `${BASE}/FlowSettings`,
   FlowSettingsDraft: `${BASE}/FlowSettings`,
-  FlowSettingsHook: `${BASE}/FlowSettings`,
   schemaRows: `${BASE}/variables`,
   Draft: `${BASE}/draft`,
   CanvasPosition: `${BASE}/draft`,
@@ -75,13 +73,13 @@ const SYMBOL_TO_MODULE = {
   TemplateValidationApi: `${BASE}/hooks/useTemplateValidation`,
 };
 
-const parseNamedImports = (clause) => {
+const parseNamedImports = clause => {
   const inner = clause.slice(1, -1);
-  return inner.split(",").flatMap((part) => {
+  return inner.split(',').flatMap(part => {
     const trimmed = part.trim();
     if (!trimmed) return [];
-    const isType = trimmed.startsWith("type ");
-    const cleaned = trimmed.replace(/^type\s+/, "").trim();
+    const isType = trimmed.startsWith('type ');
+    const cleaned = trimmed.replace(/^type\s+/, '').trim();
     const asMatch = cleaned.match(/^(\w+)\s+as\s+(\w+)$/);
     if (asMatch) {
       return [{ imported: asMatch[1], local: asMatch[2], isType }];
@@ -92,7 +90,7 @@ const parseNamedImports = (clause) => {
 
 const walk = (dir, acc = []) => {
   for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
-    if (ent.name === "node_modules" || ent.name === ".next") continue;
+    if (ent.name === 'node_modules' || ent.name === '.next') continue;
     const full = path.join(dir, ent.name);
     if (ent.isDirectory()) walk(full, acc);
     else if (/\.(ts|tsx)$/.test(ent.name)) acc.push(full);
@@ -100,9 +98,8 @@ const walk = (dir, acc = []) => {
   return acc;
 };
 
-const rewrite = (content) => {
-  const re =
-    /import\s+(type\s+)?(\{[^}]+\})\s+from\s+['"]@\/components\/templateEditor['"]\s*;?/g;
+const rewrite = content => {
+  const re = /import\s+(type\s+)?(\{[^}]+\})\s+from\s+['"]@\/components\/templateEditor['"]\s*;?/g;
   return content.replace(re, (full, typeKw, clause) => {
     const specs = parseNamedImports(clause);
     const byModule = new Map();
@@ -117,25 +114,25 @@ const rewrite = (content) => {
     }
     return [...byModule.entries()]
       .map(([mod, items]) => {
-        const allType = items.every((i) => i.isType);
+        const allType = items.every(i => i.isType);
         const inner = items
-          .map((i) => {
-            const prefix = i.isType ? "type " : "";
+          .map(i => {
+            const prefix = i.isType ? 'type ' : '';
             if (i.imported === i.local) return `${prefix}${i.imported}`;
             return `${prefix}${i.imported} as ${i.local}`;
           })
-          .join(", ");
+          .join(', ');
         return allType
-          ? `import type { ${inner.replace(/type /g, "")} } from "${mod}";`
+          ? `import type { ${inner.replace(/type /g, '')} } from "${mod}";`
           : `import { ${inner} } from "${mod}";`;
       })
-      .join("\n");
+      .join('\n');
   });
 };
 
 for (const abs of walk(ROOT)) {
-  const content = fs.readFileSync(abs, "utf8");
+  const content = fs.readFileSync(abs, 'utf8');
   const next = rewrite(content);
   if (next !== content) fs.writeFileSync(abs, next);
 }
-console.log("templateEditor barrel imports expanded.");
+console.log('templateEditor barrel imports expanded.');

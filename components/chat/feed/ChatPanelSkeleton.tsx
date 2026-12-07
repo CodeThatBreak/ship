@@ -5,11 +5,11 @@ import ChatFeedSkeleton from './ChatFeedSkeleton';
 
 /**
  * The chat rail's loading skeleton (AGENTS.md §2.8): mirrors the loaded
- * layout — the heading row (icon + title + caption), the tab strip, the
- * transcript feed and the composer with its model/send footer — same
+ * layout — the heading row (icon + title + caption), the optional tab strip,
+ * the transcript feed and the composer with its model/send footer — same
  * paddings, same element count.
  */
-export default function ChatPanelSkeleton() {
+export default function ChatPanelSkeleton({ showTabs = false }: { showTabs?: boolean }) {
   return (
     <div className="flex h-full min-h-0 flex-col">
       {/* heading — icon + title + truncated caption */}
@@ -19,12 +19,14 @@ export default function ChatPanelSkeleton() {
         <Skeleton className="h-3 w-32" />
       </div>
 
-      {/* conversation tabs — a row of pill shapes */}
-      <div className="shrink-0 flex items-center gap-1.5 pl-1 pr-4.5 pb-2">
-        <Skeleton className="h-6 w-20 rounded-full" />
-        <Skeleton className="h-6 w-16 rounded-full" />
-        <Skeleton className="h-6 w-24 rounded-full" />
-      </div>
+      {/* conversation tabs — only surfaces that supply threads render these */}
+      {showTabs && (
+        <div className="shrink-0 flex items-center gap-1.5 pl-1 pr-4.5 pb-2">
+          <Skeleton className="h-9 w-20 rounded-full" />
+          <Skeleton className="h-9 w-16 rounded-full" />
+          <Skeleton className="h-9 w-24 rounded-full" />
+        </div>
+      )}
 
       <ChatFeedSkeleton />
 

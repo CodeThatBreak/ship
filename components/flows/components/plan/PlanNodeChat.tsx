@@ -1,43 +1,22 @@
 'use client';
-import { useMemo } from 'react';
 import ChatPanel from '@/components/chat/feed/ChatPanel';
 import ChatPanelSkeleton from '@/components/chat/feed/ChatPanelSkeleton';
-import { useNodePanel, useNodeChatBindings } from '../../panels';
-import { usePlanComposer } from './hooks/usePlanComposer/planComposerExports';
-import type { BranchPlan } from './types/planTypes';
-
-import { MAIN_THREAD_CONFIG, REFINE_HINT } from './constants/thread';
+import { InputWaitHint } from '@/components/flows/components/InputWaitHint';
+import { FLOW_ACTION } from '@/constants/flow';
+import { useNodePanel } from '../../panels/context';
+import { useNodeChatBindings } from '../../panels/hooks/useNodeChatBindings';
+import { usePlanComposer } from './hooks/usePlanComposer/usePlanComposer';
 
 /**
- * The plan node's chat rail (docs/architecture/plan-unified-turns.md): main
- * and branch conversation tabs; sends always go through `POST /chat` with
- * optional `thread`. The factory only renders this rail when
- * `capabilities.chatMode === 'plan'`.
+ * The plan node's chat rail (docs/architecture/plan-unified-turns.md): a single
+ * whole-plan conversation; sends always go through `POST /chat`. The factory
+ * only renders this rail when `capabilities.chatMode === 'plan'`.
  */
 export default function PlanNodeChat() {
-  const { flow, node, events, modelChoice, setModelChoice } = useNodePanel();
+  const { flow, node, events, modelChoice, setModelChoice, action, actionPending } = useNodePanel();
   const { busy, nodeKeysByNodeId, nodeStatusByNodeId } = useNodeChatBindings();
 
-  // Todo: Add a generic in usePaneNode
-  const branches = node.output?.branches as BranchPlan[] | null;
-  const threads = useMemo(() => {
-    // If there are not branches, we don't need to show threads
-    if (!branches?.length) return [];
-
-    return [
-      MAIN_THREAD_CONFIG,
-      ...branches.map(({ name }) => ({
-        id: name,
-        label: name,
-        emptyTitle: `Refine the “${name}” sub-plan`,
-        emptyDescription: REFINE_HINT,
-      })),
-    ];
-  }, [branches]);
-
-  const { activeThreadId, prompts, chatInputRef, onAction, isPromptsLoading } = usePlanComposer({
-    flowId: flow.id,
-  });
+  const { prompts, isPromptsLoading } = usePlanComposer({ flowId: flow.id });
 
   if (isPromptsLoading) {
     return <ChatPanelSkeleton />;
@@ -45,10 +24,10 @@ export default function PlanNodeChat() {
 
   return (
     <ChatPanel
-      initialDraft={prompts?.[node.node_key]}
+      initialDraft={prompts?.[node.nodeKey]}
       flowId={flow.id}
-      nodeKey={node.node_key}
-      nodeLabel={node.label ?? node.template_name ?? node.node_key}
+      nodeKey={node.nodeKey}
+      nodeLabel={node.label ?? node.templateName ?? node.nodeKey}
       capabilities={node.capabilities}
       busy={busy}
       events={events}
@@ -56,10 +35,11 @@ export default function PlanNodeChat() {
       nodeStatusByNodeId={nodeStatusByNodeId}
       modelChoice={modelChoice}
       setModelChoice={setModelChoice}
-      threads={threads}
-      activeThreadId={activeThreadId ?? undefined}
-      onAction={onAction}
-      chatInputRef={chatInputRef}
+      onStop={() => action(FLOW_ACTION.CANCEL, { nodeKey: node.nodeKey })}
+      stopDisabled={actionPending}
+      // the input hold's hint rides the caption slot — hidden unless the node
+      // is `waiting` with an input_request question artifact (§3.8)
+      caption={<InputWaitHint node={node} />}
     />
   );
 }

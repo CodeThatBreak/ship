@@ -1,11 +1,11 @@
-"use client";
-import { RefreshCw, XCircle } from "lucide-react";
-import { GeneralSection } from "./GeneralSection";
-import { GeneralSettingsSkeleton } from "../components/GeneralSettingsSkeleton";
-import { useSettingsPageError } from "../hooks/useSettingsPageError";
-import { useSettingsQuery } from "../hooks/useSettingsQuery";
-import { Alert } from "@/components/ui/alert";
-import { Button } from "@/components/ui/button";
+'use client';
+import { RefreshCw, XCircle } from 'lucide-react';
+import { GeneralSection } from './GeneralSection';
+import { GeneralSettingsSkeleton } from '../components/GeneralSettingsSkeleton';
+import { useSettingsPageError } from '../hooks/useSettingsPageError';
+import { useSettingsQuery } from '../hooks/useSettingsQuery';
+import { Alert } from '@/components/ui/alert';
+import { Button } from '@/components/ui/button';
 
 /**
  * Settings → General client island — hydrates the prefetched settings query
@@ -51,9 +51,7 @@ export const GeneralSettingsPage = () => {
       ) : isError ? null : settings ? (
         <GeneralSection settings={settings} onError={onError} />
       ) : (
-        <p className="text-muted-foreground text-[13px]">
-          Settings are unavailable right now — try reloading.
-        </p>
+        <p className="text-muted-foreground text-[13px]">Settings are unavailable right now — try reloading.</p>
       )}
     </div>
   );

@@ -1,72 +1,58 @@
-import { describe, expect, it } from "vitest";
-import { assignDatabasePath, createIsolatedDatabasePath } from "../../../tests/helpers/inMemoryDb";
+import { describe, expect, it } from 'vitest';
 
-assignDatabasePath(createIsolatedDatabasePath("devflow-hook-store-"));
+const { db } = await import('../../db/app');
+const { hookStore } = await import('./hookStore');
+const { maskHookSecret } = await import('./hookStore/utils/maskHookSecret');
 
-const { db } = await import("../../db/app");
-const { hookStore, maskHookSecret } = await import("./hookStore");
-
-describe("maskHookSecret (CR-254)", () => {
-  it("masks hook secrets for flow snapshots", () => {
-    expect(maskHookSecret("whsec_abcdefghijklmnop")).toBe("••••mnop");
+describe('maskHookSecret (CR-254)', () => {
+  it('masks hook secrets for flow snapshots', () => {
+    expect(maskHookSecret('whsec_abcdefghijklmnop')).toBe('••••mnop');
   });
 });
 
-describe("HookStore delivery dedup", () => {
-  it("does not record webhook-id until markDeliverySeen (CR-043)", () => {
-    const hookId = db.uid("hk_");
-    db.run(
-      `INSERT INTO hooks (id,template_id,flow_id,node_key,secret,filter,created_at)
-       VALUES (?,NULL,NULL,NULL,?,NULL,?)`,
-      hookId, "whsec_test", db.now(),
-    );
-    const deliveryId = "msg_retry_1";
+describe('HookStore verify fallback', () => {
+  const hookId = db.uid('hk_');
+  const secret = 'whsec_fallback_test';
 
-    expect(hookStore.isDeliverySeen(hookId, deliveryId)).toBe(false);
-    expect(hookStore.isDeliverySeen(hookId, deliveryId)).toBe(false);
+  const hookFixture = db.prisma.hook
+    .create({
+      data: {
+        id: hookId,
+        secret,
+        createdAt: new Date(),
+      },
+    })
+    .then(() => hookStore.hook(hookId));
+  const hookOf = async () => {
+    const hook = await hookFixture;
+    if (!hook) throw new Error('hook fixture missing');
+    return hook;
+  };
 
-    hookStore.markDeliverySeen(hookId, deliveryId);
-    expect(hookStore.isDeliverySeen(hookId, deliveryId)).toBe(true);
-  });
-});
-
-describe("HookStore verify fallback", () => {
-  const hookId = db.uid("hk_");
-  const secret = "whsec_fallback_test";
-
-  db.run(
-    `INSERT INTO hooks (id,template_id,flow_id,node_key,secret,filter,created_at)
-     VALUES (?,NULL,NULL,NULL,?,NULL,?)`,
-    hookId, secret, db.now(),
-  );
-
-  const hook = hookStore.hook(hookId);
-  if (!hook) throw new Error("hook fixture missing");
-
-  it("rejects x-devflow-secret without webhook-id (CR-196)", () => {
+  it('rejects x-devflow-secret without webhook-id (CR-196)', async () => {
     const headers = new Headers({
-      "x-devflow-secret": secret,
-      "webhook-timestamp": String(Math.floor(Date.now() / 1000)),
+      'x-devflow-secret': secret,
+      'webhook-timestamp': String(Math.floor(Date.now() / 1000)),
     });
-    expect(hookStore.verify(hook, "{}", headers).ok).toBe(false);
+    expect(hookStore.verify(await hookOf(), '{}', headers).ok).toBe(false);
   });
 
-  it("rejects stale webhook-timestamp on the fallback path (CR-196)", () => {
+  it('rejects stale webhook-timestamp on the fallback path (CR-196)', async () => {
     const staleSec = Math.floor(Date.now() / 1000) - 3600;
     const headers = new Headers({
-      "x-devflow-secret": secret,
-      "webhook-id": "msg_stale",
-      "webhook-timestamp": String(staleSec),
+      'x-devflow-secret': secret,
+      'webhook-id': 'msg_stale',
+      'webhook-timestamp': String(staleSec),
     });
-    expect(hookStore.verify(hook, "{}", headers).ok).toBe(false);
+    expect(hookStore.verify(await hookOf(), '{}', headers).ok).toBe(false);
   });
 
-  it("accepts fallback deliveries with id, fresh timestamp, and secret", () => {
+  it('accepts fallback deliveries with id, fresh timestamp, and secret', async () => {
     const headers = new Headers({
-      "x-devflow-secret": secret,
-      "webhook-id": "msg_ok",
-      "webhook-timestamp": String(Math.floor(Date.now() / 1000)),
+      'x-devflow-secret': secret,
+      'webhook-id': 'msg_ok',
+      'webhook-timestamp': String(Math.floor(Date.now() / 1000)),
     });
-    expect(hookStore.verify(hook, "{}", headers)).toEqual({ ok: true });
+    expect(hookStore.verify(await hookOf(), '{}', headers)).toEqual({ ok: true });
   });
 });

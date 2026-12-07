@@ -59,7 +59,7 @@ export default function RunSectionRow({ section }: { section: RunSection }) {
         </TraceCollapsibleTrigger>
         <TraceCollapsibleContent keepMounted>
           <Trace>
-            {section.items.map((it) => (
+            {section.items.map(it => (
               <FeedItemRow key={feedItemKey(it)} item={it} active={section.active} />
             ))}
           </Trace>

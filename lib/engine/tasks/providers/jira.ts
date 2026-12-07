@@ -1,29 +1,30 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { Task } from "../../../db/rows";
-import { UpstreamError, ValidationError } from "../../../errors";
-import { baseUrlOverrideRequiresToken } from "../../../integrations/instanceCredentialPolicy";
-import { truncateUpstreamBody } from '../../ports/gitHostErrors';
-import { AdfRenderer } from "../../../integrations/jira/adfRenderer";
-import { jiraAuthHeaders, jiraMyselfPath, jiraSearchPath } from "../../../integrations/jira/apiProfile";
-import { JIRA_HTTP_TIMEOUT_MS } from "../../../integrations/jira/constants";
-import { jira } from "../../../integrations/jira/singleton";
-import { maskToken } from "../../../integrations/jira/service";
+import { db } from '../../../db/app';
+import type { JiraInstance, Task } from '../../../db/rows';
+import { jsonInput } from '@/lib/db/ormRowHelpers';
+import { UpstreamError, ValidationError } from '../../../errors';
+import { baseUrlOverrideRequiresToken } from '../../../integrations/instanceCredentialPolicy';
+import { truncateUpstreamBody } from '../../ports/utils/upstreamErrorText';
+import { AdfRenderer } from '../../../integrations/jira/adfRenderer';
 import {
-  TaskProvider,
-  type LiveTask,
-  type LiveTaskFilters,
-  type ProviderInstance,
-  type TaskField,
-  type TaskInstanceStore,
-} from "../taskProvider";
+  jiraAuthHeaders,
+  jiraMyselfPath,
+  jiraSearchPath,
+  type JiraAuthMode,
+} from '../../../integrations/jira/apiProfile';
+import { JIRA_HTTP_TIMEOUT_MS } from '../../../integrations/jira/constants';
+import { jira } from '../../../integrations/jira/singleton';
+import { maskToken } from '../../../integrations/jira/service';
+import { TaskProvider } from '../taskProvider';
+import type { LiveTask, LiveTaskFilters, ProviderInstance, TaskField, TaskInstanceStore } from '../types/taskProvider';
+import type { JiraIssue } from './jira/types/jiraIssue';
 
 /**
  * The Jira task provider — moved verbatim from lib/integrations/jira.ts
- * (Phase 2): the transport (Basic auth + REST calls), ADF→text, PRD
- * extraction, figma-link scan, and the upsert-into-`tasks` materialization
- * live in one class so there is a single source of truth for jira task logic.
+ * (Phase 2): the transport (Basic auth + REST calls), ADF→text, and the
+ * upsert-into-`tasks` materialization live in one class so there is a single
+ * source of truth for jira task logic.
  *
  * Credentials come from the registered Jira instances (Settings →
  * Integrations → Task; DB-backed, no env fallback). Storage: tasks are NOT
@@ -31,34 +32,33 @@ import {
  * (`liveFetch`, cached by /api/tasks/live). A row is only upserted via
  * `upsertLive` when a build starts (the flow engine needs the row for FK +
  * context hydration). Common columns carry the shared task contract;
- * jira-only payload (PRD text, figma links) lives in the `fields` JSON
- * column (`fields.prd`, `fields.figma_urls`) — the context hydration reads
- * them through the `Task` transform.
+ * jira currently keeps no provider-specific payload in the `fields` JSON
+ * column — the agent context hydrates from the common columns (summary,
+ * full description, …) through the `Task` transform.
  */
 export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore {
-  readonly kind = "jira";
-  readonly label = "Jira";
+  readonly kind = 'jira';
+  readonly label = 'Jira';
 
   /** The {{task.*}} vocabulary this type exposes (Phase-3 lint vocabulary). */
   readonly contextFields: TaskField[] = [
-    { key: "key", label: "Key", type: "string", required: true },
-    { key: "summary", label: "Summary", type: "string", required: true },
-    { key: "description", label: "Description", type: "string" },
-    { key: "prd", label: "PRD", type: "string" },
-    { key: "status", label: "Status", type: "string" },
-    { key: "priority", label: "Priority", type: "string" },
-    { key: "issue_type", label: "Issue type", type: "string" },
-    { key: "figma_urls", label: "Figma designs", type: "array" },
-    { key: "repo_url", label: "Repo URL", type: "string" },
+    { key: 'key', label: 'Key', type: 'string', required: true },
+    { key: 'summary', label: 'Summary', type: 'string', required: true },
+    { key: 'description', label: 'Description', type: 'string' },
+    { key: 'status', label: 'Status', type: 'string' },
+    { key: 'priority', label: 'Priority', type: 'string' },
+    { key: 'issue_type', label: 'Issue type', type: 'string' },
+    { key: 'repo_url', label: 'Repo URL', type: 'string' },
   ];
 
-  override configured(): boolean {
+  override async configured(): Promise<boolean> {
     return jira.configured();
   }
 
   /** The issue's external deep link (stored link wins; instance baseUrl as fallback). */
-  externalUrl(task: Task): string {
-    return task.externalUrl || `${jira.active()?.base_url ?? ""}/browse/${task.key}`;
+  override async externalUrl(task: Task): Promise<string> {
+    const inst = await jira.active();
+    return task.externalUrl || `${inst?.baseUrl ?? ''}/browse/${task.key}`;
   }
 
   /** ── instance registry (Settings → Integrations → Task) ────────────────── */
@@ -67,51 +67,70 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     return this;
   }
 
-  instances(): ProviderInstance[] {
-    return jira.listInstances().map(({ id, name, base_url, email }) => ({
-      id, name, baseUrl: base_url, email, tokenMasked: "••••",
+  async instances(): Promise<ProviderInstance[]> {
+    const list = await jira.listInstances();
+    return list.map(({ id, name, baseUrl, email }) => ({
+      id,
+      name,
+      baseUrl,
+      email,
+      tokenMasked: '••••',
     }));
   }
 
-  addInstance(input: { name?: string | null; baseUrl: string; email?: string; token: string }): ProviderInstance {
-    const inst = jira.addInstance({
+  async addInstance(input: {
+    name?: string | null;
+    baseUrl: string;
+    email?: string;
+    token: string;
+  }): Promise<ProviderInstance> {
+    const inst = await jira.addInstance({
       name: input.name ?? undefined,
-      base_url: input.baseUrl,
-      email: input.email ?? "",
+      baseUrl: input.baseUrl,
+      email: input.email ?? '',
       token: input.token,
     });
-    return { id: inst.id, name: inst.name, baseUrl: inst.base_url, email: inst.email, tokenMasked: maskToken(inst.token) };
+    return {
+      id: inst.id,
+      name: inst.name,
+      baseUrl: inst.baseUrl,
+      email: inst.email,
+      tokenMasked: maskToken(inst.token),
+    };
   }
 
-  updateInstance(id: string, input: { name?: string | null; baseUrl?: string; email?: string; token?: string }): void {
-    const existing = jira.getInstance(id);
+  async updateInstance(
+    id: string,
+    input: { name?: string | null; baseUrl?: string; email?: string; token?: string }
+  ): Promise<void> {
+    const existing = await jira.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);
-    if (baseUrlOverrideRequiresToken(existing.base_url, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+    if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
+      throw new ValidationError('token is required when overriding baseUrl');
     }
-    jira.updateInstance(id, {
+    await jira.updateInstance(id, {
       name: input.name,
-      base_url: input.baseUrl,
+      baseUrl: input.baseUrl,
       email: input.email,
       token: input.token,
     });
   }
 
-  removeInstance(id: string): void {
-    jira.deleteInstance(id);
+  async removeInstance(id: string): Promise<void> {
+    await jira.deleteInstance(id);
   }
 
   async testInstance(
     id: string,
     input: { baseUrl?: string; email?: string; token?: string } = {}
   ): Promise<{ ok: boolean; detail: string }> {
-    const existing = jira.getInstance(id);
+    const existing = await jira.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);
-    if (baseUrlOverrideRequiresToken(existing.base_url, input.baseUrl, input.token)) {
-      throw new ValidationError("token is required when overriding baseUrl");
+    if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
+      throw new ValidationError('token is required when overriding baseUrl');
     }
     return jira.testInstance(
-      input.baseUrl ?? existing.base_url,
+      input.baseUrl ?? existing.baseUrl,
       input.email ?? existing.email,
       input.token?.trim() || existing.token
     );
@@ -126,7 +145,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     const jql = this.jqlFor(filters);
     const issues = await this.fetchByJql(jql);
     const withParents = await this.expandParents(issues);
-    return withParents.map((issue) => this.toLive(issue));
+    return withParents.map(issue => this.toLive(issue));
   }
 
   /**
@@ -137,40 +156,34 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
    * them alongside the matched issues as top-level container rows.
    */
   private async expandParents(issues: JiraIssue[]): Promise<JiraIssue[]> {
-    const byKey = new Map(issues.map((i) => [i.key, i]));
-    let frontier = issues
-      .map((i) => i.parentKey)
-      .filter((k) => k && !byKey.has(k));
+    const byKey = new Map(issues.map(i => [i.key, i]));
+    let frontier = issues.map(i => i.parentKey).filter(k => k && !byKey.has(k));
     for (let depth = 0; depth < 5 && frontier.length; depth++) {
-      const batch = [...new Set(frontier)].filter((k) => !byKey.has(k)).slice(0, 50);
+      const batch = [...new Set(frontier)].filter(k => !byKey.has(k)).slice(0, 50);
       if (!batch.length) break;
-      const parents = await this.fetchByJql(
-        `key in (${batch.map((k) => JSON.stringify(k)).join(",")})`,
-      );
+      const parents = await this.fetchByJql(`key in (${batch.map(k => JSON.stringify(k)).join(',')})`);
       if (!parents.length) break;
       for (const p of parents) byKey.set(p.key, p);
-      frontier = parents.map((p) => p.parentKey);
+      frontier = parents.map(p => p.parentKey);
     }
     return [...byKey.values()];
   }
 
   /** Structured filters → JQL. No filters = your assigned, not-done issues. */
   private jqlFor({ assignee, statusCategory, text }: LiveTaskFilters): string {
-    const parts: string[] = [
-      assignee === "any" ? "assignee IS NOT EMPTY" : "assignee = currentUser()",
-    ];
+    const parts: string[] = [assignee === 'any' ? 'assignee IS NOT EMPTY' : 'assignee = currentUser()'];
     if (!statusCategory && !text?.trim()) {
       // default view: only open work
-      parts.push("statusCategory != Done");
+      parts.push('statusCategory != Done');
     } else if (statusCategory) {
       parts.push(`statusCategory = ${JSON.stringify(statusCategory)}`);
     }
     if (text?.trim()) parts.push(`text ~ ${JSON.stringify(text.trim())}`);
-    return `${parts.join(" AND ")} ORDER BY updated DESC`;
+    return `${parts.join(' AND ')} ORDER BY updated DESC`;
   }
 
   /** Store one live task in the `tasks` table (idempotent on key). */
-  override upsertLive(task: LiveTask): string {
+  override async upsertLive(task: LiveTask): Promise<string> {
     const issue: JiraIssue = {
       id: task.id,
       key: task.key,
@@ -179,10 +192,6 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       status: task.status,
       issueType: task.issueType,
       priority: task.priority,
-      prdText: typeof task.fields.prd === "string" ? task.fields.prd : "",
-      figmaUrls: Array.isArray(task.fields.figma_urls)
-        ? (task.fields.figma_urls as string[])
-        : [],
       externalUrl: task.externalUrl,
       parentKey: task.parentKey,
       raw: task.raw,
@@ -203,67 +212,61 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       priority: issue.priority,
       externalUrl: issue.externalUrl,
       parentKey: issue.parentKey,
-      fields: { prd: issue.prdText, figma_urls: issue.figmaUrls },
+      fields: {},
       raw: issue.raw,
     };
   }
 
   // ── transport + normalization (single source of truth for jira logic) ────
 
-  private headers(): HeadersInit {
-    const inst = jira.active();
-    if (!inst) return { Accept: "application/json" };
-    return jiraAuthHeaders(inst, jira.authMode(inst));
+  private async headers(): Promise<HeadersInit> {
+    const inst = await jira.active();
+    if (!inst) return { Accept: 'application/json' };
+    return jiraAuthHeaders(inst, await jira.authMode(inst));
   }
 
-  /** Heuristically split a PRD out of the description. */
-  private extractPrd(desc: string): string {
-    const m = desc.match(/(?:^|\n)#+\s*(PRD|Product Requirements|Requirements)[\s\S]*/i);
-    return m ? m[0].trim() : desc;
-  }
-
-  private normalize(issue: { id: string | number; key: string; fields?: Record<string, unknown> }): JiraIssue {
+  private async normalize(issue: {
+    id: string | number;
+    key: string;
+    fields?: Record<string, unknown>;
+  }): Promise<JiraIssue> {
     const f = issue.fields ?? {};
-    const descText =
-      typeof f.description === "string" ? f.description : AdfRenderer.toText(f.description);
-    const summary = typeof f.summary === "string" ? f.summary : "";
-    const full = `${summary}\n${descText}`;
-    const figma = Array.from(new Set(full.match(FIGMA_RE) ?? []));
+    const descText = typeof f.description === 'string' ? f.description : AdfRenderer.toText(f.description);
+    const summary = typeof f.summary === 'string' ? f.summary : '';
     const statusObj = f.status as { name?: string } | undefined;
     const typeObj = f.issuetype as { name?: string } | undefined;
     const priorityObj = f.priority as { name?: string } | undefined;
     const parentObj = f.parent as { key?: string } | undefined;
+    const inst = await jira.active();
     return {
       id: String(issue.id),
       key: issue.key,
       summary,
       description: descText,
-      status: statusObj?.name ?? "",
-      issueType: typeObj?.name ?? "",
-      priority: priorityObj?.name ?? "",
-      prdText: this.extractPrd(descText || summary || ""),
-      figmaUrls: figma,
-      externalUrl: `${jira.active()?.base_url ?? ""}/browse/${issue.key}`,
-      parentKey: parentObj?.key ?? "",
+      status: statusObj?.name ?? '',
+      issueType: typeObj?.name ?? '',
+      priority: priorityObj?.name ?? '',
+      externalUrl: `${inst?.baseUrl ?? ''}/browse/${issue.key}`,
+      parentKey: parentObj?.key ?? '',
       raw: issue,
     };
   }
 
   private async fetchByJql(jql: string): Promise<JiraIssue[]> {
-    const inst = jira.active();
+    const inst = await jira.active();
     if (!inst) return [];
-    const mode = jira.authMode(inst);
-    const url = `${inst.base_url}${jiraSearchPath(mode)}?jql=${encodeURIComponent(
-      jql,
+    const mode = await jira.authMode(inst);
+    const url = `${inst.baseUrl}${jiraSearchPath(mode)}?jql=${encodeURIComponent(
+      jql
     )}&maxResults=50&fields=summary,description,status,issuetype,priority,parent`;
     const res = await fetch(url, {
-      headers: this.headers(),
+      headers: await this.headers(),
       signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
     });
     if (!res.ok) {
       throw new UpstreamError(
         `Jira search failed (${res.status}): ${truncateUpstreamBody(await res.text())}`,
-        res.status,
+        res.status
       );
     }
     const data = (await res.json()) as { issues?: unknown[] };
@@ -271,67 +274,74 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     if (rawIssues.length === 0) {
       await this.assertAuthenticated(inst, mode);
     }
-    return rawIssues.map((i) =>
-      this.normalize(i as { id: string | number; key: string; fields?: Record<string, unknown> }),
-    );
+    const issues: JiraIssue[] = [];
+    for (const i of rawIssues) {
+      issues.push(await this.normalize(i as { id: string | number; key: string; fields?: Record<string, unknown> }));
+    }
+    return issues;
   }
 
   /** Jira search can return 200 with an empty list when auth is invalid — verify /myself. */
-  private async assertAuthenticated(
-    inst: NonNullable<ReturnType<typeof jira.active>>,
-    mode: ReturnType<typeof jira.authMode>,
-  ): Promise<void> {
-    const myselfRes = await fetch(`${inst.base_url}${jiraMyselfPath(mode)}`, {
-      headers: this.headers(),
+  private async assertAuthenticated(inst: JiraInstance, mode: JiraAuthMode): Promise<void> {
+    const myselfRes = await fetch(`${inst.baseUrl}${jiraMyselfPath(mode)}`, {
+      headers: await this.headers(),
       signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
     });
     if (myselfRes.ok) return;
     throw new UpstreamError(
       `Jira authentication failed (${myselfRes.status}): ${truncateUpstreamBody(await myselfRes.text())}`,
-      myselfRes.status,
+      myselfRes.status
     );
   }
 
   /** Upsert one issue as a task row (idempotent on key) and return its row id. */
-  private upsert(issue: JiraIssue, ts: string): string {
-    const fields = JSON.stringify({ prd: issue.prdText, figma_urls: issue.figmaUrls });
-    const existing = db.get<{ id: string }>(`SELECT id FROM tasks WHERE key=?`, issue.key);
+  private async upsert(issue: JiraIssue, ts: string): Promise<string> {
+    // JSONB column: bind the payload object directly (no JSON.stringify).
+    // Jira keeps no provider-specific payload — the common columns carry
+    // everything the engine hydrates.
+    const fields = {};
+    const existing = await db.prisma.task.findFirst({ where: { key: issue.key }, select: { id: true } });
     if (existing) {
-      db.run(
-        `UPDATE tasks SET summary=?,description=?,status=?,issue_type=?,priority=?,external_url=?,parent_key=?,raw=?,fields=?,synced_at=? WHERE key=?`,
-        issue.summary, issue.description, issue.status, issue.issueType, issue.priority,
-        issue.externalUrl, issue.parentKey || null,
-        JSON.stringify(issue.raw), fields, ts, issue.key
-      );
+      await db.prisma.task.updateMany({
+        where: { key: issue.key },
+        data: {
+          summary: issue.summary,
+          description: issue.description,
+          status: issue.status,
+          issueType: issue.issueType,
+          priority: issue.priority,
+          externalUrl: issue.externalUrl,
+          parentKey: issue.parentKey || null,
+          raw: JSON.stringify(issue.raw),
+          fields: jsonInput(fields),
+          syncedAt: ts,
+        },
+      });
       return existing.id;
     }
-    db.run(
-      `INSERT INTO tasks (id,key,summary,description,status,issue_type,priority,repo_url,parent_key,external_url,raw,fields,type,synced_at)
-       VALUES (?,?,?,?,?,?,?,?,?,?,?,?,'jira',?)`,
-      db.uid("task_"), issue.key, issue.summary, issue.description, issue.status, issue.issueType,
-      issue.priority, null,
-      issue.parentKey || null, issue.externalUrl, JSON.stringify(issue.raw), fields, ts
-    );
-    const row = db.get<{ id: string }>(`SELECT id FROM tasks WHERE key=?`, issue.key);
+    await db.prisma.task.createMany({
+      data: [
+        {
+          id: db.uid('task_'),
+          key: issue.key,
+          summary: issue.summary,
+          description: issue.description,
+          status: issue.status,
+          issueType: issue.issueType,
+          priority: issue.priority,
+          repoUrl: null,
+          parentKey: issue.parentKey || null,
+          externalUrl: issue.externalUrl,
+          raw: JSON.stringify(issue.raw),
+          fields: jsonInput(fields),
+          type: 'jira',
+          syncedAt: ts,
+        },
+      ],
+      skipDuplicates: true,
+    });
+    const row = await db.prisma.task.findFirst({ where: { key: issue.key }, select: { id: true } });
     if (!row) throw new Error(`failed to insert task row for ${issue.key}`);
     return row.id;
   }
 }
-
-export interface JiraIssue {
-  id: string;
-  key: string;
-  summary: string;
-  description: string;
-  status: string;
-  issueType: string;
-  priority: string;
-  prdText: string;
-  figmaUrls: string[];
-  externalUrl: string;
-  /** Parent issue key when this is a sub-task (e.g. a story's child). */
-  parentKey: string;
-  raw: unknown;
-}
-
-const FIGMA_RE = /https?:\/\/(?:www\.)?figma\.com\/[^\s)\]"']+/g;

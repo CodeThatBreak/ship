@@ -1,17 +1,20 @@
 'use client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { resolveCockpitSelectedKey } from './utils/resolveCockpitSelection';
+import { resolveCockpitSelectedKey, runningNodeKeysOf } from './utils/resolveCockpitSelection';
 import { useQueryClient } from '@tanstack/react-query';
 import WorkflowGraph from '../workflowGraph/WorkflowGraph';
-import NodePanel from '../panels/NodePanel';
-import FlowHeader from '../components/FlowHeader';
+import NodePanel from '../panels/components/node/NodePanel';
+import FlowHeader from '../components/flowHeader/FlowHeader';
 import { Button } from '@/components/ui/button';
+import { FLOW_ACTION } from '@/constants/flow';
 import { queryKeys } from '@/constants/queryKeys';
 import type { FlowData, Node } from '@/types/flow';
-import { useFlowMutation } from '../mutations/useFlowMutation';
+import { useFlowMutation } from '../hooks/useFlowMutation';
+import { NOTIFICATION_TOGGLE_STATE } from '../notifications/constants/nodeNotifications';
+import { useDesktopNotificationToggle } from '../notifications/hooks/useDesktopNotificationToggle';
+import { useNodeCompletionNotifications } from '../notifications/hooks/useNodeCompletionNotifications';
 import { useFlowData } from './hooks/useFlowData';
 import { useFlowEvents } from './hooks/useFlowEvents';
-import { fanoutProgressOf } from './fanoutProgress';
 
 /**
  * The flow cockpit's client island (§2.1 server/client split): the server page
@@ -37,6 +40,18 @@ export default function FlowCockpit({
   const flow: FlowData = flowQuery.data ?? initialFlow;
   const { events, caughtUp } = useFlowEvents(flowId);
 
+  // Desktop alerts for finished nodes: the bell in the header owns the
+  // preference, this watcher reacts to nodes that move into done/failed while
+  // the cockpit is open (a node already finished when the page opened is quiet).
+  const notificationToggle = useDesktopNotificationToggle();
+  const notificationsEnabled = notificationToggle.state === NOTIFICATION_TOGGLE_STATE.ON;
+  useNodeCompletionNotifications({
+    flowId,
+    taskKey: flow.task.key,
+    nodes: flow.nodes,
+    enabled: notificationsEnabled,
+  });
+
   // New events after the tail snapshot — refresh flow detail once per new tail id (CR-119).
   const lastEventId = events.at(-1)?.id;
   useEffect(() => {
@@ -47,27 +62,38 @@ export default function FlowCockpit({
   // default selection = the first node in graph order (the flow's entry) —
   // nodes arrive pre-sorted; the user picks from there
   //
-  // empty `selected` follows current_node; once the user clicks a node, `selected`
+  // empty `selected` follows the running node (derived from node statuses —
+  // the first in graph order wins); once the user clicks a node, `selected`
   // holds that key so polling doesn't yank the view back to whatever is running
   const [selected, setSelected] = useState('');
-  const resolvedSelectedKey = resolveCockpitSelectedKey(selected, flow.current_node);
+  const resolvedSelectedKey = resolveCockpitSelectedKey(selected, flow.nodes);
+  const runningNodeKeys = useMemo(() => runningNodeKeysOf(flow.nodes), [flow.nodes]);
 
   const node = useMemo(
-    () => flow.nodes.find((n: Node) => n.node_key === resolvedSelectedKey) ?? flow.nodes[0],
+    () => flow.nodes.find((n: Node) => n.nodeKey === resolvedSelectedKey) ?? flow.nodes[0],
     [flow.nodes, resolvedSelectedKey]
   );
 
   const flowAction = useFlowMutation({ flowId });
+  const resetFlowAction = flowAction.reset;
+  const currentNodeKey = node ? node.nodeKey : '';
+  const selectNode = useCallback(
+    (nodeKey: string) => {
+      if (nodeKey === currentNodeKey) return;
+      setSelected(nodeKey);
+      resetFlowAction();
+    },
+    [currentNodeKey, resetFlowAction]
+  );
   const action = useCallback(
     (act: string, body?: Record<string, unknown>) => {
       flowAction.mutate({ action: act, ...body });
     },
-    [flowAction],
+    [flowAction]
   );
   const actionAsync = useCallback(
-    (act: string, body?: Record<string, unknown>) =>
-      flowAction.mutateAsync({ action: act, ...body }),
-    [flowAction],
+    (act: string, body?: Record<string, unknown>) => flowAction.mutateAsync({ action: act, ...body }),
+    [flowAction]
   );
   const resetAction = useCallback(() => {
     flowAction.reset();
@@ -79,15 +105,13 @@ export default function FlowCockpit({
     }
     flowAction.reset();
   }, [flowAction]);
-
-  // plan fan-out: per-node step rollup for the graph subtitle (plain compute —
-  // it derives straight from the attached plan-step state)
-  const fanout = useMemo(() => fanoutProgressOf(flow), [flow]);
+  const stopRun = useCallback(() => {
+    void Promise.allSettled([...runningNodeKeys].map(nodeKey => actionAsync(FLOW_ACTION.CANCEL, { nodeKey })));
+  }, [actionAsync, runningNodeKeys]);
 
   return (
-    <main className="flex flex-col h-screen">
-      {/* header */}
-      <FlowHeader flow={flow} />
+    <main className="flex h-dvh flex-col overflow-hidden bg-background">
+      <FlowHeader flow={flow} onStopRun={stopRun} stopPending={flowAction.isPending} />
 
       {flowQuery.isError && (
         <div
@@ -103,23 +127,22 @@ export default function FlowCockpit({
         </div>
       )}
 
-      {/* workflow graph */}
-      <div className="border-b border-border bg-background px-3 py-2.5 overflow-x-auto">
+      {/* original DAG graph, restyled to stay compact and branch-aware */}
+      <div className="shrink-0 overflow-x-auto border-b border-border bg-background/60 px-3 py-2">
         <WorkflowGraph
           flowId={flow.id}
           nodes={flow.nodes}
-          selected={node?.node_key ?? ''}
-          onSelect={setSelected}
-          currentNode={flow.current_node}
-          fanout={fanout}
+          selected={node ? node.nodeKey : ''}
+          onSelect={selectNode}
+          runningKeys={runningNodeKeys}
         />
       </div>
 
       {/* the selected node's workspace: its panel + capability-driven chat rail */}
       <section className="flex-1 flex flex-col min-h-0">
-        {node && (
+        {node ? (
           <NodePanel
-            key={node.node_key}
+            key={node.nodeKey}
             flow={flow}
             node={node}
             action={action}
@@ -130,6 +153,10 @@ export default function FlowCockpit({
             retryAction={retryAction}
             events={events}
           />
+        ) : (
+          <div className="flex flex-1 items-center justify-center p-6 text-sm text-muted-foreground">
+            No steps in this flow yet.
+          </div>
         )}
       </section>
     </main>

@@ -1,9 +1,9 @@
-import { QueryClient, dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { settingsQueryOptions } from "@/components/settings/queries";
-import { GeneralSettingsPage } from "@/components/settings/general/GeneralSettingsPage";
-import { loadSettings } from "@/loaders/settings";
+import { QueryClient, dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { settingsQueryOptions } from '@/components/settings/queries';
+import { GeneralSettingsPage } from '@/components/settings/general/GeneralSettingsPage';
+import { loadSettings } from '@/loaders/settings';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 const settingsQueryDefaults = {
   staleTime: 30_000,

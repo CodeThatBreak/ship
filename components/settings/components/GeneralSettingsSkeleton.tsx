@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from '@/components/ui/skeleton';
 
 /** General settings body skeleton — shared by loading.tsx and the client island. */
 export const GeneralSettingsSkeleton = () => (

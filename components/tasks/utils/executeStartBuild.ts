@@ -1,6 +1,6 @@
-import { patchJson, postJson } from "@/hooks/fetchJson";
-import { RUN_MODE } from "@/constants/execution";
-import type { ExecutionMode, LiveTask, RepoSummary } from "@/types/tasks";
+import { patchJson, postJson } from '@/hooks/fetchJson';
+import { RUN_MODE } from '@/constants/execution';
+import type { ExecutionMode, LiveTask, RepoSummary } from '@/types/tasks';
 
 type MaterializeBody = { id?: string; error?: string };
 type CreateFlowBody = { id?: string; error?: string };
@@ -12,6 +12,7 @@ export type StartBuildArgs = {
   repo: RepoSummary;
   executionMode: ExecutionMode;
   templateId: string;
+  startValues?: Record<string, unknown>;
 };
 
 /**
@@ -19,32 +20,25 @@ export type StartBuildArgs = {
  * any step failure so callers never proceed after a failed repo pin.
  */
 export const executeStartBuild = async (args: StartBuildArgs): Promise<string> => {
-  const { task, repo, executionMode, templateId } = args;
-  if (executionMode === RUN_MODE.LOCAL && !repo.local_path) {
-    throw new Error(
-      `"${repo.name}" has no local path — set one on the Settings page or run in cloud mode.`,
-    );
+  const { task, repo, executionMode, templateId, startValues } = args;
+  if (executionMode === RUN_MODE.LOCAL && !repo.localPath) {
+    throw new Error(`"${repo.name}" has no local path — set one on the Settings page or run in cloud mode.`);
   }
-  const mat = await postJson<MaterializeBody>(
-    "/api/tasks/materialize",
-    JSON.stringify({ task }),
-  );
+  const mat = await postJson<MaterializeBody>('/api/tasks/materialize', JSON.stringify({ task }));
   if (!mat.id) {
-    throw new Error(mat.error ?? "Failed to start — task could not be stored.");
+    throw new Error(mat.error ?? 'Failed to start — task could not be stored.');
   }
-  await patchJson<PatchTaskBody>(
-    `/api/tasks/${mat.id}`,
-    JSON.stringify({ repoUrl: repo.cloud_url }),
-  );
+  await patchJson<PatchTaskBody>(`/api/tasks/${mat.id}`, JSON.stringify({ repoUrl: repo.cloudUrl }));
   const flow = await postJson<CreateFlowBody>(
-    "/api/flows",
+    '/api/flows',
     JSON.stringify({
       taskId: mat.id,
       repoId: repo.id,
       executionMode,
       templateId,
-    }),
+      startValues,
+    })
   );
-  if (!flow.id) throw new Error(flow.error ?? "Failed to start the flow.");
+  if (!flow.id) throw new Error(flow.error ?? 'Failed to start the flow.');
   return flow.id;
 };

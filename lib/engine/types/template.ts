@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 /**
  * Cross-module template types (engine/types/ — the engine's shared type
@@ -6,7 +6,7 @@ import "server-only";
  * `templates/` or directly by `app/api` live here; everything else stays
  * co-located with its class in `templates/template-store.ts`.
  */
-import type { TemplateNodeTrigger } from "../../db/rows";
+import type { TemplateNodeTrigger } from '../../db/rows';
 
 // ── input shapes for the CRUD surface (UI editor + YAML import) ──────────────
 
@@ -16,9 +16,9 @@ export interface TemplateNodeInput {
   nodeTemplateId: string;
   label?: string | null;
   trigger?: Record<string, unknown>;
-  join_mode?: string;
+  joinMode?: string;
   config?: Record<string, unknown>;
-  input_map?: Record<string, unknown>;
+  inputMap?: Record<string, unknown>;
   x?: number | null;
   y?: number | null;
 }
@@ -26,7 +26,7 @@ export interface TemplateNodeInput {
 export interface TemplateEdgeInput {
   from: string;
   to: string;
-  kind?: "next" | "loop";
+  kind?: 'next' | 'loop';
   label?: string | null;
   condition?: string | null;
 }
@@ -54,10 +54,13 @@ export interface TemplateNodeSpec {
   catalogKind: string;
   /** display label (template override or the node template's own name) */
   label: string;
-  joinMode: "all" | "any";
+  joinMode: 'all' | 'any';
   /** config knob overrides from the template */
   config: Record<string, unknown>;
-  /** event-wait wiring on this node ({type: auto|manual|approval|debounced, minutes?, wait_for?}) */
+  /** event-wait wiring on this node — the stored/editor vocabulary
+   *  ({type: auto|manual|approval|debounced, minutes?, wait_for?,
+   *  wait_for_approval?}); `templates/nodeTrigger.ts` parses it into the
+   *  canonical runtime shape ({type, waitForApproval, waitFor?, minutes?}) */
   trigger: TemplateNodeTrigger;
   /** per-field JSONata expressions (Phase 3 — carried but unevaluated in Phase 1) */
   inputMap: Record<string, unknown>;
@@ -69,7 +72,7 @@ export interface TemplateNodeSpec {
 export interface TemplateEdgeSpec {
   from: string;
   to: string;
-  kind: "next" | "loop";
+  kind: 'next' | 'loop';
   /** decision edge label (Phase 3) */
   label: string | null;
   /** optional JSONata condition (Phase 3) */

@@ -1,19 +1,16 @@
-import "server-only";
+import 'server-only';
 /**
  * The tasks workspace page's first-paint boot config — the same service
  * reads the thin `/api/tasks/*` routes wrap (single mapping source), so the
  * server-rendered island boots complete (no boot-fetch flash).
  */
-import { db } from "../lib/db/app";
-import { SDLC_TEMPLATE_ID, templateStore } from "../lib/engine/templates/templateStore";
-import { taskRegistry } from "../lib/engine/tasks/registry";
-import { settingsService } from "../lib/settings/settingsService";
-import type {
-  ExecutionMode,
-  RepoSummary,
-  TaskProviderInfo,
-  TemplateOption,
-} from "@/types/tasks";
+import { db } from '../lib/db/app';
+import { SDLC_TEMPLATE_ID, templateStore } from '../lib/engine/templates/templateStore';
+import { taskRegistry } from '../lib/engine/tasks/registry';
+import { settingsService } from '../lib/settings/settingsService';
+import { BUILTIN_TEMPLATE_ID } from '@/constants/nodeKind';
+import { parseStartContract } from '../modules/startContract/utils';
+import type { ExecutionMode, RepoSummary, TaskProviderInfo, TemplateOption } from '@/types/tasks';
 
 export interface TasksBoot {
   providers: TaskProviderInfo[];
@@ -23,30 +20,36 @@ export interface TasksBoot {
   defaultTemplateId: string;
 }
 
-export function loadTasksBoot(): TasksBoot {
-  const providers: TaskProviderInfo[] = taskRegistry.describe().map(({ kind, label, configured }) => ({
+export async function loadTasksBoot(): Promise<TasksBoot> {
+  const providers: TaskProviderInfo[] = (await taskRegistry.describe()).map(({ kind, label, configured }) => ({
     kind,
     label,
     configured,
   }));
 
-  const repos: RepoSummary[] = db.listRepos().map((r) => ({
+  const repos: RepoSummary[] = (await db.listRepos()).map(r => ({
     id: r.id,
     name: r.name,
-    cloud_url: r.cloud_url,
-    local_path: r.local_path,
+    cloudUrl: r.cloudUrl,
+    localPath: r.localPath,
   }));
 
-  const defaultMode: ExecutionMode = settingsService.defaultExecutionMode();
+  const defaultMode: ExecutionMode = await settingsService.defaultExecutionMode();
 
-  const templates: TemplateOption[] = templateStore
-    .list()
-    .map((t) => ({ id: t.id, name: t.name }))
+  const templateRows = await templateStore.list();
+  const startNodes = await db.prisma.flowTemplateNode.findMany({
+    where: { nodeTemplateId: BUILTIN_TEMPLATE_ID.START },
+    select: { templateId: true, config: true },
+  });
+  const startFieldsByTemplate = new Map(startNodes.map(node => [node.templateId, parseStartContract(node.config)]));
+  const templates: TemplateOption[] = templateRows
+    .map(template => ({
+      id: template.id,
+      name: template.name,
+      startFields: startFieldsByTemplate.get(template.id) ?? [],
+    }))
     .reverse();
-  const defaultTemplateId =
-    templates.find((t) => t.id === SDLC_TEMPLATE_ID)?.id ??
-    templates[0]?.id ??
-    SDLC_TEMPLATE_ID;
+  const defaultTemplateId = templates.find(t => t.id === SDLC_TEMPLATE_ID)?.id ?? templates[0]?.id ?? SDLC_TEMPLATE_ID;
 
   return { providers, repos, defaultMode, templates, defaultTemplateId };
 }

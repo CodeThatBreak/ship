@@ -1,26 +1,16 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import { FLOW_ACTION } from "@/constants/flow";
+import { z } from 'zod';
+import { FLOW_ACTION } from '@/constants/flow';
 
 const planStepSchema = z.object({
   id: z.string().optional(),
   title: z.string().min(1),
   detail: z.string().optional(),
   files: z.array(z.string()).optional(),
-  branch: z.string().nullable().optional(),
 });
 
-const splitUnitFields = {
-  unitKey: z.string().min(1),
-  consumerNodeKey: z.string().min(1).optional(),
-};
-
-export const flowActionBodySchema = z.discriminatedUnion("action", [
-  z.object({
-    action: z.literal(FLOW_ACTION.APPROVE_PLAN),
-    executionOverride: z.enum(["whole", "steps"]).optional(),
-  }),
+export const flowActionBodySchema = z.discriminatedUnion('action', [
   z.object({
     action: z.literal(FLOW_ACTION.UPDATE_PLAN_STEPS),
     steps: z.array(planStepSchema),
@@ -28,24 +18,25 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
   z.object({
     action: z.literal(FLOW_ACTION.SET_PLAN_STEP),
     stepId: z.string().min(1),
-    status: z.enum(["pending", "done"]),
-  }),
-  z.object({
-    action: z.literal(FLOW_ACTION.APPROVE_BUILD),
-    branch: z.string().optional(),
+    status: z.enum(['pending', 'done']),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.PIPELINE),
+    nodeKey: z.string().min(1).optional(),
     model: z.string().optional(),
     pipelineId: z.coerce.number().optional(),
+    branch: z.string().min(1).optional(),
+    message: z.string().optional(),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.RESOLVE),
     model: z.string().optional(),
+    branch: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.REVIEW),
     model: z.string().optional(),
+    branch: z.string().min(1).optional(),
   }),
   z.object({
     action: z.literal(FLOW_ACTION.RETRY),
@@ -78,32 +69,17 @@ export const flowActionBodySchema = z.discriminatedUnion("action", [
     rationale: z.string().optional(),
   }),
   z.object({
-    action: z.literal(FLOW_ACTION.APPROVE_FANOUT_STEP),
-    stepId: z.string().min(1),
+    action: z.literal(FLOW_ACTION.REFRESH_DIFF),
+    artifactId: z.string().min(1),
   }),
   z.object({
-    action: z.literal(FLOW_ACTION.RETRY_FANOUT_STEP),
-    stepId: z.string().min(1),
+    action: z.literal(FLOW_ACTION.CREATE_CHANGE_REQUEST),
+    nodeKey: z.string().min(1),
+    branch: z.string().optional(),
   }),
   z.object({
-    action: z.literal(FLOW_ACTION.SKIP_FANOUT_STEP),
-    stepId: z.string().min(1),
-  }),
-  z.object({
-    action: z.literal(FLOW_ACTION.SKIP_SPLIT_UNIT),
-    ...splitUnitFields,
-  }),
-  z.object({
-    action: z.literal(FLOW_ACTION.RETRY_SPLIT_UNIT),
-    ...splitUnitFields,
-  }),
-  z.object({
-    action: z.literal(FLOW_ACTION.APPROVE_SPLIT_UNIT),
-    ...splitUnitFields,
-  }),
-  z.object({
-    action: z.literal(FLOW_ACTION.CANCEL_SPLIT_UNIT),
-    ...splitUnitFields,
+    action: z.literal(FLOW_ACTION.RETRIGGER_PIPELINE),
+    nodeKey: z.string().min(1),
   }),
 ]);
 

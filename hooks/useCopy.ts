@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * Clipboard copy with a transient "copied" flag — buttons show ✓ for a beat
@@ -13,7 +13,7 @@ export function useCopy() {
     () => () => {
       if (timerRef.current) clearTimeout(timerRef.current);
     },
-    [],
+    []
   );
   const copy = useCallback(async (text: string): Promise<boolean> => {
     try {

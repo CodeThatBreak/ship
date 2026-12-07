@@ -12,7 +12,7 @@ import {
   MessageScrollerViewport,
 } from '@/components/ui/message-scroller';
 import ChatFeedSkeleton from './ChatFeedSkeleton';
-import { InlineError } from "@/components/shared/InlineError";
+import { InlineError } from '@/components/shared/InlineError';
 import PendingRow from './PendingRow';
 import ChatMessageRow from './ChatMessageRow';
 import RunSectionRow from './RunSectionRow';
@@ -69,7 +69,7 @@ export default function ChatFeed({
         <MessageScroller className="min-h-0">
           <MessageScrollerViewport className="scroll-fade-b">
             <MessageScrollerContent aria-busy={awaitingReply} className="gap-4 pl-4 pr-7.5 py-4 text-sm">
-              {rows.map((row) => {
+              {rows.map(row => {
                 const key = timelineRowKey(row);
                 return (
                   <MessageScrollerItem

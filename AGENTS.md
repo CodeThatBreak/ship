@@ -2,9 +2,13 @@
 
 Rules for AI agents and contributors working in this repository.
 
-**Stack:** Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind v4, TanStack Query, better-sqlite3
+**Stack:** Next.js 15 (App Router), React 19, TypeScript (strict), Tailwind v4, TanStack Query, Postgres + Prisma
 
 Where a rule here conflicts with an existing pattern in neighboring files, follow the rule for new code and flag the mismatch in the PR description. Do not rewrite untouched code.
+
+The flow engine's architecture — the transition authority, the contract/effect layers, durable waits and leases, the trigger gateway and worker process, the engine module layout — is specified in [`docs/engine-overhaul/target-architecture.md`](docs/engine-overhaul/target-architecture.md). Read it before touching `lib/engine/**`: its invariants are acceptance criteria (each enforced by a test), not suggestions. Working recipes live in [`docs/coding-patterns.md`](docs/coding-patterns.md).
+
+> Note: `docs/engine-overhaul/target-architecture.md`, `docs/orm-migration/README.md` and `docs/review-tasks/` are referenced in this file but do not exist in this checkout. Flagged, not created.
 
 ---
 
@@ -18,15 +22,15 @@ npm run lint         # eslint
 npm test             # vitest
 npm run check        # typecheck + lint + test
 node scripts/seed-demo-flow.mjs           # demo SDLC flow (DEMO-142); --reset removes it
-node scripts/seed-demo-fanout.mjs         # fan-out monitoring demo (DEMO-143); --reset
-node scripts/seed-branch-refine-demo.mjs  # branch-scoped refine demo (DEMO-207); --reset
 node scripts/seed-custom-flow.mjs         # custom template demo (DEMO-201); --reset
-node scripts/seed-split-smoke.mjs         # split smoke template seed; --reset
 ```
+
+The seed scripts for the removed child-flow and branch-refine demos were deleted with those features; see [`docs/child-flow-removal.md`](docs/child-flow-removal.md).
 
 A task is done only when all of these are true:
 
 - [ ] `npm run typecheck`, `npm run lint`, `npm test`, and `npm run build` pass
+- [ ] No new raw SQL outside the containment list (`tests/architecture/noRawSqlOutsideContainment.test.ts`; the list and its justifications live in `docs/orm-migration/README.md`)
 - [ ] Diff is focused: no unrelated reformatting or renames
 - [ ] Every async UI has loading, error and empty states
 - [ ] New service classes and row mappers have tests
@@ -36,10 +40,10 @@ A task is done only when all of these are true:
 
 ## 1. Safety Rules (read first)
 
-- Never run a seed script with `--reset` (or any destructive seed) against a database that is not the demo DB. Seed scripts target `config.db.demoPath()` only — check `DATABASE_PATH` and `NODE_ENV` first. Affected scripts: `seed-demo-flow.mjs`, `seed-demo-fanout.mjs`, `seed-branch-refine-demo.mjs`, `seed-custom-flow.mjs`, `seed-split-smoke.mjs` (each accepts `--reset`).
+- Never run a seed script with `--reset` (or any destructive seed) against a database that is not the demo DB. Seed scripts target `config.db.demoUrl()` only — check `DATABASE_URL` (the target database must be `devflow`) and `NODE_ENV` first. Affected scripts: `seed-demo-flow.mjs`, `seed-custom-flow.mjs` (each accepts `--reset`).
 - Do not add new dependencies without asking.
 - No destructive git or file commands (`reset --hard`, `clean -fd`, `rm -rf`, force push) unless explicitly requested.
-- Ask before changing `lib/db/schema.sql`. Schema changes must be coordinated with row mappers in `lib/db/rows.ts`.
+- Ask before changing `prisma/schema.prisma`. Schema changes must be coordinated with the JSONB payload validators in `lib/db/rows.ts`, and land as a Prisma migration (`prisma migrate dev`). Enum values are sticky (removal is hard) — get status vocabularies right at authoring time.
 - Secrets and env values come only from `lib/config.ts`. Never hardcode them and never commit `.env`.
 - Never edit `components/ui/` (shadcn primitives) unless the task explicitly requires it.
 
@@ -95,15 +99,17 @@ components/
     utils/                # feature-local pure helpers
     constants/            # named files, e.g. constants/planConstants.ts
     types/                # named files, e.g. types/planTypes.ts
-  ui/                     # shadcn primitives ONLY (kebab-case filenames — do not rename)
+  ui/                     # shadcn primitives + reusable formFields; do not rename primitives
   shared/                 # generic custom components (see 2.4)
 hooks/                    # shared cross-feature hooks (camelCase)
 constants/                # shared app-wide constants (camelCase files)
 types/                    # shared app-wide types (camelCase files)
+modules/                  # domain modules with concrete types, schemas, utils, and components
 lib/                      # backend and shared utilities (see section 3)
 ```
 
 - Feature folders are uniform: `components/` for subcomponents, `hooks/` for hooks (`hooks/useThing.ts`), `utils/` for pure helpers, `constants/` and `types/` for domain values with **named module files** (not `index.ts` aggregators).
+- Domain modules live in `modules/<domain>/` with separate concrete `types.ts`, `schemas.ts`, `utils.ts`, and `components/` files. Do not create catch-all module barrels.
 - Feature-local helpers stay in the feature folder until a second consumer exists.
 - **No barrel imports.** Do not import from `index.ts`, from a directory path that resolves to a barrel, or from `@/components/<feature>` without a concrete file. Import the defining module (e.g. `@/components/shared/Modal`, `@/lib/settings/settingsService`). Feature-internal code uses relative paths to the same concrete files.
 - Cross-feature imports go directly to the owning module file, not through a re-export hub.
@@ -151,16 +157,16 @@ Domain values must come from named constants. Domain values are: status values, 
 ```ts
 // constants/flow.ts
 export const FLOW_STATUS = {
-  IDLE: "idle",
-  RUNNING: "running",
-  DONE: "done",
-  FAILED: "failed",
+  IDLE: 'idle',
+  RUNNING: 'running',
+  DONE: 'done',
+  FAILED: 'failed',
 } as const;
 export type FlowStatus = (typeof FLOW_STATUS)[keyof typeof FLOW_STATUS];
 ```
 
 - Closed sets of values: `as const` object plus a derived union type. Use the object in code, never the raw value.
-- Repeated literals: `constants/<domain>.ts` on the frontend, a module-level `const` in a backend class or module.
+- Repeated literals: `constants/<domain>.ts` on the frontend; on the backend, a `constants/` folder with named files next to the owning service (`lib/engine/constants/` for engine-wide values, `<kind>/constants/<domain>.ts` per kind/feature). A class file stays pure (target-architecture §12): no module-level constants parked at its top or bottom.
 - TanStack Query keys live in one `queryKeys` object so invalidation matches fetching.
 - Grep before you type a domain string that likely exists elsewhere, and reuse its constant.
 - **Exempt:** Tailwind class strings, aria-labels, log messages, test fixtures and test data. Repeated class strings should still be extracted into a `cn()` helper or a constant when it improves readability.
@@ -197,11 +203,12 @@ export function NodePanelSkeleton() {
 - File naming — component files match their export in PascalCase; everything else is lowercase:
   - Folders start lowercase: `components/flows/plan/masterPlanSection/`, never `plan-section/` or `PlanSection/`.
   - A component file is named after its export in PascalCase — `PlanView.tsx` exports `PlanView`, `MasterPlanSection.tsx` exports `MasterPlanSection`.
-  - Component names (the exports) always start with a capital letter in PascalCase: `PlanView`, `SubPlanCard`.
+  - Component names (the exports) always start with a capital letter in PascalCase: `PlanView`, `PlanStepItem`.
   - Hook files are camelCase with the `use` prefix mirroring the hook name: `useExecutionPick.ts` exports `useExecutionPick`. Never `use-execution-pick.ts`.
   - Constants, types, utils, and **all other non-component modules** (including `lib/**` and scripts that are TS) use camelCase filenames (`constants/queryKeys.ts`, `lib/engine/flowEngine.ts`).
   - **Folders** under `components/`, `lib/`, and `hooks/` use camelCase (`templateEditor/`, `workflowGraph/`). Do not rename `components/ui/**` or Next.js `app/api/**` route segments (URL paths).
 - Tailwind: follow existing utility patterns. Extract repeated class strings into a constant or `cn()`. Never create a new CSS file.
+- **Casing** (enforced by `@typescript-eslint/naming-convention`): camelCase for variables, functions, methods and parameters; SCREAMING_SNAKE_CASE only for true compile-time constants (`const` domain objects and tuning values — a `let` in UPPER_CASE is a lint error); PascalCase for type-likes (classes, interfaces, types, enums). React components and Zod schemas are the sanctioned PascalCase `const` bindings; Next.js route exports (`GET`/`POST`/…) are the sanctioned UPPER_CASE functions. Leading underscores are allowed for intentionally-unused parameters.
 - Accessibility: interactive elements need labels and keyboard handling. Use `button`, not `div` with `onClick`.
 - No `any`. Use proper types, or `unknown` with narrowing as a last resort.
 - No direct mutation of props or state.
@@ -229,19 +236,26 @@ export function getFlowTitle(flow: Flow): string {
 
 When your task touches a file, fix violations of this section in the lines you touch. For anything larger or outside your task, do not fix it silently: flag it in the PR description.
 
-| Bad practice                                                | Fix                                           |
-| ----------------------------------------------------------- | --------------------------------------------- |
-| Inline object, array or function props to memoized children | `useCallback`, `useMemo` or hoist             |
-| `useEffect` copying props into state                        | Derive during render, or `key` reset          |
-| Missing or suppressed deps                                  | Fix deps, restructure if it causes loops      |
-| `any` types                                                 | Proper types                                  |
-| Computable state stored as state                            | Derive it                                     |
-| Magic strings or numbers                                    | Named constants                               |
-| Data fetching in leaf components                            | Lift to hook or container, use TanStack Query |
-| Hooks or browser APIs in a non-`"use client"` file          | Add directive or split server and client      |
-| Conditional hooks or hooks after early returns              | Reorder                                       |
-| `??` / `?.` fallbacks hiding missing data                   | Early guard clause, fail loudly (see 2.9)     |
-| Barrel or `index.ts` re-export imports                      | Import the concrete defining module           |
+| Bad practice                                                 | Fix                                                   |
+| ------------------------------------------------------------ | ----------------------------------------------------- |
+| Inline object, array or function props to memoized children  | `useCallback`, `useMemo` or hoist                     |
+| `useEffect` copying props into state                         | Derive during render, or `key` reset                  |
+| Missing or suppressed deps                                   | Fix deps, restructure if it causes loops              |
+| `any` types                                                  | Proper types                                          |
+| Computable state stored as state                             | Derive it                                             |
+| Magic strings or numbers                                     | Named constants                                       |
+| Data fetching in leaf components                             | Lift to hook or container, use TanStack Query         |
+| Hooks or browser APIs in a non-`"use client"` file           | Add directive or split server and client              |
+| Conditional hooks or hooks after early returns               | Reorder                                               |
+| `??` / `?.` fallbacks hiding missing data                    | Early guard clause, fail loudly (see 2.9)             |
+| Barrel or `index.ts` re-export imports                       | Import the concrete defining module                   |
+| Hand-rolled labeled input, help text, or inline-error layout | Use the matching `components/ui/formFields` component |
+
+### 2.11 Reusable Form Fields
+
+- Standard form controls live in `components/ui/formFields/`. Import the concrete field module (`TextField`, `NumberField`, `BooleanField`, `ObjectField`, `ArrayField`, `SelectField`, `FormField`, or `FormFieldRenderer`); do not add a barrel.
+- When touching a form, replace hand-rolled label/control/description/error markup with the matching shared field. Keep domain-specific badges, keys, and validation in the feature adapter.
+- Add new renderer-backed input types as field modules, extend the shared types/a11y helper and `constants/formFieldTypes.ts` (exposed through `formFields/constants/fieldTypes.ts`), then add a case in `FormFieldRenderer`. Feature adapters select `fieldType` instead of maintaining their own switch or renderer map; standalone controls such as `SelectField` can be used directly.
 
 ---
 
@@ -253,7 +267,7 @@ Stateful and domain logic in `app/api/**` and `lib/**` uses classes. Pure, state
 
 - Each domain concept is a class with one responsibility: `FlowEngine`, `FlowPoller`, `WorktreeManager`, `SecretStore`.
 - Dependencies (db handle, config, clients) are constructor-injected private fields.
-- No module-level mutable singletons, except through the documented singleton factory in `lib/singleton.ts`.
+- No module-level mutable singletons. Services are constructor-injected from the composition roots in `lib/composition/` (§3.3); genuinely process-bound state pins through `pinnedProcessService` (`lib/composition/processServices.ts`).
 
 ```ts
 // Bad: loose functions and module-level mutable state
@@ -279,15 +293,16 @@ export class FlowService {
 - **Interfaces for boundaries:** one interface per external port (task providers, node registry, git host integrations). Depend on the interface. Follow the patterns in `lib/engine/tasks/task-provider.ts` and `lib/engine/ports/`.
 - **Registries over type-string `switch`:** new node and task kinds register into `lib/engine/nodes/registry.ts` and `lib/engine/tasks/registry.ts` instead of adding branches.
 - **One class per file**, named after the class in camelCase (`flowPoller.ts` exports `FlowPoller`). Pure helpers: camelCase module names (`readCappedBody.ts`).
+- **Every multi-row write is one Prisma transaction** (`$transaction`): the callback may `await` DB work only — async I/O (git, HTTP, agent calls) runs before or after, never inside. External-I/O sequences journal through the `jobs` table (write-ahead enqueue → atomic claim → terminal). Recipe: [`docs/coding-patterns.md`](docs/coding-patterns.md) §3.5.
 - **Errors:** throw typed error classes. Routes catch them and map to HTTP responses.
 - **Thin route handlers:** `app/api/**/route.ts` only parses and validates input, calls a service method, and serializes the response. No business logic.
-- Module-level string constants for repeated domain values (see 2.7).
+- **Node prompt templates live with the node def:** a node's `PromptTemplate` is authored in its own folder (`lib/engine/nodes/kinds/<node>/promptTemplate.ts`) and merely registered into `DEFAULT_PROMPT_TEMPLATES` by `lib/engine/prompts/promptDefaults.ts` — `promptDefaults` is the registry, not the author. Engine-authored behavioral text goes in locked `contract`/`data` blocks, never as a user-style "Rules" list — the editable body may already carry developer rules.
+- Repeated domain values live in `constants/` named files (see 2.7) — not as module-level constants inside a class file.
 
 ### 3.3 Runtime and Server Boundaries
 
-- better-sqlite3 is synchronous and Node-only. API routes that touch the DB must use the Node runtime, never Edge.
 - `lib/` is server-only. Never import it from client components.
-- Dev singletons must survive HMR. Use the `globalThis` pattern implemented in `lib/singleton.ts`, and reuse it instead of inventing a new one.
+- Postgres via Prisma. API routes that touch the DB must use the Node runtime, never Edge. Services are constructor-injected from the composition roots in `lib/composition/`: the request container (`container.ts`, stateless services), the engine wiring (`engineParts`), and the process-services container (`processServices.ts` — the only home for genuinely process-bound in-memory state, pinned via `pinnedProcessService`). The DB client (`lib/db/prismaClient.ts`) is the only singleton; never invent other globalThis pinning.
 
 ### 3.4 Validation
 

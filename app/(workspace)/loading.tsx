@@ -1,4 +1,4 @@
-import { Skeleton } from "@/components/ui/skeleton";
+import { Skeleton } from '@/components/ui/skeleton';
 
 /**
  * Workspace default (the Tasks page's chrome): a page header, a toolbar row
@@ -25,10 +25,7 @@ export default function WorkspaceLoading() {
               <Skeleton className="ml-auto h-3 w-14" />
             </div>
             {Array.from({ length: 6 }, (_, i) => (
-              <div
-                key={i}
-                className="flex h-11 items-center gap-6 border-b border-border px-4 last:border-b-0"
-              >
+              <div key={i} className="flex h-11 items-center gap-6 border-b border-border px-4 last:border-b-0">
                 <Skeleton className="h-4 w-[240px] max-w-1/2" />
                 <Skeleton className="h-4 w-1/4" />
                 <Skeleton className="h-4 w-20" />

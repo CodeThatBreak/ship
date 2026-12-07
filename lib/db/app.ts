@@ -1,36 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import { processSingleton } from "../singleton";
-import { Database } from "./database";
+import { prisma } from './prismaClient';
+import { Database } from './database';
 
-export type { Repo } from "./rows";
-export {
-  Database,
-  DatabaseMigrationError,
-  SCHEMA_USER_VERSION,
-  SchemaMigrator,
-  TemplateSeeder,
-} from "./database";
-export { RowGateway } from "./rows";
-export { getDb } from "./dbAccess";
-export { getRowGateway } from "./rowGatewayAccess";
+export type { Repo } from './rows';
+export { Database, DatabaseMigrationError } from './database';
+export { getDb } from './dbAccess';
 
-const ensureBackgroundWorkers = (): void => {
-  processSingleton("background-workers", () => {
-    void import("../engine/runtime/flowPoller").then(({ flowPoller }) => {
-      flowPoller.start();
-    });
-    return true;
-  });
-};
-
-const shouldStartBackgroundWorkers = (): boolean =>
-  process.env.NODE_ENV !== "test" && process.env.VITEST !== "true";
-
-/** Shared application database. */
-export const db = processSingleton("db", () => {
-  if (shouldStartBackgroundWorkers()) {
-    ensureBackgroundWorkers();
-  }
-  return new Database();
-});
+/**
+ * Shared application database facade over the Prisma singleton. Plain module
+ * const (decision Q9 — no process pinning): `Database` is a stateless facade
+ * over the Prisma pool, so two module-graph copies cannot disagree. The web
+ * process is pure request/response (decision Q10): time-driven work (the
+ * poller, reconciler, job sweeps) lives in the dedicated worker process
+ * (`npm run worker`, `worker/main.ts`) — importing `db` starts nothing.
+ */
+export const db = new Database(prisma);

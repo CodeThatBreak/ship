@@ -5,7 +5,7 @@
  */
 
 /** The Cursor fast-mode parameter on composer-family models. */
-export const FAST_PARAM = "fast";
+export const FAST_PARAM = 'fast';
 
 /**
  * Fast mode is boolean in the catalog. DevFlow defaults it OFF and an
@@ -14,11 +14,11 @@ export const FAST_PARAM = "fast";
  * explicitly (see normalizeModelSpec for storage semantics and
  * CursorAgentService.pinFastOff for the wire).
  */
-export const FAST_ON = "true";
-export const FAST_OFF = "false";
+export const FAST_ON = 'true';
+export const FAST_OFF = 'false';
 
 /**
  * Concrete model id used when local SDK runs have no per-run / settings /
  * env pick (local agents reject "auto" and omitted model on create/resume/send).
  */
-export const LOCAL_DEFAULT_MODEL = "composer-2.5";
+export const LOCAL_DEFAULT_MODEL = 'composer-2.5';

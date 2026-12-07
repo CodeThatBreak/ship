@@ -1,87 +1,47 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import {
-  ArtifactRow,
-  BranchRow,
-  FlowRow,
-  HookRow,
-  NodeRow,
-  PlanStepRow,
-  RunRow,
-  Task,
-  rows,
-} from "../../db/rows";
-import type { Artifact, FlowData, Node as FlowNode } from "@/types/flow";
-import { declarativeDef } from "../nodes/declarative";
-import { nodeRegistry } from "../nodes/registry";
-import { uiCapabilities } from "../nodes/shared/capabilities";
-import { hookStore, maskHookSecret } from "./hookStore";
-import { templateStore } from "../templates/templateStore";
-import { stepFlows, StepFlowManager } from "./fanout/stepFlowManager";
-import { accumulateRunRow, emptyRunTokenBucket } from "../utils/runTokenRollup";
-import type { FlowReadScheduleHost } from "./flowEngineHost";
+import { db } from '../../db/app';
+import { ArtifactRow, BranchRow, FlowRow, HookRow, NodeRow, PlanStepRow, RunRow, Task } from '../../db/rows';
+import type { FlowData, Node as FlowNode } from '@/types/flow';
+import { declarativeDef } from '../nodes/declarative';
+import { nodeRegistry } from '../nodes/registry';
+import { uiCapabilities } from '../nodes/shared/capabilities';
+import type { ChainRole, FlowCtx } from '../nodes/shared/nodeSharedExports';
+import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../templates/nodeConfig';
+import { hookStore } from './hookStore';
+import { maskHookSecret } from './hookStore/utils/maskHookSecret';
+import { parseRowTolerant, parseRows } from '@/lib/db/ormRowHelpers';
+import { ArtifactListRow, buildNodeTemplateIndex, toFlowArtifact, toFlowTask } from './flowReadModel/utils/ormRows';
+import { triggerSnapshotOf } from './flowReadModel/utils/triggerSnapshot';
+import { sumUsageArtifacts } from './flowReadModel/utils/usageRollup';
+import { templateStore, type TemplateGraph } from '../templates/templateStore';
+import { NotFoundError } from '../../errors';
+import { accumulateRunRow, emptyRunTokenBucket } from '../utils/runTokenRollup';
+import { ARTIFACT_KIND } from '../constants/vocabulary';
+import type { WaitStore } from './waits/waitStore';
 
-type NodeTemplateRow = {
-  id: string;
-  key: string;
-  name: string;
-  kind: string;
-  icon: string | null;
-  is_builtin: number;
-};
-
-const ARTIFACT_LIST_COLUMNS =
-  `id, node_id, flow_id, kind, version, '' AS content, meta, status, feedback, created_at`;
-
-const buildNodeTemplateIndex = (ntRows: NodeTemplateRow[]) => {
-  const byId = new Map<string, NodeTemplateRow>();
-  const byBuiltinKey = new Map<string, NodeTemplateRow>();
-  for (const r of ntRows) {
-    byId.set(r.id, r);
-    if (r.is_builtin) byBuiltinKey.set(r.key, r);
-  }
-  return (type: string) => byId.get(type) ?? byBuiltinKey.get(type) ?? null;
-};
-
-const toFlowTask = (task: Task): FlowData["task"] => ({
-  key: task.key,
-  summary: task.summary,
-  status: task.status ?? "",
-  issueType: task.issueType ?? "",
-  priority: task.priority ?? "",
-  prdText: task.prdText,
-  figmaUrls: task.figmaUrls,
-  externalUrl: task.externalUrl ?? "",
-});
-
-const toFlowArtifact = (art: ArtifactRow): Artifact => ({
-  id: art.id,
-  kind: art.kind,
-  version: art.version,
-  status: art.status,
-  created_at: art.created_at,
-  feedback: art.feedback ?? undefined,
-  meta: art.meta ?? undefined,
-});
-
-/** Flow list/detail read model — batched SQL, artifact bodies lazy-loaded via GET /api/artifacts/:id. */
+/** Flow list/detail read model — batched ORM reads, artifact bodies lazy-loaded via GET /api/artifacts/:id. */
 export class FlowReadModel {
-  constructor(private readonly schedule: FlowReadScheduleHost) {}
+  constructor(private readonly schedule: WaitStore) {}
 
-  get(id: string): FlowData | null {
-    const flow = rows.get(FlowRow, `SELECT * FROM flows WHERE id=?`, id);
+  async get(id: string): Promise<FlowData | null> {
+    const flow = parseRowTolerant(FlowRow, await db.prisma.flow.findUnique({ where: { id } }));
     if (!flow) return null;
-    const task = rows.get(Task, `SELECT * FROM tasks WHERE id=?`, flow.task_id);
+    const task = parseRowTolerant(Task, await db.prisma.task.findUnique({ where: { id: flow.taskId } }));
     if (!task) return null;
 
-    const runs = rows.all(RunRow,
-      `SELECT * FROM runs WHERE flow_id=? ORDER BY created_at, id`, id);
+    const runs = parseRows(
+      RunRow,
+      await db.prisma.run.findMany({
+        where: { flowId: id },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      })
+    );
     const nodeCosts = new Map<string, ReturnType<typeof emptyRunTokenBucket>>();
     for (const r of runs) {
-      const c = nodeCosts.get(r.node_id) ?? emptyRunTokenBucket();
+      const c = nodeCosts.get(r.nodeId) ?? emptyRunTokenBucket();
       accumulateRunRow(c, r);
-      nodeCosts.set(r.node_id, c);
+      nodeCosts.set(r.nodeId, c);
     }
     const flowCost = {
       totalCents: [...nodeCosts.values()].reduce((s, c) => s + c.totalCents, 0),
@@ -89,94 +49,73 @@ export class FlowReadModel {
       runCount: runs.length,
     };
 
-    const stepRunStats = new Map<string, { costCents: number; tokens: number; durationMs: number; runCount: number }>();
-    const branches = rows.all(BranchRow, `SELECT * FROM branches WHERE flow_id=? ORDER BY "order", created_at`, id);
-    const mergeStateMap = stepFlows.mergeStates(id);
-    const steps = rows.all(PlanStepRow, `SELECT * FROM plan_steps WHERE flow_id=? ORDER BY position, created_at`, id)
-      .map((s) => ({ ...s, files: s.files ?? [] }));
-
-    const childFlowIds = steps.map((s) => s.sub_flow_id).filter((v): v is string => Boolean(v));
-    const childFlowById = new Map<string, FlowRow>();
-    const childNodesByFlowId = new Map<string, NodeRow[]>();
-    if (childFlowIds.length) {
-      const placeholders = childFlowIds.map(() => "?").join(",");
-      for (const child of rows.all(FlowRow,
-        `SELECT * FROM flows WHERE id IN (${placeholders})`, ...childFlowIds)) {
-        childFlowById.set(child.id, child);
-      }
-      for (const node of rows.all(NodeRow,
-        `SELECT * FROM nodes WHERE flow_id IN (${placeholders}) ORDER BY created_at`, ...childFlowIds)) {
-        const list = childNodesByFlowId.get(node.flow_id);
-        if (list) list.push(node);
-        else childNodesByFlowId.set(node.flow_id, [node]);
-      }
-      const childRuns = rows.all(RunRow,
-        `SELECT * FROM runs WHERE flow_id IN (${placeholders}) ORDER BY created_at, id`, ...childFlowIds);
-      for (const r of childRuns) {
-        const c = stepRunStats.get(r.flow_id) ?? { costCents: 0, tokens: 0, durationMs: 0, runCount: 0 };
-        if (r.cost_cents != null) c.costCents += r.cost_cents;
-        if (r.duration_ms != null) c.durationMs += r.duration_ms;
-        const bucket = emptyRunTokenBucket();
-        accumulateRunRow(bucket, r);
-        c.tokens += bucket.tokens;
-        c.runCount++;
-        stepRunStats.set(r.flow_id, c);
-      }
-      for (const c of stepRunStats.values()) {
-        flowCost.totalCents += c.costCents;
-        flowCost.tokens += c.tokens;
-        flowCost.runCount += c.runCount;
-      }
-    }
-
-    const stepsEnriched = steps.map((s) => {
-      if (!s.sub_flow_id) return s;
-      const child = childFlowById.get(s.sub_flow_id);
-      if (!child) return s;
-      const childNodes = childNodesByFlowId.get(s.sub_flow_id) ?? [];
-      let parentNodeKey: string | null = null;
-      const p = child.trigger_payload ?? {};
-      parentNodeKey = typeof p.parentNodeKey === "string" ? p.parentNodeKey : null;
-      const ms = mergeStateMap[s.sub_flow_id] ?? null;
-      return {
-        ...s,
-        sub_flow: {
-          id: child.id,
-          name: child.name,
-          status: child.status,
-          branch: child.mr_branch,
-          nodeStatus: StepFlowManager.childRollup(childNodes.map((n) => n.status), child.status),
-          nodeKey: childNodes[0]?.node_key ?? null,
-          parentNodeKey,
-          ...(stepRunStats.get(s.sub_flow_id) ?? { costCents: 0, tokens: 0, durationMs: 0, runCount: 0 }),
-          mergeStatus: ms?.mergeStatus ?? null,
-          mergeAttempts: ms?.mergeAttempts ?? 0,
-          mergeError: ms?.mergeError ?? null,
-          staleBase: ms?.staleBase ?? false,
-        },
-      };
-    });
-
-    const order = templateStore.graphForFlow(id)?.nodes.map((n) => n.key) ?? nodeRegistry.order();
-    const ntRows = db.all<NodeTemplateRow>(
-      `SELECT id, key, name, kind, icon, is_builtin FROM node_templates`,
+    // Task 21 (use case 8d): the flow's `usage` artifacts rolled up across
+    // runs — every stored version is one run's usage, so the sum is the
+    // flow's true token/cost spend, queryable per model
+    const usage = sumUsageArtifacts(
+      (
+        await db.prisma.artifact.findMany({
+          where: { node: { flowId: id }, kind: ARTIFACT_KIND.USAGE },
+          select: { content: true },
+        })
+      ).map(r => r.content)
     );
+
+    const branches = parseRows(
+      BranchRow,
+      await db.prisma.branch.findMany({
+        where: { flowId: id },
+        orderBy: [{ order: 'asc' }, { createdAt: 'asc' }],
+      })
+    );
+    const steps = parseRows(
+      PlanStepRow,
+      await db.prisma.planStep.findMany({
+        where: { flowId: id },
+        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+      })
+    ).map(s => ({ ...s, files: s.files ?? [] }));
+
+    /** rows.ts rows and the UI read model both use camelCase keys. */
+    const stepsEnriched = steps.map(s => ({
+      id: s.id,
+      flowId: s.flowId,
+      artifactId: s.artifactId,
+      metaId: s.metaId,
+      position: s.position,
+      title: s.title,
+      detail: s.detail,
+      files: s.files,
+      status: s.status,
+      origin: s.origin,
+      completedBy: s.completedBy,
+    }));
+
+    const graph = await templateStore.graphForFlow(id);
+    const order = graph?.nodes.map(n => n.key) ?? nodeRegistry.order();
+    const ntRows = await db.prisma.nodeTemplate.findMany({
+      select: { id: true, key: true, name: true, kind: true, icon: true, isBuiltin: true },
+    });
     const ntOf = buildNodeTemplateIndex(ntRows);
 
-    const nodeRows = rows.all(NodeRow, `SELECT * FROM nodes WHERE flow_id=?`, id)
-      .sort((a, b) => order.indexOf(a.node_key) - order.indexOf(b.node_key));
+    const nodeRows = parseRows(NodeRow, await db.prisma.node.findMany({ where: { flowId: id } })).sort(
+      (a, b) => order.indexOf(a.nodeKey) - order.indexOf(b.nodeKey)
+    );
 
     const artifactsByNodeId = new Map<string, ArtifactRow[]>();
     if (nodeRows.length) {
-      const nodeIds = nodeRows.map((n) => n.id);
-      const artPlaceholders = nodeIds.map(() => "?").join(",");
-      const allArtifacts = rows.all(ArtifactRow,
-        `SELECT ${ARTIFACT_LIST_COLUMNS} FROM artifacts WHERE node_id IN (${artPlaceholders}) ORDER BY kind, version`,
-        ...nodeIds);
+      const nodeIds = nodeRows.map(n => n.id);
+      const allArtifacts = parseRows(
+        ArtifactListRow,
+        await db.prisma.artifact.findMany({
+          where: { nodeId: { in: nodeIds } },
+          orderBy: [{ kind: 'asc' }, { version: 'asc' }],
+        })
+      ).map((a): ArtifactRow => ({ ...a, content: '' }));
       for (const art of allArtifacts) {
-        const list = artifactsByNodeId.get(art.node_id);
+        const list = artifactsByNodeId.get(art.nodeId);
         if (list) list.push(art);
-        else artifactsByNodeId.set(art.node_id, [art]);
+        else artifactsByNodeId.set(art.nodeId, [art]);
       }
     }
 
@@ -184,81 +123,236 @@ export class FlowReadModel {
       id: flow.id,
       name: flow.name,
       status: flow.status,
-      current_node: flow.current_node ?? undefined,
-      mr_url: flow.mr_url ?? undefined,
-      mr_iid: flow.mr_iid ?? undefined,
-      mr_branch: flow.mr_branch ?? undefined,
-      repo_url: flow.repo_url ?? undefined,
-      execution_mode: flow.execution_mode ?? undefined,
+      mrUrl: flow.mrUrl ?? undefined,
+      mrIid: flow.mrIid ?? undefined,
+      mrBranch: flow.mrBranch ?? undefined,
+      repoUrl: flow.repoUrl ?? undefined,
+      executionMode: flow.executionMode ?? undefined,
+      startValues: flow.triggerPayload ?? undefined,
       cost: flowCost,
-      branches: branches.map((b) => ({
+      usage: usage ?? undefined,
+      branches: branches.map(b => ({
         id: b.id,
-        flow_id: b.flow_id,
+        flowId: b.flowId,
         name: b.name,
         title: b.title ?? undefined,
         status: b.status,
-        mr_url: b.mr_url ?? undefined,
-        mr_iid: b.mr_iid ?? undefined,
+        mrUrl: b.mrUrl ?? undefined,
+        mrIid: b.mrIid ?? undefined,
         order: b.order,
       })),
       planSteps: stepsEnriched,
-      resolveScheduleAt: this.schedule.resolveScheduleAt(id),
+      resolveScheduleAt: await this.schedule.resolveScheduleAt(id),
       task: toFlowTask(task),
-      hooks: hookStore.hooksForFlow(id).flatMap((h: HookRow) =>
-        h.flow_id == null
+      hooks: (await hookStore.hooksForFlow(id)).flatMap((h: HookRow) =>
+        h.flowId == null
           ? []
-          : [{ id: h.id, flow_id: h.flow_id, node_key: h.node_key, secret: maskHookSecret(h.secret), filter: h.filter }],
+          : [{ id: h.id, flowId: h.flowId, nodeKey: h.nodeKey, secret: maskHookSecret(h.secret), filter: h.filter }]
       ),
-      nodes: nodeRows.map((n): FlowNode => {
-        const nt = ntOf(n.type);
-        const def = nodeRegistry.maybe(n.type)
-          ?? (nt?.is_builtin ? nodeRegistry.maybe(nt.key) : undefined)
-          ?? declarativeDef(n.type, n.node_key);
-        const cost = nodeCosts.get(n.id) ?? { totalCents: 0, tokens: 0, runs: [] };
-        return {
-          id: n.id,
-          node_key: n.node_key,
-          type: n.type,
-          status: n.status,
-          agent_id: n.agent_id,
-          label: n.label,
-          template_name: nt?.name ?? null,
-          kind: nt?.kind ?? null,
-          icon: nt?.icon ?? null,
-          config: n.config,
-          capabilities: uiCapabilities(def?.capabilities),
-          join_mode: n.join_mode,
-          input: n.input,
-          output: n.output,
-          artifacts: (artifactsByNodeId.get(n.id) ?? []).map(toFlowArtifact),
-          cost,
-        };
-      }),
+      nodes: await Promise.all(
+        nodeRows.map(async (n): Promise<FlowNode> => {
+          const nt = ntOf(n.type);
+          const def =
+            nodeRegistry.maybe(n.type) ??
+            (nt?.isBuiltin ? nodeRegistry.maybe(nt.key) : undefined) ??
+            (await declarativeDef(n.type, n.nodeKey));
+          const cost = nodeCosts.get(n.id) ?? { totalCents: 0, tokens: 0, runs: [] };
+          return {
+            id: n.id,
+            nodeKey: n.nodeKey,
+            type: n.type,
+            status: n.status,
+            agentId: n.agentId,
+            label: n.label,
+            templateName: nt?.name ?? null,
+            kind: nt?.kind ?? null,
+            icon: nt?.icon ?? null,
+            config: n.config,
+            capabilities: uiCapabilities(def?.capabilities),
+            trigger: triggerSnapshotOf(graph?.byKey.get(n.nodeKey)?.trigger),
+            joinMode: n.joinMode,
+            input: n.input,
+            output: n.output,
+            artifacts: (artifactsByNodeId.get(n.id) ?? []).map(toFlowArtifact),
+            cost,
+          };
+        })
+      ),
     };
   }
 
-  list() {
-    const flows = db.all<Record<string, unknown>>(`
-      SELECT f.*, t.key AS task_key, t.summary AS task_summary
-      FROM flows f JOIN tasks t ON t.id=f.task_id
-      WHERE (f.kind IS NULL OR f.kind <> 'step') AND f.parent_flow_id IS NULL
-      ORDER BY f.updated_at DESC`);
-    const fanoutByFlow = new Map<string, { steps: number; done: number }>();
-    for (const r of db.all<{ flow_id: string; steps: number; done: number }>(`
-      SELECT ps.flow_id,
-        COUNT(*) AS steps,
-        SUM(CASE WHEN ps.status='done' THEN 1 ELSE 0 END) AS done
-      FROM plan_steps ps
-      WHERE ps.sub_flow_id IS NOT NULL
-      GROUP BY ps.flow_id`)) {
-      fanoutByFlow.set(r.flow_id, { steps: r.steps, done: r.done });
-    }
-    if (fanoutByFlow.size) {
-      for (const f of flows) {
-        const fo = fanoutByFlow.get(f.id as string);
-        if (fo) f.fanout = { ...fo, active: fo.done < fo.steps };
+  async list() {
+    const flows = await db.prisma.flow.findMany({
+      orderBy: { updatedAt: 'desc' },
+      select: {
+        id: true,
+        taskId: true,
+        name: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        mrBranch: true,
+        repoUrl: true,
+        gitlabProjectId: true,
+        executionMode: true,
+        repoId: true,
+        templateId: true,
+        templateGraph: true,
+        triggerPayload: true,
+        worktreeDir: true,
+        worktreeBranch: true,
+        kind: true,
+        createdAt: true,
+        updatedAt: true,
+        task: { select: { key: true, summary: true } },
+      },
+    });
+    return flows;
+  }
+
+  // ── engine lookups (step 07 facade collapse) ──────────────────────────────
+  // The read-side lookups the orchestrator surfaces and the runtime host
+  // interfaces consume — moved here so the FlowEngine facade stays
+  // composition + delegation (target-architecture §12).
+
+  /** The flow's resolved template graph (null when the flow runs the builtin template). */
+  async graph(flowId: string): Promise<TemplateGraph | null> {
+    return templateStore.graphForFlow(flowId);
+  }
+
+  /** The flow context one run/trigger evaluates against (flow + task + repo). */
+  async ctx(flowId: string): Promise<FlowCtx> {
+    const flow = parseRowTolerant(FlowRow, await db.prisma.flow.findUnique({ where: { id: flowId } }));
+    if (!flow) throw new NotFoundError('flow', flowId);
+    const task = parseRowTolerant(Task, await db.prisma.task.findUnique({ where: { id: flow.taskId } }));
+    if (!task) throw new NotFoundError('task', flow.taskId);
+    const repo = flow.repoId ? ((await db.repoById(flow.repoId)) ?? null) : null;
+    return { flow, task, repo };
+  }
+
+  /** Instance keys of a def key in the flow (graph first, node-table fallback). */
+  async keysOfType(flowId: string, defKey: string): Promise<string[]> {
+    const g = await this.graph(flowId);
+    if (g) return g.nodes.filter(n => n.defKey === defKey).map(n => n.key);
+    const nodeRows = parseRows(NodeRow, await db.prisma.node.findMany({ where: { flowId } }));
+    return nodeRows.filter(n => n.type === defKey).map(n => n.nodeKey);
+  }
+
+  /** Instance keys → first instance of a def key. */
+  async firstKeyOfType(flowId: string, defKey: string): Promise<string | null> {
+    return (await this.keysOfType(flowId, defKey))[0] ?? null;
+  }
+
+  /** The catalog def holding a chain role (plan/build/review/resolve), or undefined. */
+  private roleDef(role: ChainRole) {
+    return nodeRegistry.all().find(d => d.chainRole === role);
+  }
+
+  /** The instance key of the flow's node holding a chain role — the
+   *  metadata-routed lookup the SDLC chain module and panel entries consume. */
+  async keyOfRole(flowId: string, role: ChainRole): Promise<string | null> {
+    const def = this.roleDef(role);
+    return def ? this.firstKeyOfType(flowId, def.key) : null;
+  }
+
+  /** Artifact kinds a chain role's def publishes as first-class engine
+   *  resources (§T3/F3) — resource queries scope through this, not a literal kind. */
+  private resourceKinds(role: ChainRole): readonly string[] {
+    return this.roleDef(role)?.resourceArtifacts ?? [];
+  }
+
+  /**
+   * The latest artifact version a chain role's def published as a first-class
+   * resource (§T3/F3) — e.g. the plan document the plan editor and the
+   * approval flow consume. The ORM read returns the full row and every caller
+   * picks its fields.
+   */
+  async latestResourceArtifact<T>(flowId: string, role: ChainRole): Promise<T | undefined> {
+    const kinds = this.resourceKinds(role);
+    if (!kinds.length) return undefined;
+    const artifact = await db.prisma.artifact.findFirst({
+      where: { node: { flowId }, kind: { in: [...kinds] } },
+      orderBy: { version: 'desc' },
+    });
+    const parsed = artifact ? parseRowTolerant(ArtifactRow, artifact) : undefined;
+    return parsed as unknown as T | undefined;
+  }
+
+  /** Role lookups: the CI gate node (waits on the wait-source def's event
+   *  source — the pipeline kind declares `waitForKind`, §T3/F1). */
+  async gateKey(flowId: string): Promise<string | null> {
+    const source = nodeRegistry.all().find(d => d.waitForKind);
+    if (!source?.waitForKind) return null;
+    return (
+      (await templateStore.waitNodeKey(flowId, source.waitForKind)) ?? (await this.firstKeyOfType(flowId, source.key))
+    );
+  }
+
+  /**
+   * The node instance's recorded input blob (nodes.input JSONB) — null when
+   * the node carries none. Parsed defensively here: the write path
+   * pre-serializes then parses (`parseNodeJsonPatch`), but a legacy
+   * string-encoded row still reads — a corrupt blob reads as absent rather
+   * than crashing the caller (the C4 passthrough then simply omits the
+   * field).
+   */
+  async flowNodeInput(flowId: string, nodeKey: string): Promise<Record<string, unknown> | null> {
+    const raw = (
+      await db.prisma.node.findUnique({
+        where: { flowId_nodeKey: { flowId, nodeKey } },
+        select: { input: true },
+      })
+    )?.input;
+    if (raw == null) return null;
+    if (typeof raw === 'string') {
+      try {
+        const parsed: unknown = JSON.parse(raw);
+        return parsed != null && typeof parsed === 'object' && !Array.isArray(parsed)
+          ? (parsed as Record<string, unknown>)
+          : null;
+      } catch {
+        return null;
       }
     }
-    return flows;
+    if (typeof raw !== 'object' || Array.isArray(raw)) return null;
+    return raw as Record<string, unknown>;
+  }
+
+  /** def key of a node instance (for def resolution). */
+  async defKeyOf(flowId: string, nodeKey: string): Promise<string> {
+    const g = await this.graph(flowId);
+    const spec = g?.byKey.get(nodeKey);
+    if (spec) return spec.defKey;
+    const node = parseRowTolerant(
+      NodeRow,
+      await db.prisma.node.findUnique({ where: { flowId_nodeKey: { flowId, nodeKey } } })
+    );
+    return node?.type ?? nodeKey;
+  }
+
+  /** The node instance's own config snapshot (nodes.config JSONB; legacy
+   *  string-encoded rows still parse). */
+  async flowNodeConfig(flowId: string, nodeKey: string): Promise<Record<string, unknown>> {
+    const raw = (
+      await db.prisma.node.findUnique({
+        where: { flowId_nodeKey: { flowId, nodeKey } },
+        select: { config: true },
+      })
+    )?.config;
+    if (raw == null) return {};
+    if (typeof raw === 'string') return parseConfigSnapshot(raw);
+    if (typeof raw === 'object' && !Array.isArray(raw)) return raw as Record<string, unknown>;
+    return {};
+  }
+
+  /** Full config layer stack for a node instance: class ← app ← flow snapshot. */
+  async nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>> {
+    const def = await nodeRegistry.resolve(await this.defKeyOf(flowId, nodeKey), nodeKey);
+    const appKey = await this.defKeyOf(flowId, nodeKey);
+    return mergeConfigLayers(
+      def.defaultConfig(),
+      await appLayerConfig(appKey),
+      await this.flowNodeConfig(flowId, nodeKey)
+    );
   }
 }

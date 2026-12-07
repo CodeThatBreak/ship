@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The builder's left panel (Phase 5B, restructured): four sections.
  *
@@ -25,18 +25,20 @@
  * and sectioning live in `hooks/use-palette-catalog`, the rows and sections
  * in `components/`.
  */
-import { Badge } from '../../../ui/badge';
+import Link from 'next/link';
+import { Lock, PanelLeftClose } from 'lucide-react';
 import { Button } from '../../../ui/button';
 import { ScrollArea } from '../../../ui/scroll-area';
-import { RefreshCw, PanelLeftClose } from "lucide-react";
 import { KIND_GROUPS, usePaletteCatalog, type AuthorKind } from '../../hooks/usePaletteCatalog';
 import { PaletteGroup } from './PaletteGroup';
 import { PaletteRow } from './PaletteRow';
-import { KindRow } from '../configurator/fields/KindRow';
+import { KindRow } from '../configurator/components/fields/components/KindRow';
 import { PaletteSkeleton } from './PaletteSkeleton';
 import { PaletteLibrary } from './PaletteLibrary';
 import { PaletteRail } from './PaletteRail';
+import { PALETTE_COPY } from '../../constants/paletteStyles';
 import type { EditorNode } from '../../types';
+import { ErrorMessage } from '@/components/shared/ErrorMessage';
 
 export interface NodePaletteProps {
   /** the owning template — scopes the catalog fetch (which rows are local) */
@@ -85,106 +87,107 @@ export default function NodePalette({
   }
 
   return (
-    <aside className="w-64 shrink-0 border-r border-border bg-card flex flex-col min-h-0">
-      <div className="h-10 shrink-0 flex items-center gap-2 px-3 border-b border-border">
-        <span className="text-[12.5px] font-semibold">Nodes</span>
+    <aside className="flex w-64 shrink-0 flex-col min-h-0 border-r border-border bg-card" aria-label="Node palette">
+      <div className="flex h-10 shrink-0 items-center gap-2 border-b border-border px-3">
+        <span className="text-[13px] font-semibold tracking-[-0.01em]">Nodes</span>
         {!isPending && totalCount > 0 && (
-          <Badge variant="outline" className="text-[10px] py-0">{totalCount}</Badge>
+          <span className="text-[11px] tabular-nums text-muted-foreground">{totalCount}</span>
         )}
         <div className="flex-1" />
         <Button
           variant="ghost"
           size="icon"
-          className="size-7 text-muted-foreground"
+          className="size-7 text-muted-foreground hover:text-foreground"
           onClick={collapse}
           title="Collapse panel"
         >
-          <PanelLeftClose size={15} />
+          <PanelLeftClose size={16} />
         </Button>
       </div>
 
       <ScrollArea className="flex-1">
-        <div className="py-2">
-        {isPending && <PaletteSkeleton />}
-        {isError && (
-          <div className="px-3 py-4 grid gap-2">
-            <p className="text-[12px] text-destructive m-0">
-              Couldn&apos;t load the node catalog.
-            </p>
-            <Button variant="outline" size="sm" className="self-start" onClick={() => void refetchCatalog()}>
-              <RefreshCw size={12} /> Retry
-            </Button>
-          </div>
-        )}
-        {catalogData != null && builtins.length > 0 && (
-          <PaletteGroup title="Standard">
-            {builtins.map((n) => {
-              const isStart = n.key === "start";
-              const locked = isStart && hasStart;
-              return (
-                <PaletteRow
-                  key={n.id}
-                  n={n}
-                  disabled={readonly || locked}
-                  lockTitle={locked ? "Only one Start node per template" : undefined}
-                  onAdd={onAddCatalogNode}
-                />
-              );
-            })}
-          </PaletteGroup>
-        )}
-
-        {catalogData != null && (
-          <PaletteGroup title="New node">
-            {KIND_GROUPS.map((g) => (
-              <KindRow
-                key={g.kind}
-                kind={g.kind}
-                title={g.title}
-                disabled={readonly}
-                onAddKind={onAddKindNode}
+        <div className="pb-2">
+          {isPending && <PaletteSkeleton />}
+          {isError && (
+            <div className="grid gap-2 px-3 py-4">
+              <ErrorMessage
+                message={PALETTE_COPY.ERROR_BODY}
+                action={{
+                  label: PALETTE_COPY.ERROR_ACTION,
+                  onClick: () => void refetchCatalog(),
+                }}
               />
-            ))}
-          </PaletteGroup>
-        )}
+            </div>
+          )}
+          {catalogData != null && builtins.length > 0 && (
+            <PaletteGroup title="Standard">
+              {builtins.map(n => {
+                const isStart = n.key === 'start';
+                const locked = isStart && hasStart;
+                return (
+                  <PaletteRow
+                    key={n.id}
+                    n={n}
+                    disabled={readonly || locked}
+                    lockTitle={locked ? 'Only one Start node per template' : undefined}
+                    onAdd={onAddCatalogNode}
+                  />
+                );
+              })}
+            </PaletteGroup>
+          )}
 
-        {/* This template: rows created here (template-local declarative rows).
-            They stay private to this template — shared reusable nodes are
-            authored on the Template Nodes page, not promoted from here. */}
-        {catalogData != null && (
-          <PaletteGroup title="This template">
-            {localCount === 0 ? (
-              <p className="text-[11px] text-muted-foreground px-2.5 py-1 m-0">
-                Nodes you create here live in this template only. Reusable nodes shared across templates are managed on the Template Nodes page.
-              </p>
-            ) : (
-              localEntries.map((n) => (
-                <PaletteRow key={n.id} n={n} disabled={readonly} onAdd={onAddCatalogNode} />
-              ))
-            )}
-          </PaletteGroup>
-        )}
+          {catalogData != null && (
+            <PaletteGroup title="New node">
+              {KIND_GROUPS.map(g => (
+                <KindRow key={g.kind} kind={g.kind} title={g.title} disabled={readonly} onAddKind={onAddKindNode} />
+              ))}
+            </PaletteGroup>
+          )}
 
-        {/* Library: the shared reusable nodes, authored on the Template Nodes
-            page (/templates/nodes) — collapsed by default so the default path
-            stays short */}
-        {catalogData != null && (
-          <PaletteLibrary
-            open={libraryOpen}
-            onToggle={toggleLibrary}
-            libByKind={libByKind}
-            other={other}
-            readonly={readonly}
-            onAddCatalogNode={onAddCatalogNode}
-          />
-        )}
-        {readonly && (
-          <p className="text-[11.5px] text-muted-foreground px-3 py-2 m-0">
-            Built-in template is read-only — duplicate it from the gallery to edit.
-          </p>
-        )}
+          {/* This template: rows created here (template-local declarative rows).
+              They stay private to this template — shared reusable nodes are
+              authored on the Template Nodes page, not promoted from here. */}
+          {catalogData != null && (
+            <PaletteGroup title="This template">
+              {localCount === 0 ? (
+                <div className="grid gap-0.5 px-2 py-1">
+                  <p className="m-0 text-[11px] leading-snug text-muted-foreground">{PALETTE_COPY.EMPTY_LOCAL_BODY}</p>
+                  <Link
+                    href="/templates/nodes"
+                    className="text-[11px] leading-snug text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+                  >
+                    {PALETTE_COPY.EMPTY_LOCAL_ACTION}
+                  </Link>
+                </div>
+              ) : (
+                localEntries.map(n => <PaletteRow key={n.id} n={n} disabled={readonly} onAdd={onAddCatalogNode} />)
+              )}
+            </PaletteGroup>
+          )}
+
+          {/* Library: the shared reusable nodes, authored on the Template Nodes
+              page (/templates/nodes) — collapsed by default so the default path
+              stays short */}
+          {catalogData != null && (
+            <PaletteLibrary
+              open={libraryOpen}
+              onToggle={toggleLibrary}
+              libByKind={libByKind}
+              other={other}
+              readonly={readonly}
+              onAddCatalogNode={onAddCatalogNode}
+            />
+          )}
         </div>
       </ScrollArea>
+
+      {readonly && (
+        <div className="flex shrink-0 items-start gap-1.5 border-t border-border px-3 py-2">
+          <Lock size={12} className="mt-0.5 shrink-0 text-muted-foreground" />
+          <p className="m-0 text-[11px] leading-snug text-muted-foreground">{PALETTE_COPY.READONLY_NOTE}</p>
+        </div>
+      )}
     </aside>
   );
 }

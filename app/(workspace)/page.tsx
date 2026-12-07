@@ -1,11 +1,11 @@
-import Link from "next/link";
-import { APP_ROUTES } from "@/constants/routes";
-import { loadTasksBoot } from "@/loaders/tasks";
-import { Alert } from "@/components/ui/alert";
-import { TasksView } from "@/components/tasks/TasksView";
-import type { TaskProviderInfo } from "@/types/tasks";
+import Link from 'next/link';
+import { APP_ROUTES } from '@/constants/routes';
+import { loadTasksBoot } from '@/loaders/tasks';
+import { Alert } from '@/components/ui/alert';
+import { TasksView } from '@/components/tasks/TasksView';
+import type { TaskProviderInfo } from '@/types/tasks';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 /**
  * Tasks workspace (server): the boot config — providers, repos, templates and
@@ -15,9 +15,8 @@ export const dynamic = "force-dynamic";
  * The live task feed stays client-side (its filters are page state; see
  * components/tasks).
  */
-export default function TasksPage() {
-  const { providers, repos, defaultMode, templates, defaultTemplateId } =
-    loadTasksBoot();
+export default async function TasksPage() {
+  const { providers, repos, defaultMode, templates, defaultTemplateId } = await loadTasksBoot();
   const unconfigured = providers.filter((p: TaskProviderInfo) => !p.configured);
 
   return (
@@ -32,10 +31,10 @@ export default function TasksPage() {
         </div>
       </header>
 
-      {unconfigured.map((p) => (
+      {unconfigured.map(p => (
         <Alert key={p.kind} className="bg-warning/10 text-warning mb-6">
           <span>
-            {p.label} is not connected —{" "}
+            {p.label} is not connected —{' '}
             <Link href={APP_ROUTES.SETTINGS_INTEGRATIONS} className="underline">
               add an instance in Settings → Integrations
             </Link>
@@ -46,10 +45,10 @@ export default function TasksPage() {
       {repos.length === 0 && (
         <Alert className="bg-warning/10 text-warning mb-6">
           <span>
-            No repos registered yet —{" "}
+            No repos registered yet —{' '}
             <Link href={APP_ROUTES.SETTINGS_REPOSITORIES} className="underline">
               add your repos
-            </Link>{" "}
+            </Link>{' '}
             to start flows.
           </span>
         </Alert>

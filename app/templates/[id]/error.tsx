@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import { RouteError } from "@/components/shared/RouteError";
+import { RouteError } from '@/components/shared/RouteError';
 
 /** Template editor error boundary: message + retry + way back (AGENTS.md §2.8). */
 export default function TemplateEditorError({
@@ -17,7 +17,7 @@ export default function TemplateEditorError({
       shell="fixed"
       logTag="template editor"
       message="Failed to render this template. Please try again."
-      back={{ href: "/templates", label: "Templates" }}
+      back={{ href: '/templates', label: 'Templates' }}
     />
   );
 }

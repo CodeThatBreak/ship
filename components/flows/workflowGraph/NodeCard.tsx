@@ -1,112 +1,89 @@
-"use client";
-import type { Node } from "@/types/flow";
-import type { GraphDef } from "../hooks/useGraphDef";
-import { cn } from "@/lib/utils";
-import { FANOUT_STATE, FLOW_STATUS } from "@/constants/flow";
-import { iconFor } from "./icons";
-import type { NodePosition } from "./GraphEdges";
-import { H, STATUS, W, statusLabel } from "./graphLayout";
+'use client';
 
-/** Plan fan-out progress per node key — the card's subtitle (see `WorkflowGraph`). */
-export type { FanoutProgress } from "../cockpit/fanoutProgress";
-import type { FanoutProgress } from "../cockpit/fanoutProgress";
+import type { Node } from '@/types/flow';
+import type { GraphDef } from '../hooks/useGraphDef';
+import { cn } from '@/lib/utils';
+import { FLOW_STATUS } from '@/constants/flow';
+import { iconFor } from './icons';
+import type { NodePosition } from './GraphEdges';
+import { H, STATUS, W, statusLabel } from './graphLayout';
+import { waitingStatusCopy } from '../utils/nodeWaitState';
 
-/**
- * One node card on the canvas (§2.2 presentational subcomponent): position,
- * border/text colors from the run state (possibly overridden by the fan-out
- * aggregate), the resolved template icon, label, progress subtitle and the
- * published-variables footer.
- */
+/** One compact, status-aware node card on the original DAG canvas. */
 export function WorkflowNodeCard({
   node,
   meta,
   position,
   selected,
   running,
-  fanout,
   onSelect,
 }: {
   node: Node;
-  meta: GraphDef["meta"];
+  meta: GraphDef['meta'];
   position: NodePosition;
   selected: boolean;
   running: boolean;
-  fanout?: FanoutProgress;
   onSelect: (key: string) => void;
 }) {
-  // the node row's own label (template snapshot) wins; the graph meta
-  // derives from the same template, so this only matters for fallbacks
-  const label = node.label ?? meta[node.node_key]?.label ?? node.node_key;
-  const Icon = iconFor(node.node_key, meta);
-  // the variables this node publishes downstream — what the next node's
-  // pickers offer (start nodes: their contract; agents: their schema)
-  const outputs = meta[node.node_key]?.outputs ?? [];
+  const label = node.label ?? node.templateName ?? meta[node.nodeKey]?.label ?? node.nodeKey;
+  const Icon = iconFor(node.nodeKey, meta);
+  const outputs = meta[node.nodeKey]?.outputs ?? [];
   const isRunning = running || node.status === FLOW_STATUS.RUNNING;
-  const st = STATUS[isRunning ? FLOW_STATUS.RUNNING : node.status] ?? STATUS.pending;
-  // aggregate child states override the card colors while the fan-out
-  // runs — the orchestrator row itself holds `running` until all children
-  // resolve, so red/warning/success must come from the children (Phase 4)
-  const cardColor = fanout
-    ? (fanout.state === FANOUT_STATE.FAILED ? STATUS.failed
-      : fanout.state === FANOUT_STATE.AWAITING ? STATUS.awaiting_approval
-      : fanout.state === FANOUT_STATE.IN_FLIGHT ? STATUS.running
-      : STATUS.approved)
-    : st;
+  const cardColor = STATUS[isRunning ? FLOW_STATUS.RUNNING : node.status] ?? STATUS.pending;
+  const latestVersion =
+    node.artifacts.length > 0 ? Math.max(...node.artifacts.map(artifact => artifact.version)) : undefined;
+
   return (
     <button
       type="button"
       aria-pressed={selected}
       aria-label={`Select node ${label}`}
-      onClick={() => onSelect(node.node_key)}
-      title={outputs.length ? `Publishes: ${outputs.join(", ")}` : undefined}
+      onClick={() => onSelect(node.nodeKey)}
+      title={outputs.length ? `Publishes: ${outputs.join(', ')}` : undefined}
       className={cn(
-        "absolute rounded-lg cursor-pointer flex items-center gap-[9px] px-3 border-[1.5px] transition-all duration-150 text-left",
-        selected ? "bg-popover shadow-panel" : "bg-card",
+        'absolute flex cursor-pointer select-none items-center gap-2 overflow-hidden rounded-xl border bg-card/75 px-2.5 text-left shadow-sm transition-[background-color,border-color,box-shadow,transform] duration-150 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40',
         cardColor.border,
-        isRunning && "animate-pulse",
+        selected && 'bg-accent/60 shadow-panel ring-1 ring-foreground/15',
+        isRunning && 'hover:border-info/70'
       )}
       style={{ left: position.x - W / 2, top: position.y - H / 2, width: W, height: H }}
     >
-      <Icon
-        size={17}
-        strokeWidth={2}
-        className={
-          isRunning || node.status !== FLOW_STATUS.PENDING
-            ? cardColor.text
-            : "text-muted-foreground"
-        }
-      />
-      <div className="min-w-0">
-        <div className="text-[12.5px] font-semibold leading-[1.2] truncate">
-          {label}
-        </div>
-        <div
+      <span
+        className={cn(
+          'flex size-7 shrink-0 items-center justify-center rounded-lg transition-colors',
+          cardColor.icon,
+          isRunning || node.status !== FLOW_STATUS.PENDING ? cardColor.text : 'text-muted-foreground'
+        )}
+      >
+        <Icon size={15} strokeWidth={2} />
+      </span>
+
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[11.5px] font-semibold leading-4 text-foreground">{label}</span>
+        <span
           className={cn(
-            "text-[10.5px] mt-0.5",
-            isRunning
-              ? "text-info"
-              : node.status === FLOW_STATUS.PENDING
-                ? "text-muted-foreground"
-                : cardColor.text,
+            'mt-0.5 flex items-center gap-1 text-[9.5px] leading-3',
+            isRunning ? 'text-info' : node.status === FLOW_STATUS.PENDING ? 'text-muted-foreground' : cardColor.text
           )}
         >
-          {/* plan fan-out: the per-node step rollup as the subtitle
-              (`steps 3/8 · building`, `· $0.42` when the children cost) */}
-          {fanout
-            ? `steps ${fanout.done}/${fanout.total}${fanout.running ? ` · ${fanout.running}` : ""}${fanout.costCents > 0 ? ` · $${(fanout.costCents / 100).toFixed(2)}` : ""}`
-            : statusLabel(node.status, isRunning)}
-          {node.artifacts.length > 0 &&
-            ` · v${Math.max(...node.artifacts.map((a) => a.version))}`}
-        </div>
+          <span
+            aria-hidden="true"
+            className={cn('size-1 shrink-0 rounded-full', cardColor.bar, isRunning && 'motion-safe:animate-pulse')}
+          />
+          <span className="truncate">
+            {node.status === FLOW_STATUS.WAITING && !isRunning ? waitingStatusCopy(node) : statusLabel(node.status, isRunning)}
+            {latestVersion !== undefined ? ` · v${latestVersion}` : ''}
+          </span>
+        </span>
         {outputs.length > 0 && (
-          <div
-            className="text-[9.5px] text-muted-foreground leading-[1.3] truncate mt-0.5"
-            title={`Publishes: ${outputs.join(", ")}`}
+          <span
+            className="mt-0.5 block truncate text-[8.5px] leading-3 text-muted-foreground"
+            title={`Publishes: ${outputs.join(', ')}`}
           >
-            → {outputs.join(", ")}
-          </div>
+            → {outputs.join(', ')}
+          </span>
         )}
-      </div>
+      </span>
     </button>
   );
 }

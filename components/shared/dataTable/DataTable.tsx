@@ -1,6 +1,6 @@
-"use client";
+'use client';
 
-import * as React from "react";
+import * as React from 'react';
 import {
   flexRender,
   getCoreRowModel,
@@ -12,32 +12,18 @@ import {
   type ColumnDef,
   type ExpandedState,
   type SortingState,
-} from "@tanstack/react-table";
-import {
-  ChevronDown,
-  ChevronsUpDown,
-  ChevronUp,
-  Search,
-  SearchX,
-} from "lucide-react";
-import { Input } from "@/components/ui/input";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import { cn } from "@/lib/utils";
-import { ACTIONS_COLUMN_ID, GRID_BORDERS_CLASS } from "./constants";
-import { DataTableActionsCell } from "./DataTableActionsCell";
-import { DataTablePagination } from "./DataTablePagination";
-import { DataTableSkeletonRows } from "./DataTableSkeletonRows";
-import { DataTableTreeCell } from "./DataTableTreeCell";
-import type { DataTableAction } from "./types";
+} from '@tanstack/react-table';
+import { ChevronDown, ChevronsUpDown, ChevronUp } from 'lucide-react';
+import { Table, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+import { ACTIONS_COLUMN_ID, GRID_BORDERS_CLASS } from './constants';
+import { DataTableActionsCell } from './DataTableActionsCell';
+import { DataTableBody } from './DataTableBody';
+import { DataTablePagination } from './DataTablePagination';
+import { DataTableToolbar } from './DataTableToolbar';
+import type { DataTableAction } from './types';
 
-export type { DataTableAction } from "./types";
+export type { DataTableAction } from './types';
 
 /**
  * Reusable data table on top of the shadcn table primitives.
@@ -46,9 +32,9 @@ export const DataTable = <TData, TValue>({
   columns,
   data,
   searchable = false,
-  searchPlaceholder = "Search…",
+  searchPlaceholder = 'Search…',
   toolbar,
-  emptyMessage = "No results.",
+  emptyMessage = 'No results.',
   loading = false,
   pageSize,
   initialSorting = [],
@@ -74,7 +60,7 @@ export const DataTable = <TData, TValue>({
   getActions?: (row: TData) => DataTableAction<TData>[];
 }) => {
   const [sorting, setSorting] = React.useState<SortingState>(initialSorting);
-  const [globalFilter, setGlobalFilter] = React.useState("");
+  const [globalFilter, setGlobalFilter] = React.useState('');
   const [expanded, setExpanded] = React.useState<ExpandedState>(true);
 
   const actionsColumn = React.useMemo<ColumnDef<TData, TValue>>(
@@ -83,15 +69,13 @@ export const DataTable = <TData, TValue>({
       header: () => <span className="sr-only">Actions</span>,
       enableSorting: false,
       enableHiding: false,
-      cell: ({ row }) => (
-        <DataTableActionsCell row={row.original} actions={getActions?.(row.original) ?? []} />
-      ),
+      cell: ({ row }) => <DataTableActionsCell row={row.original} actions={getActions?.(row.original) ?? []} />,
     }),
-    [getActions],
+    [getActions]
   );
   const allColumns = React.useMemo(
     () => (getActions ? [...columns, actionsColumn] : columns),
-    [columns, actionsColumn, getActions],
+    [columns, actionsColumn, getActions]
   );
 
   const table = useReactTable({
@@ -108,41 +92,29 @@ export const DataTable = <TData, TValue>({
     ...(searchable ? { getFilteredRowModel: getFilteredRowModel() } : {}),
     ...(pageSize ? { getPaginationRowModel: getPaginationRowModel() } : {}),
     initialState: pageSize ? { pagination: { pageSize } } : undefined,
-    globalFilterFn: "includesString",
+    globalFilterFn: 'includesString',
     enableSortingRemoval: true,
     ...(getSubrows ? { paginateExpandedRows: false } : {}),
   });
 
-  const rows = table.getRowModel().rows;
-
   return (
-    <div className={cn("flex flex-col gap-2", className)}>
+    <div className={cn('flex flex-col gap-2', className)}>
       {(searchable || toolbar) && (
-        <div className="flex items-center gap-2 flex-wrap">
-          {toolbar}
-          {searchable && (
-            <div className="relative w-full max-w-[260px]">
-              <Search
-                size={13}
-                className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground pointer-events-none"
-              />
-              <Input
-                value={globalFilter}
-                onChange={(e) => setGlobalFilter(e.target.value)}
-                placeholder={searchPlaceholder}
-                className="pl-8 h-8"
-              />
-            </div>
-          )}
-        </div>
+        <DataTableToolbar
+          toolbar={toolbar}
+          searchable={searchable}
+          searchPlaceholder={searchPlaceholder}
+          globalFilter={globalFilter}
+          onGlobalFilterChange={setGlobalFilter}
+        />
       )}
 
-      <div className="rounded-lg border border-border bg-card overflow-hidden">
+      <div className="rounded-lg border border-border bg-card overflow-x-auto">
         <Table className={GRID_BORDERS_CLASS}>
           <TableHeader>
-            {table.getHeaderGroups().map((headerGroup) => (
+            {table.getHeaderGroups().map(headerGroup => (
               <TableRow key={headerGroup.id} className="bg-muted/40 hover:bg-muted/40">
-                {headerGroup.headers.map((header) => {
+                {headerGroup.headers.map(header => {
                   const canSort = header.column.getCanSort();
                   const dir = header.column.getIsSorted();
                   const label = header.isPlaceholder
@@ -150,9 +122,9 @@ export const DataTable = <TData, TValue>({
                     : flexRender(header.column.columnDef.header, header.getContext());
                   const sortIcon = canSort ? (
                     <span className="inline-flex items-center text-muted-foreground/70">
-                      {dir === "asc" ? (
+                      {dir === 'asc' ? (
                         <ChevronUp size={11} />
-                      ) : dir === "desc" ? (
+                      ) : dir === 'desc' ? (
                         <ChevronDown size={11} />
                       ) : (
                         <ChevronsUpDown size={11} className="opacity-40" />
@@ -163,15 +135,9 @@ export const DataTable = <TData, TValue>({
                   return (
                     <TableHead
                       key={header.id}
-                      className={cn(canSort && "p-0")}
+                      className={cn(canSort && 'p-0')}
                       aria-sort={
-                        canSort
-                          ? dir === "asc"
-                            ? "ascending"
-                            : dir === "desc"
-                              ? "descending"
-                              : "none"
-                          : undefined
+                        canSort ? (dir === 'asc' ? 'ascending' : dir === 'desc' ? 'descending' : 'none') : undefined
                       }
                     >
                       {canSort ? (
@@ -192,40 +158,15 @@ export const DataTable = <TData, TValue>({
               </TableRow>
             ))}
           </TableHeader>
-          <TableBody>
-            {loading ? (
-              <DataTableSkeletonRows table={table} />
-            ) : rows.length ? (
-              rows.map((row) => (
-                <TableRow
-                  key={row.id}
-                  onClick={onRowClick ? () => onRowClick(row.original) : undefined}
-                  className={cn(onRowClick && "cursor-pointer", rowClassName?.(row.original))}
-                >
-                  {row.getVisibleCells().map((cell, i) => {
-                    const content = flexRender(cell.column.columnDef.cell, cell.getContext());
-                    if (i === 0 && getSubrows) {
-                      return (
-                        <TableCell key={cell.id}>
-                          <DataTableTreeCell row={row} content={content} />
-                        </TableCell>
-                      );
-                    }
-                    return <TableCell key={cell.id}>{content}</TableCell>;
-                  })}
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={allColumns.length} className="h-28 text-center">
-                  <span className="inline-flex flex-col items-center gap-1.5 text-muted-foreground">
-                    <SearchX size={16} />
-                    <span className="text-[13px]">{emptyMessage}</span>
-                  </span>
-                </TableCell>
-              </TableRow>
-            )}
-          </TableBody>
+          <DataTableBody
+            table={table}
+            loading={loading}
+            getSubrows={getSubrows}
+            onRowClick={onRowClick}
+            rowClassName={rowClassName}
+            emptyMessage={emptyMessage}
+            columnCount={allColumns.length}
+          />
         </Table>
       </div>
 

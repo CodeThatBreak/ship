@@ -1,10 +1,10 @@
-"use client";
-import { useCallback, useEffect } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { errorMessageOf, fetchJson } from "@/hooks/fetchJson";
-import { TASK_ASSIGNEE, TASK_FILTER, TASK_PROVIDER_PARAM } from "@/constants/tasks";
-import type { LiveTasksPayload } from "@/types/tasks";
+'use client';
+import { useCallback, useEffect } from 'react';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { errorMessageOf, fetchJson } from '@/hooks/fetchJson';
+import { TASK_ASSIGNEE, TASK_FILTER, TASK_PROVIDER_PARAM } from '@/constants/tasks';
+import type { LiveTasksPayload } from '@/types/tasks';
 
 /** Serialize the table's filters + debounced text into the feed's query
  *  string (the route adds `fresh=1` only for forced refreshes). */
@@ -44,8 +44,7 @@ export const useLiveTasks = (filters: Record<string, string>, text: string) => {
   });
 
   const refreshMutation = useMutation({
-    mutationFn: (refreshParams: string) =>
-      fetchJson<LiveTasksPayload>(`/api/tasks/live?${refreshParams}&fresh=1`),
+    mutationFn: (refreshParams: string) => fetchJson<LiveTasksPayload>(`/api/tasks/live?${refreshParams}&fresh=1`),
     onSuccess: (payload, refreshParams) => {
       queryClient.setQueryData(queryKeys.tasks.live(refreshParams), payload);
     },
@@ -62,7 +61,7 @@ export const useLiveTasks = (filters: Record<string, string>, text: string) => {
     mutateRefresh(params);
   }, [mutateRefresh, params, resetRefresh]);
 
-  const staleError = typeof query.data?.error === "string" ? query.data.error : undefined;
+  const staleError = typeof query.data?.error === 'string' ? query.data.error : undefined;
   const queryError = errorMessageOf(query.error);
 
   return {

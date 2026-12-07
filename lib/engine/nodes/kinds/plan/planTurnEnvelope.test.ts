@@ -8,14 +8,13 @@ process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dev
 await import('../../registry');
 const { PlanTurnOutput } = await import('./schema');
 const { PlanOutputContract } = await import('./planContract');
-import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunner } from '../../../harness/harnessExports';
-import type { FlowCtx, NodeSupport } from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSharedExports';
 import type { PlanStore } from './planStore';
 
 const goodPlan = {
   markdown: '# Plan',
-  steps: [{ title: 'Do thing', detail: '', files: [], branch: null }],
+  steps: [{ title: 'Do thing', detail: '', files: [] }],
 };
 
 const invalidPlan = {
@@ -30,23 +29,10 @@ describe('PlanTurnOutput envelope', () => {
     expect(PlanTurnOutput.safeParse({ reply: 'ok' }).success).toBe(true);
     expect(PlanTurnOutput.safeParse({ reply: 'ok', plan: invalidPlan }).success).toBe(false);
   });
-
-  it('rejects more than one publish payload', () => {
-    expect(
-      PlanTurnOutput.safeParse({ reply: 'x', plan: goodPlan, subPlanPatch: { upsertSteps: [goodPlan.steps[0]] } })
-        .success
-    ).toBe(false);
-  });
 });
 
 describe('PlanOutputContract.parseTurnEnvelope', () => {
-  const contract = new PlanOutputContract(
-    {} as NodeSupport,
-    {} as PlanStore,
-    {} as AgentRunner,
-    () => 'whole',
-    'Plan'
-  );
+  const contract = new PlanOutputContract({} as NodeSupport, {} as PlanStore, {} as AgentRunner, 'Plan');
 
   it('parses a valid unified turn', () => {
     expect(contract.parseTurnEnvelope(JSON.stringify({ reply: 'hi' })).reply).toBe('hi');

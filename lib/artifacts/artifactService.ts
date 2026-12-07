@@ -1,20 +1,21 @@
-import "server-only";
+import 'server-only';
 
-import { ArtifactRow, rows, type ArtifactRow as ArtifactRowType } from "../db/rows";
-import { NotFoundError } from "../errors";
-import { processSingleton } from "../singleton";
+import { db } from '../db/app';
+import { ArtifactRow, type ArtifactRow as ArtifactRowType } from '../db/rows';
+import { NotFoundError } from '../errors';
+import { parseRow } from '@/lib/db/ormRowHelpers';
 
 export class ArtifactService {
-  get(id: string): ArtifactRowType {
-    const art = rows.get(ArtifactRow, `SELECT * FROM artifacts WHERE id=?`, id);
-    if (!art) {
-      throw new NotFoundError("artifact", id);
+  async get(id: string): Promise<ArtifactRowType> {
+    const row = await db.prisma.artifact.findUnique({ where: { id } });
+    if (!row) {
+      throw new NotFoundError('artifact', id);
     }
-    return art;
+    // The `artifacts.meta` JSONB payload stays narrowed through the shared
+    // row mapper (RowGateway.get semantics: RowDecodeError on a bad shape).
+    return parseRow(ArtifactRow, row, `artifact ${id}`);
   }
 }
 
-export const artifactService = processSingleton(
-  "artifactService",
-  () => new ArtifactService(),
-);
+/** Shared artifact service (stateless — decision Q9, plain module const). */
+export const artifactService = new ArtifactService();

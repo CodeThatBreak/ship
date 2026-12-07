@@ -1,39 +1,18 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import type { ChainRole, FlowCtx } from "../shared/nodeSharedExports";
-import { NODE_KEYS } from "../../constants/nodeKeys";
-import { EVENT_KIND } from "../../constants/vocabulary";
-import { configNumber } from "../../templates/nodeConfig";
-import { branchStore } from "../kinds/build/buildExports";
-import { mergeRequests, toMrCreationFailure, type CommitError } from "../kinds/mergeRequest/mergeRequestExports";
-import type { NodeStatus } from "../../../db/rows";
-
-/** Manual panel/API re-runs after a prior success terminal (done) or debounced wait. */
-const MANUAL_CHAIN_STAGE_FROM: readonly NodeStatus[] = ["pending", "failed", "done"];
-const MANUAL_RESOLVE_FROM: readonly NodeStatus[] = ["pending", "failed", "done", "waiting"];
-
-/** The engine surface the chain drives — the generic orchestration primitives. */
-export interface ChainHost {
-  ctx(flowId: string): FlowCtx;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
-  runNode(flowId: string, nodeKey: string, rawInput: unknown, deliveryPayload?: unknown): Promise<string>;
-  setCurrentNode(flowId: string, nodeKey: string | null): void;
-  setNodeStatus(flowId: string, nodeKey: string, status: string): void;
-  claimNode(flowId: string, nodeKey: string, from: readonly string[]): string;
-  nodeStatus(flowId: string, nodeKey: string): string;
-  nodeRunning(flowId: string, nodeKey: string): boolean;
-  nodeConfigFor(flowId: string, nodeKey: string): Record<string, unknown>;
-  /** the instance key of the flow's node holding a chain role (§T3 —
-   *  metadata-routed; the chain names roles, never literal def keys) */
-  keyOfRole(flowId: string, role: ChainRole): string | null;
-  /** the CI gate node (waits on the pipeline source) */
-  gateKey(flowId: string): string | null;
-  /** resolve a node's outgoing edges and start what becomes eligible */
-  advanceFrom(flowId: string, fromKey: string): Promise<void>;
-  /** true while any post-MR chain stage (pipeline/review/resolve) is running */
-  chainBusy(flowId: string): boolean;
-}
+import { NODE_KEYS } from '../../constants/nodeKeys';
+import { NODE_STATUS } from '../../constants/nodeStatus';
+import { NotFoundError, ValidationError } from '../../../errors';
+import { TRIGGER_SOURCE } from '../../runtime/triggers/constants/triggerSources';
+import { configNumber } from '../../templates/nodeConfig';
+import type { CommitError } from '../kinds/mergeRequest/mergeRequestExports';
+import { JobQueue } from '../../runtime/jobs/jobQueue';
+import { MrCreateHandler } from '../../runtime/jobs/mrCreateHandler';
+import { JOB_KIND } from '../../runtime/jobs/constants/jobVocabulary';
+import { mrCreateDedupKey } from '../../runtime/jobs/utils/jobDedupKeys';
+import type { ChangeRequest } from '../../ports/gitHost';
+import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';
+import type { ChainHost } from './types/chainHost';
 
 /**
  * The SDLC builtin chain (pristine plan §2.2): the flow actions that drive the
@@ -41,104 +20,168 @@ export interface ChainHost {
  * `tpl_sdlc_loop` graph expresses gate green → review → debounced resolve →
  * (re-entry) gate — so what remains here is:
  *
- *  - approveBuild: CR creation with the bounded commit-fix retry, then the
- *    template edges take over (build → pipeline → …).
+ *  - mrCreateSequence: the build's declared `afterApproval` AND `afterSuccess`
+ *    effect (CR creation with the bounded commit-fix retry, then the template
+ *    edges): approval-on dispatches it from the approval door, approval-off
+ *    from the automatic publish — the same journaled sequence either way.
  *  - the Pipeline/Review/Resolve panel entries: run one stage, then advance
  *    the edges exactly like engine auto-starts do.
- *  - the advance interceptor: a builtin-chain module hook the engine consults
- *    so a built-in template's edges can defer to chain-managed stages (the
- *    CR-creation ordering between build approval and the CI gate).
+ *
+ * Every status write is a declared transition through the authority (step 02):
+ * `commitFix` (approved/done → running), `commitFixHandback` (running/awaiting
+ * → approved-or-done — the target follows the payload's enqueue-time gate
+ * snapshot; the old unconditional `finally` overwrite is gone: a genuinely
+ * failed fix run stands failed), and the exhausted-commit-fix terminal the
+ * handler picks (`mrHandback` approved → awaiting when the gate is on,
+ * `mrFail` → failed when off). The manual stage/resolve claims (`manualStage`,
+ * `manualResolve`) carry their from-sets in the transition table, not here.
+ *
+ * Gateless posture (build-standalone-flows.md D1 — the resolve plan's E-R1/R2
+ * vocabulary): mrCreateSequence no longer throws on a template with no
+ * pipeline gate node — the *useful* work proceeds (the flow-level MR is
+ * created), the missing consumer is skipped (null gate/review keys, which the
+ * reset already skips), and nothing throws. The gate is needed only for the
+ * gate/review reset and the build → next edge advance — both null-skipping or
+ * template-driven; a gateless flow stays `active` with its poller covering
+ * the MR.
  */
 export class SdlcChain {
   constructor(private readonly host: ChainHost) {}
 
   /**
-   * Approve the build output and hand off to the template edges. CR creation
-   * (with the bounded commit-fix agent on the build step) runs here — it sits
-   * between build approval and the CI gate, so the edges must not start the
-   * gate before a CR exists.
+   * The build `afterApproval` / `afterSuccess` effect implementation
+   * (registered by `sdlcEffects`): create the flow-level CR with the bounded
+   * commit-fix agent on push rejection. The build → next edges advance only
+   * after creation lands. The enqueue payload carries the flow's approval
+   * gate as a snapshot — the handler's exhausted-fix terminal and the
+   * commit-fix handback target both read THAT, never the live graph.
+   *
+   * Gateless (build-standalone-flows.md D1): a template with no pipeline gate
+   * node still gets its flow-level MR — the gate key rides null (the payload
+   * schema is already nullable), `resetGateReview` skips null keys, and
+   * `advanceFrom` walks the template's own edges (none in a gateless
+   * template → the flow stays `active`, the poller covering the MR). The old
+   * `no pipeline gate node` throw died inside the BgRunner as a nodeless
+   * error event, left no `mr_create` job enqueued, and let the DoneHandler
+   * revert the finished build to `failed` — a retry could never succeed.
    */
-  approveBuild(flowId: string, branchName?: string): void {
-    const buildKey = this.host.keyOfRole(flowId, NODE_KEYS.BUILD);
-    if (!buildKey) throw new Error("this flow template has no build node");
-    const gate = this.host.gateKey(flowId);
-    if (!gate) throw new Error("this flow template has no pipeline gate node");
-    const reviewKey = this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
-    this.host.setNodeStatus(flowId, buildKey, "approved");
-    this.host.setCurrentNode(flowId, gate);
+  async mrCreateSequence(flowId: string, buildKey: string): Promise<void> {
     this.host.bg(flowId, null, async () => {
-      try {
-        const maxAttempts = configNumber(
-          this.host.nodeConfigFor(flowId, buildKey), "max_commit_fix_attempts", 2);
-        // multi-branch: one CR per awaiting branch; single-branch: the flow-level MR
-        const branchTargets = branchName
-          ? [branchName]
-          : branchStore.list(flowId)
-              .filter((b) => b.status === "awaiting_approval" || b.status === "approved")
-              .map((b) => b.name);
-        const targets = branchTargets.length > 1
-          ? branchTargets.map((b) => b as string | null)
-          : [branchTargets[0] ?? null];
-        const multiBranch = targets.length > 1;
-        for (const b of targets) {
-          await mergeRequests.createWithFixes(this.host.ctx(flowId), b ?? undefined, {
-            maxAttempts,
-            emitNodeKey: buildKey,
-            gateKey: gate,
-            reviewKey,
-            skipGateReviewReset: multiBranch,
-            runFix: (attempt, error) => this.runBuildCommitFix(flowId, buildKey, gate, b, attempt, maxAttempts, error),
-          });
-        }
-        if (multiBranch) {
-          mergeRequests.resetGateReview(flowId, gate, reviewKey);
-        }
-        // CR created — the build → pipeline edge starts the gate (and the
-        // green gate flows on to review → debounced resolve via edges)
-        await this.host.advanceFrom(flowId, buildKey);
-      } catch (e: unknown) {
-        // CR creation failed (infra, or commit-fix attempts exhausted): hand
-        // the step back to the developer — the "Approve & create MR" button
-        // reappears and clicking it retries creation with the current state.
-        // (Failures inside the edge advance are contained by the stage runner
-        // — those nodes carry their own failed status + Retry.)
-        const msg = e instanceof Error ? e.message : String(e);
-        const mrError = toMrCreationFailure(e);
-        db.emitEvent(flowId, null, EVENT_KIND.MR_FAILED,
-          `MR creation failed: ${mrError.message} — fix the issue, then click "Approve & create MR" again to retry`,
-          { branchName, nodeKey: buildKey, detail: msg !== mrError.message ? msg : undefined });
-        this.host.setNodeStatus(flowId, buildKey, "awaiting_approval");
-        this.host.setCurrentNode(flowId, null);
-      }
+      const gate = await this.host.gateKey(flowId);
+      const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
+      const maxAttempts = configNumber(await this.host.nodeConfigFor(flowId, buildKey), 'max_commit_fix_attempts', 2);
+      const approvalRequired = await this.host.requiresApproval(flowId, buildKey);
+      const jobs = new JobQueue();
+      const outcome = await this.dispatchJournaledMrCreate(
+        flowId,
+        buildKey,
+        gate,
+        reviewKey,
+        maxAttempts,
+        approvalRequired,
+        jobs
+      );
+      if (outcome == null) return;
+      await this.host.advanceFrom(flowId, buildKey);
     });
   }
 
   /**
-   * One commit-fix attempt: run the build node's agent with the push-rejection
-   * feedback so it fixes the code and re-pushes to the same branch.
+   * One flow-level MR creation journaled write-ahead. Returns null when a live
+   * intent owns creation or a recorded failure hands the build back.
+   * `gate` (and `reviewKey`) are null on a gateless template — the payload
+   * schema is already nullable and the handler's reset skips null keys.
    */
-  private async runBuildCommitFix(
+  private async dispatchJournaledMrCreate(
     flowId: string,
     buildKey: string,
-    gate: string,
+    gate: string | null,
+    reviewKey: string | null,
+    maxAttempts: number,
+    approvalRequired: boolean,
+    jobs: JobQueue
+  ): Promise<ChangeRequest | null> {
+    // C4 (build-standalone-flows.md): the build's recorded input carries the
+    // `branchName` the whole build ran on — the named-MR path's target
+    // (`create` reuses the branch's open MR and upserts the named row). The
+    // SDLC chain always records `branchName: null`, so the payload simply
+    // omits the field there — byte-identical.
+    const branchName = await this.recordedNamedBranch(flowId, buildKey);
+    const { id: jobId, deduplicated } = await jobs.enqueue({
+      kind: JOB_KIND.MR_CREATE,
+      flowId,
+      dedupKey: mrCreateDedupKey(flowId),
+      payload: {
+        flowId,
+        emitNodeKey: buildKey,
+        gateKey: gate,
+        reviewKey,
+        maxCommitFixAttempts: maxAttempts,
+        approvalRequired,
+        // only a resolved non-empty name rides the payload — the SDLC path's
+        // payload shape is untouched
+        ...(branchName ? { branchName } : {}),
+      },
+    });
+    if (deduplicated) return null;
+    const job = await jobs.claimById(jobId);
+    if (!job) return null;
+    try {
+      return await new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
+        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
+      ).handle(job);
+    } catch (e: unknown) {
+      await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
+      return null;
+    }
+  }
+
+  /**
+   * The build node's recorded input blob's `branchName` (C4) — the named
+   * branch fact a whole build ran on. Null when the node carries no blob or
+   * the field is absent/non-string: only a non-empty string rides the
+   * payload (the blob's own object-vs-string shape is already normalized by
+   * the host's read).
+   */
+  private async recordedNamedBranch(flowId: string, buildKey: string): Promise<string | null> {
+    const input = await this.host.nodeInput(flowId, buildKey);
+    if (!input) return null;
+    const branchName: unknown = input.branchName;
+    if (typeof branchName !== 'string' || branchName.length === 0) return null;
+    return branchName;
+  }
+
+  /**
+   * One commit-fix attempt: run the build node's agent with the push-rejection
+   * feedback so it fixes the code and re-pushes to the same branch. Public
+   * since step 06 task 5 — the mr_create journal's re-claim path dispatches
+   * it through `flowEngine.chain.runBuildCommitFix` (the poller's handler wiring).
+   * `approvalRequired` is the enqueue-time gate snapshot the fix target
+   * carries: it selects the handback's restored terminal (approved when the
+   * gate is on, done when off).
+   */
+  async runBuildCommitFix(
+    flowId: string,
+    buildKey: string,
     branch: string | null,
     attempt: number,
     maxAttempts: number,
-    error: CommitError,
+    approvalRequired: boolean,
+    error: CommitError
   ): Promise<void> {
-    db.emitEvent(flowId, null, EVENT_KIND.LIFECYCLE,
+    await this.host.emitLifecycle(
+      flowId,
+      buildKey,
       `push rejected — running a commit-fix agent on the build step (attempt ${attempt}/${maxAttempts})`,
-      { nodeKey: buildKey });
-    this.host.setCurrentNode(flowId, buildKey);
-    this.host.claimNode(flowId, buildKey, ["approved"]);
+      { nodeKey: buildKey }
+    );
+    // declared effect claim: approved/done → running (fresh attempt token)
+    await this.host.claimNode(flowId, buildKey, 'commitFix');
     try {
-      const branchRow = branch ? branchStore.list(flowId).find((r) => r.name === branch) : null;
       await this.host.runNode(flowId, buildKey, {
         plan: null,
         prompt: null,
-        branchInfo: branch
-          ? { name: branch, title: branchRow?.title ?? branch }
-          : null,
+        branchName: branch,
         model: null,
         feedback:
           `Pushing branch was rejected with the error below — most likely a pre-push/pre-receive hook ` +
@@ -146,62 +189,139 @@ export class SdlcChain {
           `${error.detail}`,
       });
     } finally {
-      this.host.setNodeStatus(flowId, buildKey, "approved");
-      this.host.setCurrentNode(flowId, gate);
+      // declared hand-back so the bounded loop can re-claim. The restored
+      // terminal follows the enqueue-time gate snapshot: approved (the gate-on
+      // hold) or done (the gate-off success the automatic creation came from).
+      // From-set fenced (running / awaiting_approval): a genuinely failed
+      // fix run — or any terminal the run published outside those — is left
+      // untouched; the old unconditional "back to approved" hid real
+      // outcomes (step-02 risk item, covered by the characterization tests).
+      await this.host.setNodeStatus(flowId, buildKey, 'commitFixHandback', {
+        toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
+      });
     }
   }
 
-  /** (Re)run the pipeline gate — from the Pipeline panel, poller, or webhook. */
-  triggerPipelineGate(flowId: string, pipelineId?: number, model?: string): void {
-    if (this.host.chainBusy(flowId)) return;
-    const gate = this.host.gateKey(flowId);
-    if (!gate) throw new Error("this flow template has no pipeline gate node");
-    this.host.claimNode(flowId, gate, MANUAL_CHAIN_STAGE_FROM);
-    this.host.setCurrentNode(flowId, gate);
+  /**
+   * (Re)run the pipeline gate — from the Pipeline panel, poller, or webhook.
+   * The claim (manualStage from-set + the chain in-flight guard in the same
+   * conditional UPDATE) is the duplicate fence: the loser emits the typed
+   * `skipped_duplicate_trigger` event and the caller's route answers 409 —
+   * the old silent `chainBusy` return is gone (step 06). `branch` (H1, the
+   * panel/API attach lever for a cold standalone flow, mirroring the resolve
+   * action's C-R1) feeds the run input's `branchName` — poller, webhook and
+   * chat callers pass none and resolve as before. `message` is optional
+   * developer direction for the gate's automatic fix runs. An explicit
+   * `nodeKey` selects and validates that flow's pipeline instance; omitting it
+   * preserves the gate-key lookup used by poller/webhook/chat callers.
+   */
+  async triggerPipelineGate(
+    flowId: string,
+    pipelineId?: number,
+    model?: string,
+    source: TriggerSource = TRIGGER_SOURCE.UI,
+    branch?: string,
+    message?: string,
+    nodeKey?: string
+  ): Promise<TriggerResult> {
+    if (nodeKey !== undefined) {
+      const pipelineKeys = await this.host.keysOfType(flowId, NODE_KEYS.PIPELINE);
+      if (!pipelineKeys.includes(nodeKey)) {
+        throw new ValidationError(`"${nodeKey}" is not a pipeline node in flow "${flowId}"`);
+      }
+    }
+    const gate = nodeKey === undefined ? await this.host.gateKey(flowId) : nodeKey;
+    if (!gate) throw new Error('this flow template has no pipeline gate node');
+    const result = await this.host.claimTrigger({
+      flowId,
+      nodeKey: gate,
+      source,
+      key: 'manualStage',
+      chainKeys: await this.host.chainKeys(flowId),
+    });
+    if (!result.started) return result;
     this.host.bg(flowId, gate, async () => {
       await this.host.runNode(flowId, gate, {
-        branchName: null, pipelineId: pipelineId ?? null, guidance: null, model: model ?? null,
+        branchName: branch ?? null,
+        pipelineId: pipelineId ?? null,
+        message: message ?? null,
+        model: model ?? null,
       });
-      await this.host.advanceFrom(flowId, gate);
+      await this.host.postTerminal(flowId, gate);
     });
+    return result;
   }
 
-  /** Manual resolve run (Run button / API): run the stage, then the edges. */
-  triggerResolve(flowId: string, model?: string): void {
-    const resolveKey = this.host.keyOfRole(flowId, NODE_KEYS.RESOLVE);
-    if (!resolveKey) return;
-    if (this.host.nodeRunning(flowId, resolveKey)) return;
-    // Direct triggers respect the chain — resolve must not run while the
-    // pipeline/review/resolve chain is in flight.
-    if (this.host.chainBusy(flowId)) {
-      throw new Error("wait for the pipeline/review step to finish before running resolve");
-    }
-    this.host.claimNode(flowId, resolveKey, MANUAL_RESOLVE_FROM);
-    this.host.setCurrentNode(flowId, resolveKey);
+  /**
+   * Manual resolve run (Run button / API): run the stage, then the edges.
+   * The claim (manualResolve from-set + chain guard) covers both old guards
+   * — the `nodeRunning` silent return and the `chainBusy` throw are gone
+   * (step 06): a busy chain or an in-flight resolve loses the claim and
+   * emits the skip event. `branch` (C-R1, the panel/API attach lever for a
+   * cold standalone flow) feeds the run input's `branchName` — poller and
+   * chat callers pass none and resolve as before.
+   */
+  async triggerResolve(
+    flowId: string,
+    model?: string,
+    source: TriggerSource = TRIGGER_SOURCE.UI,
+    branch?: string
+  ): Promise<TriggerResult> {
+    const resolveKey = await this.host.keyOfRole(flowId, NODE_KEYS.RESOLVE);
+    if (!resolveKey) throw new NotFoundError('node', 'resolve');
+    const result = await this.host.claimTrigger({
+      flowId,
+      nodeKey: resolveKey,
+      source,
+      key: 'manualResolve',
+      chainKeys: await this.host.chainKeys(flowId),
+    });
+    if (!result.started) return result;
     this.host.bg(flowId, resolveKey, async () => {
       await this.host.runNode(flowId, resolveKey, {
-        instructions: null, branchName: null, model: model ?? null,
+        instructions: null,
+        branchName: branch ?? null,
+        model: model ?? null,
       });
-      await this.host.advanceFrom(flowId, resolveKey);
+      await this.host.postTerminal(flowId, resolveKey);
     });
+    return result;
   }
 
-  /** Manual review run (Run button / API): run the stage, then the edges. */
-  triggerReview(flowId: string, model?: string): void {
-    const reviewKey = this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
-    if (!reviewKey) throw new Error("this flow template has no review node");
-    if (this.host.chainBusy(flowId)) throw new Error("wait for the current pipeline/review/resolve run to finish first");
-    this.host.claimNode(flowId, reviewKey, MANUAL_CHAIN_STAGE_FROM);
-    this.host.setCurrentNode(flowId, reviewKey);
+  /**
+   * Manual review run (Run button / API): run the stage, then the edges.
+   * The claim (manualStage from-set + chain guard) replaces the `chainBusy`
+   * throw (step 06) — a busy chain loses the claim and emits the skip event.
+   * A template with no review node throws the typed `NotFoundError` (C3,
+   * the triggerResolve shape — the bare `Error` was drift the domain rules
+   * target). `branch` (C1, the panel/API attach lever for a standalone
+   * review) feeds the run input's `branchName` — poller and chat callers
+   * pass none and review as before.
+   */
+  async triggerReview(
+    flowId: string,
+    model?: string,
+    source: TriggerSource = TRIGGER_SOURCE.UI,
+    branch?: string
+  ): Promise<TriggerResult> {
+    const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
+    if (!reviewKey) throw new NotFoundError('node', 'review');
+    const result = await this.host.claimTrigger({
+      flowId,
+      nodeKey: reviewKey,
+      source,
+      key: 'manualStage',
+      chainKeys: await this.host.chainKeys(flowId),
+    });
+    if (!result.started) return result;
     this.host.bg(flowId, reviewKey, async () => {
       await this.host.runNode(flowId, reviewKey, {
-        instructions: null, branchName: null, model: model ?? null,
+        instructions: null,
+        branchName: branch ?? null,
+        model: model ?? null,
       });
-      await this.host.advanceFrom(flowId, reviewKey);
+      await this.host.postTerminal(flowId, reviewKey);
     });
+    return result;
   }
-}
-
-export function createSdlcChain(host: ChainHost): SdlcChain {
-  return new SdlcChain(host);
 }

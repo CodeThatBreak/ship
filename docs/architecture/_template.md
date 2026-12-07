@@ -1,6 +1,6 @@
 ---
 node_key: <node_key>
-kind: builtin | declarative | child
+kind: builtin | declarative
 status: current | draft
 owner: <team>
 last_reviewed: YYYY-MM-DD
@@ -14,14 +14,16 @@ last_reviewed: YYYY-MM-DD
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | | |
-| `chatMode` | | |
-| `promptNode` | | |
-| `panelTitle` | | |
+| Field        | Value | UI / engine effect |
+| ------------ | ----- | ------------------ |
+| `refinable`  |       |                    |
+| `chatMode`   |       |                    |
+| `promptNode` |       |                    |
+| `panelTitle` |       |                    |
 
-<!-- chainRole, builtinApproval, resourceArtifacts as bullets if set -->
+<!-- chainRole, resourceArtifacts, waitForKind as bullets if set; the
+     approval gate is generic (`wait_for_approval`) — document the node's
+     default gate in a bullet when it differs from off -->
 
 ## User-visible phases
 
@@ -69,12 +71,12 @@ last_reviewed: YYYY-MM-DD
 ### HTTP
 
 | Route | Caller | Purpose |
-|-------|--------|---------|
+| ----- | ------ | ------- |
 
 ### Flow actions
 
 | Action | When | Engine |
-|--------|------|--------|
+| ------ | ---- | ------ |
 
 ### Actions not used
 
@@ -94,10 +96,6 @@ last_reviewed: YYYY-MM-DD
 
 ### Retries and guards
 
-## Fan-out and downstream
-
-<!-- optional -->
-
 ## Provenance and review UI
 
 <!-- optional -->
@@ -111,4 +109,4 @@ last_reviewed: YYYY-MM-DD
 ## Related code index
 
 | Concern | Location |
-|---------|----------|
+| ------- | -------- |

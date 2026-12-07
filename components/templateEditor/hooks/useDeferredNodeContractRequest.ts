@@ -1,31 +1,26 @@
-"use client";
+'use client';
 
-import { useDeferredValue, useMemo, useRef } from "react";
-import type { EditorNode } from "../types";
+import { useDeferredValue, useMemo, useRef } from 'react';
+import type { EditorNode } from '../types';
 import {
   contractConfigSignature,
   contractRelevantConfig,
   nodeContractRequest,
   type NodeContractRequest,
-} from "../utils/contractRequest";
+} from '../utils/contractRequest';
 
-type ContractNode = Pick<
-  EditorNode,
-  "nodeTemplateId" | "kind" | "catalog_name" | "config"
->;
+type ContractNode = Pick<EditorNode, 'nodeTemplateId' | 'kind' | 'catalogName' | 'config'>;
 
-export const useDeferredNodeContractRequest = (
-  node: ContractNode | null,
-): NodeContractRequest | null => {
+export const useDeferredNodeContractRequest = (node: ContractNode | null): NodeContractRequest | null => {
   const nodeTemplateId = node?.nodeTemplateId;
   const kind = node?.kind ?? null;
-  const catalogName = node?.catalog_name ?? null;
-  const configSignature = node ? contractConfigSignature(node.config) : "none";
+  const catalogName = node?.catalogName ?? null;
+  const configSignature = node ? contractConfigSignature(node.config) : 'none';
 
   const relevantCache = useRef<{
     signature: string;
     value: Record<string, unknown> | null;
-  }>({ signature: "none", value: null });
+  }>({ signature: 'none', value: null });
   if (relevantCache.current.signature !== configSignature) {
     relevantCache.current = {
       signature: configSignature,
@@ -41,9 +36,9 @@ export const useDeferredNodeContractRequest = (
       {
         nodeTemplateId,
         kind,
-        catalog_name: catalogName,
+        catalogName: catalogName,
       },
-      deferredConfig,
+      deferredConfig
     );
   }, [nodeTemplateId, kind, catalogName, deferredConfig]);
 };

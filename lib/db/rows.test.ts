@@ -1,134 +1,78 @@
-import { describe, expect, it } from "vitest";
-import { assignDatabasePath, createIsolatedDatabasePath } from "../../tests/helpers/inMemoryDb";
-
-assignDatabasePath(createIsolatedDatabasePath("devflow-rows-"));
-
-const { db } = await import("./app");
-const { rows, TaskRow, Task, NodeRow, EventRow } = await import("./rows");
-const { RowDecodeError } = await import("./rowDecodeError");
+/**
+ * Payload-schema tests for `lib/db/rows.ts`: the zod validators are the JSONB
+ * boundary every ORM read narrows through (via `lib/db/ormRowHelpers.ts`).
+ * Pure schema checks over fixture row objects — the raw gateway they used to
+ * ride is gone (orm-migration task 11).
+ */
+import { describe, expect, it } from 'vitest';
+import { Task, TaskRow, NodeRow, EventRow } from './rows';
 
 const now = () => new Date().toISOString();
 
-describe("RowGateway", () => {
-  it("parses a task row and hydrates provider fields on the Task transform", () => {
-    db.run(
-      `INSERT INTO tasks (id, type, key, summary, status, fields, synced_at)
-       VALUES (?,?,?,?,?,?,?)`,
-      "task_1",
-      "generic",
-      "TST-1",
-      "summary",
-      "open",
-      JSON.stringify({ prd: "PRD text", figma_urls: ["https://figma.com/file/1"] }),
-      now(),
-    );
+describe('row payload schemas', () => {
+  it('parses a task row; the fields JSONB payload passes through untouched', () => {
+    const row = {
+      id: 'task_1',
+      type: 'generic',
+      key: 'TST-1',
+      summary: 'summary',
+      description: null,
+      status: 'open',
+      issueType: null,
+      priority: null,
+      repoUrl: null,
+      parentKey: null,
+      externalUrl: null,
+      raw: null,
+      syncedAt: now(),
+      fields: { custom: 'provider-specific extras' },
+    };
 
-    const row = rows.get(TaskRow, `SELECT * FROM tasks WHERE id=?`, "task_1");
-    expect(row?.key).toBe("TST-1");
+    const parsed = TaskRow.parse(row);
+    expect(parsed.key).toBe('TST-1');
 
-    const task = rows.get(Task, `SELECT * FROM tasks WHERE id=?`, "task_1");
-    expect(task?.prdText).toBe("PRD text");
-    expect(task?.figmaUrls).toEqual(["https://figma.com/file/1"]);
+    const task = Task.parse(row);
+    expect(task.fields).toEqual({ custom: 'provider-specific extras' });
   });
 
-  it("rejects invalid JSON columns", () => {
-    db.run(
-      `INSERT INTO tasks (id, type, key, summary, fields) VALUES (?,?,?,?,?)`,
-      "task_bad",
-      "generic",
-      "TST-2",
-      "x",
-      "{not-json",
-    );
-    expect(() => rows.get(TaskRow, `SELECT * FROM tasks WHERE id=?`, "task_bad")).toThrow(RowDecodeError);
+  it('rejects rows missing required columns', () => {
+    // a malformed row is one whose shape violates the schema (missing `type`)
+    expect(() => TaskRow.parse({ id: 'task_bad', key: 'TST-2', summary: 'x' })).toThrow();
   });
 
-  it("skips undecodable rows in all() without failing the whole query", () => {
-    db.run(
-      `INSERT INTO tasks (id, type, key, summary, fields) VALUES (?,?,?,?,?)`,
-      "task_skip",
-      "generic",
-      "TST-SKIP-OK",
-      "ok",
-      JSON.stringify({}),
-    );
-    db.run(
-      `INSERT INTO tasks (id, type, key, summary, fields) VALUES (?,?,?,?,?)`,
-      "task_skip_bad",
-      "generic",
-      "TST-SKIP-BAD",
-      "bad",
-      "{not-json",
-    );
-    const keys = rows
-      .all(TaskRow, `SELECT * FROM tasks WHERE key LIKE 'TST-SKIP-%' ORDER BY key`)
-      .map((t) => t.key);
-    expect(keys).toEqual(["TST-SKIP-OK"]);
+  it('tolerates non-object events.data in the feed', () => {
+    const event = EventRow.parse({
+      id: 'ev_bad',
+      flowId: 'flw_ev',
+      nodeId: null,
+      type: 'log',
+      message: 'x',
+      data: ['not', 'an', 'object'],
+      createdAt: now(),
+    });
+    expect(event.data).toBeNull();
   });
 
-  it("tolerates corrupt events.data in the feed", () => {
-    db.run(
-      `INSERT INTO tasks (id, type, key, summary) VALUES (?,?,?,?)`,
-      "task_ev",
-      "generic",
-      "TST-E",
-      "e",
-    );
-    db.run(
-      `INSERT INTO flows (id, task_id, name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-      "flw_ev",
-      "task_ev",
-      "flow",
-      "active",
-      now(),
-      now(),
-    );
-    db.run(
-      `INSERT INTO events (id, flow_id, type, message, data, created_at) VALUES (?,?,?,?,?,?)`,
-      "ev_bad",
-      "flw_ev",
-      "log",
-      "x",
-      JSON.stringify(["not", "an", "object"]),
-      now(),
-    );
-    const event = rows.get(EventRow, `SELECT * FROM events WHERE id=?`, "ev_bad");
-    expect(event?.data).toBeNull();
-  });
-
-  it("parses node JSON input and output", () => {
-    db.run(
-      `INSERT INTO tasks (id, type, key, summary) VALUES (?,?,?,?)`,
-      "task_n",
-      "generic",
-      "TST-N",
-      "n",
-    );
-    db.run(
-      `INSERT INTO flows (id, task_id, name, status, created_at, updated_at) VALUES (?,?,?,?,?,?)`,
-      "flw_n",
-      "task_n",
-      "flow",
-      "active",
-      now(),
-      now(),
-    );
-    db.run(
-      `INSERT INTO nodes (id, flow_id, node_key, type, status, input, output, created_at, updated_at)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-      "node_n",
-      "flw_n",
-      "plan",
-      "plan",
-      "pending",
-      JSON.stringify({ ticket: "x" }),
-      JSON.stringify({ ok: true }),
-      now(),
-      now(),
-    );
-
-    const node = rows.get(NodeRow, `SELECT * FROM nodes WHERE id=?`, "node_n");
-    expect(node?.input).toEqual({ ticket: "x" });
-    expect(node?.output).toEqual({ ok: true });
+  it('parses node JSONB input and output', () => {
+    const node = NodeRow.parse({
+      id: 'node_n',
+      flowId: 'flw_n',
+      nodeKey: 'plan',
+      type: 'plan',
+      status: 'pending',
+      attemptId: null,
+      agentId: null,
+      agentRef: null,
+      sessionId: null,
+      label: null,
+      config: null,
+      joinMode: null,
+      input: { ticket: 'x' },
+      output: { ok: true },
+      createdAt: now(),
+      updatedAt: now(),
+    });
+    expect(node.input).toEqual({ ticket: 'x' });
+    expect(node.output).toEqual({ ok: true });
   });
 });

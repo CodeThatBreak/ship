@@ -1,7 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { wireDeclarativeResolver } from "./registry";
-import { declarativeDef } from "./declarative";
-import "./declarativeWiring";
+import { wireDeclarativeResolver } from './utils/declarativeResolverWire';
+import { declarativeDef } from './declarative';
+import './declarativeWiring';
 
 wireDeclarativeResolver(declarativeDef);

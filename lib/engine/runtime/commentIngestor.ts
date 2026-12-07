@@ -1,91 +1,149 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { FlowRow, rows } from "../../db/rows";
-import { DomainError } from "../../errors";
-import { hostOf, type HostComment, type HostWebhookEvent } from "../ports/gitHost";
-import { templateStore } from "../templates/templateStore";
-import { commentStore } from "./commentStore";
-import type { WaitScheduler } from "./waitScheduler";
-
-export type CommentIngestorHost = {
-  triggerPipelineGate(flowId: string, pipelineId?: number): void;
-};
+import { db } from '../../db/app';
+import { FlowRow } from '../../db/rows';
+import { DomainError } from '../../errors';
+import { hostOf, type HostComment, type HostWebhookEvent } from '../ports/gitHost';
+import { templateStore } from '../templates/templateStore';
+import { commentStore } from './commentStore';
+import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
+import { bounceQueuedCopy } from './waits/constants/bounceCopy';
+import type { WaitStore } from './waits/waitStore';
+import type { CommentIngestorHost } from './types/commentIngestor';
 
 /** Git-host MR lookup and comment ingestion. */
 export class CommentIngestor {
   constructor(
     private readonly host: CommentIngestorHost,
-    private readonly waits: WaitScheduler,
+    private readonly waits: WaitStore
   ) {}
 
-  findFlowByMR(projectId: number, mrIid: number, projectUrl?: string): FlowRow | undefined {
-    const branchRow = rows.get(FlowRow,
-      `SELECT f.* FROM branches b JOIN flows f ON f.id = b.flow_id
-       WHERE b.mr_iid=? AND f.gitlab_project_id=?`, mrIid, projectId
-    );
-    if (branchRow) {
+  async findFlowByMR(projectId: number, mrIid: number, projectUrl?: string): Promise<FlowRow | undefined> {
+    const branchRow = await db.prisma.branch.findFirst({
+      where: { mrIid, flow: { gitlabProjectId: projectId } },
+      select: {
+        flow: {
+          select: {
+            id: true,
+            taskId: true,
+            name: true,
+            status: true,
+            mrUrl: true,
+            mrIid: true,
+            mrBranch: true,
+            repoUrl: true,
+            gitlabProjectId: true,
+            executionMode: true,
+            repoId: true,
+            templateId: true,
+            templateGraph: true,
+            triggerPayload: true,
+            worktreeDir: true,
+            worktreeBranch: true,
+            kind: true,
+            createdAt: true,
+            updatedAt: true,
+          },
+        },
+      },
+    });
+    if (branchRow?.flow) {
       if (projectUrl) {
         const h = hostOf(projectUrl);
-        if (h && hostOf(branchRow.repo_url ?? "") !== h) {
+        if (h && hostOf(branchRow.flow.repoUrl ?? '') !== h) {
           // host mismatch — fall through to flows table
         } else {
-          return branchRow;
+          return branchRow.flow as unknown as FlowRow;
         }
       } else {
-        return branchRow;
+        return branchRow.flow as unknown as FlowRow;
       }
     }
-    const candidates = rows.all(FlowRow,
-      `SELECT * FROM flows WHERE gitlab_project_id=? AND mr_iid=?`, projectId, mrIid
-    );
-    if (candidates.length <= 1) return candidates[0];
+    const candidates = await db.prisma.flow.findMany({
+      where: { gitlabProjectId: projectId, mrIid },
+      select: {
+        id: true,
+        taskId: true,
+        name: true,
+        status: true,
+        mrUrl: true,
+        mrIid: true,
+        mrBranch: true,
+        repoUrl: true,
+        gitlabProjectId: true,
+        executionMode: true,
+        repoId: true,
+        templateId: true,
+        templateGraph: true,
+        triggerPayload: true,
+        worktreeDir: true,
+        worktreeBranch: true,
+        kind: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    if (candidates.length <= 1) return candidates[0] as unknown as FlowRow | undefined;
     const h = projectUrl ? hostOf(projectUrl) : null;
-    if (!h) return candidates[0];
-    return candidates.find((f) => hostOf(f.repo_url ?? "") === h) ?? candidates[0];
+    if (!h) return candidates[0] as unknown as FlowRow | undefined;
+    return (candidates.find(f => hostOf(f.repoUrl ?? '') === h) ?? candidates[0]) as unknown as FlowRow | undefined;
   }
 
-  ingestComments(flowId: string, incoming: HostComment[], mrIid?: number): number {
+  async ingestComments(flowId: string, incoming: HostComment[], mrIid?: number): Promise<number> {
     return commentStore.ingest(flowId, incoming, mrIid);
   }
 
-  handleHostEvent(event: HostWebhookEvent): void {
+  async handleHostEvent(event: HostWebhookEvent): Promise<void> {
     try {
-      if (event.kind === "cr_comment") {
-        const f = this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl);
+      if (event.kind === 'cr_comment') {
+        const f = await this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl);
         if (!f) return;
-        this.ingestComments(f.id, [event.comment], event.crNumber);
-        const mins = Math.round(this.waits.resolveDelayMs(f.id) / 60_000);
-        this.waits.bounceCommentWaits(f.id);
-        db.emitEvent(f.id, null, "lifecycle",
-          `new MR comment from ${event.comment.author || "a reviewer"} — resolve queued for ` +
-          `${this.waits.resolveScheduleLabel(f.id)} ` +
-          `(${mins} min quiet, then the pipeline gate)`,
-          { nodeKey: templateStore.waitNodeKey(f.id, "comments") ?? undefined });
+        await this.ingestComments(f.id, [event.comment], event.crNumber);
+        const mins = Math.round((await this.waits.resolveDelayMs(f.id)) / 60_000);
+        await this.waits.bounceCommentWaits(f.id);
+        // F4 (review-standalone-flows.md): the announce names the WAITING
+        // node (the shared node-neutral copy) — no debounced-comments
+        // listener holds a wait ⇒ nothing was queued, no phantom announce
+        const waitingKey = await templateStore.waitNodeKey(f.id, 'comments');
+        if (!waitingKey) return;
+        await db.emitEvent(
+          f.id,
+          null,
+          'lifecycle',
+          `new MR comment from ${event.comment.author || 'a reviewer'} — ` +
+            bounceQueuedCopy(waitingKey, await this.waits.resolveScheduleLabel(f.id), mins),
+          { nodeKey: waitingKey }
+        );
         return;
       }
-      const f = event.crNumber
-        ? this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl)
-        : undefined;
+      const f = event.crNumber ? await this.findFlowByMR(event.projectId, event.crNumber, event.projectUrl) : undefined;
       if (!f) return;
-      const gateKey = templateStore.waitNodeKey(f.id, "pipeline");
+      const gateKey = await templateStore.waitNodeKey(f.id, 'pipeline');
       const gateStatus = gateKey
-        ? db.get<{ status: string }>(
-            `SELECT status FROM nodes WHERE flow_id=? AND node_key=?`, f.id, gateKey
+        ? (
+            await db.prisma.node.findFirst({
+              where: { flowId: f.id, nodeKey: gateKey },
+              select: { status: true },
+            })
           )?.status
         : undefined;
-      if (gateStatus !== "running") {
-        db.emitEvent(f.id, null, "pipeline", `pipeline ${event.pipeline.status}`,
-          { status: event.pipeline.status, id: event.pipeline.id, nodeKey: gateKey ?? undefined });
+      if (gateStatus !== 'running') {
+        await db.emitEvent(f.id, null, 'pipeline', `pipeline ${event.pipeline.status}`, {
+          status: event.pipeline.status,
+          id: event.pipeline.id,
+          nodeKey: gateKey ?? undefined,
+        });
       }
-      if (event.pipeline.status === "failed") {
-        this.host.triggerPipelineGate(f.id, event.pipeline.id);
+      // E-R2: same gateless containment as the poller — the status event above
+      // stays useful, the trigger is skipped when the template has no gate node
+      if (event.pipeline.status === 'failed' && gateKey) {
+        await this.host.chain.triggerPipelineGate(f.id, event.pipeline.id, undefined, TRIGGER_SOURCE.WEBHOOK);
       }
     } catch (e: unknown) {
       if (e instanceof DomainError) {
-        console.error("[gitlab-webhook] domain error", e);
+        console.error('[gitlab-webhook] domain error', e);
       } else {
-        console.error("[gitlab-webhook] handler error", e);
+        console.error('[gitlab-webhook] handler error', e);
       }
     }
   }

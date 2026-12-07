@@ -1,9 +1,9 @@
-import { reposQueryOptions } from "@/components/settings/queries";
-import { RepositoriesSettingsPage } from "@/components/settings/repos/RepositoriesSettingsPage";
-import { loadReposPayload } from "@/loaders/settings";
-import { QueryClient, dehydrate, HydrationBoundary } from "@tanstack/react-query";
+import { reposQueryOptions } from '@/components/settings/queries';
+import { RepositoriesSettingsPage } from '@/components/settings/repos/RepositoriesSettingsPage';
+import { loadReposPayload } from '@/loaders/settings';
+import { QueryClient, dehydrate, HydrationBoundary } from '@tanstack/react-query';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 const reposQueryDefaults = {
   staleTime: 30_000,

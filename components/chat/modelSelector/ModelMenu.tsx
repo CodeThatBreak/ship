@@ -1,5 +1,5 @@
-"use client";
-import { ChevronDownIcon, CpuIcon, TriangleAlertIcon } from "lucide-react";
+'use client';
+import { ChevronDownIcon, CpuIcon, TriangleAlertIcon } from 'lucide-react';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,9 +10,9 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { InputGroupButton } from "@/components/ui/input-group";
-import type { CatalogModel } from "@/types/modelSpec";
+} from '@/components/ui/dropdown-menu';
+import { InputGroupButton } from '@/components/ui/input-group';
+import type { CatalogModel } from '@/types/modelSpec';
 
 /**
  * The model menu (§2.2 presentational subcomponent): the trigger button plus
@@ -28,6 +28,7 @@ export function ModelMenu({
   isError,
   onSelect,
   onRetry,
+  disabled = false,
 }: {
   modelLabel: string;
   /** the selected model id ("" = the account's default) */
@@ -39,6 +40,8 @@ export function ModelMenu({
   isError: boolean;
   onSelect: (id: string) => void;
   onRetry: () => void;
+  /** no connected harness — the picker is shown but cannot be opened */
+  disabled?: boolean;
 }) {
   return (
     <DropdownMenu>
@@ -49,10 +52,13 @@ export function ModelMenu({
             variant="outline"
             aria-label={`Model: ${modelLabel}`}
             title={
-              isError
-                ? "Model catalog failed to load — open the menu to retry"
-                : "Model for runs started from this panel"
+              disabled
+                ? 'Connect an agent harness in Settings to choose a model'
+                : isError
+                  ? 'Model catalog failed to load — open the menu to retry'
+                  : 'Model for runs started from this panel'
             }
+            disabled={disabled}
             className="max-w-[170px]"
           />
         }
@@ -67,7 +73,7 @@ export function ModelMenu({
         ) : isLoading && models.length === 0 ? (
           <DropdownMenuLabel>Loading models…</DropdownMenuLabel>
         ) : (
-          <DropdownMenuRadioGroup value={valueId} onValueChange={(v: string | null) => onSelect(v ?? "")}>
+          <DropdownMenuRadioGroup value={valueId} onValueChange={(v: string | null) => onSelect(v ?? '')}>
             {byProvider.map(([provider, group], gi) => (
               <ProviderGroup key={provider} provider={provider} group={group} first={gi === 0} />
             ))}
@@ -85,13 +91,11 @@ function ProviderGroup({ provider, group, first }: { provider: string; group: Ca
       {!first && <DropdownMenuSeparator />}
       <DropdownMenuGroup>
         <DropdownMenuLabel>{provider}</DropdownMenuLabel>
-        {group.map((m) => (
+        {group.map(m => (
           <DropdownMenuRadioItem key={m.id} value={m.id} closeOnClick>
             {m.displayName}
             {m.description && (
-              <span className="text-muted-foreground block max-w-64 truncate text-xs font-normal">
-                {m.description}
-              </span>
+              <span className="text-muted-foreground block max-w-64 truncate text-xs font-normal">{m.description}</span>
             )}
           </DropdownMenuRadioItem>
         ))}
@@ -105,7 +109,7 @@ function ErrorGroup({ onRetry }: { onRetry: () => void }) {
   return (
     <DropdownMenuGroup>
       <DropdownMenuItem
-        onSelect={(event) => {
+        onSelect={event => {
           event.preventDefault();
           onRetry();
         }}

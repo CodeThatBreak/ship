@@ -1,4 +1,4 @@
-import { useModelCatalog } from "./useModelCatalog";
+import { useModelCatalog } from './useModelCatalog';
 
 /**
  * Back-compat export (the settings area still imports it from the chat barrel):

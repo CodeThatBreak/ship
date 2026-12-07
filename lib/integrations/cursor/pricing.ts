@@ -1,6 +1,6 @@
-import "server-only";
+import 'server-only';
 
-import type { PricingEntry } from "../../engine/ports/agentPort";
+import type { PricingEntry } from '../../engine/ports/agentPort';
 
 /**
  * Cursor's pricing facts for the engine's token-based cost estimator:
@@ -20,6 +20,6 @@ export const CURSOR_LIST_DISCOUNT = 0.07;
  * Fast-mode surcharges are not modeled — the base rates apply.
  */
 export const CURSOR_RATE_OVERRIDES: Record<string, PricingEntry> = {
-  "composer-2.5": { input_per_mtok: 0.5, output_per_mtok: 2.5, cache_read_per_mtok: 0.2 },
-  "grok-4": { input_per_mtok: 2, output_per_mtok: 6, cache_read_per_mtok: 0.5 },
+  'composer-2.5': { input_per_mtok: 0.5, output_per_mtok: 2.5, cache_read_per_mtok: 0.2 },
+  'grok-4': { input_per_mtok: 2, output_per_mtok: 6, cache_read_per_mtok: 0.5 },
 };

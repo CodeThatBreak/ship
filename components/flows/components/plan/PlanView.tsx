@@ -1,23 +1,17 @@
 'use client';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
+import { Check } from 'lucide-react';
 import type { Artifact } from '@/types/flow';
-import { useNodePanel } from '../../panels';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { useNodePanel } from '../../panels/context';
+import { Button } from '@/components/ui/button';
 import { FLOW_STATUS } from '@/constants/flow';
 
 import { PlanPanelHeader } from './components/PlanPanelHeader';
 import { PlanStatusPanel } from './components/PlanStatusPanel';
-import { PlanVersionTabs } from './components/PlanVersionTabs';
-import { WholeDiffBanner } from './components/WholeDiffBanner';
-import { PlanSection } from './components/PlanSection';
-import { PlanApproveFooter } from './components/PlanApproveFooter';
-import PlanSteps from './components/planSteps/PlanSteps';
+import { PlanViewTabs } from './components/PlanViewTabs';
 import { ACTION_TYPES } from './constants/action';
-import type { PlanExecutionMode } from './constants/planConstants';
-import { resolveExecution } from './utils/planExecution';
+import { PLAN_VIEW, type PlanView } from './constants/view';
 import { usePlanAction } from './hooks/usePlanAction';
-
-import type { BranchPlan } from './types/planTypes';
 
 /**
  * The plan panel's container: only what the panel owns — the selection
@@ -27,15 +21,15 @@ import type { BranchPlan } from './types/planTypes';
  * plan actions go through the `usePlanAction` mutation.
  *
  * The plan's runs and refinements are composer-driven — use the chat rail
- * (main or branch tab) to converse; branch changes send with `thread` set
- * to the branch name.
+ * to converse with the planning agent.
  */
 export default function PlanView() {
   const { flow, node } = useNodePanel();
   const plans = useMemo(() => node.artifacts.filter((a: Artifact) => a.kind === 'plan'), [node.artifacts]);
   const { state, onAction } = usePlanAction(flow.id);
+  const [activeView, setActiveView] = useState<PlanView>(PLAN_VIEW.PLAN);
 
-  const { selectedId, expandedBranch } = state;
+  const { selectedId } = state;
 
   const current = useMemo(
     () => plans.find(a => a.id === selectedId) ?? plans[plans.length - 1] ?? null,
@@ -47,19 +41,7 @@ export default function PlanView() {
   const awaiting = node.status === FLOW_STATUS.AWAITING_APPROVAL;
   const showApprove = awaiting && isCurrent;
 
-  const branches = (node.output?.branches ?? null) as BranchPlan[] | null;
-  const branchCount = branches?.length ?? 0;
-  const showExecutionChoice = branchCount > 0;
-
-  const execution = resolveExecution(node, current?.meta);
-
-  const onApprove = (mode: PlanExecutionMode) => {
-    onAction({
-      type: ACTION_TYPES.APPROVE,
-      payload:
-        showExecutionChoice && mode !== execution.published ? { executionOverride: mode } : {},
-    });
-  };
+  const onApprove = () => onAction({ type: ACTION_TYPES.APPROVE, payload: { nodeKey: node.nodeKey } });
 
   const onTabSelection = (id: string) => onAction({ type: ACTION_TYPES.SELECT_VERSION, payload: { id } });
 
@@ -67,33 +49,30 @@ export default function PlanView() {
     <div className="flex flex-col h-full min-h-0">
       <PlanPanelHeader node={node} />
 
-      <ScrollArea className="flex-1">
-        <div className="px-5 py-4 flex flex-col gap-4 h-full">
-          <PlanStatusPanel node={node} plans={plans} onAction={onAction} />
-          <PlanVersionTabs plans={plans} selectedId={current?.id ?? null} onSelection={onTabSelection} />
-          <WholeDiffBanner plans={plans} isCurrent={isCurrent} />
-          <PlanSection
-            node={node}
-            plans={plans}
-            planId={current?.id}
-            viewedVersion={current?.version ?? 0}
-            expandedBranch={expandedBranch}
-            onAction={onAction}
-          />
-          <PlanSteps steps={flow.planSteps ?? []} editable={awaiting} flowId={flow.id} />
-        </div>
-      </ScrollArea>
+      <div className="shrink-0 px-5 pt-4 empty:hidden">
+        <PlanStatusPanel node={node} plans={plans} onAction={onAction} />
+      </div>
+
+      <PlanViewTabs
+        activeView={activeView}
+        onViewChange={setActiveView}
+        node={node}
+        plans={plans}
+        planId={current?.id ?? null}
+        isCurrent={isCurrent}
+        onVersionSelect={onTabSelection}
+        steps={flow.planSteps ?? []}
+        editable={awaiting}
+        flowId={flow.id}
+      />
 
       {showApprove && (
-        <PlanApproveFooter
-          publishedResolution={execution.resolution}
-          publishedSource={execution.publishedSource}
-          plannerRationale={execution.plannerRationale}
-          knob={execution.knob}
-          branchCount={branchCount}
-          showExecutionChoice={showExecutionChoice}
-          onApprove={onApprove}
-        />
+        <div className="flex items-center gap-3 px-5 py-3 border-t border-border shrink-0">
+          <div className="flex-1" />
+          <Button variant="default" size="sm" onClick={onApprove}>
+            <Check size={15} /> Approve plan
+          </Button>
+        </div>
       )}
     </div>
   );

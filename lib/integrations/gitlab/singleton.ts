@@ -1,8 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { getDb } from "../../db/dbAccess";
-import { processSingleton } from "../../singleton";
-import { GitLabService } from "./client";
+import { getDb } from '../../db/dbAccess';
+import { GitLabService } from './client';
 
 const createGitLabService = (): GitLabService => {
   let inner: GitLabService | undefined;
@@ -13,12 +12,15 @@ const createGitLabService = (): GitLabService => {
         inner = new GitLabService(database.gitlabInstances, database);
       }
       const value = inner[prop];
-      return typeof value === "function"
-        ? (value as (...args: never[]) => unknown).bind(inner)
-        : value;
+      return typeof value === 'function' ? (value as (...args: never[]) => unknown).bind(inner) : value;
     },
   });
 };
 
-/** Shared GitLab integration service (resolves {@link getDb} on first use). */
-export const gitLab = processSingleton("gitLab", createGitLabService);
+/**
+ * Shared GitLab integration service (resolves {@link getDb} on first use —
+ * decision Q9, plain module const; the lazy proxy keeps importing this
+ * module from forcing DB construction, and per-graph copies of the
+ * DB-backed delegate cannot disagree).
+ */
+export const gitLab = createGitLabService();

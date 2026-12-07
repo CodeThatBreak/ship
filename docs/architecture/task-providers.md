@@ -29,19 +29,19 @@ Task providers connect DevFlow to external ticketing systems and feed flow creat
 ### The Jira provider
 
 - **Transport and auth** (`lib/integrations/jira/`): `JiraService` manages the DB-backed instance registry (Settings → Integrations → Task; single instance supported today, tokens sealed at rest — see `database.md`). `apiProfile.ts` derives the auth mode from the base URL host: `*.atlassian.net` → `cloud_basic` (Basic auth, `/rest/api/3/…`), anything else → `dc_bearer` (Bearer token, `/rest/api/2/…`). Credential checks call `/myself` with a timeout and truncated error bodies.
-- **Fetch and materialize** (`tasks/providers/jira.ts`): JQL search → `LiveTask` mapping; ADF descriptions render to text (`adfRenderer.ts`); the PRD text and scanned Figma links live in `fields.prd` / `fields.figma_urls`, which the flow-context hydration spreads over the generic `{{task.*}}` keys (fields keys override — see `lib/engine/context/flowVariables.ts`).
+- **Fetch and materialize** (`tasks/providers/jira.ts`): JQL search → `LiveTask` mapping; ADF descriptions render to text (`adfRenderer.ts`); the full description is the task source material the agent context hydrates over the generic `{{task.*}}` keys (fields keys override — see `lib/engine/context/flowVariables.ts`).
 - **Instance validation** — `lib/integrations/instanceBaseUrl.ts`, `instanceCredentialPolicy.ts`, and `instanceRouteValidation.ts` normalize/validate instance URLs and credentials at the route boundary (shared with git-host instances); rows live in `jira_instances` via `lib/db/stores/jiraInstanceStore.ts`.
 
 ## API surface
 
-| Route | Purpose |
-|-------|---------|
-| `GET /api/tasks` | Materialized task rows + per-provider `configured` flags |
-| `GET /api/tasks/live?kind=&assignee=&statusCategory=&text=&fresh=` | Live provider fetch through `LiveTaskFeed` (cached, meta carries `cached`/`stale`/`ageSeconds`) |
-| `POST /api/tasks/materialize` | Write-through of one picked live task into `tasks` (idempotent on key) |
-| `PATCH /api/tasks/:id` | `repo_url` update on a materialized task |
-| `GET /api/tasks/providers` | Registered provider kinds + labels |
-| `GET/POST /api/task-instances/:kind`, `GET/PUT/DELETE /api/task-instances/:kind/:id` | Provider instance CRUD (Jira) + credential test |
+| Route                                                                                | Purpose                                                                                         |
+| ------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
+| `GET /api/tasks`                                                                     | Materialized task rows + per-provider `configured` flags                                        |
+| `GET /api/tasks/live?kind=&assignee=&statusCategory=&text=&fresh=`                   | Live provider fetch through `LiveTaskFeed` (cached, meta carries `cached`/`stale`/`ageSeconds`) |
+| `POST /api/tasks/materialize`                                                        | Write-through of one picked live task into `tasks` (idempotent on key)                          |
+| `PATCH /api/tasks/:id`                                                               | `repo_url` update on a materialized task                                                        |
+| `GET /api/tasks/providers`                                                           | Registered provider kinds + labels                                                              |
+| `GET/POST /api/task-instances/:kind`, `GET/PUT/DELETE /api/task-instances/:kind/:id` | Provider instance CRUD (Jira) + credential test                                                 |
 
 ## Data model
 
@@ -56,14 +56,14 @@ Task providers connect DevFlow to external ticketing systems and feed flow creat
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Provider port | `lib/engine/tasks/taskProvider.ts` |
-| Registry | `lib/engine/tasks/registry.ts` |
-| Live feed + cache | `lib/engine/tasks/liveTaskFeed.ts` |
-| Task service | `lib/engine/tasks/taskService.ts` |
-| Jira provider | `lib/engine/tasks/providers/jira.ts` |
-| Jira service/instances | `lib/integrations/jira/service.ts`, `singleton.ts` |
-| Jira auth profile | `lib/integrations/jira/apiProfile.ts` |
-| ADF rendering | `lib/integrations/jira/adfRenderer.ts` |
-| Instance validation | `lib/integrations/instanceBaseUrl.ts`, `instanceCredentialPolicy.ts`, `instanceRouteValidation.ts` |
+| Concern                | Location                                                                                           |
+| ---------------------- | -------------------------------------------------------------------------------------------------- |
+| Provider port          | `lib/engine/tasks/taskProvider.ts`                                                                 |
+| Registry               | `lib/engine/tasks/registry.ts`                                                                     |
+| Live feed + cache      | `lib/engine/tasks/liveTaskFeed.ts`                                                                 |
+| Task service           | `lib/engine/tasks/taskService.ts`                                                                  |
+| Jira provider          | `lib/engine/tasks/providers/jira.ts`                                                               |
+| Jira service/instances | `lib/integrations/jira/service.ts`, `singleton.ts`                                                 |
+| Jira auth profile      | `lib/integrations/jira/apiProfile.ts`                                                              |
+| ADF rendering          | `lib/integrations/jira/adfRenderer.ts`                                                             |
+| Instance validation    | `lib/integrations/instanceBaseUrl.ts`, `instanceCredentialPolicy.ts`, `instanceRouteValidation.ts` |

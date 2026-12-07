@@ -1,33 +1,15 @@
-import "server-only";
+import 'server-only';
 
-import { NODE_TRIGGER_TYPE } from "../../constants/triggers";
-import { templateStore } from "../../templates/templateStore";
-import type { FlowContextHelper, FlowCtx } from "./runContext";
-import { flowCtxHelper } from "./runContext";
-import type { NodeSupport } from "./nodeSupport";
-import { nodeSupport } from "./nodeSupport";
-import { NodeDefinition } from "./nodeDefinition";
-import { AgentRunNode } from "./agentRunNode";
-import type { AgentRunner } from "../../harness/harnessExports";
-import { agentRunner } from "../../harness/harnessExports";
-import {
-  parseDeclarativeRunConfig,
-  type DeclarativeTemplateKind,
-} from "./declarativeRunConfig";
-
-export type DeclarativeTemplateRow = {
-  id: string;
-  name: string;
-  description: string | null;
-  config: unknown;
-};
-
-export const declarativeHoldsForApproval = (ctx: FlowCtx, nodeKey: string): boolean => {
-  const graph = templateStore.graphForFlow(ctx.flow.id);
-  if (!graph) return false;
-  const spec = graph.byKey.get(nodeKey);
-  return spec?.trigger.type === NODE_TRIGGER_TYPE.APPROVAL;
-};
+import type { FlowContextHelper } from './runContext/flowContextHelper';
+import { flowCtxHelper } from './runContext';
+import type { NodeSupport } from './nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import { NodeDefinition } from './nodeDefinition';
+import { AgentRunNode } from './agentRunNode';
+import type { AgentRunner } from '../../harness/harnessExports';
+import { agentRunner } from '../../harness/harnessExports';
+import { parseDeclarativeRunConfig, type DeclarativeTemplateKind } from './declarativeRunConfig';
+import type { DeclarativeTemplateRow } from './types/declarativeTemplateRow';
 
 /**
  * Shared identity + config validation for declarative `node_templates` rows
@@ -51,7 +33,7 @@ export abstract class DeclarativeNode<
     def: Def,
     kind: DeclarativeTemplateKind,
     support: NodeSupport = nodeSupport,
-    ctxHelper: FlowContextHelper = flowCtxHelper,
+    ctxHelper: FlowContextHelper = flowCtxHelper
   ) {
     super(support, ctxHelper);
     this.key = instanceKey ?? tmpl.id;
@@ -71,10 +53,6 @@ export abstract class DeclarativeNode<
 
   protected runConfig(config: Record<string, unknown>): Def {
     return this.parseRunConfig(config) as unknown as Def;
-  }
-
-  protected holdsForApproval(ctx: FlowCtx): boolean {
-    return declarativeHoldsForApproval(ctx, this.key);
   }
 }
 
@@ -100,7 +78,7 @@ export abstract class DeclarativeAgentNode<
       support?: NodeSupport;
       runner?: AgentRunner;
       ctxHelper?: FlowContextHelper;
-    } = {},
+    } = {}
   ) {
     super(services.support, services.runner ?? agentRunner, services.ctxHelper);
     this.key = instanceKey ?? tmpl.id;
@@ -120,9 +98,5 @@ export abstract class DeclarativeAgentNode<
 
   protected runConfig(config: Record<string, unknown>): Def {
     return this.parseRunConfig(config) as unknown as Def;
-  }
-
-  protected holdsForApproval(ctx: FlowCtx): boolean {
-    return declarativeHoldsForApproval(ctx, this.key);
   }
 }

@@ -1,18 +1,18 @@
-"use client";
-import { useCallback, useDeferredValue, useState } from "react";
-import { Database, Plus } from "lucide-react";
-import type { Repo } from "@/components/settings/context";
-import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
-import { Button } from "@/components/ui/button";
-import { RepoCard } from "./components/RepoCard";
-import { RepoForm } from "./components/RepoForm";
-import { RepoModal } from "./components/RepoModal";
-import { ReposEmpty } from "./components/ReposEmpty";
-import { REPO_MODAL_TITLE } from "./constants";
-import { useDetectedPolicy } from "./hooks/useDetectedPolicy";
-import { useDeleteRepo, useSaveRepo } from "./hooks/useRepoMutations";
-import { useRepoForm } from "./hooks/useRepoForm";
-import { buildRepoSavePayload } from "./utils/repoSavePayload";
+'use client';
+import { useCallback, useDeferredValue, useState } from 'react';
+import { Database, Plus } from 'lucide-react';
+import type { Repo } from '@/components/settings/context';
+import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
+import { Button } from '@/components/ui/button';
+import { RepoCard } from './components/RepoCard';
+import { RepoForm } from './components/RepoForm';
+import { RepoModal } from './components/RepoModal';
+import { ReposEmpty } from './components/ReposEmpty';
+import { REPO_MODAL_TITLE } from './constants';
+import { useDetectedPolicy } from './hooks/useDetectedPolicy';
+import { useDeleteRepo, useSaveRepo } from './hooks/useRepoMutations';
+import { useRepoForm } from './hooks/useRepoForm';
+import { buildRepoSavePayload } from './utils/repoSavePayload';
 
 /**
  * Settings → Repositories: the repo registry plus the add/edit modal —
@@ -34,7 +34,7 @@ export const ReposSection = ({
   const save = useSaveRepo();
   const remove = useDeleteRepo();
 
-  const deferredPath = useDeferredValue(state.local_path);
+  const deferredPath = useDeferredValue(state.localPath);
   const detected = useDetectedPolicy(deferredPath, editorOpen);
 
   const openAdd = useCallback(() => {
@@ -43,18 +43,24 @@ export const ReposSection = ({
     setEditorOpen(true);
   }, [reset]);
 
-  const openEdit = useCallback((id: string) => {
-    const repo = repos.find((entry) => entry.id === id);
-    if (!repo) return;
-    setEditingId(repo.id);
-    loadRepo(repo);
-    setEditorOpen(true);
-  }, [repos, loadRepo]);
+  const openEdit = useCallback(
+    (id: string) => {
+      const repo = repos.find(entry => entry.id === id);
+      if (!repo) return;
+      setEditingId(repo.id);
+      loadRepo(repo);
+      setEditorOpen(true);
+    },
+    [repos, loadRepo]
+  );
 
-  const requestDelete = useCallback((id: string) => {
-    const repo = repos.find((entry) => entry.id === id);
-    if (repo) setPendingDelete(repo);
-  }, [repos]);
+  const requestDelete = useCallback(
+    (id: string) => {
+      const repo = repos.find(entry => entry.id === id);
+      if (repo) setPendingDelete(repo);
+    },
+    [repos]
+  );
 
   const close = useCallback(() => {
     reset();
@@ -69,7 +75,7 @@ export const ReposSection = ({
         close();
         onError(null);
       },
-      onError: (e) => onError(e.message),
+      onError: e => onError(e.message),
     });
   };
 
@@ -80,7 +86,7 @@ export const ReposSection = ({
         setPendingDelete(null);
         onError(null);
       },
-      onError: (e) => onError(e.message),
+      onError: e => onError(e.message),
     });
   };
 
@@ -101,7 +107,7 @@ export const ReposSection = ({
         {repos.length === 0 ? (
           <ReposEmpty onAdd={openAdd} />
         ) : (
-          repos.map((r) => (
+          repos.map(r => (
             <RepoCard
               key={r.id}
               repo={r}
@@ -118,22 +124,18 @@ export const ReposSection = ({
         open={editorOpen}
         onClose={close}
         title={editingId ? REPO_MODAL_TITLE.EDIT : REPO_MODAL_TITLE.ADD}
-        submitLabel={editingId ? "Save changes" : "Add repo"}
-        canSubmit={Boolean(state.name && state.cloud_url)}
+        submitLabel={editingId ? 'Save changes' : 'Add repo'}
+        canSubmit={Boolean(state.name && state.cloudUrl)}
         submitting={save.isPending}
         onSubmit={submit}
       >
-        <RepoForm
-          form={state}
-          setField={setField}
-          detected={detected}
-        />
+        <RepoForm form={state} setField={setField} detected={detected} />
       </RepoModal>
 
       <ConfirmDeleteDialog
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
-        title={`Remove repo “${pendingDelete?.name ?? ""}”?`}
+        title={`Remove repo “${pendingDelete?.name ?? ''}”?`}
         description="The registry entry is deleted. Running flows keep their snapshot; new flows won't offer this repo."
         busy={remove.isPending}
         confirmLabel="Remove repo"

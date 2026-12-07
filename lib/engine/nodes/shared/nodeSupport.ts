@@ -1,372 +1,448 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../../db/app";
-import { CommentRow, NodeRow, rows, type NodeStatus } from "../../../db/rows";
-import { ConflictError } from "../../../errors";
-import { NODE_STATUS } from "../../constants/nodeStatus";
-import { ARTIFACT_STATUS, COMMENT_STATUS, EVENT_KIND, RUN_AGENT_REF, RUN_STATUS } from "../../constants/vocabulary";
-import { RunSupersededError } from "../../errors/runSupersededError";
-import { nodeAttemptRegistry } from "../../runtime/nodeAttemptRegistry";
+import type { z } from 'zod';
+import { Prisma } from '@prisma/client';
+import { db } from '../../../db/app';
+import type { QueryExecutor } from '../../../db/database';
+import { CommentRow, NodeRow } from '../../../db/rows';
+import { ValidationError } from '../../../errors';
+import {
+  ARTIFACT_STATUS,
+  COMMENT_STATUS,
+  EVENT_KIND,
+  RESOLVED_BY_AGENT,
+  RUN_AGENT_REF,
+} from '../../constants/vocabulary';
+
+import type { HostNote } from '../../ports/gitHost';
+import type { EngineNodeStatus } from '../../constants/nodeStatus';
+import type { NodeOutcome, TransitionKey } from '../../runtime/transitions/types/transitions';
+import type { TransitionAuthority } from '../../runtime/transitions/nodeTransitions';
+import { parseNodeJsonPatch } from './nodeSupport/utils/ormRows';
+import { loadStampedArtifactMeta } from './nodeSupport/utils/dryRunArtifactMeta';
+import { stampNodeLease, stampRunLease } from './nodeSupport/utils/leaseRows';
+import { commentRows, recordAgentReply, resolveComments } from './nodeSupport/utils/commentRows';
+import { jsonInput, parseRow } from '@/lib/db/ormRowHelpers';
+import { lastRunAgentId, persistRunRows, registerStartupRunRows, setRunAgentIdRow } from './nodeSupport/utils/runRows';
+import type { NodeApprovalPolicy } from '../../runtime/triggers/nodeApprovalPolicy';
+import type { FlowCtx } from './runContext/types/flowContext';
+import { evalNodeInputMap } from './nodeSupport/utils/evalNodeInputMap';
 
 /**
  * Persistence helpers for node rows, artifacts, runs and flow-feed events —
  * the shared DB surface every node implementation builds on. Node
  * implementations never import `db` directly: every read/write they need
  * appears here as a named method (T1 seam).
+ *
+ * Status writes funnel into the {@link TransitionAuthority} (step 02,
+ * Invariant 1): `applyTransition`/`applyTransitionFenced`/`publishOutcome`
+ * are thin delegates, and `setNode` REFUSES `status`/`attempt_id` keys so no
+ * node kind can smuggle a raw status write past the declared table. The
+ * instance is constructed in `lib/composition` (decision Q9).
+ *
+ * Must never: write `nodes.status` or `attempt_id` outside the authority.
  */
 export class NodeSupport {
-  nodeByKey(flowId: string, key: string): NodeRow {
-    const n = rows.get(NodeRow, `SELECT * FROM nodes WHERE flow_id=? AND node_key=?`, flowId, key);
+  private readonly approvals: NodeApprovalPolicy | undefined;
+
+  constructor(
+    private readonly transitions: TransitionAuthority,
+    /** The central approval gate (node-trigger-approval-split-plan §3.1).
+     *  Injected by the composition root; omitted only by direct test
+     *  constructions, which then never hold. */
+    approvals?: NodeApprovalPolicy
+  ) {
+    this.approvals = approvals;
+  }
+
+  /**
+   * Whether this flow's node holds its successful output for user approval —
+   * the ONE consult `NodeDefinition.applyOutcome` makes to normalize a
+   * successful outcome. Without an injected policy (test constructions) the
+   * answer is never.
+   */
+  requiresApproval(flowId: string, nodeKey: string): Promise<boolean> {
+    if (!this.approvals) return Promise.resolve(false);
+    return this.approvals.requiresApproval(flowId, nodeKey);
+  }
+
+  /** One pure-DB sequence in a transaction — or joined to the caller's tx (step 06, Invariant 7). */
+  transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, tx?: Prisma.TransactionClient): Promise<T> {
+    return db.transaction(fn, tx);
+  }
+
+  /** The flow-node row (null when absent), narrowed through the shared NodeRow mapper. */
+  private async nodeRow(flowId: string, nodeKey: string): Promise<NodeRow | null> {
+    const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
+    return row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
+  }
+
+  async nodeByKey(flowId: string, key: string): Promise<NodeRow> {
+    const n = await this.nodeRow(flowId, key);
     if (!n) throw new Error(`node ${key} not found for flow ${flowId}`);
     return n;
   }
 
   /** Like nodeByKey but null when the instance key is absent (optional chain stages). */
-  optionalNodeByKey(flowId: string, key: string): NodeRow | null {
-    return rows.get(NodeRow, `SELECT * FROM nodes WHERE flow_id=? AND node_key=?`, flowId, key) ?? null;
+  async optionalNodeByKey(flowId: string, key: string): Promise<NodeRow | null> {
+    return this.nodeRow(flowId, key);
   }
 
   /** First node row of a given built-in node type (instance keys may differ
    *  from the type; callers that address by node_key use `nodeByKey`). */
-  nodeByType(flowId: string, type: string): NodeRow | null {
-    return rows.get(NodeRow, `SELECT * FROM nodes WHERE flow_id=? AND type=?`, flowId, type) ?? null;
+  async nodeByType(flowId: string, type: string): Promise<NodeRow | null> {
+    const row = await db.prisma.node.findFirst({ where: { flowId, type } });
+    return row ? parseRow(NodeRow, row, `node of type ${type} for flow ${flowId}`) : null;
   }
 
   /** A node's current status (null when the row is gone) — polling callers
-   *  use this to detect an external cancel/retry mid-wait. */
-  nodeStatus(nodeId: string): string | null {
-    return db.get<{ status: string }>(`SELECT status FROM nodes WHERE id=?`, nodeId)?.status ?? null;
+   * use this to detect an external cancel/retry mid-wait. */
+  async nodeStatus(nodeId: string): Promise<string | null> {
+    const row = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { status: true } });
+    return row?.status ?? null;
   }
 
-  setNode(id: string, patch: Record<string, unknown>): void {
-    if (typeof patch.status === "string" && patch.status !== NODE_STATUS.RUNNING) {
-      nodeAttemptRegistry.clear(id);
+  /**
+   * Patch non-status node columns (input, output, agent_id, config …).
+   * `status`/`attempt_id` are REFUSED — every status write goes through the
+   * transition authority's declared table (Invariant 1), so a smuggled key
+   * fails loudly here instead of landing unfenced in the DB.
+   */
+  async setNode(id: string, patch: Record<string, unknown>): Promise<void> {
+    if ('status' in patch || 'attempt_id' in patch) {
+      throw new ValidationError('node status writes go through the TransitionAuthority (declared transitions only)');
     }
     const keys = Object.keys(patch);
-    db.run(
-      `UPDATE nodes SET ${keys.map((k) => `${k}=?`).join(",")}, updated_at=? WHERE id=?`,
-      ...keys.map((k) => patch[k] as never),
-      db.now(),
-      id
-    );
+    if (keys.length === 0) return;
+    // text→jsonb cast parity + column-name contract: pre-serialized strings
+    // for the nodes JSONB columns (input/output/config) are parsed before
+    // reaching Prisma, which the old `text → jsonb` cast used to do, and the
+    // raw-era snake_case column keys map onto Prisma field names
+    // (see parseNodeJsonPatch).
+    await db.prisma.node.update({
+      where: { id },
+      data: { ...parseNodeJsonPatch(patch), updatedAt: new Date() } as Prisma.NodeUpdateInput,
+    });
   }
 
   /**
-   * Atomically move a node to `running` and stamp a fresh attempt token.
-   * Throws {@link ConflictError} when the node is not in one of `from`.
+   * Heartbeat a running stage's durable leases (step 03, Invariant 2):
+   * extend `nodes.lease_until` (and `runs.lease_until` while a run row
+   * exists — `runRef` null when it does not yet). Every loop that owns a
+   * running node calls this at least every NODE_LEASE_HEARTBEAT_MS; the
+   * reconciler's liveness test is `lease_until > now()`.
    */
-  claim(flowId: string, nodeKey: string, from: readonly NodeStatus[]): string {
-    const attempt = db.uid("att_");
-    const marks = from.map(() => "?").join(",");
-    const { changes } = db.run(
-      `UPDATE nodes SET status = ?, attempt_id = ?, updated_at = ?
-       WHERE flow_id = ? AND node_key = ? AND status IN (${marks})`,
-      NODE_STATUS.RUNNING,
-      attempt,
-      db.now(),
-      flowId,
-      nodeKey,
-      ...from,
-    );
-    if (changes !== 1) {
-      throw new ConflictError(`Node ${nodeKey} is not in ${from.join("/")}`);
+  async heartbeatLeases(nodeId: string, runRef: string | null): Promise<void> {
+    await stampNodeLease(nodeId);
+    if (runRef) {
+      await stampRunLease(runRef);
     }
-    return attempt;
   }
 
+  // ── transition-authority delegates (Invariant 1 funnels) ─────────────────
+
   /**
-   * Atomically transition status when the node is in one of `from`.
-   * Clears `attempt_id` when leaving `running`.
+   * Apply a declared transition by (flow, nodeKey) — thin delegate to
+   * `TransitionAuthority.apply` (from-set fenced; returns false on a missed
+   * from-set, matching the fire-and-forget call sites that read-check first).
+   * `tx` joins the write and its announcement into a caller's open
+   * transaction (Invariant 7).
    */
-  transition(
+  applyTransition(
     flowId: string,
     nodeKey: string,
-    from: readonly NodeStatus[],
-    to: NodeStatus,
-  ): void {
-    const marks = from.map(() => "?").join(",");
-    const clearAttempt = to !== NODE_STATUS.RUNNING;
-    const { changes } = db.run(
-      `UPDATE nodes SET status = ?, attempt_id = ?, updated_at = ?
-       WHERE flow_id = ? AND node_key = ? AND status IN (${marks})`,
-      to,
-      clearAttempt ? null : db.uid("att_"),
-      db.now(),
-      flowId,
-      nodeKey,
-      ...from,
-    );
-    if (changes !== 1) {
-      throw new ConflictError(`Node ${nodeKey} is not in ${from.join("/")}`);
-    }
+    key: TransitionKey,
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string; tx?: QueryExecutor } = {}
+  ): Promise<boolean> {
+    return this.transitions.apply(flowId, nodeKey, key, opts);
   }
 
-  /** Terminal (or mid-run) patch fenced by the active attempt token. */
-  patchIfAttempt(nodeId: string, attemptId: string, patch: Record<string, unknown>): void {
-    const status = patch.status;
-    const merged: Record<string, unknown> =
-      typeof status === "string" && status !== NODE_STATUS.RUNNING
-        ? { ...patch, attempt_id: null }
-        : { ...patch };
-    const mergedKeys = Object.keys(merged);
-    const { changes } = db.run(
-      `UPDATE nodes SET ${mergedKeys.map((k) => `${k}=?`).join(",")}, updated_at=? WHERE id=? AND attempt_id=?`,
-      ...mergedKeys.map((k) => merged[k] as never),
-      db.now(),
-      nodeId,
-      attemptId,
-    );
-    if (changes !== 1) {
-      const node = db.get<{ status: string }>(`SELECT status FROM nodes WHERE id=?`, nodeId);
-      throw new RunSupersededError(nodeId, node?.status ?? "unknown", attemptId);
-    }
+  /** Attempt-fenced transition by node id (chat-turn reverts); `tx` joins the
+   *  write into a caller's open transaction (Invariant 7). */
+  applyTransitionFenced(params: {
+    flowId: string;
+    nodeKey: string;
+    nodeId: string;
+    attemptId: string;
+    key: TransitionKey;
+    toStatus?: EngineNodeStatus;
+    patch?: Record<string, unknown>;
+    tx?: QueryExecutor;
+  }): Promise<void> {
+    return this.transitions.transitionFenced(params);
   }
 
-  attemptId(nodeId: string): string | null {
-    return db.get<{ attempt_id: string | null }>(`SELECT attempt_id FROM nodes WHERE id=?`, nodeId)
-      ?.attempt_id ?? null;
+  /**
+   * THE terminal door for a finished run — thin delegate to
+   * `TransitionAuthority.publishOutcome` (status + validated output in one
+   * attempt-fenced statement). Node kinds never publish a terminal any other
+   * way. `outputSchema` is the run-scoped contract a config-overridden run
+   * compiled from its effective merged config — forwarded so the authority's
+   * check re-validates the same contract the run did.
+   */
+  publishOutcome(params: {
+    flowId: string;
+    nodeKey: string;
+    nodeId: string;
+    attemptId?: string | null;
+    outcome: NodeOutcome;
+    tx?: QueryExecutor;
+    outputSchema?: z.ZodType<Record<string, unknown>>;
+  }): Promise<void> {
+    return this.transitions.publishOutcome(params);
   }
 
   /** A chat row scoped to a refinement thread (the plan's sub-plan refines). */
   addMessage(
     flowId: string,
     nodeKey: string | null,
-    role: "user" | "assistant",
+    role: 'user' | 'assistant',
     content: string,
     thread?: string | null
-  ): void {
-    db.addMessage(flowId, nodeKey, role, content, thread ?? null);
+  ): Promise<void> {
+    return db.addMessage(flowId, nodeKey, role, content, thread ?? null);
   }
 
-  saveArtifact(
+  /**
+   * The engine's one assistant-message seam (D9): a node's agent speaks to
+   * the developer in the node's chat — the reply-envelope question during a
+   * run. Role is fixed to 'assistant' and the thread stays null: this is the
+   * node's main conversation, never a refinement thread. Confined to the
+   * reply outcome — no other engine path writes assistant messages.
+   */
+  addNodeMessage(flowId: string, nodeKey: string, content: string): Promise<void> {
+    return db.addMessage(flowId, nodeKey, 'assistant', content, null);
+  }
+
+  /**
+   * Save a new artifact version — supersede + insert (with the version read)
+   * in ONE transaction (step 06, Invariant 7): a crash never leaves a kind
+   * with no draft artifact. Joins the caller's tx when passed.
+   */
+  async saveArtifact(
     nodeId: string,
     flowId: string,
     kind: string,
     content: string,
     meta?: unknown,
-    status = ARTIFACT_STATUS.DRAFT
-  ): { id: string; version: number } {
-    const prev = db.get<{ v: number | null }>(
-      `SELECT MAX(version) v FROM artifacts WHERE node_id=? AND kind=?`,
-      nodeId,
-      kind
-    );
-    const version = (prev?.v ?? 0) + 1;
-    db.run(
-      `UPDATE artifacts SET status=? WHERE node_id=? AND kind=? AND status=?`,
-      ARTIFACT_STATUS.SUPERSEDED,
-      nodeId,
-      kind,
-      ARTIFACT_STATUS.DRAFT,
-    );
-    const id = db.uid("art_");
-    db.run(
-      `INSERT INTO artifacts (id,node_id,flow_id,kind,version,content,meta,status,created_at)
-       VALUES (?,?,?,?,?,?,?,?,?)`,
-      id, nodeId, flowId, kind, version, content, meta ? JSON.stringify(meta) : null, status, db.now()
-    );
-    return { id, version };
+    status = ARTIFACT_STATUS.DRAFT,
+    tx?: QueryExecutor
+  ): Promise<{ id: string; version: number }> {
+    return this.transaction(async t => {
+      // dry-run provenance (task 27): every artifact a `dry-run` flow produces
+      // is stamped `meta.dryRun: true` — the badge flag the renderer registry
+      // reads — before the version lands
+      const stamped = await loadStampedArtifactMeta(t, flowId, meta);
+      const top = await t.artifact.findFirst({
+        where: { nodeId, kind },
+        orderBy: { version: 'desc' },
+        select: { version: true },
+      });
+      const version = (top?.version ?? 0) + 1;
+      await t.artifact.updateMany({
+        where: { nodeId, kind, status: ARTIFACT_STATUS.DRAFT },
+        data: { status: ARTIFACT_STATUS.SUPERSEDED },
+      });
+      const id = db.uid('art_');
+      await t.artifact.create({
+        data: {
+          id,
+          nodeId,
+          flowId,
+          kind,
+          version,
+          content,
+          meta: stamped ? jsonInput(stamped) : Prisma.JsonNull,
+          status,
+          createdAt: new Date(),
+        },
+      });
+      return { id, version };
+    }, tx);
   }
 
   /**
    * Placeholder run row for the current attempt — written at the start of
    * `executeRun` so reconcile sees a run while the agent is still starting.
-   * `run_ref` is the attempt token until `persistRun` upgrades the row.
+   * Row bookkeeping lives in `nodeSupport/utils/runRows`.
    */
-  registerStartupRun(flowId: string, nodeId: string, attemptId: string): void {
-    const existing = db.get<{ agent_ref: string; run_ref: string }>(
-      `SELECT agent_ref, run_ref FROM runs
-       WHERE node_id=? AND status=? ORDER BY created_at DESC LIMIT 1`,
-      nodeId,
-      RUN_STATUS.RUNNING,
-    );
-    if (existing?.agent_ref === RUN_AGENT_REF.PENDING && existing.run_ref === attemptId) {
-      return;
-    }
-    db.run(
-      `UPDATE runs SET status=?, updated_at=? WHERE node_id=? AND status=?`,
-      RUN_STATUS.ERROR,
-      db.now(),
-      nodeId,
-      RUN_STATUS.RUNNING,
-    );
-    const id = db.uid("run_");
-    db.run(
-      `INSERT INTO runs (id,flow_id,node_id,agent_ref,run_ref,status,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      id,
-      flowId,
-      nodeId,
-      RUN_AGENT_REF.PENDING,
-      attemptId,
-      RUN_STATUS.RUNNING,
-      db.now(),
-      db.now(),
-    );
+  async registerStartupRun(flowId: string, nodeId: string, attemptId: string, apiToken?: string | null): Promise<void> {
+    return registerStartupRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, attemptId, apiToken);
   }
 
   isStartupRun(agentRef: string): boolean {
     return agentRef === RUN_AGENT_REF.PENDING;
   }
 
-  persistRun(flowId: string, nodeId: string, agentId: string, runId: string): string {
-    const attemptId = db.get<{ attempt_id: string | null }>(
-      `SELECT attempt_id FROM nodes WHERE id=?`,
-      nodeId,
-    )?.attempt_id;
-    if (attemptId) {
-      const { changes } = db.run(
-        `UPDATE runs SET agent_ref=?, run_ref=?, updated_at=?
-         WHERE node_id=? AND status=? AND agent_ref=? AND run_ref=?`,
-        agentId,
-        runId,
-        db.now(),
-        nodeId,
-        RUN_STATUS.RUNNING,
-        RUN_AGENT_REF.PENDING,
-        attemptId,
-      );
-      if (changes === 1) {
-        const upgraded = db.get<{ id: string }>(`SELECT id FROM runs WHERE run_ref=?`, runId);
-        if (upgraded) {
-          db.run(
-            `UPDATE runs SET status=?, updated_at=? WHERE node_id=? AND status=? AND run_ref<>?`,
-            RUN_STATUS.ERROR,
-            db.now(),
-            nodeId,
-            RUN_STATUS.RUNNING,
-            runId,
-          );
-          return upgraded.id;
-        }
-      }
-    }
-    // close out any prior `running` rows for this node — they're stale (their
-    // process died with a previous server/run) and would otherwise be picked up
-    // as the "latest running run" by reconcile, clobbering this fresh run
-    db.run(`UPDATE runs SET status=?, updated_at=? WHERE node_id=? AND status=?`, RUN_STATUS.ERROR, db.now(), nodeId, RUN_STATUS.RUNNING);
-    const id = db.uid("run_");
-    db.run(
-      `INSERT INTO runs (id,flow_id,node_id,agent_ref,run_ref,status,created_at,updated_at)
-       VALUES (?,?,?,?,?,?,?,?)`,
-      id, flowId, nodeId, agentId, runId, RUN_STATUS.RUNNING, db.now(), db.now()
-    );
-    return id;
+  /** Upgrade the placeholder run row (or close stale rows and insert fresh) — see `runRows`. */
+  async persistRun(
+    flowId: string,
+    nodeId: string,
+    agentId: string,
+    runId: string,
+    apiToken?: string | null
+  ): Promise<string> {
+    return persistRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, agentId, runId, apiToken);
   }
 
-  lastAgentId(nodeId: string): string | null {
-    return db.get<{ agent_ref: string }>(
-      `SELECT agent_ref FROM runs WHERE node_id=? AND agent_ref<>? ORDER BY created_at DESC LIMIT 1`,
-      nodeId,
-      RUN_AGENT_REF.PENDING,
-    )?.agent_ref ?? null;
+  async lastAgentId(nodeId: string, tx?: QueryExecutor): Promise<string | null> {
+    return lastRunAgentId(nodeId, tx);
   }
 
   /** Update the run row with the real agent/session id once known (local mode). */
-  setRunAgentId(runId: string, agentId: string): void {
-    db.run(`UPDATE runs SET agent_ref=?, updated_at=? WHERE run_ref=?`, agentId, db.now(), runId);
+  async setRunAgentId(runId: string, agentId: string): Promise<void> {
+    return setRunAgentIdRow(runId, agentId);
   }
 
-  /** Mark a node's orphaned run as failed after a server restart (nothing recoverable). */
-  failOrphanedNode(flowId: string, nodeId: string, nodeKey: string, reason: string): void {
-    const node = db.get<{ status: string }>(`SELECT status FROM nodes WHERE id=?`, nodeId);
-    if (node?.status !== NODE_STATUS.RUNNING) return; // already reconciled
-    db.run(
-      `UPDATE runs SET status=?, updated_at=? WHERE node_id=? AND status=?`,
-      RUN_STATUS.ERROR,
-      db.now(),
-      nodeId,
-      RUN_STATUS.RUNNING,
-    );
-    this.setNode(nodeId, { status: NODE_STATUS.FAILED });
-    db.emitEvent(flowId, nodeId, EVENT_KIND.ERROR, `${nodeKey}: ${reason} — retry the node to continue`);
-  }
-
-  // ── artifacts ────────────────────────────────────────────────────────────────
+  // ── artifacts ────────────────────────────────────────────────────────────
 
   /**
-   * The flow's latest artifact of a kind (by version), optionally scoped to
+   * Mark one artifact version approved — the plan finalization effect's
+   * acceptance write (approve_plan's successor, node-trigger-approval-split
+   * plan §4.1). Idempotent: a re-approve keeps the row approved.
+   */
+  async approveArtifact(id: string): Promise<void> {
+    await db.prisma.artifact.updateMany({
+      where: { id },
+      data: { status: ARTIFACT_STATUS.APPROVED },
+    });
+  }
+
+  /** The flow's latest artifact of a kind (by version), optionally scoped to
    * the node rows of one type (e.g. only the plan node's plan artifacts when
    * a template holds several nodes that save the same kind). Raw meta comes
    * back unparsed — callers own their schema.
    */
-  latestArtifact(
+  async latestArtifact(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string } = {},
-  ): { id: string; version: number; content: string; meta: string | null } | null {
-    return this.artifactsOfKind(flowId, kind, { ...opts, limit: 1 })[0] ?? null;
+    opts: { nodeType?: string } = {}
+  ): Promise<{ id: string; version: number; content: string; meta: unknown } | null> {
+    return (await this.artifactsOfKind(flowId, kind, { ...opts, limit: 1 }))[0] ?? null;
   }
 
   /** A kind's artifacts within a flow, newest first, `limit`-bounded. */
-  artifactsOfKind(
+  async artifactsOfKind(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string; limit?: number } = {},
-  ): { id: string; version: number; content: string; meta: string | null }[] {
-    const type = opts.nodeType;
-    const scope = type ? ` AND n.type=?` : "";
-    const cap = opts.limit ? ` LIMIT ${Math.trunc(opts.limit)}` : "";
-    const sql = `SELECT a.id, a.version, a.content, a.meta FROM artifacts a JOIN nodes n ON n.id=a.node_id
-       WHERE n.flow_id=? AND a.kind=?${scope}
-       ORDER BY a.version DESC, a.created_at DESC${cap}`;
-    return type ? db.all(sql, flowId, kind, type) : db.all(sql, flowId, kind);
+    opts: { nodeType?: string; limit?: number } = {}
+  ): Promise<{ id: string; version: number; content: string; meta: unknown }[]> {
+    const found = await db.prisma.artifact.findMany({
+      where: {
+        kind,
+        node: { flowId, ...(opts.nodeType ? { type: opts.nodeType } : {}) },
+      },
+      orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
+      take: opts.limit ? Math.trunc(opts.limit) : undefined,
+      select: { id: true, version: true, content: true, meta: true },
+    });
+    return found.map(a => ({ id: a.id, version: a.version, content: a.content, meta: a.meta }));
   }
 
-  // ── branches ────────────────────────────────────────────────────────────────
+  // ── branches ─────────────────────────────────────────────────────────────
 
   /** A branch row's MR iid (null when the branch has no merge request yet). */
-  branchMrIid(flowId: string, name: string): number | null {
-    return db.get<{ mr_iid: number | null }>(
-      `SELECT mr_iid FROM branches WHERE flow_id=? AND name=?`, flowId, name,
-    )?.mr_iid ?? null;
+  async branchMrIid(flowId: string, name: string): Promise<number | null> {
+    const row = await db.prisma.branch.findFirst({ where: { flowId, name }, select: { mrIid: true } });
+    return row?.mrIid ?? null;
   }
 
-  // ── comments ────────────────────────────────────────────────────────────────
+  // ── comments ─────────────────────────────────────────────────────────────
 
-  /** A flow's open MR comments (validated by the shared row mapper). */
-  openComments(flowId: string, mrIid?: number | null): CommentRow[] {
-    if (mrIid != null) {
-      return rows.all(
-        CommentRow,
-        `SELECT * FROM comments WHERE flow_id=? AND status IN (?) AND mr_iid=?`,
-        flowId,
-        COMMENT_STATUS.OPEN,
-        mrIid,
-      );
-    }
-    return rows.all(CommentRow, `SELECT * FROM comments WHERE flow_id=? AND status IN (?)`, flowId, COMMENT_STATUS.OPEN);
+  /**
+   * A flow's open MR comments (validated by the shared row mapper), in
+   * deterministic order (G12) — the resolve prompt's comment list and the
+   * contract's decision coverage are built from this ordering. The row
+   * helpers live in {@link ./nodeSupport/utils/commentRows} (shrink-only, §12).
+   */
+  async openComments(flowId: string, mrIid?: number | null): Promise<CommentRow[]> {
+    return commentRows({
+      flowId,
+      status: COMMENT_STATUS.OPEN,
+      ...(mrIid != null ? { mrIid } : {}),
+    });
   }
 
   /** Record an agent resolution for a comment row. */
-  resolveComment(id: string): void {
-    db.run(
-      `UPDATE comments SET status=?, resolved_by='agent', updated_at=? WHERE id=?`,
-      COMMENT_STATUS.RESOLVED,
-      db.now(),
-      id,
-    );
+  resolveComment(id: string): Promise<void> {
+    return this.resolveComments([id]);
   }
 
-  // ── flows ───────────────────────────────────────────────────────────────────
+  /** Mark several comment rows resolved-by-agent in one statement (G9). */
+  async resolveComments(ids: readonly string[]): Promise<void> {
+    return resolveComments(ids);
+  }
+
+  /**
+   * The MR's agent-authored comment rows (`resolved_by='agent'`) — the resolve
+   * prompt's "already replied — awaiting reviewer" markers (G11): an open row
+   * in the same discussion means the agent answered it last cycle and the
+   * reviewer hasn't responded yet. Deterministic order for the prompt.
+   */
+  async agentReplies(flowId: string, mrIid?: number | null): Promise<CommentRow[]> {
+    return commentRows({
+      flowId,
+      resolvedBy: RESOLVED_BY_AGENT,
+      ...(mrIid != null ? { mrIid } : {}),
+    });
+  }
+
+  /** The agent's just-posted thread reply as a local comment row (G10) — the ingest-race guard and marker semantics live in the utils module. */
+  async recordAgentReply(params: {
+    flowId: string;
+    mrIid: number | null;
+    discussionId: string;
+    body: string;
+    note: HostNote;
+  }): Promise<void> {
+    return recordAgentReply(params);
+  }
+
+  // ── flows ────────────────────────────────────────────────────────────────
 
   /** Point the flow's merge-request branch at `branch`. */
-  setFlowBranch(flowId: string, branch: string): void {
-    db.run(`UPDATE flows SET mr_branch=? WHERE id=?`, branch, flowId);
+  async setFlowBranch(flowId: string, branch: string): Promise<void> {
+    await db.prisma.flow.update({ where: { id: flowId }, data: { mrBranch: branch } });
   }
 
-  // ── feed events ─────────────────────────────────────────────────────────────
+  // ── template input_map (build-standalone-flows.md A2/A3) ─────────────────
 
-  /** A flow-feed event of any type ("pipeline", "error", "log" — named
-   *  lifecycle transitions go through `emitLifecycle`). */
-  emit(flowId: string, nodeId: string | null, type: string, message: string, data?: Record<string, unknown>): void {
-    db.emitEvent(flowId, nodeId, type, message, data);
+  /**
+   * The template node's `input_map` fields evaluated over the flow context —
+   * the SAME evaluation the StageRunner's run path applies at run time,
+   * exposed to node kinds that must consult a mapped field BEFORE a run
+   * exists (the build planner's `input_map.plan` fallback). The evaluation
+   * lives in {@link ./nodeSupport/utils/evalNodeInputMap} — the engine
+   * class-size gate (§12) keeps this class shrink-only.
+   */
+  async evalNodeInputMap(ctx: FlowCtx, nodeKey: string): Promise<Record<string, unknown>> {
+    return evalNodeInputMap(ctx, nodeKey);
+  }
+
+  // ── feed events ──────────────────────────────────────────────────────────
+
+  /** A flow-feed event of any type ("pipeline", "error", "log"); `tx` joins the
+   *  caller's completion transaction (step 06, Invariant 7). Named lifecycle
+   *  transitions go through `emitLifecycle`. */
+  emit(
+    flowId: string,
+    nodeId: string | null,
+    type: string,
+    message: string,
+    data?: Record<string, unknown>,
+    tx?: QueryExecutor
+  ): Promise<void> {
+    return db.emitEvent(flowId, nodeId, type, message, data, tx);
   }
 
   /** The lifecycle event: run transitions and state changes the UI trail is built from. */
-  emitLifecycle(flowId: string, nodeId: string | null, message: string, data?: Record<string, unknown>): void {
-    db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data);
+  emitLifecycle(
+    flowId: string,
+    nodeId: string | null,
+    message: string,
+    data?: Record<string, unknown>,
+    tx?: QueryExecutor
+  ): Promise<void> {
+    return db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data, tx);
   }
 }
-
-export const nodeSupport = new NodeSupport();

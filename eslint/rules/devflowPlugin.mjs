@@ -1,10 +1,9 @@
 /** @type {import("eslint").Rule.RuleModule} */
 export const requireNodejsRuntimeRule = {
   meta: {
-    type: "problem",
+    type: 'problem',
     docs: {
-      description:
-        'Require export const runtime = "nodejs" on App Router API route modules',
+      description: 'Require export const runtime = "nodejs" on App Router API route modules',
     },
     schema: [],
     messages: {
@@ -13,24 +12,24 @@ export const requireNodejsRuntimeRule = {
     },
   },
   create(context) {
-    const hasNodejsRuntimeExport = (body) =>
+    const hasNodejsRuntimeExport = body =>
       body.some(
-        (statement) =>
-          statement.type === "ExportNamedDeclaration" &&
-          statement.declaration?.type === "VariableDeclaration" &&
+        statement =>
+          statement.type === 'ExportNamedDeclaration' &&
+          statement.declaration?.type === 'VariableDeclaration' &&
           statement.declaration.declarations.some(
-            (decl) =>
-              decl.id.type === "Identifier" &&
-              decl.id.name === "runtime" &&
-              decl.init?.type === "Literal" &&
-              decl.init.value === "nodejs",
-          ),
+            decl =>
+              decl.id.type === 'Identifier' &&
+              decl.id.name === 'runtime' &&
+              decl.init?.type === 'Literal' &&
+              decl.init.value === 'nodejs'
+          )
       );
 
     return {
       Program(node) {
         if (!hasNodejsRuntimeExport(node.body)) {
-          context.report({ node, messageId: "missing" });
+          context.report({ node, messageId: 'missing' });
         }
       },
     };
@@ -39,6 +38,6 @@ export const requireNodejsRuntimeRule = {
 
 export const devflowPlugin = {
   rules: {
-    "require-nodejs-runtime": requireNodejsRuntimeRule,
+    'require-nodejs-runtime': requireNodejsRuntimeRule,
   },
 };

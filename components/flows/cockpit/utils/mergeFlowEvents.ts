@@ -1,14 +1,10 @@
-import type { FeedEvent } from "@/components/chat/timeline";
+import type { FeedEvent } from '@/components/chat/timeline';
 
-export const mergeFlowEvents = (
-  prev: FeedEvent[],
-  incoming: FeedEvent[],
-  max: number,
-): FeedEvent[] => {
+export const mergeFlowEvents = (prev: FeedEvent[], incoming: FeedEvent[], max: number): FeedEvent[] => {
   if (incoming.length === 0) {
     return prev;
   }
-  const seen = new Set(prev.map((e) => e.id));
+  const seen = new Set(prev.map(e => e.id));
   const merged = [...prev];
   for (const event of incoming) {
     if (seen.has(event.id)) {
@@ -18,7 +14,7 @@ export const mergeFlowEvents = (
     merged.push(event);
   }
   merged.sort((a, b) => {
-    const byTime = a.created_at.localeCompare(b.created_at);
+    const byTime = a.createdAt.localeCompare(b.createdAt);
     if (byTime !== 0) {
       return byTime;
     }

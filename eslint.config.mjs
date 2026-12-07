@@ -1,8 +1,9 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
-import { FlatCompat } from "@eslint/eslintrc";
-import { FROZEN_PHASE0_OFFENDERS } from "./eslint/frozenPhase0Offenders.mjs";
-import { devflowPlugin } from "./eslint/rules/devflowPlugin.mjs";
+import { dirname } from 'path';
+import { fileURLToPath } from 'url';
+import { FlatCompat } from '@eslint/eslintrc';
+import { FROZEN_PHASE0_OFFENDERS } from './eslint/frozenPhase0Offenders.mjs';
+import { RAW_SQL_CONTAINMENT } from './eslint/rawSqlContainment.mjs';
+import { devflowPlugin } from './eslint/rules/devflowPlugin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -12,45 +13,215 @@ const compat = new FlatCompat({
 });
 
 const UI_PRIMITIVES_MESSAGE =
-  "components/ui/ holds shadcn primitives only. Put custom code in components/, components/shared/ or a feature folder.";
+  'components/ui/ holds shadcn primitives only. Put custom code in components/, components/shared/ or a feature folder.';
 
 const PHASE0_DOWNGRADED_RULES = {
-  "react-hooks/exhaustive-deps": "warn",
-  "@typescript-eslint/no-explicit-any": "warn",
-  "@typescript-eslint/no-non-null-assertion": "warn",
+  'react-hooks/exhaustive-deps': 'warn',
+  '@typescript-eslint/no-explicit-any': 'warn',
+  '@typescript-eslint/no-non-null-assertion': 'warn',
 };
+
+/**
+ * Naming convention (AGENTS.md §2.9, target-architecture §12, decision Q11).
+ *
+ * Scoped to the step's enforceable core — variables, functions, parameters,
+ * methods, accessors, type-likes. Two blanket checks were tried and REJECTED
+ * after measuring the noise:
+ * - a `default` selector (flags type/object-literal properties repo-wide):
+ *   ~1600 systemic offenders in non-engine wire shapes — DB-row-aliased types
+ *   in `types/**`, test fixtures, config-map keys (vitest's `"@"` alias).
+ * - an `objectLiteralProperty` check scoped to `lib/engine/**`: still ~150
+ *   offenders that are legitimate external contracts, not naming drift —
+ *   DB-row keys (`created_at`, `mr_url`), YAML template keys (`join_mode`,
+ *   `input_map`), HTTP headers (`content-type`), env keys, UPPER_CASE lookup
+ *   tables (`STATUS`, `EVENT_KIND` maps). Properties stay unchecked; the
+ *   camelCase discipline for engine payload KEYS is carried by the Zod
+ *   schemas + typed row mappers, and the Prisma schema arch test
+ *   (`prismaSchemaCasing.test.ts`).
+ *
+ * Scoping decisions:
+ * - `leadingUnderscore: "allow"` — the repo already uses leading underscores
+ *   for intentionally-unused parameters (`_req`, `_host`, `_data`) throughout
+ *   `app/api/**` route handlers and provider callbacks.
+ * - `const` variables additionally allow UPPER_CASE (true compile-time
+ *   constants: `as const` domain objects, tuning values, Next.js `GET`/`POST`
+ *   route exports) and PascalCase (React components and Zod schemas are
+ *   declared as PascalCase `const` values by repo convention — AGENTS §2.9
+ *   and the user rules). A `let`/`var` in UPPER_CASE or PascalCase remains an
+ *   error via the general `variable` entry.
+ * - `function` allows PascalCase (React components declared as `function`
+ *   declarations across `components/**`/`app/**` — the shadcn primitive
+ *   pattern — and Next.js page components) and UPPER_CASE (Next.js route
+ *   handler exports `GET`/`POST`/`PUT`/`DELETE`/`PATCH`). The `lib/**` block
+ *   below re-tightens functions to camelCase-only where no components exist.
+ * - `parameter` allows PascalCase (component-typed props destructured as
+ *   `icon: Icon` — a JSX element must bind PascalCase to render as a
+ *   component).
+ * - `method` is filtered to identifier-like names: quoted wire keys used as
+ *   object-method keys (`"origin/main..feature/fix"` git ranges in test
+ *   harnesses) are external contracts, not method names.
+ * - `enumMember` allows PascalCase/UPPER_CASE (the one TS enum,
+ *   `PlanTurnKind`, uses PascalCase members by convention).
+ */
+const NAMING_CONVENTION_RULE = [
+  'error',
+  { selector: 'variable', format: ['camelCase'], leadingUnderscore: 'allow' },
+  {
+    selector: 'variable',
+    modifiers: ['const'],
+    format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
+    leadingUnderscore: 'allow',
+  },
+  { selector: 'function', format: ['camelCase', 'PascalCase', 'UPPER_CASE'] },
+  { selector: 'parameter', format: ['camelCase', 'PascalCase'], leadingUnderscore: 'allow' },
+  {
+    selector: 'method',
+    format: ['camelCase'],
+    filter: { regex: '^[A-Za-z$_][A-Za-z0-9$_]*$', match: true },
+  },
+  { selector: 'accessor', format: ['camelCase'] },
+  { selector: 'enumMember', format: ['PascalCase', 'UPPER_CASE'] },
+  { selector: 'typeLike', format: ['PascalCase'] },
+];
+
+// lib/** has no React components and no Next route exports: functions and
+// methods are camelCase, full stop (engine included).
+const LIB_NAMING_CONVENTION_RULE = [
+  'error',
+  { selector: 'variable', format: ['camelCase'], leadingUnderscore: 'allow' },
+  {
+    selector: 'variable',
+    modifiers: ['const'],
+    format: ['camelCase', 'UPPER_CASE', 'PascalCase'],
+    leadingUnderscore: 'allow',
+  },
+  { selector: 'function', format: ['camelCase'] },
+  { selector: 'parameter', format: ['camelCase', 'PascalCase'], leadingUnderscore: 'allow' },
+  {
+    selector: 'method',
+    format: ['camelCase'],
+    filter: { regex: '^[A-Za-z$_][A-Za-z0-9$_]*$', match: true },
+  },
+  { selector: 'accessor', format: ['camelCase'] },
+  { selector: 'enumMember', format: ['PascalCase', 'UPPER_CASE'] },
+  { selector: 'typeLike', format: ['PascalCase'] },
+];
 
 const LIB_CLIENT_IMPORT_PATTERNS = [
   {
     group: [
-      "**/lib/**",
-      "!**/lib/utils",
-      "!**/lib/modelSpec",
-      "!**/lib/format",
-      "!**/lib/usage",
-      "!**/lib/groupEvents",
-      "!**/lib/jsonata",
+      '**/lib/**',
+      '!**/lib/utils',
+      '!**/lib/modelSpec',
+      '!**/lib/format',
+      '!**/lib/usage',
+      '!**/lib/groupEvents',
+      '!**/lib/jsonata',
     ],
     message:
-      "lib/ is server-only. Only lib/utils, lib/modelSpec, lib/format, lib/usage, lib/groupEvents and lib/jsonata (all pure) may be imported by client code; fetch data through API routes and move shared client types to types/.",
+      'lib/ is server-only. Only lib/utils, lib/modelSpec, lib/format, lib/usage, lib/groupEvents and lib/jsonata (all pure) may be imported by client code; fetch data through API routes and move shared client types to types/.',
   },
 ];
 
+/**
+ * Rule split between the UI and backend surfaces.
+ *
+ * The React surface (app/ pages and layouts, components, hooks, modules) keeps
+ * the React, React Hooks, Next.js and jsx-a11y rules from
+ * `next/core-web-vitals`. The server surface listed in BACKEND_FILES has no
+ * JSX and no React lifecycle, so those rules are switched off there. Tests are
+ * left untouched (they render UI components).
+ *
+ * This is a rule-scope split only: the TypeScript parser and TS rules still
+ * apply to every file.
+ */
+const BACKEND_FILES = [
+  'lib/**/*.{ts,tsx}',
+  'app/api/**/*.{ts,tsx}',
+  'scripts/**/*.{ts,tsx}',
+  'worker/**/*.{ts,tsx}',
+  'prisma/**/*.ts',
+  'loaders/**/*.{ts,tsx}',
+  'constants/**/*.ts',
+  'types/**/*.ts',
+  '*.ts',
+];
+
+// Every React/Next/JSX rule enabled by next/core-web-vitals. Kept explicit
+// (no plugin enumeration) so the split is readable and stable across plugin
+// upgrades.
+const UI_ONLY_RULES = [
+  // react
+  'react/display-name',
+  'react/jsx-key',
+  'react/jsx-no-comment-textnodes',
+  'react/jsx-no-duplicate-props',
+  'react/jsx-no-target-blank',
+  'react/jsx-no-undef',
+  'react/jsx-uses-react',
+  'react/jsx-uses-vars',
+  'react/no-children-prop',
+  'react/no-danger-with-children',
+  'react/no-deprecated',
+  'react/no-direct-mutation-state',
+  'react/no-find-dom-node',
+  'react/no-is-mounted',
+  'react/no-render-return-value',
+  'react/no-string-refs',
+  'react/no-unescaped-entities',
+  'react/no-unknown-property',
+  'react/no-unsafe',
+  'react/prop-types',
+  'react/react-in-jsx-scope',
+  'react/require-render-return',
+  // react-hooks
+  'react-hooks/rules-of-hooks',
+  'react-hooks/exhaustive-deps',
+  // @next/next
+  '@next/next/google-font-display',
+  '@next/next/google-font-preconnect',
+  '@next/next/next-script-for-ga',
+  '@next/next/no-async-client-component',
+  '@next/next/no-before-interactive-script-outside-document',
+  '@next/next/no-css-tags',
+  '@next/next/no-head-element',
+  '@next/next/no-html-link-for-pages',
+  '@next/next/no-img-element',
+  '@next/next/no-page-custom-font',
+  '@next/next/no-styled-jsx-in-document',
+  '@next/next/no-sync-scripts',
+  '@next/next/no-title-in-document-head',
+  '@next/next/no-typos',
+  '@next/next/no-unwanted-polyfillio',
+  '@next/next/inline-script-id',
+  '@next/next/no-assign-module-variable',
+  '@next/next/no-document-import-in-page',
+  '@next/next/no-duplicate-head',
+  '@next/next/no-head-import-in-document',
+  '@next/next/no-script-component-in-head',
+  // jsx-a11y
+  'jsx-a11y/alt-text',
+  'jsx-a11y/aria-props',
+  'jsx-a11y/aria-proptypes',
+  'jsx-a11y/aria-unsupported-elements',
+  'jsx-a11y/role-has-required-aria-props',
+  'jsx-a11y/role-supports-aria-props',
+];
+
 const NO_BARREL_MESSAGE =
-  "Do not import through index barrels or bare feature paths — import the concrete module file (see AGENTS.md §2.3).";
+  'Do not import through index barrels or bare feature paths — import the concrete module file (see AGENTS.md §2.3).';
 
 const FEATURE_BARREL_PATTERNS = [
   {
-    regex:
-      "^@/components/(builder|chat|flows|layout|settings|shared|tasks|templateEditor|templates)$",
+    regex: '^@/components/(builder|chat|flows|layout|settings|shared|tasks|templateEditor|templates)$',
     message: NO_BARREL_MESSAGE,
   },
   {
-    regex: "^@/components/shared/dataTable$",
+    regex: '^@/components/shared/dataTable$',
     message: NO_BARREL_MESSAGE,
   },
   {
-    regex: "/index$",
+    regex: '/index$',
     message: NO_BARREL_MESSAGE,
   },
 ];
@@ -58,30 +229,31 @@ const FEATURE_BARREL_PATTERNS = [
 const eslintConfig = [
   {
     ignores: [
-      ".next/**",
-      "out/**",
-      "next-env.d.ts",
-      "nextEnv.d.ts",
-      "tsconfig.tsbuildinfo",
-      "workspaces/**",
-      "data/**",
-      "lib/eslintPolicyProbe.ts",
+      '.next/**',
+      'out/**',
+      'next-env.d.ts',
+      'nextEnv.d.ts',
+      'tsconfig.tsbuildinfo',
+      'workspaces/**',
+      '.agents/**',
+      'data/**',
+      'lib/eslintPolicyProbe.ts',
     ],
   },
 
   // Next.js core rules (includes react-hooks and react plugins)
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
+  ...compat.extends('next/core-web-vitals', 'next/typescript'),
 
   {
     linterOptions: {
-      reportUnusedDisableDirectives: "error",
+      reportUnusedDisableDirectives: 'error',
     },
     rules: {
       // AGENTS.md §5: error in app/components/hooks; legacy lib/ offenders stay
       // on the frozen list below until burn-down (Task 03).
-      "react-hooks/exhaustive-deps": "error",
-      "@typescript-eslint/no-explicit-any": "error",
-      "@typescript-eslint/no-non-null-assertion": "error",
+      'react-hooks/exhaustive-deps': 'error',
+      '@typescript-eslint/no-explicit-any': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
     },
   },
 
@@ -90,9 +262,16 @@ const eslintConfig = [
     rules: PHASE0_DOWNGRADED_RULES,
   },
 
+  // UI-only rules off on the server surface (see UI_ONLY_RULES). Placed after
+  // the phase-0 downgrades so it also wins for frozen lib/ files.
   {
-    files: ["lib/**/*.ts", "lib/**/*.tsx"],
-    ignores: ["lib/eslintPolicyProbe.ts"],
+    files: BACKEND_FILES,
+    rules: Object.fromEntries(UI_ONLY_RULES.map(rule => [rule, 'off'])),
+  },
+
+  {
+    files: ['lib/**/*.ts', 'lib/**/*.tsx'],
+    ignores: ['lib/eslintPolicyProbe.ts'],
     languageOptions: {
       parserOptions: {
         projectService: true,
@@ -100,39 +279,40 @@ const eslintConfig = [
       },
     },
     rules: {
-      "@typescript-eslint/no-floating-promises": "warn",
+      '@typescript-eslint/no-floating-promises': 'warn',
     },
   },
 
   {
-    files: ["app/api/**/route.ts"],
+    files: ['app/api/**/route.ts'],
     plugins: {
       devflow: devflowPlugin,
     },
     rules: {
-      "devflow/require-nodejs-runtime": "error",
+      'devflow/require-nodejs-runtime': 'error',
     },
   },
 
-  // components/ui/ is shadcn primitives only: no domain code, feature hooks
-  // or constants leak into it. ui primitives may import each other (shadcn
-  // composition, button → separator etc.) — only non-ui components/** paths
-  // are restricted for them.
+  // components/ui/ is shadcn primitives only, except the explicitly supported
+  // formFields design-system modules. ui primitives may import each other
+  // (shadcn composition, button → separator etc.) — only non-ui components/**
+  // paths are restricted for them.
   {
-    files: ["components/ui/**/*.{ts,tsx}"],
+    files: ['components/ui/**/*.{ts,tsx}'],
+    ignores: ['components/ui/formFields/**'],
     rules: {
-      "no-restricted-imports": [
-        "error",
+      'no-restricted-imports': [
+        'error',
         {
           patterns: [
             {
               group: [
-                "@/components/**",
-                "!@/components/ui",
-                "!@/components/ui/**",
-                "@/hooks/**",
-                "@/lib/**",
-                "@/constants/**",
+                '@/components/**',
+                '!@/components/ui',
+                '!@/components/ui/**',
+                '@/hooks/**',
+                '@/lib/**',
+                '@/constants/**',
               ],
               message: UI_PRIMITIVES_MESSAGE,
             },
@@ -163,15 +343,16 @@ const eslintConfig = [
   // the sanctioned loaders/ seam.
   {
     files: [
-      "app/**/*.{ts,tsx}",
-      "components/**/*.{ts,tsx}",
-      "hooks/**/*.{ts,tsx}",
-      "constants/**/*.ts",
+      'app/**/*.{ts,tsx}',
+      'components/**/*.{ts,tsx}',
+      'hooks/**/*.{ts,tsx}',
+      'constants/**/*.ts',
+      'modules/**/*.{ts,tsx}',
     ],
-    ignores: ["components/ui/**", "app/api/**"],
+    ignores: ['components/ui/**', 'app/api/**'],
     rules: {
-      "no-restricted-imports": [
-        "error",
+      'no-restricted-imports': [
+        'error',
         {
           patterns: [...LIB_CLIENT_IMPORT_PATTERNS, ...FEATURE_BARREL_PATTERNS],
         },
@@ -180,13 +361,13 @@ const eslintConfig = [
   },
 
   {
-    files: ["types/**/*.ts"],
+    files: ['types/**/*.ts'],
     rules: {
-      "no-restricted-imports": [
-        "error",
+      'no-restricted-imports': [
+        'error',
         {
           patterns: [
-            ...LIB_CLIENT_IMPORT_PATTERNS.map((pattern) => ({
+            ...LIB_CLIENT_IMPORT_PATTERNS.map(pattern => ({
               ...pattern,
               allowTypeImports: true,
             })),
@@ -203,28 +384,67 @@ const eslintConfig = [
   // instantiation factory, the collision-free branch-store and
   // merge-request services, and tests (they isolate the DB singleton).
   {
-    files: ["lib/engine/nodes/**/*.ts"],
+    files: ['lib/engine/nodes/**/*.ts'],
     ignores: [
-      "lib/engine/nodes/shared/**",
-      "lib/engine/nodes/declarative.ts",
-      "lib/engine/nodes/kinds/build/branch-store.ts",
-      "lib/engine/nodes/chains/sdlc-chain.ts",
-      "lib/engine/nodes/kinds/merge-request/**",
-      "**/*.test.ts",
+      'lib/engine/nodes/shared/**',
+      'lib/engine/nodes/declarative.ts',
+      'lib/engine/nodes/kinds/build/branch-store.ts',
+      'lib/engine/nodes/chains/sdlc-chain.ts',
+      'lib/engine/nodes/kinds/merge-request/**',
+      '**/*.test.ts',
     ],
     rules: {
-      "no-restricted-imports": [
-        "error",
+      'no-restricted-imports': [
+        'error',
         {
           patterns: [
             // The db module itself (`../db`, `../../db`, `../../../db`) — row
             // mapper *type* imports from `db/rows` stay allowed.
             {
-              regex: "^(\\.\\./)+db$",
+              regex: '^(\\.\\./)+db$',
               message:
-                "Node implementations go through NodeSupport (this.support) — every node/artifact/run/event write has a named method there. Import db only from the seam (shared/node-support.ts).",
+                'Node implementations go through NodeSupport (this.support) — every node/artifact/run/event write has a named method there. Import db only from the seam (shared/node-support.ts).',
             },
           ],
+        },
+      ],
+    },
+  },
+
+  // Naming convention (AGENTS.md §2.9, target-architecture §12, decision Q11).
+  {
+    files: ['**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/naming-convention': NAMING_CONVENTION_RULE,
+    },
+  },
+
+  // lib/** has no components/routes: backend functions stay camelCase.
+  {
+    files: ['lib/**/*.{ts,tsx}'],
+    rules: {
+      '@typescript-eslint/naming-convention': LIB_NAMING_CONVENTION_RULE,
+    },
+  },
+
+  // Raw-SQL ratchet (orm-migration Task 12, AGENTS.md §0): lib/** bans the
+  // Prisma raw-SQL call/tagged-template shapes outside the containment
+  // allowlist. The allowlist lives in one module shared with the architecture
+  // scan (tests/architecture/noRawSqlOutsideContainment.test.ts) so the two
+  // gates cannot drift — each entry's invariant justification lives there too.
+  // The deleted db.get/db.run/db.all helpers have no callable shape left to
+  // lint; their reintroduction is caught textually by the architecture scan.
+  {
+    files: ['lib/**/*.ts'],
+    ignores: RAW_SQL_CONTAINMENT,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'CallExpression[callee.property.name=/^\\$(queryRawUnsafe|executeRawUnsafe)$/], TaggedTemplateExpression[tag.property.name=/^\\$(queryRaw|executeRaw)$/]',
+          message:
+            'Raw SQL outside the containment list is banned (ORM-first, AGENTS.md §0). Use the Prisma query API, or move the statement behind an allowlisted invariant site — see docs/orm-migration/README.md.',
         },
       ],
     },

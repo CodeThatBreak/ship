@@ -1,12 +1,12 @@
-"use client";
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import type { TemplateRow } from "../types";
+'use client';
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import type { TemplateRow } from '../types';
 
 /** GET /api/templates — the `{ templates }` payload's row list. */
 async function fetchTemplates(): Promise<TemplateRow[]> {
-  const payload = await fetchJson<{ templates: TemplateRow[] }>("/api/templates");
+  const payload = await fetchJson<{ templates: TemplateRow[] }>('/api/templates');
   return payload.templates;
 }
 

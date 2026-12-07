@@ -1,18 +1,9 @@
-import "server-only";
+import 'server-only';
 
-import SqliteDatabase from "better-sqlite3";
-import fs from "fs";
-import path from "path";
-import type { z } from "zod";
-import { config } from "../config";
-import { DatabaseMigrationError } from "./databaseMigrationError";
-import { bindDatabase } from "./dbAccess";
-import { bindRowGateway } from "./rowGatewayAccess";
-import { wireGitHostBuiltins } from "./wireGitHostBuiltins";
-import { RowGateway, type Repo } from "./rows";
-import { AtRestCipher } from "./atRestCipher";
-import { IntegrationSecretStore } from "./integrationSecretStore";
-import { SchemaMigrator } from "./schemaMigrator";
+import type { Prisma, PrismaClient } from '@prisma/client';
+import type { z } from 'zod';
+import { AtRestCipher } from './atRestCipher';
+import { IntegrationSecretStore } from './integrationSecretStore';
 import {
   EventStore,
   GitLabInstanceStore,
@@ -20,123 +11,96 @@ import {
   MessageStore,
   RepoStore,
   SettingsStore,
-} from "./stores/storeExports";
+} from './stores/storeExports';
+import { bindDatabase } from './dbAccess';
+import { wireGitHostBuiltins } from './wireGitHostBuiltins';
 
-export type { Repo } from "./rows";
+import type { Repo } from './rows';
+export type { Repo } from './rows';
+
+/** Options a caller can pass to raw queries — inside a transaction, the tx client. */
+export type QueryExecutor = PrismaClient | Prisma.TransactionClient;
 
 /**
- * The application database (better-sqlite3, WAL mode).
+ * The application database (Postgres, via Prisma) — composition root for the
+ * domain stores.
  *
- * Owns the connection lifecycle, schema bootstrap and migrations, plus
- * domain stores (messages, events, settings, repos, integration instances).
+ * ORM-first (decision Q1): engine stores receive the typed Prisma client via
+ * this facade and all new persistence goes through the Prisma ORM query API.
+ * Raw SQL survives ONLY inside the contained invariant sites (the
+ * orm-migration containment list — atomic claims with `FOR UPDATE SKIP
+ * LOCKED`, lease/interval arithmetic on DB-server time, the transition
+ * authority's attempt-fenced CAS, advisory locks); each sits behind a named
+ * method that calls `$queryRaw*`/`$executeRaw*` on the client directly —
+ * there is no generic raw-query helper on this facade anymore, so a new raw
+ * statement outside the containment list is a deliberate, reviewable edit
+ * (Task 12's lint rule enforces it).
+ *
+ * `transaction(fn)` maps to `prisma.$transaction`; async I/O stays outside
+ * the callback.
  */
 export class Database {
-  private conn: SqliteDatabase.Database | null = null;
   /** Same-millisecond counter so event ids sort lexicographically in emit order. */
   private uidLastMs = 0;
   private uidSeqInMs = 0;
 
-  readonly rows: RowGateway;
   readonly integrationSecrets: IntegrationSecretStore;
   readonly gitlabInstances: GitLabInstanceStore;
   readonly jiraInstances: JiraInstanceStore;
 
-  private readonly schemaMigrator = new SchemaMigrator();
   private readonly messageStore: MessageStore;
   private readonly eventStore: EventStore;
   private readonly settingsStore: SettingsStore;
   private readonly repoStore: RepoStore;
 
-  constructor() {
+  constructor(readonly prisma: PrismaClient) {
     bindDatabase(this);
-    this.rows = new RowGateway(this);
-    bindRowGateway(this.rows);
-    this.messageStore = new MessageStore(this, this.rows);
-    this.eventStore = new EventStore(this, this.rows);
+    this.messageStore = new MessageStore(this);
+    this.eventStore = new EventStore(this);
     this.settingsStore = new SettingsStore(this);
-    this.repoStore = new RepoStore(this, this.rows);
+    this.repoStore = new RepoStore(this);
     const atRestCipher = AtRestCipher.fromConfig();
     this.integrationSecrets = new IntegrationSecretStore(this, atRestCipher);
-    this.gitlabInstances = new GitLabInstanceStore(this, this.rows, this.integrationSecrets);
-    this.jiraInstances = new JiraInstanceStore(this, this.rows, this.integrationSecrets);
+    this.gitlabInstances = new GitLabInstanceStore(this, this.integrationSecrets);
+    this.jiraInstances = new JiraInstanceStore(this, this.integrationSecrets);
     wireGitHostBuiltins();
   }
 
-  /** Run synchronous writes in one SQLite transaction. */
-  transaction<T>(fn: () => T): T {
-    return this.connection().transaction(fn)();
-  }
-
-  /** Lazily open (and migrate) the connection. */
-  connection(): SqliteDatabase.Database {
-    if (this.conn) return this.conn;
-    const file = config.db.path();
-    fs.mkdirSync(path.dirname(file), { recursive: true });
-    let pending: SqliteDatabase.Database | null = null;
-    try {
-      pending = new SqliteDatabase(file);
-      pending.pragma("journal_mode = WAL");
-      this.bootstrap(pending);
-      this.conn = pending;
-      pending = null;
-      return this.conn;
-    } catch (err) {
-      pending?.close();
-      if (err instanceof DatabaseMigrationError) throw err;
-      const cause = err instanceof Error ? err : undefined;
-      throw new DatabaseMigrationError("Database bootstrap failed", { cause });
-    }
-  }
-
-  private bootstrap(d: SqliteDatabase.Database): void {
-    const schemaPath = config.db.schemaSqlPath();
-    let schema: string;
-    try {
-      schema = fs.readFileSync(schemaPath, "utf8");
-    } catch (err) {
-      const cause = err instanceof Error ? err : undefined;
-      throw new DatabaseMigrationError(`Failed to read schema at ${schemaPath}`, { cause });
-    }
-    d.exec(schema);
-    this.schemaMigrator.runMigrations(d);
+  /**
+   * Run async writes in one Postgres transaction (`prisma.$transaction`).
+   * The callback receives the tx client; pass it to store calls that must
+   * join the transaction. Never await network/agent/git I/O inside the
+   * callback (same rule as the better-sqlite3 era, now enforced by types).
+   */
+  transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, tx?: Prisma.TransactionClient): Promise<T> {
+    if (tx) return fn(tx);
+    return this.prisma.$transaction(inner => fn(inner));
   }
 
   now(): string {
     return new Date().toISOString();
   }
 
-  uid(prefix = ""): string {
+  uid(prefix = ''): string {
     const ms = Date.now();
     if (ms !== this.uidLastMs) {
       this.uidLastMs = ms;
       this.uidSeqInMs = 0;
     }
     const seq = this.uidSeqInMs++;
-    const seqPart = seq.toString(36).padStart(4, "0");
+    const seqPart = seq.toString(36).padStart(4, '0');
     const entropy = Math.random().toString(36).slice(2, 6);
     return `${prefix}${ms.toString(36)}${seqPart}${entropy}`;
-  }
-
-  get<T = unknown>(sql: string, ...args: unknown[]): T | undefined {
-    return this.connection().prepare(sql).get(...args) as T | undefined;
-  }
-
-  all<T = unknown>(sql: string, ...args: unknown[]): T[] {
-    return this.connection().prepare(sql).all(...args) as T[];
-  }
-
-  run(sql: string, ...args: unknown[]) {
-    return this.connection().prepare(sql).run(...args);
   }
 
   addMessage(
     flowId: string,
     nodeKey: string | null,
-    role: "user" | "assistant",
+    role: 'user' | 'assistant',
     content: string,
-    thread?: string | null,
-  ): void {
-    this.messageStore.addMessage(flowId, nodeKey, role, content, thread);
+    thread?: string | null
+  ): Promise<void> {
+    return this.messageStore.addMessage(flowId, nodeKey, role, content, thread);
   }
 
   listMessages(flowId: string) {
@@ -157,27 +121,33 @@ export class Database {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-  ): void {
-    this.eventStore.emitEvent(flowId, nodeId, type, message, data);
+    tx?: QueryExecutor
+  ): Promise<void> {
+    return this.eventStore.emitEvent(flowId, nodeId, type, message, data, tx);
   }
 
-  getSetting<S extends z.ZodTypeAny>(key: string, schema: S, fallback: z.infer<S>): z.infer<S> {
-    return this.settingsStore.getSetting(key, schema, fallback);
+  getSetting<S extends z.ZodTypeAny>(
+    key: string,
+    schema: S,
+    fallback: z.infer<S>,
+    tx?: QueryExecutor
+  ): Promise<z.infer<S>> {
+    return this.settingsStore.getSetting(key, schema, fallback, tx);
   }
 
-  setSetting(key: string, value: unknown): void {
-    this.settingsStore.setSetting(key, value);
+  setSetting(key: string, value: unknown, tx?: QueryExecutor): Promise<void> {
+    return this.settingsStore.setSetting(key, value, tx);
   }
 
-  listRepos(): Repo[] {
+  listRepos(): Promise<Repo[]> {
     return this.repoStore.listRepos();
   }
 
-  repoById(id: string): Repo | undefined {
+  repoById(id: string): Promise<Repo | undefined> {
     return this.repoStore.repoById(id);
   }
 
-  repoByCloudUrl(cloudUrl: string): Repo | undefined {
+  repoByCloudUrl(cloudUrl: string): Promise<Repo | undefined> {
     return this.repoStore.repoByCloudUrl(cloudUrl);
   }
 
@@ -185,20 +155,18 @@ export class Database {
     return this.repoStore.normalizeRepoUrl(url);
   }
 
-  upsertRepo(input: Parameters<RepoStore["upsertRepo"]>[0]): Repo {
+  upsertRepo(input: Parameters<RepoStore['upsertRepo']>[0]): Promise<Repo> {
     return this.repoStore.upsertRepo(input);
   }
 
-  deleteRepo(id: string): void {
-    this.repoStore.deleteRepo(id);
+  deleteRepo(id: string): Promise<void> {
+    return this.repoStore.deleteRepo(id);
   }
 
-  countFlowsByRepoId(repoId: string): number {
+  countFlowsByRepoId(repoId: string): Promise<number> {
     return this.repoStore.countFlowsByRepoId(repoId);
   }
 }
 
-export { DatabaseMigrationError } from "./databaseMigrationError";
-export { SCHEMA_USER_VERSION } from "./schemaVersion";
-export { SchemaMigrator } from "./schemaMigrator";
-export { TemplateSeeder } from "./templateSeeder";
+export { DatabaseMigrationError } from './databaseMigrationError';
+export { TemplateSeeder } from './templateSeeder';

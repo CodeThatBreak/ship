@@ -1,49 +1,30 @@
-import "server-only";
+import 'server-only';
 
-import { z } from "zod";
-import type { NodeRow } from "../../../db/rows";
-import type { AgentRunResult } from "../../ports/agentPort";
-import { flowCtxHelper, type FlowContextHelper, type FlowCtx } from "./runContext";
-import { nodeSupport, type NodeSupport } from "./nodeSupport";
-import type { SplitUnit } from "./split";
-import type { NodeCapabilities } from "./capabilities";
-import type { ConfigField } from "../../templates/nodeConfig";
-import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from "../../templates/nodeConfig";
-import type { NodeRunStatus } from "../../../../constants/flow";
-import { RunSupersededError } from "../../errors/runSupersededError";
-
-/** A role in the SDLC builtin chain (plan → build → review → resolve). */
-export type ChainRole = "plan" | "build" | "review" | "resolve";
-
-/**
- * What a node stores in its `output` column when it finishes a run.
- * Each node narrows this with its own schema.
- */
-export interface RunOutcome {
-  output: Record<string, unknown>;
-  /** final node status — the closed set in `NODE_RUN_STATUS` (§2.7) */
-  status: NodeRunStatus;
-  /** artifact to save (kind + content + meta); nodes may save more themselves */
-  artifact?: { kind: string; content: string; meta?: unknown };
-  /** lifecycle event message */
-  event: string;
-  eventData?: Record<string, unknown>;
-  /** text returned to chat callers */
-  reply: string;
-}
-
-/**
- * One run inside an engine-triggered bundle (a single trigger may start
- * several runs — e.g. the sequential multi-branch build). Input is
- * parseInput-validated by the engine; before/after own the surrounding wiring.
- */
-export interface NodeTriggerRun {
-  input: unknown;
-  /** runs before the node run (e.g. branch row → building) */
-  before?: () => void;
-  /** runs after the node run succeeded (e.g. branch row → awaiting_approval) */
-  after?: () => void;
-}
+import { z } from 'zod';
+import type { NodeRow } from '../../../db/rows';
+import type { AgentRunResult } from '../../ports/agentPort';
+import { flowCtxHelper } from './runContext';
+import type { FlowContextHelper } from './runContext/flowContextHelper';
+import type { FlowCtx } from './runContext/types/flowContext';
+import type { NodeSupport } from './nodeSupport';
+import { nodeSupport } from '@/lib/composition/container';
+import type { NodeCapabilities } from './capabilities';
+import type { ConfigField } from '../../templates/nodeConfig';
+import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../../templates/nodeConfig';
+import { NODE_RUN_STATUS } from '../../../../constants/flow';
+import { NODE_DEFINITION_BRAND } from './nodeDefinitionGuard';
+import { RunSupersededError } from '../../errors/runSupersededError';
+import type { RecoveryResult } from './types/recovery';
+import type { ToolDescriptor } from '../../agentTools/types/tools';
+import { formatZodConfigError } from './utils/formatZodConfigError';
+import { failOutputContract } from './utils/failOutputContract';
+import { applyInputWait } from './utils/applyInputWait';
+import type { ChainRole } from './types/chainRole';
+import type { RunOutcome } from './types/runOutcome';
+import type { NodeTriggerRun } from './types/nodeTriggerRun';
+import { persistRunFacts } from './nodeOutcomeFacts';
+import { persistRunUsage } from './nodeOutcomeUsage';
+import { persistRunTranscript } from './nodeOutcomeTranscript';
 
 /**
  * A workflow node type. The class owns everything specific to the node:
@@ -56,15 +37,13 @@ export interface NodeTriggerRun {
  * `AgentRunNode` for the run lifecycle, `base/node-roles.ts` for the role
  * interfaces they dispatch through.
  */
-const NODE_DEFINITION_BRAND = "devflow.NodeDefinition.v1";
-
 export abstract class NodeDefinition<I = unknown, O extends Record<string, unknown> = Record<string, unknown>> {
   /**
-   * HMR-stable brand. `instanceof` cannot be trusted across dev-server
-   * module-graph re-evaluations (a hot-reloaded route gets a fresh class
-   * copy, while the `globalThis`-pinned kind registry still holds instances
-   * built by the previous copy) — cross-boundary checks use
-   * `isNodeDefinition`, which compares this brand instead.
+   * HMR-stable brand (value from `nodeDefinitionGuard.ts`). `instanceof`
+   * cannot be trusted across dev-server module-graph re-evaluations (a
+   * hot-reloaded route gets a fresh class copy, while the `globalThis`-pinned
+   * kind registry still holds instances built by the previous copy) —
+   * cross-boundary checks use `isNodeDefinition`, which compares this brand.
    */
   static readonly IS_NODE_DEFINITION = NODE_DEFINITION_BRAND;
   /** stable node key, e.g. "plan" */
@@ -82,7 +61,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   /** position in the workflow graph (ascending) */
   abstract readonly order: number;
   /** graph edges originating at this node: [target, kind] */
-  readonly edges: readonly (readonly [string, "next" | "loop"])[] = [];
+  readonly edges: readonly (readonly [string, 'next' | 'loop'])[] = [];
   /**
    * This kind opens a flow: it carries the template's start contract (what the
    * trigger payload must provide) and holds for the user when its contract has
@@ -99,14 +78,6 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
 
   // ── engine-dispatch metadata (§T3) — call sites key off these flags, never
   //    a literal built-in def key ────────────────────────────────────────────
-
-  /**
-   * This def's approval is NOT a generic `approveNode` action: plan refine and
-   * build approval are built-in flow actions the UI routes to their own
-   * endpoints (§T3/F2). Default false — a declarative node's hold IS the
-   * generic approval.
-   */
-  readonly builtinApproval: boolean = false;
 
   /**
    * The role this def's kind occupies in the SDLC builtin chain (plan → build
@@ -131,12 +102,39 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   readonly waitForKind: string | null = null;
 
   /**
+   * The declarative subflow delegation port (task 26, finding B4): the def
+   * hands its stage to the subflow runtime's registered gate — ONE child
+   * flow expands via the existing `createStepChild` path and the child's
+   * terminal output rolls up as this node's aggregate. Default false; only
+   * the subflow def overrides (§T3 metadata routing, never a literal key).
+   */
+  readonly subflowDelegation: boolean = false;
+
+  /** The tools this kind's agent may call (step 08, Invariant 10) — the
+   *  allowlist the service enforces and the prompt tools block's source. */
+  agentTools(): ToolDescriptor[] {
+    return [];
+  }
+
+  /**
+   * The node's own declared engine-tool set (task 13, Invariant 10) — the
+   * per-node `agent_tools` config the service intersects with `agentTools()`.
+   * Null = the kind has no per-node tool config, so the kind's allowlist
+   * governs alone (today's behavior, byte-for-byte). A declared set can only
+   * NARROW the kind's allowlist — the service enforces the intersection.
+   */
+  declaredAgentTools(): readonly ToolDescriptor['name'][] | null {
+    return null;
+  }
+
+  /**
    * The addressable output fields (the configurator's Contract tab). Built-ins
    * publish their typed output schema; declarative kinds override with their
    * config-derived contract — the merged instance config participates, since
    * instance overrides add fields the catalog def lacks (§5).
    */
   outputContract(_def?: Record<string, unknown>): unknown {
+    void _def;
     return z.toJSONSchema(this.outputSchema);
   }
 
@@ -145,6 +143,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * configurator / decision card — null for non-decision kinds.
    */
   choices(_def?: Record<string, unknown>): { label: string; description?: string; condition?: string }[] | null {
+    void _def;
     return null;
   }
 
@@ -153,20 +152,31 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   /** strict schema for the node's persisted `output` column */
   abstract readonly outputSchema: z.ZodType<O>;
 
+  /** The upstream fields this node needs in its materialized stage-start input
+   *  (Invariant 5): the ContractPipeline validates the materialized input at
+   *  stage start; failure ⇒ typed `input_contract_violation` naming the field
+   *  and the producing node. Default empty; declarative kinds declare their
+   *  needs through the template node's `input_map` targets (same seam). */
+  readonly consumes: z.ZodType<Record<string, unknown>> = z.object({});
+
   /** typed config knobs — `configFields` drives the auto-generated form (Phase 2) */
   readonly configFields: readonly ConfigField[] = [];
-  /**
-   * Declarative nodes declare no input contract: the run input is inherited
-   * from the previous node's output (§3 — the flow's parent chain). The
-   * engine seeds the auto-start input with the upstream `next`-edge sources'
-   * merged outputs; `input_map` overlays explicit mappings on top.
-   */
+  /** Declarative nodes declare no input contract: the run input is inherited
+   *  from the previous node's output (§3); the engine seeds the auto-start
+   *  input with the upstream `next`-edge sources' merged outputs, `input_map`
+   *  overlays explicit mappings. */
   readonly inheritsParentInput: boolean = false;
   /** typed config schema: `.parse({})` yields the class-layer defaults. Every knob's default equals today's behavior. */
   readonly configSchema: z.ZodTypeAny = z.object({}).strict();
 
   /** Whether this node can be retried from its recorded input. */
   readonly retryable: boolean = true;
+
+  /** The bounded feedback-retry budget the agent-output pipeline spends on
+   *  retryable contract misses (`no_json` / `schema_mismatch`) — step 05,
+   *  Invariant 6. 0 = validation-only: the first miss is terminal (the kind
+   *  maps it to a failed outcome itself; there is no feedback turn). */
+  readonly retryBudget: number = 1;
 
   /** Shared services (constructor-injected; the singletons are the defaults).
    *  Tests override them by passing their own instances to the constructor.
@@ -175,10 +185,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   protected readonly support: NodeSupport;
   protected readonly ctxHelper: FlowContextHelper;
 
-  constructor(
-    support: NodeSupport = nodeSupport,
-    ctxHelper: FlowContextHelper = flowCtxHelper,
-  ) {
+  constructor(support: NodeSupport = nodeSupport, ctxHelper: FlowContextHelper = flowCtxHelper) {
     this.support = support;
     this.ctxHelper = ctxHelper;
   }
@@ -204,54 +211,21 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * trigger without an explicit payload). Default: `{}` — the node's input
    * schema fills in defaults. Nodes whose auto-run needs flow state (e.g. the
    * build pulls the approved plan) override this; those internals stay in the
-   * node class, never in the engine. Nodes that start more than one run from a
-   * single trigger (the multi-branch build) override `triggerRuns` instead.
+   * node class, never in the engine. Nodes that need flow-dependent input
+   * materialization override `triggerRuns` instead.
    */
   triggerInput(_ctx: FlowCtx): unknown {
+    void _ctx;
     return {};
   }
 
   /**
    * The runs the engine performs when this node is auto-started. Default:
    * one run with `triggerInput`. Each run's input is `parseInput`-validated
-   * by the engine; `before`/`after` hooks own the surrounding wiring (e.g.
-   * branch-row status transitions).
+   * by the engine.
    */
-  triggerRuns(ctx: FlowCtx): NodeTriggerRun[] {
+  async triggerRuns(ctx: FlowCtx): Promise<NodeTriggerRun[]> {
     return [{ input: this.triggerInput(ctx) }];
-  }
-
-  // ── split source port (agent-node split plan §2.1) — default null = the
-  //    node is not a split source; zero behavior change until a def overrides ──
-
-  /**
-   * The units this node's run publishes from its output, or null when the
-   * node is not a split source. The producer only answers "here are my
-   * units" — it never spawns anything (§2.1); the split runtime (Phase 2)
-   * owns expansion/scheduling/join.
-   */
-  splitUnits(_ctx: FlowCtx): SplitUnit[] | null {
-    return null;
-  }
-
-  /**
-   * The source's published resolution recommendation, honored only by
-   * consumers whose `split_consume` knob is `source` (§2.4). Null = no
-   * recommendation (a `source` consumer then falls back to `whole`).
-   */
-  splitResolution(_ctx: FlowCtx): "whole" | "per-unit" | null {
-    return null;
-  }
-
-  /**
-   * Fan-out (§5): the child template id this def fans out to by default, or
-   * null — the def auto-wraps itself ("a fallback default, not a hard
-   * binding — every other node auto-wraps itself", spec §1). The fan-out
-   * manager consults this instead of comparing the parent's def key to a
-   * literal (§T3/F5).
-   */
-  childTemplateId(): string | null {
-    return null;
   }
 
   /**
@@ -259,28 +233,29 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * config from the engine (chat follow-ups). Merges class defaults ←
    * app-settings layer ← the config snapshot from the flow's node row.
    */
-  protected nodeConfig(ctx: FlowCtx): Record<string, unknown> {
-    const node = this.node(ctx);
+  protected async nodeConfig(ctx: FlowCtx): Promise<Record<string, unknown>> {
+    const node = await this.node(ctx);
     // `nodeByKey` returns the RAW row (db.get does not map): the `config`
     // column is the JSON TEXT blob here, not the mapped NodeRow shape —
     // parse the snapshot before merging (merging it raw spread char-index
     // keys over the config and silently lost every snapshot knob).
     const raw: unknown = node.config;
-    const snapshot = typeof raw === "string"
-      ? parseConfigSnapshot(raw)
-      : parseConfigSnapshot(JSON.stringify(raw ?? null));
-    return mergeConfigLayers(this.defaultConfig(), appLayerConfig(this.key), snapshot);
+    const snapshot =
+      typeof raw === 'string' ? parseConfigSnapshot(raw) : parseConfigSnapshot(JSON.stringify(raw ?? null));
+    return mergeConfigLayers(this.defaultConfig(), await appLayerConfig(this.key), snapshot);
   }
 
   /**
-   * Finish a run that completed while the server was down.
-   * Return true when recovery produced a terminal outcome (the impl returns a
-   * {@link RunOutcome} and the base applies it via {@link applyOutcome}), false
-   * when recovery is impossible — {@link completeNodeFromResult} then fails the
-   * node for manual retry. Must not mutate node status or emit terminal events
-   * when returning false.
+   * Finish a run that completed while the server was down — the fixed
+   * recovery ABI (Invariant 4, step 05): `{ kind: "recovered" }` after a
+   * terminal outcome (the impl builds a {@link RunOutcome} and the base
+   * applies it via {@link applyOutcome}), `{ kind: "manual", reason }` when
+   * recovery is impossible (the seam fails the node for retry, reason in the
+   * trail). NEVER throws — a throw is caught once at the recovery seam and
+   * mapped to `manual` + event. Must not mutate node status or emit terminal
+   * events when returning `manual`.
    */
-  abstract recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<boolean>;
+  abstract recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult>;
 
   // ── shared helpers available to subclasses ──────────────────────────────
 
@@ -292,11 +267,9 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     return this.outputSchema.parse(raw);
   }
 
-  /**
-   * Validate the engine's merged config (class ← app ← flow snapshot) before a
-   * run or after a set_node_config patch. Declarative kinds override to use
-   * their declarative schema instead of `configSchema`.
-   */
+  /** Validate the engine's merged config (class ← app ← flow snapshot) before
+   *  a run or after a set_node_config patch. Declarative kinds override to
+   *  use their declarative schema instead of `configSchema`. */
   parseRunConfig(config: Record<string, unknown>): Record<string, unknown> {
     const parsed = this.configSchema.safeParse(config);
     if (!parsed.success) {
@@ -304,31 +277,23 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     }
     return parsed.data as Record<string, unknown>;
   }
-
-  node(ctx: FlowCtx): NodeRow {
+  async node(ctx: FlowCtx): Promise<NodeRow> {
     return this.support.nodeByKey(ctx.flow.id, this.key);
   }
 
-  /**
-   * Persist a run's full input blob. Retry fidelity: `retryNode` re-runs
-   * `def.run()` from this record, and its recorded `prompt` field carries the
-   * exact final prompt the run sent.
-   */
-  protected recordInput(nodeId: string, input: Record<string, unknown>): void {
-    this.support.setNode(nodeId, { input: JSON.stringify(input) });
+  /** Persist a run's full input blob — retry fidelity: `retryNode` re-runs
+   *  `def.run()` from this record; the recorded `prompt` carries the exact
+   *  final prompt the run sent. */
+  protected async recordInput(nodeId: string, input: Record<string, unknown>): Promise<void> {
+    await this.support.setNode(nodeId, { input: JSON.stringify(input) });
   }
 
-  /**
-   * Mark the node running and persist the run input blob. The engine claims
-   * the node before `run()`; this records input (and refreshes running for
-   * long-lived waits that touch liveness separately).
-   */
-  protected markRunning(ctx: FlowCtx, input: Record<string, unknown>): void {
-    const node = this.node(ctx);
-    this.support.setNode(node.id, {
-      status: "running",
-      input: JSON.stringify(input),
-    });
+  /** Persist a run's input blob — the engine's claim already holds the node
+   *  `running`; this records the input (liveness for long-lived waits that
+   *  touch `updated_at` separately). */
+  protected async markRunning(ctx: FlowCtx, input: Record<string, unknown>): Promise<void> {
+    const node = await this.node(ctx);
+    await this.support.setNode(node.id, { input: JSON.stringify(input) });
   }
 
   /**
@@ -342,61 +307,148 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    *     event so the trail explains the recovery).
    * A recovered finish therefore persists byte-identical node/artifact rows
    * to a normal finish — only the event message carries the recovery note.
+   * The terminal write itself is the transition authority's
+   * `publishOutcome`: status + validated output in ONE attempt-fenced
+   * statement (step 02, Invariant 1 — never a raw status write).
+   *
+   * The one NON-terminal door is the `waiting` branch (agent-converse-input-wait
+   * §3.3): a hold is not a success — it SKIPS the approval gate (never
+   * normalized to `awaiting_approval`) and the output validation (no output
+   * exists yet — the node's `output` column stays untouched) and lands the
+   * question durably in ONE hold batch via the extracted
+   * {@link applyInputWait} util (the `input_request` artifact, the
+   * `agentInputWait` running→waiting transition with no deadline, the
+   * assistant chat message, the lifecycle event; Invariants 7/F2 — the
+   * usage/transcript side-channels ride the same batch).
+   *
+   * `opts.outputSchema` is the RUN-SCOPED contract a config-overridden run
+   * compiled from its effective merged config (the def-level `outputSchema`
+   * is derived from the catalog template and stays the fallback): the
+   * persistence parse AND the authority's terminal check must ride the SAME
+   * contract the run's prompt directive and shaping validated against —
+   * validating the catalog schema here is how a config-overridden run
+   * published the wrong shape.
    */
-  protected applyOutcome(ctx: FlowCtx, outcome: RunOutcome, opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null }): RunOutcome {
-    const node = this.node(ctx);
-    const attemptId = opts?.attemptId ?? node.attempt_id;
+  protected async applyOutcome(
+    ctx: FlowCtx,
+    outcome: RunOutcome,
+    opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null; outputSchema?: z.ZodType<O> }
+  ): Promise<RunOutcome> {
+    const node = await this.node(ctx);
+    const attemptId = opts?.attemptId ?? node.attemptId;
     if (opts?.fenceSuperseded && attemptId) {
-      if (node.attempt_id !== attemptId) {
+      if (node.attemptId !== attemptId) {
         throw new RunSupersededError(node.id, node.status, attemptId);
       }
-    } else if (opts?.fenceSuperseded && node.status !== "running") {
-      throw new RunSupersededError(node.id, node.status, "applyOutcome");
+    } else if (opts?.fenceSuperseded && node.status !== 'running') {
+      throw new RunSupersededError(node.id, node.status, 'applyOutcome');
     }
-    if (outcome.artifact) {
-      this.support.saveArtifact(node.id, ctx.flow.id, outcome.artifact.kind, outcome.artifact.content, outcome.artifact.meta);
+    // the durable input hold (agent-converse-input-wait §3.3, Invariants 7/F2):
+    // a `waiting` outcome is a hold, not a success — the approval gate is
+    // never consulted and no output exists yet, so the extracted util lands
+    // the question (artifact + transition + message + event) in one batch.
+    if (outcome.status === NODE_RUN_STATUS.WAITING) {
+      return applyInputWait(this.support, ctx, node, outcome, { note: opts?.note, attemptId });
     }
-    const validatedOutput = this.outputSchema.parse(outcome.output);
-    const patch = {
-      status: outcome.status,
-      agent_id: this.support.lastAgentId(node.id),
-      output: JSON.stringify(validatedOutput),
-    };
-    if (opts?.fenceSuperseded && attemptId) {
-      this.support.patchIfAttempt(node.id, attemptId, patch);
+    // the central approval gate (node-trigger-approval-split-plan §3.1): ONE
+    // policy normalizes every kind's successful outcome — a `done` holds at
+    // `awaiting_approval` when the flow's gate is on. `failed` and explicit
+    // domain waits (e.g. a decision's manual branch hold) pass unchanged.
+    const holds =
+      outcome.status === NODE_RUN_STATUS.DONE && (await this.support.requiresApproval(ctx.flow.id, node.nodeKey));
+    const normalized: RunOutcome = holds ? { ...outcome, status: NODE_RUN_STATUS.AWAITING_APPROVAL } : outcome;
+    // validation stays OUTSIDE the transaction (pure — nothing to batch).
+    // A failed terminal carries no payload data (the failOutputContract
+    // precedent — `publishOutcome` skips the contract for failed statuses
+    // too), so the parse runs for live outcomes only.
+    let validatedOutput: O;
+    if (normalized.status === NODE_RUN_STATUS.FAILED) {
+      validatedOutput = normalized.output as O;
     } else {
-      this.support.setNode(node.id, patch);
+      try {
+        validatedOutput = (opts?.outputSchema ?? this.outputSchema).parse(normalized.output);
+      } catch (e: unknown) {
+        if (e instanceof z.ZodError) {
+          // Invariant 5: nothing is published unvalidated — a contract-violating
+          // outcome maps to a failed node with a typed event (retriable), never
+          // to the requested success terminal.
+          return await this.failOutputContract(
+            ctx,
+            node,
+            e.issues.map(i => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`),
+            { ...opts, attemptId }
+          );
+        }
+        throw e;
+      }
     }
-    this.support.emitLifecycle(
-      ctx.flow.id,
-      node.id,
-      opts?.note ? `${outcome.event} (${opts.note})` : outcome.event,
-      outcome.eventData,
-    );
-    return { ...outcome, output: validatedOutput as Record<string, unknown> };
+    // The completion batch (step 06, Invariant 7): artifact + facts + usage +
+    // transcript + terminal + lifecycle event in ONE pure-DB transaction — a
+    // crash leaves no partial state (the fact/usage/transcript side-channels
+    // ride the same batch, Invariant F2).
+    await this.support.transaction(async tx => {
+      if (normalized.artifact) {
+        await this.support.saveArtifact(
+          node.id,
+          ctx.flow.id,
+          normalized.artifact.kind,
+          normalized.artifact.content,
+          normalized.artifact.meta,
+          undefined,
+          tx
+        );
+      }
+      await persistRunFacts(ctx.flow.id, node.id, normalized, tx);
+      if (normalized.usage) {
+        await persistRunUsage(ctx.flow.id, node.id, normalized.usage, tx);
+      }
+      if (normalized.transcript) {
+        await persistRunTranscript(ctx.flow.id, node.id, normalized.transcript, tx);
+      }
+      await this.support.publishOutcome({
+        flowId: ctx.flow.id,
+        nodeKey: node.nodeKey,
+        nodeId: node.id,
+        attemptId: opts?.fenceSuperseded && attemptId ? attemptId : undefined,
+        outcome: {
+          status: normalized.status,
+          output: validatedOutput,
+          agentId: await this.support.lastAgentId(node.id, tx),
+        },
+        outputSchema: opts?.outputSchema,
+        tx,
+      });
+      // a held outcome appends the generic lifecycle note (the per-kind event
+      // stays the kind's own voice; the suffix matches the approval style the
+      // kinds used before the gate moved here)
+      const event = holds ? `${normalized.event} — awaiting approval` : normalized.event;
+      await this.support.emitLifecycle(
+        ctx.flow.id,
+        node.id,
+        opts?.note ? `${event} (${opts.note})` : event,
+        normalized.eventData,
+        tx
+      );
+    });
+    return { ...normalized, output: validatedOutput as Record<string, unknown> };
   }
 
-  async makeDiff(ctx: FlowCtx, branch: string) {
-    return this.ctxHelper.makeDiff(ctx, branch);
+  /**
+   * The typed terminal for an outcome that violated `outputSchema` (step 04)
+   * — extracted to `utils/failOutputContract.ts` (shrink-only): a typed
+   * `output_contract_violation` event with the per-path issues, then the
+   * failed terminal. Retriable like any other failed node.
+   */
+  private async failOutputContract(
+    ctx: FlowCtx,
+    node: NodeRow,
+    issues: string[],
+    opts?: { attemptId?: string | null; fenceSuperseded?: boolean }
+  ): Promise<RunOutcome> {
+    return failOutputContract(this.support, ctx, node, issues, opts);
   }
-}
 
-/**
- * Type guard for any `NodeDefinition` instance, stable across dev-server
- * module-graph re-evaluations — the instanceof-proof counterpart to the
- * class's HMR-stable brand (see `NodeDefinition.IS_NODE_DEFINITION`).
- */
-export const isNodeDefinition = (
-  value: unknown,
-): value is NodeDefinition<unknown, Record<string, unknown>> => {
-  if (typeof value !== "object" || value === null) return false;
-  const ctor = (value as { constructor?: { IS_NODE_DEFINITION?: string } }).constructor;
-  return ctor?.IS_NODE_DEFINITION === NODE_DEFINITION_BRAND;
-};
-
-function formatZodConfigError(nodeKey: string, error: z.ZodError): Error {
-  const first = error.issues[0];
-  if (!first) return new Error(`invalid config for ${nodeKey}`);
-  const at = first.path.length ? `${nodeKey}.${first.path.join(".")}` : nodeKey;
-  return new Error(`invalid config for ${at}: ${first.message}`);
+  async makeDiff(ctx: FlowCtx, branch: string, opts: { baseSha?: string | null } = {}) {
+    return this.ctxHelper.makeDiff(ctx, branch, opts);
+  }
 }

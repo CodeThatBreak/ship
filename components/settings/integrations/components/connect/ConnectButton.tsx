@@ -1,6 +1,6 @@
-"use client";
-import { Link2 } from "lucide-react";
-import { Button } from "@/components/ui/button";
+'use client';
+import { Link2 } from 'lucide-react';
+import { Button } from '@/components/ui/button';
 
 export function ConnectButton({ onClick }: { onClick: () => void }) {
   return (

@@ -1,18 +1,17 @@
-import "server-only";
+import 'server-only';
 
-import { FAST_ON, FAST_PARAM } from "@/constants/models";
-import { agentPortRegistry, type AgentPortRegistry } from "../engine/ports/agentPort";
-import { parseModelSpec, type CatalogModel } from "../modelSpec";
-import { settingsService } from "../settings/settingsService";
-import { processSingleton } from "../singleton";
+import { FAST_ON, FAST_PARAM } from '@/constants/models';
+import { agentPortRegistry } from '../engine/ports/agentPort';
+import type { AgentPortRegistry } from '../engine/ports/agentPort/agentPortRegistry';
+import { parseModelSpec, type CatalogModel } from '../modelSpec';
+import { settingsService } from '../settings/settingsService';
 
-const isNoiseFastParam = (p: { id: string; value: string }): boolean =>
-  p.id === FAST_PARAM && p.value !== FAST_ON;
+const isNoiseFastParam = (p: { id: string; value: string }): boolean => p.id === FAST_PARAM && p.value !== FAST_ON;
 
 export type ModelCatalogPayload = {
   models: string[];
   catalog: CatalogModel[];
-  source: "catalog" | "fallback";
+  source: 'catalog' | 'fallback';
   default: string | null;
   defaultChoice: { id: string; params: Record<string, string> } | null;
 };
@@ -21,7 +20,7 @@ export class ModelCatalogService {
   constructor(private readonly agentPorts: AgentPortRegistry) {}
 
   async normalized(): Promise<ModelCatalogPayload> {
-    const port = this.agentPorts.forMode("local");
+    const port = await this.agentPorts.forMode('local');
     const raw = new Map<string, CatalogModel>();
     const bracketed: { m: CatalogModel; id: string; params: Record<string, string> }[] = [];
 
@@ -29,9 +28,9 @@ export class ModelCatalogService {
     for (const m of catalog) {
       const parsed = parseModelSpec(m.id);
       const id = parsed?.id ?? m.id;
-      if (id === "default" || id === "auto") continue;
+      if (id === 'default' || id === 'auto') continue;
       const params = Object.fromEntries(
-        (parsed?.params ?? []).filter((p) => !isNoiseFastParam(p)).map((p) => [p.id, p.value]),
+        (parsed?.params ?? []).filter(p => !isNoiseFastParam(p)).map(p => [p.id, p.value])
       );
       if (Object.keys(params).length) {
         bracketed.push({ m, id, params });
@@ -44,27 +43,25 @@ export class ModelCatalogService {
       raw.set(id, {
         ...m,
         id,
-        displayName: m.displayName.replace(/\[.*\]$/, "") || id,
+        displayName: m.displayName.replace(/\[.*\]$/, '') || id,
         parameters: Object.entries(params).map(([k, v]) => ({
           id: k,
-          values: [{ value: v }, { value: v === "true" ? "false" : "true" }],
+          values: [{ value: v }, { value: v === 'true' ? 'false' : 'true' }],
         })),
         variants: [],
       });
     }
 
     const catalogList = [...raw.values()];
-    const source = catalogList.length ? "catalog" : "fallback";
-    const models = catalogList.length ? catalogList.map((m) => m.id) : [...port.fallbackModels];
-    const currentDefault = this.defaultModelSpec();
+    const source = catalogList.length ? 'catalog' : 'fallback';
+    const models = catalogList.length ? catalogList.map(m => m.id) : [...port.fallbackModels];
+    const currentDefault = await this.defaultModelSpec();
     const parsedDefault = parseModelSpec(currentDefault);
     const defaultChoice = parsedDefault
       ? {
           id: parsedDefault.id,
           params: Object.fromEntries(
-            (parsedDefault.params ?? [])
-              .filter((p) => !isNoiseFastParam(p))
-              .map((p) => [p.id, p.value]),
+            (parsedDefault.params ?? []).filter(p => !isNoiseFastParam(p)).map(p => [p.id, p.value])
           ),
         }
       : null;
@@ -73,13 +70,13 @@ export class ModelCatalogService {
       models.unshift(defaultChoice.id);
       catalogList.unshift({
         id: defaultChoice.id,
-        displayName: defaultChoice.id.replace(/\[.*\]$/, "") || defaultChoice.id,
+        displayName: defaultChoice.id.replace(/\[.*\]$/, '') || defaultChoice.id,
         aliases: [],
         parameters:
           defaultChoice.params && Object.entries(defaultChoice.params).length
             ? Object.entries(defaultChoice.params).map(([id, value]) => ({
                 id,
-                values: [{ value }, { value: value === "true" ? "false" : "true" }],
+                values: [{ value }, { value: value === 'true' ? 'false' : 'true' }],
               }))
             : [],
         variants: [],
@@ -94,12 +91,10 @@ export class ModelCatalogService {
     };
   }
 
-  defaultModelSpec(): string {
+  async defaultModelSpec(): Promise<string> {
     return settingsService.defaultModel();
   }
 }
 
-export const modelCatalogService = processSingleton(
-  "modelCatalogService",
-  () => new ModelCatalogService(agentPortRegistry),
-);
+/** Shared model-catalog service (stateless — decision Q9, plain module const). */
+export const modelCatalogService = new ModelCatalogService(agentPortRegistry);

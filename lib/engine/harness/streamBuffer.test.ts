@@ -1,23 +1,23 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const emitEvent = vi.fn();
 
-vi.mock("../../db/app", () => ({
+vi.mock('../../db/app', () => ({
   db: { emitEvent },
 }));
 
-const { StreamBuffer } = await import("./streamBuffer");
+const { StreamBuffer } = await import('./streamBuffer');
 
-describe("StreamBuffer cap accounting", () => {
+describe('StreamBuffer cap accounting', () => {
   beforeEach(() => {
     emitEvent.mockClear();
   });
 
-  it("reports total omitted characters after many pushes", () => {
-    const buf = new StreamBuffer("flw_1", "node_1", "run_1");
-    const chunk = "x".repeat(500);
+  it('reports total omitted characters after many pushes', () => {
+    const buf = new StreamBuffer('flw_1', 'node_1', 'run_1');
+    const chunk = 'x'.repeat(500);
     for (let i = 0; i < 50; i++) {
-      buf.push("assistant", chunk);
+      buf.push('assistant', chunk);
     }
     buf.flushAll();
     expect(emitEvent).toHaveBeenCalled();
@@ -26,16 +26,10 @@ describe("StreamBuffer cap accounting", () => {
     expect(text).toContain(`${omitted.toLocaleString()} chars omitted`);
   });
 
-  it("flushes text before tool events when flushBeforeTool is called", () => {
-    const buf = new StreamBuffer("flw_1", "node_1", "run_1");
-    buf.push("assistant", "hello");
+  it('flushes text before tool events when flushBeforeTool is called', () => {
+    const buf = new StreamBuffer('flw_1', 'node_1', 'run_1');
+    buf.push('assistant', 'hello');
     buf.flushBeforeTool();
-    expect(emitEvent).toHaveBeenCalledWith(
-      "flw_1",
-      "node_1",
-      "assistant",
-      "hello",
-      { run_id: "run_1" },
-    );
+    expect(emitEvent).toHaveBeenCalledWith('flw_1', 'node_1', 'assistant', 'hello', { run_id: 'run_1' });
   });
 });

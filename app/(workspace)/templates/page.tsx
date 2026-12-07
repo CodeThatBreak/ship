@@ -1,9 +1,9 @@
-import { QueryClient, dehydrate, HydrationBoundary } from "@tanstack/react-query";
-import { loadTemplateGallery } from "@/loaders/templates";
-import { TemplateGallery } from "@/components/templates/TemplateGallery";
-import { queryKeys } from "@/constants/queryKeys";
+import { QueryClient, dehydrate, HydrationBoundary } from '@tanstack/react-query';
+import { loadTemplateGallery } from '@/loaders/templates';
+import { TemplateGallery } from '@/components/templates/TemplateGallery';
+import { queryKeys } from '@/constants/queryKeys';
 
-export const dynamic = "force-dynamic";
+export const dynamic = 'force-dynamic';
 
 const galleryQueryDefaults = {
   staleTime: 30_000,
@@ -18,7 +18,7 @@ const galleryQueryDefaults = {
  * for the gallery island.
  */
 export default async function TemplatesPage() {
-  const templates = loadTemplateGallery();
+  const templates = await loadTemplateGallery();
   const queryClient = new QueryClient({
     defaultOptions: { queries: galleryQueryDefaults },
   });

@@ -1,10 +1,10 @@
-import { describe, expect, it } from "vitest";
-import { assignDatabasePath, createIsolatedDatabasePath } from "../../../tests/helpers/inMemoryDb";
+import { beforeAll, describe, expect, it } from 'vitest';
+import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/testDatabase';
 
-assignDatabasePath(createIsolatedDatabasePath("devflow-flow-trigger-"));
+assignTestDatabase();
 
-const { importTemplateYaml } = await import("./templateYaml");
-const { templateStore } = await import("./templateStore");
+const { importTemplateYaml } = await import('./templateYaml');
+const { templateStore } = await import('./templateStore');
 
 const miniYaml = `
 name: Flow trigger test
@@ -16,18 +16,22 @@ nodes:
 edges: []
 `;
 
-describe("TemplateStore flow trigger", () => {
-  it("imports templates with manual trigger", () => {
-    const { id } = importTemplateYaml(templateStore, miniYaml, { namePrefix: "trigger-test" });
-    expect(id).toMatch(/^tpl_/);
-    const graph = templateStore.graph(id);
-    expect(graph?.flowTrigger.type).toBe("manual");
+describe('TemplateStore flow trigger', () => {
+  beforeAll(async () => {
+    await resetTestDatabase();
   });
 
-  it("rejects legacy webhook flow trigger types on import", () => {
-    const yaml = miniYaml.replace("type: manual", "type: webhook");
-    expect(() => importTemplateYaml(templateStore, yaml, { namePrefix: "trigger-test" })).toThrow(
-      /unknown flow trigger type "webhook"/,
+  it('imports templates with manual trigger', async () => {
+    const { id } = await importTemplateYaml(templateStore, miniYaml, { namePrefix: 'trigger-test' });
+    expect(id).toMatch(/^tpl_/);
+    const graph = await templateStore.graph(id);
+    expect(graph?.flowTrigger.type).toBe('manual');
+  });
+
+  it('rejects legacy webhook flow trigger types on import', async () => {
+    const yaml = miniYaml.replace('type: manual', 'type: webhook');
+    await expect(() => importTemplateYaml(templateStore, yaml, { namePrefix: 'trigger-test' })).rejects.toThrow(
+      /unknown flow trigger type "webhook"/
     );
   });
 });

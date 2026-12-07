@@ -1,16 +1,14 @@
-"use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { InstanceRow, TestResult } from "../types";
-import type { InstanceSurface } from "../constants";
-import { readError } from "../../queries";
-import { FAILED_ACTION } from "@/constants/api";
-import { queryKeys } from "@/constants/queryKeys";
-import { apiFetch } from "@/hooks/localApiToken";
-import { integrationStatusInvalidations } from "../utils/integrationStatusInvalidation";
-import { requireCreatedInstance } from "../utils/requireCreatedInstance";
-import {
-  dropPersistedTestResult, testResultKey, type TestStore,
-} from "./useTestResults";
+'use client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import type { InstanceRow, TestResult } from '../types';
+import type { InstanceSurface } from '../constants/providers';
+import { readError } from '../../queries';
+import { FAILED_ACTION } from '@/constants/api';
+import { queryKeys } from '@/constants/queryKeys';
+import { apiFetch } from '@/hooks/localApiToken';
+import { integrationStatusInvalidations } from '../utils/integrationStatusInvalidation';
+import { requireCreatedInstance } from '../utils/requireCreatedInstance';
+import { dropPersistedTestResult, testResultKey, type TestStore } from './useTestResults';
 
 /**
  * Server state for the integration instance endpoints
@@ -24,7 +22,7 @@ import {
 // ── fetch wrappers (throw on failure so onError gets the server message) ────
 
 function instancesUrl(surface: InstanceSurface, kind: string, id?: string): string {
-  return `/api/${surface}-instances/${kind}${id ? `/${id}` : ""}`;
+  return `/api/${surface}-instances/${kind}${id ? `/${id}` : ''}`;
 }
 
 /** List read — throws on failure so the tab can render an error state with retry. */
@@ -38,11 +36,11 @@ async function fetchInstances(surface: InstanceSurface, kind: string): Promise<I
 async function createInstance(
   surface: InstanceSurface,
   kind: string,
-  payload: Record<string, unknown>,
+  payload: Record<string, unknown>
 ): Promise<InstanceRow> {
   const res = await apiFetch(instancesUrl(surface, kind), {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(payload),
   });
   if (!res.ok) throw await readError(res, FAILED_ACTION.SAVE);
@@ -51,7 +49,7 @@ async function createInstance(
 }
 
 async function deleteInstance(surface: InstanceSurface, kind: string, id: string): Promise<void> {
-  const res = await apiFetch(instancesUrl(surface, kind, id), { method: "DELETE" });
+  const res = await apiFetch(instancesUrl(surface, kind, id), { method: 'DELETE' });
   if (!res.ok) throw await readError(res, FAILED_ACTION.REMOVE);
 }
 
@@ -60,24 +58,20 @@ async function deleteInstance(surface: InstanceSurface, kind: string, id: string
  * `{ ok, detail }` — error payloads and network failures both come back as
  * `ok: false`, so a card can only ever render a truthful badge.
  */
-async function callTestInstance(
-  surface: InstanceSurface,
-  kind: string,
-  id: string,
-): Promise<TestResult> {
+async function callTestInstance(surface: InstanceSurface, kind: string, id: string): Promise<TestResult> {
   try {
     const res = await apiFetch(instancesUrl(surface, kind, id), {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({}),
     });
     const body = (await res.json().catch(() => ({}))) as Partial<TestResult> & { error?: string };
-    if (!res.ok || typeof body.ok !== "boolean") {
+    if (!res.ok || typeof body.ok !== 'boolean') {
       return { ok: false, detail: body.error ?? `connection test failed (${res.status})` };
     }
-    return { ok: body.ok, detail: body.detail ?? "" };
+    return { ok: body.ok, detail: body.detail ?? '' };
   } catch (e: unknown) {
-    const detail = e instanceof Error ? e.message : "connection test failed";
+    const detail = e instanceof Error ? e.message : 'connection test failed';
     return { ok: false, detail };
   }
 }
@@ -109,9 +103,7 @@ export function useConnectInstance(surface: InstanceSurface, kind: string) {
         queryKey: queryKeys.integrations.instances(surface, kind),
       });
       await Promise.all(
-        integrationStatusInvalidations(surface).map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
+        integrationStatusInvalidations(surface).map(queryKey => queryClient.invalidateQueries({ queryKey }))
       );
     },
   });
@@ -133,9 +125,7 @@ export function useRemoveInstance(surface: InstanceSurface, kind: string) {
         queryKey: queryKeys.integrations.instances(surface, kind),
       });
       await Promise.all(
-        integrationStatusInvalidations(surface).map((queryKey) =>
-          queryClient.invalidateQueries({ queryKey }),
-        ),
+        integrationStatusInvalidations(surface).map(queryKey => queryClient.invalidateQueries({ queryKey }))
       );
     },
   });

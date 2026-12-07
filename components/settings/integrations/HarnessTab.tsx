@@ -1,22 +1,23 @@
-"use client";
-import { useCallback, useState } from "react";
-import { RefreshCw } from "lucide-react";
-import { CursorIcon } from "../integrationIcons";
-import { ConfirmDeleteDialog } from "@/components/shared/ConfirmDeleteDialog";
-import { useSettingsQuery } from "../hooks/useSettingsQuery";
-import { CURSOR_HARNESS, PROVIDER_KIND } from "./constants";
-import { useConnectForm } from "./hooks/useConnectForm";
-import { useUpdateCursorApiKey } from "./hooks/useCursorApiKey";
+'use client';
+import { useCallback, useState } from 'react';
+import { RefreshCw } from 'lucide-react';
+import { CursorIcon } from '../icons/CursorIcon';
+import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
+import { useSettingsQuery } from '../hooks/useSettingsQuery';
+import { CURSOR_HARNESS, PROVIDER_KIND } from './constants/providers';
+import { useConnectForm } from './hooks/useConnectForm';
+import { useUpdateCursorApiKey } from './hooks/useCursorApiKey';
 import { ConnectEmpty } from './components/connect/ConnectEmpty';
 import { ConnectModal } from './components/connect/ConnectModal';
 import { InstanceCard } from './components/instances/InstanceCard';
-import { LocalAgentOptions, LocalAgentOptionsSkeleton } from "./components/LocalAgentOptions";
-import { ProviderSelect } from "./components/ProviderSelect";
-import { Field, FieldLabel } from "@/components/ui/field";
-import { Input } from "@/components/ui/input";
-import { Button } from "@/components/ui/button";
-import { useLocalAgentOptions } from "./hooks/useLocalAgentOptions";
-import type { TabProps } from "./types";
+import { LocalAgentOptions } from './components/LocalAgentOptions';
+import { LocalAgentOptionsSkeleton } from './components/LocalAgentOptionsSkeleton';
+import { ProviderSelect } from './components/ProviderSelect';
+import { Field, FieldLabel } from '@/components/ui/field';
+import { Input } from '@/components/ui/input';
+import { Button } from '@/components/ui/button';
+import { useLocalAgentOptions } from './hooks/useLocalAgentOptions';
+import type { TabProps } from './types';
 
 // ── Harness tab (agent runners — Cursor for now) ────────────────────────────
 
@@ -24,7 +25,7 @@ import type { TabProps } from "./types";
 const CURSOR_PROVIDER_OPTIONS = [
   {
     value: PROVIDER_KIND.CURSOR,
-    label: "Cursor",
+    label: 'Cursor',
     icon: <CursorIcon size={14} />,
   },
 ] as const;
@@ -38,8 +39,7 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
 
   const keySet = settings?.status.cursorApiKeySet ?? false;
   const { provider, fields } = state;
-  const canConnect =
-    provider === PROVIDER_KIND.CURSOR && Boolean(fields.apiKey);
+  const canConnect = provider === PROVIDER_KIND.CURSOR && Boolean(fields.apiKey);
 
   // closing (cancel, backdrop, or success) always rolls the stepper back;
   // `reset` is stable so this callback keeps its identity between renders
@@ -53,21 +53,21 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
     setPendingClearKey(true);
   }, []);
 
-  const updateKey = useCallback((apiKey: string) => {
-    setCursorKey.mutate(apiKey, {
-      onSuccess: () => {
-        close();
-        onError(null);
-      },
-      onError: (e) => onError(e.message),
-    });
-  }, [setCursorKey, close, onError]);
+  const updateKey = useCallback(
+    (apiKey: string) => {
+      setCursorKey.mutate(apiKey, {
+        onSuccess: () => {
+          close();
+          onError(null);
+        },
+        onError: e => onError(e.message),
+      });
+    },
+    [setCursorKey, close, onError]
+  );
 
   return (
-    <section
-      data-harness={PROVIDER_KIND.CURSOR}
-      className="flex flex-1 flex-col"
-    >
+    <section data-harness={PROVIDER_KIND.CURSOR} className="flex flex-1 flex-col">
       {settingsLoadFailed ? (
         <p className="text-[13px] text-destructive m-0 flex items-center gap-2">
           Couldn&apos;t load harness settings.
@@ -88,12 +88,12 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
             icon={<CursorIcon size={16} />}
             instance={{
               id: CURSOR_HARNESS.INSTANCE_ID,
-              name: "Cursor",
+              name: 'Cursor',
               baseUrl: CURSOR_HARNESS.API_BASE_URL,
-              tokenMasked: "API key set",
+              tokenMasked: 'API key set',
             }}
             onDelete={requestClearKey}
-            deleting={setCursorKey.isPending && setCursorKey.variables === ""}
+            deleting={setCursorKey.isPending && setCursorKey.variables === ''}
           >
             {/* local-run execution settings live inside the harness card once connected */}
             {localAgent.options ? (
@@ -115,7 +115,7 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
         title="Connect Cursor"
         canSubmit={canConnect}
         submitting={setCursorKey.isPending}
-        onSubmit={() => updateKey(fields.apiKey ?? "")}
+        onSubmit={() => updateKey(fields.apiKey ?? '')}
       >
         <Field>
           <FieldLabel htmlFor="cursor-provider">Provider</FieldLabel>
@@ -134,8 +134,8 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
               id="cursor-api-key"
               placeholder="Cursor API key"
               type="password"
-              value={fields.apiKey ?? ""}
-              onChange={(e) => setField("apiKey", e.target.value)}
+              value={fields.apiKey ?? ''}
+              onChange={e => setField('apiKey', e.target.value)}
               className="font-mono text-[12px]"
             />
             <a
@@ -158,12 +158,12 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
         busy={setCursorKey.isPending}
         confirmLabel="Clear API key"
         onConfirm={() => {
-          setCursorKey.mutate("", {
+          setCursorKey.mutate('', {
             onSuccess: () => {
               setPendingClearKey(false);
               onError(null);
             },
-            onError: (e) => onError(e.message),
+            onError: e => onError(e.message),
           });
         }}
       />

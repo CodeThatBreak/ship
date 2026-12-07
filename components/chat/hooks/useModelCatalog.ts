@@ -1,7 +1,7 @@
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
-import type { CatalogModel, ModelChoice } from "@/types/modelSpec";
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
+import type { CatalogModel, ModelChoice } from '@/types/modelSpec';
 
 const MODEL_CATALOG_STALE_MS = 60 * 60_000;
 
@@ -18,6 +18,6 @@ export type ModelsResponse = {
 export const useModelCatalog = () =>
   useQuery({
     queryKey: queryKeys.modelCatalog,
-    queryFn: () => fetchJson<ModelsResponse>("/api/models"),
+    queryFn: () => fetchJson<ModelsResponse>('/api/models'),
     staleTime: MODEL_CATALOG_STALE_MS,
   });

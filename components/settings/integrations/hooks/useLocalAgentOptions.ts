@@ -1,9 +1,9 @@
-"use client";
-import { useCallback, useMemo } from "react";
-import { useSettingsQuery } from "../../hooks/useSettingsQuery";
-import { usePatchSettings } from "../../general/hooks/usePatchSettings";
-import { LOCAL_AGENT } from "../constants";
-import type { LocalAgentField } from "../types";
+'use client';
+import { useCallback, useMemo } from 'react';
+import { useSettingsQuery } from '../../hooks/useSettingsQuery';
+import { usePatchSettings } from '../../general/hooks/usePatchSettings';
+import { LOCAL_AGENT } from '../constants/providers';
+import type { LocalAgentField } from '../types';
 
 /**
  * Local-run execution settings for the connected harness. Saves through
@@ -12,7 +12,7 @@ import type { LocalAgentField } from "../types";
 export const useLocalAgentOptions = (onError: (message: string | null) => void) => {
   const { settings } = useSettingsQuery();
   const patch = usePatchSettings();
-  const options = settings?.local_agent ?? null;
+  const options = settings?.localAgent ?? null;
 
   const savingField = useMemo((): LocalAgentField | null => {
     if (!patch.isPending || !patch.variables) return null;
@@ -30,11 +30,11 @@ export const useLocalAgentOptions = (onError: (message: string | null) => void) 
         { [LOCAL_AGENT.KEY]: { [field]: !options[field] } },
         {
           onSuccess: () => onError(null),
-          onError: (e) => onError(e.message),
-        },
+          onError: e => onError(e.message),
+        }
       );
     },
-    [options, patch, onError],
+    [options, patch, onError]
   );
 
   return { options, savingField, toggle };

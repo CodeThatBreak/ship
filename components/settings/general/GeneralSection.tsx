@@ -1,8 +1,8 @@
-"use client";
-import type { Settings } from "@/types/settings";
-import { CustomNodesSection } from "./components/CustomNodesSection";
-import { ExecutionSection } from "./components/ExecutionSection";
-import { StatusBar } from "./components/StatusBar";
+'use client';
+import type { Settings } from '@/types/settings';
+import { CustomNodesSection } from './components/CustomNodesSection';
+import { ExecutionSection } from './components/ExecutionSection';
+import { StatusBar } from './components/StatusBar';
 
 /**
  * Settings → General: status strip, agent-execution defaults (harness → mode
@@ -10,10 +10,7 @@ import { StatusBar } from "./components/StatusBar";
  * the SSRF HTTP allowlist). Loading/error/empty states are handled by the
  * page; this renders only with live settings.
  */
-export function GeneralSection({ settings, onError }: {
-  settings: Settings;
-  onError: (e: string | null) => void;
-}) {
+export function GeneralSection({ settings, onError }: { settings: Settings; onError: (e: string | null) => void }) {
   return (
     <>
       <StatusBar settings={settings} />

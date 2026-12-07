@@ -13,7 +13,7 @@ trigger:
 nodes:
   - key: triage
     type: agent
-    trigger: {type: auto}
+    trigger: { type: auto }
     config:
       prompt: "Triage this Sentry issue: {{trigger.payload.issue.title}}\n\nStacktrace:\n{{trigger.payload.issue.stacktrace}}\nTask context: {{task.key}} — {{task.summary}}\n\nScan the codebase for the likely cause, then output JSON: {severity, summary, suggested_fix}."
       mode: plan
@@ -22,35 +22,35 @@ nodes:
         type: object
         required: [severity, summary]
         properties:
-          severity: {type: string, enum: [low, med, high]}
-          summary: {type: string}
-          suggested_fix: {type: string}
+          severity: { type: string, enum: [low, med, high] }
+          summary: { type: string }
+          suggested_fix: { type: string }
     input_map:
-      summary: "trigger.payload.issue.title"
-      stack: "trigger.payload.issue.stacktrace"
+      summary: 'trigger.payload.issue.title'
+      stack: 'trigger.payload.issue.stacktrace'
   - key: worth_fixing
     type: decision
-    trigger: {type: approval}
+    trigger: { type: auto, wait_for_approval: true }
     config:
       source: agent
-      question: "Given the triage result, is this issue worth an automated fix PR?"
+      question: 'Given the triage result, is this issue worth an automated fix PR?'
       choices:
-        - {label: fix, description: "Real user-facing bug with a plausible localized fix"}
-        - {label: ignore, description: "Noise, duplicate, or too risky to auto-fix"}
+        - { label: fix, description: 'Real user-facing bug with a plausible localized fix' }
+        - { label: ignore, description: 'Noise, duplicate, or too risky to auto-fix' }
   - key: open_pr
     type: agent
-    trigger: {type: auto}
+    trigger: { type: auto }
     config:
       mode: agent
-      prompt: "Fix the issue: {{nodes.triage.output.suggested_fix}} — issue {{task.key}}."
+      prompt: 'Fix the issue: {{nodes.triage.output.suggested_fix}} — issue {{task.key}}.'
   - key: notify
     type: http
-    trigger: {type: auto}
+    trigger: { type: auto }
     config:
-      url: "{{secrets.SLACK_WEBHOOK}}"
+      url: '{{secrets.SLACK_WEBHOOK}}'
       method: POST
-      body: "{ \"text\": \"Triaged {{task.key}}: {{nodes.triage.output.summary}}\" }"
+      body: '{ "text": "Triaged {{task.key}}: {{nodes.triage.output.summary}}" }'
 edges:
   - [triage, worth_fixing]
-  - [worth_fixing, open_pr, {label: fix}]
+  - [worth_fixing, open_pr, { label: fix }]
   - [triage, notify]

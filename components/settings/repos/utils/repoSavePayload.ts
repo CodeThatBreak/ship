@@ -1,35 +1,32 @@
-import type { Repo } from "@/components/settings/context";
-import type { RepoFormState } from "../types";
+import type { Repo } from '@/components/settings/context';
+import type { RepoFormState } from '../types';
 
 /** Policy fields persisted only when the user explicitly edits them. */
 export const REPO_POLICY_FIELDS = [
-  "use_worktrees",
-  "install_command",
-  "skip_install",
-  "sync_paths",
-  "shared_dirs",
-  "setup_command",
-  "worktree_timeout_s",
+  'useWorktrees',
+  'installCommand',
+  'skipInstall',
+  'syncPaths',
+  'sharedDirs',
+  'setupCommand',
+  'worktreeTimeoutS',
 ] as const satisfies readonly (keyof RepoFormState)[];
 
 export type RepoPolicyField = (typeof REPO_POLICY_FIELDS)[number];
 
-export type RepoSavePayload = Pick<
-  RepoFormState,
-  "name" | "cloud_url" | "local_path" | "default_branch"
-> &
+export type RepoSavePayload = Pick<RepoFormState, 'name' | 'cloudUrl' | 'localPath' | 'defaultBranch'> &
   Partial<Pick<RepoFormState, RepoPolicyField>> & { id?: string | null };
 
 /** Which policy columns already had explicit DB values when editing started. */
 export const touchedPolicyFromRepo = (repo: Repo): Set<RepoPolicyField> => {
   const touched = new Set<RepoPolicyField>();
-  if (repo.install_command != null) touched.add("install_command");
-  if (repo.sync_paths != null) touched.add("sync_paths");
-  if (repo.shared_dirs != null) touched.add("shared_dirs");
-  if (repo.setup_command != null) touched.add("setup_command");
-  if (repo.skip_install) touched.add("skip_install");
-  if (!repo.use_worktrees) touched.add("use_worktrees");
-  if (repo.worktree_timeout_ms) touched.add("worktree_timeout_s");
+  if (repo.installCommand != null) touched.add('installCommand');
+  if (repo.syncPaths != null) touched.add('syncPaths');
+  if (repo.sharedDirs != null) touched.add('sharedDirs');
+  if (repo.setupCommand != null) touched.add('setupCommand');
+  if (repo.skipInstall) touched.add('skipInstall');
+  if (!repo.useWorktrees) touched.add('useWorktrees');
+  if (repo.worktreeTimeoutMs) touched.add('worktreeTimeoutS');
   return touched;
 };
 
@@ -43,39 +40,39 @@ export const isRepoPolicyField = (key: keyof RepoFormState): key is RepoPolicyFi
 export const buildRepoSavePayload = (
   state: RepoFormState,
   touched: ReadonlySet<RepoPolicyField>,
-  editingId: string | null,
+  editingId: string | null
 ): RepoSavePayload => {
   const payload: RepoSavePayload = {
     id: editingId,
     name: state.name,
-    cloud_url: state.cloud_url,
-    local_path: state.local_path,
-    default_branch: state.default_branch,
+    cloudUrl: state.cloudUrl,
+    localPath: state.localPath,
+    defaultBranch: state.defaultBranch,
   };
 
   for (const key of REPO_POLICY_FIELDS) {
     if (!touched.has(key)) continue;
     switch (key) {
-      case "install_command":
-        payload.install_command = state.install_command;
+      case 'installCommand':
+        payload.installCommand = state.installCommand;
         break;
-      case "sync_paths":
-        payload.sync_paths = state.sync_paths;
+      case 'syncPaths':
+        payload.syncPaths = state.syncPaths;
         break;
-      case "shared_dirs":
-        payload.shared_dirs = state.shared_dirs;
+      case 'sharedDirs':
+        payload.sharedDirs = state.sharedDirs;
         break;
-      case "setup_command":
-        payload.setup_command = state.setup_command;
+      case 'setupCommand':
+        payload.setupCommand = state.setupCommand;
         break;
-      case "skip_install":
-        payload.skip_install = state.skip_install;
+      case 'skipInstall':
+        payload.skipInstall = state.skipInstall;
         break;
-      case "use_worktrees":
-        payload.use_worktrees = state.use_worktrees;
+      case 'useWorktrees':
+        payload.useWorktrees = state.useWorktrees;
         break;
-      case "worktree_timeout_s":
-        payload.worktree_timeout_s = state.worktree_timeout_s;
+      case 'worktreeTimeoutS':
+        payload.worktreeTimeoutS = state.worktreeTimeoutS;
         break;
     }
   }

@@ -1,4 +1,4 @@
-import "server-only";
+import 'server-only';
 
 import type {
   AgentPort,
@@ -10,24 +10,25 @@ import type {
   AgentStreamCallbacks,
   AgentStreamOutcome,
   CatalogModel,
-} from "../../engine/ports/agentPort";
-import { AgentRunWorkspaceError } from "../../engine/ports/agentErrors";
-import { localAgent } from "./agent";
-import { AgentRunLookupError } from "../../engine/ports/agentErrors";
-import { CURSOR_LIST_DISCOUNT, CURSOR_RATE_OVERRIDES } from "../cursor/pricing";
+} from '../../engine/ports/agentPort';
+import { AgentRunWorkspaceError } from '../../engine/ports/agentErrors';
+import { localAgent } from './agent';
+import { AgentRunLookupError } from '../../engine/ports/agentErrors';
+import { CURSOR_LIST_DISCOUNT, CURSOR_RATE_OVERRIDES } from '../cursor/pricing';
 
 /**
- * Local agent port: wraps the local agent service (in-process agent loop over
- * the same SDK runtime). Runs live in-process (never durable across restarts)
- * — recovery probes the persisted agent session via inspectSession, and
- * usage is account-gated (no billed cost).
+ * Local agent port: wraps the local agent service (per-run agent host child
+ * process over the same SDK runtime). Runs are not durable across restarts
+ * (the child dies with the process that started it) — recovery probes the
+ * persisted agent session via inspectSession, and usage is account-gated (no
+ * billed cost).
  */
 export class CursorLocalAgentPort implements AgentPort {
-  readonly kind = "cursor-local";
-  readonly label = "Cursor local";
-  readonly execMode = "local" as const;
-  readonly harness = "cursor";
-  readonly fallbackModels = ["composer-2.5", "auto"];
+  readonly kind = 'cursor-local';
+  readonly label = 'Cursor local';
+  readonly execMode = 'local' as const;
+  readonly harness = 'cursor';
+  readonly fallbackModels = ['composer-2.5', 'auto'];
   readonly listDiscount = CURSOR_LIST_DISCOUNT;
   readonly rateOverrides = CURSOR_RATE_OVERRIDES;
 
@@ -47,6 +48,9 @@ export class CursorLocalAgentPort implements AgentPort {
       // ambient MCP/setting layers — applied on create AND resume (the SDK
       // requires settingSources to be re-passed on follow-up runs)
       settingSources: spec.settingSources,
+      // per-run env vars (declared secrets + the agent-tools capability
+      // token) — merged over the scrubbed server env in the agent host child
+      env: spec.env,
     });
   }
 
@@ -57,14 +61,14 @@ export class CursorLocalAgentPort implements AgentPort {
 
   async getRun(handle: AgentRunHandle): Promise<AgentRunQuery> {
     if (localAgent.hasActiveRun(handle.runId)) {
-      return { state: "running" };
+      return { state: 'running' };
     }
     return {
-      state: "unavailable",
+      state: 'unavailable',
       error: new AgentRunLookupError(
-        "Local runs are in-process only — use inspectSession after a restart",
+        'Local runs are in-process only — use inspectSession after a restart',
         handle.runId,
-        handle.agentId ?? undefined,
+        handle.agentId ?? undefined
       ),
     };
   }
@@ -97,7 +101,9 @@ export class CursorLocalAgentPort implements AgentPort {
     const ok = await localAgent.cliAvailable();
     return {
       configured: ok,
-      detail: ok ? undefined : "Local runs require Node 22.13+ and the Cursor API key (Settings → Integrations → Harness)",
+      detail: ok
+        ? undefined
+        : 'Local runs require Node 22.13+ and the Cursor API key (Settings → Integrations → Harness)',
     };
   }
 }

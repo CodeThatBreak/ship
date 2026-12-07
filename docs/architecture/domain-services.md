@@ -10,17 +10,17 @@ last_reviewed: 2026-11-01
 
 ## Summary
 
-The domain services are the class-based backends behind the workspace and per-flow API routes that don't belong to the engine orchestrator: artifacts, comments, output contracts, settings, system status, and the model catalog. Each follows the AGENTS.md §3 conventions — constructor-injected dependencies, thin route handlers, Zod at the boundary — and most are HMR-safe `processSingleton`s.
+The domain services are the class-based backends behind the workspace and per-flow API routes that don't belong to the engine orchestrator: artifacts, comments, output contracts, settings, system status, and the model catalog. Each follows the AGENTS.md §3 conventions — constructor-injected dependencies, thin route handlers, Zod at the boundary — and all are plain module consts (decision Q9: they are stateless or DB-fenced, so per-module-graph copies cannot disagree).
 
 ## Architecture
 
 ### Artifact service (`lib/artifacts/artifactService.ts`)
 
-Read-side accessor for artifact rows: `get(id)` returns the validated `ArtifactRow` or throws `NotFoundError`. Serves `GET /api/artifacts/:id` (the artifact viewer/downloader). Artifact *writes* stay engine-side (`NodeSupport.saveArtifact`) — see `node-infra.md`.
+Read-side accessor for artifact rows: `get(id)` returns the validated `ArtifactRow` or throws `NotFoundError`. Serves `GET /api/artifacts/:id` (the artifact viewer/downloader). Artifact _writes_ stay engine-side (`NodeSupport.saveArtifact`) — see `node-infra.md`.
 
 ### Comment service (`lib/comments/commentService.ts`)
 
-Read model for the flow comment inbox: `listForFlow(flowId)` maps ingested comment rows into the API shape (`ApiComment`: thread id, author, body, path/line, `status`, `resolvable`/`resolved`). Serves `GET /api/flows/:id/comments`, polled by the review panel every 8 s (see `review-node.md`). Comment *ingestion* is the engine's `CommentIngestor` — see `flow-engine.md`.
+Read model for the flow comment inbox: `listForFlow(flowId)` maps ingested comment rows into the API shape (`ApiComment`: thread id, author, body, path/line, `status`, `resolvable`/`resolved`). Serves `GET /api/flows/:id/comments`, polled by the review panel every 8 s (see `review-node.md`). Comment _ingestion_ is the engine's `CommentIngestor` — see `flow-engine.md`.
 
 ### Contract service (`lib/contracts/contractService.ts`)
 
@@ -32,7 +32,7 @@ The typed accessor over app-level settings rows: `defaultModel()` (normalized mo
 
 ### Status service (`lib/status/statusService.ts`)
 
-The system snapshot behind `GET /api/status` (the status bar): active agents (flow id, task key/summary, current node, execution mode, MR state), running-run count, open MRs, and repo count — pure read SQL over `flows` ⨝ `tasks`, `runs`, and `repos`.
+The system snapshot behind `GET /api/status` (the status bar): running agent nodes on active flows (node id/label, owning flow id, execution mode), running-run count, open MRs, and repo count — read through Prisma over `flows`, `tasks`, `nodes`, `runs`, and `repos`.
 
 ### Model catalog service (`lib/modelCatalog/modelCatalogService.ts`)
 
@@ -45,14 +45,14 @@ Normalizes the agent port's model catalog for `GET /api/models`: merges catalog 
 
 ## API surface
 
-| Route | Service |
-|-------|---------|
-| `GET /api/artifacts/:id` | `ArtifactService.get` |
-| `GET /api/flows/:id/comments` | `CommentService.listForFlow` |
-| `GET /api/contracts` | `ContractService.resolve` |
-| `GET/PATCH /api/settings` | `SettingsService` (+ `loadSettings` assembly) |
-| `GET /api/status` | `StatusService.snapshot` |
-| `GET /api/models` | `ModelCatalogService.normalized` |
+| Route                         | Service                                       |
+| ----------------------------- | --------------------------------------------- |
+| `GET /api/artifacts/:id`      | `ArtifactService.get`                         |
+| `GET /api/flows/:id/comments` | `CommentService.listForFlow`                  |
+| `GET /api/contracts`          | `ContractService.resolve`                     |
+| `GET/PATCH /api/settings`     | `SettingsService` (+ `loadSettings` assembly) |
+| `GET /api/status`             | `StatusService.snapshot`                      |
+| `GET /api/models`             | `ModelCatalogService.normalized`              |
 
 ## Data model
 
@@ -66,13 +66,13 @@ All services read through the validated row layer (`lib/db/rows.ts` — see `dat
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Artifacts | `lib/artifacts/artifactService.ts` |
-| Comments | `lib/comments/commentService.ts` |
-| Contracts | `lib/contracts/contractService.ts` |
-| Settings | `lib/settings/settingsService.ts` |
-| Status | `lib/status/statusService.ts` |
+| Concern       | Location                                  |
+| ------------- | ----------------------------------------- |
+| Artifacts     | `lib/artifacts/artifactService.ts`        |
+| Comments      | `lib/comments/commentService.ts`          |
+| Contracts     | `lib/contracts/contractService.ts`        |
+| Settings      | `lib/settings/settingsService.ts`         |
+| Status        | `lib/status/statusService.ts`             |
 | Model catalog | `lib/modelCatalog/modelCatalogService.ts` |
-| TTL cache | `lib/cache.ts` |
-| Feed grouping | `lib/groupEvents.ts` |
+| TTL cache     | `lib/cache.ts`                            |
+| Feed grouping | `lib/groupEvents.ts`                      |

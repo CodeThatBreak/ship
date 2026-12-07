@@ -1,223 +1,239 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../../db/app";
-import { FlowRow, Task, rows } from "../../db/rows";
-import { NotFoundError, ValidationError } from "../../errors";
-import { FLOW_KIND } from "../constants/flowKind";
-import { nodeRegistry } from "../nodes/registry";
-import { nodeStore } from "./nodeStore";
-import { parseStartContract, validateAgainstContract } from "../nodes/kinds/start/contract";
-import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from "../templates/templateStore";
-import type { StepChildPayload } from "./fanout/stepFlowManager";
-import type { SplitChildPayload } from "./split/splitManager";
-import type { FlowFactoryHost } from "./flowEngineHost";
-
-export interface CreateFlowOptions {
-  executionMode?: "cloud" | "local";
-  repoId?: string;
-  templateId?: string;
-  triggerPayload?: unknown;
-  autoStart?: boolean;
-}
-
-const REPO_DELIVERY_KEY = "repo";
-const EXEC_MODE_DELIVERY_KEY = "execution_mode";
-const EXEC_MODE_DELIVERY_ALIAS = "harness";
-const EXEC_MODE_VALUES = ["local", "cloud"] as const;
+import { db } from '../../db/app';
+import { Prisma } from '@prisma/client';
+import { Task } from '../../db/rows';
+import { NotFoundError, ValidationError } from '../../errors';
+import { NODE_STATUS } from '../constants/nodeStatus';
+import { nodeRegistry } from '../nodes/registry';
+import { hasAutoEntryPosition } from './flowFactory/utils/entryPositionStart';
+import { worktreeManager } from './worktreeLifecycle';
+import { deleteFlowChildRows } from './flowFactory/utils/flowChildDeletes';
+import { parseRow } from '@/lib/db/ormRowHelpers';
+import type { NodeStore } from './nodeStore';
+import type { RemovalTarget } from './worktreeLifecycle/types/removalTarget';
+import { parseStartContract, validateAgainstContract } from '@/modules/startContract/utils';
+import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from '../templates/templateStore';
+import type { FlowFactoryHost } from './flowEngineHost';
+import { resolveRunMode } from '../utils/runMode';
+import type { CreateFlowOptions } from './types/flowFactory';
 
 /** Flow creation and template-triggered starts. */
 export class FlowFactory {
-  constructor(private readonly host: FlowFactoryHost) {}
+  private static readonly REPO_DELIVERY_KEY = 'repo';
+  private static readonly EXEC_MODE_DELIVERY_KEY = 'execution_mode';
+  private static readonly EXEC_MODE_DELIVERY_ALIAS = 'harness';
+  private static readonly EXEC_MODE_VALUES = ['local', 'cloud'] as const;
 
-  create(taskId: string, repoUrl: string, name?: string, opts: CreateFlowOptions = {}): string {
-    const task = rows.get(Task, `SELECT * FROM tasks WHERE id=?`, taskId);
-    if (!task) throw new NotFoundError("task", taskId);
-    const repo = opts.repoId ? db.repoById(opts.repoId) : undefined;
-    if (repo) repoUrl = repo.cloud_url;
-    const executionMode = opts.executionMode === "local" ? "local" : "cloud";
-    if (executionMode === "local" && !repo?.local_path) {
-      throw new ValidationError(
-        "Local mode requires a repo registered on the Settings page with a local path.",
-      );
-    }
-    const templateId = opts.templateId ?? SDLC_TEMPLATE_ID;
-    const graph = templateStore.graph(templateId);
-    if (!graph) throw new NotFoundError("flow template", templateId);
-    const declaredType = typeof graph.flowTrigger.task_type === "string" ? graph.flowTrigger.task_type : null;
-    if (declaredType && task.type !== declaredType) {
-      throw new ValidationError(
-        `task ${task.key} is a "${task.type}" task but template "${templateStore.flowTemplate(templateId)?.name ?? templateId}" ` +
-        `declares "${declaredType}" task context — pick a ${declaredType} task or change the template's task type`,
-      );
-    }
+  constructor(
+    private readonly host: FlowFactoryHost,
+    private readonly nodeStore: NodeStore
+  ) {}
 
-    const id = db.uid("flow_");
-    const ts = db.now();
-    db.transaction(() => {
-      db.run(
-        `INSERT INTO flows (id,task_id,name,status,repo_url,repo_id,execution_mode,template_id,trigger_payload,created_at,updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?)`,
-        id, taskId, name ?? `${task.key} flow`, "active", repoUrl, repo?.id ?? null, executionMode,
-        graph.templateId, opts.triggerPayload != null ? JSON.stringify(opts.triggerPayload) : null, ts, ts
-      );
-      nodeStore.insertSnapshots(id, graph, { provisionWebhookHooks: true, ts });
-      templateStore.persistFlowGraphSnapshot(id, graph);
-    });
-    if (opts.autoStart) {
-      this.host.start(id);
-    } else {
-      const entryKey = nodeRegistry.entryKey();
-      const entry = entryKey ? graph.nodes.find((n) => n.defKey === entryKey) : undefined;
-      if (entry?.trigger.type === "auto") this.host.start(id);
-    }
-    return id;
-  }
-
-  createStepChild(
-    parentFlowId: string,
-    templateId: string,
-    name: string,
-    payload: StepChildPayload,
-    opts: { branch: string | null },
-  ): string {
-    const parent = rows.get(FlowRow, `SELECT * FROM flows WHERE id=?`, parentFlowId);
-    if (!parent) throw new NotFoundError("flow", parentFlowId);
-    const graph = templateStore.graph(templateId);
-    if (!graph) throw new NotFoundError("flow template", templateId);
-    const startSpec = graph.nodes.find((n) => n.defKey === nodeRegistry.entryKey());
-    const contractFields = startSpec ? parseStartContract(startSpec.config) : [];
-    if (contractFields.length) {
-      const v = validateAgainstContract(contractFields, payload);
-      if (!v.ok) {
-        throw new Error(
-          `payload doesn't match the step child's start contract (template "${templateStore.flowTemplate(templateId)?.name ?? templateId}") — ${v.error}`);
+  /** Delete a flow tree: cancel active nodes, journal + background-drop the worktrees, delete the child tables in FK-safe order. */
+  async deleteFlow(id: string): Promise<void> {
+    const flow = await db.prisma.flow.findUnique({ where: { id }, select: { id: true } });
+    if (!flow) throw new NotFoundError('flow', id);
+    const ids = [id];
+    for (const fid of ids) {
+      const active = await db.prisma.node.findMany({
+        where: { flowId: fid, status: { in: [NODE_STATUS.RUNNING, NODE_STATUS.WAITING] } },
+        select: { nodeKey: true },
+      });
+      for (const n of active) {
+        await this.cancelNodeOf(fid, n.nodeKey);
       }
     }
-    const id = db.uid("flow_");
-    const ts = db.now();
-    db.transaction(() => {
-      db.run(
-        `INSERT INTO flows (id,task_id,name,status,repo_url,repo_id,execution_mode,template_id,trigger_payload,mr_branch,parent_flow_id,kind,created_at,updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        id, parent.task_id, name, "active", parent.repo_url, parent.repo_id, parent.execution_mode,
-        graph.templateId, JSON.stringify(payload), opts.branch, parentFlowId, FLOW_KIND.STEP, ts, ts
-      );
-      nodeStore.insertSnapshots(id, graph, { ts });
-      templateStore.persistFlowGraphSnapshot(id, graph);
-      db.emitEvent(id, null, "lifecycle",
-        `step child created from "${templateStore.flowTemplate(templateId)?.name ?? templateId}" — parent flow ${parentFlowId}`);
+    // journal the worktree removals BEFORE the rows die: the binding lives on
+    // the flow row, and the durable record is what the background removal (and
+    // the startup sweep, on a crash) executes against
+    const removalTargets: RemovalTarget[] = [];
+    for (const fid of ids) {
+      const target = await worktreeManager.journalFlowWorktreeRemoval(fid, { reason: 'flow deleted' });
+      if (target) removalTargets.push(target);
+    }
+    // durable waits die with the rows: cancelNode moved every running/waiting
+    // node out of `waiting` (clearing wait_until), and the child-table delete
+    // below removes the node rows entirely
+    await db.transaction(async tx => {
+      for (const fid of ids) {
+        await deleteFlowChildRows(tx, fid);
+      }
+      await tx.flow.deleteMany({ where: { id: { in: ids } } });
     });
+    // post-commit, detached: git deleting a full checkout can take minutes —
+    // the response does not wait for it; the journaled records keep it
+    // crash-safe (the startup sweep resumes any survivor)
+    worktreeManager.runJournaledRemovals(removalTargets);
+  }
+
+  private cancelNodeOf(flowId: string, nodeKey: string): Promise<void> {
+    return this.host.cancelNode(flowId, nodeKey);
+  }
+
+  /**
+   * Create a flow from a template: the flow row, the node snapshots and the
+   * graph snapshot in one transaction, then the start decision — an
+   * `autoStart` delivery (webhook/schedule) always runs the walk; otherwise
+   * the walk runs only when an ENTRY-position node (no incoming `next`
+   * edges) is auto or debounced-comments (pipeline-external-watch.md J1; the
+   * resolve listener's UI-create half, resolve-external-branch.md B1) —
+   * all-manual entry templates wait for the user.
+   */
+  async create(
+    taskId: string,
+    repoUrl: string,
+    name?: string,
+    opts: CreateFlowOptions = {},
+    tx?: Prisma.TransactionClient
+  ): Promise<string> {
+    const taskRow = await db.prisma.task.findUnique({ where: { id: taskId } });
+    if (!taskRow) throw new NotFoundError('task', taskId);
+    const task = parseRow(Task, taskRow, `task ${taskId}`);
+    const repo = opts.repoId ? await db.repoById(opts.repoId) : undefined;
+    if (repo) repoUrl = repo.cloudUrl;
+    const executionMode = opts.executionMode != null ? resolveRunMode(opts.executionMode) : 'cloud';
+    if (executionMode === 'local' && !repo?.localPath) {
+      throw new ValidationError('Local mode requires a repo registered on the Settings page with a local path.');
+    }
+    const templateId = opts.templateId ?? SDLC_TEMPLATE_ID;
+    const graph = await templateStore.graph(templateId);
+    if (!graph) throw new NotFoundError('flow template', templateId);
+    const declaredType = typeof graph.flowTrigger.taskType === 'string' ? graph.flowTrigger.taskType : null;
+    if (declaredType && task.type !== declaredType) {
+      throw new ValidationError(
+        `task ${task.key} is a "${task.type}" task but template "${(await templateStore.flowTemplate(templateId))?.name ?? templateId}" ` +
+          `declares "${declaredType}" task context — pick a ${declaredType} task or change the template's task type`
+      );
+    }
+
+    const id = db.uid('flow_');
+    const ts = db.now();
+    await db.transaction(async exec => {
+      await exec.flow.create({
+        data: {
+          id,
+          taskId,
+          name: name ?? `${task.key} flow`,
+          status: 'active',
+          repoUrl,
+          repoId: repo?.id ?? null,
+          executionMode,
+          templateId: graph.templateId,
+          triggerPayload: opts.triggerPayload != null ? (opts.triggerPayload as never) : Prisma.DbNull,
+          createdAt: new Date(ts),
+          updatedAt: new Date(ts),
+        },
+      });
+      await this.nodeStore.insertSnapshots(id, graph, { provisionWebhookHooks: true, ts }, exec);
+      await templateStore.persistFlowGraphSnapshot(id, graph, exec);
+    }, tx);
+    if (opts.autoStart) {
+      void this.host.start(id);
+    } else if (hasAutoEntryPosition(graph)) {
+      // entry-position auto-start (pipeline-external-watch.md J1; the
+      // resolve listener's UI-create half, resolve-external-branch.md B1):
+      // a template whose entry nodes are auto or debounced-comments starts
+      // the walk at creation — webhook/schedule deliveries keep the
+      // explicit `autoStart` short-circuit above
+      void this.host.start(id);
+    }
     return id;
   }
 
-  createSplitChild(
-    parentFlowId: string,
-    templateId: string,
-    name: string,
-    payload: SplitChildPayload,
-  ): string {
-    const parent = rows.get(FlowRow, `SELECT * FROM flows WHERE id=?`, parentFlowId);
-    if (!parent) throw new NotFoundError("flow", parentFlowId);
-    const graph = templateStore.graph(templateId);
-    if (!graph) throw new NotFoundError("flow template", templateId);
-    const id = db.uid("flow_");
-    const ts = db.now();
-    db.transaction(() => {
-      db.run(
-        `INSERT INTO flows (id,task_id,name,status,repo_url,repo_id,execution_mode,template_id,trigger_payload,parent_flow_id,kind,created_at,updated_at)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-        id, parent.task_id, name, "active", parent.repo_url, parent.repo_id, parent.execution_mode,
-        graph.templateId, JSON.stringify(payload), parentFlowId, FLOW_KIND.SPLIT, ts, ts
-      );
-      nodeStore.insertSnapshots(id, graph, { ts });
-      templateStore.persistFlowGraphSnapshot(id, graph);
-      db.emitEvent(id, null, "lifecycle",
-        `split child created from "${templateStore.flowTemplate(templateId)?.name ?? templateId}" — parent flow ${parentFlowId}`);
-    });
-    return id;
-  }
-
-  startFromTemplate(templateId: string, payload: unknown, opts: { taskId?: string } = {}): string {
-    const t = templateStore.flowTemplate(templateId);
-    if (!t) throw new NotFoundError("template", templateId);
-    const trigger = templateStore.graph(templateId)?.flowTrigger ?? {};
-    const taskType = typeof trigger.task_type === "string" ? trigger.task_type : NO_TASK_TYPE;
-    const body = payload && typeof payload === "object" && !Array.isArray(payload)
-      ? (payload as Record<string, unknown>) : {};
-    const deliveryRepo =
-      typeof body[REPO_DELIVERY_KEY] === "string" ? body[REPO_DELIVERY_KEY].trim() : "";
+  async startFromTemplate(templateId: string, payload: unknown, opts: { taskId?: string } = {}): Promise<string> {
+    const t = await templateStore.flowTemplate(templateId);
+    if (!t) throw new NotFoundError('template', templateId);
+    const trigger = (await templateStore.graph(templateId))?.flowTrigger ?? {};
+    const taskType = typeof trigger.taskType === 'string' ? trigger.taskType : NO_TASK_TYPE;
+    const body =
+      payload && typeof payload === 'object' && !Array.isArray(payload) ? (payload as Record<string, unknown>) : {};
+    const deliveryRepoRaw: unknown = body[FlowFactory.REPO_DELIVERY_KEY];
+    const deliveryRepo = typeof deliveryRepoRaw === 'string' ? deliveryRepoRaw.trim() : '';
     const rawMode =
-      typeof body[EXEC_MODE_DELIVERY_KEY] === "string"
-        ? (body[EXEC_MODE_DELIVERY_KEY] as string).trim().toLowerCase()
-        : typeof body[EXEC_MODE_DELIVERY_ALIAS] === "string"
-          ? (body[EXEC_MODE_DELIVERY_ALIAS] as string).trim().toLowerCase()
-          : "";
-    const deliveryMode = (EXEC_MODE_VALUES as readonly string[]).includes(rawMode)
-      ? (rawMode as "local" | "cloud") : undefined;
-    let repoId = typeof trigger.repo_id === "string" ? trigger.repo_id : "";
+      typeof body[FlowFactory.EXEC_MODE_DELIVERY_KEY] === 'string'
+        ? (body[FlowFactory.EXEC_MODE_DELIVERY_KEY] as string).trim().toLowerCase()
+        : typeof body[FlowFactory.EXEC_MODE_DELIVERY_ALIAS] === 'string'
+          ? (body[FlowFactory.EXEC_MODE_DELIVERY_ALIAS] as string).trim().toLowerCase()
+          : '';
+    const deliveryMode = (FlowFactory.EXEC_MODE_VALUES as readonly string[]).includes(rawMode)
+      ? (rawMode as 'local' | 'cloud')
+      : undefined;
+    let repoId = typeof trigger.repoId === 'string' ? trigger.repoId : '';
     if (deliveryRepo) {
-      const deliveryRepoRow = db.repoById(deliveryRepo)
-        ?? db.repoByCloudUrl(deliveryRepo)
-        ?? db.listRepos().find((r) => r.name === deliveryRepo);
+      const deliveryRepoRow =
+        (await db.repoById(deliveryRepo)) ??
+        (await db.repoByCloudUrl(deliveryRepo)) ??
+        (await db.listRepos()).find(r => r.name === deliveryRepo);
       if (!deliveryRepoRow) {
         throw new Error(
-          `the delivery's "${REPO_DELIVERY_KEY}" doesn't match a registered repo — ` +
-          `use the repo's id, URL or name`);
+          `the delivery's "${FlowFactory.REPO_DELIVERY_KEY}" doesn't match a registered repo — ` +
+            `use the repo's id, URL or name`
+        );
       }
       repoId = deliveryRepoRow.id;
     }
     if (!repoId) {
       throw new Error(
         `template "${t.name}" has no repo binding — schedule fires and webhook ` +
-        `deliveries auto-create flows, so either bind a repo in the template ` +
-        `editor's flow settings or pass "${REPO_DELIVERY_KEY}" in the payload`);
+          `deliveries auto-create flows, so either bind a repo in the template ` +
+          `editor's flow settings or pass "${FlowFactory.REPO_DELIVERY_KEY}" in the payload`
+      );
     }
-    let taskId = typeof opts.taskId === "string" ? opts.taskId.trim() : "";
+    let taskId = typeof opts.taskId === 'string' ? opts.taskId.trim() : '';
     if (taskId) {
-      const existing = db.get<{ type: string }>(`SELECT type FROM tasks WHERE id=?`, taskId);
-      if (!existing) throw new NotFoundError("task", taskId);
+      const existing = await db.prisma.task.findUnique({ where: { id: taskId }, select: { type: true } });
+      if (!existing) throw new NotFoundError('task', taskId);
       if (existing.type !== taskType) {
         throw new Error(
-          `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context — pick a ${taskType} task or change the template's task type`);
+          `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context — pick a ${taskType} task or change the template's task type`
+        );
       }
     } else {
-      const latest = db.get<{ id: string }>(
-        `SELECT id FROM tasks WHERE type=? ORDER BY synced_at DESC, rowid DESC LIMIT 1`, taskType
-      );
+      const latest = await db.prisma.task.findFirst({
+        where: { type: taskType },
+        orderBy: { syncedAt: 'desc' },
+        select: { id: true },
+      });
       if (!latest) {
         throw new Error(
-          `template "${t.name}" runs on ${taskType} tasks but none are imported yet — import one on the task import screen first`);
+          `template "${t.name}" runs on ${taskType} tasks but none are imported yet — import one on the task import screen first`
+        );
       }
       taskId = latest.id;
     }
-    const task = rows.get(Task, `SELECT * FROM tasks WHERE id=?`, taskId);
-    if (!task) throw new NotFoundError("task", taskId);
-    const repo = db.repoById(repoId);
+    const taskRow = await db.prisma.task.findUnique({ where: { id: taskId } });
+    if (!taskRow) throw new NotFoundError('task', taskId);
+    const task = parseRow(Task, taskRow, `task ${taskId}`);
+    const repo = await db.repoById(repoId);
     if (!repo) {
-      throw new ValidationError(
-        "the template's bound repo no longer exists — rebind in the template editor",
-      );
+      throw new ValidationError("the template's bound repo no longer exists — rebind in the template editor");
     }
-    const startSpec = templateStore.graph(templateId)?.nodes.find((n) => n.defKey === nodeRegistry.entryKey());
+    const startSpec = (await templateStore.graph(templateId))?.nodes.find(n => n.defKey === nodeRegistry.entryKey());
     const contractFields = startSpec ? parseStartContract(startSpec.config) : [];
     if (contractFields.length) {
       const contractPayload: Record<string, unknown> = { ...body };
-      delete contractPayload[REPO_DELIVERY_KEY];
-      delete contractPayload[EXEC_MODE_DELIVERY_KEY];
-      delete contractPayload[EXEC_MODE_DELIVERY_ALIAS];
+      delete contractPayload[FlowFactory.REPO_DELIVERY_KEY];
+      delete contractPayload[FlowFactory.EXEC_MODE_DELIVERY_KEY];
+      delete contractPayload[FlowFactory.EXEC_MODE_DELIVERY_ALIAS];
       const v = validateAgainstContract(contractFields, contractPayload);
       if (!v.ok) {
         throw new ValidationError(`payload doesn't match the "${t.name}" start contract — ${v.error}`);
       }
     }
-    const id = this.create(taskId, repo.cloud_url, `${t.name} · ${new Date().toISOString()}`, {
+    const id = await this.create(taskId, repo.cloudUrl, `${t.name} · ${new Date().toISOString()}`, {
       repoId,
-      executionMode: deliveryMode ?? (repo.local_path ? "local" : "cloud"),
+      executionMode: deliveryMode ?? (repo.localPath ? 'local' : 'cloud'),
       templateId,
       triggerPayload: payload,
       autoStart: true,
     });
-    db.emitEvent(id, null, "lifecycle", `flow auto-created from the "${t.name}" template by a trigger — ${taskType} task ${task.key}`);
+    await db.emitEvent(
+      id,
+      null,
+      'lifecycle',
+      `flow auto-created from the "${t.name}" template by a trigger — ${taskType} task ${task.key}`
+    );
     return id;
   }
 }

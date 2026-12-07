@@ -1,106 +1,93 @@
-import "server-only";
+import 'server-only';
 
-import type { Database } from "../db/app";
-import { db } from "../db/app";
-import { processSingleton } from "../singleton";
-import { config } from "../config";
-import { normalizeModelSpec } from "../modelSpec";
-import type { SettingsPatchBody } from "../schemas/settingsPatch";
-import { settingString, settingStringArray, settingStringRecord } from "../schemas/settingValues";
-import { SETTINGS_KEYS } from "@/constants/settings";
-import { RUN_MODE, type RunMode } from "@/constants/execution";
+import type { Database } from '../db/app';
+import { db } from '../db/app';
+import { config } from '../config';
+import { normalizeModelSpec } from '../modelSpec';
+import type { SettingsPatchBody } from '../schemas/settingsPatch';
+import { settingString, settingStringArray, settingStringRecord } from '../schemas/settingValues';
+import { SETTINGS_KEYS } from '@/constants/settings';
+import { RUN_MODE, type RunMode } from '@/constants/execution';
 
 export class SettingsService {
   constructor(private readonly database: Database) {}
 
-  defaultModel(): string {
+  async defaultModel(): Promise<string> {
     return normalizeModelSpec(
-      this.database.getSetting(SETTINGS_KEYS.DEFAULT_MODEL, settingString, "") ||
-        config.defaultModel() ||
-        "",
+      (await this.database.getSetting(SETTINGS_KEYS.DEFAULT_MODEL, settingString, '')) || config.defaultModel() || ''
     );
   }
 
   /**
    * Class setting: hostname allowlist for template-authored http calls
-   * (`http_allowlist`, entries match the exact hostname or a subdomain of it).
+   * (`httpAllowlist`, entries match the exact hostname or a subdomain of it).
    * Empty = deny-by-default, per plan §4.4.
    */
-  httpAllowlist(): string[] {
-    const raw = this.database.getSetting(SETTINGS_KEYS.HTTP_ALLOWLIST, settingStringArray, []);
-    if (Array.isArray(raw)) return raw.map((s) => String(s).trim()).filter(Boolean);
+  async httpAllowlist(): Promise<string[]> {
+    const raw = await this.database.getSetting(SETTINGS_KEYS.HTTP_ALLOWLIST, settingStringArray, []);
+    if (Array.isArray(raw)) return raw.map(s => String(s).trim()).filter(Boolean);
     return [];
   }
 
-  defaultExecutionMode(): RunMode {
-    const raw = this.database.getSetting(
-      SETTINGS_KEYS.DEFAULT_EXECUTION_MODE,
-      settingString,
-      RUN_MODE.CLOUD,
-    );
+  async defaultExecutionMode(): Promise<RunMode> {
+    const raw = await this.database.getSetting(SETTINGS_KEYS.DEFAULT_EXECUTION_MODE, settingString, RUN_MODE.CLOUD);
     return raw === RUN_MODE.LOCAL ? RUN_MODE.LOCAL : RUN_MODE.CLOUD;
   }
 
   /** Apply a validated settings patch atomically (CR-048). */
-  update(patch: SettingsPatchBody): void {
-    this.database.transaction(() => {
-      if (patch.cursor_api_key !== undefined) {
-        this.database.integrationSecrets.writeCursorApiKey(patch.cursor_api_key);
+  async update(patch: SettingsPatchBody): Promise<void> {
+    await this.database.transaction(async tx => {
+      if (patch.cursorApiKey !== undefined) {
+        await this.database.integrationSecrets.writeCursorApiKey(patch.cursorApiKey, tx);
       }
-      if (patch.default_harness !== undefined) {
-        this.database.setSetting(SETTINGS_KEYS.DEFAULT_HARNESS, patch.default_harness);
+      if (patch.defaultHarness !== undefined) {
+        await this.database.setSetting(SETTINGS_KEYS.DEFAULT_HARNESS, patch.defaultHarness, tx);
       }
-      if (patch.default_execution_mode !== undefined) {
-        this.database.setSetting(SETTINGS_KEYS.DEFAULT_EXECUTION_MODE, patch.default_execution_mode);
+      if (patch.defaultExecutionMode !== undefined) {
+        await this.database.setSetting(SETTINGS_KEYS.DEFAULT_EXECUTION_MODE, patch.defaultExecutionMode, tx);
       }
-      if (patch.default_model !== undefined) {
-        this.database.setSetting(
-          SETTINGS_KEYS.DEFAULT_MODEL,
-          normalizeModelSpec(patch.default_model.trim()),
-        );
+      if (patch.defaultModel !== undefined) {
+        await this.database.setSetting(SETTINGS_KEYS.DEFAULT_MODEL, normalizeModelSpec(patch.defaultModel.trim()), tx);
       }
-      if (patch.local_agent) {
-        const la = patch.local_agent;
+      if (patch.localAgent) {
+        const la = patch.localAgent;
         if (la.force !== undefined) {
-          this.database.setSetting(SETTINGS_KEYS.LOCAL_AGENT_FORCE, la.force);
+          await this.database.setSetting(SETTINGS_KEYS.LOCAL_AGENT_FORCE, la.force, tx);
         }
         if (la.sandbox !== undefined) {
-          this.database.setSetting(SETTINGS_KEYS.LOCAL_AGENT_SANDBOX, la.sandbox);
+          await this.database.setSetting(SETTINGS_KEYS.LOCAL_AGENT_SANDBOX, la.sandbox, tx);
         }
-        if (la.timeout_ms !== undefined) {
-          this.database.setSetting(SETTINGS_KEYS.LOCAL_AGENT_TIMEOUT_MS, la.timeout_ms);
+        if (la.timeoutMs !== undefined) {
+          await this.database.setSetting(SETTINGS_KEYS.LOCAL_AGENT_TIMEOUT_MS, la.timeoutMs, tx);
         }
       }
       if (patch.secrets !== undefined) {
         const current = this.database.integrationSecrets.openSecretsMap(
-          this.database.getSetting(SETTINGS_KEYS.SECRETS, settingStringRecord, {}),
+          await this.database.getSetting(SETTINGS_KEYS.SECRETS, settingStringRecord, {}, tx)
         );
         const next: Record<string, string> = { ...current };
         for (const [k, v] of Object.entries(patch.secrets)) {
           const name = k.trim();
           if (!name) continue;
-          if (v == null || v === "") {
+          if (v == null || v === '') {
             delete next[name];
             continue;
           }
           next[name] = v;
         }
-        this.database.setSetting(
+        await this.database.setSetting(
           SETTINGS_KEYS.SECRETS,
           this.database.integrationSecrets.sealSecretsMap(next),
+          tx
         );
       }
-      if (patch.http_allowlist !== undefined) {
-        const clean = patch.http_allowlist
-          .map((h) => h.trim().toLowerCase())
-          .filter(Boolean);
-        this.database.setSetting(SETTINGS_KEYS.HTTP_ALLOWLIST, clean);
+      if (patch.httpAllowlist !== undefined) {
+        const clean = patch.httpAllowlist.map(h => h.trim().toLowerCase()).filter(Boolean);
+        await this.database.setSetting(SETTINGS_KEYS.HTTP_ALLOWLIST, clean, tx);
       }
     });
   }
 }
 
-export const settingsService = processSingleton(
-  "settingsService",
-  () => new SettingsService(db),
-);
+/** Shared settings service (stateless, db-injected — decision Q9, plain module const). */
+export const settingsService = new SettingsService(db);

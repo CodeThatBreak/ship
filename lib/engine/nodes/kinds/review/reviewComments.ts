@@ -1,48 +1,38 @@
-import "server-only";
+import 'server-only';
 
-import { createHash } from "node:crypto";
-import { z } from "zod";
-import { extractJson } from "../agent/jsonSchemaLite";
-
-export const reviewCommentItemSchema = z.object({
-  file: z.string().optional(),
-  line: z.number().int().optional(),
-  body: z.string().min(1),
-});
-
-export type ReviewCommentItem = z.infer<typeof reviewCommentItemSchema>;
-
-const reviewCommentsSchema = z.array(reviewCommentItemSchema);
+import { createHash } from 'node:crypto';
+import { extractJson } from '../../shared/extractJson';
+import { ReviewCommentsSchema, type ReviewCommentItem } from './schema';
 
 export type ParseReviewCommentsResult = {
   comments: ReviewCommentItem[];
-  /** Set when the agent text could not be parsed into a valid comment list. */
+  /** Set when the agent text could not be parsed into a valid comment list.
+   *  A valid `[]` (the prompt's "no findings" answer) is not a warning. */
   warning?: string;
 };
 
 /** Pull and validate review comments from agent output (CR-085). */
 export const parseReviewComments = (text: string): ParseReviewCommentsResult => {
-  const trimmed = (text ?? "").trim();
+  const trimmed = (text ?? '').trim();
   if (!trimmed) {
-    return { comments: [], warning: "Review agent returned empty output — no comments posted." };
+    return { comments: [], warning: 'Review agent returned empty output — no comments posted.' };
   }
   const parsed = extractJson(trimmed);
   if (parsed == null) {
     return {
       comments: [],
-      warning: "Review output had no parseable JSON comment array.",
+      warning: 'Review output had no parseable JSON comment array.',
     };
   }
-  const result = reviewCommentsSchema.safeParse(parsed);
+  const result = ReviewCommentsSchema.safeParse(parsed);
   if (!result.success) {
     return {
       comments: [],
-      warning: "Review JSON did not match the expected comment array shape.",
+      warning: 'Review JSON did not match the expected comment array shape.',
     };
   }
-  if (result.data.length === 0) {
-    return { comments: [], warning: "Review JSON array was empty." };
-  }
+  // a valid `[]` is the contract's "no findings" answer (promptDefaults:
+  // "If none, return []") — no warning, the node completes with 0 comments
   return { comments: result.data };
 };
 
@@ -50,7 +40,7 @@ export const parseReviewComments = (text: string): ParseReviewCommentsResult => 
 export const reviewCommentPostHash = (
   mrIid: number,
   comment: ReviewCommentItem,
-  style: "inline" | "summary",
+  style: 'inline' | 'summary'
 ): string => {
   const payload = JSON.stringify({
     mrIid,
@@ -59,15 +49,20 @@ export const reviewCommentPostHash = (
     line: comment.line ?? null,
     body: comment.body,
   });
-  return createHash("sha256").update(payload).digest("hex");
+  return createHash('sha256').update(payload).digest('hex');
 };
 
-export const readPostedCommentHashes = (metaJson: string | null | undefined): string[] => {
-  if (!metaJson) return [];
+export const readPostedCommentHashes = (meta: unknown): string[] => {
+  if (meta == null || meta === '') return [];
   try {
-    const meta = JSON.parse(metaJson) as { postedHashes?: unknown };
-    if (!Array.isArray(meta.postedHashes)) return [];
-    return meta.postedHashes.filter((h): h is string => typeof h === "string");
+    // artifact meta was a serialized JSON string pre-Postgres; the Json column
+    // now surfaces it already-parsed — tolerate both (legacy meta blobs keep
+    // their round-trip behavior)
+    const metaObj = typeof meta === 'string' ? (JSON.parse(meta) as unknown) : meta;
+    const postedHashes =
+      metaObj && typeof metaObj === 'object' ? (metaObj as { postedHashes?: unknown }).postedHashes : undefined;
+    if (!Array.isArray(postedHashes)) return [];
+    return postedHashes.filter((h): h is string => typeof h === 'string');
   } catch {
     return [];
   }

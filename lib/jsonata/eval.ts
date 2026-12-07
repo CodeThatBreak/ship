@@ -1,4 +1,4 @@
-import jsonata from "jsonata";
+import jsonata from 'jsonata';
 
 /**
  * JSONata evaluation for the declarative surface (§5): edge `condition`s,
@@ -40,7 +40,7 @@ export class JsonataEvaluator {
 
   async eval(expr: string, context: unknown): Promise<EvalResult> {
     const c = this.compiled(expr);
-    if ("error" in c) return { ok: false, error: `invalid expression: ${c.error}` };
+    if ('error' in c) return { ok: false, error: `invalid expression: ${c.error}` };
     try {
       const value = await c.ast.evaluate(context);
       return { ok: true, value };
@@ -51,19 +51,20 @@ export class JsonataEvaluator {
 
   lint(expr: string): string | null {
     const c = this.compiled(expr);
-    return "error" in c ? `invalid expression: ${c.error}` : null;
+    return 'error' in c ? `invalid expression: ${c.error}` : null;
   }
 }
 
 const defaultEvaluator = new JsonataEvaluator();
 
 function jsonataErrorMessage(e: unknown): string {
-  const code = e && typeof e === "object" && "code" in e ? String((e as { code: unknown }).code) : null;
-  const msg = e instanceof Error
-    ? e.message
-    : e && typeof e === "object" && "message" in e
-      ? String((e as { message: unknown }).message)
-      : String(e);
+  const code = e && typeof e === 'object' && 'code' in e ? String((e as { code: unknown }).code) : null;
+  const msg =
+    e instanceof Error
+      ? e.message
+      : e && typeof e === 'object' && 'message' in e
+        ? String((e as { message: unknown }).message)
+        : String(e);
   return code ? `${code} — ${msg}` : msg;
 }
 
@@ -82,13 +83,13 @@ export const evalJsonata = (expr: string, context: unknown): Promise<EvalResult>
 
 /** JSONata `$boolean` semantics for edge/decision conditions (§3). */
 export const jsonataTruthy = (value: unknown): boolean => {
-  if (value === false || value == null || value === "" || value === 0) return false;
-  if (typeof value === "number" && Number.isNaN(value)) return false;
+  if (value === false || value == null || value === '' || value === 0) return false;
+  if (typeof value === 'number' && Number.isNaN(value)) return false;
   if (Array.isArray(value)) {
     if (value.length === 0) return false;
-    return value.some((item) => jsonataTruthy(item));
+    return value.some(item => jsonataTruthy(item));
   }
-  if (typeof value === "object") {
+  if (typeof value === 'object') {
     if (Object.keys(value as object).length === 0) return false;
   }
   return true;
@@ -113,6 +114,6 @@ export const lintJsonata = (expr: string): string | null => defaultEvaluator.lin
  */
 export const templateRefs = (text: string): string[] => {
   const out: string[] = [];
-  for (const m of (text ?? "").matchAll(/\{\{([^{}]+)\}\}/g)) out.push(m[1].trim());
+  for (const m of (text ?? '').matchAll(/\{\{([^{}]+)\}\}/g)) out.push(m[1].trim());
   return out;
 };

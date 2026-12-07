@@ -1,4 +1,4 @@
-import type * as React from "react";
+import type * as React from 'react';
 
 /**
  * One row action for the built-in actions column (see `getActions`).

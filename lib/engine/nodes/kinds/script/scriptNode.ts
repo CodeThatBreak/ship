@@ -1,17 +1,22 @@
-import "server-only";
+import 'server-only';
 
-import { existsSync, readFileSync, rmSync } from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { z } from "zod";
-import type { NodeRow } from "../../../../db/rows";
-import type { AgentRunResult } from "../../../ports/agentPort";
-import { type FlowCtx, type RunOutcome } from "../../shared/nodeSharedExports";
-import { DeclarativeNode } from "../../shared/declarativeNode";
-import { ScriptDefSchema, type ScriptDef } from "../../declarativeSchemas";
-import { validateJsonSchema } from "../agent/jsonSchemaLite";
-import { worktreeManager } from "../../../runtime/worktreeLifecycle";
-import { workspaceForFlow } from "../../../../git/local";
+import { existsSync, readFileSync, rmSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { z } from 'zod';
+import type { NodeRow } from '../../../../db/rows';
+import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RecoveryResult } from '../../shared/types/recovery';
+import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
+import { DeclarativeNode } from '../../shared/declarativeNode';
+import { ScriptDefSchema, type ScriptDef } from '../../schemas/declarativeSchemas';
+import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
+import { OutputContractError } from '../../../errors/outputContractError';
+import { worktreeManager } from '../../../runtime/worktreeLifecycle';
+import { workspaceForFlow } from '../../../../git/local';
+import { firstLines, headLines, runProcess } from './utils/exec';
+import { ScriptRunInput, scriptOutputContract } from './schema';
 
 /**
  * The declarative local-script node (§4.5): one runtime class per
@@ -23,11 +28,12 @@ import { workspaceForFlow } from "../../../../git/local";
  * Contract:
  *
  *  - the node's mapped input JSON arrives on stdin AND as `DEVFLOW_INPUT`
- *  - the script writes `$DEVFLOW_OUTPUT` (a file path), or its LAST stdout
- *    line must be the output JSON — for node scripts, a top-level `return`
- *    value is emitted as the output JSON (when defined)
- *  - the output is validated against the declared `output_schema` (when set)
- *    and must be a JSON object (downstream maps address
+ *  - the script writes its output JSON to `$DEVFLOW_OUTPUT` (a file path) —
+ *    stdout is NOT an output channel; for node scripts, a top-level `return`
+ *    value is written to the file (when defined)
+ *  - a declared `output_schema` is required to publish: an output-bearing
+ *    script without one fails with an output-contract violation; `{}` is
+ *    published only when the script produced nothing (downstream maps address
  *    `nodes.<key>.output.<field>`)
  *  - `timeout_ms` kills the process, non-zero exit fails the node with stderr
  *  - env is allowlisted: PATH/HOME + the declared names + the DevFlow wiring
@@ -37,52 +43,72 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   readonly order = 1003;
   override readonly retryable = true;
 
-  readonly inputSchema = z.looseObject({}) as z.ZodType<Record<string, unknown>>;
-  readonly outputSchema = z.looseObject({}) as unknown as z.ZodType<Record<string, unknown>>;
+  readonly inputSchema: z.ZodType<Record<string, unknown>>;
+  /** the REAL output contract — the declared schema converted to Zod, or the
+   *  "must be a JSON object" record when none is declared */
+  readonly outputSchema: z.ZodType<Record<string, unknown>>;
 
   /** no declared input contract — the input is the previous node's output */
   override readonly inheritsParentInput = true;
 
   override readonly configFields = [
     {
-      key: "runtime", label: "Runtime", type: "select" as const,
+      key: 'runtime',
+      label: 'Runtime',
+      type: 'select' as const,
       options: [
-        { value: "shell", label: "shell — POSIX sh (cmd on Windows)" },
-        { value: "node", label: "node — Node.js" },
-        { value: "python", label: "python — python3" },
+        { value: 'shell', label: 'shell — POSIX sh (cmd on Windows)' },
+        { value: 'node', label: 'node — Node.js' },
+        { value: 'python', label: 'python — python3' },
       ],
     },
-    { key: "script", label: "Script", type: "text" as const,
-      help: "stdin gets the mapped input JSON; $DEVFLOW_INPUT holds it too — node scripts may `return` the output object" },
     {
-      key: "cwd", label: "Working directory", type: "select" as const,
-      help: "Where the script runs",
+      key: 'script',
+      label: 'Script',
+      type: 'text' as const,
+      help: 'stdin gets the mapped input JSON; $DEVFLOW_INPUT holds it too — write the output JSON to the $DEVFLOW_OUTPUT file (node scripts: a top-level `return` is written there)',
+    },
+    {
+      key: 'cwd',
+      label: 'Working directory',
+      type: 'select' as const,
+      help: 'Where the script runs',
       options: [
-        { value: "repo", label: "repo — the repo's local checkout" },
-        { value: "workspace", label: "workspace — the per-flow workspace clone" },
+        { value: 'repo', label: "repo — the repo's local checkout" },
+        { value: 'workspace', label: 'workspace — the per-flow workspace clone' },
       ],
     },
-    { key: "timeout_ms", label: "Timeout (ms)", type: "number" as const },
-    { key: "env", label: "Env allowlist (JSON array)", type: "string" as const,
-      help: `e.g. ["CI","NODE_ENV"] — always available: PATH, HOME` },
-    { key: "output_schema", label: "Output schema", type: "ts_output" as const,
-      help: "TS-lite members (same box as the agent node) or a pasted JSON Schema the output JSON must satisfy" },
+    { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const },
+    {
+      key: 'env',
+      label: 'Env allowlist (JSON array)',
+      type: 'string' as const,
+      help: `e.g. ["CI","NODE_ENV"] — always available: PATH, HOME`,
+    },
+    {
+      key: 'output_schema',
+      label: 'Output schema',
+      type: 'ts_output' as const,
+      help: 'Required to publish output — the $DEVFLOW_OUTPUT JSON must satisfy it (TS-lite members, same box as the agent node, or a pasted JSON Schema); without a schema the script publishes nothing',
+    },
+    EFFECTS_CONFIG_FIELD,
   ];
 
   declare readonly def: ScriptDef;
 
-  constructor(
-    tmpl: { id: string; name: string; description: string | null; config: unknown },
-    instanceKey?: string,
-  ) {
-    super(tmpl, instanceKey, ScriptDefSchema.parse(tmpl.config ?? {}), "script");
+  constructor(tmpl: { id: string; name: string; description: string | null; config: unknown }, instanceKey?: string) {
+    super(tmpl, instanceKey, ScriptDefSchema.parse(tmpl.config ?? {}), 'script');
+    this.inputSchema = ScriptRunInput;
+    // the REAL output contract (step 04): the declarative def cache holds
+    // instances, so the JSON-Schema → Zod conversion happens once per instance
+    this.outputSchema = scriptOutputContract(this.def.output_schema, this.label);
   }
 
   /** The script's output contract: its declared output schema, or free-form. */
   override outputContract(def: Record<string, unknown> = this.def as unknown as Record<string, unknown>): unknown {
-    return def.output_schema && typeof def.output_schema === "object"
+    return def.output_schema && typeof def.output_schema === 'object'
       ? def.output_schema
-      : { type: "object", description: "Free-form JSON object (declare an output schema to constrain it)" };
+      : { type: 'object', description: 'Free-form JSON object (declare an output schema to constrain it)' };
   }
 
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
@@ -90,29 +116,33 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     return this.runScript(ctx, rawInput, cfg);
   }
 
-  /** Restart recovery: a finished run's stdout is not persisted for scripts — retry re-runs it. */
-  async recover(_ctx: FlowCtx, _node: NodeRow, result: AgentRunResult, _note: string): Promise<boolean> {
-    if (result.status !== "finished") return false;
-    return false;
+  /** Restart recovery: a finished run's output file is not persisted — the
+   * script must re-run (manual, with the reason the trail shows). */
+  async recover(_ctx: FlowCtx, _node: NodeRow, result: AgentRunResult, _note: string): Promise<RecoveryResult> {
+    void _note;
+    if (result.status !== 'finished') {
+      return { kind: 'manual', reason: `the script run ended with ${result.status}` };
+    }
+    return { kind: 'manual', reason: "a finished script run's output is not persisted — retry re-runs the script" };
   }
 
   // ── internals ─────────────────────────────────────────────────────────────
 
   private async runScript(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: ScriptDef): Promise<RunOutcome> {
-    const node = this.node(ctx);
+    const node = await this.node(ctx);
     if (!cfg.script?.trim()) {
       const msg = `${this.label}: no script configured — set one in the template editor`;
-      return this.applyOutcome(ctx, { status: "failed", output: {}, event: msg, reply: msg });
+      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
     }
 
-    this.markRunning(ctx, { ...rawInput, mapped: true });
+    await this.markRunning(ctx, { ...rawInput, mapped: true });
 
     let cwd: string;
     try {
       cwd = await this.workingDir(ctx, cfg, node.id);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
-      return this.applyOutcome(ctx, { status: "failed", output: {}, event: msg, reply: msg });
+      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
     }
 
     const outPath = path.join(os.tmpdir(), `devflow-out-${node.id}-${Date.now()}.json`);
@@ -127,13 +157,17 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       env,
     });
 
-    this.support.emit(ctx.flow.id, node.id, "log",
-      `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? " — killed after timeout" : ""}`,
+    await this.support.emit(
+      ctx.flow.id,
+      node.id,
+      'log',
+      `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? ' — killed after timeout' : ''}`,
       {
         exitCode: result.exitCode,
-        stdout_tail: result.stdout.trim().split("\n").slice(-20).join("\n"),
-        stderr_tail: result.stderr.trim().split("\n").slice(-20).join("\n"),
-      });
+        stdout_tail: result.stdout.trim().split('\n').slice(-20).join('\n'),
+        stderr_tail: result.stderr.trim().split('\n').slice(-20).join('\n'),
+      }
+    );
 
     try {
       if (result.timedOut) {
@@ -142,23 +176,59 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       if (result.exitCode !== 0) {
         // stderr: the diagnostic (syntax error message, thrown Error, …) sits at
         // the TOP — the tail is framework stack + the Node version banner, which
-        // hides the real cause. stdout: keep the tail (output lives there).
-        const tail = headLines(result.stderr) || firstLines(result.stdout) || "(no output)";
+        // hides the real cause. stdout: keep the tail (diagnostics only — the
+        // output rides the $DEVFLOW_OUTPUT file).
+        const tail = headLines(result.stderr) || firstLines(result.stdout) || '(no output)';
         throw new Error(`script exited with code ${result.exitCode}\n${tail}`);
       }
-      const parsed = this.extractOutput(result.stdout, outPath);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-        throw new Error(
-          "the script's output must be a JSON object — the last stdout line is the output JSON, or write it to the $DEVFLOW_OUTPUT file");
+      // Output resolution: the $DEVFLOW_OUTPUT file ONLY — stdout is not an
+      // output channel. A missing or empty file means the script produced
+      // NOTHING: publish the empty output (applyOutcome validates it against
+      // the contract — a declared schema rejects {} when it requires fields).
+      const declaredSchema = cfg.output_schema != null && typeof cfg.output_schema === 'object';
+      const raw = this.readOutputFile(outPath);
+      if (raw == null) {
+        return await this.applyOutcome(ctx, await this.finish(ctx, {}, result.stdout));
       }
-      if (cfg.output_schema && typeof cfg.output_schema === "object") {
-        validateJsonSchema(cfg.output_schema, parsed, this.label);
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(raw);
+      } catch {
+        // the script produced something invalid — a contract violation, typed
+        throw new OutputContractError({
+          nodeKey: this.key,
+          issues: ["the script's $DEVFLOW_OUTPUT did not contain valid JSON"],
+        });
       }
-      return this.applyOutcome(ctx, this.finish(ctx, parsed as Record<string, unknown>, result.stdout));
+      if (!declaredSchema) {
+        // the publishing rule: no declared schema ⇒ nothing is published —
+        // even valid output stays unpublished until the author declares one
+        throw new OutputContractError({
+          nodeKey: this.key,
+          issues: ['the script produced output but declares no output_schema — declare one to publish'],
+        });
+      }
+      return await this.applyOutcome(ctx, await this.finish(ctx, parsed as Record<string, unknown>, result.stdout));
     } catch (e: unknown) {
+      if (e instanceof OutputContractError) {
+        // the typed event first (the trail explains the refusal), then the
+        // failed terminal through the one persistence path
+        const issues = [...e.issues];
+        const message = `${this.label}: ${e.issues[0] ?? 'output contract violation'}`;
+        await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
+          nodeKey: this.key,
+          issues,
+        });
+        return await this.applyOutcome(ctx, {
+          status: 'failed',
+          output: {},
+          event: `${this.label} failed — output contract violation`,
+          reply: message,
+        });
+      }
       const msg = `${this.label}: ${e instanceof Error ? e.message : String(e)}`;
-      return this.applyOutcome(ctx, {
-        status: "failed",
+      return await this.applyOutcome(ctx, {
+        status: 'failed',
         output: {},
         event: `${this.label} failed`,
         reply: msg,
@@ -168,50 +238,38 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     }
   }
 
-  private finish(ctx: FlowCtx, output: Record<string, unknown>, stdout: string): RunOutcome {
-    const hold = this.holdsForApproval(ctx);
+  private async finish(ctx: FlowCtx, output: Record<string, unknown>, stdout: string): Promise<RunOutcome> {
+    void ctx;
+    // the central approval gate (NodeDefinition.applyOutcome) holds a
+    // successful outcome when the flow's gate is on — the kind always returns
+    // `done` for a finished script
     return {
-      status: hold ? "awaiting_approval" : "done",
+      status: 'done',
       output,
-      artifact: { kind: "json", content: JSON.stringify(output, null, 2), meta: { stdout: stdout.slice(0, 20_000) } },
-      event: `${this.label} output ready${hold ? " — awaiting approval" : ""}`,
-      eventData: { output_format: "json" },
-      reply: "```json\n" + JSON.stringify(output, null, 2) + "\n```",
+      artifact: { kind: 'json', content: JSON.stringify(output, null, 2), meta: { stdout: stdout.slice(0, 20_000) } },
+      event: `${this.label} output ready`,
+      eventData: { output_format: 'json' },
+      reply: '```json\n' + JSON.stringify(output, null, 2) + '\n```',
     };
   }
 
-  /** Output resolution: the $DEVFLOW_OUTPUT file first, then the last parseable stdout line. */
-  private extractOutput(stdout: string, outPath: string): unknown {
-    if (existsSync(outPath)) {
-      try {
-        return JSON.parse(readFileSync(outPath, "utf8"));
-      } catch {
-        /* fall through to stdout */
-      }
-    }
-    const lines = stdout.split("\n").map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) {
-      throw new Error("the script produced no output — the last stdout line must be the output JSON (or write the $DEVFLOW_OUTPUT file)");
-    }
-    for (let i = lines.length - 1; i >= Math.max(0, lines.length - 8); i--) {
-      try {
-        return JSON.parse(lines[i]);
-      } catch {
-        /* keep walking — logging around the output line is allowed */
-      }
-    }
-    throw new Error("none of the last stdout lines parsed as JSON — the last stdout line must be the output JSON (or write the $DEVFLOW_OUTPUT file)");
+  /** Output resolution: the $DEVFLOW_OUTPUT file ONLY. Returns null when the
+   *  file is missing or empty — the script produced nothing. */
+  private readOutputFile(outPath: string): string | null {
+    if (!existsSync(outPath)) return null;
+    const content = readFileSync(outPath, 'utf8');
+    return content.trim() ? content : null;
   }
 
   /** The script's working directory: the repo checkout, or the flow workspace clone. */
   private async workingDir(ctx: FlowCtx, cfg: ScriptDef, nodeId: string | null = null): Promise<string> {
-    if (cfg.cwd === "workspace") {
+    if (cfg.cwd === 'workspace') {
       const ws = workspaceForFlow(ctx.flow.id);
       if (ws && existsSync(ws)) return ws;
       // explicitly asked for the flow workspace but no agent step created it
       // yet — ensure it the same way an unpinned agent run does (script-only
       // flows are first-class); when worktrees can't apply, keep the old error
-      const branch = ctx.flow.mr_branch ?? this.ctxHelper.buildBranch(ctx);
+      const branch = ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
       const binding = await worktreeManager.ensureFlowWorktree(ctx, branch, { nodeId });
       if (!binding.dir) return this.legacyWorkspaceError(); // worktrees can't apply (cloud mode)
       return binding.dir;
@@ -219,7 +277,8 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     const lp = this.ctxHelper.localPath(ctx);
     if (!lp) {
       throw new Error(
-        `${this.label} runs with cwd=repo but its repo has no local path configured — register one on the Settings page, or set cwd=workspace`);
+        `${this.label} runs with cwd=repo but its repo has no local path configured — register one on the Settings page, or set cwd=workspace`
+      );
     }
     return lp;
   }
@@ -227,7 +286,8 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   /** Today's pre-ensure behavior, kept for modes where worktrees can't apply (cloud). */
   private legacyWorkspaceError(): never {
     throw new Error(
-      `${this.label}: no workspace clone for this flow — set cwd=repo, or run/re-run an agent step first (the workspace exists once the flow clones locally)`);
+      `${this.label}: no workspace clone for this flow — set cwd=repo, or run/re-run an agent step first (the workspace exists once the flow clones locally)`
+    );
   }
 
   /**
@@ -235,10 +295,10 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
    * the DevFlow wiring (mapped input on stdin AND in $DEVFLOW_INPUT).
    */
   private childEnv(cfg: ScriptDef, inputJson: string, outPath: string): Record<string, string> {
-    const declared = (cfg.env ?? []).map((s) => String(s).trim()).filter(Boolean);
+    const declared = (cfg.env ?? []).map(s => String(s).trim()).filter(Boolean);
     const env: Record<string, string> = {
-      PATH: process.env.PATH ?? "",
-      HOME: process.env.HOME ?? "",
+      PATH: process.env.PATH ?? '',
+      HOME: process.env.HOME ?? '',
     };
     for (const name of declared) {
       if (!(name in env)) {
@@ -253,89 +313,33 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
 
   private command(cfg: ScriptDef): [string, string[]] {
     switch (cfg.runtime) {
-      case "node":
-        // Wrap in an async function so a top-level `return` is legal and its
-        // value is emitted as the output JSON (when defined). Scripts that
-        // print their output instead are unaffected — `v` is undefined.
-        return ["node", ["-e", `async function __devflowMain() {\n${cfg.script}\n}\n` +
-          "__devflowMain().then((v) => { if (v !== undefined) console.log(JSON.stringify(v)); })"]];
-      case "python":
-        return [process.platform === "win32" ? "python" : "python3", ["-c", cfg.script]];
-      case "shell":
+      case 'node':
+        // Wrap in an async function so a top-level `return` is legal; the
+        // returned value IS the output JSON — written to the $DEVFLOW_OUTPUT
+        // file (stdout is not an output channel). Scripts that write the file
+        // themselves are unaffected; an explicit `return` overwrites it.
+        return [
+          'node',
+          [
+            '-e',
+            `async function __devflowMain() {\n${cfg.script}\n}\n` +
+              "__devflowMain().then((v) => { const out = process.env.DEVFLOW_OUTPUT; if (v !== undefined && out) require('node:fs').writeFileSync(out, JSON.stringify(v)); })",
+          ],
+        ];
+      case 'python':
+        return [process.platform === 'win32' ? 'python' : 'python3', ['-c', cfg.script]];
+      case 'shell':
       default:
-        return process.platform === "win32"
-          ? ["cmd", ["/d", "/s", "/c", cfg.script]]
-          : ["sh", ["-c", cfg.script]];
+        return process.platform === 'win32' ? ['cmd', ['/d', '/s', '/c', cfg.script]] : ['sh', ['-c', cfg.script]];
     }
   }
 }
 
-/** @internal Vitest-only export for child env contract checks. */
-export const runScriptProcessForTests = runProcess;
+import { declarativeKindRegistry } from '../../declarativeRegistry';
+import type { NodeDefinition } from '../../shared/nodeDefinition';
 
-import { declarativeKindRegistry } from "../../declarativeRegistry";
-import type { NodeDefinition } from "../../shared/nodeDefinition";
-
-declarativeKindRegistry.register("script", ScriptDefSchema, (row, inst) =>
-  new ScriptTemplateNode(row, inst) as NodeDefinition<unknown, Record<string, unknown>>);
-
-function firstLines(text: string): string {
-  const t = (text ?? "").trim();
-  return t ? t.split("\n").slice(-4).join("\n") : "";
-}
-
-/** The FIRST few lines — for stderr, where the actual diagnostic lives. */
-function headLines(text: string): string {
-  const t = (text ?? "").trim();
-  return t ? t.split("\n").slice(0, 8).join("\n") : "";
-}
-
-// ── execa plumbing (dynamic import: execa is ESM-only) ───────────────────────
-
-interface ExecResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  durationMs?: number;
-  timedOut: boolean;
-}
-
-async function runProcess(
-  bin: string,
-  args: string[],
-  opts: { input: string; timeoutMs: number; cwd: string; env: Record<string, string> },
-): Promise<ExecResult> {
-  const started = Date.now();
-  try {
-    const { execa } = (await import("execa")) as unknown as {
-      execa: (
-        file: string,
-        args: string[],
-        o: Record<string, unknown>,
-      ) => Promise<{ exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; failed: boolean }>;
-    };
-    const res = await execa(bin, args, {
-      input: opts.input,
-      timeout: opts.timeoutMs,
-      cwd: opts.cwd,
-      env: opts.env,
-      extendEnv: false,
-      killSignal: "SIGKILL",
-      stripFinalNewline: false,
-      reject: false,
-      windowsHide: true,
-    });
-    return {
-      exitCode: res.exitCode ?? (res.failed ? 1 : 0),
-      stdout: String(res.stdout ?? ""),
-      stderr: String(res.stderr ?? ""),
-      durationMs: Date.now() - started,
-      timedOut: Boolean(res.timedOut),
-    };
-  } catch (e: unknown) {
-    // thrown before execution (e.g. binary not found) — execa's promise API
-    // with reject:false still throws in that case
-    throw new Error(
-      `${bin} failed to launch — ensure it is installed and on PATH (${e instanceof Error ? e.message : String(e)})`);
-  }
-}
+declarativeKindRegistry.register(
+  'script',
+  ScriptDefSchema,
+  (row, inst) => new ScriptTemplateNode(row, inst) as NodeDefinition<unknown, Record<string, unknown>>
+);

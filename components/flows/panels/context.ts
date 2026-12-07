@@ -1,8 +1,8 @@
-"use client";
-import { createContext, useContext } from "react";
-import type { FlowData, Node } from "@/types/flow";
-import type { ModelChoice } from "@/types/modelSpec";
-import type { FeedEvent } from "@/components/chat/timeline";
+'use client';
+import { createContext, useContext } from 'react';
+import type { FlowData, Node } from '@/types/flow';
+import type { ModelChoice } from '@/types/modelSpec';
+import type { FeedEvent } from '@/components/chat/timeline';
 
 /** What a panel may pass to an action: the action route's open body shape. */
 export type ActionPayload = Record<string, unknown>;
@@ -39,7 +39,7 @@ export const NodePanelContext = createContext<NodePanelContextValue | null>(null
 export function useNodePanel(): NodePanelContextValue {
   const context = useContext(NodePanelContext);
   if (!context) {
-    throw new Error("useNodePanel: no NodePanelContext — this component must render inside NodePanel.");
+    throw new Error('useNodePanel: no NodePanelContext — this component must render inside NodePanel.');
   }
   return context;
 }

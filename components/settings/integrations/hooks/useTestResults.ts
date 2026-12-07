@@ -1,7 +1,7 @@
-"use client";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import type { TestResult } from "../types";
+'use client';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import type { TestResult } from '../types';
 
 /**
  * Persisted connection-test results per instance (localStorage, keyed
@@ -12,7 +12,7 @@ import type { TestResult } from "../types";
  * cache directly instead of juggling per-instance useState records.
  */
 
-const STORE_KEY = "devflow.integration-tests";
+const STORE_KEY = 'devflow.integration-tests';
 
 type TestStore = Record<string, TestResult>;
 export type { TestStore };
@@ -26,9 +26,9 @@ export function testResultKey(provider: string, id: string): string {
 }
 
 function readTestStore(): TestStore {
-  if (typeof window === "undefined") return {};
+  if (typeof window === 'undefined') return {};
   try {
-    return JSON.parse(window.localStorage.getItem(STORE_KEY) ?? "{}") as TestStore;
+    return JSON.parse(window.localStorage.getItem(STORE_KEY) ?? '{}') as TestStore;
   } catch {
     return {};
   }

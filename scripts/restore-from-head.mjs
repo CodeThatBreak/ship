@@ -1,30 +1,28 @@
 #!/usr/bin/env node
-import { execSync } from "node:child_process";
-import fs from "node:fs";
-import path from "node:path";
+import { execSync } from 'node:child_process';
+import fs from 'node:fs';
+import path from 'node:path';
 
-const ROOT = path.resolve(import.meta.dirname, "..");
+const ROOT = path.resolve(import.meta.dirname, '..');
 
-const git = (cmd) => execSync(cmd, { cwd: ROOT, encoding: "utf8" });
+const git = cmd => execSync(cmd, { cwd: ROOT, encoding: 'utf8' });
 
 const renameMap = new Map();
-for (const line of git("git status --porcelain").split("\n")) {
+for (const line of git('git status --porcelain').split('\n')) {
   const m = line.match(/^R\S*\s+(.+)\s+->\s+(.+)$/);
   if (m) renameMap.set(m[2], m[1]);
 }
 
-const corrupted = git(
-  `rg -l "from 'undefined'|from \\"undefined\\"" --glob '*.{ts,tsx}' .`,
-)
-  .split("\n")
+const corrupted = git(`rg -l "from 'undefined'|from \\"undefined\\"" --glob '*.{ts,tsx}' .`)
+  .split('\n')
   .filter(Boolean)
-  .map((p) => p.replace(/^\.\//, ""));
+  .map(p => p.replace(/^\.\//, ''));
 
-const headExists = (headPath) => {
+const headExists = headPath => {
   try {
     execSync(`git cat-file -e HEAD:${JSON.stringify(headPath)}`, {
       cwd: ROOT,
-      stdio: "ignore",
+      stdio: 'ignore',
     });
     return true;
   } catch {
@@ -39,11 +37,11 @@ for (const rel of corrupted) {
     continue;
   }
   if (rel === headPath) {
-    execSync(`git checkout HEAD -- ${JSON.stringify(rel)}`, { cwd: ROOT, stdio: "ignore" });
+    execSync(`git checkout HEAD -- ${JSON.stringify(rel)}`, { cwd: ROOT, stdio: 'ignore' });
   } else {
     const content = execSync(`git show HEAD:${JSON.stringify(headPath)}`, {
       cwd: ROOT,
-      encoding: "utf8",
+      encoding: 'utf8',
     });
     fs.writeFileSync(path.join(ROOT, rel), content);
   }

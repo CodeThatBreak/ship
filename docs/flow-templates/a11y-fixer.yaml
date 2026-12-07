@@ -1,0 +1,176 @@
+# A11y fixer — Jira-driven accessibility fixes through the coverage gate /
+# CI / review loop. agent (repo write + MR) → coverage gate → fix agent (when
+# the gate failed) → pipeline → review → resolve, with resolve → pipeline
+# re-entry when the resolve node pushes code. Seeded as tpl_a11y_fixer.
+# Run: bind a Jira task + repo in flow settings and start a manual flow.
+name: A11y fixer
+description: >-
+  Fix accessibility issues from a Jira ticket via the a11y-agent workflow,
+  gate the change against the local coverage gate, then run the standard
+  pipeline → review → resolve loop.
+trigger:
+  type: manual
+  taskType: jira
+nodes:
+  - key: a11y_fix
+    type: agent
+    trigger: { type: auto, wait_for_approval: true }
+    config:
+      mode: agent
+      output: json
+      mcp_sources: [all]
+      agent_tools: [create_change_request]
+      retry_budget: 1
+      produces: [branch, diff]
+      effects:
+        afterApproval: [create_change_request]
+      prompt: |
+        You are working on task "{{task.key}} — {{task.summary}}".
+
+        Instructions:
+        - Analyze Jira ticket {{task.key}}. Prefer atlassian-mcp `jira_get_issue`; if MCP is unavailable, ask the user to paste the ticket description in chat.
+        - Act as a11y-agent. Read `.cursor/spr-agents/a11y-agent/a11y-agent.md`, then follow
+        `.cursor/spr-agents/a11y-agent/workflows/a11y-fix-from-ticket.md` end to end
+        - After you've made the changes, verify that the pre-commit hooks pass, there's no type error and commit.
+      output_schema:
+        type: object
+        required: [branch, branchName]
+        properties:
+          branch: { type: string }
+          branchName: { type: string }
+      output_schema_ts: '{ branch: string, branchName: string }'
+  - key: coverage_gate
+    type: script
+    trigger: { type: auto }
+    label: Coverage gate
+    config:
+      runtime: node
+      cwd: workspace
+      timeout_ms: 3600000
+      env: [TARGET_BRANCH]
+      # Local equivalent of the pipeline's coverage-report job (.gitlab-ci.yml).
+      #
+      # A failed script node stalls the flow (failed nodes never activate their
+      # out-edges), so this script NEVER fails the node: the gate result is
+      # published as output {passed, failures} and the graph routes on
+      # `nodes.coverage_gate.output.passed` — failures → fix_coverage,
+      # pass → pipeline.
+      script: |
+        const { execFileSync } = require('node:child_process');
+        const fs = require('node:fs');
+        const path = require('node:path');
+
+        const LOG_FILE = './coverage-data/local-coverage-run.log';
+        const TAIL_LINES = 60;
+        const FAILURE_CAP = 8000;
+
+        const run = (cmd, args, extraEnv = {}) => {
+          try {
+            return { ok: true, out: execFileSync(cmd, args, {
+              encoding: 'utf8',
+              maxBuffer: 64 * 1024 * 1024,
+              env: { ...process.env, ...extraEnv },
+            }) };
+          } catch (e) {
+            const out = e && typeof e === 'object' ? `${e.stdout ?? ''}${e.stderr ?? ''}` : String(e);
+            return { ok: false, out };
+          }
+        };
+
+        // Diff base: explicit TARGET_BRANCH wins, otherwise the merge-base with
+        // origin/main — the same SHA the CI job passes as
+        // $CI_MERGE_REQUEST_DIFF_BASE_SHA.
+        let targetBranch = process.env.TARGET_BRANCH || '';
+        if (!targetBranch) {
+          const mergeBase = run('git', ['merge-base', 'HEAD', 'origin/main']);
+          if (!mergeBase.ok) {
+            return {
+              passed: false,
+              failures:
+                'Could not resolve the merge-base with origin/main. ' +
+                "Run 'git fetch origin main' first, or set TARGET_BRANCH explicitly.",
+            };
+          }
+          targetBranch = mergeBase.out.trim();
+        }
+
+        // The pipeline script (packages/internal-scripts/testCoverage/
+        // testCoverage.sh) deliberately ignores jest's exit code — test
+        // pass/fail is gated by the separate test job in CI. So we capture
+        // everything and detect jest failures from the summary ourselves.
+        fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
+        const coverage = run('yarn', ['test-coverage'], { TARGET_BRANCH: targetBranch });
+        fs.writeFileSync(LOG_FILE, coverage.out);
+
+        const lines = coverage.out.split('\n');
+        const testsLine = lines.filter((line) => /^Tests:/.test(line)).pop() ?? '';
+        const testsFailed = testsLine.includes(' failed');
+        const passed = coverage.ok && !testsFailed;
+        if (passed) return { passed: true, failures: '' };
+
+        // Failure details: compliance failures are printed with the 🚨 marker
+        // by calculateCoveragePercentage; without one, keep the output tail.
+        let failures = '';
+        const marker = lines.findIndex((line) => line.includes('🚨'));
+        failures = (marker >= 0 ? lines.slice(marker, marker + TAIL_LINES) : lines.slice(-TAIL_LINES)).join('\n');
+        if (testsFailed) {
+          const failing = lines.filter((line) => /^(FAIL|Tests:|Snapshots:)/.test(line)).join('\n');
+          failures += `\n\nFailing tests:\n${failing || `(no failure lines found; see ${LOG_FILE})`}`;
+        }
+        return { passed: false, failures: failures.slice(0, FAILURE_CAP) };
+      output_schema:
+        type: object
+        required: [passed, failures]
+        properties:
+          passed: { type: boolean }
+          failures: { type: string }
+      output_schema_ts: '{ passed: boolean, failures: string }'
+  - key: fix_coverage
+    type: agent
+    trigger: { type: auto }
+    label: Fix coverage failures
+    config:
+      mode: agent
+      mcp_sources: [all]
+      retry_budget: 1
+      produces: [branch, diff]
+      prompt: |
+        You are working on task "{{task.key}} — {{task.summary}}".
+
+        The local coverage gate failed on branch {{flow.mr_branch}}. Fix the failures
+        (failing tests and/or changed-file coverage compliance) on that branch.
+
+        Failing output from the coverage gate:
+        {{nodes.coverage_gate.output.failures}}
+
+        The full run log is at `./coverage-data/local-coverage-run.log` in the repo —
+        read it if the excerpt above is not enough. Do not create a new change request:
+        commit the fixes to the current branch. Verify the pre-commit hooks pass and
+        there are no type errors before committing.
+  - key: pipeline
+    type: builtin/pipeline
+    trigger:
+      type: auto
+      wait_for: pipeline
+  - key: review
+    type: builtin/review
+    trigger: { type: auto }
+    config:
+      excluded_data_blocks: [taskContext, diff]
+      prompt_body: |
+        Run the code-review agent: read `.cursor/agents/code-review` and review this
+        merge request following it.
+  - key: resolve
+    type: builtin/resolve
+    trigger:
+      type: debounced
+      minutes: 10
+      wait_for: comments
+edges:
+  - [a11y_fix, coverage_gate]
+  - [coverage_gate, fix_coverage, { condition: 'nodes.coverage_gate.output.passed = false' }]
+  - [coverage_gate, pipeline, { condition: 'nodes.coverage_gate.output.passed = true' }]
+  - [fix_coverage, pipeline]
+  - [pipeline, review]
+  - [review, resolve]
+  - [resolve, pipeline, { kind: loop, condition: 'nodes.resolve.output.pushed = true' }]

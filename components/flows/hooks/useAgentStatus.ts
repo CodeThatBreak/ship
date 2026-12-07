@@ -1,15 +1,17 @@
-import { useQuery } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { fetchJson } from "@/hooks/fetchJson";
+import { useQuery } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { fetchJson } from '@/hooks/fetchJson';
 
 const STATUS_REFETCH_MS = 5000;
 
 /** One line of the status bar's left side: what an agent is doing right now. */
 export type AgentStatus = {
+  nodeId: string;
   flowId: string;
   taskKey: string;
   summary: string;
-  node: string | null;
+  node: string;
+  label: string | null;
   mode: string;
   status: string;
   mrOpen: boolean;
@@ -29,6 +31,6 @@ export type StatusPayload = {
 export const useAgentStatus = () =>
   useQuery({
     queryKey: queryKeys.status,
-    queryFn: () => fetchJson<StatusPayload>("/api/status"),
+    queryFn: () => fetchJson<StatusPayload>('/api/status'),
     refetchInterval: STATUS_REFETCH_MS,
   });

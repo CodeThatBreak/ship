@@ -1,11 +1,11 @@
-import "server-only";
+import 'server-only';
 
-import crypto from "node:crypto";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
+import crypto from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 /** Repository root (parent of `lib/`), stable regardless of `process.cwd()`. */
-const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 /**
  * Application configuration, sourced from environment variables.
@@ -22,28 +22,28 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..
 class SecretsConfig {
   /**
    * 32-byte AES key. Set `DEVFLOW_SECRETS_KEY` (base64url) in production.
-   * In non-production, a deterministic dev key is derived from the DB path.
+   * In non-production, a deterministic dev key is derived from the DB URL.
    */
   masterKeyBytes(): Buffer {
-    const fromEnv = AppConfig.env("DEVFLOW_SECRETS_KEY");
+    const fromEnv = AppConfig.env('DEVFLOW_SECRETS_KEY');
     if (fromEnv) {
-      const decoded = Buffer.from(fromEnv, "base64url");
+      const decoded = Buffer.from(fromEnv, 'base64url');
       if (decoded.length === 32) return decoded;
-      throw new Error("DEVFLOW_SECRETS_KEY must decode to exactly 32 bytes (base64url)");
+      throw new Error('DEVFLOW_SECRETS_KEY must decode to exactly 32 bytes (base64url)');
     }
-    if (process.env.NODE_ENV === "production") {
-      if (process.env.NEXT_PHASE === "phase-production-build") {
-        return crypto.scryptSync("devflow-next-build", "devflow-at-rest", 32);
+    if (process.env.NODE_ENV === 'production') {
+      if (process.env.NEXT_PHASE === 'phase-production-build') {
+        return crypto.scryptSync('devflow-next-build', 'devflow-at-rest', 32);
       }
-      throw new Error("DEVFLOW_SECRETS_KEY is required in production");
+      throw new Error('DEVFLOW_SECRETS_KEY is required in production');
     }
-    const dbPath = new DatabaseConfig().path();
-    return crypto.scryptSync(`devflow-dev:${dbPath}`, "devflow-at-rest", 32);
+    const dbUrl = new DatabaseConfig().url();
+    return crypto.scryptSync(`devflow-dev:${dbUrl}`, 'devflow-at-rest', 32);
   }
 }
 
 class CursorConfig {
-  readonly baseUrl = "https://api.cursor.com";
+  readonly baseUrl = 'https://api.cursor.com';
 }
 
 let gitLabWebhookStartupWarned = false;
@@ -51,12 +51,12 @@ let gitLabWebhookStartupWarned = false;
 class GitLabConfig {
   /** Shared secret GitLab sends as `X-Gitlab-Token` on `/api/webhooks/gitlab`. */
   webhookSecret(): string {
-    return AppConfig.env("GITLAB_WEBHOOK_SECRET");
+    return AppConfig.env('GITLAB_WEBHOOK_SECRET');
   }
 
   /** Local-dev opt-in when `GITLAB_WEBHOOK_SECRET` is unset (deny by default). */
   webhookAllowUnsigned(): boolean {
-    return AppConfig.env("GITLAB_WEBHOOK_ALLOW_UNSIGNED") === "1";
+    return AppConfig.env('GITLAB_WEBHOOK_ALLOW_UNSIGNED') === '1';
   }
 
   /** Log once when GitLab webhook auth is misconfigured or explicitly relaxed. */
@@ -67,42 +67,48 @@ class GitLabConfig {
     const allowUnsigned = this.webhookAllowUnsigned();
     if (!secret && !allowUnsigned) {
       console.warn(
-        "[devflow] GITLAB_WEBHOOK_SECRET is unset — POST /api/webhooks/gitlab is rejected. " +
-          "Set GITLAB_WEBHOOK_SECRET or GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 for unsigned local dev.",
+        '[devflow] GITLAB_WEBHOOK_SECRET is unset — POST /api/webhooks/gitlab is rejected. ' +
+          'Set GITLAB_WEBHOOK_SECRET or GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 for unsigned local dev.'
       );
     }
     if (allowUnsigned) {
-      console.warn(
-        "[devflow] GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 — accepting unsigned GitLab webhook deliveries.",
-      );
+      console.warn('[devflow] GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 — accepting unsigned GitLab webhook deliveries.');
     }
   }
 }
 
 class DatabaseConfig {
-  /** Demo/dev DB — the default (and only sanctioned) target for seed scripts. */
-  demoPath(): string {
-    return path.resolve(
-      AppConfig.root,
-      AppConfig.env("DATABASE_PATH", "./data/devflow.db")
-    );
+  /** Demo/dev database — the default (and only sanctioned) target for seed scripts. */
+  demoUrl(): string {
+    return AppConfig.env('DATABASE_URL', 'postgresql://devflow:devflow@localhost:5432/devflow');
   }
 
   /**
-   * Application DB path. In production (`next start`) this defaults to a
-   * dedicated file so seeded demo data can never leak into the production
-   * database; DATABASE_PATH overrides in every environment.
+   * Application database URL. In production (`next start`) this defaults to a
+   * dedicated database so seeded demo data can never leak into production;
+   * DATABASE_URL overrides in every environment.
    */
-  path(): string {
-    if (!AppConfig.env("DATABASE_PATH") && process.env.NODE_ENV === "production") {
-      return path.resolve(AppConfig.root, "./data/devflow.prod.db");
+  url(): string {
+    if (!AppConfig.env('DATABASE_URL') && process.env.NODE_ENV === 'production') {
+      return 'postgresql://devflow:devflow@localhost:5432/devflow_prod';
     }
-    return this.demoPath();
+    return this.demoUrl();
   }
 
-  /** Canonical DDL file (resolved from the repo root, not `process.cwd()`). */
-  schemaSqlPath(): string {
-    return path.resolve(AppConfig.root, "lib/db/schema.sql");
+  /**
+   * Test database URL (vitest globalSetup). TEST_DATABASE_URL overrides;
+   * defaults to the dockerized `devflow_test` database.
+   */
+  testUrl(): string {
+    return AppConfig.env('TEST_DATABASE_URL', 'postgresql://devflow:devflow@localhost:5432/devflow_test');
+  }
+
+  /**
+   * The database name portion of the demo URL — seed scripts refuse to run
+   * against anything else (AGENTS.md §1).
+   */
+  demoDatabaseName(): string {
+    return new URL(this.demoUrl()).pathname.replace(/^\//, '');
   }
 }
 
@@ -111,8 +117,8 @@ class WorkspaceConfig {
     // expand a leading `~` — path.resolve would otherwise treat it as a
     // literal directory name (e.g. `.env`'s `WORKSPACE_DIR=~/…` would put
     // worktrees inside the repo tree, where setup correctly refuses them)
-    const raw = AppConfig.env("WORKSPACE_DIR", "./workspaces");
-    const expanded = raw.startsWith("~") ? path.join(process.env.HOME ?? "", raw.slice(1)) : raw;
+    const raw = AppConfig.env('WORKSPACE_DIR', './workspaces');
+    const expanded = raw.startsWith('~') ? path.join(process.env.HOME ?? '', raw.slice(1)) : raw;
     return path.resolve(AppConfig.root, expanded);
   }
 }
@@ -124,7 +130,7 @@ export class AppConfig {
     return AppConfig.rootDir;
   }
 
-  static env(name: string, fallback = ""): string {
+  static env(name: string, fallback = ''): string {
     return (process.env[name] ?? fallback).trim();
   }
 
@@ -135,12 +141,22 @@ export class AppConfig {
   readonly secrets = new SecretsConfig();
 
   /**
+   * The public base URL agents reach this server on (step 08, `SERVER_PUBLIC_URL`).
+   * Cloud agents cannot reach `localhost`, so the agent-tools feature only
+   * advertises its tools when this is set — unset means the tools block is
+   * omitted and behavior is exactly the pre-step-08 fence path.
+   */
+  serverPublicUrl(): string {
+    return AppConfig.env('SERVER_PUBLIC_URL');
+  }
+
+  /**
    * Last-resort default agent model (the `DEFAULT_MODEL` env var).
    * Vendor-neutral: applies to whichever harness executes the run; per-run
    * selection and the `default_model` setting override it.
    */
   defaultModel(): string {
-    return AppConfig.env("DEFAULT_MODEL");
+    return AppConfig.env('DEFAULT_MODEL');
   }
 }
 

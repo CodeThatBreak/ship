@@ -1,77 +1,81 @@
-import "server-only";
+import 'server-only';
 
-import { JiraInstanceRow, type JiraInstance } from "../rows";
-import type { Database } from "../database";
-import type { RowGateway } from "../rows";
-import type { IntegrationSecretStore } from "../integrationSecretStore";
+import { JiraInstanceRow, type JiraInstance } from '../rows';
+import type { Database } from '../database';
+import type { IntegrationSecretStore } from '../integrationSecretStore';
 
-export type JiraInstanceMeta = Omit<JiraInstance, "token">;
+export type JiraInstanceMeta = Omit<JiraInstance, 'token'>;
 
+const metaSchema = JiraInstanceRow.omit({ token: true });
+
+/** Jira instances (cloud sites + self-hosted): base URL → credentials. */
 export class JiraInstanceStore {
   constructor(
     private readonly db: Database,
-    private readonly rows: RowGateway,
-    private readonly secrets: IntegrationSecretStore,
+    private readonly secrets: IntegrationSecretStore
   ) {}
 
-  listMeta(): JiraInstanceMeta[] {
-    return this.rows.all(
-      JiraInstanceRow.omit({ token: true }),
-      `SELECT id, name, base_url, email, created_at FROM jira_instances ORDER BY base_url`,
-    );
+  async listMeta(): Promise<JiraInstanceMeta[]> {
+    const rows = await this.db.prisma.jiraInstance.findMany({
+      orderBy: { baseUrl: 'asc' },
+      select: { id: true, name: true, baseUrl: true, email: true, createdAt: true },
+    });
+    const decoded: JiraInstanceMeta[] = [];
+    for (const raw of rows) {
+      const result = metaSchema.safeParse(raw);
+      if (result.success) decoded.push(result.data);
+    }
+    return decoded;
   }
 
-  get(id: string): JiraInstance | undefined {
-    const meta = this.listMeta().find((row) => row.id === id);
+  async get(id: string): Promise<JiraInstance | undefined> {
+    const metas = await this.listMeta();
+    const meta = metas.find(row => row.id === id);
     if (!meta) return undefined;
-    return { ...meta, token: this.secrets.readJiraToken(id) };
+    return { ...meta, token: await this.secrets.readJiraToken(id) };
   }
 
-  readToken(id: string): string {
+  readToken(id: string): Promise<string> {
     return this.secrets.readJiraToken(id);
   }
 
-  add(input: { name?: string | null; base_url: string; email: string; token: string }): JiraInstance {
-    const baseUrl = input.base_url.trim().replace(/\/+$/, "");
-    const id = this.db.uid("jri_");
-    const createdAt = this.db.now();
+  async add(input: { name?: string | null; baseUrl: string; email: string; token: string }): Promise<JiraInstance> {
+    const baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
+    const id = this.db.uid('jri_');
+    // one Date for the row and the return value (see gitlabInstanceStore)
+    const createdAt = new Date();
     const sealed = this.secrets.seal(input.token);
-    this.db.run(
-      `INSERT INTO jira_instances (id,name,base_url,email,token,created_at) VALUES (?,?,?,?,?,?)`,
-      id,
-      input.name ?? null,
-      baseUrl,
-      input.email.trim(),
-      sealed,
-      createdAt,
-    );
+    await this.db.prisma.jiraInstance.create({
+      data: { id, name: input.name ?? null, baseUrl, email: input.email.trim(), token: sealed, createdAt },
+    });
     return {
       id,
       name: input.name ?? null,
-      base_url: baseUrl,
+      baseUrl,
       email: input.email.trim(),
       token: input.token,
-      created_at: createdAt,
+      createdAt: createdAt.toISOString(),
     };
   }
 
-  update(
+  async update(
     id: string,
-    input: { name?: string | null; base_url?: string; email?: string; token?: string },
-    existing: JiraInstance,
-  ): void {
+    input: { name?: string | null; baseUrl?: string; email?: string; token?: string },
+    existing: JiraInstance
+  ): Promise<void> {
     const token = input.token || existing.token;
-    this.db.run(
-      `UPDATE jira_instances SET name=?, base_url=?, email=?, token=? WHERE id=?`,
-      input.name ?? existing.name,
-      (input.base_url ?? existing.base_url).trim().replace(/\/+$/, ""),
-      (input.email ?? existing.email).trim(),
-      this.secrets.seal(token),
-      id,
-    );
+    await this.db.prisma.jiraInstance.update({
+      where: { id },
+      data: {
+        name: input.name ?? existing.name,
+        baseUrl: (input.baseUrl ?? existing.baseUrl).trim().replace(/\/+$/, ''),
+        email: (input.email ?? existing.email).trim(),
+        token: this.secrets.seal(token),
+      },
+    });
   }
 
-  delete(id: string): void {
-    this.db.run(`DELETE FROM jira_instances WHERE id=?`, id);
+  async delete(id: string): Promise<void> {
+    await this.db.prisma.jiraInstance.deleteMany({ where: { id } });
   }
 }

@@ -1,20 +1,25 @@
 'use client';
 
-import { useMemo, useCallback, type ReactNode, type RefObject } from 'react';
-import { CircleAlertIcon, MessageCircleDashedIcon } from 'lucide-react';
+import { type ReactNode, type RefObject } from 'react';
 
 import type { ModelChoice } from '@/types/modelSpec';
 import type { NodeUiCapabilities } from '@/types/nodeCapabilities';
 import type { FeedEvent } from '../timeline';
-import type { ChatTab, ChatInputHandle } from '../types';
-import { errorMessageOf } from '@/hooks/fetchJson';
+import type { ChatTab, ChatInputHandle } from '../types/chat';
+import { errorMessageOf, errorCodeOf } from '@/hooks/fetchJson';
+import { useSettingsQuery } from '@/components/settings/hooks/useSettingsQuery';
+import { API_ERROR_CODE } from '@/constants/api';
 import { useChatComposer, type SendMutationFn } from '../hooks/useChatComposer';
 import { useChatFeed } from '../hooks/useChatFeed';
-import { TabStrip } from "@/components/shared/TabStrip";
 import ChatFeed from './ChatFeed';
 import ChatComposerForm from '../components/chatComposerForm/ChatComposerForm';
 import { ChatAction } from '../types/action';
-import { ACTION_TYPES } from '../constants/action';
+import { useActiveChatThread } from './hooks/useActiveChatThread';
+import { useChatPanelActions } from './hooks/useChatPanelActions';
+import ChatPanelHeader from './components/ChatPanelHeader';
+import ChatPanelThreads from './components/ChatPanelThreads';
+import ChatSendStatus from './components/ChatSendStatus';
+import ChatHarnessWarning from './components/ChatHarnessWarning';
 
 /**
  * The flow's chat rail: heading, transcript feed and the composer.
@@ -23,7 +28,7 @@ import { ACTION_TYPES } from '../constants/action';
  * without it the standard draft/send mechanics apply, unchanged. The
  * `tabs` seam (its sibling) splits the feed into the feature's conversation
  * threads — each tab carrying its own empty-state copy — rendered as the
- * generic shared TabStrip.
+ * generic shared ControlledTabs surface.
  */
 export default function ChatPanel({
   flowId,
@@ -54,6 +59,11 @@ export default function ChatPanel({
 
   aside,
   error,
+
+  /** node cancel handler — while `busy`, the composer's send button becomes
+   *  a stop button wired here (agentic nodes own their running state) */
+  onStop,
+  stopDisabled,
 
   sendMutationFn,
 }: {
@@ -96,22 +106,12 @@ export default function ChatPanel({
   aside?: ReactNode;
   error?: ReactNode;
 
+  onStop?: () => void;
+  stopDisabled?: boolean;
+
   sendMutationFn?: SendMutationFn;
 }) {
-  const activeThread = useMemo(() => {
-    if (!activeThreadId || !threads) return null;
-
-    return threads.find(t => t.id === activeThreadId);
-  }, [threads, activeThreadId]);
-
-  // the feed's thread filter (`messages.thread`): the marked-main tab is the
-  // unthreaded main conversation — that's ChatTab's contract ("absent (null)
-  // = single-transcript behavior", the run/event trail included); every other
-  // tab's id IS the thread key that isolates its refinement conversation. An
-  // active id with NO matching tab (the branch-less plan rail renders no tab
-  // strip at all) must fall back to the main conversation — filtering under a
-  // phantom thread id would hide both the messages and the run/event trail.
-  const feedThread = activeThread ? ((activeThread.main ? null : activeThreadId) ?? null) : null;
+  const { activeThread, feedThread } = useActiveChatThread(threads, activeThreadId);
 
   const {
     sendMessageMutation,
@@ -140,82 +140,68 @@ export default function ChatPanel({
     busy,
   });
 
-  // the rail-owned action routing (AGENTS §2.4: no feature forks inside the
-  // composer): SET_MODEL is the generic rail's model pick; feature-owned
-  // actions (the plan's THREAD_CHANGED) flow to the panel's `onAction` seam
-  const handleAction = useCallback(
-    (action: ChatAction) => {
-      if (action.type === ACTION_TYPES.SET_MODEL) {
-        setModelChoice?.(action.payload.model);
-        return;
-      }
-      if (action.type === ACTION_TYPES.DRAFT_CHANGED) {
-        resetSendError();
-      }
-      onAction?.(action);
-    },
-    [onAction, setModelChoice, resetSendError]
-  );
+  const { handleAction, onThreadChange, onSend } = useChatPanelActions({
+    onAction,
+    setModelChoice,
+    resetSendError,
+    sendMessageMutation,
+  });
 
-  const onThreadChange = useCallback(
-    (threadId: string) => {
-      handleAction({ type: ACTION_TYPES.THREAD_CHANGED, payload: { threadId } });
-    },
-    [handleAction]
-  );
-
-  // the composer's send target: the feature's `sendMutationFn` when given
-  // (it receives the draft text with the current model pick and thread),
-  // else the rail's standard chat send
-  const onSend = useCallback((draft: string) => sendMessageMutation(draft), [sendMessageMutation]);
+  // A connected agent harness is what runs a send; without one a model pick
+  // and a run button are both meaningless (Settings → Integrations → Harness).
+  // The cached settings query is the same source the harness tab reads. While
+  // it is still unknown we stay permissive — a transient fetch failure must
+  // not lock the composer; the backend remains the authority on a real run.
+  const { settings } = useSettingsQuery();
+  const harnessAdded = settings ? settings.status.cursorApiKeySet : true;
+  // an explicit `canSend` from a feature still gates on top of harness presence
+  const effectiveCanSend = (canSend ?? true) && harnessAdded;
 
   const sendFailureMessage = errorMessageOf(sendMutationError);
+  const sendSkipped = errorCodeOf(sendMutationError) === API_ERROR_CODE.SKIPPED_DUPLICATE_TRIGGER;
+
+  const chatFeed = (
+    <ChatFeed
+      rows={rows}
+      loading={messagesLoading}
+      errorText={messagesError?.message}
+      onRetry={refetchMessage}
+      awaitingReply={awaitingReply}
+      nodeLabel={nodeLabel}
+      emptyTitle={activeThread?.emptyTitle}
+      emptyDescription={activeThread?.emptyDescription}
+    />
+  );
 
   return (
     <div className="flex h-full min-h-0 flex-col">
-      {/* panel heading — a configured panel title replaces the generic agent label */}
-      <div className="shrink-0 flex items-center gap-2 pl-1 pr-4.5 pb-2.5">
-        <MessageCircleDashedIcon className="size-4 shrink-0 text-muted-foreground" />
-        <h2 className="m-0 text-[13.5px] font-semibold leading-none">Chat</h2>
-        <span className="truncate text-[11px] text-muted-foreground">
-          {threads && activeThread ? activeThread.label : (capabilities?.panelTitle ?? `${nodeLabel} agent`)}
-        </span>
-      </div>
-
-      <TabStrip
-        items={threads ?? []}
-        active={activeThreadId}
-        onSelect={onThreadChange}
-        label="Conversation tabs"
-        className="shrink-0 pl-1 pr-4.5 pb-2"
-      />
-
-      <ChatFeed
-        rows={rows}
-        loading={messagesLoading}
-        errorText={messagesError?.message}
-        onRetry={refetchMessage}
-        awaitingReply={awaitingReply}
+      <ChatPanelHeader
+        threads={threads}
+        activeThread={activeThread}
+        capabilities={capabilities}
         nodeLabel={nodeLabel}
-        emptyTitle={activeThread?.emptyTitle}
-        emptyDescription={activeThread?.emptyDescription}
       />
 
-      {sendFailureMessage && (
-        <p role="alert" className="shrink-0 flex items-center gap-1.5 pl-4 pr-4 pb-1 text-[11px] text-destructive">
-          <CircleAlertIcon className="size-3 shrink-0" />
-          {sendFailureMessage}
-        </p>
-      )}
+      <ChatPanelThreads threads={threads} activeThread={activeThread} onThreadChange={onThreadChange}>
+        {chatFeed}
+      </ChatPanelThreads>
+
+      {/* send feedback and the harness warning sit directly above the composer */}
+      <ChatSendStatus skipped={sendSkipped} failureMessage={sendFailureMessage} />
+
+      {!harnessAdded ? <ChatHarnessWarning /> : null}
 
       <ChatComposerForm
         aside={aside}
         error={error}
         caption={caption}
         loading={loading}
-        canSend={canSend}
+        canSend={effectiveCanSend}
+        canSelectModel={harnessAdded}
         canReset={canReset}
         sending={isSendingMessage}
+        onStop={busy ? onStop : undefined}
+        stopDisabled={stopDisabled}
         draft={initialDraft}
         sendLabel={sendLabel}
         modelChoice={modelChoice}

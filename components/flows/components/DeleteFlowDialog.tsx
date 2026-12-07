@@ -1,4 +1,4 @@
-"use client";
+'use client';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -8,10 +8,10 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import { Spinner } from "@/components/ui/spinner";
-import { Trash2 } from "lucide-react";
-import type { FlowSummary } from "@/types/flows";
+} from '@/components/ui/alert-dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Trash2 } from 'lucide-react';
+import type { FlowSummary } from '@/types/flows';
 
 /**
  * Delete confirm: styled AlertDialog (not the native confirm). The destructive
@@ -32,14 +32,18 @@ export function DeleteFlowDialog({
   onClose: () => void;
 }) {
   return (
-    <AlertDialog open={flow != null} onOpenChange={(v) => { if (!v) onClose(); }}>
+    <AlertDialog
+      open={flow != null}
+      onOpenChange={v => {
+        if (!v) onClose();
+      }}
+    >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete flow for “{flow?.task_key}”?</AlertDialogTitle>
+          <AlertDialogTitle>Delete flow for “{flow?.taskKey}”?</AlertDialogTitle>
           <AlertDialogDescription>
-            The whole flow is removed: nodes, runs, comments, events and any
-            fanned-out step sub-flows. The local worktree (if any) is deleted
-            too. This cannot be undone.
+            The whole flow is removed: nodes, runs, comments and events. The local worktree (if any) is deleted too.
+            This cannot be undone.
           </AlertDialogDescription>
         </AlertDialogHeader>
         {errorMessage ? (
@@ -49,11 +53,7 @@ export function DeleteFlowDialog({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel onClick={onClose}>Cancel</AlertDialogCancel>
-          <AlertDialogAction
-            variant="destructive"
-            onClick={() => flow && onConfirm(flow)}
-            disabled={busy}
-          >
+          <AlertDialogAction variant="destructive" onClick={() => flow && onConfirm(flow)} disabled={busy}>
             {busy ? <Spinner /> : <Trash2 size={13} />} Delete flow
           </AlertDialogAction>
         </AlertDialogFooter>

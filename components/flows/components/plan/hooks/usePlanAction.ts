@@ -2,7 +2,7 @@ import { useReducer } from 'react';
 
 import { ACTION_TYPES } from '../constants/action';
 
-import { useFlowMutation } from "../../../mutations/useFlowMutation";
+import { useFlowMutation } from '../../../hooks/useFlowMutation';
 
 import type { Action } from '../types/action';
 
@@ -26,9 +26,7 @@ export function usePlanAction(flowId: string) {
         break;
       }
 
-      case ACTION_TYPES.SELECT_VERSION:
-      case ACTION_TYPES.TOGGLE_BRANCH:
-      case ACTION_TYPES.COLLAPSE_BRANCH: {
+      case ACTION_TYPES.SELECT_VERSION: {
         dispatch(action);
         break;
       }

@@ -1,7 +1,7 @@
-"use client";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { queryKeys } from "@/constants/queryKeys";
-import { patchSettings } from "../../queries";
+'use client';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '@/constants/queryKeys';
+import { patchSettings } from '../../queries';
 
 /**
  * Set or clear the Cursor API key (empty string disconnects). The key lives
@@ -12,7 +12,7 @@ export function useUpdateCursorApiKey() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: async (apiKey: string) => {
-      await patchSettings({ cursor_api_key: apiKey });
+      await patchSettings({ cursorApiKey: apiKey });
     },
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.settings }),
   });

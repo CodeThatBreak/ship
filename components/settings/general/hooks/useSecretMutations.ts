@@ -1,6 +1,6 @@
-"use client";
-import { useCallback } from "react";
-import { usePatchSettings } from "./usePatchSettings";
+'use client';
+import { useCallback } from 'react';
+import { usePatchSettings } from './usePatchSettings';
 
 /** Optional per-call callbacks, same shape TanStack `mutate` accepts. */
 type SecretHandlers = {
@@ -27,7 +27,7 @@ export function useSecretMutations() {
     (entries: Record<string, string | null>, handlers?: SecretHandlers) => {
       mutate({ secrets: entries }, handlers);
     },
-    [mutate],
+    [mutate]
   );
 
   /** Upsert one secret: `{ secrets: { [name]: value } }`. */
@@ -35,7 +35,7 @@ export function useSecretMutations() {
     (name: string, value: string) => {
       patchSecrets({ [name]: value });
     },
-    [patchSecrets],
+    [patchSecrets]
   );
 
   /** Delete one secret: `{ secrets: { [name]: null } }`. */
@@ -43,7 +43,7 @@ export function useSecretMutations() {
     (name: string) => {
       patchSecrets({ [name]: null });
     },
-    [patchSecrets],
+    [patchSecrets]
   );
 
   return { patchSecrets, upsert, remove, isPending: patch.isPending };

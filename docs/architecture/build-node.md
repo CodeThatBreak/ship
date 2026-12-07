@@ -3,81 +3,59 @@ node_key: build
 kind: builtin
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-01
+last_reviewed: 2026-11-30
 ---
 
 # Build node
 
 ## Summary
 
-The build node turns the approved plan into code: it runs a coding agent against the plan, pushes a feature branch (in a local git worktree or a cloud checkout), publishes a `diff` artifact, and gates on developer approval. Approval is a built-in chain action (`approve_build`) that creates the merge request — with a bounded commit-fix agent on push rejection — and hands off to the pipeline gate. Multi-branch plans build as sequential per-branch runs tracked in the `branches` table.
-
-The node is also the SDLC fan-out point: when its `fanout_mode` knob (or the plan's published execution / `splitResolution`) calls for steps, the `StepFlowManager` spawns one child flow per plan step running the sibling `step_build` def, and each approved step merges back onto the parent's integration branch through the `MergeArena`. This doc covers that fan-out runtime; the plan side of split publication is in [`plan-node.md`](./plan-node.md).
+The built-in build node turns the single approved plan into code: one build run on one git branch (in a local git worktree or a cloud checkout), a published `diff` artifact, and one flow-level merge request. MR creation is the build's declared `afterApproval` / `afterSuccess` effect (`SdlcChain.mrCreateSequence`): when the flow's approval gate is on, a generic `approve_node` ("Accept & create MR") dispatches it; when the gate is off, it runs automatically the moment the build succeeds — with a bounded commit-fix agent on push rejection either way — and hands off to the pipeline gate. Plans are not decomposed into branches, and the build does not create or enumerate `Branch` fact rows; those rows remain generic state for declarative agents.
 
 ## Capabilities contract
 
-| Field | Value | UI / engine effect |
-|-------|--------|-------------------|
-| `refinable` | `true` | Chat rail is shown; a message reruns the build with the text as `feedback` (the `build_refine` prompt). |
-| `chatMode` | — | Generic `NodeChat` rail (refine / converse toggle). |
-| `promptNode` | — | Prompt preview reads `previewPrompt` via `GET /prompt?node=build` directly. |
-| `panelTitle` | `Code changes` | Panel header title (`Step changes` on the `step_build` child def). |
+| Field        | Value          | UI / engine effect                                                                                      |
+| ------------ | -------------- | ------------------------------------------------------------------------------------------------------- |
+| `refinable`  | `true`         | Chat rail is shown; a message reruns the build with the text as `feedback` (the `build_refine` prompt). |
+| `chatMode`   | —              | Generic `NodeChat` rail (refine / converse toggle).                                                     |
+| `promptNode` | `build`        | Prompt preview reads `previewPrompt` via `GET /prompt?node=build` directly.                             |
+| `panelTitle` | `Code changes` | Panel header title.                                                                                     |
 
 Engine-only (not serialized to UI):
 
-- `builtinApproval: true` — approval uses `approve_build` (the MR-creation chain), never generic `approve_node`.
 - `chainRole: build` — the SDLC chain resolves the build role by key.
-- `fanoutOutput: DEFAULT_FANOUT_OUTPUT` — the aggregate shape (`{steps: [{id, title, status, branch?, artifact_id?, output?}]}`) published when the node fans out.
-- `mergeBack` — only on `step_build`: `mergeArena.mergeStepBranch(args)`; it marks the def a "code child" for the fan-out manager.
-- `childTemplateId()` → `tpl_step_build` — the build def's seeded fallback fan-out child.
+- Approval is the generic gate, not a build capability: `BuildFinalizer`, refine and recovery return `done`, and the central outcome policy holds the build at `awaiting_approval` only when the flow's `wait_for_approval` flag is on (the seeded SDLC template defaults the flag ON for build nodes). MR creation is registered for BOTH lifecycles (`afterSuccess` gate-off / `afterApproval` gate-on).
 - `edges: [[pipeline, "next"]]`, `order: 20` — graph position between plan and pipeline.
 
 ## User-visible phases
 
 ### Phase 1 — Build running
 
-- **Entry:** Plan approved (`approve_plan` advances into build); the approved plan artifact is the run input.
+- **Entry:** The plan finalized — `PlanFinalizer` marked the latest plan artifact approved and released the plan → build edge (via the generic approval when the plan's gate is on, automatically when it is off); the approved plan artifact is the run input.
 - **Surface:** Panel running state (`Agent is implementing the plan…`) plus the event feed; the plan checklist turns green as the agent reports progress.
 - **Action:** None required; chat can steer (Phase 4).
-- **Outcome:** Branch pushed, `diff` artifact saved, node `awaiting_approval`. A multi-branch plan produces sequential per-branch runs (topo-sorted by `dependsOn`); each branch row moves `pending` → `building` → `awaiting_approval`.
+- **Outcome:** Branch pushed, `diff` artifact saved, `flows.mr_branch` set. The node rests on the gate's terminal — `awaiting_approval` when the flow's approval flag is on, `done` when it is off (the MR-create sequence then dispatches on its own). Exactly one build run materializes from the approved plan; no plan-branch rows or per-branch runs are created.
 
-### Phase 2 — Diff review and approval
+### Phase 2 — Diff review and approval (gate on)
 
-- **Entry:** Node (or a branch row) `awaiting_approval`.
-- **Surface:** `BuildView` — latest `diff` artifact, per-branch cards with status chips and MR links.
-- **Action:** `Accept & create MR` (single branch, per-branch, or `Accept all & create MRs`) → `approve_build` with optional `branch`.
-- **Outcome:** Node `approved`; the chain creates MRs (bounded commit-fix agent on hook rejection, `max_commit_fix_attempts`, default 2). Failure emits `mr_failed` and reverts to `awaiting_approval` — the button becomes a retry. Success advances to the pipeline gate.
+- **Entry:** Node `awaiting_approval` (the flow's `wait_for_approval` flag is on).
+- **Surface:** `BuildView` — latest `diff` artifact, plan-step progress, usage, and one footer approval action.
+- **Action:** `Accept & create MR` → generic `approve_node` with the build node's key; no branch selector or branch payload.
+- **Outcome:** Node `approved`; the `afterApproval` effect starts the MR-create sequence — one flow-level MR (bounded commit-fix agent on hook rejection, `max_commit_fix_attempts`, default 2). Failure emits `mr_failed` and hands back: the node returns to `awaiting_approval` (gate on — the button becomes a retry) or transitions to `failed` (gate off — Retry, no approval prompt). Success advances to the pipeline gate.
 
-### Phase 3 — Fan-out (steps mode)
+### Phase 3 — Automatic MR creation (gate off)
 
-- **Entry:** `fanout_mode: steps`, or `from-plan` with the plan meta's `execution: "steps"` (or a `split_consume: source`/`per-unit` resolution from the plan's `splitResolution`), with pending plan steps.
-- **Surface:** `FanoutStepList` replaces the checklist: one card per step with state chip, branch, cost/duration rollup, and `Approve` / `Retry` / `Skip` / open-sub-flow actions.
-- **Action:** Per-step approve → merge-back; skip → step done (`completed_by: 'skipped'`), child cancelled, step branch deleted.
-- **Outcome:** Each step child builds its own branch; approval runs merge-back (below). When all steps resolve, the parent publishes the aggregate output plus per-integration-branch `diff` artifacts and returns to `awaiting_approval` — the final `approve_build` creates the MR.
+- **Entry:** Node `done` with the approval flag off; no MR exists yet.
+- **Surface:** `BuildView` renders the same "Creating the merge request…" busy state while the sequence runs.
+- **Action:** None — the `afterSuccess` effect dispatches `mr_create` automatically (journaled through the jobs table, deduped per flow).
+- **Outcome:** Same as Phase 2's success path: one flow-level MR, then the build → pipeline edge advances. A budget-exhausted commit-fix loop fails the node visibly (`mr_failed` + `mrFail` transition → `failed`); a job-less, MR-less `done` build is reverted to `failed` by the reconciler (`DoneHandler`).
 
 ### Phase 4 — Chat refine
 
 - **Entry:** Any time after a build agent exists (or none — see guards).
 - **Surface:** Chat rail.
 - **Action:** Send a message → rerun with `feedback` (refine mode) or a read-only question (converse mode).
-- **Outcome:** Follow-up run on the same branch, new `diff` artifact (meta carries `feedback`), node back to `awaiting_approval`.
-
-### Merge-back lifecycle (step children)
-
-```mermaid
-flowchart TD
-  A[step child awaiting_approval] -->|approve_build on child / approve_fanout_step on parent| B[claim step: completed_by = merge]
-  B --> C[MergeArena: merge --no-ff step branch into integration branch, push, delete step branch]
-  C -->|merged| D[step done by merge · child closed · worktree swept]
-  C -->|conflict or rejected| E{attempts within max_merge_fix_attempts?}
-  E -->|yes| F[merge-fix agent repairs the step branch] --> C
-  E -->|no| G[step failed — visible on parent card]
-  C -->|failed: infra| G
-  G -->|retry_fanout_step| B
-  D --> H{all steps resolved?}
-  H -->|yes| I[parent aggregate published · awaiting_approval]
-  I -->|approve_build| J[MR creation chain → pipeline gate]
-```
+- **Outcome:** Follow-up run on the same branch, new `diff` artifact (meta carries `feedback`); the node returns to the gate's terminal (`awaiting_approval` when the flow's gate is on, `done` when off).
 
 ## UI architecture
 
@@ -85,16 +63,16 @@ flowchart TD
 
 `components/flows/panels/panelFactory.tsx`:
 
-- Panel: `node.type === 'build'` → `BuildView`; `step_build` child flows resolve to the same `BuildView`.
+- Panel: `node.type === 'build'` → `BuildView`.
 - Chat: `capabilities.refinable` (no `chatMode`) → generic `NodeChat`.
 
 ### Panel (`BuildView`)
 
-- Reads `node.artifacts` (kind `diff`), `flow.branches`, `flow.planSteps` from the panel context; no own fetching beyond `ArtifactLoader`.
-- Single-branch: latest diff, footer approve button, `mr_failed` error alert derived from the event stream (`mrErrorFor`).
-- Multi-branch: per-branch cards (status chip, MR link, per-branch approve), `Accept all & create MRs` when every branch awaits.
-- Fanned out: `FanoutStepList` (via `FanoutStepCard`) replaces `PlanSteps`; approve is disabled while the step's `mergeStatus` is `running` / `conflict` / `rejected` / `failed`.
-- Busy state: `approved` without `mr_url` renders a "Creating the merge request" spinner until the MR exists.
+- Reads `node.artifacts` (kind `diff`), `flow.planSteps`, the flow-level MR fields, and events from the panel context; no own fetching beyond `ArtifactLoader`.
+- `Code diff`: latest diff; `Steps`: checklist progress; `Usage`: run usage. The footer has one approve button and an `mr_failed` error/retry alert derived from the event stream (`mrErrorFor`). The approve affordance shows while the node is `awaiting_approval`; when the gate is off and the node rests at `done` with no MR yet, the view recognizes the automatic MR path and shows the "Creating the merge request" busy state instead (`useBuildView.creatingMr`).
+- A pending, never-run build (`useBuildView.canStartBuild`) offers a **Start build** button opening the build input dialog — a required Plan textarea plus an optional monospace branch-fact name — dispatching `run_node` with `{ plan, branchName }`; the footer's empty state names the levers ("No build yet — approve a plan in the Plan panel, or start one here with a plan.").
+- There are no per-plan-branch cards, branch pickers, per-branch approve actions, or “accept all” action.
+- Busy state: `approved` — or `done` with no MR yet (the approval-off automatic path) — renders a "Creating the merge request" message until the MR exists.
 
 ### Chat rail
 
@@ -102,145 +80,140 @@ Generic `NodeChat`: refine sends rerun the node with the message as `feedback`; 
 
 ### Async states
 
-- Running: `PanelShell` `runningLabel`; MR creation: inline spinner alert.
+- Running: `PanelShell` `runningLabel`; MR creation: footer busy message.
 - Diff loading: `ArtifactLoader`; empty: `EmptyHint` ("No changes yet.").
 - Worktree badges (flows list): `useWorktreeStatus` polls `GET /api/flows/worktree-status` every 5 s with `keepPreviousData` (dirty / ahead / behind per local flow).
 
 ### Key files
 
-- `components/flows/panels/views/BuildView.tsx`
-- `components/flows/panels/FanoutStepList.tsx`, `components/flows/panels/FanoutStepCard.tsx`
-- `components/flows/panels/NodeChat.tsx`, `components/flows/panels/panelFactory.tsx`
+- `components/flows/panels/views/components/BuildView.tsx`, `views/components/build/` (hook, types, input dialog)
+- `components/flows/panels/components/node/NodeChat.tsx`, `components/flows/panels/panelFactory.tsx`
 - `components/flows/hooks/useWorktreeStatus.ts`
 
 ## Backend architecture
 
 ### Node class
 
-`BuildNode` (`lib/engine/nodes/kinds/build/buildNode.ts`) extends `AgentRunNode<BuildInput, BuildOutput>`; key `build`. `StepBuildNode` (`stepBuildNode.ts`, key `step_build`) is a sibling def — it extends the same tier and composes the shared machinery instead of subclassing the parent.
+`BuildNode` (`lib/engine/nodes/kinds/build/buildNode.ts`) extends `AgentRunNode<BuildInput, BuildOutput>`; key `build`.
 
 ### Collaborators
 
-- `BuildRunSupport` — branch naming, worktree binding, result-branch detection, `diff` artifact writes (shared by both defs).
-- `BranchStore` (`branchStore`) — `branches` table rows: status/MR updates, run tagging for per-branch cost.
-- `StepFlowManager` (`stepFlows`) — fan-out gate, expansion, scheduling, rollup, approvals, merge-back loop.
-- `MergeArena` (`mergeArena`) — the serialized git merge/push/delete behind `mergeBack`.
-- `SplitManager` (`splitManager`) — `split_consume: per-unit` consumer runtime (split children).
+- `BuildTriggerPlanner` — validates the approved plan artifact and materializes exactly one build run, carrying the plan run's model into it.
+- `BuildPromptAssembler` — composes the whole-plan prompt, checklist context, and build-progress contract.
+- `BuildFinalizer` — applies checklist progress, records the result branch on the flow, writes the `diff` artifact, and returns the `done` outcome (the central approval policy turns it into the hold when the gate is on). It does not upsert a `Branch` row or tag the run with a branch id.
+- `BuildRunSupport` — branch naming, worktree binding, result-branch detection, and `diff` artifact writes.
+- `BranchStore` (`branchStore`) — generic branch-fact persistence and named-fact lookup for declarative agents and commit-fix targeting; it is not a plan-decomposition store.
 - `planSteps` — checklist reads (`markdown`) and `build-progress` application (`markDone`).
-- `prompts` (PromptLibrary), `branchNamer`, `worktreeManager`, `mcpSourcesOf` — prompt assembly, naming, local checkouts, ambient MCP config.
+- `prompts` (PromptLibrary), `branchNamer`, `worktreeManager`, `mcpSourcesOf` — prompt assembly, naming, local checkouts, and ambient MCP config.
 
 ### Run lifecycle (`run`)
 
-1. `triggerRuns(ctx)`: a split child consumes its unit from `trigger_payload` (`triggerInput`); otherwise the latest `plan` artifact is required ("no plan to build — approve the plan first"). Multi-branch plan metas topo-sort into one run per branch with `before`/`after` hooks maintaining branch rows.
-2. `run(ctx, input, config)`: `feedback` present → `refine`. Otherwise compose the prompt (instructions + scoped plan + checklist block with the `build-progress` contract; the `prompt_body` knob folds in), bind the worktree, and `execute` the agent on the computed branch.
-3. `finalizeBuild`: apply `build-progress` to the checklist, resolve the pushed branch (worktree HEAD locally, agent-reported in cloud), set `flows.mr_branch`, upsert the branch row (`gitBranch`, `tagRun`), save the `diff` artifact, return `awaiting_approval`.
-4. Orphaned runs (restart mid-build) recover via `recover` / `recoverBranch`: rebuild the `diff` artifact from the branch and re-gate.
+1. `triggerRuns(ctx)`: the plan-node artifact is the plan source when one exists; with no artifact, the node template's `input_map.plan` (evaluated over the flow context) materializes the run instead — the artifact always wins over the map (the map is the fallback, never the override). With neither source the run fails typed, naming the levers: "no plan to build yet — approve a plan first, or feed one via the build node's input_map (template editor)". A corrupt plan meta is a typed failure; exactly one build run is materialized, carrying the plan run's validated model when the artifact supplied it (a mapped plan carries no plan-run model).
+2. `run(ctx, input, config)`: `feedback` present → `refine`. Otherwise compose the prompt (instructions + whole plan + checklist block with the `build-progress` contract; the `prompt_body` knob folds in), then resolve the branch: a named `input.branchName` selects the branch — the named branch fact's git branch, resolved through the same typed guard the refine/commit-fix path uses (an unknown fact or a fact without a git branch fails with copy naming the fact, e.g. `branch fact "X" has no git branch — cannot build on it`); with no `branchName`, one computed `branch_pattern` branch (the SDLC path). Bind the worktree (cloud mode starts from the fact's ref on a named-branch build, the default ref on a computed one), and `execute` the agent on that branch.
+3. `BuildFinalizer.finalize`: apply `build-progress` to the checklist, resolve the pushed branch (worktree HEAD locally, agent-reported in cloud; on a named-branch build the recorded branch is the named fact's git branch outright — `input.branchName ? gitBranch : detected`), set `flows.mr_branch`, save the `diff` artifact (its meta carries the branch), and return `done` (held at `awaiting_approval` by the central gate when the flow's flag is on). It does not upsert a `Branch` row or tag the run with a branch id.
+4. Orphaned runs (restart mid-build) recover via `recover` / `recoverBranch`: the branch is the recorded input's `branchName` fact ref when one resolves (re-resolved through the store; every miss — no blob, absent field, ref-less fact — falls back to the agent-reported branch or the flow's build branch, never a recovery crash), and the `diff` artifact is rebuilt before the node re-gates.
 
 ### Chat lifecycle (`chat` / `converse`)
 
-No override: the default `AgentRunNode.chat` reruns the node with the message mapped into `feedback` (`build_refine` prompt, `followUpOn` the recorded agent). With no prior agent, the refine degenerates into a full build of the latest plan plus a "Developer note".
+The first turn on a never-run node probes plan materializability (the plan-node artifact **or** the node template's `input_map.plan`): a plan is materializable → the message runs as the editable build prompt body against it; nothing is materializable → the turn answers the neutral `BUILD_CHAT_HINT` ("No plan to build yet — approve a plan in the Plan panel, or feed one via the build node's input_map (template editor) or the panel's plan input.") with **no claim and no run** — the planless first turn never 500s. Later turns use the default `AgentRunNode.chat` path: rerun with the message mapped into `feedback` (`build_refine` prompt, `followUpOn` the recorded agent). With no prior agent, refine refuses loudly when no plan artifact exists (`build refine has no build agent to follow up on and no approved plan to build from — start a build first`) — it never builds from an empty plan; with a plan it runs a full build plus a "Developer note". A named `branchName` is accepted for an internal commit-fix run against an established branch fact (and for a whole build — see Run lifecycle); it is not a plan-branch choice.
+
+The reply envelope never holds a live build run: the finalizer's fence parse swallows everything, so an `AgentReplySignal` can only surface through recovery's restart-window replay (`recover` replays a recorded reply envelope as the hold, never `manual`).
 
 ### Approval and advance
 
-`approve_build` → `flowEngine.approveBuild`: on a step child flow it routes to `stepFlows.approveChildStep` (merge-back; approve ≠ MR); on a parent it runs `SdlcChain.approveBuild` — mark `approved`, create MRs via `mergeRequests.createWithFixes` (bounded commit-fix), then `advanceFrom(build)` onto the build → pipeline edge. Fan-out parents reach this only after the aggregate approval.
+The build never has a bespoke approval path. `BuildFinalizer` publishes `done` through the single `applyOutcome` door; when the flow's `wait_for_approval` flag is on, the central policy holds the node at `awaiting_approval` and the generic `approve_node` action (`flowEngine.approvals.approveNode` → the `approve` transition) releases it — its label stays **Accept & create MR**. Either way (`afterApproval` gate-on, `afterSuccess` gate-off), the effect registry dispatches **`SdlcChain.mrCreateSequence`**: `MergeRequestService.createWithFixes` creates or reuses one MR from `flows.mr_branch` (bounded commit-fix on push rejection), persists `mr_url` / `mr_iid` / `gitlab_project_id` on the flow, and the build → pipeline edge advances. The enqueue payload carries the build's recorded `branchName` when one was named (the named-MR path: `create` reuses the branch's open MR instead of duplicating it and upserts the named branch-fact row; the SDLC chain always records `branchName: null`, so the payload simply omits the field there — byte-identical). The enqueue payload carries the flow's gate as an `approvalRequired` snapshot — the handler's exhausted-fix terminal (`mrHandback` → `awaiting_approval` gate-on, `mrFail` → `failed` gate-off; pre-cutover payloads without the field default to gate-on) and the commit-fix handback target (`commitFix` claims from `approved` AND `done`) both read that snapshot, never the live graph. MR creation never enumerates `Branch` rows; named branch-fact MR creation belongs to the declarative `create_change_request` verb.
 
-### Fan-out runtime
+### Branch naming
 
-- **Gate:** `StepFlowManager.gate` resolves the mode from `fanout_mode` and the plan's published `execution` meta (explicit knob overrides are event-logged); `whole-wrap` wraps native output as a single-entry aggregate.
-- **Expand:** one child flow per pending step without `sub_flow_id`; child template = `fanout_child` knob → def fallback `tpl_step_build` → hidden auto-wrap. Trigger payload `{plan, step, siblings, parentNodeKey, workNodeKey}` persists on the child; sibling lists refresh with live states at each start.
-- **Scheduling:** `advance` starts children up to `fanout_parallel_max` (default 1, sequential); a slot is held while a child is `running` or `awaiting_approval`; candidates must be file-disjoint from earlier in-flight siblings (empty `files` ⇒ overlap); a failed earlier code sibling stalls overlapping later ones.
-- **Branch naming:** built-in `{prefix}/{slug}-{flowIdSuffix}` (`feature`/`bugfix` prefix from the ticket type), `branch_pattern` knob tokens `{prefix} {slug} {ticket} {id} {suffix}`. Integration branches use the parent build's pattern with the plan-branch suffix; step branches are `<integration>-sN` (position within the branch group). Step children inherit their branch pre-assigned on `flows.mr_branch`.
-- **Merge-back:** `approveChildStep` claims the step (`completed_by: 'merge'`) and loops `mergeArena.mergeStepBranch`. The arena serializes per parent flow, writes a durable `step_merges` row before any git op, merges `--no-ff` in a dedicated clone under `workspaces/arenas/<parentFlowId>`, pushes with `-o ci.skip` (plain fallback), and deletes the step branch. `MergeBackResult`: `merged` (with `stale` when the base diverged — repaired by merge, never rebase), `conflict` / `rejected` (repairable code states → bounded merge-fix agent via `runNode` feedback, budget `max_merge_fix_attempts`, default 2), `failed` (infra or budget exhausted → failed-visible; `retry_fanout_step` resumes the loop). Restart reconcile resumes `running`/`conflict` rows via `resumePendingMerge`.
-- **Rollup:** when every linked child resolves, the parent publishes `{steps, branch?, latestArtifact?, branchArtifacts?}` (validated against `DEFAULT_FANOUT_OUTPUT`), saves per-integration-branch `diff` artifacts (meta `fanout: true`), and finishes at `awaiting_approval`.
-- **Split runtime:** `SplitManager` serves `split_consume: per-unit` (and `source` when the plan's `splitResolution` recommends it): one child flow per `SplitUnit` (`{key, title, dependsOn, target?, item}`), scheduled by declared `dependsOn` plus `split_parallel_max`, targets resolved by `flowSplitTargetLookup` (node key vs `node_templates` row; ambiguity throws `SplitTargetError`), cycles detected by `detectUnitCycle`. A build running as a split child reads its unit in `triggerInput` — the same `{name, title, scope, plan}` shape as multi-branch `triggerRuns`.
+Built-in `{prefix}/{slug}-{id}` (`feature`/`bugfix` prefix from the ticket type; `{id}` is the final six characters of the flow id). The `branch_pattern` knob accepts exactly `{prefix}`, `{slug}`, `{ticket}`, and `{id}`. There is no `{suffix}` token.
+
+### Standalone-build posture
+
+The build composes into standalone (non-SDLC) templates; the details live in [`build-standalone-flows.md`](./build-standalone-flows.md):
+
+- **Plan levers.** The trigger path falls back to the node template's `input_map.plan` when no plan-node artifact exists (the artifact always wins); the panel's build input dialog dispatches `run_node` with an explicit `input.plan` (plus an optional `branchName` fact).
+- **Entry-build lint.** An entry-position build node with an `auto` trigger and no `input_map.plan` mapping is blocked at template save/validate/import — a plan-less auto entry build would otherwise fail at every flow creation (`an entry auto build has no plan source — put a plan node upstream, or feed plan via the node's input_map`).
+- **Gateless MR-create.** With no pipeline gate node, `mrCreateSequence` enqueues `mr_create` with null gate/review keys, the flow-level MR still lands, and `advanceFrom` finds no edge — the flow stays `active` and the poller covers the MR; the old `no pipeline gate node` throw (which reverted every finished build to `failed`) is gone.
+- **Always-MR stance.** The kind-level `afterSuccess`/`afterApproval` effect plus the reconciler's DoneHandler matrix mean a build node always intends one flow-level MR; MR-less code-change work belongs to declarative agent nodes, not to an `mr_enabled` knob.
 
 ### Key files
 
-- `lib/engine/nodes/kinds/build/buildNode.ts`, `stepBuildNode.ts`, `buildRunSupport.ts`, `branchStore.ts`, `schema.ts`
-- `lib/engine/runtime/fanout/stepFlowManager.ts`, `lib/engine/runtime/fanout/mergeArena.ts`
-- `lib/engine/runtime/split/splitManager.ts`, `lib/engine/nodes/shared/split.ts`, `lib/engine/nodes/shared/splitLookup.ts`
-- `lib/engine/nodes/shared/capabilities.ts` (`MergeBackResult`), `lib/engine/nodes/chains/sdlcChain.ts` (`approveBuild`)
+- `lib/engine/nodes/kinds/build/buildNode.ts`, `buildTriggerPlanner.ts`, `buildPromptAssembler.ts`, `buildFinalizer.ts`, `buildRunSupport.ts`, `branchStore/branchStore.ts`, `schema.ts`
+- `lib/engine/nodes/chains/sdlcChain.ts` (`approveBuild`)
 
 ## API surface
 
 ### HTTP
 
-| Route | Caller | Purpose |
-|-------|--------|---------|
-| `POST /api/flows/:id/action` | `BuildView`, `FanoutStepList` | All actions below. |
-| `POST /api/flows/:id/chat` | `NodeChat` | Refine / converse turns → `BuildNode.chat`. |
-| `GET /api/flows/:id/prompt?node=build` | Prompt preview (`useFlowPrompt`) | `previewPrompt` assembly (same path as `run`). |
-| `GET /api/flows/worktree-status` | `useWorktreeStatus` (flows list) | Per-flow worktree `dirty` / `ahead` / `behind` for local flows. |
-| `GET /api/flows/:id` | Flow snapshot | `branches`, `planSteps` with `sub_flow` merge states folded in. |
+| Route                                  | Caller                           | Purpose                                                                                                            |
+| -------------------------------------- | -------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/flows/:id/action`           | `BuildView`                      | All actions below.                                                                                                 |
+| `POST /api/flows/:id/chat`             | `NodeChat`                       | Refine / converse turns → `BuildNode.chat`.                                                                        |
+| `GET /api/flows/:id/prompt?node=build` | Prompt preview (`useFlowPrompt`) | `previewPrompt` assembly (same path as `run`).                                                                     |
+| `GET /api/flows/worktree-status`       | `useWorktreeStatus` (flows list) | Per-flow worktree `dirty` / `ahead` / `behind` for local flows.                                                    |
+| `GET /api/flows/:id`                   | Flow snapshot                    | Flow-level MR fields and `planSteps` checklist state; generic branch facts remain available to declarative panels. |
 
 ### Flow actions
 
-| Action | When | Engine |
-|--------|------|--------|
-| `approve_build` (optional `branch`) | Diff approved | MR-creation chain; on a step child → fan-out merge-back. |
-| `approve_fanout_step` (`stepId`) | Step card approve | `stepFlows.approveChildStep` on the child. |
-| `retry_fanout_step` (`stepId`) | Step failed | Re-run the child; merge failures resume the merge loop. |
-| `skip_fanout_step` (`stepId`) | Step unwanted | Skip, cancel child, delete step branch, advance. |
-| `retry` / `cancel` | Failed / stuck run | Standard node lifecycle. |
+| Action             | When                            | Engine                                                                                    |
+| ------------------ | ------------------------------- | ----------------------------------------------------------------------------------------- |
+| `approve_node`     | Diff held for the approval gate | Generic approve transition → the `afterApproval` MR-create sequence; no branch parameter. |
+| `retry` / `cancel` | Failed / stuck run              | Standard node lifecycle.                                                                  |
 
 ### Actions not used
 
-- `approve_node` — build approval is always `approve_build` (`builtinApproval: true`).
-- `approve_plan`, `update_plan_steps`, `set_plan_step` — plan-node actions; checklist edits still propagate to fan-out guards via the engine.
+- `approve_plan`, `update_plan_steps`, `set_plan_step` — plan-node actions.
+- `approve_build` — deleted; the build dispatches the generic `approve_node` like every kind.
 
 ## Data model
 
 ### Input
 
-`BuildInput`: `plan` (nullable; required unless `feedback` or `step`), `prompt`, `branchInfo` (`{name, title?, scope?}`), `feedback`, `model`, `step` (fan-out child payload). The `step_build` trigger payload adds `siblings` (context-pack entries).
+`BuildInput`: `plan` (nullable; required unless `feedback`), `prompt`, `promptIsBody`, `branchName` (nullable; on a whole build it **selects the branch the run builds on** — the named branch fact, with the finalizer recording it and the `mr_create` payload carrying it; on a refine it stays the commit-fix target), `feedback`, `model`. Normal SDLC builds leave `branchName` null. There is no `branchInfo` / `BuildBranchInfo` and no per-plan-branch input.
 
 ### Output / artifacts
 
-`BuildOutput`: `{branch, latestArtifact, branchName?}`; fanned-out parents additionally publish `steps` (the aggregate) and `branchArtifacts`. Artifacts: kind `diff`, meta `{branch, stat, branchName?, feedback?, recovered?, fanout?}`.
+`BuildOutput`: `{branch, latestArtifact}`. Artifacts: kind `diff`, meta `{branch, stat, feedback?, recovered?}`.
 
 ### Side effects
 
-- `branches` rows per plan branch / integration branch (status, `git_branch`, `mr_url`/`mr_iid`); `runs.branch_id` tagging.
-- `plan_steps`: `sub_flow_id` linkage, `status` + `completed_by` (`child` / `merge` / `approved` / `skipped`).
-- `step_merges`: durable merge-back rows (`status`, `attempts`, `error`).
-- `flows.mr_branch` set to the result branch; local worktrees under the flow's workspace.
+- `flows.mr_branch` set to the result branch; MR creation (either lifecycle) persists the one flow-level MR's `mr_url` / `mr_iid` / `gitlab_project_id`.
+- `plan_steps`: checklist rows synced from the published plan, updated by hand edits and by `build-progress`.
+- Local worktrees under the flow's workspace.
+- No built-in `branches` rows are created from plan steps, and there is no `runs.branch_id` tagging. Generic branch facts may exist independently for declarative agents.
 
 ## Agent contracts
 
 ### Prompt keys
 
-`build` (run), `build_refine` (chat refine); the step child uses `step_build` + `build_refine`; the merge-fix agent uses `merge_fix` (resolved by the `StepFlowManager`).
+`build` (run), `build_refine` (chat refine).
 
 ### Response shapes
 
-- Whole build: free-form reply plus a terminal ` ```json build-progress ` block `{"completed": ["s1", …]}` — parsed into checklist `done` marks.
-- Step build: no self-reporting block; the step goes green only on merge.
+Whole build: free-form reply plus completed step ids reported through the authenticated `claim_checklist_progress` tool, with the terminal ` ```json build-progress ` block `{"completed": ["s1", …]}` as the fallback. Parsed fence ids are merged into checklist `done` marks; a missing/unparseable report while steps remain pending fails the node.
 
 ### Retries and guards
 
-- Missing plan throws before any run; refine without an agent falls back to a full build with the feedback as a developer note.
-- Branch names validated (`rejectInvalidBranchNameShape`, `assertValidBranchName` in the arena).
-- Bounded fix loops: `max_commit_fix_attempts` (MR creation), `max_merge_fix_attempts` (merge-back) — exhaustion fails visibly, never loops silently.
+- Missing plan throws before any run (the typed, levers-naming copy); a refine without a build agent **refuses loudly** when no plan artifact exists — `build refine has no build agent to follow up on and no approved plan to build from — start a build first` — never a silent build from an empty plan; with a plan artifact present it runs a full build with the feedback as a developer note. The refine fallback reads through the same nodeType-filtered "latest plan" read the trigger path uses (plan-node artifacts only).
+- Branch names validated (`rejectInvalidBranchNameShape`, `assertValidBranchName`).
+- Bounded fix loop: `max_commit_fix_attempts` (MR creation) — exhaustion fails visibly, never loops silently.
+- Reconcile requires `flow.mrIid` for an `approved` built-in build. An MR attached only to an unrelated branch-fact row does not satisfy that flow-level requirement. A gate-off build resting `done` with no flow MR and no live `mr_create` job is reverted to a visible `failed` by the reconciler's `DoneHandler` (recency window + MR-producing + gate-off guards; `mrFail` transition + typed event).
 
 ## Out of scope
 
-- Plan authoring, branch decomposition, and `splitUnits` / `splitResolution` publication — see `plan-node.md`.
+- Plan authoring — see `plan-node.md`.
 - MR creation internals (`mergeRequests` service, commit-fix), the pipeline gate, review/resolve — separate docs.
 - Worktree lifecycle internals (`worktreeManager`) and webhook/poller machinery.
 
 ## Related code index
 
-| Concern | Location |
-|---------|----------|
-| Build def (run / refine / recover) | `lib/engine/nodes/kinds/build/buildNode.ts` |
-| Step child def + `mergeBack` capability | `lib/engine/nodes/kinds/build/stepBuildNode.ts` |
-| Shared branch/worktree/diff machinery | `lib/engine/nodes/kinds/build/buildRunSupport.ts` |
-| Input/output + step payload schemas | `lib/engine/nodes/kinds/build/schema.ts` |
-| Branch rows | `lib/engine/nodes/kinds/build/branchStore.ts` |
-| Fan-out orchestration | `lib/engine/runtime/fanout/stepFlowManager.ts` |
-| Merge arena (git ops, `step_merges`) | `lib/engine/runtime/fanout/mergeArena.ts` |
-| Split consumer runtime + contracts | `lib/engine/runtime/split/splitManager.ts`, `lib/engine/nodes/shared/split.ts`, `splitLookup.ts` |
-| Merge-back result contract | `lib/engine/nodes/shared/capabilities.ts` |
-| MR-creation chain on approval | `lib/engine/nodes/chains/sdlcChain.ts` |
-| Panel / step cards / chat rail | `components/flows/panels/views/BuildView.tsx`, `panels/FanoutStepList.tsx`, `panels/NodeChat.tsx` |
-| Worktree status route + hook | `app/api/flows/worktree-status/route.ts`, `components/flows/hooks/useWorktreeStatus.ts` |
+| Concern                                      | Location                                                                                              |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Build def (run / refine / recover)           | `lib/engine/nodes/kinds/build/buildNode.ts`                                                           |
+| Shared branch/worktree/diff machinery        | `lib/engine/nodes/kinds/build/buildRunSupport.ts`                                                     |
+| Input/output + trigger payload schemas       | `lib/engine/nodes/kinds/build/schema.ts`                                                              |
+| Generic branch-fact rows (not plan branches) | `lib/engine/nodes/kinds/build/branchStore/branchStore.ts`                                             |
+| MR-create effect (both lifecycles)           | `lib/engine/nodes/chains/sdlcChain.ts` (`mrCreateSequence`), `lib/engine/nodes/chains/sdlcEffects.ts` |
+| Gate-off MR-less reconcile revert            | `lib/engine/runtime/reconcile/doneHandler.ts`                                                         |
+| Panel / chat rail                            | `components/flows/panels/views/components/BuildView.tsx`, `panels/components/node/NodeChat.tsx`       |
+| Worktree status route + hook                 | `app/api/flows/worktree-status/route.ts`, `components/flows/hooks/useWorktreeStatus.ts`               |

@@ -1,8 +1,7 @@
-import "server-only";
+import 'server-only';
 
-import { db } from "../db/app";
-import { processSingleton } from "../singleton";
-import { type HostComment } from "../engine/ports/gitHost";
+import { db } from '../db/app';
+import { type HostComment } from '../engine/ports/gitHost';
 
 export type ApiComment = {
   id: string;
@@ -17,45 +16,45 @@ export type ApiComment = {
   createdAt: string;
 };
 
-const COMMENT_RESOLVED = "resolved";
+const COMMENT_RESOLVED = 'resolved';
 
 export class CommentService {
-  listForFlow(flowId: string): ApiComment[] {
-    return db
-      .all<{
-        id: string;
-        discussion_id: string | null;
-        author: string | null;
-        body: string;
-        status: string;
-        raw: string | null;
-        created_at: string;
-      }>(`SELECT * FROM comments WHERE flow_id=? ORDER BY created_at DESC`, flowId)
-      .map((c): ApiComment => {
-        let parsed: Partial<HostComment> = {};
-        try {
-          parsed = c.raw ? (JSON.parse(c.raw) as Partial<HostComment>) : {};
-        } catch {
-          parsed = {};
-        }
-        return {
-          id: c.id,
-          threadId: c.discussion_id,
-          author: c.author,
-          body: c.body,
-          path: parsed.path ?? null,
-          line: parsed.line ?? null,
-          status: c.status,
-          resolvable: typeof parsed.resolvable === "boolean" ? parsed.resolvable : true,
-          resolved:
-            typeof parsed.resolved === "boolean" ? parsed.resolved : c.status === COMMENT_RESOLVED,
-          createdAt: parsed.createdAt ?? c.created_at,
-        };
-      });
+  async listForFlow(flowId: string): Promise<ApiComment[]> {
+    const comments = await db.prisma.comment.findMany({
+      where: { flowId },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        discussionId: true,
+        author: true,
+        body: true,
+        status: true,
+        raw: true,
+        createdAt: true,
+      },
+    });
+    return comments.map((c): ApiComment => {
+      let parsed: Partial<HostComment> = {};
+      try {
+        parsed = c.raw ? (JSON.parse(c.raw) as Partial<HostComment>) : {};
+      } catch {
+        parsed = {};
+      }
+      return {
+        id: c.id,
+        threadId: c.discussionId,
+        author: c.author,
+        body: c.body ?? '',
+        path: parsed.path ?? null,
+        line: parsed.line ?? null,
+        status: c.status,
+        resolvable: typeof parsed.resolvable === 'boolean' ? parsed.resolvable : true,
+        resolved: typeof parsed.resolved === 'boolean' ? parsed.resolved : c.status === COMMENT_RESOLVED,
+        createdAt: parsed.createdAt ?? c.createdAt.toISOString(),
+      };
+    });
   }
 }
 
-export const commentService = processSingleton(
-  "commentService",
-  () => new CommentService(),
-);
+/** Shared comments service (stateless — decision Q9, plain module const). */
+export const commentService = new CommentService();

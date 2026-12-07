@@ -1,4 +1,4 @@
-"use client";
+'use client';
 /**
  * The gallery's Import-YAML dialog: a file (upload or drag-drop) or paste,
  * validation problems rendered inside the dialog, next to the YAML they
@@ -8,16 +8,16 @@
  * dialog owns the busy state and the import itself, invalidates the gallery
  * list, and hands the created id back to the container (which navigates).
  */
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Upload } from "lucide-react";
-import { Alert } from "@/components/ui/alert";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Spinner } from "@/components/ui/spinner";
-import { Textarea } from "@/components/ui/textarea";
-import { queryKeys } from "@/constants/queryKeys";
-import { postJson } from "@/hooks/fetchJson";
-import { cn } from "@/lib/utils";
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Upload } from 'lucide-react';
+import { Alert } from '@/components/ui/alert';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
+import { queryKeys } from '@/constants/queryKeys';
+import { postJson } from '@/hooks/fetchJson';
+import { cn } from '@/lib/utils';
 
 /** The import draft the container keeps alive across dialog opens. */
 export type ImportDraft = {
@@ -27,13 +27,10 @@ export type ImportDraft = {
 };
 
 /** A picked/dropped file's text lands in the paste box (editable after). */
-const readImportFile = (
-  file: File,
-  onDraftChange: (patch: Partial<ImportDraft>) => void,
-) => {
+const readImportFile = (file: File, onDraftChange: (patch: Partial<ImportDraft>) => void) => {
   file
     .text()
-    .then((text) => onDraftChange({ yaml: text, error: null }))
+    .then(text => onDraftChange({ yaml: text, error: null }))
     .catch(() => onDraftChange({ error: `Could not read ${file.name}.` }));
 };
 
@@ -53,16 +50,15 @@ export function ImportTemplateDialog({
 }) {
   const queryClient = useQueryClient();
   const importMutation = useMutation({
-    mutationFn: (yaml: string) =>
-      postJson<{ id: string }>("/api/templates/import", JSON.stringify({ yaml })),
+    mutationFn: (yaml: string) => postJson<{ id: string }>('/api/templates/import', JSON.stringify({ yaml })),
     onSuccess: ({ id }) => {
-      onDraftChange({ yaml: "", error: null });
+      onDraftChange({ yaml: '', error: null });
       onClose();
       onImported(id);
     },
     // A4: validation problems stay inside the dialog, next to the YAML they
     // point at — not as a page-top alert
-    onError: (e) => onDraftChange({ error: e.message }),
+    onError: e => onDraftChange({ error: e.message }),
     onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templatesGallery }),
   });
 
@@ -74,7 +70,12 @@ export function ImportTemplateDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(v) => { if (!v) cancel(); }}>
+    <Dialog
+      open={open}
+      onOpenChange={v => {
+        if (!v) cancel();
+      }}
+    >
       <DialogContent className="sm:max-w-[640px]">
         <DialogHeader>
           <DialogTitle>Import template YAML</DialogTitle>
@@ -84,8 +85,8 @@ export function ImportTemplateDialog({
             The config-as-code shape: name / trigger / nodes (key, type, trigger, config) / edges.
           </p>
           <div
-            onDragOver={(e) => e.preventDefault()}
-            onDrop={(e) => {
+            onDragOver={e => e.preventDefault()}
+            onDrop={e => {
               e.preventDefault();
               const file = e.dataTransfer.files?.[0];
               if (file) readImportFile(file, onDraftChange);
@@ -94,7 +95,7 @@ export function ImportTemplateDialog({
           >
             <div className="flex items-center gap-2">
               <label
-                className={cn(buttonVariants({ variant: "outline", size: "sm" }), "cursor-pointer")}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'cursor-pointer')}
                 title="Load a YAML file into the box below"
               >
                 <Upload size={12} /> Choose a file…
@@ -102,16 +103,24 @@ export function ImportTemplateDialog({
                   type="file"
                   accept=".yaml,.yml,.json,text/yaml,application/x-yaml,application/json"
                   className="hidden"
-                  onChange={(e) => {
+                  onChange={e => {
                     const file = e.target.files?.[0];
                     if (file) readImportFile(file, onDraftChange);
-                    e.currentTarget.value = "";
+                    e.currentTarget.value = '';
                   }}
                 />
               </label>
               <span className="text-[11.5px] text-muted-foreground">or drop a .yaml file here, or paste below</span>
             </div>
-            <Textarea value={draft.yaml} onChange={(e) => onDraftChange({ yaml: e.target.value })} rows={14} className="font-mono text-[12px]" placeholder={"name: My flow\ntype: manual\nnodes:\n  - key: plan\n    type: builtin/plan\n    trigger:\n      type: manual\nedges:\n  - [plan, build]"} />
+            <Textarea
+              value={draft.yaml}
+              onChange={e => onDraftChange({ yaml: e.target.value })}
+              rows={14}
+              className="font-mono text-[12px]"
+              placeholder={
+                'name: My flow\ntype: manual\nnodes:\n  - key: plan\n    type: builtin/plan\n    trigger:\n      type: manual\nedges:\n  - [plan, build]'
+              }
+            />
           </div>
           {draft.error && <Alert variant="destructive">{draft.error}</Alert>}
         </div>

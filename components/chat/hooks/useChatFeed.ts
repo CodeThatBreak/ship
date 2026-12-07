@@ -1,14 +1,8 @@
-"use client";
+'use client';
 
-import * as React from "react";
-import { useFlowChatMessages } from "@/hooks/useFlowChat";
-import {
-  buildTimelineRows,
-  nodeRunSections,
-  selectNodeMessages,
-  type FeedEvent,
-  type TimelineRow,
-} from "../timeline";
+import * as React from 'react';
+import { useFlowChatMessages } from '@/hooks/useFlowChat';
+import { buildTimelineRows, nodeRunSections, selectNodeMessages, type FeedEvent, type TimelineRow } from '../timeline';
 
 /**
  * The node's chat feed data: the polled transcript query scoped to the node's
@@ -42,15 +36,11 @@ export function useChatFeed({
   const messagesQuery = useFlowChatMessages(flowId);
   const messages = messagesQuery.data;
 
-  const nodeMsgs = React.useMemo(
-    () => selectNodeMessages(messages, nodeKey, thread),
-    [messages, nodeKey, thread],
-  );
+  const nodeMsgs = React.useMemo(() => selectNodeMessages(messages, nodeKey, thread), [messages, nodeKey, thread]);
 
   const sections = React.useMemo(
-    () =>
-      nodeRunSections(events, nodeKeysByNodeId, nodeStatusByNodeId, nodeKey),
-    [events, nodeKeysByNodeId, nodeStatusByNodeId, nodeKey],
+    () => nodeRunSections(events, nodeKeysByNodeId, nodeStatusByNodeId, nodeKey),
+    [events, nodeKeysByNodeId, nodeStatusByNodeId, nodeKey]
   );
 
   const rows = React.useMemo<TimelineRow[]>(
@@ -59,11 +49,11 @@ export function useChatFeed({
       // event trail (not attributable to a branch without an events-thread
       // dimension) stays in the main tab
       buildTimelineRows(nodeMsgs, thread ? [] : sections, thread ? [] : events, nodeKey),
-    [nodeMsgs, sections, events, nodeKey, thread],
+    [nodeMsgs, sections, events, nodeKey, thread]
   );
 
   const last = nodeMsgs[nodeMsgs.length - 1];
-  const awaitingReply = sending || (busy && last?.role === "user");
+  const awaitingReply = sending || (busy && last?.role === 'user');
   const itemCount = rows.length + (awaitingReply ? 1 : 0);
 
   return { messagesQuery, rows, itemCount, awaitingReply };

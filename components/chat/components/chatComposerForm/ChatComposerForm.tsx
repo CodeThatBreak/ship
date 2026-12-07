@@ -1,26 +1,18 @@
 'use client';
 
-import {
-  useRef,
-  useState,
-  useCallback,
-  useImperativeHandle,
-  type RefObject,
-  type ChangeEvent,
-  type ReactNode,
-} from 'react';
+import { type RefObject, type ReactNode } from 'react';
 import ModelSelector from '../../modelSelector/ModelSelector';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { SendButton } from './components/SendButton';
+import { StopButton } from './components/StopButton';
 import { ResetButton } from './components/ResetButton';
 import { ChatSkeleton } from './components/ChatSkeleton';
 import { InputGroup, InputGroupAddon, InputGroupTextarea } from '@/components/ui/input-group';
+import { useComposerDraft } from './hooks/useComposerDraft';
 
 import type { ModelChoice } from '@/types/modelSpec';
-import type { ChatInputHandle } from '../../types';
+import type { ChatInputHandle } from '../../types/chat';
 import type { ChatAction } from '../../types/action';
-
-import { ACTION_TYPES } from '../../constants/action';
 
 /**
  * The chat composer — the config-driven input form (docs/plan-conversation-
@@ -43,7 +35,10 @@ export default function ChatComposerForm({
   sendLabel,
   canReset,
   canSend,
+  canSelectModel = true,
   sending,
+  onStop,
+  stopDisabled,
   chatInputRef,
   aside,
   error,
@@ -60,10 +55,17 @@ export default function ChatComposerForm({
   canReset: boolean;
   /** explicit send-gating override (e.g. the invalidated scoped chip) */
   canSend?: boolean;
+  /** model-picker gating (false when no agent harness is connected) */
+  canSelectModel?: boolean;
 
   /** outer send-in-progress state (the mutation's isPending); combined with
    *  the form's own pending — true while a send is accepted but unfinished */
   sending?: boolean;
+
+  /** when given, the send button becomes a stop button (the agent is running) */
+  onStop?: () => void;
+  /** disables the stop button while its cancel action is in flight */
+  stopDisabled?: boolean;
 
   chatInputRef?: RefObject<ChatInputHandle | null>;
 
@@ -77,85 +79,18 @@ export default function ChatComposerForm({
 
   onAction: (action: ChatAction) => void;
 }) {
-  const formRef = useRef<HTMLFormElement>(null);
-  const textareaRef = useRef<HTMLTextAreaElement>(null);
-
-  const [draftState, setDraftState] = useState(initialDraft);
-  const [pending, setPending] = useState(false);
-
-  // the send gate: an explicit override stays authoritative; the default gate
-  // is a non-empty draft (and no pending send — ours or the outer mutation's)
-  const isSending = pending || sending === true;
-  const disableSendButton = (canSend ?? true) && draftState.trim().length > 0 && !isSending;
-
-  const onModelChange = useCallback(
-    (choice: ModelChoice | null) => {
-      onAction({ type: ACTION_TYPES.SET_MODEL, payload: { model: choice } });
-    },
-    [onAction]
-  );
-
-  const onDraftChange = useCallback(
-    (next: string) => {
-      setDraftState(next);
-      onAction({ type: ACTION_TYPES.DRAFT_CHANGED, payload: { draft: next } });
-    },
-    [onAction]
-  );
-
-  const onReset = useCallback(() => {
-    onAction({ type: ACTION_TYPES.RESET });
-  }, [onAction]);
-
-  useImperativeHandle(
-    chatInputRef,
-    () => ({
-      focus: (position?: number) => {
-        textareaRef.current?.focus();
-      },
-
-      setSelectionRange: (start: number, end: number) => {
-        textareaRef.current?.setSelectionRange(start, end);
-      },
-
-      setDraft: (draft: string) => setDraftState(draft),
-    }),
-    []
-  );
-
-  const onInputKeyDown = useCallback((event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey) {
-      event.preventDefault();
-      formRef.current?.requestSubmit();
-    }
-  }, []);
-
-  const onDraftEdit = useCallback(
-    (event: ChangeEvent<HTMLTextAreaElement>) => onDraftChange(event.target.value),
-    [onDraftChange]
-  );
-
-  const onFormSubmit = useCallback(
-    (event: React.FormEvent<HTMLFormElement>) => {
-      event.preventDefault();
-      if (!onSend || !disableSendButton) return;
-
-      const send = onSend(draftState);
-
-      setPending(true);
-
-      Promise.resolve(send)
-        .then(() => {
-          // the accepted send clears the draft; the dispatched change keeps
-          // the owner's per-thread draft map truthful (the sent draft is gone)
-          setDraftState('');
-          onAction({ type: ACTION_TYPES.DRAFT_CHANGED, payload: { draft: '' } });
-        })
-        .catch(() => {})
-        .finally(() => setPending(false));
-    },
-    [onSend, draftState, disableSendButton, onAction]
-  );
+  const {
+    formRef,
+    textareaRef,
+    draftState,
+    isSending,
+    disableSendButton,
+    onModelChange,
+    onReset,
+    onInputKeyDown,
+    onDraftEdit,
+    onFormSubmit,
+  } = useComposerDraft({ initialDraft, sending, canSend, onStop, chatInputRef, onSend, onAction });
 
   const textarea = (
     <InputGroupTextarea
@@ -194,9 +129,13 @@ export default function ChatComposerForm({
             {textarea}
           </ScrollArea>
           <InputGroupAddon align="block-end">
-            <ModelSelector value={modelChoice} onChange={onModelChange} />
+            <ModelSelector value={modelChoice} onChange={onModelChange} disabled={!canSelectModel} />
             {aside}
-            <SendButton sendLabel={sendLabel} canSend={disableSendButton} sending={isSending} />
+            {onStop ? (
+              <StopButton onStop={onStop} disabled={stopDisabled} />
+            ) : (
+              <SendButton sendLabel={sendLabel} canSend={disableSendButton} sending={isSending} />
+            )}
           </InputGroupAddon>
         </InputGroup>
       )}

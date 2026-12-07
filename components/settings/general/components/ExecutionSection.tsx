@@ -1,22 +1,19 @@
-"use client";
-import { useCallback } from "react";
-import { Cpu } from "lucide-react";
-import type { Settings } from "../../context";
-import { Card } from "@/components/ui/card";
-import { useDefaultMode } from "../hooks/useDefaultMode";
-import { useDefaultModel } from "../hooks/useDefaultModel";
-import { DefaultModelFields } from "./DefaultModelFields";
-import { ModeCascade } from "./ModeCascade";
-import { SectionHeading } from "./SectionHeading";
+'use client';
+import { useCallback } from 'react';
+import { Cpu } from 'lucide-react';
+import type { Settings } from '../../context';
+import { Card } from '@/components/ui/card';
+import { useDefaultMode } from '../hooks/useDefaultMode';
+import { useDefaultModel } from '../hooks/useDefaultModel';
+import { DefaultModelFields } from './DefaultModelFields';
+import { ModeCascade } from './ModeCascade';
+import { SectionHeading } from './SectionHeading';
 
 /**
  * Settings → Agent execution: the harness → mode cascade and the default
  * model. Local-agent options moved to Integrations → Harness.
  */
-export function ExecutionSection({ settings, onError }: {
-  settings: Settings;
-  onError: (e: string | null) => void;
-}) {
+export function ExecutionSection({ settings, onError }: { settings: Settings; onError: (e: string | null) => void }) {
   const mode = useDefaultMode(settings);
   const model = useDefaultModel(settings);
   const { saveHarness: saveModeHook, saveMode: saveModeValue } = mode;
@@ -28,28 +25,28 @@ export function ExecutionSection({ settings, onError }: {
     (key: string) => {
       saveModeHook(key, {
         onSuccess: () => onError(null),
-        onError: (e) => onError(e.message),
+        onError: e => onError(e.message),
       });
     },
-    [saveModeHook, onError],
+    [saveModeHook, onError]
   );
   const saveMode = useCallback(
     (key: string, value: string) => {
       saveModeValue(key, value, {
         onSuccess: () => onError(null),
-        onError: (e) => onError(e.message),
+        onError: e => onError(e.message),
       });
     },
-    [saveModeValue, onError],
+    [saveModeValue, onError]
   );
   const saveModel = useCallback(
     (value: string | null) => {
       saveModelHook(value, {
         onSuccess: () => onError(null),
-        onError: (e) => onError(e.message),
+        onError: e => onError(e.message),
       });
     },
-    [saveModelHook, onError],
+    [saveModelHook, onError]
   );
 
   return (
@@ -58,8 +55,8 @@ export function ExecutionSection({ settings, onError }: {
       <Card className="p-4 grid gap-4">
         <ModeCascade
           harnesses={mode.harnesses}
-          selectedKey={settings.default_harness || null}
-          savedMode={settings.default_execution_mode}
+          selectedKey={settings.defaultHarness || null}
+          savedMode={settings.defaultExecutionMode}
           saving={isModePending}
           onSaveHarness={saveHarness}
           onSaveMode={saveMode}

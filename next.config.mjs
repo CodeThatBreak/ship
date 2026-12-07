@@ -1,11 +1,11 @@
-import path from "path";
-import { fileURLToPath } from "url";
+import path from 'path';
+import { fileURLToPath } from 'url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  serverExternalPackages: ["better-sqlite3", "@cursor/sdk"],
+  serverExternalPackages: ['better-sqlite3', '@cursor/sdk'],
   outputFileTracingRoot: __dirname,
 };
 
