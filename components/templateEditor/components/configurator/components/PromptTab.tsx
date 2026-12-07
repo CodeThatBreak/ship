@@ -11,7 +11,7 @@
 import { useEffect } from 'react';
 import { Skeleton } from '../../../../ui/skeleton';
 import type { NodeContract } from '../../../types';
-import { promptEditorKeys, writeConfig } from '../../../configFieldLogic';
+import { promptEditorKeys, writeConfig, excludedDataBlockIdsOf } from '../../../configFieldLogic';
 import { PromptSectionField, type PromptTemplateSection } from './prompt/PromptSectionField';
 import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
 import type { EditorNode, EditorNodePatch } from '../../../types';
@@ -64,11 +64,15 @@ export function PromptTab({
     );
   }
   const defaults = (contract.config?.defaults ?? {}) as Record<string, unknown>;
+  // the effective config the node runs with (the same values the config form
+  // edits): the catalog defaults under the instance's overrides
+  const effectiveConfig = { ...defaults, ...node.config };
   const configKind = node.catalogKey ?? node.catalogName?.toLowerCase() ?? '';
   const pipelineWatchMode =
-    node.isBuiltin &&
-    configKind === BUILTIN_CONFIG_KIND.PIPELINE &&
-    isPipelineWatchMode({ ...defaults, ...node.config });
+    node.isBuiltin && configKind === BUILTIN_CONFIG_KIND.PIPELINE && isPipelineWatchMode(effectiveConfig);
+  // the run-data blocks the node's config omits — the Prompt tab marks them
+  // on the data blocks it renders (run-data-selection.md §3.5)
+  const excludedDataBlocks = excludedDataBlockIdsOf(effectiveConfig);
   const fields = (contract.config?.fields ?? []).filter(f => promptEditorKeys.has(f.key));
   if (!fields.length) {
     return <p className="text-muted-foreground text-[13px]">This node has no prompt.</p>;
@@ -105,6 +109,7 @@ export function PromptTab({
             section={section}
             varGroups={varGroups}
             invalidRefs={invalidRefs}
+            excludedDataBlocks={excludedDataBlocks}
             onBodyChange={(v, extra) => onBodyChange(f.key, v, extra)}
           />
         );

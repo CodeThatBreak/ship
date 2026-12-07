@@ -17,7 +17,8 @@ import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
 
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
-import { mcpSourcesOf } from '../../../templates/nodeConfig';
+import { configString, mcpSourcesOf } from '../../../templates/nodeConfig';
+import { PLAN_DATA_BLOCK_IDS } from './constants/dataBlocks';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
 import {
   flowCtxHelper,
@@ -101,6 +102,8 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     prompt_body: z.string().optional(),
     /** ambient MCP servers for plan agent runs — defaults to ALL sources enabled */
     mcp_sources: mcpSourcesSchema.default(DEFAULT_MCP_SOURCES),
+    /** run-data selection (run-data-selection.md §3.1): the plan prompt's excludable data-block ids — the shared enum the template's block ids come from */
+    excluded_data_blocks: z.enum(PLAN_DATA_BLOCK_IDS).array().default([]),
   });
 
   override readonly configFields = AGENT_CONFIG_FIELDS;
@@ -175,8 +178,12 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
    */
   override async triggerRuns(ctx: FlowCtx): Promise<NodeTriggerRun[]> {
     const node = await this.node(ctx);
-    const body = await nodeRoles.previewBody(this, node);
-    return this.triggerPlanner.triggerRuns(ctx, node, body);
+    // the same preview-config merge the prompt preview serves — the body knob
+    // AND the exclusion knob read one layering, so the auto start cannot drift
+    // from the preview (run-data-selection.md §3.5)
+    const config = await nodeRoles.previewConfig(this, node);
+    const body = configString(config, 'prompt_body') ?? null;
+    return this.triggerPlanner.triggerRuns(ctx, node, body, config);
   }
 
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
@@ -204,7 +211,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
           ...base,
           turnKind: PlanTurnKind.PrePublish,
           label: PLAN_CHAT_LABEL,
-          prompt: await this.prompt.whole(ctx, node, bootstrapInput),
+          prompt: await this.prompt.whole(ctx, node, bootstrapInput, config),
         })
       ).reply;
     }
@@ -437,7 +444,10 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     _params: PromptPreviewParams
   ): Promise<NodePromptPreview | null> {
     void _params;
-    const configBody = await nodeRoles.previewBody(this, node);
+    // one merged config read serves both the body knob and the exclusion knob
+    // (run-data-selection.md §3.5: preview == run per identical vars)
+    const config = await nodeRoles.previewConfig(this, node);
+    const configBody = configString(config, 'prompt_body') ?? null;
     const asm = prompts.assemblePrompt(
       NODE_KEYS.PLAN,
       {
@@ -445,7 +455,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         // run data assembled per turn — the preview's plan.context slot stays
         // empty (it renders as "" here)
       },
-      { body: configBody }
+      { body: configBody, config }
     );
     return { templateKey: NODE_KEYS.PLAN, configBody, assembly: asm };
   }

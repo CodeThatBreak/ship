@@ -22,6 +22,9 @@ const DOC_VAR_NAMES = [
   'plan.checklist',
   'mr.diff',
   'mr.comments',
+  // docs/engine-overhaul/run-data-selection.md §3.3.1 (D8) — the base-ref
+  // run-data var, a normal popover var
+  'mr.baseRef',
   'run.branch',
   'run.checkoutNote',
   'run.implementNote',

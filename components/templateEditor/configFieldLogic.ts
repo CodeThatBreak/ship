@@ -30,6 +30,20 @@ export const promptEditorKeys = new Set(['prompt', 'prompt_body', 'fix_prompt_bo
 /** config knobs that carry {{...}} template refs — they get the "Variables ▾" picker */
 export const freeTextFields = new Set(['prompt', 'prompt_body', 'fix_prompt_body', 'model', 'url', 'body', 'question']);
 
+/** The one node-config key listing the run-data block ids the node omits
+ *  from its prompt (run-data-selection.md §3.1) — the same generic key on
+ *  every registry-template kind. */
+export const EXCLUDED_DATA_BLOCKS_KEY = 'excluded_data_blocks';
+
+/** The node's excluded data-block ids, read defensively over the config
+ *  object (the run-data-selection §3.1 posture: unknown values bow out —
+ *  a malformed config renders nothing omitted, never throws the editor). */
+export const excludedDataBlockIdsOf = (config: Record<string, unknown> | undefined): string[] => {
+  const value = config?.[EXCLUDED_DATA_BLOCKS_KEY];
+  if (!Array.isArray(value)) return [];
+  return value.filter((id): id is string => typeof id === 'string');
+};
+
 /** The http fields where `{{secrets.NAME}}` resolves (Phase 6) — they get the
  *  configured-secrets chip group under the input. */
 export const secretFields = new Set(['url', 'headers', 'body']);

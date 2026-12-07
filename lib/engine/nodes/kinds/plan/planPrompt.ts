@@ -30,8 +30,13 @@ export class PlanPromptBuilder {
     });
   }
 
-  /** Whole-plan prompt: verbatim override or base plan template (first run). */
-  async whole(ctx: FlowCtx, node: NodeRow, input: PlanInput): Promise<string> {
+  /**
+   * Whole-plan prompt: verbatim override or base plan template (first run).
+   * `config` is the node's merged config — the run-data selection knob
+   * (run-data-selection.md §3.1) evaluates inside the assembly on both this
+   * run path and the preview path.
+   */
+  async whole(ctx: FlowCtx, node: NodeRow, input: PlanInput, config: Record<string, unknown> = {}): Promise<string> {
     const refining = Boolean(input.prompt);
     const contextBlock = await this.context.assemble(ctx, input, {
       // the base template body already renders {{task.context}} — a task
@@ -44,8 +49,10 @@ export class PlanPromptBuilder {
       'plan.context': contextBlock,
     };
     if (input.prompt) {
-      return input.promptIsBody ? prompts.assemblePrompt('plan', vars, { body: input.prompt }).final : input.prompt;
+      return input.promptIsBody
+        ? prompts.assemblePrompt('plan', vars, { body: input.prompt, config }).final
+        : input.prompt;
     }
-    return prompts.resolve('plan', vars);
+    return prompts.resolve('plan', vars, undefined, { config });
   }
 }

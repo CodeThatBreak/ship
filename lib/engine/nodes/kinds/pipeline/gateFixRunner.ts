@@ -42,13 +42,15 @@ export class GateFixRunner {
     ctx: FlowCtx;
     node: NodeRow;
     input: PipelineInput;
+    /** the gate's merged config — the fix prompt's run-data selection knob (run-data-selection.md §3.1) */
+    config: Record<string, unknown>;
     pipelineId: number;
     mrBranch: string | null;
     attempt: number;
     maxFixAttempts: number;
     label: string;
   }): Promise<void> {
-    const { ctx, node, input, pipelineId, mrBranch, attempt, maxFixAttempts, label } = args;
+    const { ctx, node, input, config, pipelineId, mrBranch, attempt, maxFixAttempts, label } = args;
     const repoUrl = ctx.flow.repoUrl ?? '';
     const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
     const jobs = await host.listPipelineJobs(repoUrl, pipelineId);
@@ -81,9 +83,9 @@ export class GateFixRunner {
     // PromptLibrary — no per-node collapse, preview and run stay identical
     const prompt = input.prompt
       ? input.promptIsBody
-        ? prompts.assemblePrompt(FIX_PROMPT_KEY, vars, { body: input.prompt }).final
+        ? prompts.assemblePrompt(FIX_PROMPT_KEY, vars, { body: input.prompt, config }).final
         : input.prompt
-      : prompts.resolve(FIX_PROMPT_KEY, vars);
+      : prompts.resolve(FIX_PROMPT_KEY, vars, undefined, { config });
 
     await this.support.emitLifecycle(
       ctx.flow.id,

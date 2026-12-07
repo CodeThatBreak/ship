@@ -27,6 +27,41 @@ describe('parseRunConfig — built-in nodes', () => {
   );
 });
 
+/**
+ * The run-data selection knob (run-data-selection.md §3.1) on every kind
+ * whose template carries data blocks: the schema default is "nothing
+ * excluded" (today's behavior), a known id round-trips, and an unknown id is
+ * REJECTED at write time (RD13 — the enum is the template's own id list).
+ */
+describe('excluded_data_blocks — the run-data selection knob', () => {
+  it.each(['plan', 'pipeline', 'review', 'resolve'])(
+    '%s: absent config parses to the empty default',
+    async defKey => {
+      const def = await nodeRegistry.resolve(defKey);
+      expect(def.parseRunConfig(def.defaultConfig())).toMatchObject({ excluded_data_blocks: [] });
+    }
+  );
+
+  it.each([
+    ['plan', 'planContext'],
+    ['pipeline', 'ciLogs'],
+    ['review', 'diff'],
+    ['resolve', 'mrComments'],
+  ] as const)('%s: a known block id round-trips', async (defKey, id) => {
+    const def = await nodeRegistry.resolve(defKey);
+    expect(def.parseRunConfig({ ...def.defaultConfig(), excluded_data_blocks: [id] })).toMatchObject({
+      excluded_data_blocks: [id],
+    });
+  });
+
+  it.each(['plan', 'pipeline', 'review', 'resolve'])('%s: an unknown id is rejected (RD13)', async defKey => {
+    const def = await nodeRegistry.resolve(defKey);
+    expect(() =>
+      def.parseRunConfig({ ...def.defaultConfig(), excluded_data_blocks: ['definitely-not-a-block-id'] })
+    ).toThrow(/invalid config/);
+  });
+});
+
 describe('declarative run config', () => {
   it('fails loudly when one instance field is invalid (no catalog fallback)', () => {
     const base = { prompt: 'hi', output: 'markdown' as const };

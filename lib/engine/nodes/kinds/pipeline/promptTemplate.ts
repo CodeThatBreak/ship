@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PromptTemplate } from '../../../prompts/promptDefaults';
 import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
+import type { PipelineDataBlockId } from './constants/dataBlocks';
 
 /**
  * The pipeline node's own fix-run prompt template — defined next to the node
@@ -20,6 +21,10 @@ import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
  * block — this repo's locked, engine-authored kind (see the three-part split
  * in `promptDefaults.ts`); AGENTS §3.2's "contract/data blocks" naming and
  * this template's historical `rules` kind refer to the same locked layer.
+ *
+ * The data block (the failed job logs) is id'd and excludable via the kind's
+ * `excluded_data_blocks` config key (run-data-selection.md §3.1/§3.3); the
+ * rules make no state-dependent claims (§3.3 claim audit).
  */
 export const pipelineFixTemplate: PromptTemplate = {
   label: 'Pipeline fix',
@@ -41,7 +46,12 @@ export const pipelineFixTemplate: PromptTemplate = {
         `- if the push is DENIED (no push rights / protected branch): report it as this run's failure — end the run unsuccessful naming the rejection reason; never claim success when nothing landed`,
       ].join('\n'),
     },
-    { kind: 'data', text: `Failed job logs:\n{{ci.logs}}` },
+    {
+      kind: 'data',
+      id: 'ciLogs' satisfies PipelineDataBlockId,
+      text: `Failed job logs:\n{{ci.logs}}`,
+      notice: `The failed job logs are omitted — the agent has no CI access and cannot fetch them itself. Provide the logs in the body via {{ci.logs}}, or the agent diagnoses the failure blind.`,
+    },
   ],
   variables: [
     ...TASK_PROMPT_VAR_NAMES,

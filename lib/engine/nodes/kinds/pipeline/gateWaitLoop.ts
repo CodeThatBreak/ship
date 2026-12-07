@@ -216,6 +216,7 @@ export class GateWaitLoop {
             ctx,
             node,
             input,
+            config,
             pipelineId: pipe.id,
             mrBranch,
             attempt: progress.fixes,

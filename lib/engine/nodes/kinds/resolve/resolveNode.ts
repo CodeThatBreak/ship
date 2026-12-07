@@ -33,6 +33,7 @@ import { EVENT_KIND } from '../../../constants/vocabulary';
 import { isMrClosed } from './constants/mrStates';
 import { RECHECK_MS } from './constants/runFacts';
 import { RESOLVE_CHAT_HINT } from './constants/chatHint';
+import { RESOLVE_DATA_BLOCK_IDS } from './constants/dataBlocks';
 import { MR_MERGED_BEFORE_EVENT, MR_MERGED_BEFORE_REPLY } from './utils/finishNotes';
 import { ResolveConsumes, ResolveInput, ResolveOutput, RESOLVE_RESPONSE_JSON_SCHEMA } from './schema';
 import { ResolveOutputContract } from './resolveContract';
@@ -70,6 +71,8 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     quiet_minutes: z.number().min(0).optional(),
     /** ambient MCP servers for agent runs (Cursor local.settingSources) */
     mcp_sources: mcpSourcesSchema,
+    /** run-data selection (run-data-selection.md §3.1): the resolve prompt's excludable data-block ids — the shared enum the template's block ids come from */
+    excluded_data_blocks: z.enum(RESOLVE_DATA_BLOCK_IDS).array().default([]),
   });
   override readonly configFields = [
     {
@@ -116,7 +119,10 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     node: NodeRow | null,
     params: PromptPreviewParams
   ): Promise<NodePromptPreview | null> {
-    const configBody = await nodeRoles.previewBody(this, node);
+    // one merged config read serves both the body knob and the exclusion knob
+    // (run-data-selection.md §3.5: preview == run per identical vars)
+    const config = await nodeRoles.previewConfig(this, node);
+    const configBody = configString(config, 'prompt_body') ?? null;
     const mrBranch = ctx.flow.mrIid
       ? (await mrTargetResolver.resolve(ctx, null)).mrBranch
       : (ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx));
@@ -131,7 +137,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
         'engine.contract': contractDirective,
         'run.setupNote': '',
       },
-      { body: configBody }
+      { body: configBody, config }
     );
     return { templateKey: NODE_KEYS.RESOLVE, configBody, assembly: asm };
   }
@@ -249,7 +255,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
         'engine.contract': contractDirective,
         'run.setupNote': setupNote ?? '',
       },
-      input.prompt ? { body: input.prompt } : {}
+      input.prompt ? { body: input.prompt, config } : { config }
     ).final;
 
     return this.execute(ctx, {

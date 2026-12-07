@@ -5,6 +5,8 @@ import { resolveTemplate } from '../nodes/kinds/resolve/promptTemplate';
 import { AgentOutputError } from '../nodes/shared/agent/outputError/outputErrorExports';
 import { PLAN_TURN_OUTPUT_JSON_SCHEMA } from '../nodes/kinds/plan/schema';
 import { REVIEW_COMMENTS_JSON_SCHEMA } from '../nodes/kinds/review/schema';
+import type { PlanDataBlockId } from '../nodes/kinds/plan/constants/dataBlocks';
+import type { ReviewDataBlockId } from '../nodes/kinds/review/constants/dataBlocks';
 import { TASK_PROMPT_VAR_NAMES, type PromptVarName } from './vars/promptVars';
 
 /**
@@ -46,6 +48,12 @@ export interface PromptBlock {
   kind: 'rules' | 'contract' | 'data';
   /** static text — may carry {{vars}} rendered at run time */
   text: string;
+  /** Stable block id — marks a data block as user-excludable (opts it into `excluded_data_blocks`). */
+  id?: string;
+  /** Developer-facing alert, emitted to assembly.warnings when this block is excluded — never prompt text. */
+  notice?: string;
+  /** Render only when config/derived state matches — e.g. 'data.diff=false' (for families that later author replacement copy). */
+  gate?: string;
 }
 
 export interface PromptTemplate {
@@ -70,6 +78,8 @@ export function composeTemplate(tpl: PromptTemplate): string {
 }
 
 export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
+  // plan's single run-data block ({{plan.context}}) is id'd and excludable via
+  // the kind's `excluded_data_blocks` config key (run-data-selection.md §3.1/§3.3).
   plan: {
     label: 'Simple plan',
     description: 'Sent to the planning agent for a straightforward ticket — returns JSON with markdown + steps.',
@@ -79,7 +89,12 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       `{{task.context}}`,
     ].join('\n'),
     internalBlocks: [
-      { kind: 'data', text: `{{plan.context}}` },
+      {
+        kind: 'data',
+        id: 'planContext' satisfies PlanDataBlockId,
+        text: `{{plan.context}}`,
+        notice: `The plan context is omitted — the planner loses visibility of the current checklist (including developer hand edits). Provide what the plan needs in the body via {{plan.context}}, or leave this block included.`,
+      },
       // the schema-generated directive (step 05) — byte-identical to the one
       // the plan retry prompt appends (PlanOutputContract.turnRetryPrompt)
       { kind: 'contract', text: AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA) },
@@ -172,7 +187,10 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     // AGENTS §3.2): the user can read, tune or replace it — the locked
     // blocks carry no "who you are" prose that would silently override
     // their edit. The locked contract keeps the review rules + the
-    // schema-generated directive.
+    // schema-generated directive. The run-data blocks are id'd and
+    // excludable via the kind's `excluded_data_blocks` config key
+    // (run-data-selection.md §3.1/§3.3); the contract's first line is
+    // state-neutral (§3.3.1).
     userTemplate: [
       `You are a senior engineer reviewing a merge request for {{task.type}} {{task.key}}.`,
       ``,
@@ -182,7 +200,13 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       {
         kind: 'contract',
         text: [
-          `Review the diff below.`,
+          // reworded from "Review the diff below." (run-data-selection.md
+          // §3.3.1): this contract is engine-authored locked text and must
+          // stay true in every exclusion state — with the `diff` block
+          // excluded and no replacement copy, "the diff below" would be a
+          // false claim the model reads as authoritative (§3.3 claim audit).
+          // This is the design's ONLY deliberate byte change to template text.
+          `Review the merge request's changes.`,
           `Only flag genuine issues (bugs, correctness, security, meaningful maintainability). If none, return [].`,
           ``,
           // the schema-generated directive (step 05) — the review response is
@@ -190,10 +214,30 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
           AgentOutputError.directive(REVIEW_COMMENTS_JSON_SCHEMA, 'array'),
         ].join('\n'),
       },
-      { kind: 'data', text: `{{task.context}}` },
-      { kind: 'data', text: `Diff:\n{{mr.diff}}` },
+      {
+        kind: 'data',
+        id: 'taskContext' satisfies ReviewDataBlockId,
+        text: `{{task.context}}`,
+        notice: `The task context is omitted — the agent sees only the task key/type from the body. Provide the description in the body if the review needs it.`,
+      },
+      {
+        kind: 'data',
+        id: 'diff' satisfies ReviewDataBlockId,
+        text: `Diff:\n{{mr.diff}}`,
+        notice: [
+          `The MR diff is omitted from this prompt.`,
+          `The agent can derive the changed files from the repository (it runs on the MR branch) —`,
+          `if you want that, say so in the body and tell it to diff against {{mr.baseRef}}.`,
+          `Inline comments are validated against the host's diff positions: positions computed`,
+          `against a different base fail the node.`,
+        ].join(' '),
+      },
     ],
-    variables: [...TASK_PROMPT_VAR_NAMES, 'dev.message', 'mr.diff'],
+    // mr.baseRef follows the run.mode precedent: registered, declared in the
+    // template's variables, referenced by no template text, offered in the
+    // popover for custom bodies (docs/engine-overhaul/run-data-selection.md
+    // §3.3.1, D8).
+    variables: [...TASK_PROMPT_VAR_NAMES, 'dev.message', 'mr.diff', 'mr.baseRef'],
     mode: 'agent',
   },
   resolve: resolveTemplate,

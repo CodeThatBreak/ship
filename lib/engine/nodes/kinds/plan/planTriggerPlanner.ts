@@ -41,10 +41,17 @@ export class PlanTriggerPlanner {
    * The engine-triggered run (the start → plan edge activation): the
    * materialized initial prompt plus the turn envelope the chat first turn
    * records, so recovery and the recorded-input audit see the same shape.
+   * `config` is the node's merged config (the body + exclusion knobs read one
+   * layering, run-data-selection.md §3.5).
    */
-  async triggerRuns(ctx: FlowCtx, node: NodeRow, body: string | null): Promise<NodeTriggerRun[]> {
+  async triggerRuns(
+    ctx: FlowCtx,
+    node: NodeRow,
+    body: string | null,
+    config: Record<string, unknown> = {}
+  ): Promise<NodeTriggerRun[]> {
     await this.assertTaskContext(ctx, node);
-    const materialized = await this.prompt.whole(ctx, node, planBootstrapTurnInput(body));
+    const materialized = await this.prompt.whole(ctx, node, planBootstrapTurnInput(body), config);
     return [
       {
         input: {

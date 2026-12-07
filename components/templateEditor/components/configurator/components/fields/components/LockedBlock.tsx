@@ -11,6 +11,7 @@ import { DisclosureHeader } from './DisclosureHeader';
 export const LockedBlock = ({
   title,
   badge,
+  action,
   open,
   onToggle,
   text,
@@ -19,6 +20,9 @@ export const LockedBlock = ({
 }: {
   title: string;
   badge?: React.ReactNode;
+  /** a leading control before the title (e.g. the run-data include
+   *  checkbox) — the disclosure header routes it without toggling */
+  action?: React.ReactNode;
   open: boolean;
   onToggle: () => void;
   text: string;
@@ -31,6 +35,7 @@ export const LockedBlock = ({
       <DisclosureHeader
         label={title}
         badge={badge}
+        action={action}
         meta={`${text.length.toLocaleString()} chars`}
         open={open}
         onToggle={onToggle}

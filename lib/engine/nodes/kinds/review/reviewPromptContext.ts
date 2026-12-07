@@ -11,43 +11,45 @@ import type { FlowContextHelper } from '../../shared/runContext/flowContextHelpe
  * canonical vars shared by `previewPrompt` and `run`, so the preview cannot
  * drift from the prompt a run sends (I7). One vars object keyed by
  * `PromptVarName` — task fields, the developer's extra focus (`dev.message`)
- * and the diff run data.
+ * and the MR run data (the diff and the base ref).
  */
 
 /**
  * The developer's extra review focus, prefixed with its wrap-up copy. Empty
  * when the developer sent nothing this turn.
  */
-export function reviewDevMessage(instructions: string | null | undefined): string {
-  return instructions ? `Extra review focus from the developer: ${instructions}` : '';
-}
+export const reviewDevMessage = (instructions: string | null | undefined): string =>
+  instructions ? `Extra review focus from the developer: ${instructions}` : '';
 
 /**
- * The review run's prompt vars. The diff is run data — fetched at run time,
- * so previews pass an empty `mr.diff` (the slot renders empty).
+ * The review run's prompt vars. The diff and the base ref are run data —
+ * fetched at run time, so previews pass empty slots (`mr.diff`, `mr.baseRef`
+ * render empty). The base ref is the MR's target branch
+ * (`changeRequest.targetBranch`), provided by the run — the ref to diff
+ * against when the agent derives changes from the repository.
  */
-export function buildReviewPromptVars(
+export const buildReviewPromptVars = (
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
-  args: { devMessage: string; diff: string }
-): PromptVars {
-  return {
+  args: { devMessage: string; diff: string; baseRef: string }
+): PromptVars => ({
     ...ctxHelper.taskPromptVars(ctx),
     'dev.message': args.devMessage,
     'mr.diff': args.diff,
-  };
-}
+    'mr.baseRef': args.baseRef,
+  });
 
-/** Preview assembly — the same builder, empty run-data slots. */
-export function previewReviewPrompt(
+/** Preview assembly — the same builder, empty run-data slots; `config` carries
+ * the node's merged config so the preview evaluates the exclusion knob exactly
+ * like the run does (run-data-selection.md §3.5). */
+export const previewReviewPrompt = (
   ctx: FlowCtx,
   ctxHelper: FlowContextHelper,
   params: { instructions?: string | null },
-  opts: { body: string | null }
-) {
-  return prompts.assemblePrompt(
+  opts: { body: string | null; config?: Record<string, unknown> }
+) =>
+  prompts.assemblePrompt(
     NODE_KEYS.REVIEW,
-    buildReviewPromptVars(ctx, ctxHelper, { devMessage: reviewDevMessage(params.instructions), diff: '' }),
+    buildReviewPromptVars(ctx, ctxHelper, { devMessage: reviewDevMessage(params.instructions), diff: '', baseRef: '' }),
     opts
   );
-}

@@ -17,6 +17,7 @@ export const DisclosureHeader = ({
   label,
   meta,
   badge,
+  action,
   open,
   onToggle,
 }: {
@@ -26,6 +27,9 @@ export const DisclosureHeader = ({
   meta?: string;
   /** an inline badge after the title (e.g. the locked lock) */
   badge?: React.ReactNode;
+  /** a leading control before the title (e.g. the run-data include
+   *  checkbox) — clicks and keys on it do not toggle the disclosure */
+  action?: React.ReactNode;
   open: boolean;
   onToggle: () => void;
 }) => {
@@ -48,6 +52,15 @@ export const DisclosureHeader = ({
         size={13}
         className={cn('text-muted-foreground transition-transform shrink-0', open && 'rotate-180')}
       />
+      {action && (
+        <span
+          className="inline-flex items-center"
+          onClick={e => e.stopPropagation()}
+          onKeyDown={e => e.stopPropagation()}
+        >
+          {action}
+        </span>
+      )}
       <span className="text-[11.5px] font-medium text-muted-foreground">{label}</span>
       {badge && <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">{badge}</span>}
       {meta && <span className="ml-auto text-[11px] text-muted-foreground">{meta}</span>}

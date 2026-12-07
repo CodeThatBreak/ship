@@ -40,6 +40,7 @@ import { isMrClosed } from '../resolve/constants/mrStates';
 import { parseReviewComments, readPostedCommentHashes, reviewCommentPostHash } from './reviewComments';
 import { mrStateGateOutcome } from './utils/mrStateGateOutcome';
 import { REVIEW_CHAT_HINT } from './constants/chatHint';
+import { REVIEW_DATA_BLOCK_IDS } from './constants/dataBlocks';
 import { replayReplyEnvelope } from '../../shared/utils/replayReplyEnvelope';
 
 /** The review kind's node definition (§T3 chain review role, §T4 refinable): runs the AI review of the MR diff and declares the contract/config below. Definition only — execution lives in AgentRunNode + the kind's collaborators; this class never writes status directly. */
@@ -78,6 +79,8 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     comment_style: z.enum(['inline', 'summary']).default('inline'),
     /** ambient MCP servers for agent runs (Cursor local.settingSources) */
     mcp_sources: mcpSourcesSchema,
+    /** run-data selection (run-data-selection.md §3.1): the review prompt's excludable data-block ids — the shared enum the template's block ids come from */
+    excluded_data_blocks: z.enum(REVIEW_DATA_BLOCK_IDS).array().default([]),
   });
   override readonly configFields = [
     {
@@ -119,16 +122,21 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
 
   /**
    * Live prompt preview (verbatim from the route's former review case). The
-   * diff is run data — fetched at run time, so the preview shows the
-   * contract/rules + ticket context with an empty `{{mr.diff}}` slot.
+   * diff and base ref are run data — fetched at run time, so the preview
+   * shows the contract/rules + ticket context with empty `{{mr.diff}}` /
+   * `{{mr.baseRef}}` slots, and evaluates the exclusion knob from the node's
+   * config exactly like the run does (run-data-selection.md §3.5).
    */
   async previewPrompt(
     ctx: FlowCtx,
     node: NodeRow | null,
     params: PromptPreviewParams
   ): Promise<NodePromptPreview | null> {
-    const configBody = await nodeRoles.previewBody(this, node);
-    const asm = previewReviewPrompt(ctx, this.ctxHelper, params, { body: configBody });
+    // one merged config read serves both the body knob and the exclusion knob
+    // (run-data-selection.md §3.5: preview == run per identical vars)
+    const config = await nodeRoles.previewConfig(this, node);
+    const configBody = configString(config, 'prompt_body') ?? null;
+    const asm = previewReviewPrompt(ctx, this.ctxHelper, params, { body: configBody, config });
     return { templateKey: NODE_KEYS.REVIEW, configBody, assembly: asm };
   }
 
@@ -180,16 +188,23 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     // developer's extra focus (`dev.message`) and the diff run data are the
     // canonical registry vars (`vars/promptVars.ts`); built by the kind's
     // shared context builder (reviewPromptContext.ts, §3.3)
-    const reviewVars = buildReviewPromptVars(ctx, this.ctxHelper, { devMessage: instructions, diff: diffText });
+    const reviewVars = buildReviewPromptVars(ctx, this.ctxHelper, {
+      devMessage: instructions,
+      diff: diffText,
+      // run data like the diff: the MR's target branch (non-null on
+      // `ChangeRequest`), the ref to diff against when the agent derives
+      // changes from the repository
+      baseRef: changeRequest.targetBranch,
+    });
 
     // byte-parity rule (I7): the internal-block whitespace is normalized inside
     // PromptLibrary — no per-node collapse here, preview and run stay identical
     const prompt = input.prompt
       ? input.promptIsBody
         ? // user edited the body only — re-attach the internal instructions + diff
-          prompts.assemblePrompt(NODE_KEYS.REVIEW, reviewVars, { body: input.prompt }).final
+          prompts.assemblePrompt(NODE_KEYS.REVIEW, reviewVars, { body: input.prompt, config }).final
         : input.prompt
-      : prompts.resolve(NODE_KEYS.REVIEW, reviewVars);
+      : prompts.resolve(NODE_KEYS.REVIEW, reviewVars, undefined, { config });
 
     return this.execute(ctx, {
       input: { ...input, prompt },

@@ -504,3 +504,7 @@ contract (R9). Options for P2: (a) keep as the documented full-ownership escape 
 Leaning (b) — "verbatim body ownership" and "the engine cannot parse without the contract"
 are different concerns — but this changes what verbatim means, so it is called out here
 rather than decided silently.
+
+> Run-data selection (implemented): the per-block exclusion mechanism inherits this R7 caveat
+> untouched — the verbatim path renders no blocks by definition and is deliberately not
+> touched by the mechanism (run-data-selection.md §3.4, RD4).

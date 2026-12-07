@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { z } from 'zod';
 import type { NodeRow } from '../../../../db/rows';
 import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
 import { prompts } from '../../../prompts/promptLibrary';
@@ -22,6 +23,7 @@ import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { configString } from '../../../templates/nodeConfig';
 import { PIPELINE_CONFIG_FIELDS } from '@/modules/pipelineConfig/constants/pipelineConfig';
 import { PipelineConfigSchema } from '@/modules/pipelineConfig/schemas';
+import { PIPELINE_DATA_BLOCK_IDS } from './constants/dataBlocks';
 import { PipelineConsumes, PipelineInput, PipelineOutput } from './schema';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
@@ -67,9 +69,15 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
   readonly outputSchema = PipelineOutput;
   override readonly consumes = PipelineConsumes;
 
-  /** Typed config knobs shared with the template editor and run panel. */
-  override readonly configSchema = PipelineConfigSchema;
-  override readonly configFields = PIPELINE_CONFIG_FIELDS;
+  /** Typed config knobs shared with the template editor and run panel. The
+   *  exclusion knob extends the shared (client-safe) pipeline schema HERE —
+   *  the enum imports the kind's dataBlocks ids, so the schema and the
+   *  template cannot drift while `modules/pipelineConfig` stays importable
+   *  from client code (run-data-selection.md §3.1). */
+  override readonly configSchema = PipelineConfigSchema.extend({
+    excluded_data_blocks: z.enum(PIPELINE_DATA_BLOCK_IDS).array().default([]),
+  });
+  override readonly configFields = [...PIPELINE_CONFIG_FIELDS];
 
   private readonly waitLoop: GateWaitLoop;
   private readonly progressStore: GateProgressStore;
@@ -106,7 +114,10 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
   ): Promise<NodePromptPreview | null> {
     const branch = ctx.flow.mrBranch ?? this.ctxHelper.buildBranch(ctx);
     const mode = this.ctxHelper.execMode(ctx);
-    const configBody = configString(await nodeRoles.previewConfig(this, node), 'fix_prompt_body') ?? null;
+    // one merged config read serves both the body knob and the exclusion knob
+    // (run-data-selection.md §3.5: preview == run per identical vars)
+    const config = await nodeRoles.previewConfig(this, node);
+    const configBody = configString(config, 'fix_prompt_body') ?? null;
     const asm = prompts.assemblePrompt(
       FIX_PROMPT_KEY,
       {
@@ -117,7 +128,7 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
         'dev.message': params.instructions ? `Developer guidance: ${params.instructions}` : '',
         'ci.logs': '',
       },
-      { body: configBody }
+      { body: configBody, config }
     );
     return { templateKey: FIX_PROMPT_KEY, configBody, assembly: asm };
   }

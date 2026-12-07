@@ -80,6 +80,20 @@ export {
   type NodeContractRequestBody,
 } from './utils/contractRequest';
 
+/** One unrendered run-data block as the contract ships it. `id` marks the
+ *  block as excludable via the node's `excluded_data_blocks` config (absent
+ *  id = not excludable); `notice` is the developer-facing alert that rides
+ *  the preview warnings when the node omits the block
+ *  (run-data-selection.md §3.2). */
+export interface TemplateDataBlock {
+  /** the block's stable id — optional: blocks without one are not excludable */
+  id?: string;
+  /** the exclusion's consequence, surfaced when the block is omitted */
+  notice?: string;
+  /** the block's text with the {{placeholders}} intact */
+  text: string;
+}
+
 /** A /api/contracts response. */
 export interface NodeContract {
   key: string;
@@ -113,7 +127,7 @@ export interface NodeContract {
     engineRules: string;
     outputContract: string;
     /** the unrendered run-data blocks (placeholders intact) */
-    dataBlocks: string[];
+    dataBlocks: TemplateDataBlock[];
   }[];
   config: {
     fields?: {

@@ -26,6 +26,19 @@ export interface PromptAssembly {
   warnings: string[];
 }
 
+/**
+ * One unrendered data-block part shipped to the editors (`templateParts`,
+ * run-data-selection.md §3.2): `id`/`notice` ride only when the template's
+ * block carries them.
+ */
+export interface DataBlockPart {
+  /** stable block id — the `excluded_data_blocks` handle */
+  id?: string;
+  /** developer-facing exclusion alert (assembly.warnings at run time) */
+  notice?: string;
+  text: string;
+}
+
 /** The prompt modal's display shape: the user's part vs the engine's locked parts. */
 export interface PromptSections {
   /** the editable body — modal textarea seed */

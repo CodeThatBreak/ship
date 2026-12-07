@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@/tests/setupDom';
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -50,7 +50,18 @@ const section: PromptTemplateSection = {
   body: 'Fix {{dev.message}} on {{run.branch}}.',
   engineRules: 'Never force-push.',
   outputContract: '## RESULT\n{{reply}}',
-  dataBlocks: ['Diff:\n{{mr.diff}}', 'Comments:\n{{mr.comments}}'],
+  dataBlocks: [
+    {
+      id: 'diff',
+      notice: 'The MR diff is omitted — the agent can derive it from the repository.',
+      text: 'Diff:\n{{mr.diff}}',
+    },
+    {
+      id: 'mrComments',
+      notice: 'The comments are omitted — the agent cannot read MR discussions.',
+      text: 'Comments:\n{{mr.comments}}',
+    },
+  ],
 };
 
 const field = { key: 'prompt_body', label: 'Prompt body' };
@@ -59,6 +70,16 @@ const renderField = (overrides: Partial<Parameters<typeof PromptSectionField>[0]
   render(
     <PromptSectionField field={field} value={undefined} section={section} onBodyChange={vi.fn()} {...overrides} />
   );
+
+/** One reference card's scope, found through its disclosure header — the
+ *  badge assertions ("locked" / "omitted for this node") must not leak into
+ *  the output contract's card, which carries a "locked" badge of its own. */
+const withinCard = (title: RegExp) => {
+  const header = screen.getByRole('button', { name: title });
+  const card = header.closest('div.border');
+  if (!(card instanceof HTMLElement)) throw new Error(`no card found for ${title}`);
+  return within(card);
+};
 
 describe('PromptSectionField', () => {
   it('the variables section lists the shipped defs — name, label, description — with internal ones excluded', async () => {
@@ -82,16 +103,102 @@ describe('PromptSectionField', () => {
     expect(screen.getByText('This prompt uses flow-context variables — type @ to see them.')).toBeInTheDocument();
   });
 
-  it('run-data blocks render unrendered — the {{placeholders}} stay intact', async () => {
+  it('run-data blocks render unrendered — id-first, the {{placeholders}} stay intact', async () => {
     const user = userEvent.setup();
     renderField();
 
-    await user.click(screen.getByRole('button', { name: /Run data · re-fetched every run \(1\/2\)/ }));
+    await user.click(screen.getByRole('button', { name: /Include diff \(1\/2\)/ }));
     expect(screen.getByText(/Diff:\s*\{\{mr\.diff\}\}/)).toBeInTheDocument();
     expect(screen.queryByText(/at run time the diff was/)).not.toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: /Run data · re-fetched every run \(2\/2\)/ }));
+    await user.click(screen.getByRole('button', { name: /Include mrComments \(2\/2\)/ }));
     expect(screen.getByText(/Comments:\s*\{\{mr\.comments\}\}/)).toBeInTheDocument();
+  });
+
+  it('an id\'d block on excluded_data_blocks renders the omitted state and its notice without being opened', async () => {
+    const user = userEvent.setup();
+    renderField({ excludedDataBlocks: ['diff'] });
+
+    const diffCard = withinCard(/Include diff \(1\/2\)/);
+    expect(diffCard.getByText('omitted for this node')).toBeInTheDocument();
+    expect(screen.getByText('The MR diff is omitted — the agent can derive it from the repository.')).toBeInTheDocument();
+    // the other id'd block, not excluded, stays locked
+    expect(withinCard(/Include mrComments \(2\/2\)/).getByText('locked')).toBeInTheDocument();
+
+    // the block stays inspectable: opening it still shows the unrendered text
+    await user.click(screen.getByRole('button', { name: /Include diff \(1\/2\)/ }));
+    expect(screen.getByText(/Diff:\s*\{\{mr\.diff\}\}/)).toBeInTheDocument();
+  });
+
+  it('an id\'d block not on excluded_data_blocks keeps the locked badge and shows no notice', () => {
+    renderField({ excludedDataBlocks: ['somethingElse'] });
+
+    expect(withinCard(/Include diff \(1\/2\)/).getByText('locked')).toBeInTheDocument();
+    expect(screen.queryByText('omitted for this node')).not.toBeInTheDocument();
+    expect(
+      screen.queryByText('The comments are omitted — the agent cannot read MR discussions.')
+    ).not.toBeInTheDocument();
+  });
+
+  it('a block without an id is not excludable — it renders as before, never omitted', () => {
+    renderField({
+      section: { ...section, dataBlocks: [{ text: 'Diff:\n{{mr.diff}}' }] },
+      excludedDataBlocks: ['diff'],
+    });
+
+    const card = withinCard(/Run data · re-fetched every run/);
+    expect(card.getByText('locked')).toBeInTheDocument();
+    expect(card.queryByText('omitted for this node')).not.toBeInTheDocument();
+    // no id → no include control
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('id\'d blocks render the include checkbox — checked while riding, unchecked while omitted', () => {
+    renderField({ excludedDataBlocks: ['mrComments'] });
+
+    expect(screen.getByRole('checkbox', { name: 'Include diff in the prompt' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Include mrComments in the prompt' })).not.toBeChecked();
+  });
+
+  it('toggling a block OFF writes the id into excluded_data_blocks through the companion-key save path, body untouched', async () => {
+    const user = userEvent.setup();
+    const onBodyChange = vi.fn();
+    renderField({ value: 'custom body', onBodyChange });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Include diff in the prompt' }));
+    expect(onBodyChange).toHaveBeenCalledTimes(1);
+    expect(onBodyChange).toHaveBeenCalledWith('custom body', { excluded_data_blocks: ['diff'] });
+  });
+
+  it('toggling an omitted block ON removes the id from the excluded list, keeping the stored order', async () => {
+    const user = userEvent.setup();
+    const onBodyChange = vi.fn();
+    renderField({ excludedDataBlocks: ['mrComments', 'diff'], onBodyChange });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Include diff in the prompt' }));
+    expect(onBodyChange).toHaveBeenCalledWith(undefined, { excluded_data_blocks: ['mrComments'] });
+  });
+
+  it('toggling a riding block ON when it was never excluded appends the id after the stored ones', async () => {
+    const user = userEvent.setup();
+    const onBodyChange = vi.fn();
+    renderField({ excludedDataBlocks: ['diff'], onBodyChange });
+
+    await user.click(screen.getByRole('checkbox', { name: 'Include mrComments in the prompt' }));
+    expect(onBodyChange).toHaveBeenCalledWith(undefined, { excluded_data_blocks: ['diff', 'mrComments'] });
+  });
+
+  it('omitted rows stay inspectable with the checkbox in place — the header still opens under a click', async () => {
+    const user = userEvent.setup();
+    renderField({ excludedDataBlocks: ['diff'] });
+
+    // the include checkbox sits inside the disclosure header's action slot —
+    // clicking it must not toggle the block open
+    await user.click(screen.getByRole('checkbox', { name: 'Include diff in the prompt' }));
+    expect(screen.queryByText(/Diff:\s*\{\{mr\.diff\}\}/)).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: /Include diff \(1\/2\)/ }));
+    expect(screen.getByText(/Diff:\s*\{\{mr\.diff\}\}/)).toBeInTheDocument();
   });
 
   it('the collapsible sections open even inside a disabled fieldset (locked templates)', () => {
@@ -107,7 +214,7 @@ describe('PromptSectionField', () => {
     fireEvent.click(screen.getByRole('button', { name: /Variables · appended at run time/ }));
     expect(screen.getByText('{{dev.message}}')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Run data · re-fetched every run \(1\/2\)/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Include diff \(1\/2\)/ }));
     expect(screen.getByText(/Diff:\s*\{\{mr\.diff\}\}/)).toBeInTheDocument();
   });
 

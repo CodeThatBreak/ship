@@ -10,8 +10,11 @@
  *   • Variables — the template's shipped registry defs (name / label /
  *     description), the refs this prompt understands (§3.7)
  *   • Run data — the engine's locked data blocks, shown unrendered ({{...}}
- *     intact) so the user sees the full assembled prompt shape they're
- *     editing the top of (§3.7)
+ *     intact), id-first, with the include checkbox the node's
+ *     `excluded_data_blocks` config drives (unchecked = omitted) and that
+ *     exclusion's "omitted for this node" badge + notice, so the user sees
+ *     the full assembled prompt shape they're editing the top of
+ *     (§3.7, run-data-selection.md §3.5)
  *   • Output contract — the engine's locked block, shown read-only from the
  *     contract's `prompt` sections (built-ins only)
  *
@@ -24,9 +27,12 @@
  * Decomposed per AGENTS.md §2.2: the header, the variables block and the
  * collapsible-section state live in colocated `components/` and `hooks/`.
  */
-import { Lock } from 'lucide-react';
+import { Ban, Lock } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { PromptEditor } from './components/PromptEditor';
 import { LockedBlock } from '../fields/components/LockedBlock';
+import { EXCLUDED_DATA_BLOCKS_KEY } from '../../../../configFieldLogic';
+import { nextExcludedDataBlockIds } from './utils/nextExcludedDataBlockIds';
 import type { VarGroup } from '../../../../variables/types';
 import { useOpenSections } from './hooks/useOpenSections';
 import { VariablesSection } from './components/VariablesSection';
@@ -37,13 +43,14 @@ import type { PromptTemplateSection } from './types/promptSection';
 export type { PromptVarInfo, PromptTemplateSection } from './types/promptSection';
 export { promptFieldHelp } from './utils/promptFieldHelp';
 
-export function PromptSectionField({
+export const PromptSectionField = ({
   field,
   value,
   defaultValue,
   section,
   varGroups,
   invalidRefs,
+  excludedDataBlocks,
   onBodyChange,
 }: {
   /** the prompt config field (prompt_body / fix_prompt_body / prompt / question) */
@@ -57,9 +64,12 @@ export function PromptSectionField({
   section?: PromptTemplateSection;
   varGroups?: VarGroup[];
   invalidRefs?: Record<string, string>;
+  /** the node's excluded data-block ids (the effective `excluded_data_blocks`
+   *  config) — an id'd block on this list renders its omitted state */
+  excludedDataBlocks?: readonly string[];
   /** writes the body value (plus companions) into the config */
   onBodyChange: (v: unknown, extra?: Record<string, unknown>) => void;
-}) {
+}) => {
   const [openSections, toggle] = useOpenSections();
 
   const bodyText = typeof value === 'string' ? value : '';
@@ -73,7 +83,9 @@ export function PromptSectionField({
   const editorValue = hasOverride ? bodyText : (section?.body || defaultBody);
   // locked-block-only refs ({{engine.contract}}) never surface here
   const visibleVars = (section?.variableDefs ?? []).filter(def => !def.internal);
-  const dataBlocks = (section?.dataBlocks ?? []).filter(block => block.trim().length > 0);
+  const dataBlocks = (section?.dataBlocks ?? []).filter(block => block.text.trim().length > 0);
+  // the prop is optional — absence (declarative/free prompts) means nothing is excluded
+  const excludedIds = excludedDataBlocks ?? [];
 
   return (
     <div className="grid gap-2.5">
@@ -102,22 +114,61 @@ export function PromptSectionField({
       {/* ── part 2: the shipped prompt variables ───────────────────────────── */}
       <VariablesSection open={openSections.has('vars')} onToggle={() => toggle('vars')} vars={visibleVars} />
 
-      {/* ── part 3: the locked run-data blocks (unrendered, placeholders intact) */}
-      {dataBlocks.map((block, index) => (
-        <LockedBlock
-          key={index}
-          title={dataBlocks.length > 1 ? `${RUN_DATA_TITLE} (${index + 1}/${dataBlocks.length})` : RUN_DATA_TITLE}
-          badge={
-            <>
-              <Lock size={10} /> locked
-            </>
-          }
-          open={openSections.has(`runData:${index}`)}
-          onToggle={() => toggle(`runData:${index}`)}
-          text={block}
-          note="The engine re-fetches this at run time — shown unrendered, {{placeholders}} intact."
-        />
-      ))}
+      {/* ── part 3: the locked run-data blocks (unrendered, placeholders intact,
+          id-first, with the omitted state this node's config produces) ────── */}
+      {dataBlocks.map((block, index) => {
+        // a block without an id is not excludable — it always rides, no checkbox
+        const blockId = block.id;
+        const omitted = blockId != null && excludedIds.includes(blockId);
+        // the row reads "[checkbox] Include <id>" — the checkbox leads (D9),
+        // the visible label is the control's own text
+        const blockTitle = blockId != null ? `Include ${blockId}` : RUN_DATA_TITLE;
+        // the include control: checked = the block rides, unchecked = omitted —
+        // the same source the omitted badge and notice render from (D9). The
+        // body value passes through unchanged; the new id list rides the
+        // companion-key merge in `writeConfig` (extra keys spread over the
+        // config, then the body key overwrites — full next list, plain strings).
+        const includeControl =
+          blockId == null ? undefined : (
+            <Checkbox
+              checked={!omitted}
+              onCheckedChange={checked =>
+                onBodyChange(value, {
+                  [EXCLUDED_DATA_BLOCKS_KEY]: nextExcludedDataBlockIds(excludedIds, blockId, checked === true),
+                })
+              }
+              aria-label={`Include ${blockId} in the prompt`}
+            />
+          );
+        return (
+          <div key={blockId ?? index} className="grid gap-1">
+            <LockedBlock
+              title={
+                dataBlocks.length > 1 ? `${blockTitle} (${index + 1}/${dataBlocks.length})` : blockTitle
+              }
+              badge={
+                omitted ? (
+                  <>
+                    <Ban size={10} /> omitted for this node
+                  </>
+                ) : (
+                  <>
+                    <Lock size={10} /> locked
+                  </>
+                )
+              }
+              action={includeControl}
+              open={openSections.has(`runData:${index}`)}
+              onToggle={() => toggle(`runData:${index}`)}
+              text={block.text}
+              note="The engine re-fetches this at run time — shown unrendered, {{placeholders}} intact."
+            />
+            {omitted && block.notice != null && block.notice.trim().length > 0 && (
+              <span className="text-[11px] text-muted-foreground">{block.notice}</span>
+            )}
+          </div>
+        );
+      })}
 
       {/* ── part 4: the locked output contract ──────────────────────────────── */}
       {section?.outputContract && (

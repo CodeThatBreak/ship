@@ -80,6 +80,7 @@ const fixArgs = {
   ctx,
   node,
   input: PipelineInput.parse({ prompt: 'Fix the failing pipeline' }),
+  config: {},
   pipelineId: 42,
   mrBranch: 'fix/pipeline',
   attempt: 1,

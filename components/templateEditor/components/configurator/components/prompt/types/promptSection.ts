@@ -1,3 +1,5 @@
+import type { TemplateDataBlock } from '../../../../../types';
+
 /** One template's shipped variable def — the client-safe projection of the
  *  registry's `PromptVarInfo` (lib/engine/prompts/vars/promptVarDef.ts).
  *  Defined local to the client, so the surface stays decoupled from the
@@ -22,7 +24,8 @@ export interface PromptTemplateSection {
   body: string;
   engineRules: string;
   outputContract: string;
-  /** the unrendered run-data blocks (placeholders intact) — empty for
-   *  body-only templates (build) */
-  dataBlocks: string[];
+  /** the unrendered run-data blocks (placeholders intact, with the
+   *  excludable block's id and exclusion notice) — empty for body-only
+   *  templates (build) */
+  dataBlocks: TemplateDataBlock[];
 }

@@ -134,6 +134,15 @@ export const PROMPT_VARS = {
     required: false,
     internal: false,
   },
+  'mr.baseRef': {
+    name: 'mr.baseRef',
+    label: 'MR base ref',
+    description:
+      'The base branch the merge request targets (changeRequest.targetBranch) — the ref to diff against when the agent derives changes from the repository.',
+    group: 'mr',
+    required: false,
+    internal: false,
+  },
   'run.branch': {
     name: 'run.branch',
     label: 'Run branch',

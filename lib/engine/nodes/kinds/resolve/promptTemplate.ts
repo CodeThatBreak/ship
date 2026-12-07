@@ -2,6 +2,7 @@ import 'server-only';
 
 import type { PromptTemplate } from '../../../prompts/promptDefaults';
 import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
+import type { ResolveDataBlockId } from './constants/dataBlocks';
 
 /**
  * The resolve contract block's locked shell: the per-action semantics the
@@ -15,6 +16,11 @@ import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
  * Role framing lives in the editable body (AGENTS §3.2): the user can read,
  * tune or replace it — the locked blocks carry no "who you are" prose that
  * would silently override their edit.
+ *
+ * The run-data blocks (the open MR comments, the setup note) are id'd and
+ * excludable via the kind's `excluded_data_blocks` config key
+ * (run-data-selection.md §3.1/§3.3); the contract already documents the
+ * no-comments branch, so it stays true in every exclusion state (§3.3).
  */
 const RESOLVE_CONTRACT_TEXT = [
   `Contract semantics:`,
@@ -52,11 +58,21 @@ export const resolveTemplate: PromptTemplate = {
     { kind: 'contract', text: RESOLVE_CONTRACT_TEXT }, // locked: semantics + {{engine.contract}}
     // run data re-appends on every path (default, prompt-body knob, composer
     // first turn — where the user's message replaces the body verbatim):
-    { kind: 'data', text: `Open merge-request comments:\n{{mr.comments}}` },
+    {
+      kind: 'data',
+      id: 'mrComments' satisfies ResolveDataBlockId,
+      text: `Open merge-request comments:\n{{mr.comments}}`,
+      notice: `The open MR comments are omitted — the agent cannot read MR discussions itself. Provide the comments in the body via {{mr.comments}}, or the run resolves nothing (a developer-instruction run).`,
+    },
     // engine-computed per-run note, present only when it happened:
     // "worktree deps setup failed: <err>" ({@link worktreeLifecycle}
     // ensureFlowWorktree, local mode) + the self-repair advisory
-    { kind: 'data', text: `{{run.setupNote}}` },
+    {
+      kind: 'data',
+      id: 'setupNote' satisfies ResolveDataBlockId,
+      text: `{{run.setupNote}}`,
+      notice: `The setup note is omitted — a run-time diagnostic (worktree deps setup failure plus the self-repair advisory) is hidden from the model. The harness still ensures the worktree; provide the details in the body if the agent needs them.`,
+    },
   ],
   variables: [
     ...TASK_PROMPT_VAR_NAMES,
