@@ -116,6 +116,34 @@ describe('PromptSectionField', () => {
     expect(screen.queryByRole('button', { name: 'Reset Prompt body to the default' })).not.toBeInTheDocument();
   });
 
+  it('a declarative default fills the editor when no override exists — badge and reset stay hidden', () => {
+    renderField({ section: undefined, defaultValue: 'Catalog prompt body.' });
+
+    expect(screen.getByRole('textbox', { name: 'Prompt body' })).toHaveValue('Catalog prompt body.');
+    expect(screen.queryByText('Modified')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Reset Prompt body to the default' })).not.toBeInTheDocument();
+  });
+
+  it('an override wins over the declarative default', () => {
+    renderField({ section: undefined, defaultValue: 'Catalog prompt body.', value: 'Override body.' });
+
+    expect(screen.getByRole('textbox', { name: 'Prompt body' })).toHaveValue('Override body.');
+    expect(screen.getByText('Modified')).toBeInTheDocument();
+  });
+
+  it('the built-in body wins over the declarative default', () => {
+    renderField({ defaultValue: 'Catalog prompt body.' });
+
+    expect(screen.getByRole('textbox', { name: 'Prompt body' })).toHaveValue('Fix {{dev.message}} on {{run.branch}}.');
+    expect(screen.queryByText('Modified')).not.toBeInTheDocument();
+  });
+
+  it('a non-string default is ignored', () => {
+    renderField({ section: undefined, defaultValue: { nested: true } });
+
+    expect(screen.getByRole('textbox', { name: 'Prompt body' })).toHaveValue('');
+  });
+
   it('the fallback tooltip is surface-accurate: built-ins take the prompt-variable copy', async () => {
     const user = userEvent.setup();
     renderField();

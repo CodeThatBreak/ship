@@ -101,6 +101,7 @@ export function PromptTab({
             key={`${node.key}:${f.key}`}
             field={f}
             value={node.config?.[f.key]}
+            defaultValue={defaults[f.key]}
             section={section}
             varGroups={varGroups}
             invalidRefs={invalidRefs}

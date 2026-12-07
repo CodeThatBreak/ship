@@ -140,6 +140,7 @@ export function DeclarativeConfigFields({
           key={f.key}
           field={f}
           value={config[f.key]}
+          defaultValue={defaults[f.key]}
           varGroups={f.key === 'response_map' ? httpResponseVarGroups() : varGroups}
           invalidRefs={invalidRefs}
           onBodyChange={(v, extra) => onConfigChange(writeConfig(config, f.key, v, extra))}

@@ -40,6 +40,7 @@ export { promptFieldHelp } from './utils/promptFieldHelp';
 export function PromptSectionField({
   field,
   value,
+  defaultValue,
   section,
   varGroups,
   invalidRefs,
@@ -47,8 +48,11 @@ export function PromptSectionField({
 }: {
   /** the prompt config field (prompt_body / fix_prompt_body / prompt / question) */
   field: { key: string; label: string; help?: string };
-  /** the config value of the field (undefined = the built-in default runs) */
+  /** the config value of the field (undefined = the default runs) */
   value: unknown;
+  /** the catalog/class default body (declarative kinds) — fills the editor
+   *  when no override exists, the way the built-in body does for built-ins */
+  defaultValue?: unknown;
   /** the template's unrendered parts (built-ins; absent for free prompts) */
   section?: PromptTemplateSection;
   varGroups?: VarGroup[];
@@ -61,10 +65,12 @@ export function PromptSectionField({
   const bodyText = typeof value === 'string' ? value : '';
   const hasOverride = bodyText.trim().length > 0;
   // the input always shows the prompt as it'll run: the override when one is
-  // set, otherwise the built-in body fills the editor itself (editing it
-  // writes the whole thing back as the override); the engine's locked rules
-  // ride along as non-deletable rows of the same input
-  const editorValue = hasOverride ? bodyText : (section?.body ?? '');
+  // set, otherwise the effective default fills the editor itself (the
+  // built-in body for built-ins, the catalog definition's prompt for
+  // declarative kinds — editing it writes the whole thing back as the
+  // override); the engine's locked rules ride along as non-deletable rows
+  const defaultBody = typeof defaultValue === 'string' ? defaultValue : '';
+  const editorValue = hasOverride ? bodyText : (section?.body || defaultBody);
   // locked-block-only refs ({{engine.contract}}) never surface here
   const visibleVars = (section?.variableDefs ?? []).filter(def => !def.internal);
   const dataBlocks = (section?.dataBlocks ?? []).filter(block => block.trim().length > 0);
