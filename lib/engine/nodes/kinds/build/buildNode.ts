@@ -211,10 +211,10 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   private async namedBranchRef(ctx: FlowCtx, branchName: string, purpose: string): Promise<string> {
     const fact = await branchStore.find(ctx.flow.id, branchName);
     if (!fact) {
-      throw new Error(`branch fact "${branchName}" does not exist — cannot ${purpose}`);
+      throw new Error(`branch fact "${branchName}" does not exist. Cannot ${purpose}`);
     }
     if (!fact.gitBranch) {
-      throw new Error(`branch fact "${branchName}" has no git branch — cannot ${purpose}`);
+      throw new Error(`branch fact "${branchName}" has no git branch. Cannot ${purpose}`);
     }
     return fact.gitBranch;
   }
@@ -234,7 +234,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       const plan = await this.support.latestArtifact(ctx.flow.id, 'plan', { nodeType: NODE_KEYS.PLAN });
       if (!plan?.content) {
         throw new Error(
-          'build refine has no build agent to follow up on and no approved plan to build from — start a build first'
+          'build refine has no build agent to follow up on and no approved plan to build from. Start a build first'
         );
       }
       return this.run(
@@ -354,7 +354,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     if (result.status !== 'finished') {
       return {
         kind: 'manual',
-        reason: `the build run ended with ${result.status} — the branch state is re-derived on retry`,
+        reason: `the build run ended with ${result.status}. The branch state is re-derived on retry`,
       };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
@@ -400,7 +400,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     await this.support.setFlowBranch(ctx.flow.id, branch);
     ctx.flow.mrBranch = branch;
     const art = await this.buildRun.diffArtifact(ctx, node.id, branch, {
-      noDiffContent: '(diff unavailable — fetch from GitLab)',
+      noDiffContent: '(diff unavailable. Fetch from GitLab)',
       extraMeta: { recovered: true },
     });
     await this.applyOutcome(

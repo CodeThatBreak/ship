@@ -180,7 +180,7 @@ describe('pipeline view model', () => {
 
   it('explains timeout, MR release, watch mode, and green results', () => {
     expect(getPipelineGuidance({ done: true, hasMr: true, output: parsePipelineOutput(output) })).toBe(
-      'Pipeline #7 failed — the MR merged, so the gate continued.'
+      'Pipeline #7 failed. The MR merged, so the gate continued.'
     );
     expect(
       getPipelineGuidance({
@@ -188,7 +188,7 @@ describe('pipeline view model', () => {
         hasMr: true,
         output: { pipelineId: 7, status: 'running', fixes: 0, watchOnly: true, timedOut: true },
       })
-    ).toBe('Pipeline #7 did not finish before the timeout — Watch Mode recorded the status and continued.');
+    ).toBe('Pipeline #7 did not finish before the timeout. Watch Mode recorded the status and continued.');
     expect(
       getPipelineGuidance({
         done: true,
@@ -206,14 +206,14 @@ describe('pipeline view model', () => {
         hasMr: true,
         output: { pipelineId: null, status: 'unknown', fixes: 0, mrState: 'merged' },
       })
-    ).toBe('The MR merged before any pipeline was observed — the gate continued without a CI result.');
+    ).toBe('The MR merged before any pipeline was observed. The gate continued without a CI result.');
     expect(
       getPipelineGuidance({
         done: true,
         hasMr: true,
         output: { pipelineId: null, status: 'unknown', fixes: 0, mrState: 'closed' },
       })
-    ).toBe('The MR closed before any pipeline was observed — the gate continued without a CI result.');
+    ).toBe('The MR closed before any pipeline was observed. The gate continued without a CI result.');
     // watch-mode deadline with no seen pipeline
     expect(
       getPipelineGuidance({
@@ -221,13 +221,13 @@ describe('pipeline view model', () => {
         hasMr: true,
         output: { pipelineId: null, status: 'unknown', fixes: 0, watchOnly: true, timedOut: true },
       })
-    ).toBe('No pipeline was observed before the timeout — Watch Mode recorded the gate and continued.');
+    ).toBe('No pipeline was observed before the timeout. Watch Mode recorded the gate and continued.');
     expect(
       getPipelineGuidance({
         done: true,
         hasMr: true,
         output: { pipelineId: null, status: 'unknown', fixes: 0, watchOnly: true },
       })
-    ).toBe('No pipeline was observed — Watch Mode continued without a CI result.');
+    ).toBe('No pipeline was observed. Watch Mode continued without a CI result.');
   });
 });

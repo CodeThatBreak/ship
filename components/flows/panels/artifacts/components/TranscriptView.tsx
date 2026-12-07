@@ -26,7 +26,7 @@ export const TranscriptView = ({ artifact }: { artifact: ArtifactPayload }) => {
       </div>
       {transcript.truncated && (
         <p className="mt-0 mb-2 text-[11px] text-muted-foreground">
-          showing the first {transcript.calls.length} of {transcript.totalCalls} calls — the log was capped
+          showing the first {transcript.calls.length} of {transcript.totalCalls} calls. The log was capped
         </p>
       )}
       <Trace size="sm">

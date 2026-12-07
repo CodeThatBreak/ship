@@ -36,7 +36,7 @@ export const failedOutputOutcome = (label: string, failure: AgentOutputError, bu
     budget,
     issues: failure.detail.issues,
   };
-  const message = `${label}: output contract still violated after ${budget} feedback retry(ies) (${failure.code}) — failing`;
+  const message = `${label}: output contract still violated after ${budget} feedback retry(ies) (${failure.code}). Failing`;
   return {
     status: NODE_RUN_STATUS.FAILED,
     output: {},
@@ -46,7 +46,7 @@ export const failedOutputOutcome = (label: string, failure: AgentOutputError, bu
       content: failure.detail.response_excerpt,
       meta: payload,
     },
-    event: `${label} failed — output contract exhausted (${failure.code})`,
+    event: `${label} failed. Output contract exhausted (${failure.code})`,
     eventData: { error: message, code: payload.code, budget: payload.budget, issues: payload.issues },
     reply: message,
   };

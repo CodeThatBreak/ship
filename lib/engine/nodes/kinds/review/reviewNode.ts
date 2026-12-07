@@ -174,7 +174,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         ctx.flow.id,
         node.id,
         EVENT_KIND.LOG,
-        `MR diff truncated to ${REVIEW_DIFF_CAP} of ${diff.originalLength} characters — the source material was capped`
+        `MR diff truncated to ${REVIEW_DIFF_CAP} of ${diff.originalLength} characters. The source material was capped`
       );
     }
     const diffText = diff?.text ?? '';
@@ -296,7 +296,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
       const pending = effective.filter(c => !postedHashes.has(reviewCommentPostHash(mrIid, c, 'summary')));
       if (pending.length > 0) {
         const summary = pending
-          .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\` — ` : ''}${c.body}`)
+          .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\`. ` : ''}${c.body}`)
           .join('\n');
         await host.createComment(repoUrl, mrIid, `**AI Review**\n\n${summary}`);
         for (const c of pending) {

@@ -99,7 +99,7 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
           <ConnectEmpty
             icon={<GitLabIcon />}
             title="No git provider connected"
-            description="Connect a GitLab instance — cloud (gitlab.com) or self-hosted — to work with your repos."
+            description="Connect a GitLab instance, cloud (gitlab.com) or self-hosted, to work with your repos."
             onConnect={() => onOpenChange(true)}
           />
         }

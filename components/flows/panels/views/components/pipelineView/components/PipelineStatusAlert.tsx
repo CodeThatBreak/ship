@@ -37,8 +37,8 @@ export function PipelineStatusAlert({
         <Info size={16} className="shrink-0" />
         <span className="flex-1 text-[12.5px]">
           {output.pipelineId === null
-            ? 'Previous run — no pipeline was observed.'
-            : `Previous run — Pipeline #${output.pipelineId} · ${output.status}`}
+            ? 'Previous run. No pipeline was observed.'
+            : `Previous run. Pipeline #${output.pipelineId} · ${output.status}`}
           {output.status === PIPELINE_STATUS.SUCCESS && output.fixes
             ? ` after ${output.fixes} fix run${output.fixes > 1 ? 's' : ''}`
             : ''}

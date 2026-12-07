@@ -85,7 +85,7 @@ export const shapeAgentOutcome = (
     throw new AgentOutputError({
       code: AGENT_OUTPUT_ERROR.SCHEMA_MISMATCH,
       label,
-      message: `${label}: the agent returned an empty response — the markdown output contract requires non-empty text`,
+      message: `${label}: the agent returned an empty response. The markdown output contract requires non-empty text`,
       issues: [],
       response: text,
     });

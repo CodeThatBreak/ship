@@ -17,4 +17,4 @@ import 'server-only';
 export const REPLY_ENVELOPE_KEY = 'reply';
 
 /** The reply envelope, as the agent-facing prompt spells it. */
-export const AGENT_REPLY_ENVELOPE_EXAMPLE = `{"${REPLY_ENVELOPE_KEY}": {"message": "<what you want to say or ask — free text>"}}`;
+export const AGENT_REPLY_ENVELOPE_EXAMPLE = `{"${REPLY_ENVELOPE_KEY}": {"message": "<what you want to say or ask. Free text>"}}`;

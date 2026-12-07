@@ -12,8 +12,8 @@ import type { TransitionKey } from '../types/transitions';
 export const TRANSITION_MESSAGES: Partial<Record<TransitionKey, string>> = {
   armWait: '{nodeKey} {detail}',
   rearmWait: '{nodeKey} {detail}',
-  skipBranch: '{nodeKey} skipped — no active branch leads to it',
-  loopReentry: '{nodeKey} re-enters via the loop edge — reset to pending',
+  skipBranch: '{nodeKey} skipped. No active branch leads to it',
+  loopReentry: '{nodeKey} re-enters via the loop edge. Reset to pending',
   approve: '{nodeKey} approved',
-  cancel: '{nodeKey} stopped by user — retry when ready',
+  cancel: '{nodeKey} stopped by user. Retry when ready',
 };

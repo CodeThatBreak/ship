@@ -339,7 +339,7 @@ describe("AgentTemplateNode — the agent's self-report channel (json output)", 
       `SELECT message FROM events WHERE node_id=$1 AND type='output_retry'`,
       seeded.nodeId
     );
-    expect(events.some(e => e.message.includes('retrying with feedback'))).toBe(true);
+    expect(events.some(e => e.message.includes('Retrying with feedback'))).toBe(true);
   });
 
   it('a no-json response retries once too', async () => {
@@ -1084,7 +1084,7 @@ describe('AgentTemplateNode — the run-scoped output contract (instance config 
     const runner = new StubRunner(
       // what the old bug validated and published: the whole answer inside a
       // markdown string — exactly the shape the catalog contract accepted
-      { status: 'finished', result: '{"markdown":"main is broken — see my notes"}' },
+      { status: 'finished', result: '{"markdown":"main is broken. See my notes"}' },
       { status: 'finished', result: '{"mainBroken":true,"findings":["deploy job"]}' }
     );
     const node = catalogMarkdownNode(102, runner);

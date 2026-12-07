@@ -7,4 +7,4 @@ import 'server-only';
  * no sermon — the "Run AI review"-labeled send button stops answering a 500.
  */
 export const REVIEW_CHAT_HINT =
-  "No merge request to review yet — name a branch with an open MR (the review panel's run dialog), or run a build to create one first.";
+  "No merge request to review yet. Name a branch with an open MR (the review panel's run dialog), or run a build to create one first.";

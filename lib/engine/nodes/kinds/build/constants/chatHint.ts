@@ -10,4 +10,4 @@ import 'server-only';
  * the "Start build"-labeled send button stops answering a 500.
  */
 export const BUILD_CHAT_HINT =
-  "No plan to build yet — approve a plan in the Plan panel, or feed one via the build node's input_map (template editor) or the panel's plan input.";
+  "No plan to build yet. Approve a plan in the Plan panel, or feed one via the build node's input_map (template editor) or the panel's plan input.";

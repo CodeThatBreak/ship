@@ -29,7 +29,7 @@ export function WebhookRepoField({ repos, repo, pending, error, onChange }: Webh
           className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
           aria-disabled
         >
-          no repos imported yet — add one in Settings → Repositories
+          No repos imported yet. Add one in Settings, then Repositories.
         </div>
       ) : (
         <Select value={repo?.id ?? ''} onValueChange={onChange}>

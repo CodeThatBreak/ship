@@ -57,11 +57,11 @@ export const GenericDeclarativePanel = () => {
     <>
       <span className="text-xs text-muted-foreground">
         {awaitingApproval
-          ? 'Output is ready — approve it to activate the next steps.'
+          ? 'Output is ready. Approve it to activate the next steps.'
           : pending
             ? 'Run this node to produce its output.'
             : failed
-              ? 'The run failed — fix the config if needed, then retry.'
+              ? 'The run failed. Fix the config if needed, then retry.'
               : ''}
       </span>
       <div className="flex-1" />

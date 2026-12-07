@@ -368,7 +368,7 @@ describe('PipelineView', () => {
       }),
     });
 
-    expect(screen.getByText(/Previous run — Pipeline #7 · success/)).toBeInTheDocument();
+    expect(screen.getByText(/Previous run. Pipeline #7 · success/)).toBeInTheDocument();
     expect(screen.queryByText(/Pipeline #7 is green/)).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Run CI gate' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Configure' })).not.toBeInTheDocument();
@@ -414,7 +414,7 @@ describe('PipelineView', () => {
       node: makeNode({ status: FLOW_STATUS.WAITING, output: successOutput }),
     });
 
-    expect(screen.getByText(/Previous run — Pipeline #7 · success/)).toBeInTheDocument();
+    expect(screen.getByText(/Previous run. Pipeline #7 · success/)).toBeInTheDocument();
     expect(screen.queryByText(/Pipeline #7 is green/)).not.toBeInTheDocument();
   });
 
@@ -557,7 +557,7 @@ describe('PipelineView', () => {
     });
 
     expect(
-      screen.getByText('No pipeline was observed before the timeout — Watch Mode recorded the gate and continued.')
+      screen.getByText('No pipeline was observed before the timeout. Watch Mode recorded the gate and continued.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/Pipeline #—/)).not.toBeInTheDocument();
   });
@@ -577,7 +577,7 @@ describe('PipelineView', () => {
 
     expect(screen.getByText('No pipeline was observed during this gate run.')).toBeInTheDocument();
     expect(
-      screen.getByText('The MR merged before any pipeline was observed — the gate continued without a CI result.')
+      screen.getByText('The MR merged before any pipeline was observed. The gate continued without a CI result.')
     ).toBeInTheDocument();
     expect(screen.queryByText(/Pipeline #—/)).not.toBeInTheDocument();
   });

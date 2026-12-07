@@ -179,10 +179,10 @@ function parseTypeText(t0: string): LiteSchema {
 /** The bare authoring source → a schema: `{ … }` body or just the members. */
 function parseObjectBody(src: string): { schema?: LiteSchema; error?: string } {
   const clean = stripLineComments(src);
-  if (!bracesBalanced(clean)) return { error: 'unclosed { — close your object' };
+  if (!bracesBalanced(clean)) return { error: 'unclosed {, close your object' };
   const t = clean.trim();
   const schema = t.startsWith('{') && t.endsWith('}') ? objectSchema(t.slice(1, -1)) : objectSchema(t);
-  if (!schema.properties) return { error: 'no field members found — declare e.g. `task: string`' };
+  if (!schema.properties) return { error: 'no field members found, declare e.g. `task: string`' };
   return { schema };
 }
 

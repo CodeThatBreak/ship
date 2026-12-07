@@ -50,7 +50,7 @@ export const LOCAL_AGENT_LABELS = {
   SANDBOX: 'Sandbox',
   TIMEOUT_PREFIX: 'Timeout:',
   TIMEOUT_UNIT: 'min',
-  FORCE_OFF_WARNING: 'Note: local runs are unattended — without --force the agent may stall waiting for tool approval.',
+  FORCE_OFF_WARNING: 'Note: local runs are unattended. Without --force the agent may stall waiting for tool approval.',
 } as const;
 
 /** Chip-state suffix shown after a toggle label ("…: on" / "…: off"). */

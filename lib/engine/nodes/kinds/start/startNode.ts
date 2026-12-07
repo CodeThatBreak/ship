@@ -62,10 +62,10 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
       if (!v.ok) {
         // fails loudly — the engine marks the node failed with this message,
         // and (via startFromTemplate) a webhook delivery is rejected outright
-        throw new Error(`start contract violated — ${v.error}`);
+        throw new Error(`start contract violated. ${v.error}`);
       }
       output = v.values;
-      event = `Flow started — publishing ${Object.keys(output).join(', ') || 'no values'}`;
+      event = `Flow started. Publishing ${Object.keys(output).join(', ') || 'no values'}`;
     }
     return await this.applyOutcome(ctx, {
       output,

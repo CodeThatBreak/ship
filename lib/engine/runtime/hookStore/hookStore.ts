@@ -141,7 +141,7 @@ export class HookStore {
         return { ok: true };
       } catch (e: unknown) {
         const reason = e instanceof Error ? e.message : String(e);
-        return { ok: false, reason: `standardwebhooks verification failed — ${reason}` };
+        return { ok: false, reason: `standardwebhooks verification failed. ${reason}` };
       }
     }
     // shared-secret header fallback (senders that don't follow the spec):

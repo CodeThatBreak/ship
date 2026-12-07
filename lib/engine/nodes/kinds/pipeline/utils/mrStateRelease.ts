@@ -30,7 +30,7 @@ export const mrStateRelease = (
   if (!closedState) return null;
   const [seenId, seenStatus = 'unknown'] = lastSeen?.split(':') ?? [];
   const watched = seenId == null ? null : Number(seenId);
-  const msg = `MR !${mrIid} was ${closedState} — the gate releases with the recorded pipeline status`;
+  const msg = `MR !${mrIid} was ${closedState}. The gate releases with the recorded pipeline status`;
   if (watchMode) {
     return watchTerminal(watched, seenStatus, msg, branchName, false, closedState);
   }

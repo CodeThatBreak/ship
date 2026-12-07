@@ -85,7 +85,7 @@ function checkedPin(text: string, addr: ipaddr.IPv4 | ipaddr.IPv6): Pinned {
   const why = forbiddenReason(addr);
   if (why) {
     throw new SsrfError(
-      `resolved address ${text} is forbidden (${why}) — outbound calls may not target internal networks`
+      `resolved address ${text} is forbidden (${why}). Outbound calls may not target internal networks`
     );
   }
   return { address: text, family: addr.kind() === 'ipv4' ? 4 : 6 };

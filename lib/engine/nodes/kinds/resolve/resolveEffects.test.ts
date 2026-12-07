@@ -178,7 +178,7 @@ describe('planResolveEffects — pure decision matrix', () => {
     });
     expect(noReply.effects).toEqual([]);
     expect(noReply.degradedSkips).toHaveLength(1);
-    expect(noReply.warnings.join('\n')).toMatch(/declared fixed without a reply/);
+    expect(noReply.warnings.join('\n')).toMatch(/Declared fixed without a reply/);
 
     // none + a reply: the agent took explicit, explained responsibility
     const noneWithReply = planResolveEffects({
@@ -232,7 +232,7 @@ describe('planResolveEffects — the F-R14 merged-mid-run gate', () => {
       { kind: 'reply', threadId: shared, body: '**AI Resolve**\n\nrenamed it', commentId: 'gl_1' },
       { kind: 'reply', threadId: shared, body: '**AI Resolve**\n\nsame thread', commentId: 'gl_2' },
     ]);
-    expect(plan.warnings).toEqual(['the MR is merged/closed — thread closes are skipped; replies still post']);
+    expect(plan.warnings).toEqual(['the MR is merged/closed. Thread closes are skipped; replies still post']);
   });
 
   it('mrClosed degrades every closure decision into the skipped count, regardless of push authority', () => {
@@ -248,7 +248,7 @@ describe('planResolveEffects — the F-R14 merged-mid-run gate', () => {
     // the fixed decision would have closed under full authority — it degrades instead
     expect(plan.degradedSkips).toHaveLength(1);
     expect(plan.degradedSkips[0]?.id).toBe('gl_1');
-    expect(plan.warnings.filter(w => w.includes('thread closes are skipped; replies still post'))).toHaveLength(1);
+    expect(plan.warnings.filter(w => w.includes('hread closes are skipped; replies still post'))).toHaveLength(1);
   });
 });
 

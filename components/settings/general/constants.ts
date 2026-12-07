@@ -15,10 +15,10 @@ export const EXECUTION_MODE_META: Record<string, { icon: LucideIcon }> = {
 export const MODE_FALLBACK_ICON: LucideIcon = Cpu;
 
 /** Where unconfigured harnesses/modes are set up — reused by the hints. */
-export const INTEGRATIONS_HARNESS_HINT = 'Settings → Integrations → Harness';
+export const INTEGRATIONS_HARNESS_HINT = 'Settings, then Integrations, then Harness';
 
 /** Fallback note shown when the model catalog is unreachable. */
-export const MODEL_FALLBACK_NOTE = 'model catalog unavailable — showing built-in list';
+export const MODEL_FALLBACK_NOTE = 'model catalog unavailable. Showing built-in list';
 
 /** The usage string reused by the secrets help text and modal description. */
 export const SECRETS_USAGE = '{{secrets.NAME}}';

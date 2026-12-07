@@ -25,7 +25,7 @@ export class GitCommandError extends Error {
     const cmd = redactGitSecrets(`git ${args.join(' ')}`, redactSecrets);
     const rawMsg = redactGitSecrets(String(err.message ?? e), redactSecrets);
     const base = killed ? `${cmd} timed out` : `${cmd} failed (${rawMsg})`;
-    return new GitCommandError(tail ? `${base} — ${tail}` : base, args, killed, stderr);
+    return new GitCommandError(tail ? `${base}. ${tail}` : base, args, killed, stderr);
   }
 }
 

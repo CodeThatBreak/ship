@@ -81,8 +81,8 @@ export class MrCreateHandler {
       // and revert the build to the terminal its gate dictates (moved here
       // from sdlcChain's catch)
       const message = approvalRequired
-        ? `MR creation failed: ${e.message} — fix the issue, then click "Approve & create MR" again to retry`
-        : `MR creation failed: ${e.message} — the build is marked failed; retry it once the push issue is fixed`;
+        ? `MR creation failed: ${e.message}. Fix the issue, then click "Approve & create MR" again to retry`
+        : `MR creation failed: ${e.message}. The build is marked failed; retry it once the push issue is fixed`;
       await this.engine.emitMrFailed(p.flowId, p.emitNodeKey, message, {
         branchName: p.branchName,
         nodeKey: p.emitNodeKey,

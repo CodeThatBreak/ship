@@ -413,7 +413,7 @@ describe('recovery branch preference (build-standalone-flows.md C8)', () => {
  *  from the levers the panel and the template editor actually offer. */
 describe('chat hint (build-standalone-flows.md B2)', () => {
   test('BUILD_CHAT_HINT names the plan panel, the input_map and the panel plan input', () => {
-    expect(BUILD_CHAT_HINT).toContain('approve a plan');
+    expect(BUILD_CHAT_HINT).toContain('Approve a plan');
     expect(BUILD_CHAT_HINT).toContain('input_map');
     expect(BUILD_CHAT_HINT).toContain('plan input');
   });

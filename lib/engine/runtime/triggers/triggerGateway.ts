@@ -93,7 +93,7 @@ export class TriggerGateway {
       flowId,
       nodeKey,
       EVENT_KIND.SKIPPED_DUPLICATE_TRIGGER,
-      `${nodeKey}: ${key} trigger skipped — ${where} (source: ${source})`,
+      `${nodeKey}: ${key} trigger skipped. ${where} (source: ${source})`,
       {
         nodeKey,
         source,

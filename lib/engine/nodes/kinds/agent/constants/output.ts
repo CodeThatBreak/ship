@@ -8,7 +8,7 @@ export const OUTPUT_CONFIG_FIELD: ConfigField = {
   key: 'output',
   label: 'Output',
   type: 'select',
-  help: 'markdown → {{nodes.<key>.output.markdown}} artifact; json → validated payload fields',
+  help: 'markdown: {{nodes.<key>.output.markdown}} artifact; json: validated payload fields',
   options: [
     { value: AGENT_OUTPUT_FORMAT.MARKDOWN, label: 'text', description: 'saved as a markdown artifact' },
     { value: AGENT_OUTPUT_FORMAT.JSON, label: 'json', description: 'validated against the output schema' },

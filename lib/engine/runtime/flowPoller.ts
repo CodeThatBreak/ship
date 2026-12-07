@@ -122,7 +122,7 @@ export class FlowPoller {
       if (!this.loggedLockRefusal) {
         this.loggedLockRefusal = true;
         console.warn(
-          '[flow-poller] this process does not hold the writer lock — ticks idle ' +
+          '[flow-poller] this process does not hold the writer lock. Ticks idle ' +
             '(another worker owns the poller/reconciler; see /api/health)'
         );
       }
@@ -350,7 +350,7 @@ export class FlowPoller {
           f.id,
           null,
           'lifecycle',
-          `${openCount} open comment(s)${branchName ? ` (${branchName})` : ''} — ` +
+          `${openCount} open comment(s)${branchName ? ` (${branchName})` : ''}.` +
             bounceQueuedCopy(
               waitingKey,
               (await flowEngine.waitsStore.resolveScheduleClock(f.id)) ?? FlowPoller.clockIn(delayMs),

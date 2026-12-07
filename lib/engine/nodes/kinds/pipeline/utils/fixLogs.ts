@@ -27,7 +27,7 @@ export const assembleFixLogs = async (
   const dropped = failed.slice(FIX_JOB_LOGS);
   if (dropped.length > 0) {
     truncations.push(
-      `failed-job logs capped to the first ${FIX_JOB_LOGS} job(s) — ${dropped.length} failed job(s) omitted`
+      `failed-job logs capped to the first ${FIX_JOB_LOGS} job(s). ${dropped.length} failed job(s) omitted`
     );
   }
 
@@ -47,7 +47,7 @@ export const assembleFixLogs = async (
     logs += `\n\n===== job ${j.name} (#${j.id}) =====\n${tail?.text ?? ''}`;
   }
   if (dropped.length > 0) {
-    logs += `\n\n[only the first ${FIX_JOB_LOGS} failed jobs' logs are included — ${dropped.length} failed job(s) were omitted from this prompt]`;
+    logs += `\n\n[only the first ${FIX_JOB_LOGS} failed jobs' logs are included. ${dropped.length} failed job(s) were omitted from this prompt]`;
   }
   return { logs, truncations };
 };

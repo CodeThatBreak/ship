@@ -117,7 +117,7 @@ export function CustomNodesSection({ settings, onError }: { settings: Settings; 
           </div>
           {secrets.length === 0 ? (
             <p className="text-muted-foreground text-[12px]">
-              No secrets set yet — http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code>{' '}
+              No secrets set yet. Http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code>{' '}
               values.
             </p>
           ) : (

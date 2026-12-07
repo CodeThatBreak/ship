@@ -25,7 +25,7 @@ export function WebhookCurlField({
 }: WebhookCurlFieldProps) {
   return (
     <Field>
-      <CopyBlockHeader label="Curl — send this body to the hook" copied={copied} onCopy={onCopy} />
+      <CopyBlockHeader label="Curl: send this body to the hook" copied={copied} onCopy={onCopy} />
       {canShowCurl ? (
         <pre className="max-h-44 overflow-auto rounded-lg bg-muted p-2 font-mono text-[12px] m-0 whitespace-pre-wrap break-all">
           {curlBefore}
@@ -33,7 +33,7 @@ export function WebhookCurlField({
           {curlAfter}
         </pre>
       ) : contextError ? (
-        <p className="text-[11px] text-destructive m-0">Couldn&apos;t load the hook endpoint — use Retry above.</p>
+        <p className="text-[11px] text-destructive m-0">Couldn&apos;t load the hook endpoint. Use Retry above.</p>
       ) : (
         <p className="text-[11px] text-muted-foreground m-0">
           The curl appears once the hook endpoint is provisioned (see Inbound hook above).

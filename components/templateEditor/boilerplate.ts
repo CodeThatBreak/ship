@@ -17,10 +17,10 @@ export const NODE_TEMPLATE_KINDS: NodeKind[] = [NODE_KIND.AGENT, NODE_KIND.DECIS
 
 /** Boilerplate display description per kind (the create dialog / palette seed). */
 export const NODE_KIND_DESCRIPTIONS: Record<NodeKind, string> = {
-  agent: 'Agent run — reusable from the Library once saved',
-  decision: 'Branch pick — reusable from the Library once saved',
-  http: 'HTTP request — reusable from the Library once saved',
-  script: 'Script run — reusable from the Library once saved',
+  agent: 'Agent run. Reusable from the Library once saved',
+  decision: 'Branch pick. Reusable from the Library once saved',
+  http: 'HTTP request. Reusable from the Library once saved',
+  script: 'Script run. Reusable from the Library once saved',
 };
 
 /** A working starter definition per kind. Copy per node — never share
@@ -29,13 +29,13 @@ export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
   agent: {
     mode: 'plan',
     prompt: [
-      'You are working on task "{{task.key}} — {{task.summary}}".',
+      'You are working on task "{{task.key}}. {{task.summary}}".',
       '',
       'Task description:',
       '{{task.description}}',
       '',
       'Instructions:',
-      "1. <what this agent should do — the previous node's output arrives as the run input; reference its fields as {{input.<field>}}>",
+      "1. <what this agent should do. The previous node's output arrives as the run input; reference its fields as {{input.<field>}}>",
       '',
       'Return your result as markdown.',
     ].join('\n'),
@@ -65,7 +65,7 @@ export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
       '#!/usr/bin/env bash',
       'set -euo pipefail',
       '',
-      '# stdin: the mapped input JSON — $DEVFLOW_INPUT holds it too',
+      '# stdin: the mapped input JSON. $DEVFLOW_INPUT holds it too',
       '',
       "echo 'todo'",
     ].join('\n'),

@@ -18,7 +18,7 @@ export const DryRunArtifactBadge = ({ artifact, children }: { artifact: Artifact
   return (
     <div className="rounded-lg border border-warning/40 bg-warning/5 p-3.5">
       <p className="mb-2.5 mt-0 flex items-center gap-1.5 text-[11.5px] font-semibold uppercase tracking-[0.8px] text-warning">
-        <FlaskConical size={12} /> Dry run — simulated output, no real side effects
+        <FlaskConical size={12} /> Dry run. Simulated output, no real side effects
       </p>
       {children}
     </div>

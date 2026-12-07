@@ -89,6 +89,6 @@ edges:
 
     await expect(() => importTemplateYaml(templateStore, badYaml, { namePrefix: 'cr067' })).rejects.toThrow();
     expect((await templateStore.nodeTemplate(existing.id))?.id).toBe(existing.id);
-    expect(await db.prisma.flowTemplate.count({ where: { name: { startsWith: 'cr067 — Broken import' } } })).toBe(0);
+    expect(await db.prisma.flowTemplate.count({ where: { name: { startsWith: 'cr067. Broken import' } } })).toBe(0);
   });
 });

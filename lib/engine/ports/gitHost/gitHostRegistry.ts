@@ -14,7 +14,7 @@ export class GitHostRegistry {
 
   private assertReady(): void {
     if (this.registry.size === 0) {
-      throw new Error('Git host registry is empty — import @/lib/db before using gitHostRegistry');
+      throw new Error('Git host registry is empty. Import @/lib/db before using gitHostRegistry');
     }
   }
 
@@ -57,6 +57,6 @@ export class GitHostRegistry {
     for (const svc of this.list()) {
       if (await svc.ownsRepo(repoUrl)) return svc;
     }
-    throw new Error(`no git host configured for repo "${repoUrl}" — add one on the Settings page`);
+    throw new Error(`no git host configured for repo "${repoUrl}". Add one on the Settings page`);
   }
 }

@@ -66,7 +66,7 @@ export function EditorEdgeDrawer({
             <Badge variant="outline">{edge.kind}</Badge>
           </SheetTitle>
           <SheetDescription className="font-mono text-[11.5px]">
-            {edge.from} → {edge.to}
+            {edge.from} to {edge.to}
           </SheetDescription>
         </SheetHeader>
         <SheetBody className="px-5 py-4">

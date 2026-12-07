@@ -90,7 +90,7 @@ export class ResolveOutputContract {
       kept.push(line);
     }
     truncations.push(
-      `open-comment list capped to ${RESOLVE_COMMENTS_BLOCK_CAP} characters — ${open.length - kept.length} of ${open.length} comment(s) omitted`
+      `open-comment list capped to ${RESOLVE_COMMENTS_BLOCK_CAP} characters. ${open.length - kept.length} of ${open.length} comment(s) omitted`
     );
     const text = [...kept, RESOLVE_COMMENTS_TRUNCATION_NOTE].join('\n');
     return { text, ids: kept.length ? open.slice(0, kept.length).map(row => row.id) : [], truncations };
@@ -122,12 +122,12 @@ export class ResolveOutputContract {
       if (!openIdSet.has(d.id)) {
         issues.push({
           path: `${at}.id`,
-          message: `unknown comment id "${d.id}" — decisions must reference exactly the comments listed in the prompt`,
+          message: `unknown comment id "${d.id}". Decisions must reference exactly the comments listed in the prompt`,
         });
       } else if (covered.has(d.id)) {
         issues.push({
           path: `${at}.id`,
-          message: `duplicate decision for comment "${d.id}" — exactly one decision per comment`,
+          message: `duplicate decision for comment "${d.id}". Exactly one decision per comment`,
         });
       } else {
         covered.add(d.id);
@@ -136,7 +136,7 @@ export class ResolveOutputContract {
         if (d.action !== RESOLVE_COMMENT_ACTION.FIXED && !d.reply) {
           issues.push({
             path: `${at}.reply`,
-            message: `"${d.action}" requires a reply for comment "${d.id}" — the reviewer must see the answer in the thread`,
+            message: `"${d.action}" requires a reply for comment "${d.id}". The reviewer must see the answer in the thread`,
           });
         }
       } else {
@@ -170,7 +170,7 @@ export class ResolveOutputContract {
   private commentLine(row: CommentRow, repliedAt: string | null, truncations: string[]): string {
     const meta: string[] = [];
     if (row.author) meta.push(`author: @${row.author}`);
-    if (repliedAt) meta.push(`you replied on ${repliedAt.slice(0, 10)} — awaiting reviewer`);
+    if (repliedAt) meta.push(`you replied on ${repliedAt.slice(0, 10)}. Awaiting reviewer`);
     const metaPart = meta.length ? ` (${meta.join('; ')})` : '';
     const body = row.body ?? '';
     const fenced = body ? untrustedData({ source: `comment ${row.id}`, text: body, cap: RESOLVE_BODY_CAP }) : null;
@@ -182,7 +182,7 @@ export class ResolveOutputContract {
     const location = row.filePath ? `${row.filePath}${row.line != null ? `:${row.line}` : ''}` : null;
     const marker = !commentResolvable(row) ? '(MR note, not resolvable)' : null;
     const head = [`[${row.id}]`, location ?? marker].filter(Boolean).join(' ');
-    const separator = location || marker ? ' — ' : ' ';
+    const separator = location || marker ? '. ' : ' ';
     return `- ${head}${separator}${bodyPart}${metaPart}`;
   }
 

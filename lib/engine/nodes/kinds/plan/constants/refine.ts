@@ -60,14 +60,14 @@ export const PLAN_RETRY_NO_PLAN = 'the retried response carried no plan payload'
 export const planRefusalReason = (status: string): string => `can't update the plan while it is ${status}`;
 
 /** ONE lifecycle event per §3b state-guard refusal. */
-export const planUpdateIgnoredEvent = (status: string): string => `plan update ignored — node ${status}`;
+export const planUpdateIgnoredEvent = (status: string): string => `plan update ignored. Node ${status}`;
 
 /** §3c failure semantics: a validation-failed apply ends the turn as an
  *  assistant message with ONE lifecycle event — no `failed` node, no partial version. */
-export const planValidationFailedEvent = 'plan refine failed validation — nothing was changed';
+export const planValidationFailedEvent = 'plan refine failed validation. Nothing was changed';
 export const planValidationRefusalReply = (violation: string): string =>
-  `I couldn't produce a valid plan for that — ${violation}. Try rephrasing or being more specific; nothing was changed.`;
+  `I couldn't produce a valid plan for that. ${violation}. Try rephrasing or being more specific; nothing was changed.`;
 
 /** The conversational refusal wrapper: the reply answers AND explains the skip (§8) — never a silent dead end. */
 export const planRefusedReply = (reply: string, reason: string): string =>
-  `${reply}\n\nNoted — but the plan itself wasn't updated: ${reason}`;
+  `${reply}\n\nNoted. But the plan itself wasn't updated: ${reason}`;

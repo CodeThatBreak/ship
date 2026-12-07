@@ -53,7 +53,7 @@ export class PanelVerbService {
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
     if (!node) throw new NotFoundError('node', nodeKey);
     if (!isInFromSet('panelVerb', node.status)) {
-      throw new ConflictError(`${nodeKey} is ${node.status} — open the change request after its run finishes`);
+      throw new ConflictError(`${nodeKey} is ${node.status}. Open the change request after its run finishes`);
     }
     // two doors, one capability rule (the verb's own required-fact contract
     // — the class doc): a built-in verb runs on exactly the def its
@@ -69,7 +69,7 @@ export class PanelVerbService {
     } else {
       const kind = await nodeCatalogKind(flowId, nodeKey);
       if (!kind || !isDeclarativeKind(kind)) {
-        throw new ValidationError(`${nodeKey} is not a declarative node — no panel verb is offered on it`);
+        throw new ValidationError(`${nodeKey} is not a declarative node. No panel verb is offered on it`);
       }
     }
     // the gateway door (Invariant 11): the terminal from-set is the fence —
@@ -98,7 +98,7 @@ export class PanelVerbService {
       // A verb that did nothing (e.g. a live worker already owns the branch's
       // MR creation) is not a success — tell the user instead of answering 200
       // with no effect and no feedback.
-      throw new ConflictError(`${nodeKey}: a ${verb} is already in progress — retry when it settles`);
+      throw new ConflictError(`${nodeKey}: a ${verb} is already in progress. Retry when it settles`);
     }
     return { started: true };
   }

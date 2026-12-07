@@ -360,7 +360,7 @@ export class FlowEngine {
     if (!node) throw new NotFoundError('node', nodeKey);
     if (node.status !== NODE_STATUS.PENDING && node.status !== NODE_STATUS.FAILED && node.status !== NODE_STATUS.DONE) {
       throw new ConflictError(
-        `only a pending, failed, or done node can be reconfigured — ${nodeKey} is ${node.status}`
+        `only a pending, failed, or done node can be reconfigured. ${nodeKey} is ${node.status}`
       );
     }
     if (!config || typeof config !== 'object' || Array.isArray(config)) {

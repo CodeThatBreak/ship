@@ -28,7 +28,7 @@ export const buildAgentHostEnv = (
   const colliding = runEnv ? Object.keys(runEnv).filter(isScrubbedEnvKey) : [];
   if (colliding.length > 0) {
     throw new ValidationError(
-      `Local run env declares a protected server variable: ${colliding.join(', ')} — rename the secret/env var`
+      `Local run env declares a protected server variable: ${colliding.join(', ')}. Rename the secret/env var`
     );
   }
 

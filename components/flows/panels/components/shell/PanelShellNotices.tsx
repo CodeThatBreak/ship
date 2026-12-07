@@ -106,7 +106,7 @@ export function PanelShellNotices({
         <div className="flex flex-col items-center justify-center text-center px-5 py-8 gap-2">
           <Spinner className="size-[22px] border-[3px]" />
           <p className="text-muted-foreground text-sm font-medium m-0">{runningLabel}</p>
-          <p className="text-muted-foreground text-xs m-0">Watch the activity feed →</p>
+          <p className="text-muted-foreground text-xs m-0">Watch the activity feed.</p>
           <Button
             size="sm"
             variant="ghost"

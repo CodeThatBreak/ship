@@ -35,7 +35,7 @@ export default function EventRow({ ev }: { ev: FeedEvent }) {
         </TraceIcon>
         <TraceTitle>
           {ev.message ?? 'config updated'}
-          {changedKeys.length > 0 ? ` — ${changedKeys.join(', ')}` : ''}
+          {changedKeys.length > 0 ? `${changedKeys.join(', ')}` : ''}
         </TraceTitle>
       </TraceLine>
     );

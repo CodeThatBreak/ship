@@ -192,8 +192,8 @@ describe('publish_review_comments verb (task 19 — design §4.2 use case 7)', (
 
     const notes = noteCalls();
     expect(notes.length).toBe(notesBefore + 1);
-    expect(notes[notesBefore]?.body).toContain('- `src/b.ts:3` — Rename this.');
-    expect(notes[notesBefore]?.body).toContain('- `src/c.ts:8` — Add a test.');
+    expect(notes[notesBefore]?.body).toContain('- `src/b.ts:3`. Rename this.');
+    expect(notes[notesBefore]?.body).toContain('- `src/c.ts:8`. Add a test.');
 
     // re-run: every hash is in the ledger — no second summary note
     const ranAgain = await verbRegistry.run(

@@ -44,7 +44,7 @@ export function PassMapRow({
           templateId={templateId}
           scope="context"
           rows={1}
-          placeholder="JSONata — e.g. nodes.review.output.summary"
+          placeholder="JSONata, e.g. nodes.review.output.summary"
           onChange={v => onEdit(index, { expr: v })}
         />
         <Button

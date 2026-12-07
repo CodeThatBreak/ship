@@ -28,7 +28,7 @@ export function getTemplateActions(
     {
       label: 'Copy webhook payload',
       icon: <Webhook size={13} />,
-      title: 'Copy webhook payload — pick the repo + harness the delivery pins',
+      title: 'Copy webhook payload. Pick the repo + harness the delivery pins',
       onSelect: ctx.onPickPayload,
     },
     {

@@ -40,7 +40,7 @@ export function DeleteFlowDialog({
     >
       <AlertDialogContent>
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete flow for “{flow?.taskKey}”?</AlertDialogTitle>
+          <AlertDialogTitle>Delete flow for &quot;{flow?.taskKey}&quot;?</AlertDialogTitle>
           <AlertDialogDescription>
             The whole flow is removed: nodes, runs, comments and events. The local worktree (if any) is deleted too.
             This cannot be undone.

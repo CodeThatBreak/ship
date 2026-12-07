@@ -38,7 +38,7 @@ function DiffRow({
   oldTitle: string;
   newTitle: string;
 }) {
-  const titles = kind === 'added' ? newTitle : kind === 'removed' ? oldTitle : `${oldTitle} → ${newTitle}`;
+  const titles = kind === 'added' ? newTitle : kind === 'removed' ? oldTitle : `${oldTitle} to ${newTitle}`;
   return (
     <p className="flex items-center gap-1.5 text-[11.5px] text-muted-foreground min-w-0">
       <span className="font-mono text-[10.5px] shrink-0 w-14 text-right">
@@ -72,10 +72,10 @@ export function DiffBanner({ info }: { info: WholePlanDiff }) {
           <ChevronRight size={13} className="text-muted-foreground shrink-0" />
         )}
         <Badge className="bg-warning/10 text-warning shrink-0">
-          <ArrowRightLeft size={10} /> refined v{info.fromVersion} → v{info.toVersion}
+          <ArrowRightLeft size={10} /> refined v{info.fromVersion} to v{info.toVersion}
         </Badge>
         <span className="text-[11.5px] text-muted-foreground truncate">
-          v{info.toVersion} — {summaryOf(info)}
+          v{info.toVersion}: {summaryOf(info)}
         </span>
       </button>
       {open && (

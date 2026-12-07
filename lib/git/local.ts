@@ -241,7 +241,7 @@ export class LocalGit {
     }
     const lastMsg = lastErr instanceof Error ? lastErr.message : lastErr != null ? String(lastErr) : 'unknown error';
     throw new Error(
-      `could not push branch ${branch} — check VPN/network access to the git host and your git credentials (${lastMsg.slice(0, 300)})`
+      `could not push branch ${branch}. Check VPN/network access to the git host and your git credentials (${lastMsg.slice(0, 300)})`
     );
   }
 

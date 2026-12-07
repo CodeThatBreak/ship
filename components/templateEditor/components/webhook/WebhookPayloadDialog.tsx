@@ -108,11 +108,11 @@ export const WebhookPayloadDialog = ({
     >
       <DialogContent className="sm:max-w-[560px]">
         <DialogHeader>
-          <DialogTitle>Copy webhook payload — {template?.name ?? ''}</DialogTitle>
+          <DialogTitle>Copy webhook payload.{template?.name ?? ''}</DialogTitle>
         </DialogHeader>
         <div className="grid gap-3">
           <p className="text-[12px] text-muted-foreground m-0">
-            Pick what the delivery pins — the engine consumes these at flow start. The remaining body fields must match
+            Pick what the delivery pins. The engine consumes these at flow start. The remaining body fields must match
             the template&apos;s start contract (<code className="font-mono">{'{{trigger.payload.*}}'}</code>).
           </p>
 

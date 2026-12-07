@@ -12,6 +12,6 @@ export const hookFixPrompt = (hookDetail: string, branch: string): string =>
     .addBlankLine()
     .addLine(
       'Fix the failure in this worktree, commit the fix to the branch, and answer with one JSON object ' +
-        '{"summary": "<what you fixed>"} — the engine will re-push once.'
+        '{"summary": "<what you fixed>"}. The engine will re-push once.'
     )
     .build();

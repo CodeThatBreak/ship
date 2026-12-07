@@ -212,11 +212,11 @@ export abstract class AgentRunNode<
     const node = await this.node(ctx);
     const agentId = await this.support.lastAgentId(node.id);
     if (!agentId) {
-      return `There's no ${this.label} agent to chat with yet — run the step first (or switch on refine mode), then ask me anything.`;
+      return `There's no ${this.label} agent to chat with yet. Run the step first (or switch on refine mode), then ask me anything.`;
     }
     const prompt =
       `${content}\n\n` +
-      `— Respond conversationally and concisely. This is a question about your work, ` +
+      `Respond conversationally and concisely. This is a question about your work, ` +
       `not a request to redo it: do not produce a new plan, diff, or plan-meta block, ` +
       `and do not modify any files.`;
     const run = await this.runner.executeRun(

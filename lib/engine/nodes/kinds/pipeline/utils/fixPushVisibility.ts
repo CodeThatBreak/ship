@@ -25,6 +25,6 @@ export const emitFixHeadNotMoved = async (
   await support.emitLifecycle(
     ctx.flow.id,
     node.id,
-    `fix run ${progress.fixes} did not move the MR head — its push may have failed`
+    `fix run ${progress.fixes} did not move the MR head. Its push may have failed`
   );
 };

@@ -336,7 +336,7 @@ describe('ResolveNode — the contract retry (§6 layer 1)', () => {
     expect(j.startAgentInputs[1]?.followUpOn).toBe('agent_1');
     // the trail names the retry via the pipeline's typed `output_retry`
     // event (step 05); nothing on the host was touched
-    expect((await eventsByType('output_retry')).some(e => e.message.includes('retrying with feedback'))).toBe(true);
+    expect((await eventsByType('output_retry')).some(e => e.message.includes('Retrying with feedback'))).toBe(true);
     expect(host.resolveCalls).toEqual([]);
   });
 });
@@ -448,7 +448,7 @@ describe('ResolveNode — the MR-state gate (F-R13/R14)', () => {
     expect(host.resolveCalls).toEqual([]);
     expect(await nodeOutputRecord()).toMatchObject({ resolved: 0, replied: 0, wontfix: 0, skipped: 0, pushed: false });
     expect(
-      (await eventsByType('lifecycle')).some(e => e.message.includes('MR merged/closed — nothing to resolve'))
+      (await eventsByType('lifecycle')).some(e => e.message.includes('MR merged/closed. Nothing to resolve'))
     ).toBe(true);
     expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id='node_rn'`)).toEqual({
       status: 'done',
@@ -464,7 +464,7 @@ describe('ResolveNode — the MR-state gate (F-R13/R14)', () => {
 
     expect(j.startAgentInputs).toEqual([]);
     expect(
-      (await eventsByType('lifecycle')).some(e => e.message.includes('MR merged/closed — nothing to resolve'))
+      (await eventsByType('lifecycle')).some(e => e.message.includes('MR merged/closed. Nothing to resolve'))
     ).toBe(true);
   });
 
@@ -489,7 +489,7 @@ describe('ResolveNode — the MR-state gate (F-R13/R14)', () => {
       ).toBe(true);
       // ONE planner warning explains the degrade — not a per-thread sermon
       expect(
-        (await eventsByType('log')).filter(e => e.message.includes('thread closes are skipped; replies still post'))
+        (await eventsByType('log')).filter(e => e.message.includes('hread closes are skipped; replies still post'))
       ).toHaveLength(1);
     }
   );
@@ -596,7 +596,7 @@ describe('ResolveNode — concurrent-push attribution (F-R11)', () => {
       expect(
         (await eventsByType('error')).some(e =>
           e.message.includes(
-            "the MR head moved during the run but the movement is not this run's commits — a concurrent push on the branch; threads stay open"
+            "the MR head moved during the run but the movement is not this run's commits. A concurrent push on the branch; threads stay open"
           )
         )
       ).toBe(true);
@@ -766,7 +766,7 @@ describe('ResolveNode — the engine push (§6A)', () => {
         fullBranchState({ stat: 'stat_b', unpushedAhead: 2 })
       );
       const nonFf = () =>
-        new Error('error: failed to push some refs — hint: the remote moved ahead (non-fast-forward)');
+        new Error('error: failed to push some refs. Hint: the remote moved ahead (non-fast-forward)');
       vi.spyOn(localGit, 'pushBranch').mockImplementation(async () => {
         throw nonFf();
       });
@@ -789,7 +789,7 @@ describe('ResolveNode — the engine push (§6A)', () => {
       // the F-R6 copy names the manual rebase fix
       expect(
         (await eventsByType('lifecycle')).some(e =>
-          e.message.includes('remote moved ahead and the rebase did not land — rebase feature/x manually and retry')
+          e.message.includes('remote moved ahead and the rebase did not land. Rebase feature/x manually and retry')
         )
       ).toBe(true);
     }
@@ -858,7 +858,7 @@ describe('ResolveNode — the engine push (§6A)', () => {
         fullBranchState({ stat: 'stat_a', unpushedAhead: 2 }),
         fullBranchState({ stat: 'stat_a', unpushedAhead: 0 })
       );
-      const nonFf = new Error('error: failed to push some refs — non-fast-forward, fetch first');
+      const nonFf = new Error('error: failed to push some refs. Non-fast-forward, fetch first');
       const pushSpy = vi.spyOn(localGit, 'pushBranch').mockRejectedValue(nonFf);
       const host = new FakeResolveHost(['sha_before']);
       const { def, j } = make(
@@ -923,7 +923,7 @@ describe('ResolveNode — the engine push (§6A)', () => {
       expect(
         (await eventsByType('lifecycle')).some(e =>
           e.message.includes(
-            'host authentication failed (401/403) — check the git host token and its scope; effects could not be applied'
+            'host authentication failed (401/403). Check the git host token and its scope; effects could not be applied'
           )
         )
       ).toBe(true);

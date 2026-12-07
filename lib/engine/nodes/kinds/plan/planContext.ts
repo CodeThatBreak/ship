@@ -84,9 +84,9 @@ export class PlanContextBlocks {
     const all = await this.store.liveRows(flowId);
     if (!all.length) return '';
     return (
-      'The developer already adjusted the plan checklist like this — treat these as intent and ' +
+      'The developer already adjusted the plan checklist like this. Treat these as intent and ' +
       'preserve them unless the feedback changes them:\n' +
-      all.map(r => `- ${r.metaId ?? r.id}: ${r.title}${r.detail ? ` — ${r.detail}` : ''}`).join('\n')
+      all.map(r => `- ${r.metaId ?? r.id}: ${r.title}${r.detail ? `: ${r.detail}` : ''}`).join('\n')
     );
   }
 }

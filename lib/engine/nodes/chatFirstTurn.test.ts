@@ -401,7 +401,7 @@ describe('PipelineNode chat', () => {
         return { id: 77, status: getPipelineCalls === 1 ? 'failed' : 'success' };
       },
       listPipelineJobs: async () => [{ id: 1, name: 'test', status: 'failed' }],
-      getJobTrace: async () => 'boom — implementation error',
+      getJobTrace: async () => 'boom. Implementation error',
     };
     const def = new PipelineNode(
       // make(node): the node row carries a short poll interval (the gate
@@ -422,7 +422,7 @@ describe('PipelineNode chat', () => {
     expect(turn.prompt).toContain('Sketch a fix for the failing test job.');
     // the gate's run data re-appends: the failed-pipeline rules + job logs
     expect(turn.prompt).toContain('The CI/CD pipeline #77 failed on branch feature/x');
-    expect(turn.prompt).toContain('boom — implementation error');
+    expect(turn.prompt).toContain('boom. Implementation error');
     expect(recordedInputs(j).some(r => r.promptIsBody === true)).toBe(true);
     expect(reply).toContain('succeeded');
   });

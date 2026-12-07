@@ -17,9 +17,9 @@ export class InputContractError extends Error {
   readonly producerKey: string | null;
 
   constructor(params: { nodeKey: string; missingField: string; producerKey?: string | null; detail?: string }) {
-    const producer = params.producerKey ? ` — produced by "${params.producerKey}"` : '';
+    const producer = params.producerKey ? `Produced by "${params.producerKey}"` : '';
     super(
-      `${params.nodeKey}: input contract violation — missing required input field "${params.missingField}"${producer}` +
+      `${params.nodeKey}: input contract violation. Missing required input field "${params.missingField}"${producer}` +
         (params.detail ? ` (${params.detail})` : '')
     );
     this.name = 'InputContractError';

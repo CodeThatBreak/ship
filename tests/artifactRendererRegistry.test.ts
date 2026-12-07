@@ -521,7 +521,7 @@ describe('dry-run artifact provenance badge (task 23)', () => {
     const html = renderKind('markdown', { content: '# Changelog\nhello-md', meta: dryRunMeta() });
 
     expect(html).toContain('Dry run');
-    expect(html).toContain('simulated output');
+    expect(html).toContain('Simulated output');
     // the markdown renderer still produced the heading under the wrapper
     expect(html).toContain('<h1');
     expect(html).toContain('hello-md');
@@ -531,7 +531,7 @@ describe('dry-run artifact provenance badge (task 23)', () => {
     const html = renderKind('diff', { content: diffContent, meta: dryRunMeta() });
 
     expect(html).toContain('Dry run');
-    expect(html).toContain('simulated output');
+    expect(html).toContain('Simulated output');
     expect(html).toContain('x.txt');
   });
 
@@ -539,7 +539,7 @@ describe('dry-run artifact provenance badge (task 23)', () => {
     const html = renderKind('pipeline', { content: pipelineContent, meta: dryRunMeta() });
 
     expect(html).toContain('Dry run');
-    expect(html).toContain('simulated output');
+    expect(html).toContain('Simulated output');
     expect(html).toContain('Pipeline #42');
   });
 
@@ -550,7 +550,7 @@ describe('dry-run artifact provenance badge (task 23)', () => {
 
     for (const html of [md, diff, pipeline]) {
       expect(html).not.toContain('Dry run');
-      expect(html).not.toContain('simulated output');
+      expect(html).not.toContain('Simulated output');
     }
     // the renderers' own output is untouched by the composition
     expect(md).toContain('hello-md');

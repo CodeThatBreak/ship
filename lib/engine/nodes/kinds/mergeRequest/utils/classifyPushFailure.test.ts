@@ -71,7 +71,7 @@ describe('classifyPushFailure', () => {
     // contains BOTH `failed to push some refs` (hook group) and `non-fast-forward` (rebase group)
     expect(
       classifyPushFailure(
-        'error: failed to push some refs — updates were rejected because the tip of your current branch is behind (non-fast-forward)'
+        'error: failed to push some refs. Updates were rejected because the tip of your current branch is behind (non-fast-forward)'
       )
     ).toBe(PUSH_FAILURE_CLASSES.REBASE);
     // contains BOTH `failed to push some refs` (hook group) and a denied signature

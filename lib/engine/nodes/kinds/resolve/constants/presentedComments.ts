@@ -8,4 +8,4 @@ export const RESOLVE_COMMENTS_BLOCK_CAP = 40_000;
 
 /** Appended when the id-tagged line set itself exceeded the block cap. */
 export const RESOLVE_COMMENTS_TRUNCATION_NOTE =
-  'Note: the open-comment list was truncated — some comments were omitted from this prompt. Decide only on the comments listed above.';
+  'Note: the open-comment list was truncated. Some comments were omitted from this prompt. Decide only on the comments listed above.';

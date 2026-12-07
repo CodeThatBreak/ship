@@ -172,7 +172,7 @@ export class SdlcChain {
     await this.host.emitLifecycle(
       flowId,
       buildKey,
-      `push rejected — running a commit-fix agent on the build step (attempt ${attempt}/${maxAttempts})`,
+      `push rejected. Running a commit-fix agent on the build step (attempt ${attempt}/${maxAttempts})`,
       { nodeKey: buildKey }
     );
     // declared effect claim: approved/done → running (fresh attempt token)
@@ -184,7 +184,7 @@ export class SdlcChain {
         branchName: branch,
         model: null,
         feedback:
-          `Pushing branch was rejected with the error below — most likely a pre-push/pre-receive hook ` +
+          `Pushing branch was rejected with the error below. Most likely a pre-push/pre-receive hook ` +
           `(type check, lint, or test gate). Fix the code so the checks pass, commit, and push again to the same branch.\n\n` +
           `${error.detail}`,
       });

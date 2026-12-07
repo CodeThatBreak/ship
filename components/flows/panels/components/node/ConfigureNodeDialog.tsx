@@ -59,7 +59,7 @@ export const ConfigureNodeDialog = ({ flowId, node, onClose }: { flowId: string;
           <DialogTitle>Configure {panelTitle(node)}</DialogTitle>
         </DialogHeader>
         <p className="text-[12.5px] text-muted-foreground m-0">
-          Edits this flow&apos;s config snapshot — the node picks the change up on its next run.
+          Edits this flow&apos;s config snapshot. The node picks the change up on its next run.
         </p>
         {(draftError || serverError) && <Alert variant="destructive">{draftError ?? serverError}</Alert>}
         <textarea

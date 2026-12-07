@@ -104,7 +104,7 @@ export default function ResolveView() {
             <div className="mb-3 flex items-center gap-1.5 text-xs text-muted-foreground">
               <Clock size={12} />
               {clock === 'pipeline-gated' ? (
-                'Auto-resolve is queued — it starts once the pipeline passes.'
+                'Auto-resolve is queued. It starts once the pipeline passes.'
               ) : (
                 <>
                   Auto-resolve of open comments starts at <span className="font-medium text-foreground">{clock}</span>{' '}

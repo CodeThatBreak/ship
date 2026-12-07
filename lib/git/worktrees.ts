@@ -426,7 +426,7 @@ export class Worktrees {
     const preflight = await this.preflightRemoval({ repoPath, wtPath, home: input.home });
     if (!preflight.ok) throw new Error(preflight.reason ?? 'worktree removal refused by preflight');
     if (preflight.dirty && !force) {
-      throw new Error(`worktree ${wtPath} has uncommitted changes — pass force to remove anyway`);
+      throw new Error(`worktree ${wtPath} has uncommitted changes. Pass force to remove anyway`);
     }
 
     let gitRemoved = false;
@@ -500,7 +500,7 @@ export class Worktrees {
       if (e instanceof GitCommandError && e.killed) {
         const last = e.stderr.trim().slice(-200);
         throw new Error(
-          `git worktree add timed out after ${Math.round(timeoutMs / 1000)}s — ` +
+          `git worktree add timed out after ${Math.round(timeoutMs / 1000)}s.` +
             `raise the repo's worktree timeout in Settings for very large checkouts` +
             (last ? ` (last output: ${last})` : '')
         );
@@ -599,7 +599,7 @@ export class Worktrees {
     try {
       await this.git(['-C', repoPath, 'config', '--local', '--replace-all', key, base]);
     } catch (e: unknown) {
-      console.warn(`worktrees: failed to set ${key} — ${e instanceof Error ? e.message : e}`);
+      console.warn(`worktrees: failed to set ${key}. ${e instanceof Error ? e.message : e}`);
       // stale lineage must never be trusted: unset it when the write failed
       await this.git(['-C', repoPath, 'config', '--local', '--unset-all', key]).catch(() => {});
     }
@@ -622,7 +622,7 @@ export class Worktrees {
       }
       await this.git(['-C', repoPath, 'config', '--local', 'push.autoSetupRemote', 'true']);
     } catch (e: unknown) {
-      console.warn(`worktrees: failed to set push.autoSetupRemote — ${e instanceof Error ? e.message : e}`);
+      console.warn(`worktrees: failed to set push.autoSetupRemote. ${e instanceof Error ? e.message : e}`);
     }
   }
 
@@ -735,7 +735,7 @@ export class Worktrees {
       await this.git(['-C', repoPath, 'branch', force ? '-D' : '-d', branch]);
       return { deleted: true };
     } catch (e: unknown) {
-      console.warn(`worktrees: branch cleanup for ${branch} failed — ${e instanceof Error ? e.message : e}`);
+      console.warn(`worktrees: branch cleanup for ${branch} failed. ${e instanceof Error ? e.message : e}`);
       return { deleted: false };
     }
   }

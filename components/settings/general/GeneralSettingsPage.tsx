@@ -51,7 +51,7 @@ export const GeneralSettingsPage = () => {
       ) : isError ? null : settings ? (
         <GeneralSection settings={settings} onError={onError} />
       ) : (
-        <p className="text-muted-foreground text-[13px]">Settings are unavailable right now — try reloading.</p>
+        <p className="text-muted-foreground text-[13px]">Settings are unavailable right now. Try reloading.</p>
       )}
     </div>
   );

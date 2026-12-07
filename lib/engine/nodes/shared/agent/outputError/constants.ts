@@ -22,4 +22,4 @@ export const AGENT_ERROR_ENVELOPE_KEY = 'output_error';
 export const RESPONSE_EXCERPT_LENGTH = 400;
 
 /** The standard error envelope, as the agent-facing prompt spells it. */
-export const AGENT_ERROR_ENVELOPE_EXAMPLE = `{"${AGENT_ERROR_ENVELOPE_KEY}": {"code": "<short-tag>", "reason": "<why you cannot comply — one or two sentences>"}}`;
+export const AGENT_ERROR_ENVELOPE_EXAMPLE = `{"${AGENT_ERROR_ENVELOPE_KEY}": {"code": "<short-tag>", "reason": "<why you cannot comply. One or two sentences>"}}`;

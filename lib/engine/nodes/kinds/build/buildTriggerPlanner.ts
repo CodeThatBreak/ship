@@ -62,7 +62,7 @@ export class BuildTriggerPlanner {
         const parsed = parsePlanArtifactMeta(plan.meta);
         if (parsed == null) {
           throw new Error(
-            `the approved plan artifact's meta does not satisfy the plan contract — re-approve a valid plan instead of building from corrupt meta`
+            `the approved plan artifact's meta does not satisfy the plan contract. Re-approve a valid plan instead of building from corrupt meta`
           );
         }
       }

@@ -68,7 +68,7 @@ const params = (over: Partial<BranchPushParams> = {}): BranchPushParams => ({
 });
 
 const NON_FF =
-  "error: failed to push some refs to 'https://gitlab.example/g/p.git' — hint: tip of your current branch is behind (non-fast-forward)";
+  "error: failed to push some refs to 'https://gitlab.example/g/p.git'. Hint: tip of your current branch is behind (non-fast-forward)";
 const HOOK = '! [remote rejected] feature/x -> feature/x (pre-receive hook declined)';
 const DENIED = [
   'remote: GitLab: You are not allowed to push code to this project',
@@ -103,7 +103,7 @@ describe('BranchPusher.pushLocalBranch', () => {
 
     expect(result.pushed).toBe(false);
     expect(result.terminalReason).toBe(
-      "the repo's hooks rejected branch feature/x again after the fix turn — fix the code and retry the node: ! [remote rejected] feature/x -> feature/x (pre-receive hook declined)"
+      "the repo's hooks rejected branch feature/x again after the fix turn. Fix the code and retry the node: ! [remote rejected] feature/x -> feature/x (pre-receive hook declined)"
     );
     expect(repairs.labels).toEqual(['resolve hook fix']); // the fix turn ran…
     expect(repairs.prompts[0]).toContain('rejected by a repository hook'); // …with the hook prompt
@@ -117,7 +117,7 @@ describe('BranchPusher.pushLocalBranch', () => {
 
     expect(result.pushed).toBe(false);
     expect(result.terminalReason).toBe(
-      'remote moved ahead and the rebase did not land — rebase feature/x manually and retry'
+      'remote moved ahead and the rebase did not land. Rebase feature/x manually and retry'
     );
   });
 
@@ -130,7 +130,7 @@ describe('BranchPusher.pushLocalBranch', () => {
     expect(result).toEqual({
       pushed: false,
       reason:
-        "push of branch feature/x denied by the git host — the flow's credentials may not push to this branch; replies will post, threads stay open",
+        "push of branch feature/x denied by the git host. The flow's credentials may not push to this branch; replies will post, threads stay open",
       terminalReason: null,
     });
     expect(pushSpy).toHaveBeenCalledTimes(1); // one attempt, no re-push
@@ -171,7 +171,7 @@ describe('BranchPusher.pushLocalBranch', () => {
       emitted.some(
         e =>
           e.kind === EVENT_KIND.LOG &&
-          e.message.includes('the remote moved ahead — a rebase is needed; the run continues')
+          e.message.includes('the remote moved ahead. A rebase is needed; the run continues')
       )
     ).toBe(true);
   });
@@ -210,7 +210,7 @@ describe('BranchPusher.pushLocalBranch', () => {
         e =>
           e.kind === EVENT_KIND.LOG &&
           e.message.includes(
-            'the remote branch feature/x is gone from origin — the push is skipped so a ref the MR no longer tracks is not re-created; threads stay open'
+            'the remote branch feature/x is gone from origin. The push is skipped so a ref the MR no longer tracks is not re-created; threads stay open'
           )
       )
     ).toBe(true);

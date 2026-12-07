@@ -73,7 +73,7 @@ export function NodeFormFields({
         </Select>
         {!hasId && (
           <FieldDescription className="m-0">
-            Seeded with a working {form.kind} boilerplate — tweak it or remap the inputs in the builder; nothing to
+            Seeded with a working {form.kind} boilerplate. Tweak it or remap the inputs in the builder; nothing to
             write from scratch.
           </FieldDescription>
         )}

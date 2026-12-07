@@ -104,7 +104,7 @@ describe('CI-gate panel — modal run inputs', () => {
     );
 
     expect(html).not.toContain('is green');
-    expect(html).toContain('Pipeline #7 failed — Watch Mode recorded the status and continued.');
+    expect(html).toContain('Pipeline #7 failed. Watch Mode recorded the status and continued.');
     expect(html).toContain('Pipeline #7 · failed');
   });
 
@@ -114,7 +114,7 @@ describe('CI-gate panel — modal run inputs', () => {
     );
 
     expect(html).not.toContain('is green');
-    expect(html).toContain('Pipeline #7 failed — the MR merged, so the gate continued.');
+    expect(html).toContain('Pipeline #7 failed. The MR merged, so the gate continued.');
   });
 
   it('still renders the green banner on a done + success gate', () => {

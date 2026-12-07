@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
     // reference node templates that don't exist
     if (await templateStore.hasDraftNodes(id)) {
       return Response.json(
-        { error: "Save before exporting — this template has custom nodes that aren't saved yet." },
+        { error: "Save before exporting. This template has custom nodes that aren't saved yet." },
         { status: 409 }
       );
     }

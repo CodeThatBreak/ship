@@ -25,12 +25,12 @@ export function HttpView() {
     <>
       <span className="text-xs text-muted-foreground">
         {awaiting
-          ? 'The response is ready — approve it to activate the next steps.'
+          ? 'The response is ready. Approve it to activate the next steps.'
           : finished
             ? 'The call completed.'
             : pending
               ? isManualStart(node)
-                ? 'This node starts manually — click Run when you are ready.'
+                ? 'This node starts manually. Click Run when you are ready.'
                 : 'Runs automatically when upstream steps finish.'
               : ''}
       </span>

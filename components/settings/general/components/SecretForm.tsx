@@ -39,7 +39,7 @@ export function SecretForm({
         <FieldContent>
           <FieldDescription>
             {editingName === null
-              ? 'Resolves at execution time only — never written into flow rows, run inputs or events.'
+              ? 'Resolves at execution time only. Never written into flow rows, run inputs or events.'
               : `Leave blank to keep the stored value (${SECRET_MASK}). A rename requires the value.`}
           </FieldDescription>
         </FieldContent>

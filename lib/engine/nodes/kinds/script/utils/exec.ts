@@ -58,7 +58,7 @@ export const runProcess = async (
     // thrown before execution (e.g. binary not found) — execa's promise API
     // with reject:false still throws in that case
     throw new Error(
-      `${bin} failed to launch — ensure it is installed and on PATH (${e instanceof Error ? e.message : String(e)})`
+      `${bin} failed to launch. Ensure it is installed and on PATH (${e instanceof Error ? e.message : String(e)})`
     );
   }
 };

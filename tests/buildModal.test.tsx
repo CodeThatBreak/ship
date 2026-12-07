@@ -108,7 +108,7 @@ describe('BuildModal Start values', () => {
     renderBuildModal(repos);
 
     await user.click(screen.getByRole('combobox', { name: 'Repository' }));
-    await user.click(await screen.findByRole('option', { name: 'DevFlow — github.com' }));
+    await user.click(await screen.findByRole('option', { name: 'DevFlow on github.com' }));
     await user.click(screen.getByRole('button', { name: 'Start build' }));
 
     const helloInput = screen.getByRole('textbox', { name: 'Hello' });

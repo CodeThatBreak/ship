@@ -70,12 +70,12 @@ export const ModeCascade = ({
           })}
           {!savedModeOffered && configured.length > 0 && (
             <p className="text-muted-foreground text-[12px] w-full">
-              The saved mode isn&apos;t offered by this harness — pick one below to fix it.
+              The saved mode isn&apos;t offered by this harness. Pick one below to fix it.
             </p>
           )}
           {configured.length === 0 && (
             <p className="text-warning text-[12px] w-full">
-              No configured modes for {selected.label} — set it up under {INTEGRATIONS_HARNESS_HINT}.
+              No configured modes for {selected.label} Set it up under {INTEGRATIONS_HARNESS_HINT}.
             </p>
           )}
         </div>
@@ -87,7 +87,7 @@ export const ModeCascade = ({
 
       {harnesses.length === 0 && (
         <p className="text-muted-foreground text-[12px] mt-2">
-          No harness options — connect one under {INTEGRATIONS_HARNESS_HINT}.
+          No harness options. Connect one under {INTEGRATIONS_HARNESS_HINT}.
         </p>
       )}
     </div>

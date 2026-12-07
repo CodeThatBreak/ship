@@ -84,7 +84,7 @@ export function TemplateNodesCatalog() {
         <div>
           <h1 className="text-lg font-semibold tracking-tight m-0">Template nodes</h1>
           <p className="text-muted-foreground text-[12.5px] mt-1 mb-0 max-w-[60ch]">
-            Built-in SDLC nodes plus your reusable custom nodes — every template&apos;s builder lists them under
+            Built-in SDLC nodes plus your reusable custom nodes. Every template&apos;s builder lists them under
             Library.
           </p>
         </div>
@@ -128,7 +128,7 @@ export function TemplateNodesCatalog() {
           searchPlaceholder="Search nodes…"
           pageSize={25}
           initialSorting={[{ id: 'updatedAt', desc: false }]}
-          emptyMessage="No nodes yet — add one to make it available in every template's builder."
+          emptyMessage="No nodes yet. Add one to make it available in every template's builder."
         />
       </ListSection>
 
@@ -139,8 +139,8 @@ export function TemplateNodesCatalog() {
       <ConfirmDeleteDialog
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
-        title={`Delete node “${pendingDelete?.name ?? ''}”?`}
-        description="The node disappears from every template's Library. Nodes still placed in templates can't be deleted — remove them there first."
+        title={`Delete node "${pendingDelete?.name ?? ''}"?`}
+        description="The node disappears from every template's Library. Nodes still placed in templates can't be deleted. Remove them there first."
         busy={pendingDelete != null && removeMutation.isPending && removeMutation.variables?.id === pendingDelete.id}
         confirmLabel="Delete node"
         onConfirm={() => pendingDelete && removeMutation.mutate(pendingDelete)}

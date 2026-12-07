@@ -46,7 +46,7 @@ describe('agentToolsBlock', () => {
       token: null,
       tools: [AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.REPORT_FAILURE]],
     });
-    expect(block).toContain(`- ${AGENT_TOOL.REPORT_FAILURE} — `); // the descriptor text renders verbatim
+    expect(block).toContain(`- ${AGENT_TOOL.REPORT_FAILURE}: `); // the descriptor text renders verbatim
     expect(block).toContain('the output_error envelope'); // failure stays the narrow case
     expect(block).toContain('"reply"'); // the reply envelope is advertised alongside report_failure
   });

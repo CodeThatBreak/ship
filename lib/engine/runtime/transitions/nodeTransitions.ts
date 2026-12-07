@@ -181,7 +181,7 @@ export class TransitionAuthority {
   ): Promise<boolean> {
     const to = resolveToStatus(key, opts.toStatus);
     if (isClaimKey(key)) {
-      throw new Error(`transition "${key}" targets running — claim it instead`);
+      throw new Error(`transition "${key}" targets running. Claim it instead`);
     }
     const row = TRANSITION_TABLE[key];
     const patchEntries = Object.entries(opts.patch ?? {});

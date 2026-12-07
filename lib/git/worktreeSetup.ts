@@ -39,7 +39,7 @@ export const normalizeSharedDirSpec = (raw: string): string => {
   }
   for (const seg of spec.split('/')) {
     if (seg && DENIED_SHARED_DIR_SEGMENTS.has(seg)) {
-      throw new Error(`refusing to symlink ${seg} — dep trees must be copied, never linked`);
+      throw new Error(`refusing to symlink ${seg}. Dep trees must be copied, never linked`);
     }
   }
   return spec;
@@ -278,7 +278,7 @@ class CloneStrategy extends DepStrategyRunner {
       if (!this.policy.fallback) {
         throw new Error(`${gate.reason} and no fallback configured`);
       }
-      emit(`${gate.reason} — falling back to: ${this.policy.fallback.command ?? this.policy.fallback.strategy}`);
+      emit(`${gate.reason}. Falling back to: ${this.policy.fallback.command ?? this.policy.fallback.strategy}`);
       return await depStrategyRunners.run(this.policy.fallback, hub, wt, emit, signal);
     }
     const actions: string[] = [];
@@ -511,7 +511,7 @@ export class WorktreeSetup {
           forceBranchDelete: true,
         });
         if (!removal.dirGone) {
-          cleanup = `worktree ${dir} could not be fully removed — the sweep picks it up later`;
+          cleanup = `worktree ${dir} could not be fully removed. The sweep picks it up later`;
         } else if (removal.branchDeleted === false) {
           cleanup = `branch ${branch} kept (${removal.branchKeptReason ?? 'unmerged'})`;
         }
@@ -519,7 +519,7 @@ export class WorktreeSetup {
           emit('throwaway worktree removed');
         }
       } catch (e: unknown) {
-        cleanup = `cleanup failed: ${message(e)} — the sweep picks up ${dir} later`;
+        cleanup = `cleanup failed: ${message(e)}. The sweep picks up ${dir} later`;
       }
       if (cleanup) emit(cleanup);
     }
@@ -633,7 +633,7 @@ export async function runCommand(
     const fail = (message: string) => {
       cleanup();
       const tail = (stderr || stdout).trim().slice(-500);
-      reject(new Error(tail ? `${message} — ${tail}` : message));
+      reject(new Error(tail ? `${message}. ${tail}` : message));
     };
 
     const timer = setTimeout(() => {

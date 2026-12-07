@@ -201,7 +201,7 @@ describe('generic approval gate (node-trigger-approval-split plan §3)', () => {
       // the lifecycle note names the hold
       const probeKey = kind === 'start' ? 'start' : 'probe';
       const lifecycle = await harness.events(flowId, { nodeKey: probeKey, type: 'lifecycle' });
-      expect(lifecycle.some(e => e.message.includes('awaiting approval'))).toBe(true);
+      expect(lifecycle.some(e => e.message.includes('waiting approval'))).toBe(true);
     },
     15_000
   );

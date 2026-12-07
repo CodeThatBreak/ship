@@ -378,7 +378,7 @@ async function importTemplateYamlInner(
     });
   }
 
-  const name = `${opts.namePrefix ? `${opts.namePrefix} — ` : ''}${parsed.name}`;
+  const name = `${opts.namePrefix ? `${opts.namePrefix}.` : ''}${parsed.name}`;
   const id = await store.create(
     { name, description: parsed.description, trigger: parsed.trigger, nodes, edges: parsed.edges },
     {},

@@ -53,7 +53,7 @@ export function PassMapEditor({
         <Plus size={12} /> Add variable
       </Button>
       <p className="text-[11px] text-muted-foreground m-0">
-        Downstream nodes read these as <code className="font-mono">{`{{input.<field>}}`}</code> — chosen / rationale are
+        Downstream nodes read these as <code className="font-mono">{`{{input.<field>}}`}</code> Chosen / rationale are
         passed automatically.
       </p>
     </div>

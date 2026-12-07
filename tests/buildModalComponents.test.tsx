@@ -121,9 +121,9 @@ describe('BuildModalSelections', () => {
     render(<BuildModalSelections {...selectionProps} onAction={vi.fn()} />);
 
     expect(screen.getByRole('combobox', { name: 'Flow template' })).toHaveDisplayValue('Demo flow');
-    expect(screen.getByRole('combobox', { name: 'Repository' })).toHaveDisplayValue('DevFlow — github.com');
+    expect(screen.getByRole('combobox', { name: 'Repository' })).toHaveDisplayValue('DevFlow on github.com');
     expect(screen.getByRole('combobox', { name: 'Execution mode' })).toHaveDisplayValue('Cloud agent');
-    expect(screen.getByRole('option', { name: 'Docs — gitlab.com' })).toBeInTheDocument();
+    expect(screen.getByRole('option', { name: 'Docs on gitlab.com' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Dry run (simulated)' })).toBeInTheDocument();
   });
 

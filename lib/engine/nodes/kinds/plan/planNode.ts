@@ -141,7 +141,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
   async run(ctx: FlowCtx, input: PlanInput, config: Record<string, unknown>): Promise<RunOutcome> {
     if (!input.autoStart) {
       throw new Error(
-        'the plan node runs only from its triggerRuns-materialized auto-start input — chat turns go through POST /api/flows/:id/chat'
+        'the plan node runs only from its triggerRuns-materialized auto-start input. Chat turns go through POST /api/flows/:id/chat'
       );
     }
     if (!input.prompt) {

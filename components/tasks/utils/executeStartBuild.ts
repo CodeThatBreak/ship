@@ -22,11 +22,11 @@ export type StartBuildArgs = {
 export const executeStartBuild = async (args: StartBuildArgs): Promise<string> => {
   const { task, repo, executionMode, templateId, startValues } = args;
   if (executionMode === RUN_MODE.LOCAL && !repo.localPath) {
-    throw new Error(`"${repo.name}" has no local path — set one on the Settings page or run in cloud mode.`);
+    throw new Error(`"${repo.name}" has no local path. Set one on the Settings page or run in cloud mode.`);
   }
   const mat = await postJson<MaterializeBody>('/api/tasks/materialize', JSON.stringify({ task }));
   if (!mat.id) {
-    throw new Error(mat.error ?? 'Failed to start — task could not be stored.');
+    throw new Error(mat.error ?? 'Failed to start. Task could not be stored.');
   }
   await patchJson<PatchTaskBody>(`/api/tasks/${mat.id}`, JSON.stringify({ repoUrl: repo.cloudUrl }));
   const flow = await postJson<CreateFlowBody>(

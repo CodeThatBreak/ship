@@ -15,7 +15,7 @@ import { convertJsonSchemaToZod } from 'zod-from-json-schema';
  */
 export const jsonSchemaToZod = (schema: unknown, label: string): z.ZodType<Record<string, unknown>> => {
   if (schema == null || typeof schema !== 'object' || Array.isArray(schema)) {
-    throw new Error(`${label}: invalid output schema — a JSON Schema object is required`);
+    throw new Error(`${label}: invalid output schema. A JSON Schema object is required`);
   }
   try {
     const converted = convertJsonSchemaToZod(schema as Parameters<typeof convertJsonSchemaToZod>[0]);
@@ -25,6 +25,6 @@ export const jsonSchemaToZod = (schema: unknown, label: string): z.ZodType<Recor
     return converted as unknown as z.ZodType<Record<string, unknown>>;
   } catch (e: unknown) {
     const reason = e instanceof Error ? e.message : String(e);
-    throw new Error(`${label}: output schema could not be converted to a validator — ${reason}`);
+    throw new Error(`${label}: output schema could not be converted to a validator. ${reason}`);
   }
 };

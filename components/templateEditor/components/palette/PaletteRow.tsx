@@ -28,7 +28,7 @@ export function PaletteRow({
       onClick={() => onAdd(n.id, n.isBuiltin, n.key, n.name)}
       disabled={disabled}
       className={cn(PALETTE_ROW.base, disabled ? PALETTE_ROW.disabled : PALETTE_ROW.enabled)}
-      title={lockTitle ?? (disabled ? 'Read-only template — duplicate from the gallery to edit' : `Add ${n.name}`)}
+      title={lockTitle ?? (disabled ? 'Read-only template. Duplicate from the gallery to edit' : `Add ${n.name}`)}
     >
       <Icon size={14} className={cn('shrink-0', n.kind === 'decision' ? 'text-violet-300' : 'text-muted-foreground')} />
       <span className="flex-1 min-w-0">

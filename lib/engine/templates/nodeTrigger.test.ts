@@ -108,8 +108,8 @@ describe('parseNodeTrigger — rejections', () => {
   });
 
   it('rejects a non-boolean wait_for_approval (both spellings)', () => {
-    expect(() => parseNodeTrigger({ type: 'auto', wait_for_approval: 'yes' })).toThrow(/must be a boolean/);
-    expect(() => parseNodeTrigger({ type: 'auto', waitForApproval: 'yes' })).toThrow(/must be a boolean/);
+    expect(() => parseNodeTrigger({ type: 'auto', wait_for_approval: 'yes' })).toThrow(/Must be a boolean/);
+    expect(() => parseNodeTrigger({ type: 'auto', waitForApproval: 'yes' })).toThrow(/Must be a boolean/);
   });
 
   it('rejects debounced + approval with a clear message (both spellings)', () => {

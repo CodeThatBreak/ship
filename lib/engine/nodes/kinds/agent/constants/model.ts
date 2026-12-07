@@ -8,5 +8,5 @@ export const MODEL_CONFIG_FIELD: ConfigField = {
   label: 'Model override',
   type: 'string',
   nullable: true,
-  help: "text, or a {{...}} ref — e.g. {{nodes.<key>.output.model}} — empty = the flow's default model",
+  help: "text, or a {{...}} ref, e.g. {{nodes.<key>.output.model}}, empty = the flow's default model",
 };

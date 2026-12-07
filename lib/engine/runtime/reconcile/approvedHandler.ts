@@ -42,7 +42,7 @@ export class ApprovedHandler {
     await this.events.error(
       flow.id,
       node.nodeKey,
-      `${node.nodeKey} was approved but no MR exists (creation was interrupted) — reverted to awaiting approval; approve again to create the MR`
+      `${node.nodeKey} was approved but no MR exists (creation was interrupted). Reverted to awaiting approval; approve again to create the MR`
     );
   }
 }

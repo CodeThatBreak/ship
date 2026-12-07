@@ -15,7 +15,7 @@ export class OutputContractError extends Error {
 
   constructor(params: { nodeKey: string; issues: readonly string[] }) {
     const first = params.issues[0];
-    super(`${params.nodeKey}: output contract violation — ${first ?? 'the output did not satisfy its schema'}`);
+    super(`${params.nodeKey}: output contract violation. ${first ?? 'the output did not satisfy its schema'}`);
     this.name = 'OutputContractError';
     this.nodeKey = params.nodeKey;
     this.issues = params.issues;

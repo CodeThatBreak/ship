@@ -60,7 +60,7 @@ export class InputMaterializer {
         flowId,
         nodeKey,
         EVENT_KIND.LOG,
-        `${nodeKey}: inherited-input collision — several upstream outputs share keys, last writer wins: ${described}`,
+        `${nodeKey}: inherited-input collision. Several upstream outputs share keys, last writer wins: ${described}`,
         { nodeKey, collisions: collisions.map(([key, ps]) => ({ field: key, producers: ps })) }
       );
     }

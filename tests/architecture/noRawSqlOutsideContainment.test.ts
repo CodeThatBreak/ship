@@ -123,7 +123,7 @@ describe('noRawSqlOutsideContainment', () => {
       expect(fs.existsSync(path.join(repoRoot, rel)), `allowlist entry missing: ${rel}`).toBe(true);
       expect(
         matchesByFile.get(rel),
-        `allowlist entry no longer matches any raw marker — drop it: ${rel}`
+        `allowlist entry no longer matches any raw marker. Drop it: ${rel}`
       ).toBeDefined();
     }
   });

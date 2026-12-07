@@ -209,7 +209,7 @@ describe('build progress via the agent-tools API (fake ports)', () => {
       await until(
         async () =>
           (await harness.events(flowId, { nodeKey: NODE_KEYS.BUILD, type: EVENT_KIND.LIFECYCLE })).some(e =>
-            e.message.includes('ignoring')
+            e.message.includes('Ignoring')
           ),
         'the superseded build result to be ignored'
       );

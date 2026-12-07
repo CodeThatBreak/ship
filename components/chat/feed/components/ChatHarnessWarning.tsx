@@ -13,7 +13,7 @@ export default function ChatHarnessWarning() {
       <AlertTriangleIcon />
       <AlertTitle className="text-xs">No agent harness connected</AlertTitle>
       <AlertDescription className="text-xs">
-        Add one in Settings → Integrations → Harness to pick a model and run agents.
+        Add one in Settings, then Integrations, then Harness, to pick a model and run agents.
       </AlertDescription>
     </Alert>
   );

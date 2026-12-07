@@ -51,7 +51,7 @@ export class PlanStore {
   stepsText(liveRows: PlanStepRow[]): string {
     if (!liveRows.length) return '(none yet)';
     return liveRows
-      .map(r => `- ${r.metaId ?? r.id}: ${r.title}${r.detail ? ` — ${r.detail}` : ''} (${r.files?.length ?? 0} files)`)
+      .map(r => `- ${r.metaId ?? r.id}: ${r.title}${r.detail ? `, ${r.detail}` : ''} (${r.files?.length ?? 0} files)`)
       .join('\n');
   }
 

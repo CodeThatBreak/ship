@@ -71,10 +71,10 @@ describe('TransitionEvents', () => {
     const flowId = 'flw_te_arm';
     await seed(flowId, 'resolve', NODE_STATUS.PENDING);
     await authority.apply(flowId, 'resolve', 'armWait', {
-      detail: 'waits for a timer (5 min — the poller resumes it)',
+      detail: 'waits for a timer (5 min. The poller resumes it)',
     });
     const rows = await testAll<{ message: string }>(`SELECT message FROM events WHERE flow_id=$1`, flowId);
-    expect(rows.some(r => r.message === 'resolve waits for a timer (5 min — the poller resumes it)')).toBe(true);
+    expect(rows.some(r => r.message === 'resolve waits for a timer (5 min. The poller resumes it)')).toBe(true);
   });
 
   it('silent keys (claims, outcomes) emit nothing through the authority', async () => {

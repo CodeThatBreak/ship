@@ -52,22 +52,22 @@ export const AGENT_TOOL_DESCRIPTORS: Record<AgentToolName, ToolDescriptor> = {
   [AGENT_TOOL.READ_FLOW_STATE]: {
     name: AGENT_TOOL.READ_FLOW_STATE,
     description:
-      'read_flow_state — the live flow state: node statuses, open checklist steps, open comments, pipeline state. Use it to re-check facts that were frozen into this prompt.',
+      'read_flow_state: the live flow state. Node statuses, open checklist steps, open comments, pipeline state. Use it to re-check facts that were frozen into this prompt.',
   },
   [AGENT_TOOL.CLAIM_CHECKLIST_PROGRESS]: {
     name: AGENT_TOOL.CLAIM_CHECKLIST_PROGRESS,
     description:
-      'claim_checklist_progress — {"stepIds": ["s1", …]} marks the plan steps you FULLY completed as done (authoritative; the prose fence is only a fallback).',
+      'claim_checklist_progress: {"stepIds": ["s1", …]} marks the plan steps you FULLY completed as done (authoritative; the prose fence is only a fallback).',
   },
   [AGENT_TOOL.REPORT_FAILURE]: {
     name: AGENT_TOOL.REPORT_FAILURE,
     description:
-      'report_failure — {"reason": "…", "detail": "…"} fails this node with your reason. Use it (or the output_error envelope) ONLY when the work cannot be done at all — never claim success you do not have. To ask the developer something (a missing detail, a clarification, a choice you should not make alone) or to answer their question, answer with the reply envelope {"reply": {"message": "…"}} instead.',
+      'report_failure: {"reason": "…", "detail": "…"} fails this node with your reason. Use it (or the output_error envelope) ONLY when the work cannot be done at all, never claim success you do not have. To ask the developer something (a missing detail, a clarification, a choice you should not make alone) or to answer their question, answer with the reply envelope {"reply": {"message": "…"}} instead.',
   },
   [AGENT_TOOL.CREATE_CHANGE_REQUEST]: {
     name: AGENT_TOOL.CREATE_CHANGE_REQUEST,
     description:
-      'create_change_request — {"branchName": "feat/x" (optional; default = your run\'s latest branch)} opens the merge request for the branch your run established. The engine creates it authoritatively — never claim an MR exists that you did not open through this tool.',
+      'create_change_request: {"branchName": "feat/x" (optional; default = your run\'s latest branch)} opens the merge request for the branch your run established. The engine creates it authoritatively, never claim an MR exists that you did not open through this tool.',
   },
 };
 

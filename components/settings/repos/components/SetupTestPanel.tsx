@@ -44,7 +44,7 @@ export function SetupTestPanel({ form }: { form: RepoFormState }) {
         <span className="text-muted-foreground text-[11.5px] leading-snug">
           {disabled
             ? 'Fill in a local path first.'
-            : 'Runs the real setup in a throwaway worktree, then deletes it — can take minutes.'}
+            : 'Runs the real setup in a throwaway worktree, then deletes it. Can take minutes.'}
         </span>
       </div>
       {isError ? <p className="text-destructive mt-2 text-[12px]">{error.message}</p> : null}
@@ -57,7 +57,7 @@ export function SetupTestPanel({ form }: { form: RepoFormState }) {
           )}
           <div className="min-w-0">
             <span className="text-[12px]">
-              {data.ok ? `Setup verified (${seconds}s) — throwaway worktree removed` : 'Setup failed'}
+              {data.ok ? `Setup verified (${seconds}s). Throwaway worktree removed` : 'Setup failed'}
             </span>
             {data.error ? (
               <span className="text-destructive ml-1.5 font-mono text-[11px] break-all">{data.error}</span>

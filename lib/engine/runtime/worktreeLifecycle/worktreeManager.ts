@@ -106,7 +106,7 @@ export class WorktreeManager {
         flow.id,
         opts.nodeId ?? null,
         'lifecycle',
-        `running in the registered checkout (${dir}) — worktrees disabled`,
+        `running in the registered checkout (${dir}). Worktrees disabled`,
         await this.activity.lifecycleData(flow.id, opts.nodeId, { branch })
       );
       await this.activity.touchNode(flow.id, opts.nodeId);
@@ -178,7 +178,7 @@ export class WorktreeManager {
       // fatal: agent runs must never fall back to the registered checkout —
       // they would mutate the developer's real checkout and cross-contaminate
       // concurrent flows. The node fails loudly; retry once fixed.
-      throw new Error(`worktree setup failed: ${msg} — fix the worktree configuration and retry the node`);
+      throw new Error(`worktree setup failed: ${msg}. Fix the worktree configuration and retry the node`);
     }
   }
 

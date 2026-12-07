@@ -101,7 +101,7 @@ export function TaskTab({ open, onOpenChange, onError }: TabProps) {
           <ConnectEmpty
             icon={<JiraIcon />}
             title="No task provider connected"
-            description="Connect a task provider — Jira for now — to bring in tasks."
+            description="Connect a task provider, Jira for now, to bring in tasks."
             onConnect={() => onOpenChange(true)}
           />
         }

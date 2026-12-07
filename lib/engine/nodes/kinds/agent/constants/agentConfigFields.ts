@@ -14,7 +14,7 @@ export const baseRefConfigFields: readonly ConfigField[] = [
     label: 'Base ref',
     type: 'string',
     nullable: true,
-    help: "branch/ref the agent runs start from — text, or a {{...}} ref (e.g. {{task.key}}); empty = the flow's MR branch",
+    help: "branch/ref the agent runs start from. Text, or a {{...}} ref (e.g. {{task.key}}); empty = the flow's MR branch",
   },
 ] as const;
 
@@ -45,7 +45,7 @@ export const agentToolsConfigFields: readonly ConfigField[] = [
     key: 'agent_tools',
     label: 'Agent tools',
     type: 'multi',
-    help: "engine tools this node's running agent may call — intersected with the kind's allowlist (default: read_flow_state + report_failure)",
+    help: "engine tools this node's running agent may call. Intersected with the kind's allowlist (default: read_flow_state + report_failure)",
     options: AGENT_TOOL_NAMES.map(name => ({
       value: name,
       label: name,
@@ -67,6 +67,6 @@ export const secretRefsConfigFields: readonly ConfigField[] = [
     key: 'secret_refs',
     label: 'Secret refs',
     type: 'multi',
-    help: "flow secrets this node's runs may use — referenced as {{secrets.NAME}} in the prompt and injected into the agent's env; resolved at run start, never persisted (default: none)",
+    help: "flow secrets this node's runs may use. Referenced as {{secrets.NAME}} in the prompt and injected into the agent's env; resolved at run start, never persisted (default: none)",
   },
 ] as const;

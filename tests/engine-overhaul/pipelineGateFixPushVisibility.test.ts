@@ -117,7 +117,7 @@ describe('F9 grace-expiry event (pipeline-external-watch.md §F9)', () => {
 
     const events = await harness.events(flowId, { nodeKey: 'pipeline' });
     const eventIdx = events.findIndex(
-      e => e.message === `fix run 1 did not move the MR head — its push may have failed`
+      e => e.message === `fix run 1 did not move the MR head. Its push may have failed`
     );
     expect(eventIdx).toBeGreaterThanOrEqual(0);
     // BEFORE the next decision: the budget-exhausted terminal follows it

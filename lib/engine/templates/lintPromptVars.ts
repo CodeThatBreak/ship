@@ -19,7 +19,7 @@ export const lintPromptVar = (where: string, ref: string, problems: LintProblem[
   problems.push({
     where,
     ref,
-    message: `unknown prompt variable {{${ref}}} — a prompt body renders the registry variables (the prompt editor's @ list), not flow-context refs`,
+    message: `unknown prompt variable {{${ref}}}. A prompt body renders the registry variables (the prompt editor's @ list), not flow-context refs`,
     ...(nodeKey ? { nodeKey } : {}),
   });
 };

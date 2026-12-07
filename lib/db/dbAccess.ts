@@ -23,7 +23,7 @@ export const bindDatabase = (instance: Database): void => {
 export const getDb = (): Database => {
   const database = store()[DATABASE_SLOT] as Database | undefined;
   if (!database) {
-    throw new Error('Database is not initialized — import @/lib/db before use');
+    throw new Error('Database is not initialized. Import @/lib/db before use');
   }
   return database;
 };

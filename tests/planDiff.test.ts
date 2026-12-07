@@ -125,7 +125,7 @@ describe('computeWholePlanDiff', () => {
 describe('planTabCaption', () => {
   it('prefers feedback and truncates it', () => {
     const feedback = 'x'.repeat(PLAN_TAB_CAPTION_MAX + 10);
-    expect(planTabCaption({ feedback })).toBe(`“${'x'.repeat(PLAN_TAB_CAPTION_MAX)}…”`);
+    expect(planTabCaption({ feedback })).toBe(`"${'x'.repeat(PLAN_TAB_CAPTION_MAX)}…"`);
   });
 
   it('falls back to chat provenance', () => {

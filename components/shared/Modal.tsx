@@ -46,7 +46,7 @@ export const Modal = ({
         {title ? (
           <DialogHeader className="flex-row items-center justify-between px-5 py-3.5 border-b border-border shrink-0 space-y-0">
             <DialogTitle className="text-[15px] font-medium">{title}</DialogTitle>
-            <DialogDescription className="sr-only">Dialog — {title}</DialogDescription>
+            <DialogDescription className="sr-only">Dialog: {title}</DialogDescription>
           </DialogHeader>
         ) : (
           <DialogTitle className="sr-only">Dialog</DialogTitle>

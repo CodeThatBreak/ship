@@ -131,8 +131,8 @@ export function usePipelineView() {
   );
 
   const runningLabel = isPipelineWatchMode(config)
-    ? 'Watch Mode — recording CI status without automatic fixes; failures will not block the workflow…'
-    : 'Waiting for a green pipeline — failures are fixed automatically…';
+    ? 'Watch Mode. Recording CI status without automatic fixes; failures will not block the workflow…'
+    : 'Waiting for a green pipeline. Failures are fixed automatically…';
   const isRerun =
     phase === PIPELINE_VIEW_PHASE.FAILED ||
     phase === PIPELINE_VIEW_PHASE.SUCCEEDED ||

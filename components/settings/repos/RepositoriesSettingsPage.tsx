@@ -41,7 +41,7 @@ export const RepositoriesSettingsPage = () => {
       <header className="mb-7">
         <h1 className="text-lg font-semibold tracking-tight m-0">Repositories</h1>
         <p className="text-muted-foreground text-[13px] mt-1 mb-0">
-          The repos flows run against — cloud URLs, local paths and worktree setup policies.
+          The repos flows run against. Cloud URLs, local paths and worktree setup policies.
         </p>
       </header>
 

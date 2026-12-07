@@ -123,7 +123,7 @@ export function CostChip({ node }: { node: Node }) {
             </tr>
           </tbody>
         </table>
-        {priced && <div className="opacity-60">cost is estimated from list prices — billed value unavailable</div>}
+        {priced && <div className="opacity-60">cost is estimated from list prices. Billed value unavailable</div>}
       </TooltipContent>
     </Tooltip>
   );

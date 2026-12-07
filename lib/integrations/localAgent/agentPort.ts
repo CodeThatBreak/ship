@@ -66,7 +66,7 @@ export class CursorLocalAgentPort implements AgentPort {
     return {
       state: 'unavailable',
       error: new AgentRunLookupError(
-        'Local runs are in-process only — use inspectSession after a restart',
+        'Local runs are in-process only. Use inspectSession after a restart',
         handle.runId,
         handle.agentId ?? undefined
       ),
@@ -103,7 +103,7 @@ export class CursorLocalAgentPort implements AgentPort {
       configured: ok,
       detail: ok
         ? undefined
-        : 'Local runs require Node 22.13+ and the Cursor API key (Settings → Integrations → Harness)',
+        : 'Local runs require Node 22.13+ and the Cursor API key (Settings, then Integrations, then Harness)',
     };
   }
 }

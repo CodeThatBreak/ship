@@ -68,7 +68,7 @@ export class RecoveryDriver {
         flow.id,
         node.id,
         node.nodeKey,
-        'the dry-run harness keeps its runs in memory — a restart cannot re-attach; delete the trace or start a fresh dry run'
+        'the dry-run harness keeps its runs in memory. A restart cannot re-attach; delete the trace or start a fresh dry run'
       );
       return;
     }
@@ -146,7 +146,7 @@ export class RecoveryDriver {
         flowCtx.id,
         node.id,
         node.nodeKey,
-        'server restarted mid-run — the agent session shows an unfinished turn'
+        'server restarted mid-run. The agent session shows an unfinished turn'
       );
       return;
     }
@@ -156,7 +156,7 @@ export class RecoveryDriver {
       flowCtx.id,
       node.id,
       'lifecycle',
-      `server restarted — re-attached to the agent session; the ${node.nodeKey} turn had finished, recovering`
+      `server restarted. Re-attached to the agent session; the ${node.nodeKey} turn had finished, recovering`
     );
     await this.completeNodeFromResult(
       ctx,
@@ -262,7 +262,7 @@ export class RecoveryDriver {
       await engineParts.events.error(
         c.flow.id,
         node.nodeKey,
-        `${node.nodeKey} recover() threw — recovery failed: ${reason}`
+        `${node.nodeKey} recover() threw. Recovery failed: ${reason}`
       );
       recovery = { kind: 'manual', reason: `recover() threw: ${reason}` };
     }
@@ -273,7 +273,7 @@ export class RecoveryDriver {
     await engineParts.events.error(
       c.flow.id,
       node.nodeKey,
-      `${node.nodeKey} recovery is manual (${recovery.reason}) — retry the node to continue`
+      `${node.nodeKey} recovery is manual (${recovery.reason}). Retry the node to continue`
     );
     return true;
   }
@@ -289,6 +289,6 @@ export class RecoveryDriver {
       where: { nodeId, status: RUN_STATUS.RUNNING },
       data: { status: RUN_STATUS.ERROR, leaseUntil: null, updatedAt: db.now() },
     });
-    await engineParts.events.error(flowId, nodeKey, `${nodeKey}: ${reason} — retry the node to continue`);
+    await engineParts.events.error(flowId, nodeKey, `${nodeKey}: ${reason}. Retry the node to continue`);
   }
 }

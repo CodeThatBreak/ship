@@ -39,10 +39,10 @@ export interface GraphStructureNodeTemplate {
   decisionChoices?: string[];
 }
 
-const NEXT_CYCLE_MESSAGE = 'the next-edge graph has a cycle — use a loop edge for re-entry';
+const NEXT_CYCLE_MESSAGE = 'the next-edge graph has a cycle. Use a loop edge for re-entry';
 
 const DEBOUNCED_PIPELINE_MESSAGE =
-  "a debounced node can only wait for comments — put the pipeline wait on an auto node's wait_for";
+  "a debounced node can only wait for comments. Put the pipeline wait on an auto node's wait_for";
 
 /** A4 (build-standalone-flows.md): an entry-position auto build with no plan
  *  source burns a failed node at every flow creation (the trigger runs and the
@@ -50,7 +50,7 @@ const DEBOUNCED_PIPELINE_MESSAGE =
  *  authoring time. The plan artifact's presence is runtime knowledge, so the
  *  lint checks the input_map only (design trade-off 5). */
 const ENTRY_BUILD_PLAN_MESSAGE =
-  "an entry auto build has no plan source — put a plan node upstream, or feed plan via the node's input_map";
+  "an entry auto build has no plan source. Put a plan node upstream, or feed plan via the node's input_map";
 
 /** E3 (review-standalone-flows.md): an entry-position auto review with no
  *  `branchName` mapping has no MR source at creation time — the review input
@@ -60,7 +60,7 @@ const ENTRY_BUILD_PLAN_MESSAGE =
  *  block the misconfiguration at authoring time). The MR's existence is
  *  runtime knowledge, so the lint checks the input_map only. */
 const ENTRY_REVIEW_BRANCH_MESSAGE =
-  "an entry auto review has no merge request source — put a build or pipeline upstream, map branchName via the node's input_map, or use the debounced-comments trigger to wait for an attached MR";
+  "an entry auto review has no merge request source. Put a build or pipeline upstream, map branchName via the node's input_map, or use the debounced-comments trigger to wait for an attached MR";
 
 /** H7 (pipeline-external-watch.md): `debounced` + `wait_for: pipeline` is a
  *  misconfiguration — the debounced arm path only handles the comments source,
@@ -215,21 +215,21 @@ export const lintGraphStructure = (
   for (const [i, e] of (edges ?? []).entries()) {
     if (!keys.has(e.from)) {
       problems.push({
-        where: `edge ${e.from} → ${e.to}`,
+        where: `edge ${e.from} to ${e.to}`,
         message: `edge from unknown node "${e.from}"`,
         edgeIndex: i,
       });
     }
     if (!keys.has(e.to)) {
       problems.push({
-        where: `edge ${e.from} → ${e.to}`,
+        where: `edge ${e.from} to ${e.to}`,
         message: `edge to unknown node "${e.to}"`,
         edgeIndex: i,
       });
     }
     if (e.from === e.to) {
       problems.push({
-        where: `edge ${e.from} → ${e.to}`,
+        where: `edge ${e.from} to ${e.to}`,
         message: `self-edge on "${e.from}"`,
         edgeIndex: i,
       });
@@ -239,8 +239,8 @@ export const lintGraphStructure = (
     const dedupe = edgeDedupeKey(e.from, e.to, label);
     if (seenDedupe.has(dedupe)) {
       problems.push({
-        where: `edge ${e.from} → ${e.to}`,
-        message: `duplicate edge ${e.from} → ${e.to}${label ? ` (${label})` : ''}`,
+        where: `edge ${e.from} to ${e.to}`,
+        message: `duplicate edge ${e.from} to ${e.to}${label ? ` (${label})` : ''}`,
         edgeIndex: i,
       });
     }
@@ -249,14 +249,14 @@ export const lintGraphStructure = (
     const sourceKind = kindByKey.get(e.from);
     if (label && sourceKind && sourceKind !== 'decision') {
       problems.push({
-        where: `edge ${e.from} → ${e.to}`,
+        where: `edge ${e.from} to ${e.to}`,
         message: 'branch labels are only allowed on decision out-edges',
         edgeIndex: i,
       });
     }
     if (e.condition?.trim() && sourceKind === 'decision' && kind === 'next') {
       problems.push({
-        where: `edge ${e.from} → ${e.to}`,
+        where: `edge ${e.from} to ${e.to}`,
         message: 'decision branches are chosen by label, not edge conditions',
         edgeIndex: i,
       });
@@ -288,14 +288,14 @@ export const lintGraphStructure = (
     for (const e of outEdges) {
       if (!e.label) {
         problems.push({
-          where: `edge ${e.from} → ${e.to}`,
-          message: `edge ${e.from} → ${e.to} out of decision "${key}" needs a branch label`,
+          where: `edge ${e.from} to ${e.to}`,
+          message: `edge ${e.from} to ${e.to} out of decision "${key}" needs a branch label`,
           edgeIndex: e.edgeIndex,
         });
       } else if (choices.size && !choices.has(e.label)) {
         problems.push({
-          where: `edge ${e.from} → ${e.to}`,
-          message: `edge ${e.from} → ${e.to} label "${e.label}" is not one of decision "${key}"'s choices (${[...choices].join(', ')})`,
+          where: `edge ${e.from} to ${e.to}`,
+          message: `edge ${e.from} to ${e.to} label "${e.label}" is not one of decision "${key}"'s choices (${[...choices].join(', ')})`,
           edgeIndex: e.edgeIndex,
         });
       }

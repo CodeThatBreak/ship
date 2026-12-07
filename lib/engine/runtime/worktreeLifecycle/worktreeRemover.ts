@@ -179,7 +179,7 @@ export class WorktreeRemover {
           target.flowId,
           null,
           'lifecycle',
-          `worktree removed: ${target.wtPath}${branchNote}${target.reason ? ` — ${target.reason}` : ''}`
+          `worktree removed: ${target.wtPath}${branchNote}${target.reason ? `${target.reason}` : ''}`
         );
       }
     }

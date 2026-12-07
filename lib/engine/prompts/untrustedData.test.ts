@@ -30,7 +30,7 @@ describe('untrustedData', () => {
     expect(text).toContain('abcd');
     expect(text).not.toContain('ef\n');
     expect(text).toContain(untrustedDataTruncationNote(4, 6, false));
-    expect(text).toContain('[truncated to 4 of 6 characters — the source material was capped]');
+    expect(text).toContain('[truncated to 4 of 6 characters. The source material was capped]');
   });
 
   it('tail mode keeps the LAST cap characters and says so', () => {
@@ -38,7 +38,7 @@ describe('untrustedData', () => {
     expect(truncated).toBe(true);
     expect(text).toContain('cdef');
     expect(text).not.toContain('ab\n');
-    expect(text).toContain('[truncated to the last 4 of 6 characters — the source material was capped]');
+    expect(text).toContain('[truncated to the last 4 of 6 characters. The source material was capped]');
   });
 
   it('exactly-at-cap content is not truncation', () => {

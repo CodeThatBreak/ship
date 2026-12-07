@@ -142,7 +142,7 @@ const seedLoop = (): Promise<string> =>
   );
 
 const QUESTION = 'which severity band should I target?';
-const ANSWER = 'target the high band — it is a data-loss bug.';
+const ANSWER = 'target the high band. It is a data-loss bug.';
 const TRIAGE_PICK = JSON.stringify({ severity: 'high', summary: 'data loss on save' });
 
 /** A scripted agent run whose result is the reply envelope. */

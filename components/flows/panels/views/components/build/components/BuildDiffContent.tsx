@@ -28,7 +28,7 @@ export function BuildDiffContent({
         <Alert variant="default" className="mb-3.5">
           <Spinner />
           <span className="flex-1 text-muted-foreground">
-            Creating the merge request — the pipeline stage starts once the MR exists.
+            Creating the merge request. The pipeline stage starts once the MR exists.
           </span>
         </Alert>
       )}

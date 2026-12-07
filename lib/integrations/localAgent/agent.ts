@@ -188,7 +188,7 @@ export class LocalAgentService {
   async createRun(input: LocalAgentInput): Promise<{ agentId: string; runId: string }> {
     if (!(await cursorAgent.available())) {
       throw new Error(
-        'Local agent runs require Node 22.13+ and the Cursor API key. Set the key in Settings → Integrations → Harness.'
+        'Local agent runs require Node 22.13+ and the Cursor API key. Set the key in Settings, then Integrations, then Harness.'
       );
     }
     const opts = await this.defaults();

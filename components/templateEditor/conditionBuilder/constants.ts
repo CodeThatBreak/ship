@@ -77,4 +77,4 @@ export const LINT_DEBOUNCE_MS = 300;
 
 // ── field placeholders (the shared fallback copy) ────────────────────────────
 
-export const RAW_EXPRESSION_PLACEHOLDER = 'JSONata expression — e.g. nodes.build.output.mr_url != null';
+export const RAW_EXPRESSION_PLACEHOLDER = 'JSONata expression. E.g. nodes.build.output.mr_url != null';

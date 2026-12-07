@@ -73,7 +73,7 @@ export function CanvasDock({
       {!readonly && onTidyLayout && (
         <>
           <Separator orientation="vertical" className="mx-0.5 h-5 self-center" />
-          <DockButton label="Tidy layout — auto-arrange left to right" onClick={onTidyLayout}>
+          <DockButton label="Tidy layout, auto-arrange left to right" onClick={onTidyLayout}>
             <LayoutGrid size={14} />
           </DockButton>
         </>

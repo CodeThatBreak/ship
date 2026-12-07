@@ -74,7 +74,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
         {
           value: 'expression',
           label: 'Expression',
-          description: 'Each choice carries a JSONata condition — the truthy conditions pick their branches',
+          description: 'Each choice carries a JSONata condition. The truthy conditions pick their branches',
         },
         {
           value: 'agent',
@@ -87,19 +87,19 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
       key: 'question',
       label: 'Prompt body',
       type: 'text' as const,
-      help: "Type @ to insert an upstream variable — the branch options and the JSON return format are appended automatically, so the agent's answer maps to a branch.",
+      help: "Type @ to insert an upstream variable. The branch options and the JSON return format are appended automatically, so the agent's answer maps to a branch.",
     },
     {
       key: 'choices',
       label: 'Choices',
       type: 'choices' as const,
-      help: 'The branch labels — outgoing edges must carry a label that matches one of these; descriptions steer an agent classifier, conditions pick branches for the expression source',
+      help: 'The branch labels. Outgoing edges must carry a label that matches one of these; descriptions steer an agent classifier, conditions pick branches for the expression source',
     },
     {
       key: 'pass',
       label: 'Pass downstream (variables)',
       type: 'map' as const,
-      help: 'Variables every node attached to a branch receives as {{input.<field>}} — each row maps a field name to a JSONata expression over the flow context (chosen / rationale ride along automatically).',
+      help: 'Variables every node attached to a branch receives as {{input.<field>}}. Each row maps a field name to a JSONata expression over the flow context (chosen / rationale ride along automatically).',
     },
     // source=agent runs may load ambient MCP servers (Cursor local.settingSources)
     ...mcpSourceConfigFields,
@@ -204,7 +204,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
     if (pass && typeof pass === 'object' && !Array.isArray(pass)) {
       for (const [field, expr] of Object.entries(pass as Record<string, unknown>)) {
         if (field.trim() && typeof expr === 'string' && expr.trim()) {
-          props[field.trim()] = { description: `passed downstream — ${expr.trim()}` };
+          props[field.trim()] = { description: `passed downstream. ${expr.trim()}` };
         }
       }
     }
@@ -260,12 +260,12 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
         );
         const failed = evaluated.find(e => !e.r.ok);
         if (failed) {
-          throw new Error(`${this.label}: the condition for "${failed.label}" failed — ${failed.r.error}`);
+          throw new Error(`${this.label}: the condition for "${failed.label}" failed. ${failed.r.error}`);
         }
         const chosen = evaluated.filter(e => jsonataTruthy(e.r.value)).map(e => e.label);
         if (!chosen.length) {
           throw new Error(
-            `${this.label}: no choice condition matched — every branch stayed inactive (${conditioned.map(c => c.label).join(', ')})`
+            `${this.label}: no choice condition matched. Every branch stayed inactive (${conditioned.map(c => c.label).join(', ')})`
           );
         }
         return await this.applyOutcome(
@@ -273,7 +273,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
           await this.applyPick(ctx, chosen, `conditions matched: ${chosen.join(', ')}`, passed)
         );
       }
-      throw new Error(`${this.label}: no condition configured — set a JSONata condition on the choices`);
+      throw new Error(`${this.label}: no condition configured. Set a JSONata condition on the choices`);
     }
 
     // agent classification — constrained structured output, plan mode (read-only).
@@ -310,7 +310,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
    * ABI). */
   override async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
     if (result.status !== 'finished') {
-      return { kind: 'manual', reason: `the decision run ended with ${result.status} — decision runs are re-runnable` };
+      return { kind: 'manual', reason: `the decision run ended with ${result.status}. Decision runs are re-runnable` };
     }
     const cfg = this.runConfig(await this.nodeConfig(ctx));
     try {
@@ -331,7 +331,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
         );
         await this.applyOutcome(ctx, outcome, { note });
       } else {
-        return { kind: 'manual', reason: 'expression decisions run inline — nothing to recover from' };
+        return { kind: 'manual', reason: 'expression decisions run inline. Nothing to recover from' };
       }
       return { kind: 'recovered' };
     } catch (e: unknown) {
@@ -361,7 +361,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
       output: { ...passed, chosen, rationale },
       event: `${this.label} chose ${chosen.join(' + ')}`,
       eventData: { chosen, rationale },
-      reply: `**${chosen.join(' + ')}**${rationale ? ` — ${rationale}` : ''}`,
+      reply: `**${chosen.join(' + ')}**${rationale ? `${rationale}` : ''}`,
     };
   }
 
@@ -392,7 +392,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
     for (const [field, expr] of entries) {
       const r = await evalJsonata(expr.trim(), flowCtx);
       if (!r.ok) {
-        throw new Error(`${this.label}: the pass variable "${field}" ("${expr.trim()}") failed — ${r.error}`);
+        throw new Error(`${this.label}: the pass variable "${field}" ("${expr.trim()}") failed. ${r.error}`);
       }
       if (r.value !== undefined) out[field.trim()] = r.value;
     }

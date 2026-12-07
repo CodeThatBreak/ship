@@ -55,6 +55,6 @@ export class WebhookDeliveryHandler {
       }
       return { resumedNodeKey: payload.nodeKey };
     }
-    throw new Error('hook is bound to nothing — rebind it to a template or a waiting node');
+    throw new Error('hook is bound to nothing. Rebind it to a template or a waiting node');
   }
 }

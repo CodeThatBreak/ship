@@ -148,7 +148,7 @@ export function TemplateGallery() {
           searchPlaceholder="Search templates…"
           pageSize={25}
           initialSorting={[{ id: 'updatedAt', desc: false }]}
-          emptyMessage="No templates yet — duplicate a starter or create one."
+          emptyMessage="No templates yet. Duplicate a starter or create one."
         />
       </ListSection>
 
@@ -177,7 +177,7 @@ export function TemplateGallery() {
       <ConfirmDeleteDialog
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
-        title={`Delete template “${pendingDelete?.name ?? ''}”?`}
+        title={`Delete template "${pendingDelete?.name ?? ''}"?`}
         description="The template and its graph are removed. Instances on running flows snapshot at creation and are unaffected."
         busy={pendingDelete != null && rowBusy(removeMutation, pendingDelete)}
         confirmLabel="Delete template"

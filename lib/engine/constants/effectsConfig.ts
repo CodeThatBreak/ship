@@ -16,5 +16,5 @@ export const EFFECTS_CONFIG_FIELD: ConfigField = {
   type: 'json',
   help:
     "Checked: the engine opens a merge request from this node's branch fact when its output is approved. " +
-    "Unchecked: no automatic MR is opened — the panel's manual MR action is still available once the branch fact exists.",
+    "Unchecked: no automatic MR is opened. The panel's manual MR action is still available once the branch fact exists.",
 };

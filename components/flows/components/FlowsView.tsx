@@ -152,7 +152,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
               columns={columns}
               getActions={getActions}
               data={active}
-              emptyMessage="Nothing running — agents show up here when a flow starts."
+              emptyMessage="Nothing running. Agents show up here when a flow starts."
               onRowClick={openFlow}
             />
           </section>

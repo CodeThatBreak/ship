@@ -107,7 +107,7 @@ describe('TransitionAuthority', () => {
     const flowId = 'flw_ta_claimkey';
     await seedFlow(flowId);
     await seedNode(flowId, 'build', NODE_STATUS.PENDING);
-    await expect(authority.apply(flowId, 'build', 'runFromPending')).rejects.toThrow(/claim it instead/);
+    await expect(authority.apply(flowId, 'build', 'runFromPending')).rejects.toThrow(/Claim it instead/);
   });
 
   it('publishOutcome writes status + output in one attempt-fenced statement', async () => {

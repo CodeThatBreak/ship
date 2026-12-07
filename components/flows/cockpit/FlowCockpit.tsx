@@ -119,7 +119,7 @@ export default function FlowCockpit({
           className="flex items-center gap-3 border-b border-destructive/40 bg-destructive/10 px-4 py-1.5"
         >
           <span className="flex-1 text-[12px] text-destructive">
-            Lost the connection to this flow — showing the last synced state.
+            Lost the connection to this flow. Showing the last synced state.
           </span>
           <Button size="sm" variant="outline" onClick={() => void flowQuery.refetch()}>
             Retry

@@ -81,7 +81,7 @@ describe('NodeRoleRouter — conversational (chatOnly) routing', () => {
 
   it("the no-agent reply names the node's label", () => {
     expect(nodeRoles.noAgentReply('Build')).toBe(
-      "There's no Build agent to chat with yet — run the step first (or switch on refine mode), then ask me anything."
+      "There's no Build agent to chat with yet. Run the step first (or switch on refine mode), then ask me anything."
     );
   });
 });

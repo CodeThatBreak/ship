@@ -51,9 +51,9 @@ export function BuilderNodeView({ id, data }: NodeProps<Node<BuilderNodeData>>) 
       )}
       title={
         readonly
-          ? 'Built-in template — read-only'
+          ? 'Built-in template. Read-only'
           : unlinked
-            ? 'Not connected — drag from a handle to wire it in (click to configure meanwhile)'
+            ? 'Not connected. Drag from a handle to wire it in (click to configure meanwhile)'
             : 'Click to configure · right-click to duplicate'
       }
     >
@@ -151,7 +151,7 @@ function BranchHandles({
         <div
           key={c.label}
           className="relative flex items-center justify-end gap-1 pr-2"
-          title={`Branch “${c.label}” — drag to attach the next node${c.condition ? ` (condition: ${c.condition})` : c.description ? ` — ${c.description}` : ''}`}
+          title={`Branch "${c.label}". Drag to attach the next node${c.condition ? ` (condition: ${c.condition})` : c.description ? `, ${c.description}` : ''}`}
         >
           <span className="text-[9px] font-mono leading-none text-violet-300 truncate max-w-[68px]">{c.label}</span>
           <Handle

@@ -135,7 +135,7 @@ export const ReposSection = ({
       <ConfirmDeleteDialog
         open={pendingDelete != null}
         onClose={() => setPendingDelete(null)}
-        title={`Remove repo “${pendingDelete?.name ?? ''}”?`}
+        title={`Remove repo "${pendingDelete?.name ?? ''}"?`}
         description="The registry entry is deleted. Running flows keep their snapshot; new flows won't offer this repo."
         busy={remove.isPending}
         confirmLabel="Remove repo"

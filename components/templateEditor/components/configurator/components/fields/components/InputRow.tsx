@@ -47,7 +47,7 @@ export function InputRow({
       {conflict && !mapped && (
         <span
           className="shrink-0 text-[10px] text-warning"
-          title="Two parents publish this field — the last one to finish wins. Map it to pick a source explicitly."
+          title="Two parents publish this field. The last one to finish wins. Map it to pick a source explicitly."
         >
           {from?.length} sources
         </span>
@@ -65,7 +65,7 @@ export function InputRow({
           variant="ghost"
           size="sm"
           className="text-muted-foreground hover:text-foreground shrink-0 h-7 px-1.5"
-          title="Remove mapping — falls back to the inherited value"
+          title="Remove mapping, falls back to the inherited value"
           onClick={() => onRemove(name)}
         >
           <X size={12} />

@@ -69,7 +69,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       headers[key] = val;
     });
     const r = await evalJsonata(hook.filter, { payload, headers });
-    if (!r.ok) return NextResponse.json({ error: `hook filter failed — ${r.error}` }, { status: 400 });
+    if (!r.ok) return NextResponse.json({ error: `hook filter failed. ${r.error}` }, { status: 400 });
     if (!jsonataTruthy(r.value)) {
       return NextResponse.json({ ok: true, filtered: true });
     }

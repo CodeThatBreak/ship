@@ -409,7 +409,7 @@ export class ResolveFinisher {
         ctx.flow.id,
         p.node.id,
         EVENT_KIND.ERROR,
-        `could not verify the MR head on the host${readError ? `: ${readError.slice(0, 300)}` : ''} — threads stay open until the state is verified`
+        `could not verify the MR head on the host${readError ? `: ${readError.slice(0, 300)}` : ''}. Threads stay open until the state is verified`
       );
       return { pushState: PUSH_STATE.UNKNOWN, codeChanged, mrState };
     }

@@ -44,7 +44,7 @@ export const DiffBody = ({
         <Alert variant="default" className="mb-2 font-sans">
           <GitBranch size={14} />
           <span className="flex-1 text-muted-foreground">
-            Not yet on a branch — this diff is the agent&apos;s uncommitted worktree changes.
+            Not yet on a branch. This diff is the agent&apos;s uncommitted worktree changes.
           </span>
         </Alert>
       )}

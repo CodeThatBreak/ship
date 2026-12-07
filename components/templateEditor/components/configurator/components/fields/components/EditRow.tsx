@@ -70,7 +70,7 @@ export function EditRow({
           />
           {nameBad && (
             <p className="text-[10.5px] text-warning m-0">
-              letters, digits and underscores — starts with a letter or _
+              letters, digits and underscores, starts with a letter or _
             </p>
           )}
         </div>
@@ -147,7 +147,7 @@ export function EditRow({
               templateId={templateId}
               scope="context"
               rows={1}
-              placeholder="JSONata — e.g. nodes.build.output.plan.items[0]"
+              placeholder="JSONata, e.g. nodes.build.output.plan.items[0]"
               onChange={setExpr}
             />
           )}
@@ -171,7 +171,7 @@ export function EditRow({
             variant="ghost"
             size="sm"
             className="text-muted-foreground hover:text-foreground"
-            title="Remove mapping — falls back to the inherited value"
+            title="Remove mapping, falls back to the inherited value"
             onClick={onRemove}
           >
             <Trash2 size={12} /> Remove

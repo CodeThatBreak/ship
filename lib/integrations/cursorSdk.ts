@@ -85,7 +85,7 @@ export class CursorAgentService {
   /** The stored Cursor API key — public so the local path can hand it to its child process. */
   async apiKey(): Promise<string> {
     const key = await cursorCredentials.apiKey();
-    if (!key) throw new Error('Cursor API key not set — add it in Settings → Integrations → Harness');
+    if (!key) throw new Error('Cursor API key not set. Add it in Settings, then Integrations, then Harness');
     return key;
   }
 

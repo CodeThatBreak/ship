@@ -9,7 +9,7 @@ export const BUILD_INPUT_FIELD_KEY = {
 
 /** The plan field's inline validation copy — trim-empty fails here, before
  *  the engine's own `plan is required for a build` contract does. */
-export const BUILD_PLAN_REQUIRED_MESSAGE = 'Describe what to build — the plan feeds the build run.';
+export const BUILD_PLAN_REQUIRED_MESSAGE = 'Describe what to build. The plan feeds the build run.';
 
 /** Run-input contract for the build modal; add future build inputs here. */
 export const BUILD_INPUT_FIELDS: readonly BuildInputField[] = [
@@ -17,7 +17,7 @@ export const BUILD_INPUT_FIELDS: readonly BuildInputField[] = [
     key: BUILD_INPUT_FIELD_KEY.PLAN,
     label: 'Plan',
     type: 'textarea',
-    description: 'What the build agent should implement — this plan feeds the build run.',
+    description: 'What the build agent should implement. This plan feeds the build run.',
     placeholder: 'Describe the change to implement.',
     required: true,
   },
@@ -26,7 +26,7 @@ export const BUILD_INPUT_FIELDS: readonly BuildInputField[] = [
     label: 'Branch fact name',
     type: 'text',
     description:
-      'Optional — build on a named branch fact instead of a computed branch; its existing merge request is reused.',
+      'Optional. Build on a named branch fact instead of a computed branch; its existing merge request is reused.',
     placeholder: 'external-branch',
   },
 ];

@@ -106,7 +106,7 @@ export default function PlanSteps({
               ))}
               {steps.length === 0 && (
                 <p className="text-xs text-muted-foreground py-1">
-                  No steps yet — Edit steps to build the checklist by hand.
+                  No steps yet. Edit steps to build the checklist by hand.
                 </p>
               )}
             </div>

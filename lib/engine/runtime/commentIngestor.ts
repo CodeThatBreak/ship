@@ -110,7 +110,7 @@ export class CommentIngestor {
           f.id,
           null,
           'lifecycle',
-          `new MR comment from ${event.comment.author || 'a reviewer'} — ` +
+          `new MR comment from ${event.comment.author || 'a reviewer'}. ` +
             bounceQueuedCopy(waitingKey, await this.waits.resolveScheduleLabel(f.id), mins),
           { nodeKey: waitingKey }
         );

@@ -232,7 +232,7 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
         return {
           kind: 'manual',
           reason:
-            'no durable gate progress to resume — retry the node (an already-green head pipeline finishes immediately)',
+            'no durable gate progress to resume. Retry the node (an already-green head pipeline finishes immediately)',
         };
       }
       progress = loaded;
@@ -249,7 +249,7 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
     } catch (error) {
       return {
         kind: 'manual',
-        reason: `pipeline config is invalid — ${error instanceof Error ? error.message : String(error)}`,
+        reason: `pipeline config is invalid. ${error instanceof Error ? error.message : String(error)}`,
       };
     }
     const label = input.branchName ? `pipeline (${input.branchName})` : 'pipeline';

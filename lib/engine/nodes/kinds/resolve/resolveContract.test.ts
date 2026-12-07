@@ -216,10 +216,10 @@ describe('presentComments', () => {
     ];
     const presented = contract.presentComments(open);
     // bodies are untrusted reviewer content — each rides the shared fence
-    expect(presented.text).toContain('- [gl_123] src/a.ts:2 — ');
+    expect(presented.text).toContain('- [gl_123] src/a.ts:2.');
     expect(presented.text).toContain('<untrusted-data source="comment gl_123">');
     expect(presented.text).toContain('Rename the variable.');
-    expect(presented.text).toContain('- [gl_125] src/b.ts:9 — ');
+    expect(presented.text).toContain('- [gl_125] src/b.ts:9.');
     expect(presented.text).toContain('Drop the cast.');
     expect(presented.text).toContain('(author: @reviewer)');
     expect(presented.text).toContain('</untrusted-data>');
@@ -256,7 +256,7 @@ describe('presentComments', () => {
         body: 'Question: why two clients?',
       }),
     ]);
-    expect(presented.text).toContain('- [gl_124] (MR note, not resolvable) — ');
+    expect(presented.text).toContain('- [gl_124] (MR note, not resolvable).');
     expect(presented.text).toContain('Question: why two clients?');
     expect(presented.text).toContain('(author: @reviewer)');
     expect(presented.ids).toEqual(['gl_124']);
@@ -269,7 +269,7 @@ describe('presentComments', () => {
       agentReply({ id: 'gl_201', discussionId: 'd2', createdAt: '2026-11-04T10:00:00.000Z' }),
     ];
     const presented = contract.presentComments(open, replies);
-    expect(presented.text).toContain('you replied on 2026-11-04 — awaiting reviewer');
+    expect(presented.text).toContain('you replied on 2026-11-04. Awaiting reviewer');
     // the latest reply wins
     expect(presented.text).not.toContain('2026-11-03');
   });
@@ -288,7 +288,7 @@ describe('presentComments', () => {
     const presented = contract.presentComments([row({ id: 'gl_1', body: 'x'.repeat(3000) })]);
     // the shared untrusted-data wrapper: fenced + loud in-prompt cap note
     expect(presented.text).toContain('<untrusted-data source="comment gl_1">');
-    expect(presented.text).toContain('[truncated to 2000 of 3000 characters — the source material was capped]');
+    expect(presented.text).toContain('[truncated to 2000 of 3000 characters. The source material was capped]');
     // the old silent marker is gone
     expect(presented.text).not.toContain('… (truncated)');
     expect(presented.text.length).toBeLessThan(2500);

@@ -53,12 +53,12 @@ const section: PromptTemplateSection = {
   dataBlocks: [
     {
       id: 'diff',
-      notice: 'The MR diff is omitted — the agent can derive it from the repository.',
+      notice: 'The MR diff is omitted. The agent can derive it from the repository.',
       text: 'Diff:\n{{mr.diff}}',
     },
     {
       id: 'mrComments',
-      notice: 'The comments are omitted — the agent cannot read MR discussions.',
+      notice: 'The comments are omitted. The agent cannot read MR discussions.',
       text: 'Comments:\n{{mr.comments}}',
     },
   ],
@@ -100,7 +100,7 @@ describe('PromptSectionField', () => {
     renderField({ section: undefined });
 
     await user.click(screen.getByRole('button', { name: /Variables · appended at run time/ }));
-    expect(screen.getByText('This prompt uses flow-context variables — type @ to see them.')).toBeInTheDocument();
+    expect(screen.getByText('This prompt uses flow-context variables. Type @ to see them.')).toBeInTheDocument();
   });
 
   it('run-data blocks render unrendered — id-first, the {{placeholders}} stay intact', async () => {
@@ -121,7 +121,7 @@ describe('PromptSectionField', () => {
 
     const diffCard = withinCard(/Include diff \(1\/2\)/);
     expect(diffCard.getByText('omitted for this node')).toBeInTheDocument();
-    expect(screen.getByText('The MR diff is omitted — the agent can derive it from the repository.')).toBeInTheDocument();
+    expect(screen.getByText('The MR diff is omitted. The agent can derive it from the repository.')).toBeInTheDocument();
     // the other id'd block, not excluded, stays locked
     expect(withinCard(/Include mrComments \(2\/2\)/).getByText('locked')).toBeInTheDocument();
 
@@ -136,7 +136,7 @@ describe('PromptSectionField', () => {
     expect(withinCard(/Include diff \(1\/2\)/).getByText('locked')).toBeInTheDocument();
     expect(screen.queryByText('omitted for this node')).not.toBeInTheDocument();
     expect(
-      screen.queryByText('The comments are omitted — the agent cannot read MR discussions.')
+      screen.queryByText('The comments are omitted. The agent cannot read MR discussions.')
     ).not.toBeInTheDocument();
   });
 

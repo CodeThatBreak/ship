@@ -25,12 +25,12 @@ export function ScriptView() {
     <>
       <span className="text-xs text-muted-foreground">
         {awaiting
-          ? 'The script output is ready — approve it to activate the next steps.'
+          ? 'The script output is ready. Approve it to activate the next steps.'
           : finished
             ? 'The script completed.'
             : pending
               ? isManualStart(node)
-                ? 'This node starts manually — click Run when you are ready.'
+                ? 'This node starts manually. Click Run when you are ready.'
                 : 'Runs automatically when upstream steps finish.'
               : ''}
       </span>

@@ -18,6 +18,6 @@ export const rebaseFixPrompt = (rebaseDetail: string, branch: string): string =>
       'Run `git fetch origin`, then rebase this branch onto `origin/' +
         branch +
         '`, resolve any conflicts, and commit the result. Answer with one JSON object ' +
-        '{"summary": "<what you did>"} — the engine will re-push once.'
+        '{"summary": "<what you did>"}. The engine will re-push once.'
     )
     .build();

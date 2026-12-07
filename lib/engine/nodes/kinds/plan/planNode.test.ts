@@ -367,9 +367,9 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.labels).toEqual(['plan chat', 'plan chat retry']);
     expect(observ.savedMetas).toHaveLength(0); // no partial version ever persisted
     // the pipeline's typed `output_retry` event (step 05) names the retry
-    expect(observ.events).toContain('plan chat: output contract failed — retrying with feedback (schema_mismatch)');
-    expect(observ.events).toContain('plan refine failed validation — nothing was changed');
-    expect(reply).toContain("I couldn't produce a valid plan for that —");
+    expect(observ.events).toContain('plan chat: output contract failed. Retrying with feedback (schema_mismatch)');
+    expect(observ.events).toContain('plan refine failed validation. Nothing was changed');
+    expect(reply).toContain("I couldn't produce a valid plan for that.");
     expect(reply).toContain('duplicate step id');
     expect(reply).toContain('nothing was changed');
   });
@@ -420,7 +420,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(reply).toContain('On it.');
     expect(reply).toContain("can't update the plan while it is done");
     expect(observ.savedMetas).toHaveLength(0);
-    expect(observ.events).toContain('plan update ignored — node done');
+    expect(observ.events).toContain('plan update ignored. Node done');
   });
 
   it("the turn's OWN sendChat claim does not refuse the apply — the guard fences on the attempt (regression)", async () => {
@@ -436,7 +436,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       previousStatus: 'awaiting_approval',
     });
     expect(reply).toBe('Moved step 2 below step 1.');
-    expect(observ.events).not.toContain('plan update ignored — node running');
+    expect(observ.events).not.toContain('plan update ignored. Node running');
     // the refine landed + the node came back off the claimed running state
     expect(observ.savedMetas).toHaveLength(1);
     expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
@@ -490,7 +490,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     const reply = await node.chat(ctx, 'add a step');
     expect(reply).toContain("can't update the plan while it is approved");
     expect(observ.savedMetas).toHaveLength(0);
-    expect(observ.events).toContain('plan update ignored — node approved');
+    expect(observ.events).toContain('plan update ignored. Node approved');
   });
 
   it('a first apply on a pending node (not UI-reachable; contract-required) lands version 1 → awaiting_approval', async () => {

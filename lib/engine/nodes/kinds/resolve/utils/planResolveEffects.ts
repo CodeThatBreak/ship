@@ -71,7 +71,7 @@ export const planResolveEffects = (input: {
         });
       } else {
         // G8: a threadless MR note cannot host a reply — say so, never a failure
-        warnings.push(`comment ${decision.id} has no discussion thread — its reply could not be posted to the MR`);
+        warnings.push(`comment ${decision.id} has no discussion thread. Its reply could not be posted to the MR`);
       }
     }
 
@@ -95,11 +95,11 @@ export const planResolveEffects = (input: {
         // the thread stays open and the decision counts as skipped (§3)
         degradedSkips.push(decision);
         warnings.push(
-          `comment ${decision.id} stays open — declared fixed without a reply and nothing is verified on the MR`
+          `comment ${decision.id} stays open. Declared fixed without a reply and nothing is verified on the MR`
         );
       } else {
         warnings.push(
-          `thread ${threadId ?? `for comment ${decision.id}`} stays open — ${
+          `thread ${threadId ?? `for comment ${decision.id}`} stays open. ${
             input.pushState === PUSH_STATE.LOCAL_ONLY
               ? 'the fix is committed locally but not pushed to the MR'
               : 'the MR state could not be verified'
@@ -113,7 +113,7 @@ export const planResolveEffects = (input: {
       // resolved without a pushed fix — the agent took explicit, explained
       // responsibility in its posted reply; the warning says so (§3)
       warnings.push(
-        `thread ${threadId ?? `for comment ${decision.id}`} resolved without a pushed fix — the agent explained in its reply`
+        `thread ${threadId ?? `for comment ${decision.id}`} resolved without a pushed fix. The agent explained in its reply`
       );
     }
 
@@ -127,7 +127,7 @@ export const planResolveEffects = (input: {
       // G8: handled on a non-resolvable thread — local close, nothing on the
       // host, never counted as a failure
       closureEffects.push({ kind: 'localClose', rowIds: groupRows.map(r => r.id), commentId: decision.id });
-      warnings.push(`thread for comment ${decision.id} is not resolvable on the host — closed locally only`);
+      warnings.push(`thread for comment ${decision.id} is not resolvable on the host. Closed locally only`);
     }
   }
 

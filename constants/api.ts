@@ -34,4 +34,4 @@ export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
 /** Friendly copy for a skipped duplicate trigger — the node is already
  *  running, so the second trigger was dropped (the skip event lands on the
  *  feed; retrying is unnecessary, not an error). */
-export const SKIPPED_DUPLICATE_TRIGGER_COPY = 'Already running — a duplicate trigger was skipped';
+export const SKIPPED_DUPLICATE_TRIGGER_COPY = 'Already running. A duplicate trigger was skipped';

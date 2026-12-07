@@ -102,7 +102,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     <>
       {error && (
         <Alert variant="destructive" className="mb-4">
-          <span>{staleError ? `Stale — ${error}` : error}</span>
+          <span>{staleError ? `Stale. ${error}` : error}</span>
           <AlertAction>
             <Button variant="outline" size="sm" onClick={forceRefresh}>
               Retry
@@ -128,7 +128,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
             error
               ? `Failed to load tasks: ${error}`
               : text
-                ? `No tasks match “${text}”`
+                ? `No tasks match "${text}"`
                 : 'No tasks match the current filters'
           }
           toolbar={
@@ -150,9 +150,9 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
                 onClick={forceRefresh}
                 title={
                   staleError
-                    ? 'Stale — the last fetch failed; click to retry fresh'
+                    ? 'Stale. The last fetch failed; click to retry fresh'
                     : payload?.cached
-                      ? `Showing recent results, fetched ${payload.ageSeconds}s ago — click to refresh`
+                      ? `Showing recent results, fetched ${payload.ageSeconds}s ago. Click to refresh`
                       : 'Force a fresh fetch'
                 }
               >

@@ -8,4 +8,4 @@ import 'server-only';
  * requirement in templates that may have no plan node at all.
  */
 export const NO_PLAN_YET =
-  "no plan to build yet — approve a plan first, or feed one via the build node's input_map (template editor)";
+  "no plan to build yet. Approve a plan first, or feed one via the build node's input_map (template editor)";

@@ -50,19 +50,19 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       type: 'select' as const,
       options: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'].map(m => ({ value: m, label: m })),
     },
-    { key: 'headers', label: 'Headers', type: 'json' as const, help: 'JSON object of header name → value' },
+    { key: 'headers', label: 'Headers', type: 'json' as const, help: 'JSON object of header name to value' },
     {
       key: 'body',
       label: 'Body',
       type: 'text' as const,
-      help: 'Sent as-is ({{...}} interpolated) — set the Content-Type header for JSON',
+      help: 'Sent as-is ({{...}} interpolated). Set the Content-Type header for JSON',
     },
     { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const },
     {
       key: 'response_map',
       label: 'Response map',
       type: 'text' as const,
-      help: 'Optional JSONata over {status, ok, body, headers} — must yield an object stored as the node output',
+      help: 'Optional JSONata over {status, ok, body, headers}. Must yield an object stored as the node output',
     },
     EFFECTS_CONFIG_FIELD,
   ];
@@ -81,7 +81,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
   override outputContract(): unknown {
     return {
       type: 'object',
-      description: 'Default contract — response_map may reshape it',
+      description: 'Default contract. Response_map may reshape it',
       properties: {
         status: { type: 'number' },
         ok: { type: 'boolean' },
@@ -107,7 +107,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     }
     return {
       kind: 'manual',
-      reason: "a completed http run's response cannot be re-materialized — retry re-runs the call",
+      reason: "a completed http run's response cannot be re-materialized. Retry re-runs the call",
     };
   }
 
@@ -117,7 +117,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     const node = await this.node(ctx);
     try {
       if (!cfg.url?.trim()) {
-        throw new Error(`${this.label}: no URL configured — set one in the template editor`);
+        throw new Error(`${this.label}: no URL configured. Set one in the template editor`);
       }
       // the inherited run input is template-addressable: {{input.<field>}}
       // refs the previous node's output (the node declares no input contract)
@@ -168,7 +168,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
             ctx.flow.id,
             node.id,
             EVENT_KIND.LOG,
-            `${this.label}: response body declared content-type "${contentType}" but was not valid JSON — kept as text`,
+            `${this.label}: response body declared content-type "${contentType}" but was not valid JSON. Kept as text`,
             { contentType }
           );
         }
@@ -184,7 +184,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       await this.support.emitLifecycle(
         ctx.flow.id,
         node.id,
-        `${this.label}: ${cfg.method} → ${res.status}${res.ok ? '' : ' (not ok)'}`,
+        `${this.label}: ${cfg.method} ${res.status}${res.ok ? '' : ' (not ok)'}`,
         { url: await secretStore.redact(url) }
       );
 
@@ -209,7 +209,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     if (!cfg.response_map?.trim()) return defaultOutput;
     const r = await evalJsonata(cfg.response_map, defaultOutput);
     if (!r.ok) {
-      throw new Error(`${this.label}: response_map failed — ${r.error}`);
+      throw new Error(`${this.label}: response_map failed. ${r.error}`);
     }
     if (!r.value || typeof r.value !== 'object' || Array.isArray(r.value)) {
       throw new Error(

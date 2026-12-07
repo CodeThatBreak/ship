@@ -62,7 +62,7 @@ export const resolveTemplate: PromptTemplate = {
       kind: 'data',
       id: 'mrComments' satisfies ResolveDataBlockId,
       text: `Open merge-request comments:\n{{mr.comments}}`,
-      notice: `The open MR comments are omitted — the agent cannot read MR discussions itself. Provide the comments in the body via {{mr.comments}}, or the run resolves nothing (a developer-instruction run).`,
+      notice: `The open MR comments are omitted. The agent cannot read MR discussions itself. Provide the comments in the body via {{mr.comments}}, or the run resolves nothing (a developer-instruction run).`,
     },
     // engine-computed per-run note, present only when it happened:
     // "worktree deps setup failed: <err>" ({@link worktreeLifecycle}
@@ -71,7 +71,7 @@ export const resolveTemplate: PromptTemplate = {
       kind: 'data',
       id: 'setupNote' satisfies ResolveDataBlockId,
       text: `{{run.setupNote}}`,
-      notice: `The setup note is omitted — a run-time diagnostic (worktree deps setup failure plus the self-repair advisory) is hidden from the model. The harness still ensures the worktree; provide the details in the body if the agent needs them.`,
+      notice: `The setup note is omitted. A run-time diagnostic (worktree deps setup failure plus the self-repair advisory) is hidden from the model. The harness still ensures the worktree; provide the details in the body if the agent needs them.`,
     },
   ],
   variables: [

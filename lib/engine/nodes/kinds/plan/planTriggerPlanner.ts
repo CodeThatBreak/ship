@@ -78,7 +78,7 @@ export class PlanTriggerPlanner {
     const error = new InputContractError({
       nodeKey: node.nodeKey,
       missingField: 'task',
-      detail: 'the flow has no task context to plan from — the auto start cannot materialize the plan prompt',
+      detail: 'the flow has no task context to plan from. The auto start cannot materialize the plan prompt',
     });
     await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.INPUT_CONTRACT_VIOLATION, error.message, {
       nodeKey: node.nodeKey,

@@ -81,7 +81,7 @@ export class TemplateSeeder {
         id: 'nt_start',
         key: NODE_KEYS.START,
         name: 'Start',
-        description: "The template's entry node — carries the branch trigger, then finishes immediately",
+        description: "The template's entry node. Carries the branch trigger, then finishes immediately",
         icon: 'Play',
       },
       {
@@ -151,7 +151,7 @@ export class TemplateSeeder {
         data: {
           id: SDLC_TEMPLATE_ID,
           name: 'SDLC loop',
-          description: 'The built-in software development loop: plan → build → pipeline → review → resolve.',
+          description: 'The built-in software development loop: plan, build, pipeline, review, resolve.',
           version: 1,
           isBuiltin: true,
           trigger: { type: 'manual' },
@@ -288,9 +288,9 @@ export class TemplateSeeder {
           mode: 'plan',
           output: 'markdown',
           prompt:
-            'Summarize the shipped work on task {{task.key}} — {{task.summary}}.\n' +
+            'Summarize the shipped work on task {{task.key}}. {{task.summary}}.\n' +
             'Read the repo at {{repo.local_path}} and cover: user-facing changes,\n' +
-            'configuration surface, and gotchas. Write it as markdown.',
+            'configuration options, and gotchas. Write it as markdown.',
         },
       },
       {
@@ -336,8 +336,8 @@ export class TemplateSeeder {
         config: {
           source: 'manual',
           choices: [
-            { label: 'send', description: 'Good enough — notify the webhook' },
-            { label: 'drop', description: 'Not ready — skip the notify' },
+            { label: 'send', description: 'Good enough. Notify the webhook' },
+            { label: 'drop', description: 'Not ready. Skip the notify' },
           ],
         },
       },
@@ -366,7 +366,7 @@ export class TemplateSeeder {
           output: 'json',
           prompt:
             'Triage this Sentry issue: {{trigger.payload.issue.title}}\n\nStacktrace:\n{{trigger.payload.issue.stacktrace}}\n' +
-            'Task context: {{task.key}} — {{task.summary}}\n\n' +
+            'Task context: {{task.key}}. {{task.summary}}\n\n' +
             'Scan the codebase for the likely cause, then output JSON: {severity, summary, suggested_fix}.',
           output_schema: {
             type: 'object',
@@ -404,7 +404,7 @@ export class TemplateSeeder {
         description: 'Agent-mode run with repo access that fixes the triaged issue',
         config: {
           mode: 'agent',
-          prompt: 'Fix the issue: {{nodes.triage.output.suggested_fix}} — issue {{task.key}}.',
+          prompt: 'Fix the issue: {{nodes.triage.output.suggested_fix}}. Issue {{task.key}}.',
         },
       },
       {
@@ -436,7 +436,7 @@ export class TemplateSeeder {
           produces: ['branch', 'diff'],
           effects: { afterApproval: ['create_change_request'] },
           prompt:
-            'You are working on task "{{task.key}} — {{task.summary}}".\n\n' +
+            'You are working on task "{{task.key}}. {{task.summary}}".\n\n' +
             'Instructions:\n' +
             '- Analyze Jira ticket {{task.key}}. Prefer atlassian-mcp `jira_get_issue`; ' +
             'if MCP is unavailable, ask the user to paste the ticket description in chat.\n' +
@@ -462,7 +462,7 @@ export class TemplateSeeder {
         name: 'Coverage gate',
         icon: 'Terminal',
         description:
-          "Local coverage-report gate (.gitlab-ci.yml equivalent): publishes {passed, failures} — never fails the node, the graph routes on it",
+          "Local coverage-report gate (.gitlab-ci.yml equivalent): publishes {passed, failures}. Never fails the node, the graph routes on it",
         config: {
           runtime: 'node',
           cwd: 'workspace',
@@ -556,12 +556,12 @@ export class TemplateSeeder {
           retry_budget: 1,
           produces: ['branch', 'diff'],
           prompt:
-            'You are working on task "{{task.key}} — {{task.summary}}".\n\n' +
+            'You are working on task "{{task.key}}. {{task.summary}}".\n\n' +
             'The local coverage gate failed on branch {{flow.mr_branch}}. Fix the failures\n' +
             '(failing tests and/or changed-file coverage compliance) on that branch.\n\n' +
             'Failing output from the coverage gate:\n' +
             '{{nodes.coverage_gate.output.failures}}\n\n' +
-            'The full run log is at `./coverage-data/local-coverage-run.log` in the repo —\n' +
+            'The full run log is at `./coverage-data/local-coverage-run.log` in the repo.\n' +
             'read it if the excerpt above is not enough. Do not create a new change request:\n' +
             'commit the fixes to the current branch. Verify the pre-commit hooks pass and\n' +
             'there are no type errors before committing.',
@@ -595,7 +595,7 @@ export class TemplateSeeder {
         id: 'tpl_docs_generation',
         name: 'Docs generation',
         description:
-          'Summarize shipped work on a task into a docs page in the repo — starter: agent → script with input mapping.',
+          'Summarize shipped work on a task into a docs page in the repo. Starter: agent to script with input mapping.',
         trigger: { type: 'manual' },
         nodes: [
           { key: 'summarize', nodeTemplateId: 'nt_st_summarize', trigger: { type: 'auto' }, config: {}, inputMap: {} },
@@ -613,7 +613,7 @@ export class TemplateSeeder {
         id: 'tpl_release_notify',
         name: 'Release notes + notify',
         description:
-          'Draft release notes from a task, decide whether to ship them, and notify a webhook — starter: agent → decision (manual) → http.',
+          'Draft release notes from a task, decide whether to ship them, and notify a webhook. Starter: agent to decision (manual) to http.',
         trigger: { type: 'manual' },
         nodes: [
           {
@@ -674,7 +674,7 @@ export class TemplateSeeder {
         id: 'tpl_a11y_fixer',
         name: 'A11y fixer',
         description:
-          'Fix accessibility issues from a Jira ticket via the a11y-agent workflow, gate the change against the local coverage gate, then run the standard pipeline → review → resolve loop.',
+          'Fix accessibility issues from a Jira ticket via the a11y-agent workflow, gate the change against the local coverage gate, then run the standard pipeline, review and resolve loop.',
         trigger: { type: 'manual', taskType: 'jira' },
         nodes: [
           { key: 'a11y_fix', nodeTemplateId: 'nt_st_a11y_fix', trigger: { type: 'auto', wait_for_approval: true }, config: {}, inputMap: {} },

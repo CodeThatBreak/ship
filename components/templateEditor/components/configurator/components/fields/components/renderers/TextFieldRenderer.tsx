@@ -28,7 +28,7 @@ export const TextFieldRenderer = (props: ConfigFieldProps) => {
           templateId={templateId}
           scope="response"
           rows={3}
-          placeholder={'body.result — must yield an object ({status, ok, body, headers} is the raw response)'}
+          placeholder={'body.result. Must yield an object ({status, ok, body, headers} is the raw response)'}
           onChange={v => onChange(v.trim() ? v : null)}
         />
       </Field>

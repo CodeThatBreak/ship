@@ -48,7 +48,7 @@ export function WebhookHarnessFields({
             className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
             aria-disabled
           >
-            no harness connected — Settings → Integrations
+            No harness connected. Add one in Settings, then Integrations.
           </div>
         )}
       </Field>

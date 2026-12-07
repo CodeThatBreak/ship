@@ -80,7 +80,7 @@ export function WorkflowNodeCard({
             className="mt-0.5 block truncate text-[8.5px] leading-3 text-muted-foreground"
             title={`Publishes: ${outputs.join(', ')}`}
           >
-            → {outputs.join(', ')}
+            Outputs: {outputs.join(', ')}
           </span>
         )}
       </span>

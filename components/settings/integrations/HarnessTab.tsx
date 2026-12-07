@@ -79,7 +79,7 @@ export function HarnessTab({ open, onOpenChange, onError }: TabProps) {
         <ConnectEmpty
           icon={<CursorIcon />}
           title="No harness connected"
-          description="Connect an agent harness — Cursor for now — to run your agents."
+          description="Connect an agent harness, Cursor for now, to run your agents."
           onConnect={() => onOpenChange(true)}
         />
       ) : (

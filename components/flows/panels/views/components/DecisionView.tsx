@@ -49,13 +49,13 @@ export function DecisionView() {
       <span className="text-xs text-muted-foreground">
         {awaiting
           ? hasProposal
-            ? 'The proposed branch is pre-selected — confirm it, or change the pick.'
+            ? 'The proposed branch is pre-selected. Confirm it, or change the pick.'
             : 'Pick the branch this flow should take.'
           : finished
             ? `Took: ${(out.chosen ?? []).join(' + ') || '—'}`
             : pending
               ? isManualStart(node)
-                ? 'This node starts manually — click Run when you are ready.'
+                ? 'This node starts manually. Click Run when you are ready.'
                 : 'Runs automatically when upstream steps finish.'
               : ''}
       </span>
@@ -116,7 +116,7 @@ export function DecisionView() {
         <div className="mt-3.5">
           <Textarea
             rows={2}
-            placeholder="Rationale for the pick (optional — recorded on the node)"
+            placeholder="Rationale for the pick (optional, recorded on the node)"
             className="text-[12.5px]"
             value={rationale}
             onChange={e => setRationale(e.target.value)}

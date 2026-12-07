@@ -15,7 +15,7 @@ export const PROMPT_VARS = {
     name: 'task.context',
     label: 'Task context',
     description:
-      'The fenced, opaque task block assembled from the task row — key, title, status and the full description handed to the agent in one block.',
+      'The fenced, opaque task block assembled from the task row. Key, title, status and the full description handed to the agent in one block.',
     group: 'task',
     required: false,
     internal: false,
@@ -89,7 +89,7 @@ export const PROMPT_VARS = {
   'dev.message': {
     name: 'dev.message',
     label: 'Developer message',
-    description: 'What the developer typed this turn — chat guidance, feedback or instructions — provided by the node.',
+    description: 'What the developer typed this turn, chat guidance, feedback or instructions, provided by the node.',
     group: 'dev',
     required: false,
     internal: false,
@@ -138,7 +138,7 @@ export const PROMPT_VARS = {
     name: 'mr.baseRef',
     label: 'MR base ref',
     description:
-      'The base branch the merge request targets (changeRequest.targetBranch) — the ref to diff against when the agent derives changes from the repository.',
+      'The base branch the merge request targets (changeRequest.targetBranch). The ref to diff against when the agent derives changes from the repository.',
     group: 'mr',
     required: false,
     internal: false,
@@ -164,7 +164,7 @@ export const PROMPT_VARS = {
     name: 'run.implementNote',
     label: 'Implement note',
     description:
-      'Engine-computed implementation directive for the build run — mode-dependent working instructions plus the setup advisory.',
+      'Engine-computed implementation directive for the build run. Mode-dependent working instructions plus the setup advisory.',
     group: 'run',
     required: false,
     internal: false,

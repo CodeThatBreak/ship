@@ -63,7 +63,7 @@ export function MultiCheckboxField({
       </div>
       {selected.length === 0 && (
         <p className="text-[11px] text-muted-foreground m-0">
-          Nothing selected — the node&apos;s runtime default applies.
+          Nothing selected. The node&apos;s runtime default applies.
         </p>
       )}
     </Field>

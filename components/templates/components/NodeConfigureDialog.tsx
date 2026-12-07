@@ -12,7 +12,15 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Plus } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
 import { NODE_KIND_DESCRIPTIONS, type NodeTemplateKind, boilerplateFor } from '@/components/templateEditor/boilerplate';
 import { secretRefFields } from '@/components/templateEditor/configFieldLogic';
@@ -130,28 +138,39 @@ export function NodeConfigureDialog({
         if (!v) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-[560px]">
-        <DialogHeader>
-          <DialogTitle>{node ? 'Configure node' : 'New node'}</DialogTitle>
-        </DialogHeader>
-        {formError && <Alert variant="destructive">{formError}</Alert>}
-        <NodeFormFields
-          form={form}
-          hasId={node != null}
-          onPatch={onPatch}
-          onKindChange={switchKind}
-          contract={contract}
-          secretNames={secretNames}
-        />
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={save} disabled={saveMutation.isPending}>
-            {saveMutation.isPending ? <Spinner /> : <Plus size={13} />}
-            {node ? 'Save node' : 'Create node'}
-          </Button>
-        </DialogFooter>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[560px]">
+        <div className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
+          <DialogHeader className="border-b border-border pr-12 pt-5 pb-3 px-5">
+            <DialogTitle>{node ? 'Configure node' : 'New node'}</DialogTitle>
+            <DialogDescription>
+              Set the node&apos;s identity and its full definition. Seeded with kind boilerplate, so it runs as-is.
+            </DialogDescription>
+          </DialogHeader>
+
+          <ScrollArea className="min-h-0">
+            <div className="grid gap-5 px-5 py-4">
+              {formError && <Alert variant="destructive">{formError}</Alert>}
+              <NodeFormFields
+                form={form}
+                hasId={node != null}
+                onPatch={onPatch}
+                onKindChange={switchKind}
+                contract={contract}
+                secretNames={secretNames}
+              />
+            </div>
+          </ScrollArea>
+
+          <DialogFooter className="border-t border-border px-5 py-4">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={save} disabled={saveMutation.isPending}>
+              {saveMutation.isPending ? <Spinner /> : <Plus size={13} />}
+              {node ? 'Save node' : 'Create node'}
+            </Button>
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

@@ -125,7 +125,7 @@ export const PromptSectionField = ({
           open={openSections.has('engineRules')}
           onToggle={() => toggle('engineRules')}
           text={engineRules}
-          note="The engine appends these rules after the prompt body at run time — they can't be edited."
+          note="The engine appends these rules after the prompt body at run time. They can't be edited."
         />
       )}
 
@@ -179,7 +179,7 @@ export const PromptSectionField = ({
               open={openSections.has(`runData:${index}`)}
               onToggle={() => toggle(`runData:${index}`)}
               text={block.text}
-              note="The engine re-fetches this at run time — shown unrendered, {{placeholders}} intact."
+              note="The engine re-fetches this at run time. Shown unrendered, {{placeholders}} intact."
             />
             {omitted && block.notice != null && block.notice.trim().length > 0 && (
               <span className="text-[11px] text-muted-foreground">{block.notice}</span>
@@ -200,7 +200,7 @@ export const PromptSectionField = ({
           open={openSections.has('contract')}
           onToggle={() => toggle('contract')}
           text={section.outputContract}
-          note="The engine re-appends this at run time — the code parses this exact format, so it can't be edited."
+          note="The engine re-appends this at run time. The code parses this exact format, so it can't be edited."
         />
       )}
     </div>

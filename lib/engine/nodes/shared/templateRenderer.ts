@@ -49,7 +49,7 @@ export class TemplateRenderer {
         const v = resolver(name);
         if (v == null) {
           const label = opts?.label ?? 'template';
-          throw new Error(`${label}: secret "${name}" is not set — add it under Settings → secrets`);
+          throw new Error(`${label}: secret "${name}" is not set. Add it under Settings, then Secrets`);
         }
         return mode.encode && !rawPath ? encodeURIComponent(v) : v;
       }

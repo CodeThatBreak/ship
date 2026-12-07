@@ -299,7 +299,7 @@ export class TemplateStore {
     let description = input.description ?? null;
     if (!name) {
       const label = NODE_KIND_LABELS[kind as DeclarativeNodeKind] ?? 'Custom node';
-      description ??= `Blank ${kind} node — connect it, then author it in the drawer`;
+      description ??= `Blank ${kind} node. Connect it, then author it in the drawer`;
       for (let n = 1; ; n++) {
         const candidate = n === 1 ? label : `${label} ${n}`;
         const slug = TemplateStore.slugify(candidate);
@@ -483,7 +483,7 @@ export class TemplateStore {
       !drafts.length &&
       patch.nodes?.some(n => typeof n.nodeTemplateId === 'string' && n.nodeTemplateId.startsWith('draft:'))
     ) {
-      throw new ValidationError('a node references an unsaved node template — send it in newNodeTemplates');
+      throw new ValidationError('a node references an unsaved node template. Send it in newNodeTemplates');
     }
     await db.transaction(async exec => {
       const remapped = { ...patch };
@@ -530,7 +530,7 @@ export class TemplateStore {
       const rowId = byDraftId.get(ntId);
       if (!rowId) {
         throw new ValidationError(
-          `node "${n.key}" references unsaved node template "${ntId}" — it wasn't included in newNodeTemplates`
+          `node "${n.key}" references unsaved node template "${ntId}". It wasn't included in newNodeTemplates`
         );
       }
       return { ...n, nodeTemplateId: rowId };
@@ -542,7 +542,7 @@ export class TemplateStore {
     await this.assertEditable(templateId);
     const used = await db.prisma.flow.count({ where: { templateId } });
     if (used > 0) {
-      throw new ConflictError(`this template is used by ${used} flow${used > 1 ? 's' : ''} — delete the flows first`);
+      throw new ConflictError(`this template is used by ${used} flow${used > 1 ? 's' : ''}. Delete the flows first`);
     }
     await hookStore.removeTemplate(templateId);
     await db.transaction(async exec => {
@@ -575,7 +575,7 @@ export class TemplateStore {
     const t = await this.flowTemplate(templateId, tx);
     if (!t) throw new NotFoundError('template', templateId);
     if (t.isBuiltin) {
-      throw new ValidationError('the built-in template is read-only — duplicate it to make changes');
+      throw new ValidationError('the built-in template is read-only. Duplicate it to make changes');
     }
   }
 
@@ -596,7 +596,7 @@ export class TemplateStore {
     const active = await (tx ?? db.prisma).flow.count({ where: { templateId, status: FLOW_STATUS.ACTIVE } });
     if (active > 0) {
       throw new ConflictError(
-        `${active} flow${active > 1 ? 's are' : ' is'} active on this template — cancel/finish them before restructuring`
+        `${active} flow${active > 1 ? 's are' : ' is'} active on this template. Cancel/finish them before restructuring`
       );
     }
   }
@@ -703,7 +703,7 @@ export class TemplateStore {
     const client = tx ?? db.prisma;
     const kind = (input.kind ?? '').trim();
     if (!isDeclarativeKind(kind)) {
-      throw new Error(`unsupported node kind "${kind}" — declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(', ')}`);
+      throw new Error(`unsupported node kind "${kind}". Declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(', ')}`);
     }
     const name = input.name.trim();
     if (!name) throw new Error('name is required');
@@ -719,7 +719,7 @@ export class TemplateStore {
     // a declarative key must not shadow a built-in component (the registry
     // resolves built-ins first)
     if (await client.nodeTemplate.findFirst({ where: { key, isBuiltin: true }, select: { key: true } })) {
-      throw new Error(`"${key}" is a built-in node key — pick another name`);
+      throw new Error(`"${key}" is a built-in node key. Pick another name`);
     }
     // validate the declarative definition up front (same schema the runtime hydrates)
     const config = parseDeclarativeConfig(kind, input.config ?? {}, name);
@@ -778,7 +778,7 @@ export class TemplateStore {
     if (!name) throw new Error('name is required');
     const kind = (input.kind ?? '').trim();
     if (!(KINDED_NODE_TEMPLATE_KINDS as readonly string[]).includes(kind)) {
-      throw new Error(`unsupported node kind "${kind}" — declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(', ')}`);
+      throw new Error(`unsupported node kind "${kind}". Declarative kinds: ${KINDED_NODE_TEMPLATE_KINDS.join(', ')}`);
     }
     // validate + normalize once (createNodeTemplate parses again — cheap, and
     // it keeps the create path single-sourced)
@@ -916,7 +916,7 @@ export class TemplateStore {
     if (!name) throw new Error('name is required');
     const key = TemplateStore.slugify(input.key?.trim() || name);
     if (await client.nodeTemplate.findFirst({ where: { key, isBuiltin: true }, select: { key: true } })) {
-      throw new Error(`"${key}" is a built-in node key — pick another name`);
+      throw new Error(`"${key}" is a built-in node key. Pick another name`);
     }
     // normalize the config once so "identical" comparisons compare parsed forms
     const normalized = parseDeclarativeConfig(kind, input.config ?? {}, name);
@@ -1154,7 +1154,7 @@ export class TemplateStore {
     } else if (typeof rawType !== 'string') {
       throw new Error(`flow trigger type must be a string (got ${typeof rawType})`);
     } else if (!(FLOW_TRIGGER_TYPES as readonly string[]).includes(rawType)) {
-      throw new Error(`unknown flow trigger type "${rawType}" — allowed: ${FLOW_TRIGGER_TYPES.join(', ')}`);
+      throw new Error(`unknown flow trigger type "${rawType}". Allowed: ${FLOW_TRIGGER_TYPES.join(', ')}`);
     } else {
       type = rawType as (typeof FLOW_TRIGGER_TYPES)[number];
     }

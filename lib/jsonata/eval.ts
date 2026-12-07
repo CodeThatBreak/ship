@@ -65,7 +65,7 @@ function jsonataErrorMessage(e: unknown): string {
       : e && typeof e === 'object' && 'message' in e
         ? String((e as { message: unknown }).message)
         : String(e);
-  return code ? `${code} — ${msg}` : msg;
+  return code ? `${code}. ${msg}` : msg;
 }
 
 export interface EvalResult {
@@ -100,7 +100,7 @@ export const jsonataTruthy = (value: unknown): boolean => {
  * exposes these roots.
  */
 export const jsonataFail = (expr: string, what: string, error: string): Error =>
-  new Error(`${what}: JSONata "${expr}" failed — ${error}`);
+  new Error(`${what}: JSONata "${expr}" failed. ${error}`);
 
 /**
  * Static-check an expression without evaluating it (build-time validation, §5):

@@ -51,7 +51,7 @@ describe('reconciler resolves every non-terminal state', () => {
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%no MR exists%'`,
       flowId
     );
-    expect(event?.message).toContain('reverted to awaiting approval');
+    expect(event?.message).toContain('Reverted to awaiting approval');
   }, 15_000);
 
   test('an unrelated branch-fact MR does not satisfy built-in build approval', async () => {
@@ -73,7 +73,7 @@ describe('reconciler resolves every non-terminal state', () => {
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%no MR exists%'`,
       flowId
     );
-    expect(event?.message).toContain('reverted to awaiting approval');
+    expect(event?.message).toContain('Reverted to awaiting approval');
   }, 15_000);
 
   // OVERHAUL: flipped green in step 03 (WaitingHandler → durable wait fire)

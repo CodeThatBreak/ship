@@ -27,7 +27,7 @@ describe("getStartViewPhase — the Start node's phase from status", () => {
   it.each([
     [FLOW_STATUS.RUNNING, START_VIEW_PHASE.INACTIVE],
     [FLOW_STATUS.WAITING, START_VIEW_PHASE.INACTIVE],
-  ])('%s stays inactive — the shell renders the running/wait state', (status, phase) => {
+  ])('%s stays inactive. The shell renders the running/wait state', (status, phase) => {
     expect(getStartViewPhase(status, false, NODE_TRIGGER_TYPE.AUTO)).toBe(phase);
   });
 

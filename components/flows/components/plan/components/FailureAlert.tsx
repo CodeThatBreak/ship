@@ -9,7 +9,7 @@ export function FailureAlert({ onRetry }: { onRetry: () => void }) {
       <AlertCircleIcon />
       <AlertTitle>The plan turn was interrupted</AlertTitle>
       <AlertDescription>
-        The plan turn failed before the plan could be applied — retry the turn to continue; the activity feed has the
+        The plan turn failed before the plan could be applied. Retry the turn to continue; the activity feed has the
         exact error.
       </AlertDescription>
       <AlertAction>

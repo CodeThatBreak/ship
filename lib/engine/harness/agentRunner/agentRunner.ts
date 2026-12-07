@@ -253,7 +253,7 @@ export class AgentRunner {
             flow.id,
             nodeId,
             EVENT_KIND.LIFECYCLE,
-            `${label} result arrived after the node was already ${nodeNow?.status ?? 'unknown'} — ignoring`,
+            `${label} result arrived after the node was already ${nodeNow?.status ?? 'unknown'}. Ignoring`,
             { run_id: runId }
           );
           throw new RunSupersededError(nodeId, nodeNow?.status ?? 'unknown', runId);

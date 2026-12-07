@@ -303,7 +303,7 @@ describe('RecoveryDriver — the fixed recover() ABI at the recovery seam (Invar
     const errors = await errorEventsOf(flowId);
     expect(errors.length).toBe(1);
     expect(errors[0]?.message).toContain(`recovery is manual (${MANUAL_REASON})`);
-    expect(errors[0]?.message).toContain('retry the node to continue');
+    expect(errors[0]?.message).toContain('Retry the node to continue');
   });
 
   it('a def whose recover() THROWS is mapped ONCE to manual + an error event — the driver never rejects', async () => {
@@ -320,11 +320,11 @@ describe('RecoveryDriver — the fixed recover() ABI at the recovery seam (Invar
     const errors = await errorEventsOf(flowId);
     // exactly ONE throw→manual mapping: the typed throw event, then the
     // manual failure it mapped to
-    expect(errors.map(e => e.message).filter(m => m.includes('recover() threw — recovery failed'))).toEqual([
-      `${FIXTURE_THROWING} recover() threw — recovery failed: ${MANUAL_REASON}`,
+    expect(errors.map(e => e.message).filter(m => m.includes('recover() threw. Recovery failed'))).toEqual([
+      `${FIXTURE_THROWING} recover() threw. Recovery failed: ${MANUAL_REASON}`,
     ]);
     expect(errors.map(e => e.message).filter(m => m.includes('recovery is manual'))).toEqual([
-      `${FIXTURE_THROWING} recovery is manual (recover() threw: ${MANUAL_REASON}) — retry the node to continue`,
+      `${FIXTURE_THROWING} recovery is manual (recover() threw: ${MANUAL_REASON}). Retry the node to continue`,
     ]);
   });
 
@@ -350,7 +350,7 @@ describe('RecoveryDriver — the fixed recover() ABI at the recovery seam (Invar
     // the probe says the turn never finished — the orphan path, not the def
     expect(await nodeStatusOf(nodeId)).toBe(NODE_STATUS.FAILED);
     const errors = await errorEventsOf(flowId);
-    expect(errors[0]?.message).toContain('the agent session shows an unfinished turn');
+    expect(errors[0]?.message).toContain('The agent session shows an unfinished turn');
     // the def's recover() was never reached — no manual-reason mapping
     expect(errors.map(e => e.message).filter(m => m.includes('recovery is manual'))).toEqual([]);
   });
@@ -379,8 +379,8 @@ describe('RecoveryDriver — the fixed recover() ABI at the recovery seam (Invar
 
     expect(await nodeStatusOf(nodeId)).toBe(NODE_STATUS.FAILED);
     const errors = await errorEventsOf(flowId);
-    expect(errors.map(e => e.message).filter(m => m.includes('recover() threw — recovery failed'))).toEqual([
-      `${FIXTURE_THROWING} recover() threw — recovery failed: ${MANUAL_REASON}`,
+    expect(errors.map(e => e.message).filter(m => m.includes('recover() threw. Recovery failed'))).toEqual([
+      `${FIXTURE_THROWING} recover() threw. Recovery failed: ${MANUAL_REASON}`,
     ]);
   });
 });

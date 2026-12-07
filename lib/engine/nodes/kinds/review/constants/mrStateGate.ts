@@ -6,6 +6,6 @@ import 'server-only';
  * resolve F-R13 pair (`kinds/resolve/utils/finishNotes.ts`) worded for
  * review; the event names the MR iid.
  */
-export const mrStateGateEvent = (mrIid: number): string => `MR !${mrIid} is merged/closed — nothing to review`;
+export const mrStateGateEvent = (mrIid: number): string => `MR !${mrIid} is merged/closed. Nothing to review`;
 
-export const MR_STATE_GATE_REPLY = 'The MR is merged/closed — nothing to review.';
+export const MR_STATE_GATE_REPLY = 'The MR is merged/closed. Nothing to review.';

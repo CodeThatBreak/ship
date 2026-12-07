@@ -33,7 +33,7 @@ export const evalInputMapOver = async (args: {
   for (const [field, expr] of entries) {
     const r = await evalJsonata(expr as string, ctx);
     if (!r.ok) {
-      throw new Error(`${args.nodeKey}: input_map.${field} ("${expr}") failed — ${r.error}`);
+      throw new Error(`${args.nodeKey}: input_map.${field} ("${expr}") failed. ${r.error}`);
     }
     if (r.value !== undefined) base[field] = r.value;
   }

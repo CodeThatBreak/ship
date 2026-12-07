@@ -2,7 +2,7 @@
 export const REVIEW_DIALOG_COPY = {
   title: 'Run AI review',
   description:
-    'The agent reads the merge request diff and posts its findings as MR comments. Optionally target a branch with an open MR — the flow adopts it.',
+    'The agent reads the merge request diff and posts its findings as MR comments. Optionally target a branch with an open MR. The flow adopts it.',
   submit: 'Run AI review',
   submitting: 'Reviewing…',
   branchAriaLabel: 'Branch with an open MR',

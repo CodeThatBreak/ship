@@ -84,11 +84,11 @@ export class AgentOutputError extends Error {
     const errorNumber = outputSchema == null ? 3 : 4;
     return (
       `RESPONSE FORMAT\n` +
-      `  1. Your entire response must be exactly one JSON ${noun} — no prose before or after.\n` +
+      `  1. Your entire response must be exactly one JSON ${noun}. No prose before or after.\n` +
       schemaBlock +
-      `  ${replyNumber}. If you can complete the task but need something from the developer first — a missing detail, a clarification, or a choice you should not make alone — or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:\n` +
+      `  ${replyNumber}. If you can complete the task but need something from the developer first, a missing detail, a clarification, or a choice you should not make alone, or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:\n` +
       `     ${AGENT_REPLY_ENVELOPE_EXAMPLE}\n` +
-      `  ${errorNumber}. Only if the task itself cannot be achieved — the request is impossible or contradicts itself — respond with the error envelope instead:\n` +
+      `  ${errorNumber}. Only if the task itself cannot be achieved, the request is impossible or contradicts itself, respond with the error envelope instead:\n` +
       `     ${AGENT_ERROR_ENVELOPE_EXAMPLE}\n`
     );
   }

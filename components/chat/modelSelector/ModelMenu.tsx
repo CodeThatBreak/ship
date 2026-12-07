@@ -55,7 +55,7 @@ export function ModelMenu({
               disabled
                 ? 'Connect an agent harness in Settings to choose a model'
                 : isError
-                  ? 'Model catalog failed to load — open the menu to retry'
+                  ? 'Model catalog failed to load. Open the menu to retry'
                   : 'Model for runs started from this panel'
             }
             disabled={disabled}
@@ -114,10 +114,10 @@ function ErrorGroup({ onRetry }: { onRetry: () => void }) {
           onRetry();
         }}
         className="text-destructive focus:text-destructive"
-        title="The model catalog request failed — click to retry"
+        title="The model catalog request failed. Click to retry"
       >
         <TriangleAlertIcon className="size-3 shrink-0" />
-        Models failed to load — click to retry
+        Models failed to load. Click to retry
       </DropdownMenuItem>
     </DropdownMenuGroup>
   );

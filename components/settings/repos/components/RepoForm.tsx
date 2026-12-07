@@ -66,7 +66,7 @@ export const RepoForm = ({
 
       <Field>
         <FieldLabel htmlFor="repo-local-path">Local path</FieldLabel>
-        <FieldDescription>Optional existing checkout for local runs — must be a git repo.</FieldDescription>
+        <FieldDescription>Optional existing checkout for local runs. Must be a git repo.</FieldDescription>
         <Input
           id="repo-local-path"
           placeholder="~/work/repo"
@@ -81,7 +81,7 @@ export const RepoForm = ({
         <p className="text-muted-foreground text-[11.5px] leading-snug mt-1 mb-0">
           {detected?.source ? (
             <>
-              Auto-detected: <span className="font-mono">{detected.source}</span> — leave a field empty to use
+              Auto-detected: <span className="font-mono">{detected.source}</span> Leave a field empty to use
               detection.
             </>
           ) : (
@@ -94,8 +94,8 @@ export const RepoForm = ({
             <FieldContent>
               <FieldLabel htmlFor="repo-use-worktrees">Use worktrees</FieldLabel>
               <FieldDescription>
-                Run each local-mode flow in its own worktree (parallel-safe). Off — runs happen directly in the local
-                path above; fine when you work one flow at a time.
+                Run each local-mode flow in its own worktree (parallel-safe). When off, runs happen directly in the
+                local path above, fine when you work one flow at a time.
               </FieldDescription>
             </FieldContent>
             <Switch
@@ -157,7 +157,7 @@ export const RepoForm = ({
 
           <Field>
             <FieldLabel htmlFor="repo-shared-dirs">Symlinks</FieldLabel>
-            <FieldDescription>Directories symlinked into each worktree instead of copied — caches.</FieldDescription>
+            <FieldDescription>Directories symlinked into each worktree instead of copied, to cache them.</FieldDescription>
             <Textarea
               id="repo-shared-dirs"
               placeholder={sharedPlaceholder}
@@ -170,7 +170,7 @@ export const RepoForm = ({
           <Field>
             <FieldLabel htmlFor="repo-worktree-timeout">Worktree timeout (seconds)</FieldLabel>
             <FieldDescription>
-              Time allowed to create the worktree checkout. Raise this for very large repos — the default is 120s and a
+              Time allowed to create the worktree checkout. Raise this for very large repos. The default is 120s and a
               timeout fails the node.
             </FieldDescription>
             <Input

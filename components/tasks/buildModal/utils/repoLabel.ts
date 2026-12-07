@@ -9,5 +9,5 @@ export function hostOf(url: string): string {
 }
 
 export function repoLabel(repo: RepoSummary): string {
-  return `${repo.name} — ${hostOf(repo.cloudUrl)}`;
+  return `${repo.name} on ${hostOf(repo.cloudUrl)}`;
 }

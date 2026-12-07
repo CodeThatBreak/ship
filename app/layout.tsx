@@ -13,8 +13,8 @@ const brandFont = Pixelify_Sans({
 });
 
 export const metadata: Metadata = {
-  title: 'DevFlow — SDLC Cockpit',
-  description: 'Single-screen developer SDLC: Jira → Plan → Build → MR → CI → Review',
+  title: 'DevFlow: SDLC Cockpit',
+  description: 'Single-screen developer SDLC covering Jira, Plan, Build, MR, CI and Review',
 };
 
 /** Local API token is per-process; avoid baking it into static prerender output. */

@@ -33,7 +33,7 @@ export function lintStartContract(config: unknown, where: string): string[] {
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return [
-      `${where}: invalid start contract${issue?.path?.length ? ` (${issue.path.join('.')})` : ''} — ${issue?.message ?? 'invalid'}`,
+      `${where}: invalid start contract${issue?.path?.length ? ` (${issue.path.join('.')})` : ''}. ${issue?.message ?? 'invalid'}`,
     ];
   }
   const problems: string[] = [];

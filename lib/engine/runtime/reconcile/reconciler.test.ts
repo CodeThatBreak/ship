@@ -94,6 +94,6 @@ describe('Reconciler running-state liveness', () => {
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%left running without an active run%'`,
       flowId
     );
-    expect(event?.message).toContain('retry the node to continue');
+    expect(event?.message).toContain('Retry the node to continue');
   });
 });

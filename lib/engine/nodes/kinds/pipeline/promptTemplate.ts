@@ -56,7 +56,7 @@ export const pipelineFixTemplate: PromptTemplate = {
       kind: 'data',
       id: 'ciLogs' satisfies PipelineDataBlockId,
       text: `Failed job logs:\n{{ci.logs}}`,
-      notice: `The failed job logs are omitted — the agent has no CI access and cannot fetch them itself. Provide the logs in the body via {{ci.logs}}, or the agent diagnoses the failure blind.`,
+      notice: `The failed job logs are omitted. The agent has no CI access and cannot fetch them itself. Provide the logs in the body via {{ci.logs}}, or the agent diagnoses the failure blind.`,
     },
   ],
   variables: [

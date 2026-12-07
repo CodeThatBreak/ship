@@ -54,7 +54,7 @@ export function EditorHeader({ template, readonly, dirty, saving, onBack, onOpen
       <div className="flex-1" />
       {readonly ? (
         <span className="text-[11.5px] text-muted-foreground flex items-center gap-1.5">
-          <Lock size={11} /> read-only —{' '}
+          <Lock size={11} /> read-only.{' '}
           <button type="button" className="underline" onClick={onBack}>
             duplicate in the gallery
           </button>{' '}

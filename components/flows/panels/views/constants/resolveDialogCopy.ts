@@ -2,7 +2,7 @@
 export const RESOLVE_DIALOG_COPY = {
   title: 'Resolve open comments',
   description:
-    'Fix every open MR comment with an agent, then close the discussions. Optionally target a branch with an open MR — the flow adopts it.',
+    'Fix every open MR comment with an agent, then close the discussions. Optionally target a branch with an open MR. The flow adopts it.',
   submit: 'Resolve comments',
   submitting: 'Resolving…',
   branchAriaLabel: 'Branch with an open MR',

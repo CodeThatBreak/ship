@@ -14,7 +14,7 @@ export function FieldHeading({
 }) {
   const isPrompt = promptEditorKeys.has(field.key);
   const help =
-    field.help ?? (isPrompt ? 'Type @ to insert an upstream variable — refs resolve at run time.' : undefined);
+    field.help ?? (isPrompt ? 'Type @ to insert an upstream variable. Refs resolve at run time.' : undefined);
   const label = isPrompt ? (
     <FieldTitle>{field.label}</FieldTitle>
   ) : (

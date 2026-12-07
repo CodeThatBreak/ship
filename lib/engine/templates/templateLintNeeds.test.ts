@@ -90,6 +90,6 @@ describe('template-lint — declarative fact needs (task 14)', () => {
     const lint = await lintTemplate([node('gate', GATE_NT, { needs: ['diff'] })], [], {
       [GATE_NT]: catalogEntry('decision'),
     });
-    expect(lint.error).toMatch(/unknown need "diff" — use one of: change_request, branch/);
+    expect(lint.error).toMatch(/unknown need "diff"\. Use one of: change_request, branch/);
   });
 });

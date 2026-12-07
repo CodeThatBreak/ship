@@ -52,7 +52,7 @@ export class DoneHandler {
     await this.events.error(
       flow.id,
       node.nodeKey,
-      `${node.nodeKey} finished but no MR exists (automatic creation was interrupted) — reverted to failed; retry it to create the MR`
+      `${node.nodeKey} finished but no MR exists (automatic creation was interrupted). Reverted to failed; retry it to create the MR`
     );
   }
 }

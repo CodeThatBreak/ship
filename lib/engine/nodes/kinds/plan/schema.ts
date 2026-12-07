@@ -127,7 +127,7 @@ export const PlanInput = z
       ctx.addIssue({
         code: 'custom',
         path: ['prompt'],
-        message: 'an auto-start plan run requires the materialized prompt — never a silent empty one',
+        message: 'an auto-start plan run requires the materialized prompt, never a silent empty one',
       });
     }
   });

@@ -271,7 +271,7 @@ describe('G4 MR-state terminal (pipeline-external-watch.md §G4)', () => {
     // the release event names the merge/close and that the gate releases
     const events = await harness.events(flowId, { nodeKey: 'pipeline' });
     expect(
-      events.some(e => e.message === `MR !${mrNumber} was merged — the gate releases with the recorded pipeline status`)
+      events.some(e => e.message === `MR !${mrNumber} was merged. The gate releases with the recorded pipeline status`)
     ).toBe(true);
 
     // a merged MR is never engine-triggered, never deadlined (the G4 pin)

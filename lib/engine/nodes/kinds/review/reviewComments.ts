@@ -15,7 +15,7 @@ export type ParseReviewCommentsResult = {
 export const parseReviewComments = (text: string): ParseReviewCommentsResult => {
   const trimmed = (text ?? '').trim();
   if (!trimmed) {
-    return { comments: [], warning: 'Review agent returned empty output — no comments posted.' };
+    return { comments: [], warning: 'Review agent returned empty output. No comments posted.' };
   }
   const parsed = extractJson(trimmed);
   if (parsed == null) {

@@ -21,7 +21,7 @@ export class PlanStepStore {
   async markdown(flowId: string): Promise<string> {
     const rows = (await this.list(flowId)).filter(s => s.status === 'pending');
     if (!rows.length) return '';
-    return rows.map(s => `- [${s.metaId ?? s.id}] ${s.title}${s.detail ? ` — ${s.detail}` : ''}`).join('\n');
+    return rows.map(s => `- [${s.metaId ?? s.id}] ${s.title}${s.detail ? `: ${s.detail}` : ''}`).join('\n');
   }
 
   /**

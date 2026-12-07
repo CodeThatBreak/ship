@@ -43,9 +43,9 @@ export interface GuardedResponse {
 }
 
 const BLOCKED = {
-  scheme: (s: string) => `protocol "${s}:" is not allowed — http/https only`,
+  scheme: (s: string) => `protocol "${s}:" is not allowed. HTTP/HTTPS only`,
   allow: (h: string) =>
-    `hostname "${h}" is not on the http allowlist — add it under Settings → HTTP allowlist (default: deny)`,
+    `hostname "${h}" is not on the http allowlist. Add it under Settings, then HTTP allowlist (default: deny)`,
 };
 
 const CROSS_ORIGIN_STRIPPED_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
@@ -71,7 +71,7 @@ export async function assertIntegrationBaseUrl(raw: string): Promise<string> {
     throw new SsrfError(`invalid URL: ${raw}`);
   }
   if (url.protocol !== 'https:') {
-    throw new SsrfError('protocol "http:" is not allowed — https only for integration base URLs');
+    throw new SsrfError('protocol "http:" is not allowed. HTTPS only for integration base URLs');
   }
   assertUrlPolicy(url.toString(), [url.hostname]);
   try {
@@ -162,7 +162,7 @@ async function resolveAndCheck(url: URL): Promise<Pinned> {
     addrs = await lookupAll(url.hostname);
   } catch (e: unknown) {
     if (e instanceof SsrfError) throw e;
-    throw new SsrfError(`dns lookup failed for "${url.hostname}" — ${e instanceof Error ? e.message : String(e)}`);
+    throw new SsrfError(`dns lookup failed for "${url.hostname}". ${e instanceof Error ? e.message : String(e)}`);
   }
   if (!addrs.length) throw new SsrfError(`dns lookup returned no addresses for "${url.hostname}"`);
   return validateResolvedIps(url.hostname, addrs);

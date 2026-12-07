@@ -21,7 +21,7 @@ export const HttpAllowlist = ({ initial, onError }: { initial: string[]; onError
       <Field>
         <FieldLabel htmlFor="settings-http-allowlist">HTTP allowlist</FieldLabel>
         <FieldDescription>
-          One hostname per line (subdomains match). Template-authored http nodes may only call these hosts — an empty
+          One hostname per line (subdomains match). Template-authored http nodes may only call these hosts. An empty
           list denies every outbound call.
         </FieldDescription>
         <Textarea

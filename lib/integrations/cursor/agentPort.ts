@@ -99,7 +99,7 @@ export class CursorCloudAgentPort implements AgentPort {
     const configured = await cursorCredentials.isStored();
     return {
       configured,
-      detail: configured ? undefined : 'Cursor API key is not set — add it in Settings → Integrations → Harness',
+      detail: configured ? undefined : 'Cursor API key is not set. Add it in Settings, then Integrations, then Harness',
     };
   }
 }

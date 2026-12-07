@@ -40,7 +40,7 @@ export function PlanStepDraftRow({
       <Textarea
         value={draft.detail}
         onChange={e => onPatch(index, { detail: e.target.value })}
-        placeholder="Detail — what to change and why (optional)"
+        placeholder="Detail: what to change and why (optional)"
         rows={2}
         className="py-1.5 text-xs"
       />

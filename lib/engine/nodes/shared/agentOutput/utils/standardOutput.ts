@@ -46,7 +46,7 @@ export const validateStandardAgentOutput = <R>(v: StandardOutputValidation<R>): 
     throw new AgentOutputError({
       code: AGENT_OUTPUT_ERROR.NO_JSON,
       label: v.label,
-      message: `${v.label}: the agent response contained no JSON — ${v.noJsonNote}`,
+      message: `${v.label}: the agent response contained no JSON. ${v.noJsonNote}`,
       issues: [],
       response: v.text,
     });

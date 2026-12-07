@@ -54,7 +54,7 @@ export const NOTIFICATION_TOGGLE_COPY: Readonly<Record<NotificationToggleState, 
   },
   [NOTIFICATION_TOGGLE_STATE.BLOCKED]: {
     label: 'Desktop alerts blocked',
-    title: 'Notifications are blocked for this site — allow them in your browser settings.',
+    title: 'Notifications are blocked for this site. Allow them in your browser settings.',
   },
   [NOTIFICATION_TOGGLE_STATE.PROMPT]: {
     label: 'Enable desktop alerts',
@@ -62,11 +62,11 @@ export const NOTIFICATION_TOGGLE_COPY: Readonly<Record<NotificationToggleState, 
   },
   [NOTIFICATION_TOGGLE_STATE.ON]: {
     label: 'Disable desktop alerts',
-    title: 'Desktop alerts are on for finished nodes — click to turn them off',
+    title: 'Desktop alerts are on for finished nodes. Click to turn them off',
   },
   [NOTIFICATION_TOGGLE_STATE.OFF]: {
     label: 'Enable desktop alerts',
-    title: 'Desktop alerts are off — click to turn them on',
+    title: 'Desktop alerts are off. Click to turn them on',
   },
 };
 

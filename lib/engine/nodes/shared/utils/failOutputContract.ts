@@ -23,11 +23,11 @@ export const failOutputContract = async (
   issues: string[],
   opts?: { attemptId?: string | null; fenceSuperseded?: boolean }
 ): Promise<RunOutcome> => {
-  const message = `${node.nodeKey}: output contract violation — ${issues[0] ?? 'the output did not satisfy its schema'}`;
+  const message = `${node.nodeKey}: output contract violation. ${issues[0] ?? 'the output did not satisfy its schema'}`;
   const failed: RunOutcome = {
     status: NODE_RUN_STATUS.FAILED,
     output: {},
-    event: `${node.nodeKey} failed — output contract violation`,
+    event: `${node.nodeKey} failed. Output contract violation`,
     eventData: { error: message, issues },
     reply: message,
   };

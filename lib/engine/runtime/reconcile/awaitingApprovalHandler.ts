@@ -28,7 +28,7 @@ export class AwaitingApprovalHandler {
       await this.events.error(
         flow.id,
         node.nodeKey,
-        `${node.nodeKey}: upstream ${deadUpstream} failed before the approval was used — retry ${deadUpstream} to continue`
+        `${node.nodeKey}: upstream ${deadUpstream} failed before the approval was used. Retry ${deadUpstream} to continue`
       );
     }
   }

@@ -109,8 +109,8 @@ export class BranchPusher {
         p.nodeId,
         EVENT_KIND.LOG,
         failureClass === PUSH_FAILURE_CLASSES.REBASE
-          ? `push rejected for branch ${mrBranch}: the remote moved ahead — one agent rebase turn, then one re-push`
-          : `push rejected for branch ${mrBranch} by a repo hook — one agent fix turn, then one re-push`
+          ? `push rejected for branch ${mrBranch}: the remote moved ahead. One agent rebase turn, then one re-push`
+          : `push rejected for branch ${mrBranch} by a repo hook. One agent fix turn, then one re-push`
       );
       await this.runRepairTurn(ctx, p, failureClass, msg.slice(0, 2000));
       // F-R12: the re-push is probed the same way — a remote branch deleted

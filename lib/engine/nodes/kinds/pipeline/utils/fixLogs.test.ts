@@ -30,10 +30,10 @@ describe('assembleFixLogs', () => {
     const failed = Array.from({ length: FIX_JOB_LOGS + 2 }, (_, i) => job(i + 1));
     const { logs, truncations } = await assembleFixLogs(failed, async () => 'short trace');
     expect(truncations).toEqual([
-      `failed-job logs capped to the first ${FIX_JOB_LOGS} job(s) — 2 failed job(s) omitted`,
+      `failed-job logs capped to the first ${FIX_JOB_LOGS} job(s). 2 failed job(s) omitted`,
     ]);
     expect(logs).toContain(
-      `[only the first ${FIX_JOB_LOGS} failed jobs' logs are included — 2 failed job(s) were omitted from this prompt]`
+      `[only the first ${FIX_JOB_LOGS} failed jobs' logs are included. 2 failed job(s) were omitted from this prompt]`
     );
     // only the first jobs were fetched at all
     expect(logs).toContain('job-1 (#1)');

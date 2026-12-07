@@ -57,7 +57,7 @@ export function PromptSectionHeader({
               <RotateCcw size={12} />
             </TooltipTrigger>
             <TooltipContent className="max-w-[240px] whitespace-normal text-left leading-relaxed">
-              Drop the override — the default prompt runs again.
+              Drop the override. The default prompt runs again.
             </TooltipContent>
           </Tooltip>
         </div>

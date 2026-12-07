@@ -63,6 +63,6 @@ export class AgentBranchCheckoutError extends UpstreamError {
     readonly lastCause: unknown
   ) {
     const detail = lastCause instanceof Error ? lastCause.message : String(lastCause);
-    super(`could not check out branch "${branch}" in ${workspace} — refused to start on the wrong ref — ${detail}`);
+    super(`could not check out branch "${branch}" in ${workspace}, refused to start on the wrong ref, ${detail}`);
   }
 }

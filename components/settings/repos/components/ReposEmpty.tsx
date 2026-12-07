@@ -13,7 +13,7 @@ export function ReposEmpty({ onAdd }: { onAdd: () => void }) {
         </EmptyMedia>
         <EmptyTitle>No repos registered yet</EmptyTitle>
         <EmptyDescription>
-          Register a cloud URL — and optionally a local checkout — so flows can run against it.
+          Register a cloud URL, and optionally a local checkout, so flows can run against it.
         </EmptyDescription>
       </EmptyHeader>
       <EmptyContent>

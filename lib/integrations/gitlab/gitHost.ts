@@ -213,13 +213,13 @@ class GitLabHostClient implements GitHostClient {
   ): Promise<unknown> {
     if (!positionContext.diffRefs) {
       throw new ValidationError(
-        `cannot anchor inline comment on ${input.path}:${input.line} — MR diff refs unavailable`
+        `cannot anchor inline comment on ${input.path}:${input.line}. MR diff refs unavailable`
       );
     }
     const position = buildDiscussionPosition(input.path, input.line, positionContext.diffRefs, positionContext.changes);
     if (!position) {
       throw new ValidationError(
-        `cannot anchor inline comment on ${input.path}:${input.line} — path missing from MR diff`
+        `cannot anchor inline comment on ${input.path}:${input.line}. Path missing from MR diff`
       );
     }
     return this.raw.createMRDiscussion(this.projectPath, crNumber, input.body, position);

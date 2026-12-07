@@ -5,7 +5,7 @@ export type SaveResponseBody = { error?: string } | null;
 export const editorSaveErrorFromResponse = (ok: boolean, status: number, body: SaveResponseBody): string | null => {
   if (ok && !body?.error) return null;
   if (body?.error) return body.error;
-  return `Failed to save the draft (${status}) — try again.`;
+  return `Failed to save the draft (${status}). Try again.`;
 };
 
 /** After Save, only replace the local draft when no edits landed during the request. */

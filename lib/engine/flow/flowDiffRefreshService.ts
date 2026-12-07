@@ -51,7 +51,7 @@ export class FlowDiffRefreshService {
     const node = nodeRow ? parseRow(NodeRow, nodeRow, `node ${row.nodeId} for flow ${flowId}`) : null;
     if (!node || node.flowId !== flowId) throw new NotFoundError('node', row.nodeId);
     if (node.status === NODE_STATUS.RUNNING) {
-      throw new ConflictError(`the run on ${node.nodeKey} owns the diff — refresh after it finishes`);
+      throw new ConflictError(`the run on ${node.nodeKey} owns the diff. Refresh after it finishes`);
     }
     // only the newest version refreshes — the UI offers the action on the
     // latest capture, and a superseded version must never win a version slot
@@ -61,13 +61,13 @@ export class FlowDiffRefreshService {
       select: { id: true },
     });
     if (top?.id !== artifactId)
-      throw new ConflictError(`artifact ${artifactId} is superseded — refresh the newest diff instead`);
+      throw new ConflictError(`artifact ${artifactId} is superseded. Refresh the newest diff instead`);
 
     // git I/O before any write (the stepRollup precedent)
     const ctx = await this.host.ctx(flowId);
     const fresh = await flowCtxHelper.makeDiff(ctx, meta.branch, { baseSha: meta.baseSha ?? null });
     if (!fresh || !fresh.raw) {
-      throw new UpstreamError(`the diff capture for ${meta.branch} failed — check the repo's local checkout`);
+      throw new UpstreamError(`the diff capture for ${meta.branch} failed. Check the repo's local checkout`);
     }
     await engineParts.facts.recordDiff(flowId, node.id, this.mergeRefresh(meta, row.content, fresh));
     await this.host.emitLifecycle(

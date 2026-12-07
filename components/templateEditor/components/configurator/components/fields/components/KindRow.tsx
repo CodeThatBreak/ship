@@ -13,7 +13,7 @@ import { PALETTE_ROW, PALETTE_ROW_TEXT } from '@/components/templateEditor/const
 
 /** Title for the New-node rows (the same text the old kind tiles carried). */
 function kindNodeTitle(title: string): string {
-  return `Place a blank ${title.toLowerCase()} node — drag from a handle to connect it, then author it in the drawer. Nothing is saved until you Save the template.`;
+  return `Place a blank ${title.toLowerCase()} node. Drag from a handle to connect it, then author it in the drawer. Nothing is saved until you Save the template.`;
 }
 
 export function KindRow({

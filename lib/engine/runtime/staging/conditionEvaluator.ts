@@ -84,7 +84,7 @@ export class ConditionEvaluator {
         await this.events.error(
           flowId,
           e.from,
-          `edge ${e.from} → ${e.to}: the condition failed (${r.error}) — the branch resolves inactive`,
+          `edge ${e.from} to ${e.to}: the condition failed (${r.error}). The branch resolves inactive`,
           { nodeKey: e.from }
         );
       }

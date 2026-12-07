@@ -80,7 +80,7 @@ describe('PlanStore.stepsText — compact live rows', () => {
     const store = new PlanStore(supportWith(null));
     expect(store.stepsText([])).toBe('(none yet)');
     expect(store.stepsText([{ id: 'row-1', metaId: 's1', title: 'A', detail: 'do', files: ['x'] } as never])).toBe(
-      '- s1: A — do (1 files)'
+      '- s1: A, do (1 files)'
     );
   });
 });

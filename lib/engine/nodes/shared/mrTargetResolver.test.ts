@@ -123,7 +123,7 @@ const seedHostFlow = async (flowId: string) => {
 /** A host resolver that fails the test the moment the host is consulted. */
 const throwingHost = {
   forRepo: async (): Promise<never> => {
-    throw new Error('host consulted — resolution must stay DB-only');
+    throw new Error('host consulted. Resolution must stay DB-only');
   },
 };
 
@@ -220,7 +220,7 @@ describe('MrTargetResolver', () => {
       flow: { id: 'flw_3', taskId: 'task_3', mrIid: null, mrBranch: null },
       task: { key: 'TST-3', issueType: 'story' },
     } as never;
-    await expect(resolver.resolve(ctx)).rejects.toThrow(/name a branch with an open MR or run a build first/);
+    await expect(resolver.resolve(ctx)).rejects.toThrow(/[Nn]ame a branch with an open MR or run a build first/);
   });
 
   it('never consults the host when the branch fact already carries an MR', async () => {
@@ -293,7 +293,7 @@ describe('MrTargetResolver', () => {
   it('propagates host failures unchanged — no adoption, no event', async () => {
     const ctx = await seedHostFlow('flw_h6');
     const resolver = new MrTargetResolver(new NodeSupport(engineParts.transitions), undefined, undefined, throwingHost);
-    await expect(resolver.resolve(ctx, 'loud-host')).rejects.toThrow('host consulted — resolution must stay DB-only');
+    await expect(resolver.resolve(ctx, 'loud-host')).rejects.toThrow('host consulted. Resolution must stay DB-only');
     expect(await branchRow('flw_h6', 'loud-host')).toBeUndefined();
     expect(await flowEvents('flw_h6')).toHaveLength(0);
   });
@@ -301,7 +301,7 @@ describe('MrTargetResolver', () => {
   it('the unnamed fallback stays DB-only and never contacts the host', async () => {
     const ctx = await seedHostFlow('flw_h7');
     const resolver = new MrTargetResolver(new NodeSupport(engineParts.transitions), undefined, undefined, throwingHost);
-    await expect(resolver.resolve(ctx)).rejects.toThrow(/name a branch with an open MR or run a build first/);
+    await expect(resolver.resolve(ctx)).rejects.toThrow(/[Nn]ame a branch with an open MR or run a build first/);
   });
 
   it('re-resolving an adopted branch takes the DB fast path — one event only', async () => {

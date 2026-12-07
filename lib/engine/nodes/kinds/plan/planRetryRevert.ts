@@ -4,7 +4,7 @@ import { NODE_STATUS, type EngineNodeStatus } from '../../../constants/nodeStatu
 import type { PlanInput } from './schema';
 
 /** Lifecycle copy when retry clears a failed plan with no turn to replay. */
-export const PLAN_CHAT_READY_LIFECYCLE = 'plan chat is ready — send a message to continue';
+export const PLAN_CHAT_READY_LIFECYCLE = 'plan chat is ready. Send a message to continue';
 
 const REVERT_SKIP_STATUSES: ReadonlySet<string> = new Set([NODE_STATUS.RUNNING, NODE_STATUS.FAILED]);
 

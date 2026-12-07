@@ -162,7 +162,7 @@ describe('lintGraphStructure — the entry-review branch-source rule (E3)', () =
     const problems = lintGraphStructure([reviewNode({ trigger: { type: 'auto' } })], [], resolve);
     const blocked = problems.find(p => p.nodeKey === 'review');
     expect(blocked?.message).toBe(
-      "an entry auto review has no merge request source — put a build or pipeline upstream, map branchName via the node's input_map, or use the debounced-comments trigger to wait for an attached MR"
+      "an entry auto review has no merge request source. Put a build or pipeline upstream, map branchName via the node's input_map, or use the debounced-comments trigger to wait for an attached MR"
     );
   });
 

@@ -89,7 +89,7 @@ export class PublishReviewComments {
     const flowCtx = await this.ctxOf(ctx.flowId);
     const repoUrl = flowCtx.flow.repoUrl;
     if (!repoUrl) {
-      throw new Error(`flow ${ctx.flowId} has no repo url — no git host to post review comments on`);
+      throw new Error(`flow ${ctx.flowId} has no repo url. No git host to post review comments on`);
     }
     const host = await this.gitHosts.forRepo(repoUrl, flowCtx.flow.executionMode);
     const config = node.config ?? {};
@@ -134,7 +134,7 @@ export class PublishReviewComments {
     const pending = comments.filter(c => !postedHashes.has(reviewCommentPostHash(mrIid, c, 'summary')));
     if (pending.length === 0) return 0;
     const summary = pending
-      .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\` — ` : ''}${c.body}`)
+      .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\`. ` : ''}${c.body}`)
       .join('\n');
     await host.createComment(repoUrl, mrIid, `**AI Review**\n\n${summary}`);
     for (const c of pending) {

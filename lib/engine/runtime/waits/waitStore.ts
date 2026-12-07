@@ -118,10 +118,10 @@ export class WaitStore {
       patch,
       detail:
         wait === 'timer'
-          ? `waits for a timer (${minutes ?? 1} min — the poller resumes it)`
+          ? `waits for a timer (${minutes ?? 1} min. The poller resumes it)`
           : wait === 'comments'
-            ? `waits for the comment quiet period (${minutes ?? 10} min — new comments restart it; the poller fires it when the gate is clear)`
-            : `waits for a webhook delivery — POST to /api/hooks/${hook?.id ?? '(hook unbound)'}`,
+            ? `waits for the comment quiet period (${minutes ?? 10} min. New comments restart it; the poller fires it when the gate is clear)`
+            : `waits for a webhook delivery. POST to /api/hooks/${hook?.id ?? '(hook unbound)'}`,
     });
   }
 
@@ -163,7 +163,7 @@ export class WaitStore {
     await this.host.setNodeStatus(flowId, nodeKey, 'rearmWait', {
       patch: { wait_until: new Date(Date.now() + minutes * 60_000) },
       detail:
-        `re-armed for new comments (quiet period ${minutes} min — new comments restart it; ` +
+        `re-armed for new comments (quiet period ${minutes} min. New comments restart it; ` +
         'the poller fires it when the gate is clear)',
     });
   }
@@ -252,7 +252,7 @@ export class WaitStore {
     await this.events.lifecycle(
       flowId,
       nodeKey,
-      note ? `${nodeKey} ${note} — resuming` : `${nodeKey} timer elapsed — resuming`
+      note ? `${nodeKey} ${note}. Resuming` : `${nodeKey} timer elapsed. Resuming`
     );
     this.host.bg(flowId, nodeKey, () =>
       this.host.startNodeStage(flowId, nodeKey, { resumeWaiting: true, source: TRIGGER_SOURCE.POLLER }).then(() => {})

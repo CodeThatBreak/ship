@@ -59,7 +59,7 @@ describe('the review MR-state gate (D1/D2)', () => {
     expect(await harness.nodeOutput(flowId, 'review')).toMatchObject({ comments: 0 });
     // zero agent spend — no run was started for the merged MR
     expect(agent.calls.length).toBe(startsBefore);
-    expect(await reviewLifecycleEvents(flowId)).toContain(`MR !${mr} is merged/closed — nothing to review`);
+    expect(await reviewLifecycleEvents(flowId)).toContain(`MR !${mr} is merged/closed. Nothing to review`);
     // the gate's artifact rides the existing review shape with posted: 0
     const artifact = await latestReviewArtifact(flowId);
     expect(artifact?.kind).toBe('review');
@@ -77,7 +77,7 @@ describe('the review MR-state gate (D1/D2)', () => {
     expect(await harness.nodeStatus(flowId, 'review')).toBe('done');
     expect(await harness.nodeOutput(flowId, 'review')).toMatchObject({ comments: 0 });
     expect(agent.calls.length).toBe(startsBefore);
-    expect(await reviewLifecycleEvents(flowId)).toContain(`MR !${mr} is merged/closed — nothing to review`);
+    expect(await reviewLifecycleEvents(flowId)).toContain(`MR !${mr} is merged/closed. Nothing to review`);
   }, 15_000);
 
   test('D2: an open MR keeps the unchanged run path — no gate event, the agent runs', async () => {

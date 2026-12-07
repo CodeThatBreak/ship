@@ -87,7 +87,7 @@ export class FakeAgentPort implements AgentPort {
     const next = this.outcomes.shift();
     if (next == null) {
       throw new Error(
-        'dry-run harness: no scripted agent outcome for this run — the simulation replays scripted results only'
+        'dry-run harness: no scripted agent outcome for this run. The simulation replays scripted results only'
       );
     }
     if (this.outcomes.length === 0) this.outcomes.push(next);

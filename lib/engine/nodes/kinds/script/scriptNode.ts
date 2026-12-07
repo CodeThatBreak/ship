@@ -57,16 +57,16 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       label: 'Runtime',
       type: 'select' as const,
       options: [
-        { value: 'shell', label: 'shell — POSIX sh (cmd on Windows)' },
-        { value: 'node', label: 'node — Node.js' },
-        { value: 'python', label: 'python — python3' },
+        { value: 'shell', label: 'shell, POSIX sh (cmd on Windows)' },
+        { value: 'node', label: 'node, Node.js' },
+        { value: 'python', label: 'python, python3' },
       ],
     },
     {
       key: 'script',
       label: 'Script',
       type: 'text' as const,
-      help: 'stdin gets the mapped input JSON; $DEVFLOW_INPUT holds it too — write the output JSON to the $DEVFLOW_OUTPUT file (node scripts: a top-level `return` is written there)',
+      help: 'stdin gets the mapped input JSON; $DEVFLOW_INPUT holds it too. Write the output JSON to the $DEVFLOW_OUTPUT file (node scripts: a top-level `return` is written there)',
     },
     {
       key: 'cwd',
@@ -74,8 +74,8 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       type: 'select' as const,
       help: 'Where the script runs',
       options: [
-        { value: 'repo', label: "repo — the repo's local checkout" },
-        { value: 'workspace', label: 'workspace — the per-flow workspace clone' },
+        { value: 'repo', label: "repo, the repo's local checkout" },
+        { value: 'workspace', label: 'workspace, the per-flow workspace clone' },
       ],
     },
     { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const },
@@ -83,13 +83,13 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       key: 'env',
       label: 'Env allowlist (JSON array)',
       type: 'string' as const,
-      help: `e.g. ["CI","NODE_ENV"] — always available: PATH, HOME`,
+      help: `e.g. ["CI","NODE_ENV"]. Always available: PATH, HOME`,
     },
     {
       key: 'output_schema',
       label: 'Output schema',
       type: 'ts_output' as const,
-      help: 'Required to publish output — the $DEVFLOW_OUTPUT JSON must satisfy it (TS-lite members, same box as the agent node, or a pasted JSON Schema); without a schema the script publishes nothing',
+      help: 'Required to publish output. The $DEVFLOW_OUTPUT JSON must satisfy it (TS-lite members, same box as the agent node, or a pasted JSON Schema); without a schema the script publishes nothing',
     },
     EFFECTS_CONFIG_FIELD,
   ];
@@ -123,7 +123,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     if (result.status !== 'finished') {
       return { kind: 'manual', reason: `the script run ended with ${result.status}` };
     }
-    return { kind: 'manual', reason: "a finished script run's output is not persisted — retry re-runs the script" };
+    return { kind: 'manual', reason: "a finished script run's output is not persisted. Retry re-runs the script" };
   }
 
   // ── internals ─────────────────────────────────────────────────────────────
@@ -131,7 +131,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   private async runScript(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: ScriptDef): Promise<RunOutcome> {
     const node = await this.node(ctx);
     if (!cfg.script?.trim()) {
-      const msg = `${this.label}: no script configured — set one in the template editor`;
+      const msg = `${this.label}: no script configured. Set one in the template editor`;
       return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
     }
 
@@ -161,7 +161,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       ctx.flow.id,
       node.id,
       'log',
-      `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? ' — killed after timeout' : ''}`,
+      `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? 'Killed after timeout' : ''}`,
       {
         exitCode: result.exitCode,
         stdout_tail: result.stdout.trim().split('\n').slice(-20).join('\n'),
@@ -205,7 +205,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
         // even valid output stays unpublished until the author declares one
         throw new OutputContractError({
           nodeKey: this.key,
-          issues: ['the script produced output but declares no output_schema — declare one to publish'],
+          issues: ['the script produced output but declares no output_schema. Declare one to publish'],
         });
       }
       return await this.applyOutcome(ctx, await this.finish(ctx, parsed as Record<string, unknown>, result.stdout));
@@ -222,7 +222,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
         return await this.applyOutcome(ctx, {
           status: 'failed',
           output: {},
-          event: `${this.label} failed — output contract violation`,
+          event: `${this.label} failed. Output contract violation`,
           reply: message,
         });
       }
@@ -277,7 +277,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     const lp = this.ctxHelper.localPath(ctx);
     if (!lp) {
       throw new Error(
-        `${this.label} runs with cwd=repo but its repo has no local path configured — register one on the Settings page, or set cwd=workspace`
+        `${this.label} runs with cwd=repo but its repo has no local path configured. Register one on the Settings page, or set cwd=workspace`
       );
     }
     return lp;
@@ -286,7 +286,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   /** Today's pre-ensure behavior, kept for modes where worktrees can't apply (cloud). */
   private legacyWorkspaceError(): never {
     throw new Error(
-      `${this.label}: no workspace clone for this flow — set cwd=repo, or run/re-run an agent step first (the workspace exists once the flow clones locally)`
+      `${this.label}: no workspace clone for this flow. Set cwd=repo, or run/re-run an agent step first (the workspace exists once the flow clones locally)`
     );
   }
 

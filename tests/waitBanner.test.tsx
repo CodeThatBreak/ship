@@ -85,7 +85,7 @@ describe('WaitBanner Copy curl', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy curl example' }));
 
-    expect(await screen.findByRole('button', { name: 'Copy failed — retry' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Copy failed. Retry' })).toBeEnabled();
     expect(writeText).not.toHaveBeenCalled();
   });
 
@@ -96,7 +96,7 @@ describe('WaitBanner Copy curl', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy curl example' }));
 
-    expect(await screen.findByRole('button', { name: 'Copy failed — retry' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Copy failed. Retry' })).toBeEnabled();
   });
 
   it('does not offer Copy curl without a matching hook', () => {

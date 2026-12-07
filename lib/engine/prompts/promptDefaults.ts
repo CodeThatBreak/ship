@@ -82,7 +82,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
   // the kind's `excluded_data_blocks` config key (run-data-selection.md §3.1/§3.3).
   plan: {
     label: 'Simple plan',
-    description: 'Sent to the planning agent for a straightforward ticket — returns JSON with markdown + steps.',
+    description: 'Sent to the planning agent for a straightforward ticket. Returns JSON with markdown + steps.',
     userTemplate: [
       `You are planning the implementation of a {{task.type}} ticket. Read the repository to ground the plan in the actual code.`,
       ``,
@@ -93,7 +93,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
         kind: 'data',
         id: 'planContext' satisfies PlanDataBlockId,
         text: `{{plan.context}}`,
-        notice: `The plan context is omitted — the planner loses visibility of the current checklist (including developer hand edits). Provide what the plan needs in the body via {{plan.context}}, or leave this block included.`,
+        notice: `The plan context is omitted. The planner loses visibility of the current checklist (including developer hand edits). Provide what the plan needs in the body via {{plan.context}}, or leave this block included.`,
       },
       // the schema-generated directive (step 05) — byte-identical to the one
       // the plan retry prompt appends (PlanOutputContract.turnRetryPrompt)
@@ -218,7 +218,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
         kind: 'data',
         id: 'taskContext' satisfies ReviewDataBlockId,
         text: `{{task.context}}`,
-        notice: `The task context is omitted — the agent sees only the task key/type from the body. Provide the description in the body if the review needs it.`,
+        notice: `The task context is omitted. The agent sees only the task key/type from the body. Provide the description in the body if the review needs it.`,
       },
       {
         kind: 'data',

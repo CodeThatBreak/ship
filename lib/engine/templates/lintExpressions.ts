@@ -85,12 +85,12 @@ export const lintEdgeConditions = (
     const src = catalog[nodes.find(n => n.key === e.from)?.nodeTemplateId ?? ''];
     if (src?.kind === 'decision') continue;
     const err = lintJsonata(e.condition);
-    if (err) problems.push({ where: `edge ${e.from} → ${e.to}`, message: err, edgeIndex: i });
+    if (err) problems.push({ where: `edge ${e.from} to ${e.to}`, message: err, edgeIndex: i });
     // the raw expression's `nodes.<key>.output.<field>` references resolve
     // against the same contract map the {{...}} refs use (step 04) — same
     // wildcard / free-form free-passes, so builtin loop conditions stay valid
     for (const { nodeKey, field } of nodeOutputRefs(e.condition)) {
-      const where = `edge ${e.from} → ${e.to}`;
+      const where = `edge ${e.from} to ${e.to}`;
       const stamp = { where, edgeIndex: i };
       if (!byKey.has(nodeKey)) {
         problems.push({ ...stamp, message: `the condition references unknown node "${nodeKey}"` });
@@ -102,7 +102,7 @@ export const lintEdgeConditions = (
           ...stamp,
           message: `node "${nodeKey}" publishes ${
             fields.length === 1 && fields[0] === 'markdown' ? '{"markdown"}' : 'fields ' + JSON.stringify(fields)
-          } — not .${unknownField}`,
+          }, not .${unknownField}`,
         });
       });
     }
@@ -191,7 +191,7 @@ export const lintNeedsSatisfiability = (
       if (!(NEEDABLE_FACTS as readonly string[]).includes(need)) {
         problems.push({
           where: `node "${n.key}"`,
-          message: `unknown need "${need}" — use one of: ${NEEDABLE_FACTS.join(', ')}`,
+          message: `unknown need "${need}". Use one of: ${NEEDABLE_FACTS.join(', ')}`,
           nodeKey: n.key,
         });
         continue;
@@ -202,7 +202,7 @@ export const lintNeedsSatisfiability = (
       if (!satisfiable) {
         problems.push({
           where: `node "${n.key}"`,
-          message: `need "${need}" is not satisfiable — no upstream node declares ${NEED_COVERAGE_HINT[need as NeedableFact]}`,
+          message: `need "${need}" is not satisfiable. No upstream node declares ${NEED_COVERAGE_HINT[need as NeedableFact]}`,
           nodeKey: n.key,
         });
       }

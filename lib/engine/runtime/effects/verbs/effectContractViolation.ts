@@ -20,7 +20,7 @@ export class EffectContractViolation extends ConflictError {
     readonly fact: FactKind,
     detail?: string
   ) {
-    super(`effect verb "${verb}" requires a "${fact}" fact${detail ? ` — ${detail}` : ''}`);
+    super(`effect verb "${verb}" requires a "${fact}" fact${detail ? `${detail}` : ''}`);
     this.name = new.target.name;
   }
 }

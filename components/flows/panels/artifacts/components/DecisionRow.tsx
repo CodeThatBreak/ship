@@ -9,7 +9,7 @@ export const DecisionRow = ({ decision }: { decision: ResolveDecisionView }) => 
     <span className="font-mono text-[11px] text-muted-foreground">{decision.id}</span>
     <Badge className={RESOLVE_ACTION_VARIANT[decision.action] ?? ''}>{decision.action}</Badge>
     {!decision.resolve && <Badge>thread stays open</Badge>}
-    {decision.reply && <span className="min-w-0 flex-1 text-muted-foreground">“{decision.reply}”</span>}
+    {decision.reply && <span className="min-w-0 flex-1 text-muted-foreground">&quot;{decision.reply}&quot;</span>}
     {decision.note && <span className="min-w-0 flex-1 text-[11.5px] text-muted-foreground">{decision.note}</span>}
   </div>
 );

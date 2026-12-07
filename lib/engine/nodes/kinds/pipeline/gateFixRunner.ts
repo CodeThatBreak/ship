@@ -90,7 +90,7 @@ export class GateFixRunner {
     await this.support.emitLifecycle(
       ctx.flow.id,
       node.id,
-      `pipeline #${pipelineId} failed — fix run ${attempt}/${maxFixAttempts}`,
+      `pipeline #${pipelineId} failed. Fix run ${attempt}/${maxFixAttempts}`,
       { pipelineId, attempt }
     );
 
@@ -139,7 +139,7 @@ export class GateFixRunner {
     await this.support.emitLifecycle(
       ctx.flow.id,
       node.id,
-      `fix run ${attempt} pushed to ${mrBranch} — waiting for the new pipeline`,
+      `fix run ${attempt} pushed to ${mrBranch}. Waiting for the new pipeline`,
       { pipelineId }
     );
   }

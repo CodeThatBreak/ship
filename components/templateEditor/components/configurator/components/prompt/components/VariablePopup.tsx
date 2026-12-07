@@ -39,7 +39,7 @@ export function VariablePopup({
       <ScrollArea className="flex-1">
         {query && (
           <div className="px-2 py-1 text-[10px] uppercase tracking-wider text-muted-foreground">
-            Variables <span className="normal-case tracking-normal">· &ldquo;{query}&rdquo;</span>
+            Variables <span className="normal-case tracking-normal">· &quot;{query}&quot;</span>
           </div>
         )}
         {items.length === 0 && (

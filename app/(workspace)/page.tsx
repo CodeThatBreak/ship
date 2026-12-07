@@ -34,9 +34,9 @@ export default async function TasksPage() {
       {unconfigured.map(p => (
         <Alert key={p.kind} className="bg-warning/10 text-warning mb-6">
           <span>
-            {p.label} is not connected —{' '}
+            {p.label} is not connected.{' '}
             <Link href={APP_ROUTES.SETTINGS_INTEGRATIONS} className="underline">
-              add an instance in Settings → Integrations
+              Add an instance in Settings, then Integrations
             </Link>
             .
           </span>
@@ -45,7 +45,7 @@ export default async function TasksPage() {
       {repos.length === 0 && (
         <Alert className="bg-warning/10 text-warning mb-6">
           <span>
-            No repos registered yet —{' '}
+            No repos registered yet.{' '}
             <Link href={APP_ROUTES.SETTINGS_REPOSITORIES} className="underline">
               add your repos
             </Link>{' '}

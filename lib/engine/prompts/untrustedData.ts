@@ -37,8 +37,8 @@ export interface UntrustedDataResult {
  */
 export const untrustedDataTruncationNote = (kept: number, original: number, tail: boolean): string =>
   tail
-    ? `[truncated to the last ${kept} of ${original} characters — the source material was capped]`
-    : `[truncated to ${kept} of ${original} characters — the source material was capped]`;
+    ? `[truncated to the last ${kept} of ${original} characters. The source material was capped]`
+    : `[truncated to ${kept} of ${original} characters. The source material was capped]`;
 
 /**
  * Wrap untrusted content so an agent can distinguish data from instructions

@@ -84,7 +84,7 @@ export const renderAgentPrompt = async (
   const template = promptBody || cfg.prompt;
 
   if (!template.trim()) {
-    throw new Error(`${label}: no prompt configured — set one in the template editor`);
+    throw new Error(`${label}: no prompt configured. Set one in the template editor`);
   }
   // The flow variable universe is async (it reads the nodes' outputs) —
   // awaited, never spread as a promise

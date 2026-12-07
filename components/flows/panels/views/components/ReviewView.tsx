@@ -76,7 +76,7 @@ export default function ReviewView() {
       <span className="text-xs text-muted-foreground">
         {openThreads.length > 0
           ? `${openThreads.length} open thread${openThreads.length > 1 ? 's' : ''} to resolve.`
-          : 'No open threads — the MR is clean.'}
+          : 'No open threads. The MR is clean.'}
       </span>
       <div className="flex-1" />
       {openThreads.length > 0 && hasResolveNode(flow) && (
@@ -88,7 +88,7 @@ export default function ReviewView() {
     </>
   ) : (
     <>
-      <span className="text-xs text-muted-foreground">Review a branch with an open MR — the flow adopts it.</span>
+      <span className="text-xs text-muted-foreground">Review a branch with an open MR. The flow adopts it.</span>
       <div className="flex-1" />
       {runReviewButton}
     </>

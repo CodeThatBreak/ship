@@ -36,5 +36,5 @@ export const PALETTE_COPY = {
   ERROR_BODY: "Couldn't load the node catalog.",
   ERROR_ACTION: 'Retry',
   /** read-only built-in note (pinned footer) */
-  READONLY_NOTE: 'Built-in template is read-only — duplicate it from the gallery to edit.',
+  READONLY_NOTE: 'Built-in template is read-only. Duplicate it from the gallery to edit.',
 } as const;

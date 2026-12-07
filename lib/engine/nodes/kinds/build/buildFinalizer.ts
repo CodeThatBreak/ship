@@ -55,7 +55,7 @@ export class BuildFinalizer {
     const report = parseBuildProgressReport(result.result ?? '');
     const pending = (await planSteps.list(ctx.flow.id)).filter(s => s.status !== 'done');
     if (report == null && pending.length > 0) {
-      const message = `the build agent's response carries no parseable "build-progress" report and ${pending.length} plan step(s) ${pending.length === 1 ? 'is' : 'are'} still open — the checklist was not updated`;
+      const message = `the build agent's response carries no parseable "build-progress" report and ${pending.length} plan step(s) ${pending.length === 1 ? 'is' : 'are'} still open. The checklist was not updated`;
       await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
         nodeKey: this.nodeKey,
         pending: pending.length,
@@ -63,7 +63,7 @@ export class BuildFinalizer {
       return {
         status: 'failed' as const,
         output: {},
-        event: `build failed — no parseable build-progress report with ${pending.length} step(s) pending`,
+        event: `build failed. No parseable build-progress report with ${pending.length} step(s) pending`,
         eventData: { error: message, pending: pending.length },
         reply: message,
       };
@@ -80,7 +80,7 @@ export class BuildFinalizer {
         ctx.flow.id,
         nodeId,
         EVENT_KIND.LOG,
-        `build-progress accepted via the prose fence — the claim_checklist_progress API was bypassed`,
+        `build-progress accepted via the prose fence. The claim_checklist_progress API was bypassed`,
         { nodeKey: this.nodeKey, fenceCompleted: report.completed.length }
       );
     await planSteps.markDone(ctx.flow.id, nodeId, report?.completed ?? []);
@@ -97,7 +97,7 @@ export class BuildFinalizer {
     ctx.flow.mrBranch = resultBranch;
 
     const art = await this.buildRun.diffArtifact(ctx, nodeId, resultBranch, {
-      noDiffContent: '(diff unavailable — fetch from GitLab)',
+      noDiffContent: '(diff unavailable. Fetch from GitLab)',
     });
 
     return {

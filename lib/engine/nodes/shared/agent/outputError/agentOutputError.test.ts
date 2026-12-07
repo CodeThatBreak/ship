@@ -32,7 +32,7 @@ function mismatchError(response: string): AgentOutputError {
 
 describe('AgentOutputError — the standard payload', () => {
   it('a no_json failure carries the code and the response head', () => {
-    const message = `${LABEL}: the agent response contained no JSON — the node's output format is configured as json`;
+    const message = `${LABEL}: the agent response contained no JSON. The node's output format is configured as json`;
     const err = new AgentOutputError({
       code: AGENT_OUTPUT_ERROR.NO_JSON,
       label: LABEL,
@@ -184,10 +184,10 @@ describe('the agent-facing standard — envelope and directive', () => {
   it('a schema-less json output drops the schema block and compacts the numbering (reply = 2, error = 3)', () => {
     expect(AgentOutputError.directive(null)).toBe(
       `RESPONSE FORMAT\n` +
-        `  1. Your entire response must be exactly one JSON object — no prose before or after.\n` +
-        `  2. If you can complete the task but need something from the developer first — a missing detail, a clarification, or a choice you should not make alone — or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:\n` +
+        `  1. Your entire response must be exactly one JSON object. No prose before or after.\n` +
+        `  2. If you can complete the task but need something from the developer first, a missing detail, a clarification, or a choice you should not make alone, or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:\n` +
         `     ${AGENT_REPLY_ENVELOPE_EXAMPLE}\n` +
-        `  3. Only if the task itself cannot be achieved — the request is impossible or contradicts itself — respond with the error envelope instead:\n` +
+        `  3. Only if the task itself cannot be achieved, the request is impossible or contradicts itself, respond with the error envelope instead:\n` +
         `     ${AGENT_ERROR_ENVELOPE_EXAMPLE}\n`
     );
   });

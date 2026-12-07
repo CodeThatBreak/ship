@@ -63,7 +63,7 @@ export function ChoicesEditor({
       )}
       {isExpression && !rows.some(c => c.condition.trim()) && (
         <p className="text-[11px] text-warning m-0">
-          No condition yet — give each choice a condition; every truthy condition picks its branch.
+          No condition yet. Give each choice a condition; every truthy condition picks its branch.
         </p>
       )}
     </div>

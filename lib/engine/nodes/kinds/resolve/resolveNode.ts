@@ -147,7 +147,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     if (!repoUrl) {
       // G17: fail loudly instead of falling back to an empty repoUrl that the
       // host registry and pushes would then silently consume
-      throw new Error('resolve needs a repository URL — the flow has no repo configured');
+      throw new Error('resolve needs a repository URL. The flow has no repo configured');
     }
     const node = await this.node(ctx);
     const { mrIid, mrBranch } = await mrTargetResolver.resolve(ctx, rawInput.branchName);

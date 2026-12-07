@@ -45,7 +45,7 @@ export const resolveSecretContext = async (refs: readonly string[], label: strin
     const value = secrets[name];
     if (value == null || value === '') {
       throw new Error(
-        `${label}: secret "${name}" is declared in the node's secret_refs but not configured — add it under Settings → secrets`
+        `${label}: secret "${name}" is declared in the node's secret_refs but not configured. Add it under Settings, then Secrets`
       );
     }
     env[name] = value;
@@ -72,12 +72,12 @@ const scopedSecretResolver = (
   return (name: string): string => {
     if (!declared.has(name)) {
       throw new Error(
-        `${label}: secret "${name}" is not declared in this node's secret_refs — declare it on the node before referencing {{secrets.${name}}}`
+        `${label}: secret "${name}" is not declared in this node's secret_refs. Declare it on the node before referencing {{secrets.${name}}}`
       );
     }
     const value = env[name];
     if (value == null || value === '') {
-      throw new Error(`${label}: secret "${name}" is declared but not configured — add it under Settings → secrets`);
+      throw new Error(`${label}: secret "${name}" is declared but not configured. Add it under Settings, then Secrets`);
     }
     return value;
   };

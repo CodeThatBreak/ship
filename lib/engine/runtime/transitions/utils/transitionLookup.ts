@@ -31,7 +31,7 @@ export function resolveToStatus(key: TransitionKey, toStatus?: EngineNodeStatus)
   const row: TransitionRow = TRANSITION_TABLE[key];
   if (toStatus == null) {
     if (row.to.length !== 1) {
-      throw new Error(`transition "${key}" has several declared targets — pass toStatus`);
+      throw new Error(`transition "${key}" has several declared targets. Pass toStatus`);
     }
     return row.to[0];
   }

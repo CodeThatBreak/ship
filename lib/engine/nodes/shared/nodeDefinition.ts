@@ -421,7 +421,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
       // a held outcome appends the generic lifecycle note (the per-kind event
       // stays the kind's own voice; the suffix matches the approval style the
       // kinds used before the gate moved here)
-      const event = holds ? `${normalized.event} — awaiting approval` : normalized.event;
+      const event = holds ? `${normalized.event}. Awaiting approval` : normalized.event;
       await this.support.emitLifecycle(
         ctx.flow.id,
         node.id,

@@ -115,7 +115,7 @@ export function useTemplateValidation(draft: Draft | null): TemplateValidationAp
         problems?: LintProblem[];
       } | null;
       if (!parsed || !Array.isArray(parsed.problems)) {
-        throw new Error('Unable to validate the draft — invalid response.');
+        throw new Error('Unable to validate the draft. Invalid response.');
       }
 
       if (!shouldApplyValidationSeq(seq, seqRef.current)) return parsed.problems;

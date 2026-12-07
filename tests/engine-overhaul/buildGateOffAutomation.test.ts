@@ -413,7 +413,7 @@ describe('reconciliation of the gate-off done build (node-trigger-approval-split
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%no MR exists%'`,
       flowId
     );
-    expect(event?.message).toContain('reverted to failed');
+    expect(event?.message).toContain('Reverted to failed');
     expect(event?.message).toContain('retry it to create the MR');
   }, 15_000);
 

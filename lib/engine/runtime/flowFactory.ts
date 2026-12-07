@@ -103,7 +103,7 @@ export class FlowFactory {
     if (declaredType && task.type !== declaredType) {
       throw new ValidationError(
         `task ${task.key} is a "${task.type}" task but template "${(await templateStore.flowTemplate(templateId))?.name ?? templateId}" ` +
-          `declares "${declaredType}" task context — pick a ${declaredType} task or change the template's task type`
+          `declares "${declaredType}" task context. Pick a ${declaredType} task or change the template's task type`
       );
     }
 
@@ -167,7 +167,7 @@ export class FlowFactory {
         (await db.listRepos()).find(r => r.name === deliveryRepo);
       if (!deliveryRepoRow) {
         throw new Error(
-          `the delivery's "${FlowFactory.REPO_DELIVERY_KEY}" doesn't match a registered repo — ` +
+          `the delivery's "${FlowFactory.REPO_DELIVERY_KEY}" doesn't match a registered repo.` +
             `use the repo's id, URL or name`
         );
       }
@@ -175,7 +175,7 @@ export class FlowFactory {
     }
     if (!repoId) {
       throw new Error(
-        `template "${t.name}" has no repo binding — schedule fires and webhook ` +
+        `template "${t.name}" has no repo binding. Schedule fires and webhook ` +
           `deliveries auto-create flows, so either bind a repo in the template ` +
           `editor's flow settings or pass "${FlowFactory.REPO_DELIVERY_KEY}" in the payload`
       );
@@ -186,7 +186,7 @@ export class FlowFactory {
       if (!existing) throw new NotFoundError('task', taskId);
       if (existing.type !== taskType) {
         throw new Error(
-          `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context — pick a ${taskType} task or change the template's task type`
+          `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context. Pick a ${taskType} task or change the template's task type`
         );
       }
     } else {
@@ -197,7 +197,7 @@ export class FlowFactory {
       });
       if (!latest) {
         throw new Error(
-          `template "${t.name}" runs on ${taskType} tasks but none are imported yet — import one on the task import screen first`
+          `template "${t.name}" runs on ${taskType} tasks but none are imported yet. Import one on the task import screen first`
         );
       }
       taskId = latest.id;
@@ -207,7 +207,7 @@ export class FlowFactory {
     const task = parseRow(Task, taskRow, `task ${taskId}`);
     const repo = await db.repoById(repoId);
     if (!repo) {
-      throw new ValidationError("the template's bound repo no longer exists — rebind in the template editor");
+      throw new ValidationError("the template's bound repo no longer exists. Rebind in the template editor");
     }
     const startSpec = (await templateStore.graph(templateId))?.nodes.find(n => n.defKey === nodeRegistry.entryKey());
     const contractFields = startSpec ? parseStartContract(startSpec.config) : [];
@@ -218,7 +218,7 @@ export class FlowFactory {
       delete contractPayload[FlowFactory.EXEC_MODE_DELIVERY_ALIAS];
       const v = validateAgainstContract(contractFields, contractPayload);
       if (!v.ok) {
-        throw new ValidationError(`payload doesn't match the "${t.name}" start contract — ${v.error}`);
+        throw new ValidationError(`payload doesn't match the "${t.name}" start contract. ${v.error}`);
       }
     }
     const id = await this.create(taskId, repo.cloudUrl, `${t.name} · ${new Date().toISOString()}`, {
@@ -232,7 +232,7 @@ export class FlowFactory {
       id,
       null,
       'lifecycle',
-      `flow auto-created from the "${t.name}" template by a trigger — ${taskType} task ${task.key}`
+      `flow auto-created from the "${t.name}" template by a trigger. ${taskType} task ${task.key}`
     );
     return id;
   }

@@ -69,7 +69,7 @@ const resolveResponse = (commentId: string): string =>
   JSON.stringify({
     summary: 'addressed the review comment',
     codeChanged: false,
-    decisions: [{ id: commentId, action: 'answered', reply: 'Renamed — see the MR.', resolve: true }],
+    decisions: [{ id: commentId, action: 'answered', reply: 'Renamed. See the MR.', resolve: true }],
   });
 
 /**

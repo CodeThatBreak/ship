@@ -131,7 +131,7 @@ export function planTabCaption(meta: unknown): string | undefined {
   if (feedback) {
     const compact = feedback.replace(/\s+/g, ' ');
     const short = compact.length > PLAN_TAB_CAPTION_MAX ? `${compact.slice(0, PLAN_TAB_CAPTION_MAX)}…` : compact;
-    return `“${short}”`;
+    return `"${short}"`;
   }
   const refinedFrom = refinedFromOf(meta);
   if (refinedFrom?.source === PLAN_REFINED_SOURCE_CHAT) return PLAN_TAB_CAPTION_REFINED_IN_CHAT;

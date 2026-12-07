@@ -95,8 +95,8 @@ export function PromptTab({
         if (gatedOff(f.key)) {
           return (
             <p key={f.key} className="text-[12px] text-muted-foreground m-0">
-              The decision&apos;s source is &ldquo;{decisionSource || 'expression'}&rdquo; — no agent prompt to
-              configure. Switch the source to &ldquo;agent&rdquo; in the Config tab.
+              The decision&apos;s source is &quot;{decisionSource || 'expression'}&quot;. No agent prompt to
+              configure. Switch the source to &quot;agent&quot; in the Config tab.
             </p>
           );
         }

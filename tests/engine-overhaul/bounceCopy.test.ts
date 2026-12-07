@@ -121,7 +121,7 @@ describe('the bounce copy names the waiting node (F4)', () => {
 
     const queued = await queuedMessage(flowId);
     expect(queued).toContain('resolve queued for');
-    expect(queued).toMatch(/^new MR comment from reviewer — /);
+    expect(queued).toMatch(/^new MR comment from reviewer\. /);
     expect(queued).toMatch(/\(\d+ min quiet\)$/);
     expect(queued).not.toContain('pipeline gate');
   });

@@ -31,7 +31,7 @@ export const lintRef = (where: string, ref: string, ctx: LintCtx): void => {
     ctx.problems.push({
       where,
       ref,
-      message: `unknown reference {{${ref}}} — roots: task.* | repo.* | flow.* | trigger.payload.* | nodes.<key>.output.* | input.* (the upstream nodes' output)${root === 'secrets' ? ' | secrets.* (http nodes only)' : ''}`,
+      message: `unknown reference {{${ref}}}. Roots: task.* | repo.* | flow.* | trigger.payload.* | nodes.<key>.output.* | input.* (the upstream nodes' output)${root === 'secrets' ? ' | secrets.* (http nodes only)' : ''}`,
       ...stamp,
     });
     return;
@@ -40,7 +40,7 @@ export const lintRef = (where: string, ref: string, ctx: LintCtx): void => {
     ctx.problems.push({
       where,
       ref,
-      message: `{{secrets.*}} resolves only inside http node config (URL / headers / body) — secret values never persist`,
+      message: `{{secrets.*}} resolves only inside http node config (URL / headers / body). Secret values never persist`,
       ...stamp,
     });
     return;
@@ -58,7 +58,7 @@ export const lintRef = (where: string, ref: string, ctx: LintCtx): void => {
       ctx.problems.push({
         where,
         ref,
-        message: `the node's upstream publishes ${ctx.inheritedFields.length ? JSON.stringify(ctx.inheritedFields) : 'no declared fields'} — not "${field}"`,
+        message: `the node's upstream publishes ${ctx.inheritedFields.length ? JSON.stringify(ctx.inheritedFields) : 'no declared fields'}, not "${field}"`,
         ...stamp,
       });
     }
@@ -96,7 +96,7 @@ export const lintRef = (where: string, ref: string, ctx: LintCtx): void => {
       ctx.problems.push({
         where,
         ref,
-        message: `node "${nodeKey}" publishes ${field === 'markdown' ? '{"markdown"}' : 'fields ' + JSON.stringify(ctx.contractOfKey.get(nodeKey)?.fields) + ' — not .${field}'}`,
+        message: `node "${nodeKey}" publishes ${field === 'markdown' ? '{"markdown"}' : 'fields ' + JSON.stringify(ctx.contractOfKey.get(nodeKey)?.fields) + 'Not .${field}'}`,
         ...stamp,
       })
     );
@@ -118,7 +118,7 @@ const lintTaskRef = (where: string, segments: string[], ref: string, ctx: LintCt
     ctx.problems.push({
       where,
       ref,
-      message: `the template's task type ("${ctx.task.kind}") publishes ${published} — not "${field}"`,
+      message: `the template's task type ("${ctx.task.kind}") publishes ${published}, not "${field}"`,
       ...(ctx.nodeKey ? { nodeKey: ctx.nodeKey } : {}),
     });
   }

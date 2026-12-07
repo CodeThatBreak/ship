@@ -15,7 +15,7 @@ import type { ChatRefiner, Converser, PromptPreviewer } from './types/nodeRoles'
 export class NodeRoleRouter {
   /** The "nothing to talk to" reply for defs without an agent run behind them. */
   noAgentReply(label: string): string {
-    return `There's no ${label} agent to chat with yet — run the step first (or switch on refine mode), then ask me anything.`;
+    return `There's no ${label} agent to chat with yet. Run the step first (or switch on refine mode), then ask me anything.`;
   }
 
   /**

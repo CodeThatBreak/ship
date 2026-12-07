@@ -33,7 +33,7 @@ export class WaitingHandler {
         await this.events.error(
           flow.id,
           node.nodeKey,
-          `${node.nodeKey}: upstream ${deadUpstream} failed while it was waiting — retry ${deadUpstream} to continue`
+          `${node.nodeKey}: upstream ${deadUpstream} failed while it was waiting. Retry ${deadUpstream} to continue`
         );
       }
       return;
