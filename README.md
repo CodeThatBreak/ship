@@ -4,9 +4,9 @@
 
 # DevFlow
 
-**One screen for a developer's whole SDLC — powered by Cursor agents.**
+**A visual workflow engine for software delivery — powered by Cursor agents.**
 
-Task → Plan → Build → Merge Request → CI/CD → AI Review → Comment resolution
+Task → Plan → Build → Merge Request → CI/CD → AI Review → Comment resolution · or any workflow you compose
 
 [![Node](https://img.shields.io/badge/node-%E2%89%A522.13-339933?logo=nodedotjs&logoColor=white)](https://nodejs.org)
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=nextdotjs&logoColor=white)](https://nextjs.org)
@@ -20,9 +20,9 @@ Task → Plan → Build → Merge Request → CI/CD → AI Review → Comment re
 
 ---
 
-DevFlow turns a ticket into a merged, reviewed pull request — with humans in the loop only where you want them. It reads assigned issues from Jira (or any registered task provider), has a Cursor agent draft an implementation plan, build it on a branch, open a GitLab MR, wait for green CI (fixing failures itself), run an AI review, and resolve every open comment — all orchestrated from a single flow screen with a live workflow graph, in-screen diff review, and a unified chat panel.
+DevFlow is a **template-driven workflow engine for software delivery**: a visual builder, a durable Postgres-backed runtime, and a cockpit that keeps humans in the loop only where you want them. The flagship **SDLC template** takes a ticket all the way to a merged, reviewed pull request — it reads assigned issues from Jira (or any registered task provider), has a Cursor agent draft an implementation plan, build it on a branch, open a GitLab MR, wait for green CI (fixing failures itself), run an AI review, and resolve every open comment.
 
-Everything is pluggable: git hosts, agent runners, and task providers are adapters behind engine-side ports — adding one is a single adapter file + one `register()` line. Beyond the built-in SDLC loop, **flow templates** let you compose built-in and custom nodes (agent, decision, HTTP, script) into your own automated workflows, edited visually or as YAML.
+Nothing about that loop is hard-coded: it is one template among many. Draw your own workflows from agent, decision, HTTP and script nodes in the visual builder (or as YAML), with per-node triggers, joins, approval gates and durable waits. And everything is pluggable: git hosts, agent runners, and task providers are adapters behind engine-side ports — adding one is a single adapter file + one `register()` line.
 
 <!-- Screenshot of the flow cockpit with the Plan node selected. -->
 
@@ -58,31 +58,24 @@ The SDLC loop is just the template that ships with DevFlow. Compose your own gra
 
 ## Features
 
-The SDLC loop at a glance:
+The SDLC template at a glance:
 
-```mermaid
-flowchart LR
-    plan["Plan<br/>versioned plan · editable checklist"] --> build["Build<br/>branch · diff · merge request"]
-    build --> pipeline["Pipeline<br/>CI gate · self-fixes red builds"]
-    pipeline -->|green| review["Review<br/>AI inline comments"]
-    review --> resolve["Resolve<br/>fix · answer · decline"]
-    resolve -->|"pushed fixes"| pipeline
-```
+<img src="docs/assets/sdlc-loop.svg" alt="The DevFlow SDLC template: Plan → Build → Pipeline → Review → Resolve, with pushed fixes looping back through the pipeline; Plan and Build carry human approval gates.">
 
 Plan and Build ship with the approval gate on (a human approves before the flow continues); every other node runs automatically. The pipeline re-gates after each pushed fix, so the review ↔ resolve loop repeats until the MR is clean.
 
-|                                                                                                   |                                                                                                                                                                                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| <img src="docs/assets/icons/task-intake.svg" width="16" height="16" alt="" /> **Task intake**     | Jira first; pluggable task providers feed a live, filterable feed on the home page and a `{{task.*}}` context universe into every agent prompt. A task row is materialized only when a build starts.                                                                                                       |
-| <img src="docs/assets/icons/agent-harness.svg" width="16" height="16" alt="" /> **Agent harness** | Cursor Cloud Agents, or in-process local runs (`@cursor/sdk`) in your checkout with your git credentials. Model catalog, per-flow model choice, and token/cost capture per run.                                                                                                                            |
-| <img src="docs/assets/icons/templates.svg" width="16" height="16" alt="" /> **Flow templates**    | A drag-drop builder (`@xyflow/react`) plus YAML import/export (config-as-code), static lint and JSONata preview. Built-in nodes (start, plan, build, merge request, pipeline, review, resolve) compose with declarative agent, decision, HTTP and script kinds. Flows snapshot their template at creation. |
-| <img src="docs/assets/icons/cockpit.svg" width="16" height="16" alt="" /> **Workflow cockpit**    | One flow screen: the live workflow graph, per-node panels, in-screen diff review, artifact rendering (markdown, Mermaid, diffs, JSON) and the flow's event timeline.                                                                                                                                       |
-| <img src="docs/assets/icons/chat.svg" width="16" height="16" alt="" /> **Unified chat**           | Talk to any node's agent; follow-ups resume the same session. Streaming thinking, tool calls and token cost interleave in one timeline.                                                                                                                                                                    |
-| <img src="docs/assets/icons/triggers.svg" width="16" height="16" alt="" /> **Triggers & gates**   | Flow triggers: manual, inbound webhook (per-template hook secret) or schedule. Per node: auto / manual / debounced starts, `wait_for` events, join-all/any, labelled decision edges, and an independent approval gate.                                                                                     |
-| <img src="docs/assets/icons/sdlc-nodes.svg" width="16" height="16" alt="" /> **SDLC nodes**       | Plan (versioned, editable checklist), Build (one branch, one MR, push-hook repair), Pipeline (triggers CI, plays manual jobs, bounded fix agents), Review (inline MR comments), Resolve (per-comment fix/answer/decline, debounced quiet period, CI re-gate).                                              |
-| <img src="docs/assets/icons/engine.svg" width="16" height="16" alt="" /> **Durable engine**       | Every transition is DB-fenced in Postgres: durable waits and leases, a write-ahead job journal, and reconciler-based crash recovery. The worker owns time-driven work behind a Postgres advisory lock; a second worker idles.                                                                              |
-| <img src="docs/assets/icons/adapters.svg" width="16" height="16" alt="" /> **Ports & adapters**   | GitLab git host, Cursor cloud + local agent runners, and the Jira task provider behind neutral ports. One adapter file + one `register()` to add yours.                                                                                                                                                    |
-| <img src="docs/assets/icons/settings.svg" width="16" height="16" alt="" /> **Settings & secrets** | Integration credentials live in the database, sealed at rest with AES-256-GCM. Repos, git/task/harness instances and the model catalog are managed from Settings.                                                                                                                                          |
+| Capability | What it does |
+| ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/assets/icons/task-intake.svg" width="16" height="16" alt="" /> **Task&nbsp;intake**     | Jira first; pluggable task providers feed a live, filterable feed on the home page and a `{{task.*}}` context universe into every agent prompt. A task row is materialized only when a build starts.                                                                                                       |
+| <img src="docs/assets/icons/agent-harness.svg" width="16" height="16" alt="" /> **Agent&nbsp;harness** | Cursor Cloud Agents, or in-process local runs (`@cursor/sdk`) in your checkout with your git credentials. Model catalog, per-flow model choice, and token/cost capture per run.                                                                                                                            |
+| <img src="docs/assets/icons/templates.svg" width="16" height="16" alt="" /> **Flow&nbsp;templates**    | A drag-drop builder (`@xyflow/react`) plus YAML import/export (config-as-code), static lint and JSONata preview. Built-in nodes (start, plan, build, merge request, pipeline, review, resolve) compose with declarative agent, decision, HTTP and script kinds. Flows snapshot their template at creation. |
+| <img src="docs/assets/icons/cockpit.svg" width="16" height="16" alt="" /> **Workflow&nbsp;cockpit**    | One flow screen: the live workflow graph, per-node panels, in-screen diff review, artifact rendering (markdown, Mermaid, diffs, JSON) and the flow's event timeline.                                                                                                                                       |
+| <img src="docs/assets/icons/chat.svg" width="16" height="16" alt="" /> **Unified&nbsp;chat**           | Talk to any node's agent; follow-ups resume the same session. Streaming thinking, tool calls and token cost interleave in one timeline.                                                                                                                                                                    |
+| <img src="docs/assets/icons/triggers.svg" width="16" height="16" alt="" /> **Triggers&nbsp;&amp;&nbsp;gates**   | Flow triggers: manual, inbound webhook (per-template hook secret) or schedule. Per node: auto / manual / debounced starts, `wait_for` events, join-all/any, labelled decision edges, and an independent approval gate.                                                                                     |
+| <img src="docs/assets/icons/sdlc-nodes.svg" width="16" height="16" alt="" /> **SDLC&nbsp;nodes**       | Plan (versioned, editable checklist), Build (one branch, one MR, push-hook repair), Pipeline (triggers CI, plays manual jobs, bounded fix agents), Review (inline MR comments), Resolve (per-comment fix/answer/decline, debounced quiet period, CI re-gate).                                              |
+| <img src="docs/assets/icons/engine.svg" width="16" height="16" alt="" /> **Durable&nbsp;engine**       | Every transition is DB-fenced in Postgres: durable waits and leases, a write-ahead job journal, and reconciler-based crash recovery. The worker owns time-driven work behind a Postgres advisory lock; a second worker idles.                                                                              |
+| <img src="docs/assets/icons/adapters.svg" width="16" height="16" alt="" /> **Ports&nbsp;&amp;&nbsp;adapters**   | GitLab git host, Cursor cloud + local agent runners, and the Jira task provider behind neutral ports. One adapter file + one `register()` to add yours.                                                                                                                                                    |
+| <img src="docs/assets/icons/settings.svg" width="16" height="16" alt="" /> **Settings&nbsp;&amp;&nbsp;secrets** | Integration credentials live in the database, sealed at rest with AES-256-GCM. Repos, git/task/harness instances and the model catalog are managed from Settings.                                                                                                                                          |
 
 The template builder, editing a custom copy of the SDLC template:
 
