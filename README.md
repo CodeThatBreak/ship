@@ -24,8 +24,7 @@ DevFlow turns a ticket into a merged, reviewed pull request — with humans in t
 
 Everything is pluggable: git hosts, agent runners, and task providers are adapters behind engine-side ports — adding one is a single adapter file + one `register()` line. Beyond the built-in SDLC loop, **flow templates** let you compose built-in and custom nodes (agent, decision, HTTP, script) into your own automated workflows, edited visually or as YAML.
 
-<!-- Screenshot: rebuild the fake demo db (npm run db:screenshot), then
-     node scripts/screenshot-demo.mjs — never screenshot a real database. -->
+<!-- Screenshot of the flow cockpit with the Plan node selected. -->
 
 ![DevFlow flow cockpit — workflow graph, plan version history, editable checklist, and the node chat rail](docs/assets/flow-screen.png)
 
@@ -43,23 +42,9 @@ Everything is pluggable: git hosts, agent runners, and task providers are adapte
 
 ## How it works
 
-DevFlow is a **template-driven workflow engine**. A template is a graph of nodes wired by edges: each node has a trigger (`auto`, `manual`, `approval`, `debounced`), a join mode, and an optional per-node approval gate; edges are plain `next`, loop-backs, or labelled decision branches (JSONata expression, manual pick, or agent classifier). Flows snapshot their template at creation, so editing a template never changes a flow that is already running.
+DevFlow is a **template-driven workflow engine**. A template is a graph of nodes wired by edges: each node has a start mode (`auto`, `manual`, `debounced`), a join mode, and an independent approval gate; edges are plain `next`, loop-backs, or labelled decision branches (JSONata expression, manual pick, or agent classifier). Flows snapshot their template at creation, so editing a template never changes a flow that is already running.
 
-The built-in **SDLC template** is one such graph:
-
-```
-┌───────┐  finalize  ┌───────┐  MR first ┌──────────┐ green ┌──────────┐
-│ Plan  │ ──────────► │ Build │ ────────► │ Pipeline │ ─────► │ Review   │
-│ v1..N │ ◄── refine  │ diff  │  (approve)│ (CI gate)│        │ (agent)  │
-└───────┘             └───────┘           └────┬─────┘        └────┬─────┘
-                                          CI fail│ (auto-fix)      │ comments
-                                               ◄─┘             ┌───▼──────┐
-                                               ◄───────────────┤ Resolve  │──┐
-                                                 re-gate       └──────────┘  │ loop
-                                                               ▲─────────────┘
-```
-
-Its nodes:
+The built-in **SDLC template** wires five nodes (the diagram lives under [Features](#features)):
 
 1. **Plan** — an agent (plan mode) reads the repo + task PRD + Figma links and drafts an implementation plan as an ordered, editable step checklist. Refine it in a loop; every iteration is versioned (`v1, v2, …`) and diffable.
 2. **Build** — an agent implements the approved plan in one run: one branch, one MR. Checklist steps get checked off automatically as the agent reports progress. Push-hook rejections (lint/type gates) are repaired by a fix agent in place.
@@ -73,17 +58,35 @@ The SDLC loop is just the template that ships with DevFlow. Compose your own gra
 
 ## Features
 
-| | |
-|---|---|
-| 🎫 **Task providers** | Jira first; pluggable adapters feed a live task feed on the home page and a `{{task.*}}` context universe into every agent prompt |
-| ☁️ / 💻 **Cloud or local agents** | Cursor Cloud Agents on Cursor infra, or in-process local runs (`@cursor/sdk`) in your checkout with your git credentials — per-flow choice |
-| 📋 **Structured plans** | Plans are validated JSONB checklists — toggle, reword, reorder, add/delete steps; manual edits survive refinements |
-| 🩹 **Self-healing CI** | The pipeline gate triggers pipelines, plays manual jobs, re-reads the MR head every cycle, and runs fix agents on failures (bounded) |
-| 💬 **Unified chat panel** | Talk to any node's agent; follow-ups resume the same session. Live thinking / tool calls / token cost interleaved in one timeline |
-| 🚦 **Approval gates** | Per-node human-in-the-loop switches — review-then-continue or fully automated, your call |
-| 🧩 **Flow templates** | Visual drag-drop builder (`@xyflow/react`) + YAML import/export (config-as-code); agent, decision (JSONata), HTTP, and script node kinds |
-| 🔌 **Ports & adapters** | GitLab git-host, Cursor + local agent runners, Jira task provider — one file + one `register()` to add yours |
-| 🛡️ **Durable engine** | DB-fenced transitions, durable waits & leases, write-ahead job journal, reconciler-based crash recovery — every claim lives in Postgres |
+The SDLC loop at a glance:
+
+```mermaid
+flowchart LR
+    plan["Plan<br/>versioned plan · editable checklist"] --> build["Build<br/>branch · diff · merge request"]
+    build --> pipeline["Pipeline<br/>CI gate · self-fixes red builds"]
+    pipeline -->|green| review["Review<br/>AI inline comments"]
+    review --> resolve["Resolve<br/>fix · answer · decline"]
+    resolve -->|"pushed fixes"| pipeline
+```
+
+Plan and Build ship with the approval gate on (a human approves before the flow continues); every other node runs automatically. The pipeline re-gates after each pushed fix, so the review ↔ resolve loop repeats until the MR is clean.
+
+|                                                                                                   |                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| <img src="docs/assets/icons/task-intake.svg" width="16" height="16" alt="" /> **Task intake**     | Jira first; pluggable task providers feed a live, filterable feed on the home page and a `{{task.*}}` context universe into every agent prompt. A task row is materialized only when a build starts.                                                                                                       |
+| <img src="docs/assets/icons/agent-harness.svg" width="16" height="16" alt="" /> **Agent harness** | Cursor Cloud Agents, or in-process local runs (`@cursor/sdk`) in your checkout with your git credentials. Model catalog, per-flow model choice, and token/cost capture per run.                                                                                                                            |
+| <img src="docs/assets/icons/templates.svg" width="16" height="16" alt="" /> **Flow templates**    | A drag-drop builder (`@xyflow/react`) plus YAML import/export (config-as-code), static lint and JSONata preview. Built-in nodes (start, plan, build, merge request, pipeline, review, resolve) compose with declarative agent, decision, HTTP and script kinds. Flows snapshot their template at creation. |
+| <img src="docs/assets/icons/cockpit.svg" width="16" height="16" alt="" /> **Workflow cockpit**    | One flow screen: the live workflow graph, per-node panels, in-screen diff review, artifact rendering (markdown, Mermaid, diffs, JSON) and the flow's event timeline.                                                                                                                                       |
+| <img src="docs/assets/icons/chat.svg" width="16" height="16" alt="" /> **Unified chat**           | Talk to any node's agent; follow-ups resume the same session. Streaming thinking, tool calls and token cost interleave in one timeline.                                                                                                                                                                    |
+| <img src="docs/assets/icons/triggers.svg" width="16" height="16" alt="" /> **Triggers & gates**   | Flow triggers: manual, inbound webhook (per-template hook secret) or schedule. Per node: auto / manual / debounced starts, `wait_for` events, join-all/any, labelled decision edges, and an independent approval gate.                                                                                     |
+| <img src="docs/assets/icons/sdlc-nodes.svg" width="16" height="16" alt="" /> **SDLC nodes**       | Plan (versioned, editable checklist), Build (one branch, one MR, push-hook repair), Pipeline (triggers CI, plays manual jobs, bounded fix agents), Review (inline MR comments), Resolve (per-comment fix/answer/decline, debounced quiet period, CI re-gate).                                              |
+| <img src="docs/assets/icons/engine.svg" width="16" height="16" alt="" /> **Durable engine**       | Every transition is DB-fenced in Postgres: durable waits and leases, a write-ahead job journal, and reconciler-based crash recovery. The worker owns time-driven work behind a Postgres advisory lock; a second worker idles.                                                                              |
+| <img src="docs/assets/icons/adapters.svg" width="16" height="16" alt="" /> **Ports & adapters**   | GitLab git host, Cursor cloud + local agent runners, and the Jira task provider behind neutral ports. One adapter file + one `register()` to add yours.                                                                                                                                                    |
+| <img src="docs/assets/icons/settings.svg" width="16" height="16" alt="" /> **Settings & secrets** | Integration credentials live in the database, sealed at rest with AES-256-GCM. Repos, git/task/harness instances and the model catalog are managed from Settings.                                                                                                                                          |
+
+The template builder, editing a custom copy of the SDLC template:
+
+![DevFlow template builder — drag-drop graph editor for a flow template](docs/assets/template-builder.png)
 
 ## Quickstart
 
@@ -123,13 +126,14 @@ Project → **Settings → Webhooks**:
 
 Infrastructure only — integration credentials (GitLab, Jira, Cursor) live in the DB via **Settings → Integrations** (Git / Task / Harness tabs). See `.env.example`.
 
-| Key | What |
-| --- | --- |
-| `DATABASE_URL` | Postgres connection string. Dev default: the dockerized `postgresql://devflow:devflow@localhost:5432/devflow`; production `next start` uses `.../devflow_prod` when unset |
-| `WORKSPACE_DIR` | Directory for clones and local-agent worktrees (default `./workspaces`) |
-| `DEFAULT_MODEL` | Optional last-resort default model id when settings do not specify one |
-| `GITLAB_WEBHOOK_SECRET` | Shared secret for `POST /api/webhooks/gitlab` (required unless `GITLAB_WEBHOOK_ALLOW_UNSIGNED=1`) |
-| `SERVER_PUBLIC_URL` | Optional public base URL agents reach this server on. When set, running agents get the step-08 self-repair tools (`read_flow_state`, `claim_checklist_progress`, `report_failure`) with a per-attempt capability token. Cloud agents cannot reach `localhost` — unset, the feature stays off |
+| Key                     | What                                                                                                                                                                                                                                                                                         |
+| ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`          | Postgres connection string. Dev default: the dockerized `postgresql://devflow:devflow@localhost:5432/devflow`; production `next start` uses `.../devflow_prod` when unset                                                                                                                    |
+| `WORKSPACE_DIR`         | Directory for clones and local-agent worktrees (default `./workspaces`)                                                                                                                                                                                                                      |
+| `DEFAULT_MODEL`         | Optional last-resort default model id when settings do not specify one                                                                                                                                                                                                                       |
+| `DEVFLOW_SECRETS_KEY`   | base64url 32-byte AES key for credentials sealed at rest (required in production; a dev key is derived from the database URL otherwise)                                                                                                                                                      |
+| `GITLAB_WEBHOOK_SECRET` | Shared secret for `POST /api/webhooks/gitlab` (required unless `GITLAB_WEBHOOK_ALLOW_UNSIGNED=1`)                                                                                                                                                                                            |
+| `SERVER_PUBLIC_URL`     | Optional public base URL agents reach this server on. When set, running agents get the step-08 self-repair tools (`read_flow_state`, `claim_checklist_progress`, `report_failure`) with a per-attempt capability token. Cloud agents cannot reach `localhost` — unset, the feature stays off |
 
 ## Using it
 
@@ -148,7 +152,7 @@ The built-in SDLC loop is one template among many. **Templates** (`/templates`) 
 
 Running flows snapshot their template at creation, so edits never affect mid-run flows.
 
-![DevFlow template builder — drag-drop graph editor for a flow template](docs/assets/template-builder.png)
+Four starter templates ship alongside the SDLC loop: **Docs generation**, **Release notes + notify**, **Sentry triage**, and **A11y fixer**.
 
 ### Custom nodes
 
@@ -167,11 +171,11 @@ Everything else is automatic: node rows are created per flow from the registry, 
 
 `lib/engine/ports/` defines what an integration _is_ to the engine — neutral names (change request, pipeline, comment, agent run), no vendor types. Each integration ships an adapter under `lib/integrations/` and registers itself:
 
-| Port | Adapters | Registry | Consumed by |
-| --- | --- | --- | --- |
-| `GitHostClient` / `GitHostService` | `integrations/gitlab` | `gitHostRegistry` | pipeline/review/resolve nodes, poller, MR service, `/api/webhooks/*` |
-| `AgentPort` | `integrations/cursor`, `integrations/local-agent` | agent-runner registry | agent runs, `/api/models`, settings, usage tracking |
-| `TaskProvider` | `tasks/providers/jira` | `taskRegistry` | `{{task.*}}` context, task sync/import, lint universe |
+| Port                               | Adapters                                          | Registry              | Consumed by                                                          |
+| ---------------------------------- | ------------------------------------------------- | --------------------- | -------------------------------------------------------------------- |
+| `GitHostClient` / `GitHostService` | `integrations/gitlab`                             | `gitHostRegistry`     | pipeline/review/resolve nodes, poller, MR service, `/api/webhooks/*` |
+| `AgentPort`                        | `integrations/cursor`, `integrations/local-agent` | agent-runner registry | agent runs, `/api/models`, settings, usage tracking                  |
+| `TaskProvider`                     | `tasks/providers/jira`                            | `taskRegistry`        | `{{task.*}}` context, task sync/import, lint universe                |
 
 Adding an integration = one adapter file + one `register()` line; engine, UI, and DB never learn the vendor's names.
 
@@ -181,10 +185,11 @@ DevFlow is two processes over one Postgres database:
 
 - **Web** (`app/`, Next.js App Router) — the single-screen cockpit (workflow graph + node panels + unified chat), tasks home, settings, and the visual template builder. Server Components + TanStack Query.
 - **Worker** (`worker/`) — all time-driven behavior: the 30s pipeline/comment poller, durable-wait timers, job sweeps, and crash recovery. Holds a Postgres advisory lock; a second worker idles.
-- **`lib/engine/`** — a generic, template-driven flow engine: a **TransitionAuthority** is the only writer of node status, a **TriggerGateway** dedupes every trigger (approve/retry/chat/webhook/timer), a **ContractPipeline** validates stage input/output against Zod schemas, and durable waits + a write-ahead `jobs` journal make every claim survive restarts. The SDLC plan→build→pipeline→review→resolve loop is template *data*, not engine code.
+- **`lib/engine/`** — a generic, template-driven flow engine: a **TransitionAuthority** is the only writer of node status, a **TriggerGateway** dedupes every trigger (approve/retry/chat/webhook/timer), a **ContractPipeline** validates stage input/output against Zod schemas, and durable waits + a write-ahead `jobs` journal make every claim survive restarts. The SDLC plan→build→pipeline→review→resolve loop is template _data_, not engine code.
 - **Ports & adapters** — integrations (GitLab, Cursor, Jira) implement neutral ports in `lib/engine/ports/` and register themselves; engine, UI, and DB never learn the vendor's names.
 
 Full subsystem deep dives live in [`docs/architecture/`](docs/architecture/) (flow engine, each node, database, git, templates).
+
 ## Demos
 
 Seeded demo data for showcasing the structured plan / editable checklist:
@@ -205,12 +210,12 @@ node scripts/seed-custom-flow.mjs --reset  # remove them
 
 ## Documentation
 
-| Doc | What |
-| --- | --- |
-| [`docs/architecture/`](docs/architecture/) | Per-subsystem deep dives: flow engine, nodes (plan/build/pipeline/review/resolve), database, git, GitLab integration, task providers, templates |
-| [`docs/coding-patterns.md`](docs/coding-patterns.md) | Working recipes: route handlers, typed errors, transactions, node claims, query options, mutations, decision cards, waiting-node hooks |
-| [`docs/flow-templates/`](docs/flow-templates/) | Template YAML fixtures (config-as-code reference) |
-| [`AGENTS.md`](AGENTS.md) | Contribution rules: commands, Definition of Done, safety rules, React clean-code and OOP-service conventions |
+| Doc                                                  | What                                                                                                                                            |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`docs/architecture/`](docs/architecture/)           | Per-subsystem deep dives: flow engine, nodes (plan/build/pipeline/review/resolve), database, git, GitLab integration, task providers, templates |
+| [`docs/coding-patterns.md`](docs/coding-patterns.md) | Working recipes: route handlers, typed errors, transactions, node claims, query options, mutations, decision cards, waiting-node hooks          |
+| [`docs/flow-templates/`](docs/flow-templates/)       | Template YAML fixtures (config-as-code reference)                                                                                               |
+| [`AGENTS.md`](AGENTS.md)                             | Contribution rules: commands, Definition of Done, safety rules, React clean-code and OOP-service conventions                                    |
 
 ## Contributing
 
