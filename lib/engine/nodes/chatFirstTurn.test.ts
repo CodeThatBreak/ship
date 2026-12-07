@@ -70,6 +70,7 @@ const ctx: FlowCtx = {
 const ctxHelper = {
   taskLabel: () => 'story',
   taskContext: () => 'T-FT context',
+  taskPromptVars: () => ({ 'task.context': 'T-FT context', 'task.type': 'story' }),
   execMode: () => 'cloud',
   localPath: () => undefined,
   requireRunCwd: () => undefined,

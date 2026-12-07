@@ -11,6 +11,11 @@ const DOC_VAR_NAMES = [
   'task.key',
   'task.summary',
   'task.type',
+  'task.description',
+  'task.status',
+  'task.priority',
+  'task.issue_type',
+  'task.repo_url',
   'dev.message',
   'plan.context',
   'plan.approved',
@@ -55,9 +60,9 @@ describe('PROMPT_VARS — the canonical variable registry', () => {
     }
   });
 
-  it('names are dotted family.name — lowerCamelCase after the family dot (§3.2, repo casing)', () => {
+  it('names are dotted family.name — lowerCamelCase or snake_case after the family dot (§3.2)', () => {
     for (const name of Object.keys(PROMPT_VARS)) {
-      expect(name).toMatch(/^[a-z]+\.[a-z][a-zA-Z0-9]*$/);
+      expect(name).toMatch(/^[a-z]+\.[a-z][a-zA-Z0-9]*(?:_[a-z][a-zA-Z0-9]*)*$/);
     }
   });
 });

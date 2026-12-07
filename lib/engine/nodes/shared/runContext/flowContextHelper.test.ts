@@ -7,6 +7,8 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { FlowCtx } from './types/flowContext';
 
 const { FlowContextHelper } = await import('./flowContextHelper');
+const { PROMPT_VARS, TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
+const { UNTRUSTED_DATA_NOTE } = await import('../../../prompts/untrustedData');
 
 const tmpDirs: string[] = [];
 const makeTmp = (): string => {
@@ -118,6 +120,46 @@ describe('FlowContextHelper.makeDiff — attribution (Task 08)', () => {
     expect(capture.raw).toContain('agent work');
     expect(capture.alt).toBeUndefined();
     expect(capture.uncommitted).toBeUndefined();
+  });
+});
+
+describe('FlowContextHelper.taskPromptVars — the full task vocabulary', () => {
+  const taskCtx = (task: Record<string, unknown>): FlowCtx =>
+    ({ flow: { id: 'flw_task_vars' }, task: { id: 'task_x', type: 'generic', key: 'BR-1', summary: 's', ...task } }) as unknown as FlowCtx;
+
+  it('returns only registry keys, all defined, with the description fenced', () => {
+    const vars = new FlowContextHelper().taskPromptVars(
+      taskCtx({
+        description: 'a provider description',
+        status: 'open',
+        issueType: 'bug',
+        priority: 'P1',
+        repoUrl: 'https://git.example.com/repo.git',
+      })
+    );
+
+    // the builder and the template declaration share ONE list — no drift
+    expect(Object.keys(vars).sort()).toEqual([...TASK_PROMPT_VAR_NAMES].sort());
+    for (const [name, value] of Object.entries(vars)) {
+      expect(name in PROMPT_VARS, name).toBe(true);
+      expect(value, name).toBeTypeOf('string');
+    }
+    // the description is untrusted provider content — never raw
+    expect(vars['task.description']).toContain(UNTRUSTED_DATA_NOTE);
+    expect(vars['task.description']).toContain('<untrusted-data source="task description">');
+    expect(vars['task.description']).toContain('a provider description');
+  });
+
+  it('renders nullable row fields as empty strings', () => {
+    const vars = new FlowContextHelper().taskPromptVars(
+      taskCtx({ description: null, status: null, issueType: null, priority: null, repoUrl: null })
+    );
+
+    expect(vars['task.description']).toBe('');
+    expect(vars['task.status']).toBe('');
+    expect(vars['task.issue_type']).toBe('');
+    expect(vars['task.priority']).toBe('');
+    expect(vars['task.repo_url']).toBe('');
   });
 });
 

@@ -110,6 +110,7 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
     const asm = prompts.assemblePrompt(
       FIX_PROMPT_KEY,
       {
+        ...this.ctxHelper.taskPromptVars(ctx),
         'run.branch': branch,
         'ci.pipelineId': '',
         'run.checkoutNote': mode === 'local' ? fixCheckoutInstruction(branch) : '',

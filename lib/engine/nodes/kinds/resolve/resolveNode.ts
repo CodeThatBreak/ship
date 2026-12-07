@@ -123,6 +123,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     const asm = prompts.assemblePrompt(
       NODE_KEYS.RESOLVE,
       {
+        ...this.ctxHelper.taskPromptVars(ctx),
         'run.branch': mrBranch ?? undefined,
         'dev.message': params.instructions ? `Developer instructions: ${params.instructions}` : '',
         'mr.comments': '',
@@ -240,6 +241,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     const prompt = prompts.assemblePrompt(
       NODE_KEYS.RESOLVE,
       {
+        ...this.ctxHelper.taskPromptVars(ctx),
         'run.branch': mrBranch ?? undefined,
         'dev.message': input.instructions ? `Developer instructions: ${input.instructions}` : '',
         'mr.comments': presented.text,

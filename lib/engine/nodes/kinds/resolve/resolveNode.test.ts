@@ -36,6 +36,8 @@ const { worktreeManager } = await import('../../../runtime/worktreeLifecycle');
 const { localGit } = await import('../../../../git/local');
 const { PUSH_STATE } = await import('./constants/pushState');
 const { GitHostApiError } = await import('../../../ports/gitHostErrors');
+const { prompts } = await import('../../../prompts/promptLibrary');
+const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { LocalBranchState } from '../../../../git/local';
 import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
@@ -84,6 +86,17 @@ let localPathValue: string | undefined = undefined;
 const ctxHelper = {
   taskLabel: () => 'story',
   taskContext: () => 'T-RN context',
+  taskPromptVars: () => ({
+    'task.context': 'T-RN context',
+    'task.type': 'story',
+    'task.key': 'T-RN',
+    'task.summary': 'resolve node test',
+    'task.description': 'resolve task description',
+    'task.status': 'open',
+    'task.priority': 'P2',
+    'task.issue_type': 'story',
+    'task.repo_url': 'https://git.example.com/repo.git',
+  }),
   execMode: () => (localPathValue ? 'local' : 'cloud'),
   localPath: () => localPathValue,
   requireRunCwd: () => undefined,
@@ -325,6 +338,49 @@ describe('ResolveNode — the contract retry (§6 layer 1)', () => {
     // event (step 05); nothing on the host was touched
     expect((await eventsByType('output_retry')).some(e => e.message.includes('retrying with feedback'))).toBe(true);
     expect(host.resolveCalls).toEqual([]);
+  });
+});
+
+// ── the full task vocabulary at both call sites ─────────────────────────────
+
+describe('ResolveNode — the full task vocabulary (run and preview)', () => {
+  const answered = () =>
+    JSON.stringify({
+      summary: 'answered the question',
+      codeChanged: false,
+      decisions: [{ id: 'gl_1', action: 'answered', reply: 'two clients, one per surface', resolve: false }],
+    });
+
+  it('the run call site provides every task var', async () => {
+    const host = new FakeResolveHost(['sha_before']);
+    const { def } = make([answered()], host);
+    await seedComment('gl_1');
+    const spy = vi.spyOn(prompts, 'assemblePrompt');
+
+    await def.run(ctx, runInput, {});
+
+    const vars = spy.mock.calls[0]?.[1];
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(vars?.[name], name).toBeTypeOf('string');
+      expect(vars?.[name], name).not.toBe('');
+    }
+  });
+
+  it('the preview call site provides every task var', async () => {
+    const host = new FakeResolveHost(['sha_before']);
+    const { def } = make([], host);
+    // a pre-MR flow keeps the configured branch — no MR target resolution
+    const previewCtx = { ...ctx, flow: { ...ctx.flow, mrIid: undefined } } as unknown as FlowCtx;
+    const spy = vi.spyOn(prompts, 'assemblePrompt');
+
+    const preview = await def.previewPrompt(previewCtx, null, {});
+    expect(preview).not.toBeNull();
+
+    const vars = spy.mock.calls[0]?.[1];
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(vars?.[name], name).toBeTypeOf('string');
+      expect(vars?.[name], name).not.toBe('');
+    }
   });
 });
 

@@ -23,7 +23,11 @@ export class PlanPromptBuilder {
     // a conversation turn carries no context-picker selection — the whole-mode
     // defaults (task, edits) are the recommendation (§4 "no mode state")
     const contextBlock = await this.context.assemble(ctx, { contextBlocks: [] });
-    return prompts.resolve('plan_refine', { 'dev.message': content, 'plan.context': contextBlock });
+    return prompts.resolve('plan_refine', {
+      ...this.ctxHelper.taskPromptVars(ctx),
+      'dev.message': content,
+      'plan.context': contextBlock,
+    });
   }
 
   /** Whole-plan prompt: verbatim override or base plan template (first run). */
@@ -36,8 +40,7 @@ export class PlanPromptBuilder {
       skip: refining ? [] : ['task'],
     });
     const vars: PromptVars = {
-      'task.context': this.ctxHelper.taskContext(ctx),
-      'task.type': this.ctxHelper.taskLabel(ctx),
+      ...this.ctxHelper.taskPromptVars(ctx),
       'plan.context': contextBlock,
     };
     if (input.prompt) {

@@ -69,6 +69,7 @@ export class GateFixRunner {
 
     const mode = this.ctxHelper.execMode(ctx);
     const vars = {
+      ...this.ctxHelper.taskPromptVars(ctx),
       'run.branch': mrBranch ?? '',
       'ci.pipelineId': String(pipelineId),
       'run.checkoutNote': mode === 'local' ? fixCheckoutInstruction(mrBranch) : '',

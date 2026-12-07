@@ -32,10 +32,7 @@ export function buildReviewPromptVars(
   args: { devMessage: string; diff: string }
 ): PromptVars {
   return {
-    'task.key': ctx.task.key,
-    'task.type': ctxHelper.taskLabel(ctx),
-    'task.summary': ctx.task.summary,
-    'task.context': ctxHelper.taskContext(ctx),
+    ...ctxHelper.taskPromptVars(ctx),
     'dev.message': args.devMessage,
     'mr.diff': args.diff,
   };

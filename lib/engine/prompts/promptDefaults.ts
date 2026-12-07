@@ -5,7 +5,7 @@ import { resolveTemplate } from '../nodes/kinds/resolve/promptTemplate';
 import { AgentOutputError } from '../nodes/shared/agent/outputError/outputErrorExports';
 import { PLAN_TURN_OUTPUT_JSON_SCHEMA } from '../nodes/kinds/plan/schema';
 import { REVIEW_COMMENTS_JSON_SCHEMA } from '../nodes/kinds/review/schema';
-import type { PromptVarName } from './vars/promptVars';
+import { TASK_PROMPT_VAR_NAMES, type PromptVarName } from './vars/promptVars';
 
 /**
  * The default prompt templates as an explicit three-part split:
@@ -97,7 +97,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
         ].join('\n'),
       },
     ],
-    variables: ['task.context', 'task.type', 'plan.context'],
+    variables: [...TASK_PROMPT_VAR_NAMES, 'plan.context'],
     mode: 'plan',
   },
   plan_refine: {
@@ -128,7 +128,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       // contract the plan retry prompt re-states
       { kind: 'contract', text: AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA) },
     ],
-    variables: ['dev.message', 'plan.context'],
+    variables: [...TASK_PROMPT_VAR_NAMES, 'dev.message', 'plan.context'],
     mode: 'plan',
   },
   build: {
@@ -149,7 +149,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     // run.implementNote, NOT dev.message: the slot is the engine-computed
     // implementation directive (mode instructions + setup advisory) — the
     // developer's input on build rides build_refine.
-    variables: ['run.implementNote', 'task.context', 'plan.approved', 'plan.checklist'],
+    variables: [...TASK_PROMPT_VAR_NAMES, 'run.implementNote', 'plan.approved', 'plan.checklist'],
     mode: 'agent',
   },
   build_refine: {
@@ -161,7 +161,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       `Update the code accordingly, commit and push to the same branch.`,
     ].join('\n'),
     internalBlocks: [],
-    variables: ['dev.message'],
+    variables: [...TASK_PROMPT_VAR_NAMES, 'dev.message'],
     mode: 'agent',
   },
   pipeline_fix: pipelineFixTemplate,
@@ -193,7 +193,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
       { kind: 'data', text: `{{task.context}}` },
       { kind: 'data', text: `Diff:\n{{mr.diff}}` },
     ],
-    variables: ['dev.message', 'task.key', 'task.type', 'task.summary', 'task.context', 'mr.diff'],
+    variables: [...TASK_PROMPT_VAR_NAMES, 'dev.message', 'mr.diff'],
     mode: 'agent',
   },
   resolve: resolveTemplate,

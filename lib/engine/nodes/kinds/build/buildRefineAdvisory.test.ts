@@ -19,6 +19,8 @@ beforeAll(resetTestDatabase);
 
 const { BuildNode } = await import('./buildNode');
 const { worktreeManager } = await import('../../../runtime/worktreeLifecycle');
+const { prompts } = await import('../../../prompts/promptLibrary');
+const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 import type { FlowCtx } from '../../shared/nodeSharedExports';
 import type { FlowContextHelper } from '../../shared/nodeSharedExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
@@ -49,9 +51,22 @@ const nodeRow = (): NodeRow =>
 
 /** Local-mode context helper: the only mode where a worktree ensure produces
  *  a setup note (the advisory's whole reason to exist). */
+const TASK_VARS = {
+  'task.context': 'T-ADV context',
+  'task.key': 'T-ADV',
+  'task.summary': 'advisory parity',
+  'task.type': 'story',
+  'task.description': 'build refine task description',
+  'task.status': 'open',
+  'task.priority': 'P2',
+  'task.issue_type': 'story',
+  'task.repo_url': 'https://git.example.com/repo.git',
+};
+
 const localCtxHelper = {
   taskLabel: () => 'story',
   taskContext: () => 'T-ADV context',
+  taskPromptVars: () => TASK_VARS,
   execMode: () => 'local',
   buildBranch: () => 'feat/adv',
   requireRunCwd: () => '/wt/build',
@@ -157,6 +172,25 @@ describe('build refine — one setup advisory, normalized (prompt-mechanism §3.
     expect(prompt.split(advisory).length - 1).toBe(1);
     // the developer's feedback still rides dev.message in the refine body
     expect(prompt).toContain('Squash the commits');
+  });
+
+  it('the refine call site provides every task var', async () => {
+    const j: Journal = { startInputs: [], nodePatches: [] };
+    vi.spyOn(worktreeManager, 'ensureFlowWorktree').mockResolvedValue({ dir: '/wt/build', setupNote: null });
+    const resolveSpy = vi.spyOn(prompts, 'resolve');
+    const def = new BuildNode(stubSupport(j, nodeRow()), stubRunner(j), localCtxHelper);
+
+    await def.run(
+      ctx,
+      { feedback: 'Squash the commits', model: null, plan: null, prompt: null, promptIsBody: false, branchName: null },
+      {}
+    );
+
+    const vars = resolveSpy.mock.calls[0]?.[1];
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(vars?.[name], name).toBeTypeOf('string');
+      expect(vars?.[name], name).not.toBe('');
+    }
   });
 
   it('the advisory append is normalized — no double blank runs around the note', async () => {

@@ -6,7 +6,7 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'devflow-plan-prompt-')), 'test.db');
 
@@ -16,24 +16,37 @@ const { planBodyDiverged } = await import('./utils/planBodyDiverged');
 const { DEFAULT_PROMPT_TEMPLATES } = await import('../../../prompts/promptDefaults');
 const { AgentOutputError } = await import('../../shared/agent/outputError/outputErrorExports');
 const { PLAN_TURN_OUTPUT_JSON_SCHEMA } = await import('./schema');
+const { FlowContextHelper: RealContextHelper } = await import('../../shared/runContext/flowContextHelper');
+const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
+const { prompts } = await import('../../../prompts/promptLibrary');
 import type { PlanInput } from './schema';
 import type { NodeRow } from '../../../../db/rows';
-import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/nodeSharedExports';
 import type { PlanContextBlocks } from './planContext';
 
 const nodeWith = (agentId: string | null) => ({ agentId }) as unknown as NodeRow;
 
 const makeBuilder = () => {
-  const ctxHelper = {
-    taskContext: () => 'TASK',
-    taskLabel: () => 'Label',
-    execMode: () => 'cloud',
-  } as unknown as FlowContextHelper;
+  const ctxHelper = new RealContextHelper();
   const context = { assemble: async () => 'CTX' } as unknown as PlanContextBlocks;
   return new PlanPromptBuilder(ctxHelper, context);
 };
 
-const ctx = { flow: { id: 'flow-1' }, task: { key: 'T-1' } } as unknown as FlowCtx;
+const ctx = {
+  flow: { id: 'flow-1' },
+  task: {
+    id: 'task_plan_prompt',
+    type: 'generic',
+    key: 'T-1',
+    summary: 'plan prompt test',
+    description: 'A plan-prompt task description',
+    status: 'open',
+    issueType: 'story',
+    priority: 'P2',
+    repoUrl: 'https://git.example.com/repo.git',
+    fields: {},
+  },
+} as unknown as FlowCtx;
 
 describe('PlanPromptBuilder.whole — the verbatim-prompt shortcut', () => {
   it('a raw verbatim prompt rides through untouched (no contract re-append)', async () => {
@@ -61,7 +74,7 @@ describe('PlanPromptBuilder.refineTurn — the conversation contract template (�
 
   it('the plan_refine template carries the generated PlanTurnOutput directive in the locked contract block', () => {
     const tpl = DEFAULT_PROMPT_TEMPLATES.plan_refine;
-    expect(tpl.variables).toEqual(['dev.message', 'plan.context']);
+    expect(tpl.variables).toEqual([...TASK_PROMPT_VAR_NAMES, 'dev.message', 'plan.context']);
     expect(tpl.internalBlocks).toHaveLength(1);
     expect(tpl.internalBlocks[0]?.kind).toBe('contract');
     // step 05: the contract block IS the schema-generated directive — the
@@ -72,6 +85,34 @@ describe('PlanPromptBuilder.refineTurn — the conversation contract template (�
     expect(
       DEFAULT_PROMPT_TEMPLATES.plan.userTemplate.startsWith('You are planning the implementation of a {{task.type}}')
     ).toBe(true);
+  });
+});
+
+describe('PlanPromptBuilder task vocabulary (prompt-mechanism §3.7)', () => {
+  const capturedVars = async (call: () => Promise<unknown>) => {
+    const spy = vi.spyOn(prompts, 'resolve');
+    try {
+      await call();
+      return spy.mock.calls[0]?.[1];
+    } finally {
+      spy.mockRestore();
+    }
+  };
+
+  it('the whole-plan run provides every task var', async () => {
+    const vars = await capturedVars(() => makeBuilder().whole(ctx, nodeWith(null), {} as PlanInput));
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(vars?.[name], name).toBeTypeOf('string');
+      expect(vars?.[name], name).not.toBe('');
+    }
+  });
+
+  it('the plan_refine turn provides every task var', async () => {
+    const vars = await capturedVars(() => makeBuilder().refineTurn(ctx, 'why is step 2 blocked?'));
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(vars?.[name], name).toBeTypeOf('string');
+      expect(vars?.[name], name).not.toBe('');
+    }
   });
 });
 

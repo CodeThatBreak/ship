@@ -39,7 +39,49 @@ export const PROMPT_VARS = {
   'task.type': {
     name: 'task.type',
     label: 'Task type',
-    description: 'The ticket type (e.g. bug, feature) from the task row.',
+    description:
+      "The task provider's UI label for the task type (e.g. story, bug); the ticket type itself is task.issue_type.",
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.description': {
+    name: 'task.description',
+    label: 'Task description',
+    description:
+      'The full description from the task row, fenced and capped as untrusted provider content; empty when the task has none.',
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.status': {
+    name: 'task.status',
+    label: 'Task status',
+    description: "The task's status from the task row (e.g. open, in progress); empty when unset.",
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.priority': {
+    name: 'task.priority',
+    label: 'Task priority',
+    description: "The task's priority from the task row (e.g. P1, P2); empty when unset.",
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.issue_type': {
+    name: 'task.issue_type',
+    label: 'Task issue type',
+    description: 'The ticket type from the task row (e.g. bug, feature); empty when unset. Distinct from task.type, the provider label.',
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.repo_url': {
+    name: 'task.repo_url',
+    label: 'Task repo URL',
+    description: "The repository URL associated with the task row; empty when unset.",
     group: 'task',
     required: false,
     internal: false,
@@ -161,6 +203,23 @@ export const PROMPT_VARS = {
 } as const satisfies Record<string, PromptVarDef>;
 
 export type PromptVarName = keyof typeof PROMPT_VARS;
+
+/**
+ * The full `task.*` vocabulary, in registry order. Templates declare it and
+ * the shared task-vars builder provides it, so declaration and provision
+ * cannot drift (`TASK_PROMPT_VAR_NAMES` is the one list both sides use).
+ */
+export const TASK_PROMPT_VAR_NAMES = [
+  'task.context',
+  'task.key',
+  'task.summary',
+  'task.type',
+  'task.description',
+  'task.status',
+  'task.priority',
+  'task.issue_type',
+  'task.repo_url',
+] as const satisfies readonly PromptVarName[];
 
 /** The values a node passes into prompt assembly, keyed by canonical name. */
 export type PromptVars = { [K in PromptVarName]?: string };

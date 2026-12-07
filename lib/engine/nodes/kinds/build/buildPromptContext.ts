@@ -76,7 +76,7 @@ export async function buildBuildPromptContext(
 
   return {
     'run.implementNote': implementNote,
-    'task.context': ctxHelper.taskContext(ctx),
+    ...ctxHelper.taskPromptVars(ctx),
     // the approved plan is authored by a previous agent run — untrusted data,
     // fenced (no cap exists today; none added)
     'plan.approved': args.plan ? untrustedData({ source: 'approved plan', text: args.plan }).text : '(no plan yet)',

@@ -422,8 +422,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     const asm = prompts.assemblePrompt(
       NODE_KEYS.PLAN,
       {
-        'task.context': this.ctxHelper.taskContext(ctx),
-        'task.type': this.ctxHelper.taskLabel(ctx),
+        ...this.ctxHelper.taskPromptVars(ctx),
         // run data assembled per turn — the preview's plan.context slot stays
         // empty (it renders as "" here)
       },

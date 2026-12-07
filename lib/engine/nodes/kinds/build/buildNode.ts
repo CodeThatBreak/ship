@@ -246,7 +246,11 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       );
     }
 
-    let prompt = prompts.resolve('build_refine', { 'dev.message': feedback }, input.prompt);
+    let prompt = prompts.resolve(
+      'build_refine',
+      { ...this.ctxHelper.taskPromptVars(ctx), 'dev.message': feedback },
+      input.prompt
+    );
     const config = await this.nodeConfig(ctx);
     let gitBranch = this.buildRun.flowBranch(ctx);
     if (input.branchName) {

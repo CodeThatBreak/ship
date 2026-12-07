@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { PromptTemplate } from '../../../prompts/promptDefaults';
+import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
 
 /**
  * The pipeline node's own fix-run prompt template — defined next to the node
@@ -42,6 +43,13 @@ export const pipelineFixTemplate: PromptTemplate = {
     },
     { kind: 'data', text: `Failed job logs:\n{{ci.logs}}` },
   ],
-  variables: ['dev.message', 'run.branch', 'run.checkoutNote', 'ci.pipelineId', 'ci.logs'],
+  variables: [
+    ...TASK_PROMPT_VAR_NAMES,
+    'dev.message',
+    'run.branch',
+    'run.checkoutNote',
+    'ci.pipelineId',
+    'ci.logs',
+  ],
   mode: 'agent',
 };

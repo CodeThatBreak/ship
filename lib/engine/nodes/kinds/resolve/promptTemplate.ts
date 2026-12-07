@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { PromptTemplate } from '../../../prompts/promptDefaults';
+import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
 
 /**
  * The resolve contract block's locked shell: the per-action semantics the
@@ -57,6 +58,13 @@ export const resolveTemplate: PromptTemplate = {
     // ensureFlowWorktree, local mode) + the self-repair advisory
     { kind: 'data', text: `{{run.setupNote}}` },
   ],
-  variables: ['dev.message', 'run.branch', 'mr.comments', 'engine.contract', 'run.setupNote'],
+  variables: [
+    ...TASK_PROMPT_VAR_NAMES,
+    'dev.message',
+    'run.branch',
+    'mr.comments',
+    'engine.contract',
+    'run.setupNote',
+  ],
   mode: 'agent',
 };

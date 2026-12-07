@@ -190,7 +190,16 @@ Rules:
 - Families: `task.*` (from the task row), `mr.*` (from the git host / MR state), `ci.*`
   (pipeline host), `run.*` (engine-computed per run), `dev.*` (human input in this turn),
   `plan.*` (plan-family artifacts), `engine.*` (schema directives — internal).
-- Variable names are lowerCamelCase after the family dot (repo casing convention, DECIDED post-P1); template keys stay snake_case.
+- Variable names are lowerCamelCase after the family dot, or snake_case for multiword
+  parts (`task.issue_type`, `task.repo_url`) — matching the declarative flow-context
+  grammar and provider `contextFields`, so there is one namespace to learn; template keys
+  stay snake_case. The naming test accepts both forms.
+- The `task.*` family is the full vocabulary every built-in body offers: `task.context`,
+  `task.key`, `task.summary`, `task.type` (the provider's UI label, from `taskLabel`),
+  `task.description` (untrusted provider content — fenced and capped at
+  `TASK_CONTEXT_CAP`), `task.status`, `task.priority`, `task.issue_type` (the ticket
+  type from the task row) and `task.repo_url`. `task.parent_key` and `task.external_url`
+  are intentionally out of scope.
 - `dev.message` is the ONLY name for "what the developer typed this turn" — everywhere,
   including pipeline's chat field: `PipelineInput.guidance` is renamed to `message` in
   `pipeline/schema.ts` (DECIDED, §10-D1), so the chat payload field and the template variable
@@ -247,7 +256,7 @@ concatenation (`agentRunNode.ts:194`, `buildNode.ts:232`). Preview == run for ag
   error family), mapped to a node failure event — no silent `""`.
 - New arch test (mirrors `tests/architecture/noRawSqlOutsideContainment.test.ts`):
   1. every `{{var}}` appearing in any template text is registered;
-  2. every registered var is either referenced by some template text or marked `internal`;
+  2. every registered var is either referenced by some template text, declared in some template's `variables` list, or marked `internal`;
   3. every registered var has non-empty `label` and `description`;
   4. every call-site-provided key is a registry key (type-level: `PromptVars`);
   5. every `required` var has a provider that throws on absence.
@@ -267,9 +276,11 @@ offering the popover for built-in bodies — see §3.7).
 - **Popover rows render label + description** (both popovers: `VariablePopup`, `VariablesPicker`,
   and `PathAutocomplete` which also drops descriptions).
 - **One menu for all bodies**: the built-in bodies' popover offers the registry vars
-  (label + description + insert text `{{task.context}}`), the declarative bodies' popover keeps
-  the flow-context groups. Same interaction, correctly-scoped contents — and the tooltip text
-  ("refs resolve at run time") becomes true per surface or is removed.
+  (label + description + insert text `{{task.context}}`) — for every node, including the
+  full `task.*` vocabulary (`TASK_PROMPT_VAR_NAMES`) so `@` in any built-in prompt shows
+  every task field; the declarative bodies' popover keeps the flow-context groups. Same
+  interaction, correctly-scoped contents — and the tooltip text ("refs resolve at run
+  time") becomes true per surface or is removed.
 - **Variables section** in the Prompt tab renders the shipped variable list (name, label,
   description) — the arrays already travel through `/api/contracts`; they start being used.
 - **Run-data blocks visible**: `templateParts` (and the preview payload's existing `runData`)

@@ -33,6 +33,7 @@ const makePlanner = () => {
   const ctxHelper = {
     taskContext: () => 'TASK',
     taskLabel: () => 'Label',
+    taskPromptVars: () => ({ 'task.context': 'TASK', 'task.type': 'Label' }),
     execMode: () => 'cloud',
   } as unknown as FlowContextHelper;
   const context = { assemble: async () => 'CTX' } as unknown as PlanContextBlocks;

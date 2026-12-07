@@ -41,16 +41,18 @@ describe('promptVarsRegistered', () => {
     expect(unknown).toEqual([]);
   });
 
-  it('every registered var is referenced by some template text or marked internal', () => {
+  it('every registered var is referenced by some template text or variables list, or marked internal', () => {
     // run.mode is declared-but-unreferenced by design (F3.5: build stopped
-    // passing it; no default template carries it). It stays registered for
-    // user bodies — the popover offers it and a custom body ref resolves at
-    // run time — which this static template-text check cannot see.
-    // task.summary: the review template's `{{task.summary}}` slot folded into
-    // `{{task.context}}` when the PRD split was retired; custom bodies still
-    // resolve it (the review vars builder keeps passing it).
-    const USER_BODY_ONLY_VARS = new Set(['run.mode', 'task.summary']);
-    const referenced = new Set(templateTexts().flatMap(({ text }) => tokensIn(text)));
+    // passing it; no default template carries it in text OR in `variables`).
+    // It stays registered for user bodies — the popover offers it and a
+    // custom body ref resolves at run time — which this static check cannot
+    // see. Every other var is alive through template text or a template's
+    // declared `variables` list (the popover offers exactly that list).
+    const USER_BODY_ONLY_VARS = new Set(['run.mode']);
+    const referenced = new Set([
+      ...templateTexts().flatMap(({ text }) => tokensIn(text)),
+      ...Object.values(DEFAULT_PROMPT_TEMPLATES).flatMap(tpl => tpl.variables),
+    ]);
     const dead = Object.values(PROMPT_VARS)
       .filter(def => !def.internal && !USER_BODY_ONLY_VARS.has(def.name) && !referenced.has(def.name))
       .map(def => def.name);

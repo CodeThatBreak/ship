@@ -19,6 +19,7 @@ await import('../../registry');
 const { PLAN_RESPONSE_JSON_SCHEMA, PlanResponse, withStepIds, PlanInput } = await import('./schema');
 const { PlanNode } = await import('./planNode');
 const { resolvePlanFailedRetryStatus, resolvePlanTurnPreviousStatus } = await import('./planRetryRevert');
+const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 const { NODE_STATUS } = await import('../../../constants/nodeStatus');
 import { assignTestDatabase, resetTestDatabase } from '../../../../../tests/helpers/testDatabase';
 
@@ -262,6 +263,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       {
         taskContext: () => 'TASK-1 context',
         taskLabel: () => 'task',
+        taskPromptVars: () => ({ 'task.context': 'TASK-1 context', 'task.type': 'task' }),
         execMode: () => 'cloud',
       } as unknown as FlowContextHelper
     );
@@ -272,6 +274,44 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     markdown: '# Plan (refined)',
     steps: [step('s1', 'First'), step('s2', 'Second')],
   };
+
+  it('previewPrompt provides every task var to the body', async () => {
+    const vars = {
+      'task.context': 'T-PV context',
+      'task.key': 'T-PV',
+      'task.summary': 'plan preview test',
+      'task.type': 'story',
+      'task.description': 'plan preview task description',
+      'task.status': 'open',
+      'task.priority': 'P2',
+      'task.issue_type': 'story',
+      'task.repo_url': 'https://git.example.com/repo.git',
+    };
+    const ctxHelper = {
+      taskContext: () => vars['task.context'],
+      taskLabel: () => vars['task.type'],
+      taskPromptVars: () => vars,
+      execMode: () => 'cloud',
+    } as unknown as FlowContextHelper;
+    const node = new PlanNode({} as NodeSupport, {} as AgentRunner, ctxHelper);
+    const body = TASK_PROMPT_VAR_NAMES.map(name => `${name}={{${name}}};`).join('\n');
+    const row = {
+      id: 'node_prev',
+      flowId: 'flow-1',
+      nodeKey: 'plan',
+      type: 'plan',
+      status: 'pending',
+      config: { prompt_body: body },
+    } as unknown as NodeRow;
+
+    const preview = await node.previewPrompt(ctx, row, {});
+    if (!preview) throw new Error('expected a plan preview');
+
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(preview.assembly.final, name).not.toContain(`{{${name}}}`);
+      expect(preview.assembly.final, name).not.toContain(`${name}=;`);
+    }
+  });
 
   it('reply-only turn: the reply comes back; NO artifact, no status change, no checklist event, no version', async () => {
     const { node, observ } = chatNode({ responses: [JSON.stringify({ reply: 'Answered: step 2 is blocked.' })] });

@@ -9,6 +9,7 @@ import { taskRegistry } from '../../../tasks/registry';
 import { untrustedData } from '../../../prompts/untrustedData';
 import { resolveRunMode } from '../../../utils/runMode';
 import { TASK_CONTEXT_CAP } from '../../../prompts/caps';
+import type { PromptVars } from '../../../prompts/vars/promptVars';
 import { branchNamer } from '../branchNamer';
 import type { ExecMode, FlowCtx } from './types/flowContext';
 import { DIFF_ATTRIBUTION } from '../../../facts/constants/diffFactMeta';
@@ -85,6 +86,30 @@ export class FlowContextHelper {
   /** The task provider's UI label for the flow's task type ("task" when unregistered). */
   taskLabel(ctx: FlowCtx): string {
     return taskRegistry.maybe(ctx.task.type)?.label ?? 'task';
+  }
+
+  /**
+   * The full `task.*` prompt vocabulary, shared by every built-in template's
+   * call sites (run and preview) so declaration and provision cannot drift.
+   * The description is untrusted provider content, fenced and capped;
+   * nullable row fields render as `''` when unset. `task.type` is the
+   * provider label; the ticket type rides `task.issue_type`.
+   */
+  taskPromptVars(ctx: FlowCtx): PromptVars {
+    const t = ctx.task;
+    return {
+      'task.context': this.taskContext(ctx),
+      'task.key': t.key,
+      'task.summary': t.summary,
+      'task.type': this.taskLabel(ctx),
+      'task.description': t.description
+        ? untrustedData({ source: 'task description', text: t.description, cap: TASK_CONTEXT_CAP }).text
+        : '',
+      'task.status': t.status ?? '',
+      'task.priority': t.priority ?? '',
+      'task.issue_type': t.issueType ?? '',
+      'task.repo_url': t.repoUrl ?? '',
+    };
   }
 
   /**

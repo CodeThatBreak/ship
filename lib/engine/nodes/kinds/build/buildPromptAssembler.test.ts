@@ -24,6 +24,7 @@ void nodeRegistry; // loaded for its eval-order side effect only (see note above
 const { BuildPromptAssembler } = await import('./buildPromptAssembler');
 const { BuildRunSupport } = await import('./buildRunSupport');
 const { planSteps } = await import('../../../runtime/planStepStore');
+const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 import type { FlowCtx } from '../../shared/nodeSharedExports';
 import { flowCtxHelper } from '../../shared/runContext';
 
@@ -34,14 +35,16 @@ async function seed(index: number, stepIds: string[]): Promise<{ flowId: string;
   const flowId = `flw_${index}`;
   const nodeId = `node_${index}`;
   await testRun(
-    `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+    `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority, description, repo_url) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
     taskId,
     'generic',
     `TST-${index}`,
     'assembler test',
     'open',
     'story',
-    'P2'
+    'P2',
+    'assembler task description',
+    'https://git.example.com/repo.git'
   );
   await testRun(
     `INSERT INTO flows (id, task_id, name, status, execution_mode, mr_branch, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
@@ -102,6 +105,8 @@ async function seed(index: number, stepIds: string[]): Promise<{ flowId: string;
       status: 'open',
       issueType: 'story',
       priority: 'P2',
+      description: 'assembler task description',
+      repoUrl: 'https://git.example.com/repo.git',
     },
   } as unknown as FlowCtx;
   return { flowId, ctx };
@@ -176,6 +181,26 @@ describe('BuildPromptAssembler — the one assembly path', () => {
     expect(configBody).toBe('My edited body');
     expect(assembly.body).toBe('My edited body');
     expect(assembly.final).toContain('My edited body');
+  });
+
+  it('provides the full task vocabulary to the body (the run and preview shared path)', async () => {
+    const s = await seed(76, []);
+    const body = TASK_PROMPT_VAR_NAMES.map(name => `${name}={{${name}}};`).join('\n');
+    const { assembly } = await assembler().assemble(
+      s.ctx,
+      {},
+      {
+        plan: '# plan',
+        promptOverride: body,
+        promptIsBody: true,
+        setupNote: null,
+      }
+    );
+
+    for (const name of TASK_PROMPT_VAR_NAMES) {
+      expect(assembly.final, `${name} did not render`).not.toContain(`{{${name}}}`);
+      expect(assembly.final, `${name} rendered empty`).not.toContain(`${name}=;`);
+    }
   });
 
   it('a plain prompt override resolves around the template and reports the trimmed body', async () => {

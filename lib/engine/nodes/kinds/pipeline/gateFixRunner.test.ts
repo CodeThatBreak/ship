@@ -10,6 +10,7 @@ import { PipelineInput } from './schema';
 await import('../../registry');
 const { GateFixRunner } = await import('./gateFixRunner');
 const { prompts } = await import('../../../prompts/promptLibrary');
+const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 
 const ctx = {
   flow: { id: 'flow_1', repoUrl: 'https://git.example.com/repo.git', executionMode: 'cloud' },
@@ -17,6 +18,21 @@ const ctx = {
 } as unknown as FlowCtx;
 
 const node = { id: 'node_1', nodeKey: 'pipeline' } as unknown as NodeRow;
+
+/** The full task vocabulary the shared builder provides at this call site. */
+const TASK_VARS = {
+  'task.context': 'T-1 context',
+  'task.type': 'story',
+  'task.key': 'T-1',
+  'task.summary': 'pipeline fix test',
+  'task.description': 'pipeline task description',
+  'task.status': 'open',
+  'task.priority': 'P2',
+  'task.issue_type': 'story',
+  'task.repo_url': 'https://git.example.com/repo.git',
+};
+const ctxHelperWith = (mode: 'local' | 'cloud') =>
+  ({ execMode: () => mode, taskPromptVars: () => TASK_VARS }) as unknown as FlowContextHelper;
 
 const makeRunner = (usage?: { model: string; inputTokens: number; outputTokens: number; costCents: number }) =>
   ({
@@ -83,7 +99,7 @@ describe('GateFixRunner usage artifacts', () => {
     const gate = new GateFixRunner(
       support,
       runner,
-      { execMode: () => 'cloud' } as unknown as FlowContextHelper,
+      ctxHelperWith('cloud'),
       makeGitHosts()
     );
 
@@ -109,7 +125,7 @@ describe('GateFixRunner usage artifacts', () => {
     const gate = new GateFixRunner(
       support,
       makeRunner(),
-      { execMode: () => 'cloud' } as unknown as FlowContextHelper,
+      ctxHelperWith('cloud'),
       makeGitHosts()
     );
 
@@ -138,7 +154,7 @@ describe('GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)', () =>
     const gate = new GateFixRunner(
       support,
       makeRunner(),
-      { execMode: () => 'local' } as unknown as FlowContextHelper,
+      ctxHelperWith('local'),
       makeGitHosts()
     );
 
@@ -150,6 +166,10 @@ describe('GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)', () =>
       expect(vars?.['run.branch']).toBe('fix/pipeline');
       expect(vars?.['ci.pipelineId']).toBe('42');
       expect(vars?.['dev.message']).toBe('');
+      for (const name of TASK_PROMPT_VAR_NAMES) {
+        expect(vars?.[name], name).toBeTypeOf('string');
+        expect(vars?.[name], name).not.toBe('');
+      }
     } finally {
       restore();
     }
@@ -161,7 +181,7 @@ describe('GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)', () =>
     const gate = new GateFixRunner(
       support,
       makeRunner(),
-      { execMode: () => 'cloud' } as unknown as FlowContextHelper,
+      ctxHelperWith('cloud'),
       makeGitHosts()
     );
 
@@ -181,7 +201,7 @@ describe('GateFixRunner fix prompt (pipeline-external-watch.md F2/F7/F8)', () =>
     const gate = new GateFixRunner(
       support,
       makeRunner(),
-      { execMode: () => 'cloud' } as unknown as FlowContextHelper,
+      ctxHelperWith('cloud'),
       makeGitHosts()
     );
 
