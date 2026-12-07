@@ -3,7 +3,7 @@
  * component so its render body stays the composition of state and handlers.
  */
 import { MarkerType, type Edge, type Node } from '@xyflow/react';
-import { START_NODE_TEMPLATE_ID } from '../../../draft';
+import { START_NODE_TEMPLATE_ID, type CanvasPosition } from '../../../draft';
 import type { EditorEdge, EditorNode } from '../../../types';
 import type { BuilderEdgeData } from '../BuilderEdgeView';
 import type { BuilderNodeData } from '../BuilderNodeView';
@@ -59,6 +59,9 @@ export interface FlowEdgesInput {
   selectedEdgeIndex: number | null;
   readonly: boolean;
   edgeProblems?: Record<number, string>;
+  /** edge index → the chip's canvas point (edgeLabelPositions), so chips in the
+   *  gaps between cards instead of under them */
+  labelPositions?: Record<number, CanvasPosition>;
   onEdgeOpen: (index: number) => void;
 }
 
@@ -78,7 +81,13 @@ export function toFlowEdges(input: FlowEdgesInput): FlowEdge[] {
         height: 16,
       },
       deletable: !input.readonly,
-      data: { edge: e, selected, problem: input.edgeProblems?.[i], onOpen: input.onEdgeOpen },
+      data: {
+        edge: e,
+        selected,
+        problem: input.edgeProblems?.[i],
+        labelPosition: input.labelPositions?.[i],
+        onOpen: input.onEdgeOpen,
+      },
     };
   });
 }

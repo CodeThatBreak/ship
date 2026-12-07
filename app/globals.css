@@ -141,6 +141,7 @@
 
   --font-sans: var(--font);
   --font-mono: var(--mono);
+  --font-brand: var(--font-wordmark);
 }
 
 * {

@@ -8,6 +8,7 @@ import { APP_ROUTES } from '@/constants/routes';
 import { pickActiveNavHref } from './utils/activeNavHref';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
+import { AppMark } from './AppMark';
 import { APP_SHELL } from './constants/shell';
 
 type NavItem = {
@@ -58,14 +59,10 @@ export const AppSidebar = () => {
       <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
         <Link
           href={APP_ROUTES.TASKS}
-          className="flex items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
-          <span className="grid size-7 shrink-0 place-items-center rounded-md bg-foreground text-[15px] text-background">
-            <Workflow size={14} strokeWidth={2.2} />
-          </span>
-          <span className="text-[13.5px] font-semibold tracking-tight text-sidebar-foreground">
-            {APP_SHELL.PRODUCT_NAME}
-          </span>
+          <AppMark size={30} />
+          <span className="font-brand text-2xl">{APP_SHELL.PRODUCT_NAME}</span>
         </Link>
       </div>
 

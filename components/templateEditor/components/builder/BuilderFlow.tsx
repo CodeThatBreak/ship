@@ -8,7 +8,7 @@
  * watermark is hidden via proOptions). The provider wrapper lives in
  * BuilderCanvas.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Background, Panel, ReactFlow, type Connection } from '@xyflow/react';
 import '@xyflow/react/dist/style.css';
 import type { EditorEdge, EditorNode } from '../../types';
@@ -24,6 +24,7 @@ import { useFlowElements } from './hooks/useFlowElements';
 import { useFlowChanges } from './hooks/useFlowChanges';
 import { FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM } from './constants/canvasTuning';
 import type { FlowEdge, FlowNode } from './utils/flowElements';
+import { edgeLabelPositions } from '../../layout';
 
 export interface BuilderCanvasProps {
   nodes: EditorNode[];
@@ -88,7 +89,13 @@ export function BuilderFlow(props: BuilderCanvasProps) {
     return () => window.removeEventListener('pointerdown', dismiss);
   }, [nodeMenu]);
 
-  const { rfNodes, rfEdges } = useFlowElements(props, measured);
+  // keep each edge's chip in a gap between cards (the dagre midpoint of a
+  // rank-skipping edge lands on the card in between)
+  const labelPositions = useMemo(
+    () => edgeLabelPositions(props.nodes, props.edges, props.positions, measured),
+    [props.nodes, props.edges, props.positions, measured]
+  );
+  const { rfNodes, rfEdges } = useFlowElements({ ...props, labelPositions }, measured);
   const { onNodesChange, onEdgesChange } = useFlowChanges({
     adopt,
     forget,

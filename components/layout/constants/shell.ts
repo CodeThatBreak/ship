@@ -1,3 +1,3 @@
 export const APP_SHELL = {
-  PRODUCT_NAME: 'DevFlow',
+  PRODUCT_NAME: 'devFlow',
 } as const;

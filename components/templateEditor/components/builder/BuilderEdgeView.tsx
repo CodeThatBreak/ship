@@ -16,6 +16,9 @@ export type BuilderEdgeData = {
   /** the static linter's problem for this edge's condition (Phase 5) — the
    *  label chip renders amber (warning) with the message in its tooltip */
   problem?: string;
+  /** where the chip should sit (edgeLabelPositions) — a clear gap along the
+   *  edge rather than its midpoint, which can land on an intermediate card */
+  labelPosition?: { x: number; y: number };
   onOpen: (index: number) => void;
 };
 
@@ -31,7 +34,9 @@ export function BuilderEdgeView({
   markerEnd,
 }: EdgeProps<Edge<BuilderEdgeData>>) {
   const d = data;
-  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const [path, midX, midY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const labelX = d?.labelPosition?.x ?? midX;
+  const labelY = d?.labelPosition?.y ?? midY;
   const selected = d?.selected;
   const isLoop = d?.edge.kind === 'loop';
   const chip = d?.edge.label ?? d?.edge.condition;

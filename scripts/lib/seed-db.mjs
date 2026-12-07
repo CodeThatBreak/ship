@@ -23,6 +23,9 @@ export const DEMO_DB_NAME = 'devflow';
 /** Test database — disposable, truncated by the test harness; allowed for dev. */
 export const TEST_DB_NAME = 'devflow_test';
 
+/** Throwaway fake-data database built by scripts/seed-screenshot-db.mjs — allowed for screenshots/demos. */
+export const SCREENSHOT_DB_NAME = 'devflow_screenshot';
+
 /** Production database — never a seed/migration target. */
 export const PROD_DB_NAME = 'devflow_prod';
 
@@ -67,10 +70,10 @@ export function resolveSeedUrl(options = {}) {
     );
     process.exit(1);
   }
-  if (!allowNonDemo && name !== DEMO_DB_NAME && name !== TEST_DB_NAME) {
+  if (!allowNonDemo && name !== DEMO_DB_NAME && name !== TEST_DB_NAME && name !== SCREENSHOT_DB_NAME) {
     console.error(
       `Refusing to seed database "${name}".\n` +
-        `Only the demo database (${DEMO_DB_NAME}) or the disposable test database (${TEST_DB_NAME}) is allowed.\n` +
+        `Only the demo (${DEMO_DB_NAME}), test (${TEST_DB_NAME}), or screenshot (${SCREENSHOT_DB_NAME}) database is allowed.\n` +
         `Point DATABASE_URL there, or pass ${ALLOW_NON_DEMO_FLAG} (dangerous).`
     );
     process.exit(1);
