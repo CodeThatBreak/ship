@@ -1,12 +1,14 @@
 'use client';
-import { ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { DisclosureHeader } from './DisclosureHeader';
 
 /**
  * One collapsible reference block (built-in body / locked rules / contract /
  * assembled preview): header row with the char count, read-only pre when open.
+ * The header stays clickable under the configurator's disabled fieldset, so
+ * locked templates can still be inspected.
  */
-export function LockedBlock({
+export const LockedBlock = ({
   title,
   badge,
   open,
@@ -23,23 +25,16 @@ export function LockedBlock({
   note?: string;
   /** the built-in body — informational, not engine-locked */
   muted?: boolean;
-}) {
+}) => {
   return (
     <div className="border border-border rounded-lg px-3 py-2 grid gap-1.5">
-      <button
-        type="button"
-        className="flex items-center gap-2 text-left cursor-pointer select-none"
-        onClick={onToggle}
-        aria-expanded={open}
-      >
-        <ChevronDown
-          size={13}
-          className={cn('text-muted-foreground transition-transform shrink-0', open && 'rotate-180')}
-        />
-        <span className="text-[11.5px] font-medium text-muted-foreground">{title}</span>
-        {badge && <span className="inline-flex items-center gap-1 text-[10.5px] text-muted-foreground">{badge}</span>}
-        <span className="ml-auto text-[11px] text-muted-foreground">{text.length.toLocaleString()} chars</span>
-      </button>
+      <DisclosureHeader
+        label={title}
+        badge={badge}
+        meta={`${text.length.toLocaleString()} chars`}
+        open={open}
+        onToggle={onToggle}
+      />
       {open && (
         <div className="grid gap-1">
           {note && <span className="text-[11px] text-muted-foreground">{note}</span>}
@@ -55,4 +50,4 @@ export function LockedBlock({
       )}
     </div>
   );
-}
+};

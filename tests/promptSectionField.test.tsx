@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import '@/tests/setupDom';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import {
@@ -92,6 +92,23 @@ describe('PromptSectionField', () => {
 
     await user.click(screen.getByRole('button', { name: /Run data · re-fetched every run \(2\/2\)/ }));
     expect(screen.getByText(/Comments:\s*\{\{mr\.comments\}\}/)).toBeInTheDocument();
+  });
+
+  it('the collapsible sections open even inside a disabled fieldset (locked templates)', () => {
+    render(
+      <fieldset disabled>
+        <PromptSectionField field={field} value={undefined} section={section} onBodyChange={vi.fn()} />
+      </fieldset>
+    );
+
+    // locked templates can't be edited, but the reference blocks stay readable
+    // (fireEvent — user-event refuses ALL pointer events under a disabled
+    // fieldset, while browsers only disable the form controls inside it)
+    fireEvent.click(screen.getByRole('button', { name: /Variables · appended at run time/ }));
+    expect(screen.getByText('{{dev.message}}')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /Run data · re-fetched every run \(1\/2\)/ }));
+    expect(screen.getByText(/Diff:\s*\{\{mr\.diff\}\}/)).toBeInTheDocument();
   });
 
   it('a body-only template (no data blocks) renders no run-data row', () => {
