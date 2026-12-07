@@ -48,6 +48,14 @@ The middle tier for defs whose runs go through the agent runner — membership i
 - `converse()` — read-only follow-up on the existing agent (`followUpOn`); never changes node status, artifacts, or checklists, and declines when no agent exists yet.
 - `turn()` — the chat entry the engine's `sendChat` dispatches to. A turn whose agent declined (`agent_reported`) is not a failure: the reason becomes the reply and the `chatRefine` claim is reverted to the pre-claim status, so a question never fails the node. Every other throw still reaches `BgRunner` and fails it through `stageError`.
 
+#### Reply-envelope semantics (`AgentReplySignal`)
+
+The reply envelope (`{"reply": {"message": …}}`, `AgentReplySignal` — the bidirectional sibling of the error envelope) rides all three surfaces. The shared pipeline emits the typed `agent_replied` event, never retries, and rethrows the signal:
+
+- `execute()` catches it: a refinable kind (`capabilities.refinable === true`) **holds** — the outcome lands through `applyOutcome`'s waiting branch as ONE transaction (`input_request` artifact, the attempt-fenced `agentInputWait` transition `running → waiting` with a null deadline, the assistant chat message, the lifecycle event); a non-refinable kind (decision) keeps the failure mapping with the question as the reason.
+- `turn()` reverts: a REFINE turn's reply never holds — the turn marks its per-turn ctx with `turnClaim`, `execute()`'s catch rethrows refine-turn signals to `turn()`'s branch, which reverts the claim and returns the message as the reply. A prompt-as-body FIRST turn (pre-claim status pending/failed) and the auto run hold instead.
+- `recover()` replays: a recorded result that parses as the reply envelope replays the hold (`replayReplyEnvelope`), covering the restart window between agent-finish and the hold transition — not a `manual` recovery.
+
 ### `NodeRegistry` (`nodes/registry.ts`)
 
 - `registerBuiltins()` registers the six builtin defs: `start`, `plan`, `build`, `pipeline`, `review`, `resolve` (`constants/nodeKeys.ts`).

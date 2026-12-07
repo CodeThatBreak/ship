@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { AGENT_ERROR_ENVELOPE_EXAMPLE, AGENT_ERROR_ENVELOPE_KEY, type AgentOutputErrorCode } from './constants';
+import { AGENT_REPLY_ENVELOPE_EXAMPLE } from '../replyEnvelope/replyEnvelopeExports';
 import { AgentErrorEnvelopeSchema, AgentOutputErrorDetailSchema } from './schema';
 import type { AgentOutputErrorDetail, AgentOutputErrorInput, AgentReportedError } from './types';
 import { responseExcerpt } from './utils/responseExcerpt';
@@ -42,21 +43,35 @@ export class AgentOutputError extends Error {
 
   // ── the agent-facing half of the standard ─────────────────────────────────
   // Two directions: what we tell the agent (the prompt directive carrying the
-  // schema and the error envelope), and what we accept back from it (the
-  // envelope it answers with when it cannot comply).
+  // schema, the reply envelope, and the error envelope), and what we accept
+  // back from it (the envelope it answers with — a reply or a cannot-comply
+  // self-report).
 
   /**
    * The response-format directive json-output agent prompts are appended with:
-   * the schema the response must satisfy, and the standard error envelope as
-   * the agent's escape hatch — so a blocked agent can convey why instead of
-   * producing garbage output we would only fail on a second later.
+   * the schema the response must satisfy, the reply envelope — the agent's
+   * bidirectional escape hatch for needing something from the developer (a
+   * missing detail, a clarification, a choice it should not make alone) or
+   * for answering the developer's question instead of producing contract
+   * output — and, narrowed to genuine impossibility, the error envelope.
+   * The reply instruction precedes the error instruction: asking and
+   * answering are the common cases; giving up is the narrow one. The error
+   * clause covers only "the task itself cannot be achieved — the request is
+   * impossible or contradicts itself", not mere missing input or ambiguity
+   * (those belong in the reply envelope now).
    *
    * `shape` names the top-level JSON shape the contract expects — `"object"`
    * (the default; every existing call site) or `"array"` (the review comment
-   * list). The object path's bytes are frozen: plan/resolve/agent retry
-   * prompts are compared against them. Only the "one JSON …" noun changes for
-   * array contracts; the schema block and the error-envelope instruction are
-   * identical for both.
+   * list). Only the "one JSON …" noun changes for array contracts; the
+   * schema block and both envelope instructions are identical for both. When
+   * `outputSchema` is null the schema line is dropped and the numbering
+   * compacts (reply = item 2, error = item 3).
+   *
+   * The directive's bytes are pinned by tests that compare against
+   * `directive()` itself (e.g. `generatedDirectives.test.ts`,
+   * `planPrompt.test.ts`): changing the copy here intentionally shifts every
+   * generated prompt, and those tests keep pinning the byte-identity rather
+   * than holding independent frozen strings.
    */
   static directive(outputSchema: unknown, shape: 'object' | 'array' = 'object'): string {
     const noun = shape === 'array' ? 'array' : 'object';
@@ -64,11 +79,16 @@ export class AgentOutputError extends Error {
       outputSchema == null
         ? ''
         : `\n  2. It must satisfy this JSON Schema:\n${JSON.stringify(outputSchema, null, 2).replace(/^/gm, '     ')}\n`;
+    // with no schema block the numbering compacts: reply = item 2, error = 3
+    const replyNumber = outputSchema == null ? 2 : 3;
+    const errorNumber = outputSchema == null ? 3 : 4;
     return (
       `RESPONSE FORMAT\n` +
       `  1. Your entire response must be exactly one JSON ${noun} — no prose before or after.\n` +
       schemaBlock +
-      `  3. If you cannot produce JSON that satisfies the contract — the request is missing input, ambiguous, or impossible — respond instead with this error envelope, exactly:\n` +
+      `  ${replyNumber}. If you can complete the task but need something from the developer first — a missing detail, a clarification, or a choice you should not make alone — or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:\n` +
+      `     ${AGENT_REPLY_ENVELOPE_EXAMPLE}\n` +
+      `  ${errorNumber}. Only if the task itself cannot be achieved — the request is impossible or contradicts itself — respond with the error envelope instead:\n` +
       `     ${AGENT_ERROR_ENVELOPE_EXAMPLE}\n`
     );
   }

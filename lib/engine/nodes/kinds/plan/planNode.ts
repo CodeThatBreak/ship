@@ -28,6 +28,7 @@ import {
 import { nodeSupport } from '@/lib/composition/container';
 import { PlanInput, PlanOutput } from './schema';
 import { AgentOutputError, AGENT_OUTPUT_ERROR } from '../../shared/agent/outputError/outputErrorExports';
+import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelopeExports';
 import { firstViolation } from '../../shared/agent/outputError/utils/firstViolation';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { RecoveryResult } from '../../shared/types/recovery';
@@ -46,6 +47,7 @@ import { resolvePlanTurnPreviousStatus } from './planRetryRevert';
 import { PlanStore } from './planStore';
 import { PlanContextBlocks } from './planContext';
 import { PlanPromptBuilder } from './planPrompt';
+import { replayReplyEnvelope } from '../../shared/utils/replayReplyEnvelope';
 import { PlanOutputContract } from './planContract';
 import { PlanTriggerPlanner } from './planTriggerPlanner';
 import { planBootstrapTurnInput } from './utils/bootstrapTurnInput';
@@ -315,6 +317,13 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         return { reply: '', outcome: null };
       }
       const revert = (status: string) => this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', status));
+      if (e instanceof AgentReplySignal) {
+        // the bidirectional reply envelope (D10): the agent answered the
+        // developer's question instead of producing the plan contract — the
+        // turn reverts and the message is the reply, like agent_reported
+        await revert(previousStatus ?? 'awaiting_approval');
+        return { reply: e.reply.message, outcome: null };
+      }
       if (e instanceof AgentOutputError && e.code === AGENT_OUTPUT_ERROR.AGENT_REPORTED) {
         await revert(previousStatus ?? 'awaiting_approval');
         return { reply: e.detail.reported?.reason ?? e.detail.message, outcome: null };
@@ -370,6 +379,16 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
     }
 
     if (!recorded.planTurnKind) {
+      // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
+      const replayed = await replayReplyEnvelope({
+        applyOutcome: (c, o, opts) => this.applyOutcome(c, o, opts),
+        ctx,
+        node,
+        result,
+        note: `recovered: ${note}`,
+        label: this.label,
+      });
+      if (replayed) return replayed;
       return { kind: 'manual', reason: 'the recorded input has no plan turn to replay' };
     }
 

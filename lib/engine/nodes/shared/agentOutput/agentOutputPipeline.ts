@@ -5,6 +5,7 @@ import type { NodeSupport } from '../nodeSupport';
 import { nodeSupport } from '@/lib/composition/container';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../agent/outputError/outputErrorExports';
+import { AgentReplySignal } from '../agent/replyEnvelope/replyEnvelopeExports';
 import { RETRYABLE_OUTPUT_ERRORS } from './constants/agentOutput';
 
 /**
@@ -19,8 +20,10 @@ import { RETRYABLE_OUTPUT_ERRORS } from './constants/agentOutput';
  * never a fabricated value) and 4's spirit (failures are typed and loud).
  *
  * Must never: fabricate a default output, retry `agent_reported` (the agent's
- * own reason goes to the user, not back to the agent), or swallow a
- * non-`AgentOutputError` throw — those belong to the kind's execution path.
+ * own reason goes to the user, not back to the agent), retry or swallow an
+ * `AgentReplySignal` (the agent's reply goes to the node's chat, not back for
+ * another attempt), or swallow a non-`AgentOutputError` throw — those belong
+ * to the kind's execution path.
  */
 
 export class AgentOutputPipeline {
@@ -32,7 +35,9 @@ export class AgentOutputPipeline {
    * when the budget is exhausted, the failure is not retryable, or the agent
    * self-reported — after emitting the matching typed event
    * (`output_retry` / `output_exhausted` / `agent_reported`). The success
-   * event is the kind's own lifecycle outcome.
+   * event is the kind's own lifecycle outcome. An {@link AgentReplySignal}
+   * from `validate` emits `agent_replied` and is rethrown untouched — the
+   * agent's reply goes to the node's chat, never retried.
    */
   async run<R>(req: AgentOutputRequest<R>): Promise<R> {
     let text = req.text;
@@ -41,6 +46,15 @@ export class AgentOutputPipeline {
       try {
         value = await req.validate(text);
       } catch (e: unknown) {
+        if (e instanceof AgentReplySignal) {
+          // the agent's reply: its message goes to the node's chat, not back
+          // to the agent for another attempt — the signal itself propagates
+          // to the kind's execution path (never retried, never swallowed)
+          await this.emit(req, EVENT_KIND.AGENT_REPLIED, `${req.label}: the agent replied (waiting for the developer) — ${e.reply.message}`, {
+            message: e.reply.message,
+          });
+          throw e;
+        }
         if (!(e instanceof AgentOutputError)) throw e;
         if (e.code === AGENT_OUTPUT_ERROR.AGENT_REPORTED) {
           // the agent's escape hatch: its reason IS the failure — conveyed to

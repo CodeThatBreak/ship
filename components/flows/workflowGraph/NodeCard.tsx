@@ -7,6 +7,7 @@ import { FLOW_STATUS } from '@/constants/flow';
 import { iconFor } from './icons';
 import type { NodePosition } from './GraphEdges';
 import { H, STATUS, W, statusLabel } from './graphLayout';
+import { waitingStatusCopy } from '../utils/nodeWaitState';
 
 /** One compact, status-aware node card on the original DAG canvas. */
 export function WorkflowNodeCard({
@@ -70,7 +71,7 @@ export function WorkflowNodeCard({
             className={cn('size-1 shrink-0 rounded-full', cardColor.bar, isRunning && 'motion-safe:animate-pulse')}
           />
           <span className="truncate">
-            {statusLabel(node.status, isRunning)}
+            {node.status === FLOW_STATUS.WAITING && !isRunning ? waitingStatusCopy(node) : statusLabel(node.status, isRunning)}
             {latestVersion !== undefined ? ` · v${latestVersion}` : ''}
           </span>
         </span>

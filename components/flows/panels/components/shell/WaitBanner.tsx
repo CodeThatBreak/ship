@@ -1,12 +1,15 @@
 'use client';
 import { useState } from 'react';
-import { Check, CircleAlert, Clock, Copy, Loader2, type LucideIcon } from 'lucide-react';
+import { Check, CircleAlert, Clock, Copy, Loader2, MessageCircleQuestion, type LucideIcon } from 'lucide-react';
 import type { FlowData, Node } from '@/types/flow';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { apiFetch } from '@/hooks/localApiToken';
+import { isWaitingForInput } from '../../../utils/nodeWaitState';
 
 type CopyState = 'idle' | 'loading' | 'copied' | 'error';
+
+const INPUT_HOLD_COPY = 'The agent asked a question — reply in the chat to continue.';
 
 const COPY_LABEL: Record<CopyState, string> = {
   idle: 'Copy curl example',
@@ -62,6 +65,17 @@ export function WaitBanner({ flow, node }: { flow?: FlowData; node: Node }) {
   };
 
   const CopyIcon = COPY_ICON[copyState];
+
+  // the input hold is not an event wait: its notice points at the chat rail,
+  // where the question and the reply live (agent-converse-input-wait §3.8)
+  if (isWaitingForInput(node)) {
+    return (
+      <Alert className="mb-3.5">
+        <MessageCircleQuestion size={16} className="shrink-0" />
+        <span className="flex-1 text-[12.5px] text-muted-foreground">{INPUT_HOLD_COPY}</span>
+      </Alert>
+    );
+  }
 
   return (
     <Alert className="mb-3.5">

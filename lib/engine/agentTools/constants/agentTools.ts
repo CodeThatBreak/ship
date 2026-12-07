@@ -62,7 +62,7 @@ export const AGENT_TOOL_DESCRIPTORS: Record<AgentToolName, ToolDescriptor> = {
   [AGENT_TOOL.REPORT_FAILURE]: {
     name: AGENT_TOOL.REPORT_FAILURE,
     description:
-      'report_failure — {"reason": "…", "detail": "…"} fails this node with your reason. Use it when you cannot complete the work; never claim success you do not have.',
+      'report_failure — {"reason": "…", "detail": "…"} fails this node with your reason. Use it (or the output_error envelope) ONLY when the work cannot be done at all — never claim success you do not have. To ask the developer something (a missing detail, a clarification, a choice you should not make alone) or to answer their question, answer with the reply envelope {"reply": {"message": "…"}} instead.',
   },
   [AGENT_TOOL.CREATE_CHANGE_REQUEST]: {
     name: AGENT_TOOL.CREATE_CHANGE_REQUEST,

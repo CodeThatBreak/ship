@@ -22,10 +22,12 @@ import { effectiveAgentTools, recordedRunToolPolicy } from './runToolPolicy';
 import { hasRunUsage, runUsagePayload } from '../../usage/runUsagePayload';
 import { hasTranscript } from '../../transcript/transcriptPayload';
 import type { NodeRunStatus } from '../../../../constants/flow';
-import { FLOW_STATUS } from '../../../../constants/flow';
+import { FLOW_STATUS, NODE_RUN_STATUS } from '../../../../constants/flow';
 import type { NodeRow } from '../../../db/rows';
 import { RunSupersededError } from '../../errors/runSupersededError';
 import { AGENT_OUTPUT_ERROR, AgentOutputError } from './agent/outputError/outputErrorExports';
+import { AgentReplySignal } from './agent/replyEnvelope/replyEnvelopeExports';
+import { inputWaitEvent } from './utils/applyInputWait';
 import { toStatusOf } from '../../runtime/transitions/utils/transitionLookup';
 
 /**
@@ -101,13 +103,40 @@ export abstract class AgentRunNode<
    * (the pipeline already emitted the typed `agent_reported` event, and it is
    * never retried: the agent said it cannot comply), and the claim is reverted
    * to the pre-claim status so the node is exactly as conversable as before.
+   *
+   * The reply signal is the sibling case: the agent answered the developer's
+   * question through the bidirectional reply envelope instead of re-producing
+   * output (D10 — a refine message may be a QUESTION about the agent's work).
+   * A question never holds anything in a turn: the claim simply landed no
+   * outcome, so the handling is identical — revert to the pre-claim status,
+   * return the agent's message as the turn's reply.
+   *
+   * This branch is only reachable because the turn marks its ctx before
+   * dispatching: `execute()`'s reply catch rethrows the signal for a REFINE
+   * turn (R7 — a claim on a node with published output, or a failed node WITH
+   * output, reverts here), while a prompt-as-body FIRST turn (R10 — the
+   * answer must ride as feedback NEXT TO the recorded prompt, never replace
+   * it) and the auto run hold instead. The marker is per-turn: `sendChat`
+   * builds a fresh ctx per turn, so it can never leak across turns.
+   *
    * Every other throw still fails the node — a genuine harness or contract
    * error must stay loud.
    */
   async turn(ctx: FlowCtx, content: string, opts?: ChatTurnOpts): Promise<string> {
+    // the R7/R10 split marker (§3.4): this turn is a CHAT claim, not an auto
+    // run — `execute()`'s reply catch reads it to rethrow refine-turn signals
+    // to this branch. Per-turn ctx: the marker dies with the turn.
+    ctx.turnClaim = { previousStatus: opts?.previousStatus ?? null };
     try {
       return await this.chat(ctx, content, opts?.model);
     } catch (e: unknown) {
+      if (e instanceof AgentReplySignal) {
+        // same contract as agent_reported: the reply is the turn's answer, the
+        // claim reverts so the node stays exactly as conversable as before
+        if (opts?.previousStatus == null) throw e;
+        await this.revertUnlandedTurn(ctx, opts.previousStatus);
+        return e.reply.message;
+      }
       if (!(e instanceof AgentOutputError) || e.code !== AGENT_OUTPUT_ERROR.AGENT_REPORTED) throw e;
       // without the pre-claim status there is no target to hand the claim back
       // to (the retry-replay path calls turn() without one) — the turn cannot
@@ -151,9 +180,17 @@ export abstract class AgentRunNode<
    * node has published an output, turns are refine feedback on that output.
    * A failed node with no output is still a first turn (the retry is a
    * fresh run).
+   *
+   * `claimedStatus` is the PRE-CLAIM status a turn carried in its marker
+   * (agent-converse-input-wait §3.4/R10): the `chatRefine` claim flips the
+   * row to `running` before the turn's run starts, so the live status can
+   * never read pending/failed — a turn-claimed run must test the pre-claim
+   * status to recognize its first turn. Omitted (the kind call sites), the
+   * live row decides as before.
    */
-  protected isFirstTurn(node: NodeRow): boolean {
-    return node.output == null && (node.status === FLOW_STATUS.PENDING || node.status === FLOW_STATUS.FAILED);
+  protected isFirstTurn(node: NodeRow, claimedStatus?: string | null): boolean {
+    const status = claimedStatus === undefined ? node.status : claimedStatus;
+    return node.output == null && (status === FLOW_STATUS.PENDING || status === FLOW_STATUS.FAILED);
   }
 
   async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
@@ -210,6 +247,28 @@ export abstract class AgentRunNode<
    * declarative kind compiled from its effective merged config: forwarded to
    * `applyOutcome` so the persistence parse and the authority's terminal
    * check validate the SAME contract the prompt directive and shaping did.
+   *
+   * Reply-envelope semantics (agent-converse-input-wait §3.3, locked decision
+   * D5): when the run's outcome application throws the reply signal, a
+   * REFINABLE kind holds durably — the `waiting` outcome rides the SAME
+   * side-channel wrapping the terminal tail uses (usage/transcript) and lands
+   * through `applyOutcome`'s hold batch (the `input_request` artifact, the
+   * attempt-fenced `agentInputWait` transition, the assistant chat message,
+   * the lifecycle event — ONE transaction; no `addNodeMessage` here, the hold
+   * batch owns the message). The pipeline already emitted `agent_replied` and
+   * never retried. A non-refinable kind (case R6 — e.g. decision, a kind
+   * chat cannot resume) keeps the chat+failure mapping: the question lands in
+   * the node's chat and the signal re-throws mapped to the standard
+   * `agent_reported` failure.
+   *
+   * A turn-claimed run (the `turnClaim` marker `turn()` leaves on the
+   * per-turn ctx) splits further (§3.4): a REFINE turn's reply signal is
+   * rethrown so `turn()`'s branch reverts the claim and answers with the
+   * message (R7 — a question never holds anything in a turn), while a
+   * prompt-as-body FIRST turn holds — the recorded prompt must survive next
+   * to the answer (R10). The first-turn test reads the pre-claim status off
+   * the marker: the `chatRefine` claim flipped the row to `running` before
+   * this run started, so the live row cannot tell a first turn from a refine.
    */
   protected async execute(
     ctx: FlowCtx,
@@ -263,7 +322,55 @@ export abstract class AgentRunNode<
       const { result, usage, transcript } = await this.runner.executeRun(ctx, node.id, start, opts.label, {
         attemptId: attemptId ?? undefined,
       });
-      const outcome = await opts.finalize(result);
+      // the wrap covers finalize ONLY — the outer catch keeps handling
+      // RunSupersededError from the run/applyOutcome path, and this branch
+      // must never swallow it (reply signal → hold or the R6 chat+failure
+      // mapping, per capabilities.refinable)
+      let outcome: RunOutcome;
+      try {
+        outcome = await opts.finalize(result);
+      } catch (e: unknown) {
+        if (!(e instanceof AgentReplySignal)) throw e;
+        // R7 (§3.4): a REFINE turn's question never holds — rethrow so
+        // turn()'s branch reverts the claim and answers with the message.
+        // A prompt-as-body first turn (isFirstTurn against the PRE-CLAIM
+        // status — R10: the answer must ride as feedback NEXT TO the
+        // recorded prompt, never replace it) and the auto run proceed to
+        // the hold/mapping below.
+        if (ctx.turnClaim != null && !this.isFirstTurn(node, ctx.turnClaim.previousStatus)) throw e;
+        if (this.capabilities.refinable !== true) {
+          // case R6 (non-refinable — chat cannot resume the kind): the
+          // agent's question is the one thing that must survive the mapped
+          // failure — it lands in the node's chat before the error re-throws
+          await this.support.addNodeMessage(ctx.flow.id, this.key, e.reply.message);
+          throw new AgentOutputError({
+            code: AGENT_OUTPUT_ERROR.AGENT_REPORTED,
+            label: opts.label,
+            message: `${opts.label}: ${e.reply.message}`,
+            issues: [],
+            reported: { reason: e.reply.message },
+            response: e.response,
+          });
+        }
+        // the durable hold (D5, §3.3): the SAME side-channel wrapping the
+        // terminal tail uses — usage/transcript ride the hold batch — and
+        // `applyOutcome`'s waiting branch lands it (artifact, fenced
+        // transition, the assistant chat message, event — ONE transaction).
+        // The pipeline already emitted `agent_replied` and never retried.
+        const waiting: RunOutcome = {
+          status: NODE_RUN_STATUS.WAITING,
+          output: {},
+          event: inputWaitEvent(opts.label),
+          reply: e.reply.message,
+        };
+        const withUsage = this.withRunUsage(waiting, usage);
+        const withTranscript: RunOutcome = hasTranscript(transcript) ? { ...withUsage, transcript } : withUsage;
+        return await this.applyOutcome(ctx, withTranscript, {
+          fenceSuperseded: Boolean(attemptId),
+          attemptId,
+          outputSchema: opts.outputSchema,
+        });
+      }
       // Task 21: the run's token/cost usage rides the outcome as a side-channel —
       // `applyOutcome` persists it as a `usage` artifact inside the terminal
       // batch (Invariant F2). A run that reported no usage attaches nothing.

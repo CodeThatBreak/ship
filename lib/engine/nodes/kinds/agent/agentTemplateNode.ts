@@ -37,6 +37,7 @@ import { prepareAgentStart } from './agentStartContext';
 import { resolveSecretContext } from './secretRefs';
 import { agentFactOptions } from './agentFactOptions';
 import { appendRunBlock } from '../../shared/promptBlocks';
+import { replayReplyEnvelope } from '../../shared/utils/replayReplyEnvelope';
 
 export type { AgentDef };
 
@@ -323,6 +324,16 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
     if (result.status !== 'finished') {
       return { kind: 'manual', reason: `the agent run ended with ${result.status}` };
     }
+    // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
+    const replayed = await replayReplyEnvelope({
+      applyOutcome: (c, o, opts) => this.applyOutcome(c, o, opts),
+      ctx,
+      node,
+      result,
+      note,
+      label: this.label,
+    });
+    if (replayed) return replayed;
     try {
       const cfg = this.runConfig(await this.nodeConfig(ctx));
       const contract = agentOutputContract(cfg, this.label);

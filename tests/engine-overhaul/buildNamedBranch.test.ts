@@ -20,7 +20,7 @@
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
  */
-import { testGet, testRun } from '@/tests/helpers/rawTestDb';
+import { testAll, testGet, testRun } from '@/tests/helpers/rawTestDb';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
 import { FlowHarness, until } from '../helpers/flowHarness';
@@ -364,6 +364,48 @@ describe('recovery branch preference (build-standalone-flows.md C8)', () => {
     // the existing selection (reported branch) took over — the retry path's
     // guard is where the fact miss surfaces typed
     expect(await flowMrBranch(flowId)).toBe('agent/reported');
+  }, 15_000);
+
+  test('a recorded reply envelope replays the hold — waiting with the question, no branch state derived from a reply (R5)', async () => {
+    const branch = nextBranch();
+    const flowId = await seedOrphanedBuild(branch, `${branch}-git`);
+    const QUESTION = 'should I base the build on the named branch?';
+
+    await recoverOrphan(flowId, {
+      status: 'finished',
+      result: JSON.stringify({ reply: { message: QUESTION } }),
+    });
+
+    await until(
+      async () => (await harness.nodeStatus(flowId, 'build')) === NODE_STATUS.WAITING,
+      'the orphaned build to rest at waiting',
+      10_000
+    );
+    // the agent asked instead of producing the diff — no branch/MR state was
+    // derived from the reply text
+    expect(await flowMrBranch(flowId)).toBeNull();
+    expect(await harness.nodeOutput(flowId, 'build')).toBeNull();
+    const buildNodeId = (
+      await testGet<{ id: string }>(`SELECT id FROM nodes WHERE flow_id=$1 AND node_key='build'`, flowId)
+    )?.id;
+    if (!buildNodeId) throw new Error('fixture: no build node row');
+    const artifact = await testGet<{ kind: string; content: string }>(
+      `SELECT kind, content FROM artifacts WHERE node_id=$1 ORDER BY version DESC LIMIT 1`,
+      buildNodeId
+    );
+    expect(artifact?.kind).toBe('input_request');
+    expect(JSON.parse(artifact?.content ?? '')).toEqual({ message: QUESTION });
+    expect(
+      await testGet<{ role: string; thread: string | null; content: string }>(
+        `SELECT role, thread, content FROM messages WHERE flow_id=$1`,
+        flowId
+      )
+    ).toEqual({ role: 'assistant', thread: null, content: QUESTION });
+    const lifecycle = await testAll<{ message: string }>(
+      `SELECT message FROM events WHERE node_id=$1 AND type='lifecycle'`,
+      buildNodeId
+    );
+    expect(lifecycle.some(e => e.message === 'Build asked the developer (recovery test)')).toBe(true);
   }, 15_000);
 });
 

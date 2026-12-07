@@ -421,6 +421,51 @@ describe('AgentTemplateNode — one persistence path (T2)', () => {
     expect(node.status).toBe('running'); // completeNodeFromResult owns the failing
   });
 
+  it('a recorded reply envelope replays the hold — the node rests at waiting with the question in chat (R5)', async () => {
+    const QUESTION = 'which severity band should I target?';
+    const REPLY = JSON.stringify({ reply: { message: QUESTION } });
+    const seeded = await seedAgentNode(150);
+    const node = agentNode(150, new StubRunner({ status: 'finished', result: REPLY }));
+    const nodeRow = must(
+      await testGet<NodeRow>(`SELECT * FROM nodes WHERE id=$1`, seeded.nodeId),
+      `node ${seeded.nodeId}`
+    );
+    await nodeSupport.persistRun(seeded.flowId, seeded.nodeId, 'agt_test', 'run_orphan');
+
+    const recovered = await node.recover(seeded.ctx, nodeRow, { status: 'finished', result: REPLY }, 'server restarted');
+
+    expect(recovered).toEqual({ kind: 'recovered' });
+    // the node rests at the durable hold, not done and not failed
+    const row = must(
+      await testGet<{ status: string; output: string | null; attempt_id: string | null }>(
+        `SELECT status, output, attempt_id FROM nodes WHERE id=$1`,
+        seeded.nodeId
+      ),
+      `node row ${seeded.nodeId}`
+    );
+    expect(row.status).toBe('waiting');
+    expect(row.output).toBeNull();
+    // the pending question is the durable record: the input_request artifact
+    const artifact = await testGet<{ kind: string; content: string }>(
+      `SELECT kind, content FROM artifacts WHERE node_id=$1 ORDER BY version DESC LIMIT 1`,
+      seeded.nodeId
+    );
+    expect(artifact?.kind).toBe('input_request');
+    expect(JSON.parse(artifact?.content ?? '')).toEqual({ message: QUESTION });
+    // the question is in the node's chat as the assistant side
+    const message = await testGet<{ role: string; thread: string | null; content: string }>(
+      `SELECT role, thread, content FROM messages WHERE flow_id=$1`,
+      seeded.flowId
+    );
+    expect(message).toEqual({ role: 'assistant', thread: null, content: QUESTION });
+    // the hold's lifecycle event carries the recovery note (the file's bare-note convention)
+    const events = await testAll<{ message: string }>(
+      `SELECT message FROM events WHERE node_id=$1 AND type='lifecycle'`,
+      seeded.nodeId
+    );
+    expect(events.some(e => e.message === `${LABEL} asked the developer (server restarted)`)).toBe(true);
+  });
+
   it('a no-note applyOutcome (the execute() path) emits the bare event', async () => {
     const a = await seedAgentNode(4);
     const nodeA = agentNode(4, new StubRunner({ status: 'finished', result: FINISHED_TEXT }));

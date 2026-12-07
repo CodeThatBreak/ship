@@ -24,6 +24,9 @@ export const EVENT_KIND = {
   /** the agent answered with the standard error envelope — its reason is the
    *  failure, never retried (step 05) */
   AGENT_REPORTED: 'agent_reported',
+  /** the agent answered with the standard reply envelope — its message goes
+   *  to the node's chat, never retried (agent-converse-input-wait §3.2) */
+  AGENT_REPLIED: 'agent_replied',
   /** step 08 (Invariant 10): the running agent failed its OWN node via the
    *  bounded `report_failure` tool — the reason is the agent's, carried
    *  through the authority's declared `agentReportedFailure` transition */
@@ -90,6 +93,11 @@ export const ARTIFACT_KIND = {
   /** a resolve run's summary/decisions ledger — the effect ledger rides the
    *  meta (the built-in resolve node's home) */
   RESOLVE: 'resolve',
+  /** a held run's pending question (the reply envelope's message JSON) — meta
+   *  carries the attempt id; `status === 'waiting'` + this artifact is how the
+   *  UI/diagnostics distinguish "waiting for your input" from "waiting on a
+   *  webhook/event source" (agent-converse-input-wait §3.3, D1) */
+  INPUT_REQUEST: 'input_request',
 } as const;
 
 export const ARTIFACT_STATUS = {

@@ -293,3 +293,26 @@ describe('NodeSupport — comment queries and agent reply effects', () => {
     ).toEqual({ status: 'open', body: 'poller beat us' });
   });
 });
+
+describe('NodeSupport.addNodeMessage — engine assistant seam (D9)', () => {
+  const support = new NodeSupport(engineParts.transitions);
+
+  it('writes the reply-envelope question as an assistant row on the main conversation (thread null)', async () => {
+    const flowId = 'flw_node_msg';
+    await seedPlanNode(flowId);
+
+    await support.addNodeMessage(flowId, 'plan', 'Which auth flow should I use?');
+
+    expect(
+      await testGet<{ node_key: string; role: string; thread: string | null; content: string }>(
+        `SELECT node_key, role, thread, content FROM messages WHERE flow_id=$1`,
+        flowId
+      )
+    ).toEqual({
+      node_key: 'plan',
+      role: 'assistant',
+      thread: null,
+      content: 'Which auth flow should I use?',
+    });
+  });
+});

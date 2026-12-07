@@ -51,6 +51,10 @@ export const NODE_RUN_STATUS = {
   AWAITING_APPROVAL: FLOW_STATUS.AWAITING_APPROVAL,
   DONE: FLOW_STATUS.DONE,
   FAILED: FLOW_STATUS.FAILED,
+  /** the single non-terminal run status — the mid-run input hold: the running
+   *  agent asked the developer something (the reply envelope); a chat answer
+   *  re-claims through chatRefine (agent-converse-input-wait §3.3) */
+  WAITING: FLOW_STATUS.WAITING,
 } as const;
 
 export type NodeRunStatus = (typeof NODE_RUN_STATUS)[keyof typeof NODE_RUN_STATUS];
@@ -120,6 +124,9 @@ export const STATUS_VARIANT: Partial<Record<FlowStatus, string>> = {
   [FLOW_STATUS.RUNNING]: 'bg-info/10 text-info',
   [FLOW_STATUS.BUILDING]: 'bg-info/10 text-info',
   [FLOW_STATUS.AWAITING_APPROVAL]: 'bg-warning/10 text-warning',
+  /** same attention tone as awaiting_approval — a held node still needs the
+   *  developer (input hold) or an event source (agent-converse-input-wait §3.8) */
+  [FLOW_STATUS.WAITING]: 'bg-warning/10 text-warning',
 };
 
 /** The badge color for a status (muted when the status has no color). */

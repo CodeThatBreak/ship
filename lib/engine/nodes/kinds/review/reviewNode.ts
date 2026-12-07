@@ -40,6 +40,7 @@ import { isMrClosed } from '../resolve/constants/mrStates';
 import { parseReviewComments, readPostedCommentHashes, reviewCommentPostHash } from './reviewComments';
 import { mrStateGateOutcome } from './utils/mrStateGateOutcome';
 import { REVIEW_CHAT_HINT } from './constants/chatHint';
+import { replayReplyEnvelope } from '../../shared/utils/replayReplyEnvelope';
 
 /** The review kind's node definition (§T3 chain review role, §T4 refinable): runs the AI review of the MR diff and declares the contract/config below. Definition only — execution lives in AgentRunNode + the kind's collaborators; this class never writes status directly. */
 export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
@@ -394,6 +395,16 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     if (result.status !== 'finished') {
       return { kind: 'manual', reason: `the review run ended with ${result.status}` };
     }
+    // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
+    const replayed = await replayReplyEnvelope({
+      applyOutcome: (c, o, opts) => this.applyOutcome(c, o, opts),
+      ctx,
+      node,
+      result,
+      note: `recovered: ${note}`,
+      label: this.label,
+    });
+    if (replayed) return replayed;
     try {
       const input = ReviewInput.parse(node.input ?? {});
       const config = await this.nodeConfig(ctx);

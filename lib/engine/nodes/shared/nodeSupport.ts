@@ -145,17 +145,20 @@ export class NodeSupport {
    * Apply a declared transition by (flow, nodeKey) — thin delegate to
    * `TransitionAuthority.apply` (from-set fenced; returns false on a missed
    * from-set, matching the fire-and-forget call sites that read-check first).
+   * `tx` joins the write and its announcement into a caller's open
+   * transaction (Invariant 7).
    */
   applyTransition(
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string; tx?: QueryExecutor } = {}
   ): Promise<boolean> {
     return this.transitions.apply(flowId, nodeKey, key, opts);
   }
 
-  /** Attempt-fenced transition by node id (chat-turn reverts). */
+  /** Attempt-fenced transition by node id (chat-turn reverts); `tx` joins the
+   *  write into a caller's open transaction (Invariant 7). */
   applyTransitionFenced(params: {
     flowId: string;
     nodeKey: string;
@@ -164,6 +167,7 @@ export class NodeSupport {
     key: TransitionKey;
     toStatus?: EngineNodeStatus;
     patch?: Record<string, unknown>;
+    tx?: QueryExecutor;
   }): Promise<void> {
     return this.transitions.transitionFenced(params);
   }
@@ -197,6 +201,17 @@ export class NodeSupport {
     thread?: string | null
   ): Promise<void> {
     return db.addMessage(flowId, nodeKey, role, content, thread ?? null);
+  }
+
+  /**
+   * The engine's one assistant-message seam (D9): a node's agent speaks to
+   * the developer in the node's chat — the reply-envelope question during a
+   * run. Role is fixed to 'assistant' and the thread stays null: this is the
+   * node's main conversation, never a refinement thread. Confined to the
+   * reply outcome — no other engine path writes assistant messages.
+   */
+  addNodeMessage(flowId: string, nodeKey: string, content: string): Promise<void> {
+    return db.addMessage(flowId, nodeKey, 'assistant', content, null);
   }
 
   /**

@@ -37,6 +37,7 @@ import { MR_MERGED_BEFORE_EVENT, MR_MERGED_BEFORE_REPLY } from './utils/finishNo
 import { ResolveConsumes, ResolveInput, ResolveOutput, RESOLVE_RESPONSE_JSON_SCHEMA } from './schema';
 import { ResolveOutputContract } from './resolveContract';
 import { ResolveFinisher } from './resolveFinisher';
+import { replayReplyEnvelope } from '../../shared/utils/replayReplyEnvelope';
 
 /** The resolve kind's node definition (§T3 chain resolve role, §T4 refinable): a debounced quiet-period re-resolution of review comments, driven by the declared contract/config below. Definition only — execution lives in the kind's collaborators (finisher, effects); this class never runs the agent itself. */
 export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
@@ -323,6 +324,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     if (result.status !== 'finished') {
       return { kind: 'manual', reason: `the resolve run ended with ${result.status}` };
     }
+    // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
+    const replayed = await replayReplyEnvelope({
+      applyOutcome: (c, o, opts) => this.applyOutcome(c, o, opts),
+      ctx,
+      node,
+      result,
+      note: `recovered: ${note}`,
+      label: this.label,
+    });
+    if (replayed) return replayed;
     try {
       const repoUrl = ctx.flow.repoUrl;
       if (!repoUrl) return { kind: 'manual', reason: 'the flow has no repository URL' };

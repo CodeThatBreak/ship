@@ -40,6 +40,10 @@ The engine itself keeps: the SDLC builtin chain (`chains/sdlcChain.ts` — `mrCr
 
 A late-finishing run whose `attempt_id` no longer matches the node row is fenced by `RunSupersededError` (`errors/runSupersededError.ts`) and persists nothing.
 
+### Input wait (agent replies)
+
+A refinable agent node whose agent answered with the reply envelope (`{"reply": {"message": …}}` — the agent needs something, or is answering a developer question) holds through the declared `agentInputWait` transition (`running → waiting`, actor `agent`): `applyOutcome`'s waiting branch batches the `input_request` artifact, the attempt-fenced transition (null deadline — never swept), the assistant chat message and the lifecycle event in one transaction. The reply outcome is a chat message, not a failure: the developer's next chat message re-claims the node through `chatRefine` on the same agent session, and a refine turn's reply reverts via `chatRevert` — see `agent-converse-input-wait.md`.
+
 ### Background runtime
 
 | Piece                                                                                                    | Role                                                                                                                                                                                                                                                                                                                                                                           |

@@ -32,6 +32,7 @@ import { BuildFinalizer } from './buildFinalizer';
 import { AGENT_TOOL_SETS } from '../../../agentTools/constants/agentTools';
 import { BuildConsumes, BuildInput, BuildOutput } from './schema';
 import { BUILD_CHAT_HINT } from './constants/chatHint';
+import { replayReplyEnvelope } from '../../shared/utils/replayReplyEnvelope';
 
 /**
  * The build def (the SDLC chain's code stage): one approved plan materializes
@@ -356,6 +357,16 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
         reason: `the build run ended with ${result.status} — the branch state is re-derived on retry`,
       };
     }
+    // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
+    const replayed = await replayReplyEnvelope({
+      applyOutcome: (c, o, opts) => this.applyOutcome(c, o, opts),
+      ctx,
+      node,
+      result,
+      note,
+      label: this.label,
+    });
+    if (replayed) return replayed;
     // C8 (build-standalone-flows.md): recovery prefers the recorded input's
     // `branchName` — the named branch fact's git ref, re-resolved through the
     // store — over the agent-reported branch. A missing or ref-less fact

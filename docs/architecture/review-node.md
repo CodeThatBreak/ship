@@ -125,7 +125,7 @@ Generic `NodeChat` → `ChatPanel` bound to `node.node_key`; sends go to `POST /
 
 ### Chat lifecycle (`chat` / `converse`)
 
-`chatInput` maps the message onto `{ instructions, model }`; the first turn probes the resolver (the `REVIEW_CHAT_HINT` guard) then runs the review with the message as the prompt body; later turns re-run with the extra focus. `converse` answers a question against the last review agent without a run.
+`chatInput` maps the message onto `{ instructions, model }`; the first turn probes the resolver (the `REVIEW_CHAT_HINT` guard) then runs the review with the message as the prompt body; later turns re-run with the extra focus. `converse` answers a question against the last review agent without a run. A run or turn whose agent answers with the reply envelope holds the node at `waiting` (`agentInputWait`, the `input_request` hold batch) — or, in a refine turn, reverts the claim and returns the message; `recover()` replays a recorded reply as the hold.
 
 ### Approval and advance
 

@@ -9,6 +9,7 @@ import { useNodePanel } from '../../context';
 import { useNodeChatBindings } from '../../hooks/useNodeChatBindings';
 import { useNodePromptPrefill } from '../../hooks/useNodePromptPrefill';
 import PromptWarningBanner from './PromptWarningBanner';
+import { InputWaitHint } from '@/components/flows/components/InputWaitHint';
 
 /** The composer's copy while the node awaits its first run (the prompt preview/edit). */
 const FIRST_RUN_PLACEHOLDER = 'Review the prompt, then send to run';
@@ -53,8 +54,10 @@ export default function NodeChat() {
       sendLabel={watchMode ? 'Check CI' : firstRun ? (node.capabilities?.startLabel ?? 'Send') : 'Send'}
       placeholder={watchMode ? WATCH_MODE_PLACEHOLDER : firstRun ? FIRST_RUN_PLACEHOLDER : undefined}
       // the §3.5 advisory rides the caption row ChatPanel renders directly
-      // above the composer — visible, non-blocking, and gone when empty
-      caption={firstRun ? <PromptWarningBanner warnings={warnings} /> : undefined}
+      // above the composer — visible, non-blocking, and gone when empty.
+      // After the first run the same slot carries the input hold's hint
+      // (§3.8) while the node waits on the agent's question.
+      caption={firstRun ? <PromptWarningBanner warnings={warnings} /> : <InputWaitHint node={node} />}
       // key remount seeds the composer's draft once a failed prefill read
       // recovers (the retry refetch flips the rail's settle state)
       key={error ? 'prompt-error' : 'prompt-ready'}

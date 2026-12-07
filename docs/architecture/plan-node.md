@@ -111,7 +111,7 @@ flowchart LR
 
 ### Node class
 
-**`PlanNode.turn(ctx, content, { model?, previousStatus? })`** — single entry from **`sendChat`**. Dispatches pre-publish or whole turns; **`PlanOutputContract.applyTurnResult`** parses **`PlanTurnOutput`**.
+**`PlanNode.turn(ctx, content, { model?, previousStatus? })`** — single entry from **`sendChat`**. Dispatches pre-publish or whole turns; **`PlanOutputContract.applyTurnResult`** parses **`PlanTurnOutput`**. The shared reply envelope is handled in the same turn catch: a `AgentReplySignal` reverts to the pre-claim status with the message as the reply, and `recover()` replays a recorded reply envelope as the hold (`replayReplyEnvelope`).
 
 Collaborators: **`PlanStore`**, **`PlanContextBlocks`**, **`PlanPromptBuilder`**, **`PlanOutputContract`**, **`PlanTriggerPlanner`**, **`PlanFinalizer`**.
 

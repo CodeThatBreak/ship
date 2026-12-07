@@ -199,6 +199,52 @@ describe('TransitionAuthority', () => {
     await authority.failFromRunning(flowId, 'gate');
   });
 
+  it('agentInputWait holds a running agent at waiting and clears attempt + wait_until', async () => {
+    const flowId = 'flw_ta_inputwait';
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, 'agent', NODE_STATUS.RUNNING);
+    await testRun(
+      `UPDATE nodes SET attempt_id='att_hold', wait_until=now() + interval '1 hour' WHERE id=$1`,
+      nodeId
+    );
+    expect(await authority.apply(flowId, 'agent', 'agentInputWait')).toBe(true);
+    expect(
+      await testGet<{ status: string; attemptId: string | null; waitUntil: Date | null }>(
+        `SELECT status, attempt_id AS "attemptId", wait_until AS "waitUntil" FROM nodes WHERE id=$1`,
+        nodeId
+      )
+    ).toMatchObject({ status: NODE_STATUS.WAITING, attemptId: null, waitUntil: null });
+    expect(authority.records(flowId).some(r => r.key === 'agentInputWait' && r.to === NODE_STATUS.WAITING)).toBe(true);
+  });
+
+  it('agentInputWait is from-set fenced: it never moves a non-running node', async () => {
+    const flowId = 'flw_ta_inputwait_fence';
+    await seedFlow(flowId);
+    await seedNode(flowId, 'agent', NODE_STATUS.WAITING);
+    // already waiting — the from-set misses, apply reports it without throwing
+    expect(await authority.apply(flowId, 'agent', 'agentInputWait')).toBe(false);
+    expect(
+      await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key='agent'`, flowId)
+    ).toMatchObject({ status: NODE_STATUS.WAITING });
+  });
+
+  it('apply runs its UPDATE on the passed tx client (uncommitted until the tx commits)', async () => {
+    const flowId = 'flw_ta_apply_tx';
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, 'gate', NODE_STATUS.WAITING);
+    await db.transaction(async tx => {
+      expect(await authority.apply(flowId, 'gate', 'cancel', { tx })).toBe(true);
+      // the write rode the tx: not visible to the outer connection yet
+      expect(
+        await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, nodeId)
+      ).toMatchObject({ status: NODE_STATUS.WAITING });
+    });
+    // committed with the tx
+    expect(await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, nodeId)).toMatchObject({
+      status: NODE_STATUS.FAILED,
+    });
+  });
+
   it("publishOutcome re-checks the run-scoped contract the run compiled, not the def's catalog schema", async () => {
     const flowId = 'flw_ta_runscoped';
     await seedFlow(flowId);

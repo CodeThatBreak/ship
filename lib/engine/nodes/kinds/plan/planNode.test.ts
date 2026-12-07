@@ -460,6 +460,28 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.nodePatches.some(p => p.status === 'running')).toBe(false);
   });
 
+  it('a reply-envelope turn reverts like agent_reported: pre-claim status restored, the message is the reply', async () => {
+    // the bidirectional reply envelope (D10): the agent answered through the
+    // envelope instead of the plan JSON shape — the signal escapes the
+    // contract application into the turn's catch, which reverts and answers
+    const { node, observ } = chatNode({
+      responses: [JSON.stringify({ reply: { message: 'which step should I plan first?' } })],
+      claimed: 'att_chat',
+    });
+    const reply = await node.turn(ctx, 'start this', {
+      model: 'm',
+      thread: null,
+      previousStatus: 'awaiting_approval',
+    });
+    expect(reply).toBe('which step should I plan first?');
+    expect(observ.savedMetas).toHaveLength(0);
+    // the revert wrote the pre-claim status back — same target as agent_reported
+    expect(observ.nodePatches).toContainEqual(expect.objectContaining({ status: 'awaiting_approval' }));
+    expect(observ.nodePatches.some(p => p.status === 'running')).toBe(false);
+    // the signal escaped the output pipeline untouched (its typed event fired)
+    expect(observ.events.some(e => e.includes('the agent replied'))).toBe(true);
+  });
+
   it('guard refusal per §3b: an approved plan refuses mid-build the same way', async () => {
     const { node, observ } = chatNode({
       responses: [JSON.stringify({ reply: 'Sure.', plan: validPlanPayload })],
@@ -535,5 +557,115 @@ describe('resolvePlanTurnPreviousStatus — revert target while claimed running'
     expect(resolvePlanTurnPreviousStatus(NODE_STATUS.AWAITING_APPROVAL, PlanInput.parse({}))).toBe(
       NODE_STATUS.AWAITING_APPROVAL
     );
+  });
+});
+
+describe('PlanNode — recover() replays the first-run reply hold (agent-converse-input-wait R5)', () => {
+  const ctx = {
+    flow: { id: 'flow-1' },
+    task: { key: 'T-1' },
+  } as unknown as FlowCtx;
+
+  /** A stub support journaling exactly what the hold batch writes; the plan
+   *  node's `applyOutcome` (inherited) routes the waiting outcome through it. */
+  const recoverStub = () => {
+    const journal = {
+      artifacts: [] as { kind: string; content: string; meta: unknown }[],
+      transitions: [] as string[],
+      nodeMessages: [] as { flowId: string; nodeKey: string; content: string }[],
+      events: [] as string[],
+    };
+    const support = {
+      nodeByKey: async () =>
+        ({
+          id: 'node-1',
+          flowId: 'flow-1',
+          nodeKey: 'plan',
+          status: 'running',
+          attemptId: null,
+          agentId: null,
+          config: '{}',
+        }) as unknown as NodeRow,
+      transaction: async (fn: (tx: unknown) => Promise<unknown>) => fn({}),
+      saveArtifact: async (_nodeId: string, _flowId: string, kind: string, content: string, meta?: unknown) => {
+        journal.artifacts.push({ kind, content, meta: meta ?? null });
+        return { id: 'art_rec', version: 1 };
+      },
+      applyTransition: async (_flowId: string, _nodeKey: string, key: string) => {
+        journal.transitions.push(key);
+        return true;
+      },
+      addNodeMessage: async (flowId: string, nodeKey: string, content: string) => {
+        journal.nodeMessages.push({ flowId, nodeKey, content });
+      },
+      emitLifecycle: async (_flowId: string, _nodeId: string, message: string) => {
+        journal.events.push(message);
+      },
+      requiresApproval: () => Promise.resolve(false),
+    } as unknown as NodeSupport;
+    return { support, journal };
+  };
+
+  const recoverNodeRow = (input: Record<string, unknown>): NodeRow =>
+    ({
+      id: 'node-1',
+      flowId: 'flow-1',
+      nodeKey: 'plan',
+      status: 'running',
+      attemptId: null,
+      agentId: null,
+      config: '{}',
+      input,
+    }) as unknown as NodeRow;
+
+  const QUESTION = 'which step should own the auth spike?';
+
+  it('a first-run recorded reply envelope replays the hold — waiting with the question, never manual', async () => {
+    const { support, journal } = recoverStub();
+    const node = new PlanNode(support, {} as AgentRunner, {
+      taskContext: () => 'TASK-1 context',
+      taskLabel: () => 'task',
+      taskPromptVars: () => ({ 'task.context': 'TASK-1 context', 'task.type': 'task' }),
+      execMode: () => 'cloud',
+    } as unknown as FlowContextHelper);
+    // first-run case: the recorded input carries no plan turn (PlanInput's defaults)
+    const nodeRow = recoverNodeRow(PlanInput.parse({}));
+
+    const recovered = await node.recover(
+      ctx,
+      nodeRow,
+      { status: 'finished', result: JSON.stringify({ reply: { message: QUESTION } }) },
+      'server restarted'
+    );
+
+    expect(recovered).toEqual({ kind: 'recovered' });
+    // the hold batch: the input_request artifact + the agentInputWait transition
+    expect(journal.artifacts).toEqual([
+      { kind: 'input_request', content: JSON.stringify({ message: QUESTION }), meta: null },
+    ]);
+    expect(journal.transitions).toEqual(['agentInputWait']);
+    // the question is in the node's chat as the assistant side
+    expect(journal.nodeMessages).toEqual([{ flowId: 'flow-1', nodeKey: 'plan', content: QUESTION }]);
+    // the hold's lifecycle event carries the recovery note (this file's `recovered:` convention)
+    expect(journal.events).toEqual(['Plan asked the developer (recovered: server restarted)']);
+  });
+
+  it('a non-reply recorded result keeps the manual reason — the hold never shadows the fall-through', async () => {
+    const { support } = recoverStub();
+    const node = new PlanNode(support, {} as AgentRunner, {
+      taskContext: () => 'TASK-1 context',
+      taskLabel: () => 'task',
+      taskPromptVars: () => ({ 'task.context': 'TASK-1 context', 'task.type': 'task' }),
+      execMode: () => 'cloud',
+    } as unknown as FlowContextHelper);
+
+    const declined = await node.recover(
+      ctx,
+      recoverNodeRow(PlanInput.parse({})),
+      { status: 'finished', result: '{"markdown": "# a plan body"}' },
+      'server restarted'
+    );
+
+    expect(declined).toEqual({ kind: 'manual', reason: 'the recorded input has no plan turn to replay' });
   });
 });

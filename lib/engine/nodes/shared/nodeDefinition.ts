@@ -18,6 +18,7 @@ import type { RecoveryResult } from './types/recovery';
 import type { ToolDescriptor } from '../../agentTools/types/tools';
 import { formatZodConfigError } from './utils/formatZodConfigError';
 import { failOutputContract } from './utils/failOutputContract';
+import { applyInputWait } from './utils/applyInputWait';
 import type { ChainRole } from './types/chainRole';
 import type { RunOutcome } from './types/runOutcome';
 import type { NodeTriggerRun } from './types/nodeTriggerRun';
@@ -310,6 +311,16 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * `publishOutcome`: status + validated output in ONE attempt-fenced
    * statement (step 02, Invariant 1 — never a raw status write).
    *
+   * The one NON-terminal door is the `waiting` branch (agent-converse-input-wait
+   * §3.3): a hold is not a success — it SKIPS the approval gate (never
+   * normalized to `awaiting_approval`) and the output validation (no output
+   * exists yet — the node's `output` column stays untouched) and lands the
+   * question durably in ONE hold batch via the extracted
+   * {@link applyInputWait} util (the `input_request` artifact, the
+   * `agentInputWait` running→waiting transition with no deadline, the
+   * assistant chat message, the lifecycle event; Invariants 7/F2 — the
+   * usage/transcript side-channels ride the same batch).
+   *
    * `opts.outputSchema` is the RUN-SCOPED contract a config-overridden run
    * compiled from its effective merged config (the def-level `outputSchema`
    * is derived from the catalog template and stays the fallback): the
@@ -331,6 +342,13 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
       }
     } else if (opts?.fenceSuperseded && node.status !== 'running') {
       throw new RunSupersededError(node.id, node.status, 'applyOutcome');
+    }
+    // the durable input hold (agent-converse-input-wait §3.3, Invariants 7/F2):
+    // a `waiting` outcome is a hold, not a success — the approval gate is
+    // never consulted and no output exists yet, so the extracted util lands
+    // the question (artifact + transition + message + event) in one batch.
+    if (outcome.status === NODE_RUN_STATUS.WAITING) {
+      return applyInputWait(this.support, ctx, node, outcome, { note: opts?.note, attemptId });
     }
     // the central approval gate (node-trigger-approval-split-plan §3.1): ONE
     // policy normalizes every kind's successful outcome — a `done` holds at

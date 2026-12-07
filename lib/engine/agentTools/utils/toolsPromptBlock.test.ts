@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { agentToolsBlock, redactCapabilityToken, TOKEN_MASK } from './toolsPromptBlock';
-import { AGENT_TOKEN_ENV } from '../constants/agentTools';
+import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS, AGENT_TOKEN_ENV } from '../constants/agentTools';
 import type { ToolDescriptor } from '../types/tools';
 
 const TOOLS: readonly ToolDescriptor[] = [
@@ -36,6 +36,19 @@ describe('agentToolsBlock', () => {
       tools: TOOLS,
     });
     expect(block).toContain('Authorization: Bearer <capability token — issued at run start>');
+  });
+
+  it('renders the report_failure descriptor with the reply-envelope line beside it', () => {
+    const block = agentToolsBlock({
+      baseUrl: 'https://x',
+      flowId: 'f',
+      nodeKey: 'n',
+      token: null,
+      tools: [AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.REPORT_FAILURE]],
+    });
+    expect(block).toContain(`- ${AGENT_TOOL.REPORT_FAILURE} — `); // the descriptor text renders verbatim
+    expect(block).toContain('the output_error envelope'); // failure stays the narrow case
+    expect(block).toContain('"reply"'); // the reply envelope is advertised alongside report_failure
   });
 });
 

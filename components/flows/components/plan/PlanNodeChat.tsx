@@ -1,6 +1,7 @@
 'use client';
 import ChatPanel from '@/components/chat/feed/ChatPanel';
 import ChatPanelSkeleton from '@/components/chat/feed/ChatPanelSkeleton';
+import { InputWaitHint } from '@/components/flows/components/InputWaitHint';
 import { FLOW_ACTION } from '@/constants/flow';
 import { useNodePanel } from '../../panels/context';
 import { useNodeChatBindings } from '../../panels/hooks/useNodeChatBindings';
@@ -36,6 +37,9 @@ export default function PlanNodeChat() {
       setModelChoice={setModelChoice}
       onStop={() => action(FLOW_ACTION.CANCEL, { nodeKey: node.nodeKey })}
       stopDisabled={actionPending}
+      // the input hold's hint rides the caption slot — hidden unless the node
+      // is `waiting` with an input_request question artifact (§3.8)
+      caption={<InputWaitHint node={node} />}
     />
   );
 }

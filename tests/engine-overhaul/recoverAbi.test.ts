@@ -8,7 +8,7 @@
  * Runs against the isolated dockerized Postgres test database
  * (AGENTS.md §1 — never a demo/real DB).
  */
-import { testGet } from '@/tests/helpers/rawTestDb';
+import { testAll, testGet, testRun } from '@/tests/helpers/rawTestDb';
 import { beforeAll, describe, expect, test } from 'vitest';
 import { assignTestDatabase, resetTestDatabase } from '../helpers/testDatabase';
 import { FlowHarness } from '../helpers/flowHarness';
@@ -25,6 +25,12 @@ const harness = new FlowHarness({ db, flowEngine, templateStore });
 beforeAll(resetTestDatabase);
 
 type NodeRow = import('@/lib/db/rows').NodeRow;
+
+/** A required row: throws instead of a `!` assertion (AGENTS.md §3.4). */
+const must = <T>(row: T | undefined, what: string): T => {
+  if (row == null) throw new Error(`missing row: ${what}`);
+  return row;
+};
 
 /** A node row recover() reads (resolved through the engine's own graph). */
 const nodeRowOf = async (flowId: string, nodeKey: string): Promise<NodeRow> => {
@@ -117,5 +123,51 @@ describe('recover() never throws out of the reconciler', () => {
     await expect(def.recover(ctx, node, { status: 'finished', result: '[]' }, 'reconcile')).resolves.toMatchObject({
       kind: expect.any(String),
     });
+  });
+
+  test('review recover() with a recorded reply envelope replays the hold — waiting + input_request + the question in chat (R5)', async () => {
+    const flowId = await harness.seedSdlcFlow();
+    const nodeId = (
+      await testGet<{ id: string }>(`SELECT id FROM nodes WHERE flow_id=$1 AND node_key='review'`, flowId)
+    )?.id;
+    if (!nodeId) throw new Error('fixture: no review node row');
+    // the crash window: the run was claimed (running) and the agent finished
+    await testRun(`UPDATE nodes SET status='running' WHERE id=$1`, nodeId);
+    const ctx = await flowEngine.ctx(flowId);
+    const node = await nodeRowOf(flowId, 'review');
+    const def = await defOfNode(flowId, 'review');
+
+    const QUESTION = 'which MR should I review?';
+    const recovered = await def.recover(
+      ctx,
+      node,
+      { status: 'finished', result: JSON.stringify({ reply: { message: QUESTION } }) },
+      'reconcile'
+    );
+
+    expect(recovered).toEqual({ kind: 'recovered' });
+    const row = must(
+      await testGet<{ status: string; output: unknown }>(`SELECT status, output FROM nodes WHERE id=$1`, nodeId),
+      `review node row ${nodeId}`
+    );
+    expect(row.status).toBe('waiting');
+    expect(row.output).toBeNull();
+    const artifact = await testGet<{ kind: string; content: string }>(
+      `SELECT kind, content FROM artifacts WHERE node_id=$1 ORDER BY version DESC LIMIT 1`,
+      nodeId
+    );
+    expect(artifact?.kind).toBe('input_request');
+    expect(JSON.parse(artifact?.content ?? '')).toEqual({ message: QUESTION });
+    expect(
+      await testGet<{ role: string; thread: string | null; content: string }>(
+        `SELECT role, thread, content FROM messages WHERE flow_id=$1`,
+        flowId
+      )
+    ).toEqual({ role: 'assistant', thread: null, content: QUESTION });
+    const lifecycle = await testAll<{ message: string }>(
+      `SELECT message FROM events WHERE node_id=$1 AND type='lifecycle'`,
+      nodeId
+    );
+    expect(lifecycle.some(e => e.message === 'Review asked the developer (recovered: reconcile)')).toBe(true);
   });
 });

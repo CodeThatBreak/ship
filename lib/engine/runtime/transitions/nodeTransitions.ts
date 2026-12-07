@@ -169,12 +169,15 @@ export class TransitionAuthority {
    * by the row's from-set, clearing `attempt_id` (never targets `running` —
    * claims do). Returns false when the from-set missed (fire-and-forget
    * callers tolerate the race; loud callers use {@link applyOrThrow}).
+   * `tx` joins the UPDATE and its announcement into a caller's open
+   * transaction (Invariant 7 — the hold batch's writes land in ONE
+   * transaction).
    */
   async apply(
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string; tx?: QueryExecutor } = {}
   ): Promise<boolean> {
     const to = resolveToStatus(key, opts.toStatus);
     if (isClaimKey(key)) {
@@ -192,8 +195,10 @@ export class TransitionAuthority {
       (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
     const params: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1]), flowId, nodeKey, ...row.from];
     const offset = 3 + patchEntries.length;
+    // the raw CAS runs on the caller's tx when one is open (Invariant 7)
+    const client = opts.tx ?? this.database.prisma;
     const applied = (
-      await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
+      await client.$queryRawUnsafe<{ id: string }[]>(
         `UPDATE nodes SET ${sets}
        WHERE flow_id=$${offset} AND node_key=$${offset + 1} AND status IN (${sqlMarks(row.from, offset + 2)})
        RETURNING id`,
@@ -203,7 +208,7 @@ export class TransitionAuthority {
     if (!applied) return false;
     this.attempts.clear(applied.id);
     const record = this.record(flowId, nodeKey, key, to);
-    await this.events.announcedTransition(record, opts.detail);
+    await this.events.announcedTransition(record, opts.detail, opts.tx);
     return true;
   }
 
@@ -227,6 +232,8 @@ export class TransitionAuthority {
    * newer one; a chat turn's revert to its pre-claim status, plan retry
    * reverts). Throws {@link RunSupersededError} when the attempt token no
    * longer matches, {@link ConflictError} when the status left the from-set.
+   * `tx` joins the UPDATE into a caller's open transaction (Invariant 7 —
+   * the hold batch's writes land in ONE transaction).
    */
   async transitionFenced(params: {
     flowId: string;
@@ -236,6 +243,7 @@ export class TransitionAuthority {
     key: TransitionKey;
     toStatus?: EngineNodeStatus;
     patch?: Record<string, unknown>;
+    tx?: QueryExecutor;
   }): Promise<void> {
     const to = resolveToStatus(params.key, params.toStatus);
     const row = TRANSITION_TABLE[params.key];
@@ -247,7 +255,8 @@ export class TransitionAuthority {
     const attemptIdx = values.length + 1;
     const idIdx = values.length + 2;
     values.push(params.attemptId, params.nodeId, ...row.from);
-    const changes = await this.database.prisma.$executeRawUnsafe(
+    // the raw CAS runs on the caller's tx when one is open (Invariant 7)
+    const changes = await (params.tx ?? this.database.prisma).$executeRawUnsafe(
       `UPDATE nodes SET ${sets}
        WHERE id=$${idIdx} AND attempt_id=$${attemptIdx} AND status IN (${sqlMarks(row.from, idIdx + 1)})`,
       ...values

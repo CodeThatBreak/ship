@@ -83,7 +83,7 @@ flowchart LR
 
 ### Chat rail
 
-Generic `NodeChat` → `ChatPanel`; sends go to `POST /api/flows/:id/chat` and re-run the resolve with the message as `instructions`. The chat reply is the contract's `summary`.
+Generic `NodeChat` → `ChatPanel`; sends go to `POST /api/flows/:id/chat` and re-run the resolve with the message as `instructions`. The chat reply is the contract's `summary`. A run or turn whose agent answers with the reply envelope holds the node at `waiting` (`agentInputWait`, the `input_request` hold batch) — or, in a refine turn, reverts the claim and returns the message; `recover()` replays a recorded reply as the hold.
 
 ### Async states
 

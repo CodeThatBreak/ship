@@ -7,11 +7,13 @@ import {
   AgentOutputError,
   type AgentOutputIssue,
 } from '../../agent/outputError/outputErrorExports';
+import { AgentReplySignal } from '../../agent/replyEnvelope/replyEnvelopeExports';
 
 /** The knobs that make one standard validation a kind's own contract: the
  *  label (messages), the schema, the two message tails, and the optional
  *  object/semantic gates. The CONTROL FLOW is shared and unvarying —
- *  `extractJson` → object gate → error envelope → schema → semantics. */
+ *  `extractJson` → object gate → reply envelope → error envelope → schema →
+ *  semantics. */
 export interface StandardOutputValidation<R> {
   readonly label: string;
   readonly text: string;
@@ -31,7 +33,12 @@ export interface StandardOutputValidation<R> {
  * (step 05 — the three private `extractJson → envelope → schema` copies are
  * gone): throws the standard {@link AgentOutputError} — `no_json`, the
  * agent's error envelope (`agent_reported`), or `schema_mismatch` carrying
- * every issue — and returns the parsed value on success.
+ * every issue — and returns the parsed value on success. The reply envelope
+ * is recognized after the object gate and BEFORE the error envelope —
+ * reply-first precedence (locked decision D4: asking is the recoverable,
+ * common case; a degenerate both-keys response reads as a question) — and
+ * throws the sibling {@link AgentReplySignal}, which is NOT an
+ * `AgentOutputError`.
  */
 export const validateStandardAgentOutput = <R>(v: StandardOutputValidation<R>): R => {
   const parsed = extractJson(v.text ?? '');
@@ -52,6 +59,13 @@ export const validateStandardAgentOutput = <R>(v: StandardOutputValidation<R>): 
       issues: [],
       response: v.text,
     });
+  }
+  // the agent's reply: it spoke instead of producing contract-conforming
+  // output — reply-first precedence (D4): asking is the recoverable, common
+  // case, so a degenerate both-keys response reads as a question
+  const reply = AgentReplySignal.reported(parsed);
+  if (reply != null) {
+    throw new AgentReplySignal({ reply, response: v.text });
   }
   // the agent's escape hatch: it answered with the standard error envelope
   // instead of contract-conforming output — convey its reason

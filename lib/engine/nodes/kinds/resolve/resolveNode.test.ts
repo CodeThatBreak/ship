@@ -1047,4 +1047,38 @@ describe('ResolveNode — recover()', () => {
       (await eventsByType('lifecycle')).some(e => e.message.includes('recovered: server restarted mid-finalize'))
     ).toBe(true);
   });
+
+  it('a recorded reply envelope replays the hold — the node rests at waiting with the question in chat (R5)', async () => {
+    const QUESTION = 'which of the open comments should I resolve?';
+    const support = new NodeSupport(engineParts.transitions);
+    const { def } = make([], new FakeResolveHost(['sha_before']));
+
+    const ok = await def.recover(
+      ctx,
+      (await support.nodeByKey('flw_rn', 'resolve')),
+      finishedResult(JSON.stringify({ reply: { message: QUESTION } })),
+      'server restarted'
+    );
+
+    expect(ok).toEqual({ kind: 'recovered' });
+    const row = await testGet<{ status: string; output: unknown }>(
+      `SELECT status, output FROM nodes WHERE id='node_rn'`
+    );
+    if (!row) throw new Error('node row node_rn');
+    expect(row.status).toBe('waiting');
+    expect(row.output).toBeNull();
+    const artifact = await testGet<{ kind: string; content: string }>(
+      `SELECT kind, content FROM artifacts WHERE node_id='node_rn' ORDER BY version DESC LIMIT 1`
+    );
+    expect(artifact?.kind).toBe('input_request');
+    expect(JSON.parse(artifact?.content ?? '')).toEqual({ message: QUESTION });
+    expect(
+      await testGet<{ role: string; thread: string | null; content: string }>(
+        `SELECT role, thread, content FROM messages WHERE flow_id='flw_rn'`
+      )
+    ).toEqual({ role: 'assistant', thread: null, content: QUESTION });
+    expect(
+      (await eventsByType('lifecycle')).some(e => e.message === 'Resolve asked the developer (recovered: server restarted)')
+    ).toBe(true);
+  });
 });

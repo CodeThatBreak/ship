@@ -6,6 +6,7 @@
  * just the first.
  */
 import { describe, expect, it } from 'vitest';
+import { AGENT_REPLY_ENVELOPE_EXAMPLE } from '../replyEnvelope/replyEnvelopeExports';
 import { jsonSchemaToZod } from '../../../../templates/jsonSchemaToZod';
 import {
   AGENT_ERROR_ENVELOPE_EXAMPLE,
@@ -160,17 +161,42 @@ describe('the agent-facing standard — envelope and directive', () => {
     });
   });
 
-  it('the prompt directive carries the schema and the error envelope', () => {
+  it('the prompt directive carries the schema, the reply envelope, then the narrowed error envelope', () => {
     const directive = AgentOutputError.directive({ type: 'object', required: ['cost'] });
     expect(directive).toContain('exactly one JSON object');
     expect(directive).toContain('JSON Schema');
     expect(directive).toContain('"cost"');
+    // both envelopes are advertised, and the reply clause precedes the error
+    // clause — asking and answering are the common cases, giving up the narrow one
+    expect(directive).toContain(AGENT_REPLY_ENVELOPE_EXAMPLE);
     expect(directive).toContain(AGENT_ERROR_ENVELOPE_EXAMPLE);
+    expect(directive.indexOf(AGENT_REPLY_ENVELOPE_EXAMPLE)).toBeLessThan(
+      directive.indexOf(AGENT_ERROR_ENVELOPE_EXAMPLE)
+    );
+    // numbering with a schema block: 1 = json, 2 = schema, 3 = reply, 4 = error
+    expect(directive).toContain('\n  3. If you can complete the task but need something from the developer first');
+    expect(directive).toContain('\n  4. Only if the task itself cannot be achieved');
+    // the error clause is narrowed to genuine impossibility
+    expect(directive).toContain('the request is impossible or contradicts itself');
+    expect(directive).not.toContain('missing input, ambiguous');
   });
 
-  it('a schema-less json output keeps the envelope, drops the schema block', () => {
-    const directive = AgentOutputError.directive(null);
-    expect(directive).toContain(AGENT_ERROR_ENVELOPE_EXAMPLE);
-    expect(directive).not.toContain('JSON Schema');
+  it('a schema-less json output drops the schema block and compacts the numbering (reply = 2, error = 3)', () => {
+    expect(AgentOutputError.directive(null)).toBe(
+      `RESPONSE FORMAT\n` +
+        `  1. Your entire response must be exactly one JSON object — no prose before or after.\n` +
+        `  2. If you can complete the task but need something from the developer first — a missing detail, a clarification, or a choice you should not make alone — or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:\n` +
+        `     ${AGENT_REPLY_ENVELOPE_EXAMPLE}\n` +
+        `  3. Only if the task itself cannot be achieved — the request is impossible or contradicts itself — respond with the error envelope instead:\n` +
+        `     ${AGENT_ERROR_ENVELOPE_EXAMPLE}\n`
+    );
+  });
+
+  it('the array shape keeps both envelopes in the same order — only the JSON noun changes', () => {
+    const schema = { type: 'object', required: ['cost'] };
+    const objectDirective = AgentOutputError.directive(schema);
+    const arrayDirective = AgentOutputError.directive(schema, 'array');
+    expect(arrayDirective).toContain('exactly one JSON array');
+    expect(arrayDirective.replace('one JSON array', 'one JSON object')).toBe(objectDirective);
   });
 });

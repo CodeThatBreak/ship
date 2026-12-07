@@ -75,6 +75,10 @@ export const TRANSITION_TABLE = {
   /** A finished debounced-comments listener re-arms its quiet window; the
    *  fresh `wait_until` rides the same statement as the status write. */
   rearmWait: { from: [NODE_STATUS.DONE], to: [NODE_STATUS.WAITING], actor: 'effect' },
+  /** The running agent asked the developer something (the reply envelope):
+   *  the run holds at `waiting` with no deadline until a chat answer
+   *  re-claims it through chatRefine on the same agent session. */
+  agentInputWait: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.WAITING], actor: 'agent' },
   /** Branch not taken: an inactive edge's target with all edges resolved. */
   skipBranch: { from: [NODE_STATUS.PENDING], to: [NODE_STATUS.SKIPPED], actor: 'effect' },
 

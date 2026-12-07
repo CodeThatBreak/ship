@@ -14,6 +14,8 @@ import { describe, expect, it } from 'vitest';
 
 import { AgentOutputPipeline } from './agentOutputPipeline';
 import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../agent/outputError/outputErrorExports';
+import { AgentReplySignal } from '../agent/replyEnvelope/replyEnvelopeExports';
+import { RETRYABLE_OUTPUT_ERRORS } from './constants/agentOutput';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { AgentOutputRequest } from './types/agentOutput';
 import type { NodeSupport } from '../nodeSupport';
@@ -219,6 +221,61 @@ describe('AgentOutputPipeline — the one agent-output pipeline (Invariant 6)', 
     expect(retries.calls.executed).toEqual([]);
   });
 
+  it('an agent reply signal emits exactly one agent_replied event with the reply message and rethrows the SIGNAL — never retried', async () => {
+    const events: EmittedEvent[] = [];
+    const retries = recordingRetries();
+    const replySignal = new AgentReplySignal({
+      reply: { message: 'which environment should I deploy to?' },
+      response: '{"reply": {"message": "which environment should I deploy to?"}}',
+    });
+
+    const thrown = await new AgentOutputPipeline(journalingSupport(events))
+      .run(
+        request(events, {
+          ...retries.overrides,
+          validate: () => {
+            throw replySignal;
+          },
+        })
+      )
+      .catch((e: unknown) => e);
+
+    // the SIGNAL itself is rethrown — not an AgentOutputError, not swallowed
+    expect(thrown).toBeInstanceOf(AgentReplySignal);
+    expect((thrown as AgentReplySignal).reply.message).toBe('which environment should I deploy to?');
+    // exactly one typed event, data exactly { message }
+    expect(events.length).toBe(1);
+    const [replied] = events;
+    expect(replied?.kind).toBe('agent_replied');
+    expect(replied?.message).toContain('the agent replied');
+    expect(replied?.message).toContain('which environment should I deploy to?');
+    expect(replied?.data).toEqual({ message: 'which environment should I deploy to?' });
+    // the agent's reply goes to the chat, never back for another attempt —
+    // even with the full budget unspent
+    expect(retries.calls.prompts).toEqual([]);
+    expect(retries.calls.executed).toEqual([]);
+  });
+
+  it('an agent reply signal is NOT mistaken for the agent_reported path (no agent_reported event)', async () => {
+    const events: EmittedEvent[] = [];
+    const replySignal = new AgentReplySignal({
+      reply: { message: 'which environment should I deploy to?' },
+      response: '{"reply": {"message": "which environment should I deploy to?"}}',
+    });
+
+    await new AgentOutputPipeline(journalingSupport(events))
+      .run(
+        request(events, {
+          validate: () => {
+            throw replySignal;
+          },
+        })
+      )
+      .catch((e: unknown) => e);
+
+    expect(events.map(e => e.kind)).toEqual(['agent_replied']);
+  });
+
   it('the budget is per-request configurable: budget 2 spends TWO retries before exhaustion', async () => {
     const events: EmittedEvent[] = [];
     const retries = recordingRetries();
@@ -285,5 +342,11 @@ describe('AgentOutputPipeline — the one agent-output pipeline (Invariant 6)', 
     // the retry was announced before the turn executed — the turn's own throw
     // (not an output-contract miss) is the kind's execution path's business
     expect(events.map(e => e.kind)).toEqual(['output_retry']);
+  });
+});
+
+describe('RETRYABLE_OUTPUT_ERRORS — the retryability set stays exactly the two contract misses (§7: untouched)', () => {
+  it('contains exactly no_json and schema_mismatch — the reply signal and agent_reported never join it', () => {
+    expect([...RETRYABLE_OUTPUT_ERRORS].sort()).toEqual(['no_json', 'schema_mismatch']);
   });
 });
