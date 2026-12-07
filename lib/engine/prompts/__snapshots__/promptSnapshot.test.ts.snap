@@ -89,6 +89,10 @@ exports[`RD1 byte-parity snapshots — every default template in every exclusion
 Fix the failures by committing and pushing fixes to the SAME branch (fix/demo-142).
 CHECKOUT-NOTE
 
+Failure attribution:
+- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch fix/demo-142's own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)
+- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch fix/demo-142 onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke
+
 Push rules:
 - if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch fix/demo-142 onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you
 - if the push is DENIED (no push rights / protected branch): report it as this run's failure — end the run unsuccessful naming the rejection reason; never claim success when nothing landed",
@@ -105,6 +109,10 @@ CI-LOGS-BLOCK",
 The CI/CD pipeline #42 failed on branch fix/demo-142.
 Fix the failures by committing and pushing fixes to the SAME branch (fix/demo-142).
 CHECKOUT-NOTE
+
+Failure attribution:
+- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch fix/demo-142's own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)
+- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch fix/demo-142 onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke
 
 Push rules:
 - if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch fix/demo-142 onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you
@@ -125,6 +133,10 @@ exports[`RD1 byte-parity snapshots — every default template in every exclusion
 Fix the failures by committing and pushing fixes to the SAME branch (fix/demo-142).
 CHECKOUT-NOTE
 
+Failure attribution:
+- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch fix/demo-142's own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)
+- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch fix/demo-142 onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke
+
 Push rules:
 - if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch fix/demo-142 onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you
 - if the push is DENIED (no push rights / protected branch): report it as this run's failure — end the run unsuccessful naming the rejection reason; never claim success when nothing landed",
@@ -141,6 +153,10 @@ CI-LOGS-BLOCK",
 The CI/CD pipeline #42 failed on branch fix/demo-142.
 Fix the failures by committing and pushing fixes to the SAME branch (fix/demo-142).
 CHECKOUT-NOTE
+
+Failure attribution:
+- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch fix/demo-142's own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)
+- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch fix/demo-142 onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke
 
 Push rules:
 - if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch fix/demo-142 onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you
@@ -161,6 +177,10 @@ exports[`RD1 byte-parity snapshots — every default template in every exclusion
 Fix the failures by committing and pushing fixes to the SAME branch (fix/demo-142).
 CHECKOUT-NOTE
 
+Failure attribution:
+- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch fix/demo-142's own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)
+- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch fix/demo-142 onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke
+
 Push rules:
 - if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch fix/demo-142 onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you
 - if the push is DENIED (no push rights / protected branch): report it as this run's failure — end the run unsuccessful naming the rejection reason; never claim success when nothing landed",
@@ -172,6 +192,10 @@ Push rules:
 The CI/CD pipeline #42 failed on branch fix/demo-142.
 Fix the failures by committing and pushing fixes to the SAME branch (fix/demo-142).
 CHECKOUT-NOTE
+
+Failure attribution:
+- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch fix/demo-142's own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)
+- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch fix/demo-142 onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke
 
 Push rules:
 - if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch fix/demo-142 onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you

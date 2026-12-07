@@ -11,7 +11,9 @@ import type { PipelineDataBlockId } from './constants/dataBlocks';
  *
  * The three pre-existing lines compose back to the exact string hardcoded in
  * the pre-refactor `promptDefaults` (byte-identical); the additions below are
- * the fix-push vocabulary (pipeline-external-watch.md F7/F8): the fix agent
+ * the fix-push vocabulary (pipeline-external-watch.md F7/F8) plus the
+ * failure-attribution rule (attribute before fixing; rebase onto the
+ * up-to-date base instead of patching others' breakage): the fix agent
  * owns its push — the engine cannot see the push stderr — so the prompt
  * INSTRUCTS (rebase once when the remote is ahead; a DENIED push is reported
  * as the run's failure, never a silent no-head) and the engine OBSERVES (the
@@ -40,6 +42,10 @@ export const pipelineFixTemplate: PromptTemplate = {
         // (fixCheckoutInstruction) — NOT the developer's message, which is
         // {{dev.message}} in the body
         `{{run.checkoutNote}}`,
+        ``,
+        `Failure attribution:`,
+        `- before fixing, attribute each failure: inspect the failed job logs and the branch's commits to decide whether the failure is caused by branch {{run.branch}}'s own changes or by someone else's commit already present on the branch (e.g. picked up from the base branch)`,
+        `- if a failure is caused by someone else's change, do not patch their code on this branch — prefer fetching origin and rebasing branch {{run.branch}} onto its up-to-date base once, so their fixes land here; only fix what this branch's own changes broke`,
         ``,
         `Push rules:`,
         `- if the push is rejected because the remote is ahead (non-fast-forward / "fetch first"): fetch origin, rebase branch {{run.branch}} onto its remote once, resolve any conflicts, commit and push again — repair the push inside this run; nothing retries it for you`,
