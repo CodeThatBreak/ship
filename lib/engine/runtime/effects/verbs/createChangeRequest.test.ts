@@ -92,6 +92,14 @@ describe("create_change_request verb (task 11 — design §4.2, findings A4/F2)"
     expect(creates).toHaveLength(1);
     expect(creates[0]?.input.sourceBranch).toBe("feat/changelog");
 
+    // the description quotes what the run before the MR established: the
+    // anchor node's published markdown, under the refresh fence
+    const description = creates[0]?.input.description ?? "";
+    expect(description).toContain("<!-- devflow:summary:begin -->");
+    expect(description.trimEnd().endsWith("<!-- devflow:summary:end -->")).toBe(true);
+    expect(description).toContain("# changelog");
+    expect(description).toContain("Branch: `feat/changelog`");
+
     // the change_request fact persisted into its existing home — the branch row
     const row = await branchRow(flowId, "feat/changelog");
     expect(row?.mr_iid).not.toBeNull();

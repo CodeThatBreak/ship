@@ -11,6 +11,8 @@ import { branchStore } from "../../build/branchStore";
 import { CommitError } from "../errors";
 import { isCommitError } from "../utils/isCommitError";
 import { isHookRejection } from "../utils/isHookRejection";
+import { MrDescriptionComposer } from "../mergeRequestDescription/mrDescriptionComposer";
+import { MrSummaryCollector } from "../mergeRequestDescription/mrSummaryCollector";
 
 /**
  * Create (or reuse) the git-host change request (MR/PR) for a built branch,
@@ -21,6 +23,20 @@ import { isHookRejection } from "../utils/isHookRejection";
  * between build approval and the pipeline gate.
  */
 export class MergeRequestService {
+  /** The MR body's composition path. Injected so the service can be built in
+   *  a test without the flow's rows — the composer is pure and the collector
+   *  is read-only, so the defaults are the real ones. */
+  private readonly description: MrDescriptionComposer;
+  private readonly summary: MrSummaryCollector;
+
+  constructor(
+    description: MrDescriptionComposer = new MrDescriptionComposer(),
+    summary: MrSummaryCollector = new MrSummaryCollector(),
+  ) {
+    this.description = description;
+    this.summary = summary;
+  }
+
   /** Reset gate + review to pending once all branch MRs exist — skip `running`.
    *  The reset itself is the declared `gateReset` transition (from-set fenced:
    *  a running or already-pending node is never touched). */
@@ -95,11 +111,21 @@ export class MergeRequestService {
     if (existing.length) {
       cr = existing[0];
     } else {
+      // The body is composed from facts this flow already established — the
+      // task, the diff fact's `--stat`, the plan checklist and (declarative
+      // agent flows) the anchor run's published summary. Read-only DB work
+      // before the host call; a missing fact is an omitted section, never a
+      // creation failure.
+      const description = this.description.compose(
+        ctx.task,
+        await this.summary.collect(ctx, opts.emitNodeKey ?? null),
+        branchName ?? null,
+      );
       cr = await host.createChangeRequest(repoUrl, {
         sourceBranch: gitBranch,
         targetBranch: ctx.repo?.defaultBranch ?? "main",
         title: crTitle,
-        description: `Implements ${ctx.task.externalUrl}\n\n${ctx.task.summary}${branchName ? `\n\nBranch: ${branchName}` : ""}`,
+        description,
       });
     }
     const project = await host.getProject(repoUrl);
