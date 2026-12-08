@@ -1,7 +1,9 @@
 'use client';
-import type { ColumnDef } from '@tanstack/react-table';
 import { Cloud, FlaskConical, FolderGit2, GitMerge } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
+import { DataTableActionsCell } from '@/components/shared/dataTable/DataTableActionsCell';
+import type { DataTableAction } from '@/components/shared/dataTable/types';
+import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
 import type { FlowSummary, WorktreeStatus } from '@/types/flows';
 import { RUN_MODE } from '@/constants/execution';
 import { EXECUTION_MODE_LOCAL } from '../constants/execution';
@@ -11,40 +13,44 @@ import { WorktreeBadge } from '../flowStatus/WorktreeBadge';
 import { FlowStatusDot } from '../flowStatus/FlowStatusDot';
 
 /**
- * Column definitions for the flows list. Branch identity comes from the flow
- * row; polled worktree status only enriches it with live git metrics.
+ * Column contract for the flows table. Branch identity comes from the flow
+ * row; polled worktree status only enriches it with live git metrics. Row
+ * actions render through the shared actions cell (the first action upfront,
+ * the rest in the ⋯ menu).
  */
-export function flowColumns(worktrees: Record<string, WorktreeStatus>): ColumnDef<FlowSummary>[] {
+export function flowColumns(
+  worktrees: Record<string, WorktreeStatus>,
+  getActions: (flow: FlowSummary) => DataTableAction<FlowSummary>[]
+): TableScreenColumn<FlowSummary>[] {
   return [
     {
-      accessorKey: 'taskKey',
+      id: 'flow',
       header: 'Flow',
-      cell: ({ row }) => {
-        const f = row.original;
-        return (
-          <div className="flex items-center gap-2.5 min-w-[240px] max-w-[560px]">
-            <FlowStatusDot status={f.status} />
-            <span className="font-mono text-[12px] text-info shrink-0">{f.taskKey}</span>
-            <span className="block truncate text-[13px] font-medium leading-tight">{f.taskSummary}</span>
-          </div>
-        );
-      },
+      skeletonClassName: 'w-64',
+      cell: f => (
+        <div className="flex items-center gap-2.5 min-w-[240px] max-w-[560px]">
+          <FlowStatusDot status={f.status} />
+          <span className="font-mono text-[12px] text-info shrink-0">{f.taskKey}</span>
+          <span className="block truncate text-[13px] font-medium leading-tight">{f.taskSummary}</span>
+        </div>
+      ),
     },
     {
-      accessorKey: 'status',
+      id: 'status',
       header: 'Status',
-      cell: ({ row }) => <StatusBadge status={row.original.status} />,
+      skeletonClassName: 'w-20',
+      cell: f => <StatusBadge status={f.status} />,
     },
     {
       id: 'mode',
-      accessorFn: f => f.executionMode ?? '',
       header: 'Mode',
-      cell: ({ row }) =>
-        row.original.executionMode === EXECUTION_MODE_LOCAL ? (
+      skeletonClassName: 'w-20',
+      cell: f =>
+        f.executionMode === EXECUTION_MODE_LOCAL ? (
           <Badge variant="outline">
             <FolderGit2 size={11} /> local
           </Badge>
-        ) : row.original.executionMode === RUN_MODE.DRY_RUN ? (
+        ) : f.executionMode === RUN_MODE.DRY_RUN ? (
           <Badge variant="outline">
             <FlaskConical size={11} /> dry-run
           </Badge>
@@ -57,9 +63,8 @@ export function flowColumns(worktrees: Record<string, WorktreeStatus>): ColumnDe
     {
       id: 'worktree',
       header: 'Branch',
-      enableSorting: false,
-      cell: ({ row }) => {
-        const f = row.original;
+      skeletonClassName: 'w-32',
+      cell: f => {
         if (f.executionMode !== EXECUTION_MODE_LOCAL) return EMPTY_CELL;
         const wt = worktrees[f.id];
         if (wt?.registered) return <WorktreeBadge status={wt} branch={f.worktreeBranch} />;
@@ -71,15 +76,23 @@ export function flowColumns(worktrees: Record<string, WorktreeStatus>): ColumnDe
     {
       id: 'mr',
       header: 'MR',
-      enableSorting: false,
-      cell: ({ row }) =>
-        row.original.mrUrl ? (
+      skeletonClassName: 'w-20',
+      cell: f =>
+        f.mrUrl ? (
           <Badge className="bg-violet-500/10 text-violet-400">
             <GitMerge size={11} /> MR open
           </Badge>
         ) : (
           EMPTY_CELL
         ),
+    },
+    {
+      id: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      headerClassName: 'w-px',
+      cellClassName: 'text-right',
+      skeletonClassName: 'w-8',
+      cell: f => <DataTableActionsCell row={f} actions={getActions(f)} />,
     },
   ];
 }
