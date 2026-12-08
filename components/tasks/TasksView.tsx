@@ -40,7 +40,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
   const [state, onAction] = useReducer(tasksUiReducer, INITIAL_TASKS_UI_STATE);
   const { filters, textInput, text, buildTarget, collapsedKeys } = state;
 
-  const { tasks, payload, pending, refetching, refreshing, staleError, queryError, refreshError, forceRefresh } =
+  const { tasks, pending, refetching, refreshing, staleError, queryError, refreshError, forceRefresh } =
     useLiveTasks(filters, text);
 
   // debounced text filter: the input updates immediately, the query follows
@@ -94,10 +94,6 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     Boolean(filters[TASK_FILTER.PROVIDER]) ||
     Boolean(filters[TASK_FILTER.STATUS_CATEGORY]);
 
-  const meta = pending
-    ? undefined
-    : `${tasks.length} task${tasks.length === 1 ? '' : 's'}${payload?.cached ? ` · cached ${payload.ageSeconds}s` : ''}`;
-
   const emptyActions: readonly NoDataScreenAction[] = hasNarrowing
     ? [
         { id: TASKS_EMPTY_ACTION.REFRESH, label: 'Refresh', shortcut: ['R'] },
@@ -123,7 +119,6 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
         description="Pick a task, choose a repo and template, and kick off a build."
         search={{ value: textInput, onChange: onSearchChange, placeholder: 'Search tasks…' }}
         toolbar={{
-          meta,
           filterGroups,
           onClearFilters: () => onAction({ type: TASK_UI_ACTION.FILTERS_CLEARED }),
           onRefresh: forceRefresh,

@@ -104,7 +104,7 @@ export function buildTaskColumns({
       header: <span className="sr-only">Actions</span>,
       headerClassName: 'w-px',
       cellClassName: 'text-right',
-      skeletonClassName: 'w-14',
+      skeletonClassName: 'w-8',
       cell: ({ task }) => <BuildTaskButton task={task} onBuild={onBuild} />,
     },
   ];
