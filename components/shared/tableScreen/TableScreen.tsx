@@ -1,0 +1,151 @@
+'use client';
+
+import type { ReactNode } from 'react';
+import { TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { cn } from '@/lib/utils';
+import { ErrorMessage } from '@/components/shared/ErrorMessage';
+import { TableScreenLayout } from './TableScreenLayout';
+import { Toolbar } from './components/toolbar/Toolbar';
+import { TableBodyRow } from './components/table/BodyRow';
+import { TableEmptyRow } from './components/table/EmptyRow';
+import { TableRowsSkeleton } from './components/table/RowsSkeleton';
+import type { TableScreenColumn, TableScreenError, TableScreenSearch, TableScreenToolbarConfig } from './types';
+import type { TableScreenHeaderAction } from './components/header/types/header';
+
+/** Grid borders on every cell, matching the table screen design. */
+const TABLE_CLASS =
+  'w-full text-sm [&_td:not(:last-child)]:border-r [&_td]:border-border [&_th:not(:last-child)]:border-r [&_th]:border-border';
+const DEFAULT_SKELETON_ROWS = 10;
+
+export type TableScreenProps<TData> = {
+  title: string;
+  description?: ReactNode;
+  /** Extra actions at the right of the header band. */
+  actions?: readonly TableScreenHeaderAction[];
+  /** Controlled search input; omit to hide it. */
+  search?: TableScreenSearch;
+  /** View switcher, filters, toolbar actions and refresh; omit to hide the toolbar. */
+  toolbar?: TableScreenToolbarConfig;
+  columns: readonly TableScreenColumn<TData>[];
+  /** The rows to render — already filtered by the caller's view/filters. */
+  rows: readonly TData[];
+  /** Stable row identity for React keys. */
+  getRowId: (row: TData) => string;
+  /** Initial load only: renders skeleton rows. Background refetches keep the rows. */
+  loading?: boolean;
+  /** A failed load; rendered above the table with a retry when `onRetry` is set. */
+  error?: TableScreenError;
+  /** Shown when `rows` is empty. */
+  emptyMessage?: ReactNode;
+  /** Rendered instead of the table when `rows` is empty (a richer no-data
+   *  screen). Falls back to an empty row inside the table when omitted. */
+  emptyState?: ReactNode;
+  skeletonRows?: number;
+  rowClassName?: (row: TData) => string | undefined;
+  onRowClick?: (row: TData) => void;
+  /** Fired when the scroll area's bottom sentinel enters the viewport. */
+  onReachEnd?: () => void;
+  reachEndDisabled?: boolean;
+  /** Rendered under the table inside the scroll area (append spinner, end marker). */
+  footer?: ReactNode;
+};
+
+/**
+ * Generic full-bleed table screen: header band (title, description, search,
+ * actions), the toolbar row, then a bordered table in the layout's own scroll
+ * area with scroll pagination. Column rendering and every state are driven by
+ * props, so one component serves any row type.
+ *
+ * The raw `<table>` (not the ui `Table` root) keeps the layout's scroll area as
+ * the only scroll container, so the sticky header tracks it.
+ */
+export function TableScreen<TData>({
+  title,
+  description,
+  actions,
+  search,
+  toolbar,
+  columns,
+  rows,
+  getRowId,
+  loading = false,
+  error,
+  emptyMessage = 'No results.',
+  emptyState,
+  skeletonRows = DEFAULT_SKELETON_ROWS,
+  rowClassName,
+  onRowClick,
+  onReachEnd,
+  reachEndDisabled,
+  footer,
+}: TableScreenProps<TData>) {
+  return (
+    <TableScreenLayout
+      title={title}
+      description={description}
+      actions={actions}
+      searchValue={search?.value}
+      onSearchChange={search?.onChange}
+      searchPlaceholder={search?.placeholder}
+      toolbar={
+        toolbar ? (
+          <Toolbar
+            views={toolbar.viewSwitcher.views}
+            activeViewId={toolbar.viewSwitcher.activeViewId}
+            onViewChange={toolbar.viewSwitcher.onChange}
+            meta={toolbar.meta}
+            filterGroups={toolbar.filterGroups}
+            onClearFilters={toolbar.onClearFilters}
+            actions={toolbar.actions}
+            onRefresh={toolbar.onRefresh}
+            refreshing={toolbar.refreshing}
+          />
+        ) : undefined
+      }
+      onReachEnd={onReachEnd}
+      reachEndDisabled={reachEndDisabled}
+      footer={footer}
+    >
+      {error && (
+        <ErrorMessage
+          title={error.title}
+          message={error.message}
+          action={error.onRetry ? { label: 'Retry', onClick: error.onRetry } : undefined}
+          className="mx-4 mt-4"
+        />
+      )}
+      {!loading && !error && rows.length === 0 && emptyState ? (
+        emptyState
+      ) : (
+        <table className={TABLE_CLASS}>
+          <TableHeader className="sticky top-0 z-10 bg-muted">
+            <TableRow className="hover:bg-transparent">
+              {columns.map(column => (
+                <TableHead key={column.id} className={cn('px-4', column.headerClassName)}>
+                  {column.header}
+                </TableHead>
+              ))}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {loading ? (
+              <TableRowsSkeleton columns={columns} rows={skeletonRows} />
+            ) : rows.length === 0 ? (
+              <TableEmptyRow colSpan={columns.length} message={emptyMessage} />
+            ) : (
+              rows.map(row => (
+                <TableBodyRow
+                  key={getRowId(row)}
+                  row={row}
+                  columns={columns}
+                  rowClassName={rowClassName?.(row)}
+                  onRowClick={onRowClick}
+                />
+              ))
+            )}
+          </TableBody>
+        </table>
+      )}
+    </TableScreenLayout>
+  );
+}
