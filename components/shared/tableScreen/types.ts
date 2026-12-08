@@ -29,7 +29,7 @@ export type TableScreenSearch = {
 
 /** The view switcher and the actions that ride with it in the toolbar. */
 export type TableScreenToolbarConfig = {
-  viewSwitcher: {
+  viewSwitcher?: {
     views: readonly TableViewOption[];
     activeViewId: string;
     onChange: (viewId: string) => void;

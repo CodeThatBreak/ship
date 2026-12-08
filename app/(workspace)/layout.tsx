@@ -1,5 +1,6 @@
 import { AppSidebar } from '@/components/layout/AppSidebar';
 import { StatusBar } from '@/components/flows/components/StatusBar';
+import { WorkspaceMain } from '@/components/layout/WorkspaceMain';
 
 /**
  * Persistent shell for workspace pages (tasks, flows, templates, settings).
@@ -11,9 +12,7 @@ export default function WorkspaceLayout({ children }: { children: React.ReactNod
     <div className="flex h-dvh flex-col overflow-hidden bg-background">
       <div className="flex min-h-0 flex-1">
         <AppSidebar />
-        <main className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-          <div className="mx-auto w-full max-w-[1440px] flex-1 px-8 py-8">{children}</div>
-        </main>
+        <WorkspaceMain>{children}</WorkspaceMain>
       </div>
       {/* IDE-style status bar: running agents, open MRs (polls /api/status).
           Spans the full viewport width, below the sidebar like an IDE. */}

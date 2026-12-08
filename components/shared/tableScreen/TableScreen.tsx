@@ -1,9 +1,9 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
-import { ErrorMessage } from '@/components/shared/ErrorMessage';
+import { toast } from '@/components/ui/toast';
 import { TableScreenLayout } from './TableScreenLayout';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { TableBodyRow } from './components/table/BodyRow';
@@ -16,6 +16,7 @@ import type { TableScreenHeaderAction } from './components/header/types/header';
 const TABLE_CLASS =
   'w-full text-sm [&_td:not(:last-child)]:border-r [&_td]:border-border [&_th:not(:last-child)]:border-r [&_th]:border-border';
 const DEFAULT_SKELETON_ROWS = 10;
+const ERROR_TOAST_TIMEOUT_MS = 8000;
 
 export type TableScreenProps<TData> = {
   title: string;
@@ -79,6 +80,27 @@ export function TableScreen<TData>({
   reachEndDisabled,
   footer,
 }: TableScreenProps<TData>) {
+  const lastErrorSignature = useRef<string | null>(null);
+
+  // A failed load surfaces as a toast (with retry); the signature guard keeps a
+  // re-render with the same error from re-toasting it.
+  useEffect(() => {
+    if (!error) {
+      lastErrorSignature.current = null;
+      return;
+    }
+    const signature = `${String(error.title ?? '')}|${String(error.message)}`;
+    if (lastErrorSignature.current === signature) return;
+    lastErrorSignature.current = signature;
+    toast.add({
+      type: 'error',
+      title: error.title ?? 'Something went wrong',
+      description: error.message,
+      timeout: ERROR_TOAST_TIMEOUT_MS,
+      actionProps: error.onRetry ? { children: 'Retry', onClick: error.onRetry } : undefined,
+    });
+  }, [error]);
+
   return (
     <TableScreenLayout
       title={title}
@@ -90,9 +112,15 @@ export function TableScreen<TData>({
       toolbar={
         toolbar ? (
           <Toolbar
-            views={toolbar.viewSwitcher.views}
-            activeViewId={toolbar.viewSwitcher.activeViewId}
-            onViewChange={toolbar.viewSwitcher.onChange}
+            viewSwitcher={
+              toolbar.viewSwitcher
+                ? {
+                    views: toolbar.viewSwitcher.views,
+                    activeViewId: toolbar.viewSwitcher.activeViewId,
+                    onViewChange: toolbar.viewSwitcher.onChange,
+                  }
+                : undefined
+            }
             meta={toolbar.meta}
             filterGroups={toolbar.filterGroups}
             onClearFilters={toolbar.onClearFilters}
@@ -106,14 +134,6 @@ export function TableScreen<TData>({
       reachEndDisabled={reachEndDisabled}
       footer={footer}
     >
-      {error && (
-        <ErrorMessage
-          title={error.title}
-          message={error.message}
-          action={error.onRetry ? { label: 'Retry', onClick: error.onRetry } : undefined}
-          className="mx-4 mt-4"
-        />
-      )}
       {!loading && !error && rows.length === 0 && emptyState ? (
         emptyState
       ) : (

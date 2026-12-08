@@ -7,6 +7,13 @@ export type TableViewOption = {
   label: string;
 };
 
+/** The views a table can switch between and the active selection. */
+export type TableViewSwitcher = {
+  views: readonly TableViewOption[];
+  activeViewId: string;
+  onViewChange: (viewId: string) => void;
+};
+
 /** One extra icon action in the toolbar's action cluster. */
 export type TableToolbarAction = {
   id: string;
@@ -18,11 +25,8 @@ export type TableToolbarAction = {
 };
 
 export type TableScreenToolbarProps = {
-  /** The switchable table views, rendered as the Tabs' triggers; the active
-   *  one is highlighted by the Tabs design. */
-  views: readonly TableViewOption[];
-  activeViewId: string;
-  onViewChange: (viewId: string) => void;
+  /** The switchable table views; omitted when the table has none. */
+  viewSwitcher?: TableViewSwitcher;
   /** Meta text after the view switcher (e.g. a row count). */
   meta?: ReactNode;
   /** Filter dropdown sections — one nested submenu per group; the checked

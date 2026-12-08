@@ -1,16 +1,19 @@
 'use client';
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { Inbox, Play, RefreshCw } from 'lucide-react';
-import { Alert, AlertAction } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
-import { FilterPicker, type FilterDef } from '@/components/shared/FilterPicker';
-import { cn } from '@/lib/utils';
-import type { ExecutionMode, LiveTask, RepoSummary, TaskProviderInfo, TemplateOption } from '@/types/tasks';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import { Inbox } from 'lucide-react';
+import { NoDataScreen, NO_DATA_ACTION_VARIANT, type NoDataScreenAction } from '@/components/shared/NoDataScreen';
+import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
-import { STATUS_VALUES, TEXT_DEBOUNCE_MS } from './constants';
+import type { ExecutionMode, LiveTask, RepoSummary, TaskProviderInfo, TemplateOption } from '@/types/tasks';
+import { TEXT_DEBOUNCE_MS } from './constants/tasks';
+import { TASKS_EMPTY_ACTION, TASK_UI_ACTION } from './constants/taskUiActions';
 import { useLiveTasks } from './hooks/useLiveTasks';
+import { INITIAL_TASKS_UI_STATE, tasksUiReducer } from './reducer/tasksUiReducer';
+import { buildTaskColumns } from './components/TaskTableColumns';
+import { buildTaskFilterGroups } from './utils/taskFilterGroups';
+import { flattenTaskRows } from './utils/taskRows';
+import type { TaskTableRow } from './types/taskRow';
 import { BuildModal } from './buildModal/BuildModal';
-import { TasksTable } from './TasksTable';
 
 export type TasksViewProps = {
   /** registered task providers (server-read) — the Provider filter chips */
@@ -25,143 +28,127 @@ export type TasksViewProps = {
   defaultTemplateId: string;
 };
 
+const getTaskRowId = (row: TaskTableRow) => row.task.key;
+
 /**
- * The tasks island (client): filter-driven live feed + sub-task tree table +
- * the build modal. Boot config (providers, repos, templates, defaults) is
- * passed down from the server page; the feed itself polls the API route.
+ * The tasks island (client): the live feed rendered through the shared
+ * `TableScreen` (header, filter toolbar, scrollable table) plus the build
+ * modal. Screen state lives in one reducer fed by `onAction`; boot config
+ * (providers, repos, templates, defaults) is passed down from the server page.
  */
 export function TasksView({ providers, repos, defaultMode, templates, defaultTemplateId }: TasksViewProps) {
-  // ── filters (drive the feed fetch; provider omitted = default provider) ─
-  const [filters, setFilters] = useState<Record<string, string>>({
-    [TASK_FILTER.ASSIGNEE]: TASK_ASSIGNEE.ME,
-  });
-  const [textInput, setTextInput] = useState('');
-  const [text, setText] = useState('');
-  const [buildTarget, setBuildTarget] = useState<LiveTask | null>(null);
+  const [state, onAction] = useReducer(tasksUiReducer, INITIAL_TASKS_UI_STATE);
+  const { filters, textInput, text, buildTarget, collapsedKeys } = state;
 
   const { tasks, payload, pending, refetching, refreshing, staleError, queryError, refreshError, forceRefresh } =
     useLiveTasks(filters, text);
 
-  // debounced text filter
+  // debounced text filter: the input updates immediately, the query follows
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onTextInput = (value: string) => {
-    setTextInput(value);
+  useEffect(
+    () => () => {
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+    },
+    []
+  );
+  const onSearchChange = (value: string) => {
+    onAction({ type: TASK_UI_ACTION.TEXT_INPUT_CHANGED, payload: { value } });
     if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => setText(value), TEXT_DEBOUNCE_MS);
+    debounceRef.current = setTimeout(() => {
+      onAction({ type: TASK_UI_ACTION.TEXT_DEBOUNCED, payload: { value } });
+    }, TEXT_DEBOUNCE_MS);
   };
 
-  const filterDefs = useMemo<FilterDef[]>(
-    () => [
-      {
-        key: TASK_FILTER.PROVIDER,
-        label: 'Provider',
-        values: providers.map(p => ({ value: p.kind, label: p.label })),
-      },
-      {
-        key: TASK_FILTER.ASSIGNEE,
-        label: 'Assignee',
-        values: [
-          { value: TASK_ASSIGNEE.ME, label: 'Me' },
-          { value: TASK_ASSIGNEE.ANY, label: 'Anyone' },
-        ],
-      },
-      { key: TASK_FILTER.STATUS_CATEGORY, label: 'Status', values: STATUS_VALUES },
-    ],
-    [providers]
+  const openBuild = useCallback(
+    (task: LiveTask) => onAction({ type: TASK_UI_ACTION.BUILD_OPENED, payload: { task } }),
+    [onAction]
+  );
+  const toggleParent = useCallback(
+    (key: string) => onAction({ type: TASK_UI_ACTION.PARENT_TOGGLED, payload: { key } }),
+    [onAction]
   );
 
-  // sub-task hierarchy: group tasks under their parent when the parent is in
-  // the current result set; orphans (parent filtered out / not loaded) stay
-  // top-level and keep the "↳ PARENT-KEY" hint instead.
-  const childrenByParent = useMemo(() => {
-    const byKey = new Map(tasks.map(t => [t.key, t]));
-    const children = new Map<string, LiveTask[]>();
-    for (const t of tasks) {
-      if (t.parentKey && byKey.has(t.parentKey)) {
-        const arr = children.get(t.parentKey) ?? [];
-        arr.push(t);
-        children.set(t.parentKey, arr);
-      }
+  const columns = useMemo(
+    () => buildTaskColumns({ onBuild: openBuild, onToggleParent: toggleParent, collapsedKeys }),
+    [openBuild, toggleParent, collapsedKeys]
+  );
+  const rows = useMemo(() => flattenTaskRows(tasks, collapsedKeys), [tasks, collapsedKeys]);
+  const filterGroups = useMemo(
+    () =>
+      buildTaskFilterGroups({
+        providers,
+        filters,
+        onToggle: (key, value) => onAction({ type: TASK_UI_ACTION.FILTER_TOGGLED, payload: { key, value } }),
+      }),
+    [providers, filters, onAction]
+  );
+
+  const feedError = staleError ?? refreshError ?? queryError ?? null;
+  const error: TableScreenProps<TaskTableRow>['error'] = feedError
+    ? { title: staleError ? 'Stale tasks' : 'Could not load tasks', message: feedError, onRetry: forceRefresh }
+    : undefined;
+
+  const hasNarrowing =
+    text.length > 0 ||
+    filters[TASK_FILTER.ASSIGNEE] === TASK_ASSIGNEE.ANY ||
+    Boolean(filters[TASK_FILTER.PROVIDER]) ||
+    Boolean(filters[TASK_FILTER.STATUS_CATEGORY]);
+
+  const meta = pending
+    ? undefined
+    : `${tasks.length} task${tasks.length === 1 ? '' : 's'}${payload?.cached ? ` · cached ${payload.ageSeconds}s` : ''}`;
+
+  const emptyActions: readonly NoDataScreenAction[] = hasNarrowing
+    ? [
+        { id: TASKS_EMPTY_ACTION.REFRESH, label: 'Refresh', shortcut: ['R'] },
+        { id: TASKS_EMPTY_ACTION.RESET, label: 'Clear filters', variant: NO_DATA_ACTION_VARIANT.SECONDARY },
+      ]
+    : [{ id: TASKS_EMPTY_ACTION.REFRESH, label: 'Refresh', shortcut: ['R'] }];
+
+  const onEmptyAction = (actionId: string) => {
+    switch (actionId) {
+      case TASKS_EMPTY_ACTION.REFRESH:
+        forceRefresh();
+        break;
+      case TASKS_EMPTY_ACTION.RESET:
+        onAction({ type: TASK_UI_ACTION.NARROWING_CLEARED });
+        break;
     }
-    return children;
-  }, [tasks]);
-
-  const openBuild = useCallback((task: LiveTask) => setBuildTarget(task), []);
-
-  // the DataTable renders the first action as an upfront button (tasks have a
-  // single action today)
-  const getActions = useCallback(
-    (t: LiveTask) => [{ label: 'Build', icon: <Play size={13} />, onSelect: () => openBuild(t) }],
-    [openBuild]
-  );
-
-  const error = staleError ?? refreshError ?? queryError ?? null;
-  const refreshingSpinner = refetching || refreshing;
+  };
 
   return (
     <>
-      {error && (
-        <Alert variant="destructive" className="mb-4">
-          <span>{staleError ? `Stale. ${error}` : error}</span>
-          <AlertAction>
-            <Button variant="outline" size="sm" onClick={forceRefresh}>
-              Retry
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
-
-      <section>
-        <h2 className="text-[12px] font-medium mb-3 text-muted-foreground uppercase tracking-[1.2px] flex items-center gap-2">
-          <Inbox size={13} /> My tasks
-          {tasks.length > 0 && !pending && (
-            <span className="normal-case tracking-normal text-[11px] text-muted-foreground/60">{tasks.length}</span>
-          )}
-        </h2>
-
-        <TasksTable
-          tasks={tasks}
-          loading={pending && tasks.length === 0}
-          childrenByParent={childrenByParent}
-          getActions={getActions}
-          emptyMessage={
-            error
-              ? `Failed to load tasks: ${error}`
-              : text
-                ? `No tasks match "${text}"`
-                : 'No tasks match the current filters'
-          }
-          toolbar={
-            <>
-              {/* GitLab-style filter picker: tokens + text + add-filter menu */}
-              <FilterPicker
-                defs={filterDefs}
-                filters={filters}
-                onFiltersChange={setFilters}
-                text={textInput}
-                onTextChange={onTextInput}
-                placeholder="Search tasks…"
-              />
-
-              {/* cache indicator + force refresh (icon-only, tooltip explains state) */}
-              <Button
-                variant="outline"
-                size="icon-sm"
-                onClick={forceRefresh}
-                title={
-                  staleError
-                    ? 'Stale. The last fetch failed; click to retry fresh'
-                    : payload?.cached
-                      ? `Showing recent results, fetched ${payload.ageSeconds}s ago. Click to refresh`
-                      : 'Force a fresh fetch'
-                }
-              >
-                <RefreshCw size={13} className={cn(refreshingSpinner && 'animate-spin')} />
-              </Button>
-            </>
-          }
-        />
-      </section>
+      <TableScreen<TaskTableRow>
+        title="Tasks"
+        description="Pick a task, choose a repo and template, and kick off a build."
+        search={{ value: textInput, onChange: onSearchChange, placeholder: 'Search tasks…' }}
+        toolbar={{
+          meta,
+          filterGroups,
+          onClearFilters: () => onAction({ type: TASK_UI_ACTION.FILTERS_CLEARED }),
+          onRefresh: forceRefresh,
+          refreshing: refetching || refreshing,
+        }}
+        columns={columns}
+        rows={rows}
+        getRowId={getTaskRowId}
+        loading={pending && tasks.length === 0}
+        error={error}
+        emptyMessage={feedError ? `Failed to load tasks: ${feedError}` : 'No tasks match the current filters.'}
+        emptyState={
+          <NoDataScreen
+            icon={Inbox}
+            label={text ? 'No matching tasks' : 'No tasks'}
+            description={
+              text
+                ? `Nothing matches "${text}". Try clearing the search.`
+                : 'No tasks match the current filters.'
+            }
+            actions={emptyActions}
+            onAction={onEmptyAction}
+          />
+        }
+      />
 
       {buildTarget && (
         <BuildModal
@@ -170,7 +157,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
           templates={templates}
           defaultMode={defaultMode}
           defaultTemplateId={defaultTemplateId}
-          onClose={() => setBuildTarget(null)}
+          onClose={() => onAction({ type: TASK_UI_ACTION.BUILD_CLOSED })}
         />
       )}
     </>

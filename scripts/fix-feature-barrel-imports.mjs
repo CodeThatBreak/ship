@@ -15,8 +15,6 @@ const MAPS = {
     ConfirmDeleteDialog: '@/components/shared/ConfirmDeleteDialog',
     DataTable: '@/components/shared/dataTable/DataTable',
     DataTableAction: '@/components/shared/dataTable/DataTable',
-    FilterPicker: '@/components/shared/FilterPicker',
-    FilterDef: '@/components/shared/FilterPicker',
     Markdown: '@/components/shared/Markdown',
     loadHighlighter: '@/components/shared/highlighter',
     highlightCode: '@/components/shared/highlighter',

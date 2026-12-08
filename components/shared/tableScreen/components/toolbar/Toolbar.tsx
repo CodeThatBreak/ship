@@ -9,9 +9,7 @@ import type { TableScreenToolbarProps } from './types/toolbar';
  * right. Applied filters render as chips on the line below.
  */
 export function Toolbar({
-  views,
-  activeViewId,
-  onViewChange,
+  viewSwitcher,
   meta,
   filterGroups,
   onClearFilters,
@@ -23,7 +21,13 @@ export function Toolbar({
     <div className="border-b border-border">
       <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2">
         <div className="flex min-w-0 items-center gap-3 overflow-x-auto overflow-y-hidden">
-          <ViewSwitcher views={views} activeViewId={activeViewId} onViewChange={onViewChange} />
+          {viewSwitcher && (
+            <ViewSwitcher
+              views={viewSwitcher.views}
+              activeViewId={viewSwitcher.activeViewId}
+              onViewChange={viewSwitcher.onViewChange}
+            />
+          )}
           <div className="shrink-0 whitespace-nowrap">{meta}</div>
         </div>
         <ToolbarActions

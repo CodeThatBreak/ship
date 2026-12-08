@@ -1,10 +1,16 @@
 'use client';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { priorityBadgeClass } from './constants';
+import { badgeLabel, priorityStyle, TASK_BADGE_BASE } from './constants/tasks';
 
-export const PriorityBadge = ({ priority }: { priority: string }) => (
-  <Badge variant="outline" className={cn('text-[11px] border-transparent', priorityBadgeClass(priority))}>
-    {priority || '—'}
-  </Badge>
-);
+/** Priority pill with a meter icon (high / medium / low / unknown). */
+export const PriorityBadge = ({ priority }: { priority: string }) => {
+  const label = badgeLabel(priority, '');
+  const { Icon, className } = priorityStyle(label);
+  return (
+    <Badge variant="outline" title={label || 'No priority'} className={cn(TASK_BADGE_BASE, className)}>
+      {label && <Icon aria-hidden="true" />}
+      {label || '—'}
+    </Badge>
+  );
+};
