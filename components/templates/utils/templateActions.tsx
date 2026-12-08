@@ -1,4 +1,4 @@
-import { Copy, Download, Trash2, Webhook } from 'lucide-react';
+import { Copy, Download, Eye, Pencil, Trash2, Webhook } from 'lucide-react';
 import type { DataTableAction } from '@/components/shared/dataTable/types';
 import type { TemplateRow } from '../types';
 
@@ -18,7 +18,11 @@ export function getTemplateActions(
 ): DataTableAction<TemplateRow>[] {
   const builtin = Boolean(t.isBuiltin);
   return [
-    { label: builtin ? 'Preview' : 'Open', onSelect: ctx.onOpen },
+    {
+      label: builtin ? 'Preview' : 'Open',
+      icon: builtin ? <Eye size={13} /> : <Pencil size={13} />,
+      onSelect: ctx.onOpen,
+    },
     {
       label: 'Duplicate',
       icon: <Copy size={13} />,

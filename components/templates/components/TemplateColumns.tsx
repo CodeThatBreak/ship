@@ -29,10 +29,15 @@ export function buildTemplateColumns(
             </span>
             <span className="truncate text-[13px] font-medium group-hover/name:underline">{t.name}</span>
           </Link>
-          {t.description && (
-            <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">{t.description}</p>
-          )}
         </div>
+      ),
+    },
+    {
+      id: 'description',
+      header: 'Description',
+      skeletonClassName: 'w-64',
+      cell: t => (
+        <p className="m-0 max-w-[420px] truncate text-[12px] text-muted-foreground">{t.description || '—'}</p>
       ),
     },
     {
@@ -78,7 +83,7 @@ export function buildTemplateColumns(
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cell: t => <DataTableActionsCell row={t} actions={getActions(t)} />,
+      cell: t => <DataTableActionsCell row={t} actions={getActions(t)} primaryIconOnly />,
     },
   ];
 }

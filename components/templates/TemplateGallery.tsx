@@ -137,29 +137,24 @@ export function TemplateGallery() {
             variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
             onClick: () => router.push('/templates/nodes'),
           },
-          {
-            id: 'import',
-            label: 'Import YAML',
-            icon: <Upload size={13} />,
-            variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-            onClick: () => setImporting(true),
-          },
-          {
-            id: 'create',
-            label: 'New template',
-            icon: createMutation.isPending ? <Spinner /> : <Plus size={13} />,
-            variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-            onClick: () => createMutation.mutate(),
-            disabled: createMutation.isPending,
-          },
         ]}
         search={{ value: search, onChange: setSearch, placeholder: 'Search templates…' }}
         toolbar={{
-          meta: (
-            <span className="text-[12px] text-muted-foreground">
-              {rows.length} template{rows.length === 1 ? '' : 's'}
-            </span>
-          ),
+          actions: [
+            {
+              id: 'import',
+              label: 'Import YAML',
+              icon: <Upload size={13} />,
+              onClick: () => setImporting(true),
+            },
+            {
+              id: 'create',
+              label: 'New template',
+              icon: createMutation.isPending ? <Spinner className="size-3.5" /> : <Plus size={13} />,
+              onClick: () => createMutation.mutate(),
+              disabled: createMutation.isPending,
+            },
+          ],
           onRefresh: () => void templatesQuery.refetch(),
           refreshing: templatesQuery.isFetching,
         }}

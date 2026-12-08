@@ -13,10 +13,9 @@
  */
 import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
-import { TABLE_SCREEN_HEADER_ACTION_VARIANT } from '@/components/shared/tableScreen/components/header/constants/header';
 import type { DataTableAction } from '@/components/shared/dataTable/types';
 import { queryKeys } from '@/constants/queryKeys';
 import { apiFetch } from '@/hooks/localApiToken';
@@ -68,6 +67,7 @@ export function TemplateNodesCatalog() {
       : [
           {
             label: 'Configure',
+            icon: <Settings2 size={13} />,
             onSelect: () => setEditing({ node: n }),
           },
           {
@@ -102,22 +102,16 @@ export function TemplateNodesCatalog() {
       <TableScreen<NodeRow>
         title="Template nodes"
         description="Built-in SDLC nodes plus your reusable custom nodes. Every template's builder lists them under Library."
-        actions={[
-          {
-            id: 'new-node',
-            label: 'New node',
-            icon: <Plus size={13} />,
-            variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-            onClick: () => setEditing({ node: null }),
-          },
-        ]}
         search={{ value: search, onChange: setSearch, placeholder: 'Search nodes…' }}
         toolbar={{
-          meta: (
-            <span className="text-[12px] text-muted-foreground">
-              {rows.length} node{rows.length === 1 ? '' : 's'}
-            </span>
-          ),
+          actions: [
+            {
+              id: 'new-node',
+              label: 'New node',
+              icon: <Plus size={13} />,
+              onClick: () => setEditing({ node: null }),
+            },
+          ],
           onRefresh: () => void nodesQuery.refetch(),
           refreshing: nodesQuery.isFetching,
         }}

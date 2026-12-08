@@ -92,7 +92,7 @@ export function flowColumns(
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cell: f => <DataTableActionsCell row={f} actions={getActions(f)} />,
+      cell: f => <DataTableActionsCell row={f} actions={getActions(f)} primaryIconOnly />,
     },
   ];
 }

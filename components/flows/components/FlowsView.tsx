@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Inbox, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Inbox, Trash2 } from 'lucide-react';
 import { NoDataScreen } from '@/components/shared/NoDataScreen';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
 import type { DataTableAction } from '@/components/shared/dataTable/types';
@@ -69,7 +69,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   // button and any further ones in a ⋯ menu (delete collapses there, destructive)
   const getActions = useCallback(
     (f: FlowSummary): DataTableAction<FlowSummary>[] => [
-      { label: 'Open', onSelect: () => openFlow(f) },
+      { label: 'Open', icon: <ArrowUpRight size={13} />, onSelect: () => openFlow(f) },
       {
         label: 'Delete',
         icon: <Trash2 size={13} />,

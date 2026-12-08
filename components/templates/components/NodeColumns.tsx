@@ -31,12 +31,17 @@ export function buildNodeColumns(
               </span>
               <span className="truncate text-[13px] font-medium">{n.name}</span>
             </div>
-            {n.description && (
-              <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">{n.description}</p>
-            )}
           </div>
         );
       },
+    },
+    {
+      id: 'description',
+      header: 'Description',
+      skeletonClassName: 'w-64',
+      cell: n => (
+        <p className="m-0 max-w-[420px] truncate text-[12px] text-muted-foreground">{n.description || '—'}</p>
+      ),
     },
     {
       // plain text, not a badge — the scope badge is the row's one visual
@@ -83,7 +88,7 @@ export function buildNodeColumns(
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cell: n => <DataTableActionsCell row={n} actions={getActions(n)} />,
+      cell: n => <DataTableActionsCell row={n} actions={getActions(n)} primaryIconOnly />,
     },
   ];
 }

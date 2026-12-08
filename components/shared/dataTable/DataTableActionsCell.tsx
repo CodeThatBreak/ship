@@ -8,15 +8,38 @@ import {
 } from '@/components/ui/dropdown-menu';
 import type { DataTableAction } from './types';
 
-/** Upfront button + ⋯ overflow menu for one row's actions (see `getActions`). */
-export const DataTableActionsCell = <TData,>({ row, actions }: { row: TData; actions: DataTableAction<TData>[] }) => {
+/**
+ * Upfront button + ⋯ overflow menu for one row's actions (see `getActions`).
+ * `primaryIconOnly` renders the upfront action as a compact icon button (the
+ * tasks-table style) instead of a labelled button.
+ */
+export const DataTableActionsCell = <TData,>({
+  row,
+  actions,
+  primaryIconOnly = false,
+}: {
+  row: TData;
+  actions: DataTableAction<TData>[];
+  primaryIconOnly?: boolean;
+}) => {
   if (actions.length === 0) return null;
   const [primary, ...overflow] = actions;
   const href = primary.href;
   const onSelect = primary.onSelect;
   return (
     <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-      {href ? (
+      {primaryIconOnly ? (
+        <Button
+          size="icon-sm"
+          aria-label={primary.label}
+          title={primary.title ?? primary.label}
+          disabled={primary.disabled}
+          onClick={href ? undefined : () => onSelect?.(row)}
+          render={href ? <a href={href(row)} /> : undefined}
+        >
+          {primary.icon}
+        </Button>
+      ) : href ? (
         <Button
           size="sm"
           variant="outline"

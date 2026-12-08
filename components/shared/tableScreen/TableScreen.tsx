@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, type ReactNode } from 'react';
-import { TableBody, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/toast';
 import { TableScreenLayout } from './TableScreenLayout';
@@ -147,7 +147,7 @@ export function TableScreen<TData>({
               ))}
             </TableRow>
           </TableHeader>
-          <TableBody>
+          <tbody>
             {loading ? (
               <TableRowsSkeleton columns={columns} rows={skeletonRows} />
             ) : rows.length === 0 ? (
@@ -163,7 +163,7 @@ export function TableScreen<TData>({
                 />
               ))
             )}
-          </TableBody>
+          </tbody>
         </table>
       )}
     </TableScreenLayout>
