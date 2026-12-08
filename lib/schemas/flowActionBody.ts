@@ -81,6 +81,9 @@ export const flowActionBodySchema = z.discriminatedUnion('action', [
     action: z.literal(FLOW_ACTION.RETRIGGER_PIPELINE),
     nodeKey: z.string().min(1),
   }),
+  z.object({
+    action: z.literal(FLOW_ACTION.FINISH),
+  }),
 ]);
 
 export type FlowActionBody = z.infer<typeof flowActionBodySchema>;

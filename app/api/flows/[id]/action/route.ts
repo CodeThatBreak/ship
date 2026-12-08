@@ -59,6 +59,9 @@ const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<Tri
       return flowEngine.panelVerbs.run(flowId, body.nodeKey, EFFECT_VERB.CREATE_CHANGE_REQUEST, body.branch);
     case FLOW_ACTION.RETRIGGER_PIPELINE:
       return flowEngine.panelVerbs.run(flowId, body.nodeKey, EFFECT_VERB.RETRIGGER_PIPELINE);
+    case FLOW_ACTION.FINISH:
+      await flowEngine.finishes.finish(flowId);
+      return undefined;
     default: {
       const _exhaustive: never = body;
       throw _exhaustive;

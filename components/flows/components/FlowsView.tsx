@@ -3,22 +3,23 @@ import Link from 'next/link';
 import { useCallback, useMemo, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { ArrowUpRight, Inbox, Trash2 } from 'lucide-react';
+import { ArrowUpRight, Flag, Inbox, Trash2 } from 'lucide-react';
 import { NoDataScreen } from '@/components/shared/NoDataScreen';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
 import type { DataTableAction } from '@/components/shared/dataTable/types';
 import { queryKeys } from '@/constants/queryKeys';
 import { apiFetch } from '@/hooks/localApiToken';
-import { FLOW_STATUS } from '@/constants/flow';
+import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
 import type { FlowSummary } from '@/types/flows';
 import { EXECUTION_MODE_LOCAL } from '../constants/execution';
 import { FLOW_VIEW, isFlowView, type FlowView } from '../constants/flowViews';
 import { DeleteFlowDialog } from './DeleteFlowDialog';
+import { FinishFlowDialog } from './FinishFlowDialog';
 import { flowColumns } from './FlowColumns';
 import { useFlowsQuery } from '../hooks/useFlowsQuery';
 import { useWorktreeStatus } from '../hooks/useWorktreeStatus';
 
-type DeleteErrorBody = { error?: string };
+type FlowMutationErrorBody = { error?: string };
 
 const flowRowId = (f: FlowSummary) => f.id;
 
@@ -36,6 +37,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   const queryClient = useQueryClient();
   const flows = useFlowsQuery(initialFlows);
   const [pendingDelete, setPendingDelete] = useState<FlowSummary | null>(null);
+  const [pendingFinish, setPendingFinish] = useState<FlowSummary | null>(null);
   const [view, setView] = useState<FlowView>(FLOW_VIEW.ALL);
 
   const data = flows.data ?? [];
@@ -51,7 +53,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   const removeFlow = useMutation({
     mutationFn: async (flow: FlowSummary) => {
       const res = await apiFetch(`/api/flows/${flow.id}`, { method: 'DELETE' });
-      const body = (await res.json().catch(() => ({}))) as DeleteErrorBody;
+      const body = (await res.json().catch(() => ({}))) as FlowMutationErrorBody;
       if (!res.ok || body.error) {
         throw new Error(body.error ?? `Request failed (${res.status})`);
       }
@@ -63,13 +65,48 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
     },
   });
 
+  /** The finish confirm's action: POST the flow-level `finish` action. The
+   *  route 409s when a node is still running (stop the run first) — the body's
+   *  `error` message surfaces in the dialog. */
+  const finishFlow = useMutation({
+    mutationFn: async (flow: FlowSummary) => {
+      const res = await apiFetch(`/api/flows/${flow.id}/action`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: FLOW_ACTION.FINISH }),
+      });
+      const body = (await res.json().catch(() => ({}))) as FlowMutationErrorBody;
+      if (!res.ok || body.error) {
+        throw new Error(body.error ?? `Request failed (${res.status})`);
+      }
+    },
+    onSuccess: () => {
+      setPendingFinish(null);
+      void queryClient.invalidateQueries({ queryKey: queryKeys.flows.list });
+    },
+  });
+
   const openFlow = useCallback((f: FlowSummary) => router.push(`/flows/${f.id}`), [router]);
 
   // row actions — the actions cell renders the first action as an upfront
-  // button and any further ones in a ⋯ menu (delete collapses there, destructive)
+  // button and any further ones in a ⋯ menu (finish collapses there for active
+  // rows, delete too — destructive)
   const getActions = useCallback(
     (f: FlowSummary): DataTableAction<FlowSummary>[] => [
       { label: 'Open', icon: <ArrowUpRight size={13} />, onSelect: () => openFlow(f) },
+      // "Mark finished" is offered only for active flows — finished rows are
+      // already terminal.
+      ...(f.status === FLOW_STATUS.ACTIVE
+        ? [
+            {
+              label: 'Mark finished',
+              icon: <Flag size={13} />,
+              title: 'Close the flow (done or failed) — its local worktree is removed',
+              disabled: finishFlow.isPending,
+              onSelect: () => setPendingFinish(f),
+            },
+          ]
+        : []),
       {
         label: 'Delete',
         icon: <Trash2 size={13} />,
@@ -79,7 +116,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
         onSelect: () => setPendingDelete(f),
       },
     ],
-    [openFlow, removeFlow.isPending]
+    [openFlow, removeFlow.isPending, finishFlow.isPending]
   );
 
   const columns = useMemo(() => flowColumns(worktrees.data ?? {}, getActions), [worktrees.data, getActions]);
@@ -130,11 +167,17 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
         : 'No flows.';
 
   const deleteError = pendingDelete && removeFlow.error ? removeFlow.error.message : null;
+  const finishError = pendingFinish && finishFlow.error ? finishFlow.error.message : null;
 
   const closeDeleteDialog = useCallback(() => {
     removeFlow.reset();
     setPendingDelete(null);
   }, [removeFlow]);
+
+  const closeFinishDialog = useCallback(() => {
+    finishFlow.reset();
+    setPendingFinish(null);
+  }, [finishFlow]);
 
   return (
     <>
@@ -179,6 +222,14 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
         errorMessage={deleteError}
         onConfirm={f => removeFlow.mutate(f)}
         onClose={closeDeleteDialog}
+      />
+
+      <FinishFlowDialog
+        flow={pendingFinish}
+        busy={finishFlow.isPending && finishFlow.variables?.id === pendingFinish?.id}
+        errorMessage={finishError}
+        onConfirm={f => finishFlow.mutate(f)}
+        onClose={closeFinishDialog}
       />
     </>
   );

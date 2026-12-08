@@ -87,6 +87,11 @@ export const FLOW_ACTION = {
    *  pipeline the gate recorded — the `retrigger_pipeline` verb through the
    *  same gateway-claimed panel-verb door. */
   RETRIGGER_PIPELINE: 'retrigger_pipeline',
+  /** Flow-level "Mark finished" (flow-lifecycle plan §1.4): the stale-flow
+   *  escape hatch — a human closes a flow whose work cannot settle (an
+   *  abandoned listener, a held approval nobody will answer). Held nodes are
+   *  cascade-cancelled and the flow is stamped done/failed. */
+  FINISH: 'finish',
 } as const;
 
 export type FlowActionName = (typeof FLOW_ACTION)[keyof typeof FLOW_ACTION];

@@ -36,6 +36,7 @@ import { FlowPlanStepService } from '../flow/flowPlanStepService';
 import { FlowManualRunService } from '../flow/flowManualRunService';
 import { PanelVerbService } from '../flow/panelVerbService';
 import { FlowCancelService } from '../flow/flowCancelService';
+import { FlowFinishService } from '../flow/flowFinishService';
 
 /** FlowEngine — the composition root of the flow cluster and its read-model delegation surface (target-architecture §12: after steps 02–07 the facade is composition + delegation only — approvals/chat/retry live in `flow/`, staging in `runtime/staging/`, the chain in `nodes/chains/`, the effect layer in `runtime/effects/`). Every `nodes.status` write goes through the transition authority (step 02, Invariant 1); every trigger claims through the gateway (step 06, Invariant 11); everything that happens after a stage/approval finishes dispatches through the effect registry (step 07, Invariant 8). Must never: grow chain logic back in — a new concern registers into the layer that owns it. */
 export class FlowEngine {
@@ -63,6 +64,8 @@ export class FlowEngine {
   readonly panelVerbs: PanelVerbService;
   /** the node-cancel path (the action route drives it directly) */
   private readonly cancelService: FlowCancelService;
+  /** the manual Mark-finished path (the action route drives it directly) */
+  readonly finishes: FlowFinishService;
   private readonly manualRuns: FlowManualRunService;
 
   /** The comment ingestion surface (the poller's comment sweep drives it). */
@@ -97,6 +100,7 @@ export class FlowEngine {
     this.planStepEdits = new FlowPlanStepService(this);
     this.panelVerbs = new PanelVerbService(this);
     this.cancelService = new FlowCancelService(this);
+    this.finishes = new FlowFinishService(this);
     this.manualRuns = new FlowManualRunService(this);
   }
 
@@ -389,6 +393,13 @@ export class FlowEngine {
   /** Stop an in-flight node: journal the cancel intent write-ahead (Invariant 7), then run the same CancelHandler the worker sweep's re-claim would (step 06 task 4). */
   async cancelNode(flowId: string, nodeKey: string): Promise<void> {
     await this.cancelService.cancel(flowId, nodeKey);
+  }
+
+  // ── finish (FlowFinishService — flow/) ────────────────────────────────────
+
+  /** Mark a stale flow finished (flow-lifecycle plan §1.4): refuse live work, cascade-cancel the held nodes through the cancel journal, then stamp the manual verdict (`failed` when failed nodes exist at close time, else `done`). */
+  async finish(flowId: string): Promise<void> {
+    await this.finishes.finish(flowId);
   }
 
   // ── flow start ────────────────────────────────────────────────────────────
