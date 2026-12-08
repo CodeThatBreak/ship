@@ -2,111 +2,60 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useMemo, type ReactNode } from 'react';
-import { Blocks, FolderGit2, LayoutTemplate, ListTree, Plug, Settings2, Workflow, type LucideIcon } from 'lucide-react';
+import { useMemo } from 'react';
+import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { APP_ROUTES } from '@/constants/routes';
-import { pickActiveNavHref } from './utils/activeNavHref';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { AppMark } from './AppMark';
+import { SidebarNav } from './components/SidebarNav';
+import { ALL_NAV_ITEMS, NAV_SECTIONS } from './constants/nav';
 import { APP_SHELL } from './constants/shell';
+import { SIDEBAR } from './constants/sidebar';
+import { useSidebarCollapsed } from './hooks/useSidebarCollapsed';
+import { pickActiveNavHref } from './utils/activeNavHref';
+import { Button } from '../ui/button';
 
-type NavItem = {
-  label: string;
-  href: string;
-  icon: LucideIcon;
-};
-
-type NavSection = {
-  label: string;
-  items: NavItem[];
-};
-
-const item = (label: string, href: string, icon: LucideIcon): NavItem => ({
-  label,
-  href,
-  icon,
-});
-
-const SECTIONS: NavSection[] = [
-  {
-    label: 'Workspace',
-    items: [
-      item('Tasks', APP_ROUTES.TASKS, ListTree),
-      item('Flows', APP_ROUTES.FLOWS, Workflow),
-      item('Templates', APP_ROUTES.TEMPLATES, LayoutTemplate),
-      item('Template Nodes', APP_ROUTES.TEMPLATE_NODES, Blocks),
-    ],
-  },
-  {
-    label: 'Settings',
-    items: [
-      item('General', APP_ROUTES.SETTINGS, Settings2),
-      item('Repositories', APP_ROUTES.SETTINGS_REPOSITORIES, FolderGit2),
-      item('Integrations', APP_ROUTES.SETTINGS_INTEGRATIONS, Plug),
-    ],
-  },
-];
-
-const ALL_NAV_ITEMS = SECTIONS.flatMap(section => section.items);
-
+/**
+ * Workspace sidebar: brand header, grouped navigation and a collapse control
+ * pinned to the bottom. Collapses to an icon rail (with tooltips) and persists
+ * the preference; the edge strip toggles it too, like an IDE panel.
+ */
 export const AppSidebar = () => {
   const pathname = usePathname();
   const activeHref = useMemo(() => pickActiveNavHref(pathname, ALL_NAV_ITEMS), [pathname]);
+  const { collapsed, toggle } = useSidebarCollapsed();
+  const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
 
   return (
-    <aside className="flex h-full min-h-0 w-56 shrink-0 flex-col border-r border-sidebar-border bg-sidebar">
-      <div className="flex h-14 items-center gap-2.5 border-b border-sidebar-border px-4">
+    <aside
+      className={cn(
+        'relative flex h-full min-h-0 shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-200 ease-out',
+        collapsed ? SIDEBAR.WIDTH_COLLAPSED : SIDEBAR.WIDTH
+      )}
+    >
+      <div className={cn('flex h-14 shrink-0 items-center', collapsed ? 'justify-center' : 'px-3.5')}>
         <Link
           href={APP_ROUTES.TASKS}
-          className="flex items-center rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="flex min-w-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <AppMark size={30} />
-          <span className="font-brand text-2xl">{APP_SHELL.PRODUCT_NAME}</span>
+          <span className={cn('min-w-0 truncate font-brand text-2xl leading-none', collapsed && 'sr-only')}>
+            {APP_SHELL.PRODUCT_NAME}
+          </span>
         </Link>
       </div>
 
-      <ScrollArea className="flex-1" viewportClassName="[&>nav]:px-2 [&>nav]:py-4">
-        <nav>
-          {SECTIONS.map(section => (
-            <SidebarSection key={section.label} label={section.label}>
-              {section.items.map(nav => (
-                <SidebarLink key={nav.href} nav={nav} active={activeHref === nav.href} />
-              ))}
-            </SidebarSection>
-          ))}
-        </nav>
+      <ScrollArea className="flex-1">
+        <SidebarNav sections={NAV_SECTIONS} activeHref={activeHref} collapsed={collapsed} />
       </ScrollArea>
+
+      <button
+        type="button"
+        onClick={toggle}
+        aria-label={toggleLabel}
+        className="absolute inset-y-0 -right-1 z-30 hidden w-2 cursor-col-resize rounded-full transition-colors hover:bg-sidebar-border/60 focus-visible:ring-2 focus-visible:ring-sidebar-ring focus-visible:outline-none sm:block"
+      />
     </aside>
-  );
-};
-
-const SidebarSection = ({ label, children }: { label: string; children: ReactNode }) => {
-  return (
-    <div className="mb-5 last:mb-0">
-      <div className="mb-1 px-2.5 text-[10.5px] font-medium uppercase tracking-[1.2px] text-muted-foreground/60">
-        {label}
-      </div>
-      <div className="grid gap-0.5">{children}</div>
-    </div>
-  );
-};
-
-const SidebarLink = ({ nav, active }: { nav: NavItem; active: boolean }) => {
-  const Icon = nav.icon;
-  return (
-    <Link
-      href={nav.href}
-      aria-current={active ? 'page' : undefined}
-      className={cn(
-        'flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[13px] transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring',
-        active
-          ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground'
-          : 'text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-accent-foreground'
-      )}
-    >
-      <Icon size={15} className={cn('shrink-0', active ? 'opacity-100' : 'opacity-70')} />
-      <span className="truncate">{nav.label}</span>
-    </Link>
   );
 };
