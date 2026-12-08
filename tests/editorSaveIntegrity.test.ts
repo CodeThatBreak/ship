@@ -44,6 +44,7 @@ const detail = {
     },
   ],
   edges: [],
+  activeFlows: 0,
 } satisfies TemplateEditorDetail;
 
 describe('mergePositionsIntoDetail', () => {

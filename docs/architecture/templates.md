@@ -3,7 +3,7 @@ node_key: templates
 kind: subsystem
 status: current
 owner: engine+flows
-last_reviewed: 2026-11-30
+last_reviewed: 2026-12-08
 ---
 
 # Flow and node templates
@@ -19,10 +19,10 @@ Templates are the design-time definition of a flow: a `flow_templates` row plus 
 `TemplateStore` (`lib/engine/templates/templateStore.ts`, shared `templateStore` const) is the design-time service:
 
 - **`graph(templateId)`** — assembles the runtime `TemplateGraph` (`lib/engine/types/template.ts`: `TemplateNodeSpec` / `TemplateEdgeSpec` / `TemplateGraph`). A node's `defKey` is the catalog **key** for built-ins and the `node_templates` row **id** for declarative kinds, so the node registry can hydrate one runtime instance per catalog entry.
-- **`graphForFlow(flowId)`** — the graph a flow actually runs: the persisted snapshot (`flows.template_graph`) when present, the live template (defaulting to `tpl_sdlc_loop`) for legacy rows.
+- **`graphForFlow(flowId)`** — the graph a flow actually runs: the persisted snapshot (`flows.template_graph`) when present; legacy rows without one are write-through — the live template graph is read AND persisted as the snapshot in one transaction (defaulting to `tpl_sdlc_loop` for rows without a templateId, which need no snapshot), so a later structural edit can never reach the flow. A one-time idempotent backfill (`flowGraphSnapshotBackfill.backfillFlowGraphSnapshots`, fired from the reconciler like the cost backfill) migrates existing legacy rows at startup.
 - **Runtime role lookups** — `waitNodeKey(flowId, eventSource)` finds the node instance whose trigger declares `wait_for` (the role-based replacement for hardcoded `node_key='pipeline'` lookups); `chainNodeKeys(flowId)` derives the post-MR chain (the pipeline wait-node plus everything downstream reachable via automatic `next` edges) from the graph instead of constants.
 - **CRUD** — `create` / `duplicate` / `update` / `delete`, plus `saveWithDrafts` (editor saves carrying unsaved `draft:` node templates in one transaction) and `updatePositions` (drag re-layout: display metadata only, no graph rewrite, no running-flow guard). Node/edge arrays replace wholesale; `nodes` and `edges` must be sent together.
-- **Edit guards** — built-in templates are read-only (`assertEditable` — duplicate to change); structural edits are refused while flows are active (`assertNotRunning`); delete is blocked while any flow references the template.
+- **Edit guards** — built-in templates are read-only (`assertEditable` — duplicate to change); structural edits are safe for in-flight flows: flows run the graph snapshot taken at creation (write-through + backfilled — `flowGraphSnapshot.ts`), so a save-time running-flow guard is unnecessary and was removed; the editor shows an informational `activeFlows` banner instead. Delete is still blocked while any flow references the template.
 - **Trigger normalization** — flow triggers (`manual` / `webhook` / `schedule`, plus `filter`, `repo_id`, `task_type` defaulting to the first registered task provider) and node triggers — the canonical contract is start mode `auto` / `manual` / `debounced` plus the independent `wait_for_approval` approval gate and the `wait_for` / `minutes` event knobs (`lib/engine/templates/nodeTrigger.ts` parses and normalizes both spellings at runtime; the removed legacy `type: "approval"` start mode fails validation loudly). `syncTriggers` keeps the always-provisioned inbound hook and the `schedule_next_at` timer in step with saves.
 
 ### The node catalog
@@ -57,7 +57,7 @@ Problems carry machine coordinates (`nodeKey` / `edgeIndex`) so the canvas can b
 
 ### Graph snapshots and the graph API
 
-`flowGraphSnapshot.ts` serializes the `TemplateGraph` to the `flows.template_graph` JSON column at flow creation (`serializeFlowTemplateGraph`) and rehydrates it on read (`hydrateFlowTemplateGraph`, rebuilding the `byKey` map). `GraphService` (`lib/engine/graph/graphService.ts`) backs `GET /api/graph`: with no query it returns the built-in registry's order/meta/edges; with `flowId` or `templateId` it returns the template's node order, per-node meta (label, kind, icon, trigger, `join_mode`, and published `outputs` from the same `outputFieldsFor` the linter uses), edges, and full edge specs.
+`flowGraphSnapshot.ts` serializes the `TemplateGraph` to the `flows.template_graph` JSON column at flow creation (`serializeFlowTemplateGraph`) and rehydrates it on read (`hydrateFlowTemplateGraph`, rebuilding the `byKey` map). `graphForFlow` is snapshot-first and write-through: a legacy row without a snapshot gets the live graph read and frozen into its snapshot in one transaction, and `TemplateStore.backfillFlowGraphSnapshots()` (reconciler-fired, once per process) backfills the remaining legacy rows — after which structural template edits cannot reach any in-flight flow. `GraphService` (`lib/engine/graph/graphService.ts`) backs `GET /api/graph`: with no query it returns the built-in registry's order/meta/edges; with `flowId` or `templateId` it returns the template's node order, per-node meta (label, kind, icon, trigger, `join_mode`, and published `outputs` from the same `outputFieldsFor` the linter uses), edges, and full edge specs.
 
 ```mermaid
 flowchart LR
@@ -81,7 +81,7 @@ flowchart LR
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `GET /api/templates`                | Gallery rows with node counts (hidden child templates excluded)                                             |
 | `POST /api/templates`               | Create a blank template (starts with a `start` node)                                                        |
-| `GET /api/templates/[id]`           | Full editor payload (`editorPayload`: meta, hook, nodes, edges)                                             |
+| `GET /api/templates/[id]`           | Full editor payload (`editorPayload`: meta, hook, nodes, edges, `activeFlows`)                              |
 | `PATCH /api/templates/[id]`         | Meta patch, wholesale graph save (`saveWithDrafts`), or positions-only drag sync                            |
 | `DELETE /api/templates/[id]`        | Delete (built-ins and in-use templates refused)                                                             |
 | `GET /api/templates/[id]/export`    | YAML download; 409 while unsaved `draft:` nodes exist                                                       |

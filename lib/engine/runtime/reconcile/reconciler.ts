@@ -5,6 +5,7 @@ import type { FlowRow } from '../../../db/rows';
 import { engineParts } from '../../../composition/container';
 import { flowEngine } from '../../flowEngine';
 import { usageTracker } from '../../harness/usageTracker';
+import { flowGraphSnapshotBackfill } from '../../templates/flowGraphSnapshotBackfill';
 import type { TransitionAuthority } from '../transitions/nodeTransitions';
 import type { TransitionEvents } from '../transitions/transitionEvents';
 import type { WaitStore } from '../waits/waitStore';
@@ -95,6 +96,9 @@ export class Reconciler {
     // legacy runs captured without cost (and stale estimates) get a cost from
     // our list-price calculation — once per process, non-blocking
     void usageTracker.backfillCosts().catch(() => {});
+    // legacy flows created before graph snapshots existed get one (write-
+    // through) — once per process, non-blocking, same precedent
+    void flowGraphSnapshotBackfill.backfillFlowGraphSnapshots().catch(() => {});
     const flow = await db.prisma.flow.findUnique({ where: { id: flowId }, select: FLOW_SELECT });
     if (!flow || flow.status !== FLOW_STATUS.ACTIVE) return;
     await this.reconcileNodeStates(flow as unknown as FlowRow);

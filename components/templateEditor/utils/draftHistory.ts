@@ -14,13 +14,15 @@ export type DraftHistoryStacks = {
 /**
  * Updates undo/redo stacks for a local draft mutation (not undo/redo jumps).
  * Redo is always cleared; undo snapshots coalesce within {@link SNAPSHOT_COALESCE_MS}.
+ * Also reports whether the mutation touched the graph (the nodes/edges
+ * arrays) — the draft machine's graph-dirty signal for the save payload.
  */
 export const planDraftHistoryAfterMutation = (
   cur: Draft,
   next: Draft,
   stacks: DraftHistoryStacks,
   now: number
-): DraftHistoryStacks => {
+): DraftHistoryStacks & { structural: boolean } => {
   const structural = next.nodes !== cur.nodes || next.edges !== cur.edges;
   const redo: Draft[] = [];
   let undo = stacks.undo;
@@ -30,5 +32,5 @@ export const planDraftHistoryAfterMutation = (
     if (undo.length > UNDO_STACK_LIMIT) undo = undo.slice(1);
     lastSnapAt = now;
   }
-  return { undo, redo, lastSnapAt };
+  return { undo, redo, lastSnapAt, structural };
 };

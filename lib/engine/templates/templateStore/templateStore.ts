@@ -2,7 +2,7 @@ import 'server-only';
 
 import { FLOW_STATUS } from '@/constants/flow';
 import { db } from '../../../db/app';
-import type { Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
 import { FlowTemplateRow, NodeTemplateRow, type TemplateNodeTrigger } from '../../../db/rows';
 import { jsonPayload, templateEdgeSpecFromRow, templateNodeSpecFromRow } from './utils/ormRows';
 import { jsonInput, parseRow, parseRows } from '@/lib/db/ormRowHelpers';
@@ -42,16 +42,18 @@ import type { TemplateEdgeInput, TemplateGraph, TemplateInput, TemplateNodeInput
  * registered task provider).
  */
 export class TemplateStore {
-  /** Load a template's graph, or null when the template does not exist. */
-  async graph(templateId: string): Promise<TemplateGraph | null> {
-    const tpl = await db.prisma.flowTemplate.findUnique({
+  /** Load a template's graph, or null when the template does not exist.
+   *  `tx` scopes the read into a caller's transaction (the snapshot
+   *  write-through needs the graph read and the snapshot write in one). */
+  async graph(templateId: string, tx?: Prisma.TransactionClient): Promise<TemplateGraph | null> {
+    const tpl = await (tx ?? db.prisma).flowTemplate.findUnique({
       where: { id: templateId },
       select: { version: true, trigger: true },
     });
     if (!tpl) return null;
 
     const nodes = (
-      await db.prisma.flowTemplateNode.findMany({
+      await (tx ?? db.prisma).flowTemplateNode.findMany({
         where: { templateId },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         include: { nodeTemplate: true },
@@ -59,7 +61,7 @@ export class TemplateStore {
     ).map(templateNodeSpecFromRow);
 
     const edges = (
-      await db.prisma.flowTemplateEdge.findMany({
+      await (tx ?? db.prisma).flowTemplateEdge.findMany({
         where: { templateId },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       })
@@ -79,8 +81,13 @@ export class TemplateStore {
 
   /**
    * The graph a flow instance runs against. New flows persist a JSON snapshot
-   * at creation (`flows.templateGraph`); legacy rows without one fall back to
-   * the live template (same as pre-snapshot behavior).
+   * at creation (`flows.templateGraph`). Legacy rows without one are
+   * write-through: the live template graph is read AND persisted as the
+   * snapshot in one transaction (the read spans several tables — a torn read
+   * would freeze an inconsistent graph), so a later structural template edit
+   * cannot reach the flow. SDLC-template flows whose row has no templateId
+   * keep the live-template fallback (they need no snapshot — the backfill's
+   * filter is `template_graph IS NULL AND template_id IS NOT NULL`).
    */
   async graphForFlow(flowId: string): Promise<TemplateGraph | null> {
     const row = await db.prisma.flow.findUnique({
@@ -90,26 +97,39 @@ export class TemplateStore {
     if (!row) return null;
     // Json columns arrive parsed from Prisma; the snapshot helper still speaks
     // its serialized form, so re-stringify the object at this boundary
+    const rawGraph = row.templateGraph;
     const snapshotted = hydrateFlowTemplateGraph(
-      typeof row.templateGraph === 'string'
-        ? row.templateGraph
-        : row.templateGraph != null
-          ? JSON.stringify(row.templateGraph)
-          : null
+      typeof rawGraph === 'string' ? rawGraph : rawGraph != null ? JSON.stringify(rawGraph) : null
     );
     if (snapshotted) return snapshotted;
-    const tid = row.templateId ?? SDLC_TEMPLATE_ID;
-    return this.graph(tid);
+    const templateId = row.templateId;
+    if (!templateId) return this.graph(SDLC_TEMPLATE_ID);
+    return db.transaction(async exec => {
+      const graph = await this.graph(templateId, exec);
+      if (!graph) return null;
+      await this.persistFlowGraphSnapshot(flowId, graph, exec);
+      return graph;
+    });
   }
 
-  /** Persist the template graph snapshot taken when a flow is created. */
+  /**
+   * Persist a flow's template graph snapshot — CAS-guarded: the write lands
+   * only while `template_graph` is still NULL, so a snapshot is taken once
+   * and never clobbered (the create path writes onto a brand-new row; the
+   * write-through races fire-and-forget readers — the first consistent read
+   * wins). The snapshot helper speaks its serialized form — parse it back so
+   * the jsonb column keeps storing the object (not a string scalar).
+   */
   async persistFlowGraphSnapshot(flowId: string, graph: TemplateGraph, tx?: Prisma.TransactionClient): Promise<void> {
-    // the snapshot helper speaks its serialized form — parse it back so the
-    // jsonb column keeps storing the object (not a string scalar)
     await (tx ?? db.prisma).flow.updateMany({
-      where: { id: flowId },
+      where: { id: flowId, templateGraph: { equals: Prisma.DbNull } },
       data: { templateGraph: JSON.parse(serializeFlowTemplateGraph(graph)) as Prisma.InputJsonValue },
     });
+  }
+
+  /** Active (running) flows on a template — the editor banner's count. */
+  async activeFlowCount(templateId: string): Promise<number> {
+    return db.prisma.flow.count({ where: { templateId, status: FLOW_STATUS.ACTIVE } });
   }
 
   /**
@@ -235,6 +255,7 @@ export class TemplateStore {
       hook: hook ? { id: hook.id, secret: hook.secret, filter: hook.filter } : null,
       nodes,
       edges: g.edges,
+      activeFlows: await this.activeFlowCount(id),
     };
   }
 
@@ -432,8 +453,9 @@ export class TemplateStore {
    * Update a template. Node/edge arrays, when present, replace the existing
    * ones wholesale (the editor sends its full draft); otherwise only the
    * meta fields are touched. Running flows keep the graph snapshot taken at
-   * creation; only node config/joinMode on their node rows were frozen then
-   * (structural template edits are blocked while flows are active).
+   * creation, so structural edits are safe for in-flight flows — they apply
+   * to new flows only (flow-lifecycle plan §2.2; the save-time running-flow
+   * guard was dropped once snapshots became write-through and backfilled).
    */
   async update(templateId: string, patch: Partial<TemplateInput>, tx?: Prisma.TransactionClient): Promise<void> {
     const tpl = await this.flowTemplate(templateId, tx);
@@ -457,7 +479,6 @@ export class TemplateStore {
         {},
         tx
       );
-      await this.assertNotRunning(templateId, tx);
       await this.writeNodesAndEdges(templateId, nodes, edges, { replace: true }, tx);
     } else if (patch.nodes !== undefined || patch.edges !== undefined) {
       throw new ValidationError('nodes and edges must be replaced together');
@@ -591,20 +612,11 @@ export class TemplateStore {
     );
   }
 
-  /** Structural edits are refused while flows are active on this template. */
-  private async assertNotRunning(templateId: string, tx?: Prisma.TransactionClient): Promise<void> {
-    const active = await (tx ?? db.prisma).flow.count({ where: { templateId, status: FLOW_STATUS.ACTIVE } });
-    if (active > 0) {
-      throw new ConflictError(
-        `${active} flow${active > 1 ? 's are' : ' is'} active on this template. Cancel/finish them before restructuring`
-      );
-    }
-  }
-
   /**
    * Position-only update (Phase 5 visual builder): drag re-layout syncs x/y
-   * without touching the graph. Positions are display metadata — no validated()
-   * walk, no assertNotRunning (the flow's graph snapshot is fixed at creation).
+   * without touching the graph. Positions are display metadata — no
+   * validated() walk, no running-flow guard (the flow's graph snapshot is
+   * fixed at creation, and positions are not part of the snapshot).
    */
   async updatePositions(templateId: string, positions: Record<string, { x: number; y: number }>): Promise<void> {
     if (!(await this.flowTemplate(templateId))) throw new NotFoundError('template', templateId);

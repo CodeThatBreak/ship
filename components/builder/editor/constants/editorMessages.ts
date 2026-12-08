@@ -12,6 +12,12 @@ export const EDITOR_MESSAGES = {
   SAVED_NEW_VERSION: 'Draft saved. New flows snapshot this version.',
   SAVED_KEPT_LOCAL_EDITS: 'Draft saved, newer local edits were kept on the canvas.',
   SAVE_FAILED: 'Failed to save the draft. Try again.',
+  /** The running-flows banner (flow-lifecycle plan §2.2): flows run the graph
+   *  snapshot taken at creation, so a structural save never disturbs them. */
+  activeFlowsBanner: (count: number) =>
+    count === 1
+      ? '1 running flow keeps the graph it started with — changes apply to new flows only.'
+      : `${count} running flows keep the graph they started with — changes apply to new flows only.`,
   duplicateEdge: (from: string, to: string) => `Nodes ${from} and ${to} are already connected.`,
   duplicateCatalogNode: (name: string) => `Only one "${name}" node is allowed. This template already has one.`,
 } as const;

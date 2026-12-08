@@ -44,7 +44,7 @@ export interface EditorSaveApi {
 
 export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
   const { machine, layout, validation, detailQuery, flushPendingWrites } = deps;
-  const { draftRef, editGenerationRef, replaceDraft, setDirty, setNotice } = machine;
+  const { draftRef, editGenerationRef, graphDirtyRef, replaceDraft, setDirty, setNotice } = machine;
   const { positions, resetPositions } = layout;
   const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
@@ -65,6 +65,11 @@ export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
         return;
       }
       const newNodeTemplates = collectPendingDefs(d);
+      // graph-dirty saves carry the full nodes/edges payload; meta-only saves
+      // (name/description/trigger) leave the server's graph untouched — the
+      // signal is the draft machine's graphDirtyRef (any nodes/edges array
+      // mutation marks it, server adoption clears it — see useDraftState)
+      const graphChanged = graphDirtyRef.current;
       const res = await apiFetch(`/api/templates/${d.template.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
@@ -73,24 +78,28 @@ export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
           description: d.template.description,
           trigger: d.template.trigger,
           ...(newNodeTemplates.length ? { newNodeTemplates: newNodeTemplates } : {}),
-          nodes: d.nodes.map(n => ({
-            key: n.key,
-            nodeTemplateId: n.nodeTemplateId,
-            label: n.overrideLabel ?? null,
-            trigger: n.trigger,
-            joinMode: n.joinMode,
-            config: n.config,
-            inputMap: n.inputMap,
-            x: positions[n.key]?.x ?? null,
-            y: positions[n.key]?.y ?? null,
-          })),
-          edges: d.edges.map(e => ({
-            from: e.from,
-            to: e.to,
-            kind: e.kind,
-            label: e.label,
-            condition: e.condition,
-          })),
+          ...(graphChanged
+            ? {
+                nodes: d.nodes.map(n => ({
+                  key: n.key,
+                  nodeTemplateId: n.nodeTemplateId,
+                  label: n.overrideLabel ?? null,
+                  trigger: n.trigger,
+                  joinMode: n.joinMode,
+                  config: n.config,
+                  inputMap: n.inputMap,
+                  x: positions[n.key]?.x ?? null,
+                  y: positions[n.key]?.y ?? null,
+                })),
+                edges: d.edges.map(e => ({
+                  from: e.from,
+                  to: e.to,
+                  kind: e.kind,
+                  label: e.label,
+                  condition: e.condition,
+                })),
+              }
+            : {}),
         }),
       });
       const r = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -123,6 +132,7 @@ export function useEditorSave(deps: EditorSaveDeps): EditorSaveApi {
   }, [
     draftRef,
     editGenerationRef,
+    graphDirtyRef,
     replaceDraft,
     setDirty,
     setNotice,

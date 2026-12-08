@@ -74,6 +74,9 @@ export interface TemplateEditorDetail {
   hook: EditorHookRow | null;
   nodes: EditorNodeRow[];
   edges: EditorEdgeRow[];
+  /** flows currently running on this template — the editor's "running flows
+   *  keep their creation-time graph" banner count (flow-lifecycle plan §2.2) */
+  activeFlows: number;
 }
 
 /** The palette's catalog payload (GET /api/node-templates?templateId=…). */

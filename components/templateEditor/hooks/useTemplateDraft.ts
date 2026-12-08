@@ -38,6 +38,13 @@ export interface TemplateDraftMachine {
   canRedo: boolean;
   dirty: boolean;
   setDirty: (next: boolean) => void;
+  /**
+   * The graph-dirty signal (see useDraftState): true when the draft's
+   * nodes/edges changed since the last server adoption. The save payload
+   * sends `nodes`/`edges` only when this is set — meta-only saves
+   * (name/description/trigger) stop rewriting the graph wholesale.
+   */
+  graphDirtyRef: React.RefObject<boolean>;
   notice: string | null;
   setNotice: (next: string | null) => void;
   /** bumped on every local edit — Save compares before adopting server state */
@@ -45,12 +52,20 @@ export interface TemplateDraftMachine {
 }
 
 export function useTemplateDraft(initial: Draft | null, opts: UndoRedoOptions = {}): TemplateDraftMachine {
-  const { draft, draftRef, setDraft, editGenerationRef, dirty, setDirty, notice, setNotice } = useDraftState(initial);
+  const { draft, draftRef, setDraft, editGenerationRef, dirty, setDirty, graphDirtyRef, notice, setNotice } =
+    useDraftState(initial);
+  const setGraphDirty = useCallback(
+    (next: boolean) => {
+      graphDirtyRef.current = next;
+    },
+    [graphDirtyRef]
+  );
   const { undo, redo, canUndo, canRedo, apply, replaceDraft } = useDraftHistory({
     draftRef,
     setDraft,
     editGenerationRef,
     setDirty,
+    setGraphDirty,
     setNotice,
     onHistoryJump: opts.onHistoryJump,
   });
@@ -82,10 +97,11 @@ export function useTemplateDraft(initial: Draft | null, opts: UndoRedoOptions = 
       canRedo,
       dirty,
       setDirty,
+      graphDirtyRef,
       notice,
       setNotice,
       editGenerationRef,
     }),
-    [draft, setDraft, apply, patchNode, replaceDraft, undo, redo, canUndo, canRedo, dirty, notice, setDirty, setNotice, editGenerationRef, draftRef]
+    [draft, setDraft, apply, patchNode, replaceDraft, undo, redo, canUndo, canRedo, dirty, notice, setDirty, setNotice, editGenerationRef, graphDirtyRef, draftRef]
   );
 }

@@ -24,6 +24,7 @@ import { useNodePositions } from '@/components/templateEditor/hooks/useNodePosit
 import { useTemplateValidation } from '@/components/templateEditor/hooks/useTemplateValidation';
 import { EditorHeader } from './components/header/EditorHeader';
 import { EditorNotices } from './components/header/EditorNotices';
+import { ActiveFlowsBanner } from './components/ActiveFlowsBanner';
 import { EditorCanvas } from './components/canvas/EditorCanvas';
 import { EditorDrawers } from './components/drawers/EditorDrawers';
 import { EditorLeaveConfirm } from './components/dialogs/EditorLeaveConfirm';
@@ -151,6 +152,10 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
           }}
         />
       )}
+
+      {/* the running-flows banner — informational, off the hydrated detail
+          (0 while the detail is absent keeps the banner hidden) */}
+      <ActiveFlowsBanner activeFlows={detailQuery.data?.activeFlows ?? 0} />
 
       <EditorCanvas
         templateId={draft.template.id}
