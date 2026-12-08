@@ -25,6 +25,13 @@ export const RAW_SQL_CONTAINMENT = [
   // kind, each a conditional UPDATE … WHERE attempt_id = current [AND NOT
   // EXISTS …] RETURNING — the transition authority's single-writer primitive.
   'lib/engine/runtime/transitions/nodeTransitions.ts',
+  // Flow-lifecycle CAS (flow-lifecycle plan §1.1): completion is ONE
+  // conditional UPDATE re-checking the quiescence fence at write time
+  // (from-set on `flows.status` + double `NOT EXISTS` over blocking node
+  // statuses / live job statuses + RETURNING — INV-F2), and the re-open is
+  // ONE conditional UPDATE over the terminal from-set — no Prisma
+  // query-API equivalent for either fence.
+  'lib/engine/runtime/flowLifecycle/flowLifecycleAuthority.ts',
   // Advisory-lock intrinsics: `pg_try_advisory_lock`/`pg_advisory_unlock` on
   // a dedicated pg client (session-scoped lock cannot ride Prisma's pool).
   'lib/engine/runtime/locks/processLock.ts',
@@ -49,4 +56,11 @@ export const RAW_SQL_CONTAINMENT = [
   // `persistUsage`: column-wise COALESCE partial update — one UPDATE that
   // overwrites only the provided columns; no Prisma query-API equivalent.
   'lib/engine/harness/usageTracker/usageTracker.ts',
+  // Manual Mark-finished verdict stamp (flow-lifecycle plan §1.4): ONE
+  // UPDATE whose status is an EXISTS-driven `CASE WHEN` over failed nodes
+  // (`failed` when any failed node exists at close time, else `done`) with
+  // the `status='active'` guard + RETURNING in the same statement — no
+  // Prisma query-API equivalent for a conditional-status write (decisions
+  // 3/4: this manual path is the only `failed`-stamping writer).
+  'lib/engine/flow/flowFinishService.ts',
 ];

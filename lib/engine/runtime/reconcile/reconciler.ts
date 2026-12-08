@@ -8,6 +8,16 @@ import { usageTracker } from '../../harness/usageTracker';
 import type { TransitionAuthority } from '../transitions/nodeTransitions';
 import type { TransitionEvents } from '../transitions/transitionEvents';
 import type { WaitStore } from '../waits/waitStore';
+import { FLOW_STATUS } from '@/constants/flow';
+import type { FlowLifecycleAuthority } from '../flowLifecycle/flowLifecycleAuthority';
+import {
+  FLOW_COMPLETED_EVENT,
+  FLOW_REOPENED_EVENT,
+  FLOW_SETTLE_SECONDS,
+  LIVE_JOB_STATUSES,
+  QUIESCENCE_BLOCKING_NODE_STATUSES,
+} from '../flowLifecycle/constants/flowLifecycle';
+import { sqlMarks } from '../transitions/utils/transitionLookup';
 import { ApprovedHandler } from './approvedHandler';
 import { AwaitingApprovalHandler } from './awaitingApprovalHandler';
 import { FLOW_SELECT } from './constants/flowSelect';
@@ -32,9 +42,19 @@ import { WaitingHandler } from './waitingHandler';
  * 20s per-flow throttle that let a crashed flow sit visibly stuck is gone.
  * No guessing: every branch verifies durable state first.
  *
- * Must never: write `nodes.status` outside the authority, compare a lease or
- * wait deadline against app-server time, or skip a non-terminal state (a new
- * status the matrix does not know about fails the walk loudly).
+ * The reconciler also owns the flow-status lifecycle walks (flow-lifecycle
+ * plan §1.3, {@link reconcileFlowLifecycle}): the COMPLETE pass settles a
+ * quiescent `active` flow to `done` (zero blocking nodes, zero live jobs,
+ * last write past the settle window), and the HEAL pass re-opens a terminal
+ * flow that still holds blocking work (the crash-window backstop the
+ * transition authority's in-transaction re-open cannot cover). Both passes
+ * are idempotent and error-contained per flow.
+ *
+ * Must never: write `nodes.status` outside the authority, write
+ * `flows.status` outside the {@link FlowLifecycleAuthority}'s CAS methods,
+ * compare a lease or wait deadline against app-server time, or skip a
+ * non-terminal state (a new status the matrix does not know about fails the
+ * walk loudly).
  */
 export class Reconciler {
   private readonly running: RunningHandler;
@@ -42,6 +62,8 @@ export class Reconciler {
   private readonly awaitingApproval: AwaitingApprovalHandler;
   private readonly approved: ApprovedHandler;
   private readonly done: DoneHandler;
+  private readonly events: TransitionEvents;
+  private readonly lifecycle: FlowLifecycleAuthority;
 
   constructor(
     opts: {
@@ -49,6 +71,7 @@ export class Reconciler {
       events?: TransitionEvents;
       waits?: WaitStore;
       host?: RecoveryHost;
+      lifecycle?: FlowLifecycleAuthority;
     } = {}
   ) {
     const transitions = opts.transitions ?? engineParts.transitions;
@@ -59,6 +82,8 @@ export class Reconciler {
     this.awaitingApproval = new AwaitingApprovalHandler(transitions, events);
     this.approved = new ApprovedHandler(transitions, events);
     this.done = new DoneHandler(transitions, events, engineParts.nodeSupport);
+    this.events = events;
+    this.lifecycle = opts.lifecycle ?? engineParts.lifecycle;
   }
 
   /**
@@ -71,8 +96,80 @@ export class Reconciler {
     // our list-price calculation — once per process, non-blocking
     void usageTracker.backfillCosts().catch(() => {});
     const flow = await db.prisma.flow.findUnique({ where: { id: flowId }, select: FLOW_SELECT });
-    if (!flow || flow.status !== 'active') return;
+    if (!flow || flow.status !== FLOW_STATUS.ACTIVE) return;
     await this.reconcileNodeStates(flow as unknown as FlowRow);
+  }
+
+  /**
+   * The flow-status lifecycle walks (flow-lifecycle plan §1.3): two
+   * idempotent, cheap passes beside the per-flow state walk.
+   *
+   * COMPLETE pass — active flows with zero nodes in
+   * {@link QUIESCENCE_BLOCKING_NODE_STATUSES}, zero jobs in
+   * {@link LIVE_JOB_STATUSES}, and a last write older than
+   * {@link FLOW_SETTLE_SECONDS} (DB-clock recency — mirrors DoneHandler's
+   * guard against the sub-second gap between a terminal write and a follow-on
+   * effect's journal enqueue) are completed through
+   * `FlowLifecycleAuthority.completeIfQuiescent`; the CAS re-checks the
+   * quiescence fence at WRITE time (INV-F2), so a claim landing between the
+   * candidate read and the UPDATE is never missed. Only a true CAS hit emits
+   * the completion announcement.
+   *
+   * HEAL pass — terminal flows (`done`/`failed`) still holding a blocking
+   * node are re-opened through `reopenIfTerminal` (INV-F4); only a true CAS
+   * hit emits the warning announcement.
+   *
+   * A flow's error is contained like the state walk's — event + next flow;
+   * one bad row never aborts the pass.
+   */
+  async reconcileFlowLifecycle(): Promise<void> {
+    const nodeMarkStart = 2;
+    const jobMarkStart = nodeMarkStart + QUIESCENCE_BLOCKING_NODE_STATUSES.length;
+    const settleMark = jobMarkStart + LIVE_JOB_STATUSES.length;
+    const candidates = await db.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT f.id
+       FROM flows f
+       WHERE f.status=$1
+         AND NOT EXISTS (SELECT 1 FROM nodes n WHERE n.flow_id=f.id
+           AND n.status IN (${sqlMarks(QUIESCENCE_BLOCKING_NODE_STATUSES, nodeMarkStart)}))
+         AND NOT EXISTS (SELECT 1 FROM jobs j WHERE j.flow_id=f.id
+           AND j.status IN (${LIVE_JOB_STATUSES.map((_, i) => `$${jobMarkStart + i}`).join(', ')}))
+         AND f.updated_at < now() - make_interval(secs => $${settleMark})`,
+      FLOW_STATUS.ACTIVE,
+      ...QUIESCENCE_BLOCKING_NODE_STATUSES,
+      ...LIVE_JOB_STATUSES,
+      FLOW_SETTLE_SECONDS
+    );
+    for (const f of candidates) {
+      try {
+        if (await this.lifecycle.completeIfQuiescent(f.id)) {
+          await this.events.lifecycle(f.id, null, FLOW_COMPLETED_EVENT);
+        }
+      } catch (e: unknown) {
+        await db.emitEvent(f.id, null, 'error', `lifecycle: ${e instanceof Error ? e.message : e}`);
+      }
+    }
+
+    const healMarkStart = 3;
+    const stuck = await db.prisma.$queryRawUnsafe<{ id: string }[]>(
+      `SELECT f.id
+       FROM flows f
+       WHERE f.status IN ($1, $2)
+         AND EXISTS (SELECT 1 FROM nodes n WHERE n.flow_id=f.id
+           AND n.status IN (${sqlMarks(QUIESCENCE_BLOCKING_NODE_STATUSES, healMarkStart)}))`,
+      FLOW_STATUS.DONE,
+      FLOW_STATUS.FAILED,
+      ...QUIESCENCE_BLOCKING_NODE_STATUSES
+    );
+    for (const f of stuck) {
+      try {
+        if (await this.lifecycle.reopenIfTerminal(f.id)) {
+          await this.events.lifecycle(f.id, null, FLOW_REOPENED_EVENT);
+        }
+      } catch (e: unknown) {
+        await db.emitEvent(f.id, null, 'error', `lifecycle: ${e instanceof Error ? e.message : e}`);
+      }
+    }
   }
 
   /**

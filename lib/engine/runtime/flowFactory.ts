@@ -5,6 +5,7 @@ import { Prisma } from '@prisma/client';
 import { Task } from '../../db/rows';
 import { NotFoundError, ValidationError } from '../../errors';
 import { NODE_STATUS } from '../constants/nodeStatus';
+import { FLOW_STATUS } from '@/constants/flow';
 import { nodeRegistry } from '../nodes/registry';
 import { hasAutoEntryPosition } from './flowFactory/utils/entryPositionStart';
 import { worktreeManager } from './worktreeLifecycle';
@@ -115,7 +116,7 @@ export class FlowFactory {
           id,
           taskId,
           name: name ?? `${task.key} flow`,
-          status: 'active',
+          status: FLOW_STATUS.ACTIVE,
           repoUrl,
           repoId: repo?.id ?? null,
           executionMode,

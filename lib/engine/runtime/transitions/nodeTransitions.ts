@@ -15,6 +15,8 @@ import { generateCapabilityToken } from './utils/capabilityToken';
 import { TRANSITION_TABLE } from './constants/transitionTable';
 import type { NodeOutcome, TransitionKey, TransitionRecord, TriggerClaim } from './types/transitions';
 import type { OutcomeContractSource } from './types/contractSource';
+import { FlowLifecycleAuthority } from '../flowLifecycle/flowLifecycleAuthority';
+import { QUIESCENCE_BLOCKING_NODE_STATUSES } from '../flowLifecycle/constants/flowLifecycle';
 import type { TransitionEvents } from './transitionEvents';
 
 /**
@@ -33,8 +35,15 @@ import type { TransitionEvents } from './transitionEvents';
  *
  * Must never: write a status outside a declared from→to pair, write
  * `attempt_id` outside `claim`, skip the in-memory transition log (the test
- * helper asserts every recorded entry is declared), or emit free-string event
- * kinds (announcements go through {@link TransitionEvents}).
+ * helper asserts every recorded entry is declared), emit free-string event
+ * kinds (announcements go through {@link TransitionEvents}), or leave a
+ * terminal flow holding a blocking node — every write whose `to` status is in
+ * `QUIESCENCE_BLOCKING_NODE_STATUSES` (running / waiting / awaiting_approval /
+ * approved / failed) re-opens the flow to `active` on the SAME client as the
+ * CAS (INV-F3, flow-lifecycle plan §1.2): the caller's open transaction when
+ * one was passed, else one transaction wrapping the node CAS and the re-open.
+ * The re-open is silent (no event, no recursion) and a no-op on an active
+ * flow — {@link FlowLifecycleAuthority.reopenIfTerminal}.
  *
  * Construction: `lib/composition` (decision Q9) — one instance per module
  * graph, every part stateless or DB-fenced, so instances can never disagree.
@@ -48,6 +57,10 @@ export class TransitionAuthority {
     private readonly attempts: NodeAttemptRegistry,
     private readonly events: TransitionEvents,
     private readonly contracts?: ContractPipeline,
+    /** The flow re-open door (§1.2); injected by the composition root. Unbound
+     * direct constructions (tests) default to an instance over the same db —
+     * the re-open is a no-op on an active flow. */
+    private readonly lifecycle: FlowLifecycleAuthority = new FlowLifecycleAuthority(),
     private readonly database: Database = db
   ) {}
 
@@ -79,6 +92,9 @@ export class TransitionAuthority {
    * Leaves `waiting` (wait_until cleared); stamps the durable lease
    * (`lease_until = now() + NODE_LEASE_SECONDS`, DB-server time — the
    * clock-skew rule). Throws {@link ConflictError} outside the from-set.
+   *
+   * Re-open form (INV-F3, §1.2): in-tx — claim carries no caller-owned tx
+   * today, so the CAS and the flow re-open land in ONE transaction.
    */
   async claim(
     flowId: string,
@@ -89,25 +105,30 @@ export class TransitionAuthority {
     const attemptId = this.database.uid('att_');
     // step 08: the attempt and its capability token are born together (Invariant 10).
     const apiToken = generateCapabilityToken();
-    const claimed = (
-      await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
-        `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
+    const claimed = await this.database.transaction(async tx => {
+      const hit = (
+        await tx.$queryRawUnsafe<{ id: string }[]>(
+          `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
          lease_until = now() + make_interval(secs => $3), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6 AND status IN (${sqlMarks(row.from, 7)})
        RETURNING id`,
-        NODE_STATUS.RUNNING,
-        attemptId,
-        NODE_LEASE_SECONDS,
-        this.database.now(),
-        flowId,
-        nodeKey,
-        ...row.from
-      )
-    )[0];
-    if (!claimed) {
-      throw new ConflictError(`Node ${nodeKey} is not in ${row.from.join('/')}`);
-    }
-    this.attempts.mark(claimed.id, attemptId, apiToken);
+          NODE_STATUS.RUNNING,
+          attemptId,
+          NODE_LEASE_SECONDS,
+          this.database.now(),
+          flowId,
+          nodeKey,
+          ...row.from
+        )
+      )[0];
+      if (!hit) {
+        throw new ConflictError(`Node ${nodeKey} is not in ${row.from.join('/')}`);
+      }
+      this.attempts.mark(hit.id, attemptId, apiToken);
+      // INV-F3: the claim's `running` re-opens a terminal flow in the same tx
+      await this.lifecycle.reopenIfTerminal(flowId, tx);
+      return hit;
+    });
     this.record(flowId, nodeKey, key, NODE_STATUS.RUNNING, attemptId);
     return { attemptId, nodeId: claimed.id, apiToken };
   }
@@ -134,23 +155,32 @@ export class TransitionAuthority {
       : '';
     const attemptId = this.database.uid('att_');
     const apiToken = generateCapabilityToken(); // step 08: paired capability token
-    const claimed = (
-      await this.database.prisma.$queryRawUnsafe<{ id: string }[]>(
-        `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
+    // Re-open form (INV-F3, §1.2): in-tx — the CAS and the flow re-open land
+    // in ONE transaction; a lost claim returns null out of it (nothing to roll back).
+    const claimed = await this.database.transaction(async tx => {
+      const hit = (
+        await tx.$queryRawUnsafe<{ id: string }[]>(
+          `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
          lease_until = now() + make_interval(secs => $3), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6${chainGuard}
          AND status IN (${sqlMarks(row.from, 7 + chainKeys.length)})
        RETURNING id`,
-        NODE_STATUS.RUNNING,
-        attemptId,
-        NODE_LEASE_SECONDS,
-        this.database.now(),
-        flowId,
-        nodeKey,
-        ...chainKeys,
-        ...row.from
-      )
-    )[0];
+          NODE_STATUS.RUNNING,
+          attemptId,
+          NODE_LEASE_SECONDS,
+          this.database.now(),
+          flowId,
+          nodeKey,
+          ...chainKeys,
+          ...row.from
+        )
+      )[0];
+      if (!hit) return null;
+      this.attempts.mark(hit.id, attemptId, apiToken);
+      // INV-F3: the claim's `running` re-opens a terminal flow in the same tx
+      await this.lifecycle.reopenIfTerminal(flowId, tx);
+      return hit;
+    });
     if (!claimed) {
       const holder = await this.database.prisma.node.findFirst({
         where: { flowId, nodeKey },
@@ -158,7 +188,6 @@ export class TransitionAuthority {
       });
       return { claimed: false, status: holder?.status ?? null, holderAttemptId: holder?.attemptId ?? null };
     }
-    this.attempts.mark(claimed.id, attemptId, apiToken);
     this.record(flowId, nodeKey, key, NODE_STATUS.RUNNING, attemptId);
     return { claimed: true, attemptId, nodeId: claimed.id, apiToken };
   }
@@ -172,6 +201,11 @@ export class TransitionAuthority {
    * `tx` joins the UPDATE and its announcement into a caller's open
    * transaction (Invariant 7 — the hold batch's writes land in ONE
    * transaction).
+   *
+   * Re-open form (INV-F3, §1.2): in-tx — the caller's open tx when one was
+   * passed, else ONE transaction wrapping the CAS and the re-open (apply is
+   * the hot path). A non-blocking `to` (`pending`/`done`/`skipped`) keeps the
+   * plain single-statement path — there is no re-open to pair with.
    */
   async apply(
     flowId: string,
@@ -195,16 +229,27 @@ export class TransitionAuthority {
       (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
     const params: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1]), flowId, nodeKey, ...row.from];
     const offset = 3 + patchEntries.length;
-    // the raw CAS runs on the caller's tx when one is open (Invariant 7)
-    const client = opts.tx ?? this.database.prisma;
-    const applied = (
-      await client.$queryRawUnsafe<{ id: string }[]>(
-        `UPDATE nodes SET ${sets}
+    const casAndReopen = async (client: QueryExecutor): Promise<{ id: string } | null> => {
+      const hit = (
+        await client.$queryRawUnsafe<{ id: string }[]>(
+          `UPDATE nodes SET ${sets}
        WHERE flow_id=$${offset} AND node_key=$${offset + 1} AND status IN (${sqlMarks(row.from, offset + 2)})
        RETURNING id`,
-        ...params
-      )
-    )[0];
+          ...params
+        )
+      )[0];
+      // INV-F3: a blocking `to` re-opens a terminal flow on the SAME client
+      if (hit && QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to)) {
+        await this.lifecycle.reopenIfTerminal(flowId, client);
+      }
+      return hit ?? null;
+    };
+    // the raw CAS runs on the caller's tx when one is open (Invariant 7)
+    const applied = opts.tx
+      ? await casAndReopen(opts.tx)
+      : QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to)
+        ? await this.database.transaction(casAndReopen)
+        : await casAndReopen(this.database.prisma);
     if (!applied) return false;
     this.attempts.clear(applied.id);
     const record = this.record(flowId, nodeKey, key, to);
@@ -234,6 +279,11 @@ export class TransitionAuthority {
    * longer matches, {@link ConflictError} when the status left the from-set.
    * `tx` joins the UPDATE into a caller's open transaction (Invariant 7 —
    * the hold batch's writes land in ONE transaction).
+   *
+   * Re-open form (INV-F3, §1.2): in-tx — the caller's open tx when one was
+   * passed, else ONE transaction wrapping the CAS and the re-open (the chat
+   * revert / input-wait hot path). A non-blocking `to` keeps the plain
+   * single-statement path.
    */
   async transitionFenced(params: {
     flowId: string;
@@ -255,12 +305,23 @@ export class TransitionAuthority {
     const attemptIdx = values.length + 1;
     const idIdx = values.length + 2;
     values.push(params.attemptId, params.nodeId, ...row.from);
-    // the raw CAS runs on the caller's tx when one is open (Invariant 7)
-    const changes = await (params.tx ?? this.database.prisma).$executeRawUnsafe(
-      `UPDATE nodes SET ${sets}
+    const casAndReopen = async (client: QueryExecutor): Promise<number> => {
+      const changes = await client.$executeRawUnsafe(
+        `UPDATE nodes SET ${sets}
        WHERE id=$${idIdx} AND attempt_id=$${attemptIdx} AND status IN (${sqlMarks(row.from, idIdx + 1)})`,
-      ...values
-    );
+        ...values
+      );
+      // INV-F3: a blocking `to` re-opens a terminal flow on the SAME client
+      if (changes === 1 && QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to)) {
+        await this.lifecycle.reopenIfTerminal(params.flowId, client);
+      }
+      return changes;
+    };
+    const changes = params.tx
+      ? await casAndReopen(params.tx)
+      : QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to)
+        ? await this.database.transaction(casAndReopen)
+        : await casAndReopen(this.database.prisma);
     if (changes !== 1) {
       await supersededOrConflict(this.database, params.nodeId, params.attemptId, row.from, params.nodeKey);
     }
@@ -283,6 +344,9 @@ export class TransitionAuthority {
    * the SAME contract the run validated against (prompt, shaping, and
    * persistence all rode it) — the def-resolved catalog schema is the
    * fallback for kinds whose contract is not config-derived.
+   *
+   * Re-open form (INV-F3, §1.2): the caller's completion transaction when one
+   * is open; a blocking terminal with no caller tx lands in ONE transaction.
    */
   async publishOutcome(params: {
     flowId: string;
@@ -302,21 +366,45 @@ export class TransitionAuthority {
       }
     }
     const agentId = params.outcome.agentId ?? null;
-    // the raw CAS runs on the caller's tx when one is open (Invariant 7 — the terminal write joins the completion transaction)
-    const client = params.tx ?? this.database.prisma;
-    const changes = await client.$executeRawUnsafe(
-      `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3, updated_at=$4
+    const blocking = QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to);
+    const casOn = (client: QueryExecutor): Promise<number> =>
+      client.$executeRawUnsafe(
+        `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3, updated_at=$4
        WHERE id=$5${params.attemptId ? ` AND attempt_id=$6` : ''} AND status IN (${sqlMarks(row.from, params.attemptId ? 7 : 6)})`,
-      ...([
-        to,
-        JSON.stringify(params.outcome.output),
-        agentId,
-        this.database.now(),
-        params.nodeId,
-        ...(params.attemptId ? [params.attemptId] : []),
-        ...row.from,
-      ] as unknown[])
-    );
+        ...([
+          to,
+          JSON.stringify(params.outcome.output),
+          agentId,
+          this.database.now(),
+          params.nodeId,
+          ...(params.attemptId ? [params.attemptId] : []),
+          ...row.from,
+        ] as unknown[])
+      );
+    // the raw CAS runs on the caller's tx when one is open (Invariant 7 — the
+    // terminal write joins the completion transaction)
+    const client = params.tx ?? this.database.prisma;
+    // Re-open form (INV-F3, §1.2): the caller's completion transaction when
+    // one is open; a blocking terminal (`awaiting_approval`/`failed` — `done`
+    // is NOT blocking) with no caller tx lands the CAS + token clear + reopen
+    // in ONE transaction (in-tx form). A `done` terminal keeps the plain path.
+    let changes: number;
+    if (params.tx || !blocking) {
+      changes = await casOn(client);
+      if (changes === 1) {
+        if (blocking) await this.lifecycle.reopenIfTerminal(params.flowId, client);
+        await this.clearRunTokens(params.nodeId, client);
+      }
+    } else {
+      changes = await this.database.transaction(async tx => {
+        const landed = await casOn(tx);
+        if (landed === 1) {
+          await this.lifecycle.reopenIfTerminal(params.flowId, tx);
+          await this.clearRunTokens(params.nodeId, tx);
+        }
+        return landed;
+      });
+    }
     if (changes !== 1) {
       if (params.attemptId) {
         await supersededOrConflict(this.database, params.nodeId, params.attemptId, row.from, params.nodeKey);
@@ -324,7 +412,6 @@ export class TransitionAuthority {
       throw new ConflictError(`Node ${params.nodeKey} is not in ${row.from.join('/')}`);
     }
     this.attempts.clear(params.nodeId);
-    await this.clearRunTokens(params.nodeId, client);
     this.record(params.flowId, params.nodeKey, 'outcome', to);
   }
 

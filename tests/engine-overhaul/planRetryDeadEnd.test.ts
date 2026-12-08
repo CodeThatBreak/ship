@@ -106,9 +106,15 @@ describe('plan node Retry is never a dead end', () => {
 
     flowEngine.retries.retryNode(flowId, NODE_KEYS.PLAN);
 
+    // poll on the EVENT, not the status: the chat-ready line is emitted after
+    // the revert's status CAS lands (a status-only poll races the emission —
+    // the same convention flowEngineChatAndManual.test.ts uses)
     await until(
-      async () => (await harness.nodeStatus(flowId, NODE_KEYS.PLAN)) === 'pending',
-      'plan retry to revert to pending'
+      async () =>
+        (await harness.events(flowId, { nodeKey: NODE_KEYS.PLAN, type: 'lifecycle' }))
+          .map(e => e.message)
+          .includes(PLAN_CHAT_READY_LIFECYCLE),
+      'plan retry to revert to pending with the chat-ready event'
     );
     expect(await harness.nodeStatus(flowId, NODE_KEYS.PLAN)).toBe('pending');
     const messages = (await harness.events(flowId, { nodeKey: NODE_KEYS.PLAN, type: 'lifecycle' })).map(e => e.message);

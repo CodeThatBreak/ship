@@ -16,6 +16,7 @@ import { NodeAttemptRegistry } from '../engine/runtime/nodeAttemptRegistry';
 import { ContractPipeline } from '../engine/runtime/contractPipeline';
 import { TransitionAuthority } from '../engine/runtime/transitions/nodeTransitions';
 import { TransitionEvents } from '../engine/runtime/transitions/transitionEvents';
+import { FlowLifecycleAuthority } from '../engine/runtime/flowLifecycle/flowLifecycleAuthority';
 import { TriggerGateway } from '../engine/runtime/triggers/triggerGateway';
 import { ToolRegistry } from '../engine/agentTools/toolRegistry';
 import { ReadFlowStateTool } from '../engine/agentTools/tools/readFlowStateTool';
@@ -62,6 +63,9 @@ export interface EngineParts {
   attemptRegistry: NodeAttemptRegistry;
   contracts: ContractPipeline;
   transitions: TransitionAuthority;
+  /** the flow-status CAS authority (flow-lifecycle plan §1.1): completion +
+   *  re-open; the transition authority's re-open door rides it (INV-F3) */
+  lifecycle: FlowLifecycleAuthority;
   events: TransitionEvents;
   /** the trigger claim door (step 06, Invariant 11) */
   triggers: TriggerGateway;
@@ -94,7 +98,10 @@ export const createEngineParts = (): EngineParts => {
   const attemptRegistry = new NodeAttemptRegistry();
   const events = new TransitionEvents();
   const contracts = new ContractPipeline();
-  const transitions = new TransitionAuthority(attemptRegistry, events, contracts);
+  // the flow-status authority (flow-lifecycle plan §1.1) is built BEFORE the
+  // transition authority — the choke point re-opens through it (INV-F3)
+  const lifecycle = new FlowLifecycleAuthority();
+  const transitions = new TransitionAuthority(attemptRegistry, events, contracts, lifecycle);
   // the central approval gate (node-trigger-approval-split-plan §3.1): every
   // node outcome consults it. Both dependencies are call-time imports — the
   // policy's graph read would cycle the boot graph as a static import (the
@@ -137,6 +144,7 @@ export const createEngineParts = (): EngineParts => {
     attemptRegistry,
     contracts,
     transitions,
+    lifecycle,
     events,
     triggers,
     agentTools,

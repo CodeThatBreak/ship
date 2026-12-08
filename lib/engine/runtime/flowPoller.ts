@@ -3,6 +3,7 @@ import 'server-only';
 import { Prisma } from '@prisma/client';
 import { db } from '../../db/app';
 import { FlowRow } from '../../db/rows';
+import { FLOW_STATUS } from '@/constants/flow';
 import { gitHostRegistry } from '../ports/gitHost';
 import { flowEngine } from '../flowEngine';
 import { templateStore } from '../templates/templateStore';
@@ -29,9 +30,10 @@ import type { JobHandlers } from './jobs/types/job';
  * fires and advances `schedule_next_at` in the same transaction as the job's
  * completion), the job sweep (webhook deliveries + schedule fires, claimed
  * with `SKIP LOCKED` leases), the reconcile pass (Reconciler v2 — every
- * non-terminal state, every active flow), then per-MR pipeline + discussion
- * polling via the git host port. New open comments bounce the resolve
- * debounce.
+ * non-terminal state, every active flow), the flow-lifecycle passes
+ * (complete quiescent flows / heal stuck terminal flows — flow-lifecycle
+ * plan §1.3), then per-MR pipeline + discussion polling via the git host
+ * port. New open comments bounce the resolve debounce.
  *
  * The tick refuses to run unless THIS process holds the {@link ProcessLock}
  * (the Postgres advisory lock) — a non-holder logs once and idles; the lock
@@ -150,13 +152,20 @@ export class FlowPoller {
     } catch (e: unknown) {
       this.logPhaseError('reconcileActiveFlows', e);
     }
+    try {
+      await this.reconciler.reconcileFlowLifecycle();
+    } catch (e: unknown) {
+      this.logPhaseError('reconcileFlowLifecycle', e);
+    }
 
     const activeFlowIds = new Set(
-      (await db.prisma.flow.findMany({ where: { status: 'active' }, select: { id: true } })).map(r => r.id)
+      (
+        await db.prisma.flow.findMany({ where: { status: FLOW_STATUS.ACTIVE }, select: { id: true } })
+      ).map(r => r.id)
     );
     const flows = await db.prisma.flow.findMany({
       where: {
-        status: 'active',
+        status: FLOW_STATUS.ACTIVE,
         OR: [{ mrIid: { not: null } }, { branches: { some: { mrIid: { not: null } } } }],
       },
       select: {
@@ -212,7 +221,7 @@ export class FlowPoller {
 
   /** Reconciler pass over every active flow (idempotent, every tick). */
   private async reconcileActiveFlows(): Promise<void> {
-    const flows = await db.prisma.flow.findMany({ where: { status: 'active' }, select: { id: true } });
+    const flows = await db.prisma.flow.findMany({ where: { status: FLOW_STATUS.ACTIVE }, select: { id: true } });
     for (const f of flows) {
       try {
         await this.reconciler.reconcileFlow(f.id);

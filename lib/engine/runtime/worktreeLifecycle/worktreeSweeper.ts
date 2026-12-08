@@ -7,6 +7,7 @@ import { containsPath, samePath, worktreeBranchName, worktrees } from '../../../
 import { workspacePaths } from '../../../git/workspacePaths';
 import type { WorktreeRemover } from './worktreeRemover';
 import { realpathOrResolve } from './utils/realpathOrResolve';
+import { FLOW_STATUS } from '@/constants/flow';
 
 /**
  * WorktreeSweeper — the one-time startup sweep (runs from the poller's lazy
@@ -78,7 +79,7 @@ export class WorktreeSweeper {
               deleteBranch: true,
               reason: 'flow no longer exists',
             });
-          } else if (flow.status !== 'active') {
+          } else if (flow.status !== FLOW_STATUS.ACTIVE) {
             await this.remover.removeWorktreeDir({
               flowId,
               repoPath: repo.localPath,
@@ -133,7 +134,7 @@ export class WorktreeSweeper {
       }
       if (handled.has(realpathOrResolve(dir))) continue;
       const flow = await db.prisma.flow.findUnique({ where: { id: name }, select: { status: true } });
-      if (flow && flow.status === 'active') continue; // conservative: an active flow may still adopt it
+      if (flow && flow.status === FLOW_STATUS.ACTIVE) continue; // conservative: an active flow may still adopt it
       try {
         fs.rmSync(dir, { recursive: true, force: true });
       } catch (e: unknown) {

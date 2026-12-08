@@ -162,7 +162,7 @@ minutes: 10, wait_for: "comments" }`, created with autoStart → the resolve nod
   `review → resolve` next edges) at flow start → resolve NOT armed (stays `pending`,
   `wait_until` null); review/resolve sequencing unchanged.
 - **B11**: armed + chain busy → sweep defers (current behavior, pinned once).
-- **E-R3**: post-done re-arm in a gateless flow → the flow stays `active`, no auto-completion
+- **E-R3**: post-done re-arm in a gateless flow → the flow re-opens `active` via the lifecycle authority (flow-lifecycle plan §1.2; completion is quiescence — a listening flow with an armed `waiting` node is never quiescent, so no auto-completion)
   event/status change.
 - **B3**: a resolve-only flow with NO MR attached is not polled for comments (comment
   ingestion is MR-scoped — assert the unattached flow receives no ingest/bounce).
