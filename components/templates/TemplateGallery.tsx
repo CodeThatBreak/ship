@@ -3,8 +3,8 @@
  * The template gallery (§8) — the Templates page's island. The page's Server
  * Component passed the first paint's rows in (`initialTemplates`); this
  * container hydrates them into TanStack Query and owns the interactivity:
- *  - renders as a single DataTable (same pattern as the Tasks page) with the
- *    starters (built-ins) pinned first, then your templates by updated date;
+ *  - renders through the shared `TableScreen` with the starters (built-ins)
+ *    pinned first, then your templates by updated date;
  *  - "New template" creates an *Untitled flow* instantly and opens the editor —
  *    no name dialog speed bump (the name lives in the editor's Flow settings);
  *  - delete asks through the styled confirm dialog (no native confirm());
@@ -13,31 +13,32 @@
  *  - starters' open action is labeled "Preview" (they're read-only).
  */
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Workflow } from 'lucide-react';
-import { Alert, AlertAction } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Blocks, Plus, Upload } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
-import { ListSection } from '@/components/shared/ListSection';
-import { DataTable } from '@/components/shared/dataTable/DataTable';
+import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
+import { TABLE_SCREEN_HEADER_ACTION_VARIANT } from '@/components/shared/tableScreen/components/header/constants/header';
 import { WebhookPayloadDialog } from '@/components/templateEditor/components/webhook/WebhookPayloadDialog';
 import { queryKeys } from '@/constants/queryKeys';
 import { postJson } from '@/hooks/fetchJson';
 import { apiFetch } from '@/hooks/localApiToken';
 import { useTemplateList } from './hooks/useTemplateList';
-import { templateColumns } from './components/TemplateColumns';
-import { GalleryHeader } from './components/GalleryHeader';
+import { buildTemplateColumns } from './components/TemplateColumns';
 import { ImportTemplateDialog, type ImportDraft } from './components/ImportTemplateDialog';
 import { getTemplateActions } from './utils/templateActions';
+import { matchesTemplateSearch, sortTemplates } from './utils/templateRows';
 import type { TemplateRow } from './types';
+
+const templateRowId = (t: TemplateRow) => t.id;
 
 export function TemplateGallery() {
   const router = useRouter();
   const queryClient = useQueryClient();
   const invalidate = () => void queryClient.invalidateQueries({ queryKey: queryKeys.templatesGallery });
 
+  const [search, setSearch] = useState('');
   const [pageError, setPageError] = useState<string | null>(null);
   const [importing, setImporting] = useState(false);
   /** the import dialog's YAML draft + in-dialog error — kept here so the
@@ -51,7 +52,6 @@ export function TemplateGallery() {
   // the server-hydrated list — every mutation invalidates this key and the
   // refetch runs through /api/templates
   const templatesQuery = useTemplateList();
-  const templates = templatesQuery.data ?? [];
 
   /** A1: "New template" creates an *Untitled flow* instantly and opens the
    *  editor — the name is edited in the editor's Flow settings, not here. */
@@ -96,61 +96,81 @@ export function TemplateGallery() {
   const rowBusy = (mutation: { isPending: boolean; variables?: TemplateRow }, t: TemplateRow) =>
     mutation.isPending && mutation.variables?.id === t.id;
 
+  const rows = useMemo(
+    () => sortTemplates((templatesQuery.data ?? []).filter(t => matchesTemplateSearch(t, search))),
+    [templatesQuery.data, search]
+  );
+
+  const columns = buildTemplateColumns(t =>
+    getTemplateActions(t, {
+      busyDuplicate: rowBusy(duplicateMutation, t),
+      busyDelete: rowBusy(removeMutation, t),
+      onOpen: () => router.push(`/templates/${t.id}`),
+      onDuplicate: () => duplicateMutation.mutate(t),
+      onPickPayload: () => setPayloadTarget(t),
+      onPickDelete: () => setPendingDelete(t),
+    })
+  );
+
+  const loadError = templatesQuery.isError
+    ? `Failed to load templates${templatesQuery.error?.message ? `: ${templatesQuery.error.message}` : ''}. Showing possibly stale rows.`
+    : null;
+  const errorMessage = [loadError, pageError].filter(Boolean).join(' ');
+  const error: TableScreenProps<TemplateRow>['error'] = errorMessage
+    ? {
+        title: loadError ? 'Could not load templates' : 'Action failed',
+        message: errorMessage,
+        onRetry: loadError ? () => void templatesQuery.refetch() : undefined,
+      }
+    : undefined;
+
   return (
-    <div>
-      <GalleryHeader
-        busyCreate={createMutation.isPending}
-        onImportClick={() => setImporting(true)}
-        onCreateClick={() => createMutation.mutate()}
+    <>
+      <TableScreen<TemplateRow>
+        title="Templates"
+        description="Flow templates compose built-in and your own nodes. Edit here or ship YAML."
+        actions={[
+          {
+            id: 'template-nodes',
+            label: 'Template nodes',
+            icon: <Blocks size={13} />,
+            variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
+            onClick: () => router.push('/templates/nodes'),
+          },
+          {
+            id: 'import',
+            label: 'Import YAML',
+            icon: <Upload size={13} />,
+            variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
+            onClick: () => setImporting(true),
+          },
+          {
+            id: 'create',
+            label: 'New template',
+            icon: createMutation.isPending ? <Spinner /> : <Plus size={13} />,
+            variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
+            onClick: () => createMutation.mutate(),
+            disabled: createMutation.isPending,
+          },
+        ]}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search templates…' }}
+        toolbar={{
+          meta: (
+            <span className="text-[12px] text-muted-foreground">
+              {rows.length} template{rows.length === 1 ? '' : 's'}
+            </span>
+          ),
+          onRefresh: () => void templatesQuery.refetch(),
+          refreshing: templatesQuery.isFetching,
+        }}
+        columns={columns}
+        rows={rows}
+        getRowId={templateRowId}
+        loading={templatesQuery.isPending}
+        error={error}
+        emptyMessage="No templates yet. Duplicate a starter or create one."
+        onRowClick={t => router.push(`/templates/${t.id}`)}
       />
-
-      {/* §2.8: the refetch error keeps the (cached) table visible and offers
-          a retry; mutation/page errors render as a separate page-top alert */}
-      {templatesQuery.isError && (
-        <Alert variant="destructive" className="mb-4">
-          <span className="flex-1">
-            Failed to load templates{templatesQuery.error?.message ? `: ${templatesQuery.error.message}` : ''}. Showing
-            possibly stale rows.
-          </span>
-          <AlertAction>
-            <Button size="sm" variant="outline" onClick={() => void templatesQuery.refetch()}>
-              Retry
-            </Button>
-          </AlertAction>
-        </Alert>
-      )}
-      {pageError && (
-        <Alert variant="destructive" className="mb-4">
-          {pageError}
-        </Alert>
-      )}
-
-      <ListSection
-        icon={<Workflow size={13} />}
-        label="Templates"
-        count={templates.length}
-        meta={templatesQuery.isFetching ? <Spinner className="size-3 shrink-0" /> : null}
-      >
-        <DataTable
-          columns={templateColumns}
-          getActions={t =>
-            getTemplateActions(t, {
-              busyDuplicate: rowBusy(duplicateMutation, t),
-              busyDelete: rowBusy(removeMutation, t),
-              onOpen: () => router.push(`/templates/${t.id}`),
-              onDuplicate: () => duplicateMutation.mutate(t),
-              onPickPayload: () => setPayloadTarget(t),
-              onPickDelete: () => setPendingDelete(t),
-            })
-          }
-          data={templates}
-          searchable
-          searchPlaceholder="Search templates…"
-          pageSize={25}
-          initialSorting={[{ id: 'updatedAt', desc: false }]}
-          emptyMessage="No templates yet. Duplicate a starter or create one."
-        />
-      </ListSection>
 
       {/* import dialog: file upload / drag-drop + paste; validation problems
           render inside, next to the YAML (A4); explicit Cancel (A5) */}
@@ -183,6 +203,6 @@ export function TemplateGallery() {
         confirmLabel="Delete template"
         onConfirm={() => pendingDelete && removeMutation.mutate(pendingDelete)}
       />
-    </div>
+    </>
   );
 }

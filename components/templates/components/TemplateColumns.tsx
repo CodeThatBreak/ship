@@ -1,23 +1,27 @@
-import type { ColumnDef } from '@tanstack/react-table';
 import Link from 'next/link';
 import { Workflow } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { FLOW_TRIGGER_TYPE } from '@/components/templateEditor/constants/editorCopy';
+import { DataTableActionsCell } from '@/components/shared/dataTable/DataTableActionsCell';
+import type { DataTableAction } from '@/components/shared/dataTable/types';
+import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
 import { fmtDate } from '@/lib/format';
 import { nodeCountLabel } from '../constants';
+import { templateTriggerLabel } from '../utils/templateRows';
 import type { TemplateRow } from '../types';
 
 /**
- * The gallery's table columns (static — hoisted, no per-render identity).
- * The row-actions column is appended by DataTable from `getActions`.
+ * The gallery's table columns. Row actions render through the shared actions
+ * cell (first action upfront, the rest in the ⋯ menu).
  */
-export const templateColumns: ColumnDef<TemplateRow>[] = [
-  {
-    accessorKey: 'name',
-    header: 'Template',
-    cell: ({ row }) => {
-      const t = row.original;
-      return (
+export function buildTemplateColumns(
+  getActions: (template: TemplateRow) => DataTableAction<TemplateRow>[]
+): TableScreenColumn<TemplateRow>[] {
+  return [
+    {
+      id: 'name',
+      header: 'Template',
+      skeletonClassName: 'w-64',
+      cell: t => (
         <div className="min-w-[220px] max-w-[420px]">
           <Link href={`/templates/${t.id}`} className="group/name flex min-w-0 items-center gap-2">
             <span className="inline-grid size-6 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
@@ -29,51 +33,52 @@ export const templateColumns: ColumnDef<TemplateRow>[] = [
             <p className="mt-0.5 mb-0 truncate pl-8 text-[12px] text-muted-foreground">{t.description}</p>
           )}
         </div>
-      );
-    },
-  },
-  {
-    id: 'type',
-    accessorFn: t => (Boolean(t.isBuiltin) ? 'built-in' : 'custom'),
-    header: 'Type',
-    cell: ({ row }) =>
-      Boolean(row.original.isBuiltin) ? (
-        <Badge className="bg-info/10 text-info">built-in</Badge>
-      ) : (
-        <Badge variant="outline">custom</Badge>
       ),
-  },
-  {
-    id: 'trigger',
-    accessorFn: t => FLOW_TRIGGER_TYPE[String(t.trigger?.type ?? 'manual')] ?? 'manual / webhook',
-    header: 'Trigger',
-    cell: ({ row }) => (
-      <Badge variant="outline" className="text-[11px]">
-        {FLOW_TRIGGER_TYPE[String(row.original.trigger?.type ?? 'manual')] ?? 'manual / webhook'}
-      </Badge>
-    ),
-  },
-  {
-    accessorKey: 'nodeCount',
-    header: 'Nodes',
-    cell: ({ row }) => (
-      <Badge variant="outline" className="text-[11px]">
-        {nodeCountLabel(row.original.nodeCount)}
-      </Badge>
-    ),
-  },
-  {
-    accessorKey: 'updatedAt',
-    header: 'Updated',
-    cell: ({ row }) => (
-      <span className="text-[12px] text-muted-foreground">{fmtDate(row.original.updatedAt) || '—'}</span>
-    ),
-    // default view: built-ins pinned first, newest within each group
-    sortingFn: (a, b) => {
-      const rank = (isBuiltin: number) => (Boolean(isBuiltin) ? 0 : 1);
-      if (rank(a.original.isBuiltin) !== rank(b.original.isBuiltin))
-        return rank(a.original.isBuiltin) - rank(b.original.isBuiltin);
-      return b.original.updatedAt.localeCompare(a.original.updatedAt);
     },
-  },
-];
+    {
+      id: 'type',
+      header: 'Type',
+      skeletonClassName: 'w-20',
+      cell: t =>
+        Boolean(t.isBuiltin) ? (
+          <Badge className="bg-info/10 text-info">built-in</Badge>
+        ) : (
+          <Badge variant="outline">custom</Badge>
+        ),
+    },
+    {
+      id: 'trigger',
+      header: 'Trigger',
+      skeletonClassName: 'w-24',
+      cell: t => (
+        <Badge variant="outline" className="text-[11px]">
+          {templateTriggerLabel(t)}
+        </Badge>
+      ),
+    },
+    {
+      id: 'nodes',
+      header: 'Nodes',
+      skeletonClassName: 'w-20',
+      cell: t => (
+        <Badge variant="outline" className="text-[11px]">
+          {nodeCountLabel(t.nodeCount)}
+        </Badge>
+      ),
+    },
+    {
+      id: 'updated',
+      header: 'Updated',
+      skeletonClassName: 'w-28',
+      cell: t => <span className="text-[12px] text-muted-foreground">{fmtDate(t.updatedAt) || '—'}</span>,
+    },
+    {
+      id: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      headerClassName: 'w-px',
+      cellClassName: 'text-right',
+      skeletonClassName: 'w-8',
+      cell: t => <DataTableActionsCell row={t} actions={getActions(t)} />,
+    },
+  ];
+}
