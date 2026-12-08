@@ -55,7 +55,7 @@ export default function WorkspaceLoading() {
 
       <div className="min-h-0 flex-1 overflow-hidden">
         <table className={TABLE_CLASS}>
-          <TableHeader className="sticky top-0 z-10 bg-muted">
+          <TableHeader className="sticky top-0 z-10 bg-muted/40">
             <TableRow className="hover:bg-transparent">
               {COLUMNS.map(column => (
                 <TableHead key={column.id} className={cn('px-4', column.headerClassName)}>

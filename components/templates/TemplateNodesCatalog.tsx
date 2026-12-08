@@ -16,6 +16,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
+import { TABLE_SCREEN_HEADER_ACTION_VARIANT } from '@/components/shared/tableScreen/components/header/constants/header';
 import type { DataTableAction } from '@/components/shared/dataTable/types';
 import { queryKeys } from '@/constants/queryKeys';
 import { apiFetch } from '@/hooks/localApiToken';
@@ -109,6 +110,7 @@ export function TemplateNodesCatalog() {
               id: 'new-node',
               label: 'New node',
               icon: <Plus size={13} />,
+              variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
               onClick: () => setEditing({ node: null }),
             },
           ],

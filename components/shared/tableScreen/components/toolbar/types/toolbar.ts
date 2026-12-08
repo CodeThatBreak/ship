@@ -1,5 +1,9 @@
 import type { ReactNode } from 'react';
+import type { TableScreenHeaderActionVariant } from '../../header/types/header';
 import type { TableFilterGroup } from '../components/filter/types/filter';
+
+/** How a toolbar action is presented: icon-only (default), or icon + text. */
+export type TableToolbarActionVariant = TableScreenHeaderActionVariant;
 
 /** One switchable table view (the Tabs triggers on the left). */
 export type TableViewOption = {
@@ -22,6 +26,8 @@ export type TableToolbarAction = {
   icon: ReactNode;
   onClick: () => void;
   disabled?: boolean;
+  /** `icon` renders an icon-only button (default), `button` renders icon + text. */
+  variant?: TableToolbarActionVariant;
 };
 
 export type TableScreenToolbarProps = {
