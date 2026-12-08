@@ -2,6 +2,7 @@
 
 import '@/tests/setupDom';
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import NodeChat from '@/components/flows/panels/components/node/NodeChat';
 import { NodePanelContext, type NodePanelContextValue } from '@/components/flows/panels/context';
@@ -102,7 +103,7 @@ describe('NodeChat prompt warnings (§3.5 advisory)', () => {
     chatPanelMock.mockClear();
   });
 
-  it('renders the non-blocking banner with the warning lines when the preview reports warnings', () => {
+  it('renders the non-blocking banner with the warning lines when the preview reports warnings', async () => {
     useNodePromptMock.mockReturnValue({
       data: {
         prompt: 'Check {{foo}} please',
@@ -116,6 +117,10 @@ describe('NodeChat prompt warnings (§3.5 advisory)', () => {
     renderNodeChat();
 
     const banner = screen.getByRole('note', { name: 'Prompt check' });
+    // the banner collapses to a chip by default — the warning lines live
+    // one click away inside the collapsible content
+    const user = userEvent.setup();
+    await user.click(within(banner).getByRole('button'));
     expect(within(banner).getByText('unknown prompt variable {{foo}} in the prompt body')).toBeInTheDocument();
     // advisory only — the composer still prefills and the send stays available
     expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('Check {{foo}} please');

@@ -1,8 +1,10 @@
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
+'use client';
+
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
 import type { TableViewOption } from '../types/toolbar';
 
-/** The table's switchable views as Tabs triggers. */
-export function ViewSwitcher({
+/** The table's switchable views rendered through the shared tabs wrapper. */
+export const ViewSwitcher = ({
   views,
   activeViewId,
   onViewChange,
@@ -10,16 +12,12 @@ export function ViewSwitcher({
   views: readonly TableViewOption[];
   activeViewId: string;
   onViewChange: (viewId: string) => void;
-}) {
-  return (
-    <Tabs value={activeViewId} onValueChange={onViewChange} className="min-w-0">
-      <TabsList aria-label="Table views">
-        {views.map(view => (
-          <TabsTrigger key={view.id} value={view.id}>
-            {view.label}
-          </TabsTrigger>
-        ))}
-      </TabsList>
-    </Tabs>
-  );
-}
+}) => (
+  <ControlledTabs
+    ariaLabel="Table views"
+    items={views.map(view => ({ value: view.id, label: view.label }))}
+    value={activeViewId}
+    onValueChange={onViewChange}
+    className="min-w-0"
+  />
+);

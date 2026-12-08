@@ -3,7 +3,6 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { useMemo } from 'react';
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { APP_ROUTES } from '@/constants/routes';
 import { cn } from '@/lib/utils';
 import { ScrollArea } from '@/components/ui/scroll-area';
@@ -14,7 +13,6 @@ import { APP_SHELL } from './constants/shell';
 import { SIDEBAR } from './constants/sidebar';
 import { useSidebarCollapsed } from './hooks/useSidebarCollapsed';
 import { pickActiveNavHref } from './utils/activeNavHref';
-import { Button } from '../ui/button';
 
 /**
  * Workspace sidebar: brand header, grouped navigation and a collapse control

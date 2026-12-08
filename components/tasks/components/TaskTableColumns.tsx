@@ -1,5 +1,5 @@
 'use client';
-import { ChevronDown, ChevronRight, CornerDownRight } from 'lucide-react';
+import { ChevronDown, ChevronRight } from 'lucide-react';
 import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
 import type { LiveTask } from '@/types/tasks';
 import { PriorityBadge } from '../PriorityBadge';
@@ -75,7 +75,7 @@ export function buildTaskColumns({
       id: 'summary',
       header: 'Summary',
       skeletonClassName: 'w-64',
-      cell: ({ task, depth }) => (
+      cell: ({ task }) => (
         <div className="min-w-0 max-w-[560px]">
           <span className="block truncate text-[13px] leading-tight font-medium">{task.summary}</span>
         </div>
