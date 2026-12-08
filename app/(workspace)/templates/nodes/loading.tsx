@@ -1,25 +1,42 @@
 import { Skeleton } from '@/components/ui/skeleton';
-import { TableSkeleton } from '@/components/shared/TableSkeleton';
+
+const COLUMN_WIDTHS = ['w-64', 'w-20', 'w-20', 'w-28', 'w-8'];
+const SKELETON_ROWS = 8;
 
 /**
- * Template Nodes catalog loading state: mirrors the page header (title left,
- * "New node" button right) and the searchable Nodes section.
+ * Template Nodes catalog loading state: mirrors the `TableScreen` chrome
+ * (header band with "New node", toolbar row, table header and skeleton rows).
  */
 export default function TemplateNodesLoading() {
   return (
-    <div aria-busy="true">
-      <header className="mb-7 flex items-end justify-between gap-4">
-        <div>
-          <Skeleton className="h-6 w-36 rounded-lg" />
-          <Skeleton className="mt-1 h-4 w-[420px]" />
+    <div aria-busy="true" className="flex min-h-0 flex-1 flex-col">
+      <header className="flex flex-col gap-3 border-b border-border px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
+        <div className="min-w-0">
+          <Skeleton className="h-5 w-32" />
+          <Skeleton className="mt-1 h-3 w-[420px]" />
         </div>
-        <Skeleton className="h-8 w-[110px] rounded-lg" />
+        <Skeleton className="h-8 w-[104px] rounded-md" />
       </header>
 
-      <section className="mb-6">
-        <Skeleton className="mb-3 h-3 w-16" />
-        <TableSkeleton rows={6} columns={5} withSearch />
-      </section>
+      <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-border px-4 py-2">
+        <Skeleton className="h-3 w-16" />
+        <Skeleton className="h-7 w-8 rounded-md" />
+      </div>
+
+      <div className="min-h-0 flex-1 overflow-hidden">
+        <div className="flex h-10 items-center gap-6 border-b border-border bg-muted px-4">
+          {COLUMN_WIDTHS.map((width, index) => (
+            <Skeleton key={index} className={`h-3 ${width}`} />
+          ))}
+        </div>
+        {Array.from({ length: SKELETON_ROWS }, (_, rowIndex) => (
+          <div key={rowIndex} className="flex h-12 items-center gap-6 border-b border-border px-4">
+            {COLUMN_WIDTHS.map((width, columnIndex) => (
+              <Skeleton key={columnIndex} className={`h-4 ${width}`} />
+            ))}
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
