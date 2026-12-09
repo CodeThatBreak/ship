@@ -23,16 +23,14 @@ vi.mock('next/navigation', () => ({
   useRouter: () => ({ push }),
 }));
 
-vi.mock('@/hooks/localApiToken', () => ({
-  apiFetch: vi.fn(),
+vi.mock('@/hooks/api/utils/apiClient', () => ({
+  apiGet: vi.fn(),
+  apiPost: vi.fn(),
+  apiDelete: vi.fn(),
 }));
 
-vi.mock('@/hooks/fetchJson', () => ({
-  fetchJson: vi.fn(),
-}));
-
-const { apiFetch } = await import('@/hooks/localApiToken');
-const { fetchJson } = await import('@/hooks/fetchJson');
+const { apiGet, apiPost, apiDelete } = await import('@/hooks/api/utils/apiClient');
+const { HttpError } = await import('@/hooks/api/helpers/apiError');
 
 const flow = (overrides: Partial<FlowSummary> = {}): FlowSummary => ({
   id: 'flw_1',
@@ -45,20 +43,17 @@ const flow = (overrides: Partial<FlowSummary> = {}): FlowSummary => ({
   ...overrides,
 });
 
-const okResponse = () => ({ ok: true, status: 200, json: async () => ({}) }) as Response;
-const failResponse = (status: number, error: string) =>
-  ({ ok: false, status, json: async () => ({ error }) }) as Response;
-
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return createElement(QueryClientProvider, { client: queryClient }, children);
 }
 
 beforeEach(() => {
-  vi.mocked(apiFetch).mockReset();
-  vi.mocked(fetchJson).mockReset();
+  vi.mocked(apiGet).mockReset();
+  vi.mocked(apiPost).mockReset();
+  vi.mocked(apiDelete).mockReset();
   push.mockClear();
-  vi.mocked(fetchJson).mockImplementation(async (url: string) =>
+  vi.mocked(apiGet).mockImplementation(async (url: string) =>
     url.includes('worktree-status') ? { statuses: {} } : { flows: [] }
   );
 });
@@ -112,7 +107,9 @@ describe('useFlowViewState (state layer, over useFlowsViewQuery)', () => {
     expect(result.current.rows.map(f => f.id)).toEqual(['f_active']);
     expect(result.current.emptyMessage).toContain('Nothing running');
 
-    act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId: FLOW_VIEW.FINISHED } }));
+    act(() =>
+      result.current.onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId: FLOW_VIEW.FINISHED } })
+    );
     expect(result.current.rows.map(f => f.id)).toEqual(['f_done']);
     expect(result.current.emptyMessage).toBe('Nothing finished yet.');
 
@@ -121,7 +118,7 @@ describe('useFlowViewState (state layer, over useFlowsViewQuery)', () => {
   });
 
   it('routes open / dialog intents through the single onAction dispatch', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(okResponse());
+    vi.mocked(apiPost).mockResolvedValue({});
     const { result } = renderHook(() => useFlowsViewForTest([flow()]), { wrapper });
     const target = result.current.query.data[0];
     if (!target) throw new Error('fixture flow missing');
@@ -140,17 +137,15 @@ describe('useFlowViewState (state layer, over useFlowsViewQuery)', () => {
 
     act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.CONFIRM_FINISH, payload: { flow: target } }));
     await waitFor(() => expect(result.current.dialog).toBeNull());
-    expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/api/flows/flw_1/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: FLOW_ACTION.FINISH }),
+    expect(vi.mocked(apiPost)).toHaveBeenCalledWith('/api/flows/flw_1/action', {
+      action: FLOW_ACTION.FINISH,
     });
   });
 });
 
 describe('useDeleteFlow', () => {
   it('deletes on confirm and clears the pending flow on success', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(okResponse());
+    vi.mocked(apiDelete).mockResolvedValue(undefined);
     const { result } = renderHook(() => useDeleteFlow(), { wrapper });
     const target = flow();
 
@@ -159,11 +154,11 @@ describe('useDeleteFlow', () => {
 
     act(() => result.current.confirm(target));
     await waitFor(() => expect(result.current.pendingFlow).toBeNull());
-    expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/api/flows/flw_1', { method: 'DELETE' });
+    expect(vi.mocked(apiDelete)).toHaveBeenCalledWith('/api/flows/flw_1');
   });
 
   it('surfaces the server error in the dialog and close resets it', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(failResponse(500, 'cannot delete'));
+    vi.mocked(apiDelete).mockRejectedValue(new HttpError('cannot delete', { status: 500 }));
     const { result } = renderHook(() => useDeleteFlow(), { wrapper });
     const target = flow();
 
@@ -181,7 +176,7 @@ describe('useDeleteFlow', () => {
 
 describe('useFinishFlow', () => {
   it('posts the finish action and clears the pending flow on success', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(okResponse());
+    vi.mocked(apiPost).mockResolvedValue({});
     const { result } = renderHook(() => useFinishFlow(), { wrapper });
     const target = flow();
 
@@ -189,15 +184,13 @@ describe('useFinishFlow', () => {
     act(() => result.current.confirm(target));
 
     await waitFor(() => expect(result.current.pendingFlow).toBeNull());
-    expect(vi.mocked(apiFetch)).toHaveBeenCalledWith('/api/flows/flw_1/action', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: FLOW_ACTION.FINISH }),
+    expect(vi.mocked(apiPost)).toHaveBeenCalledWith('/api/flows/flw_1/action', {
+      action: FLOW_ACTION.FINISH,
     });
   });
 
   it('surfaces the 409 message (a node is still running) in the dialog', async () => {
-    vi.mocked(apiFetch).mockResolvedValue(failResponse(409, 'a node is still running'));
+    vi.mocked(apiPost).mockRejectedValue(new HttpError('a node is still running', { status: 409 }));
     const { result } = renderHook(() => useFinishFlow(), { wrapper });
     const target = flow();
 
@@ -208,4 +201,3 @@ describe('useFinishFlow', () => {
     expect(result.current.pendingFlow).toBe(target);
   });
 });
-

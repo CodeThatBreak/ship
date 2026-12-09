@@ -1,10 +1,9 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
-import { apiFetch } from '@/hooks/localApiToken';
+import { useMutation } from '@/hooks/api/useMutation';
+import { errorMessageOf } from '@/hooks/api/helpers/apiHelpers';
 import type { FlowSummary } from '@/types/flows';
-import { throwIfFlowMutationFailed } from './flowMutationError';
 
 /**
  * Delete-flow state for the flows list: the flow awaiting confirmation, the
@@ -13,19 +12,13 @@ import { throwIfFlowMutationFailed } from './flowMutationError';
  * pending flow and invalidates the list and worktree-status queries.
  */
 export function useDeleteFlow() {
-  const queryClient = useQueryClient();
   const [pendingFlow, setPendingFlow] = useState<FlowSummary | null>(null);
 
-  const removeFlow = useMutation({
-    mutationFn: async (flow: FlowSummary) => {
-      const res = await apiFetch(`/api/flows/${flow.id}`, { method: 'DELETE' });
-      await throwIfFlowMutationFailed(res);
-    },
-    onSuccess: () => {
-      setPendingFlow(null);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.flows.list });
-      void queryClient.invalidateQueries({ queryKey: queryKeys.flows.worktreeStatus });
-    },
+  const removeFlow = useMutation<FlowSummary, void>({
+    method: 'DELETE',
+    url: flow => `/api/flows/${flow.id}`,
+    invalidates: () => [queryKeys.flows.list, queryKeys.flows.worktreeStatus],
+    onSuccess: () => setPendingFlow(null),
   });
   const { mutate, reset } = removeFlow;
 
@@ -46,10 +39,9 @@ export function useDeleteFlow() {
   }, [reset]);
 
   let errorMessage: string | null = null;
-  if (pendingFlow && removeFlow.error) errorMessage = removeFlow.error.message;
+  if (pendingFlow) errorMessage = errorMessageOf(removeFlow.error);
 
-  const busy =
-    pendingFlow !== null && removeFlow.isPending && removeFlow.variables?.id === pendingFlow.id;
+  const busy = pendingFlow !== null && removeFlow.isPending && removeFlow.variables?.id === pendingFlow.id;
 
   return { pendingFlow, busy, errorMessage, isPending: removeFlow.isPending, requestDelete, confirm, close };
 }

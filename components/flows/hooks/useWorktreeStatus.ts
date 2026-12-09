@@ -1,7 +1,6 @@
 'use client';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
-import { fetchJson } from '@/hooks/fetchJson';
+import { useQuery } from '@/hooks/api/useQuery';
 import type { WorktreeStatus } from '@/types/flows';
 
 /** Detailed git scans are I/O-heavy on large repos; branch names come from the
@@ -16,15 +15,13 @@ type WorktreeStatusPayload = { statuses?: Record<string, WorktreeStatus> };
  * previous statuses visible between polls (no flicker).
  */
 export function useWorktreeStatus(enabled: boolean) {
-  return useQuery({
-    queryKey: queryKeys.flows.worktreeStatus,
-    queryFn: async () => {
-      const payload = await fetchJson<WorktreeStatusPayload>('/api/flows/worktree-status');
-      return payload.statuses ?? {};
-    },
+  return useQuery<WorktreeStatusPayload, Record<string, WorktreeStatus>>({
+    key: queryKeys.flows.worktreeStatus,
+    url: '/api/flows/worktree-status',
+    select: payload => payload.statuses ?? {},
     enabled,
     staleTime: 0,
     refetchInterval: WORKTREE_POLL_MS,
-    placeholderData: keepPreviousData,
+    placeholderData: 'keepPreviousData',
   });
 }

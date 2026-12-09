@@ -1,7 +1,8 @@
 'use client';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
-import { fetchJson } from '@/hooks/fetchJson';
+import { useQuery } from '@/hooks/api/useQuery';
+import { apiGet } from '@/hooks/api/utils/apiClient';
 import { flowSummaries, type FlowSummary } from '@/types/flows';
 
 /** Payload of GET /api/flows (loosely-typed engine rows). */
@@ -15,16 +16,23 @@ const FLOW_LIST_POLL_MS = 5000;
  * passes it as `initialData`, so the table paints with real rows; `staleTime`
  * is 0 so every remount still refetches (the original always-fetch behavior)
  * while showing the server row set underneath.
+ *
+ * Hand-written queryFn (not the useQuery input form) because normalization
+ * and `initialData` live on the same axis: rows are normalized in the
+ * queryFn, and `initialData` is already-normalized rows — a `select` would
+ * re-run over them and lose the server paint.
  */
 export function useFlowsQuery(initialData: FlowSummary[]) {
-  return useQuery({
-    queryKey: queryKeys.flows.list,
-    queryFn: async () => {
-      const payload = await fetchJson<FlowsPayload>('/api/flows');
-      return flowSummaries(payload.flows);
-    },
-    initialData,
-    staleTime: 0,
-    refetchInterval: FLOW_LIST_POLL_MS,
-  });
+  return useQuery(
+    queryOptions({
+      queryKey: queryKeys.flows.list,
+      queryFn: async ({ signal }) => {
+        const payload = await apiGet<FlowsPayload>('/api/flows', { signal });
+        return flowSummaries(payload.flows);
+      },
+      initialData,
+      staleTime: 0,
+      refetchInterval: FLOW_LIST_POLL_MS,
+    })
+  );
 }

@@ -23,7 +23,7 @@ export function useFlowsViewQuery(initialFlows: FlowSummary[]) {
   const data = flows.data ?? EMPTY_FLOWS;
   const { active, finished } = useMemo(
     () =>
-      data.reduce(
+      data.reduce<{ active: FlowSummary[]; finished: FlowSummary[] }>(
         (acc, f) => {
           if (f.status === FLOW_STATUS.ACTIVE) acc.active.push(f);
           else acc.finished.push(f);

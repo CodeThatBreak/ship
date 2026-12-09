@@ -1,11 +1,10 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { FLOW_ACTION } from '@/constants/flow';
 import { queryKeys } from '@/constants/queryKeys';
-import { apiFetch } from '@/hooks/localApiToken';
+import { useMutation } from '@/hooks/api/useMutation';
+import { errorMessageOf } from '@/hooks/api/helpers/apiHelpers';
 import type { FlowSummary } from '@/types/flows';
-import { throwIfFlowMutationFailed } from './flowMutationError';
 
 /**
  * Finish-flow state for the flows list: the flow awaiting confirmation and
@@ -14,22 +13,14 @@ import { throwIfFlowMutationFailed } from './flowMutationError';
  * the dialog. Success clears the pending flow and invalidates the list.
  */
 export function useFinishFlow() {
-  const queryClient = useQueryClient();
   const [pendingFlow, setPendingFlow] = useState<FlowSummary | null>(null);
 
-  const finishFlow = useMutation({
-    mutationFn: async (flow: FlowSummary) => {
-      const res = await apiFetch(`/api/flows/${flow.id}/action`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: FLOW_ACTION.FINISH }),
-      });
-      await throwIfFlowMutationFailed(res);
-    },
-    onSuccess: () => {
-      setPendingFlow(null);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.flows.list });
-    },
+  const finishFlow = useMutation<FlowSummary, unknown>({
+    method: 'POST',
+    url: flow => `/api/flows/${flow.id}/action`,
+    body: () => ({ action: FLOW_ACTION.FINISH }),
+    invalidates: () => [queryKeys.flows.list],
+    onSuccess: () => setPendingFlow(null),
   });
   const { mutate, reset } = finishFlow;
 
@@ -50,7 +41,7 @@ export function useFinishFlow() {
   }, [reset]);
 
   let errorMessage: string | null = null;
-  if (pendingFlow && finishFlow.error) errorMessage = finishFlow.error.message;
+  if (pendingFlow) errorMessage = errorMessageOf(finishFlow.error);
 
   const busy = pendingFlow !== null && finishFlow.isPending && finishFlow.variables?.id === pendingFlow.id;
 
