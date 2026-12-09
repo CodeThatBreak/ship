@@ -4,7 +4,7 @@ import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/a
 import type { TableScreenAction } from '@/components/shared/tableScreen/types/action';
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback';
 import { TEXT_DEBOUNCE_MS } from '../../../constants/tasks';
-import { TASK_UI_ACTION } from '../constants/action';
+import { TASKS_EMPTY_ACTION, TASK_UI_ACTION } from '../constants/action';
 import { INITIAL_TASKS_UI_STATE, tasksUiReducer } from '../reducer/tasksUiReducer';
 import type { TaskUiAction } from '../types/action';
 import type { TaskTableRow } from '../types';
@@ -81,6 +81,22 @@ export function useTasksViewState() {
     [onSearchChange, forceRefresh]
   );
 
+  /** The no-data screen's actions, translated onto the same dispatch:
+   *  refresh force-refreshes the feed, reset clears the narrowing. */
+  const onEmptyAction = useCallback(
+    (actionId: string) => {
+      switch (actionId) {
+        case TASKS_EMPTY_ACTION.REFRESH:
+          onAction({ type: TABLE_SCREEN_ACTION.REFRESH, payload: {} });
+          break;
+        case TASKS_EMPTY_ACTION.RESET:
+          onAction({ type: TASK_UI_ACTION.NARROWING_CLEARED });
+          break;
+      }
+    },
+    [onAction]
+  );
+
   return {
     tasks,
     loading,
@@ -96,5 +112,6 @@ export function useTasksViewState() {
     collapsedKeys,
 
     onAction,
+    onEmptyAction,
   };
 }

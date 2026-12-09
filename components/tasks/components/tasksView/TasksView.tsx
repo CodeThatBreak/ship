@@ -1,13 +1,11 @@
 'use client';
-import { useCallback, useMemo } from 'react';
+import { useMemo } from 'react';
 import { Inbox } from 'lucide-react';
 import { NoDataScreen } from '@/components/shared/NoDataScreen';
 import { TableScreen } from '@/components/shared/tableScreen/TableScreen';
-import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
 import type { ExecutionMode, RepoSummary, TaskProviderInfo, TemplateOption } from '@/types/tasks';
 import { TASKS_EMPTY_ACTIONS, TASKS_EMPTY_NARROWED_ACTIONS, TASKS_VIEW_EMPTY_MESSAGE } from './constants';
-import { TASKS_EMPTY_ACTION, TASK_UI_ACTION } from './constants/action';
 import { TasksOverlay } from './components/TasksOverlay';
 import { useTasksViewState } from './hooks/useTasksViewState';
 import { taskColumns } from './utils/taskColumns';
@@ -55,6 +53,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     buildTarget,
     collapsedKeys,
     onAction,
+    onEmptyAction,
   } = useTasksViewState();
 
   const columns = useMemo(() => taskColumns(onAction, collapsedKeys), [onAction, collapsedKeys]);
@@ -71,20 +70,6 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     Boolean(filters[TASK_FILTER.STATUS_CATEGORY]);
 
   const emptyActions = hasNarrowing ? TASKS_EMPTY_NARROWED_ACTIONS : TASKS_EMPTY_ACTIONS;
-
-  const onEmptyAction = useCallback(
-    (actionId: string) => {
-      switch (actionId) {
-        case TASKS_EMPTY_ACTION.REFRESH:
-          onAction({ type: TABLE_SCREEN_ACTION.REFRESH, payload: {} });
-          break;
-        case TASKS_EMPTY_ACTION.RESET:
-          onAction({ type: TASK_UI_ACTION.NARROWING_CLEARED });
-          break;
-      }
-    },
-    [onAction]
-  );
 
   return (
     <>

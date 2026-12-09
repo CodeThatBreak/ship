@@ -9,7 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTasksViewQuery } from '@/components/tasks/components/tasksView/hooks/useTasksViewQuery';
 import { useTasksViewState } from '@/components/tasks/components/tasksView/hooks/useTasksViewState';
 import { TEXT_DEBOUNCE_MS } from '@/components/tasks/constants/tasks';
-import { TASK_UI_ACTION } from '@/components/tasks/components/tasksView/constants/action';
+import { TASKS_EMPTY_ACTION, TASK_UI_ACTION } from '@/components/tasks/components/tasksView/constants/action';
 import { tasksTableError } from '@/components/tasks/components/tasksView/utils/tasksTableError';
 import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
@@ -134,6 +134,21 @@ describe('useTasksViewState (state layer, over useTasksViewQuery)', () => {
     await waitFor(() => expect(lastGetUrl()).toContain('fresh=1'));
 
     act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.RETRY, payload: {} }));
+    await waitFor(() => expect(lastGetUrl()).toContain('fresh=1'));
+  });
+
+  it('routes no-data screen actions through onEmptyAction', async () => {
+    const { result } = renderHook(() => useTasksViewState(), { wrapper });
+    await waitFor(() => expect(result.current.tasks).toHaveLength(1));
+
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.SEARCH_CHANGED, payload: { value: 'plan' } }));
+    expect(result.current.textInput).toBe('plan');
+
+    act(() => result.current.onEmptyAction(TASKS_EMPTY_ACTION.RESET));
+    expect(result.current.textInput).toBe('');
+    expect(result.current.text).toBe('');
+
+    act(() => result.current.onEmptyAction(TASKS_EMPTY_ACTION.REFRESH));
     await waitFor(() => expect(lastGetUrl()).toContain('fresh=1'));
   });
 });
