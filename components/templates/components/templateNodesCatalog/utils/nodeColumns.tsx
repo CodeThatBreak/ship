@@ -1,0 +1,96 @@
+'use client';
+import { Settings2, Trash2 } from 'lucide-react';
+import { DataTableActionsCell } from '@/components/shared/dataTable/DataTableActionsCell';
+import type { DataTableAction } from '@/components/shared/dataTable/types';
+import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
+import type { NodeRow } from '@/types/templates';
+import { NodeKindCell } from '../components/cellRenderers/NodeKindCell';
+import { NodeNameCell } from '../components/cellRenderers/NodeNameCell';
+import { NodeScopeBadge } from '../components/cellRenderers/NodeScopeBadge';
+import { NodeUpdatedCell } from '../components/cellRenderers/NodeUpdatedCell';
+import { TEMPLATE_NODES_CATALOG_ACTION } from '../constants/action';
+import type { TemplateNodesCatalogAction } from '../types/action';
+
+/**
+ * Row actions for one node row — built-ins are code-defined and carry none;
+ * the actions cell renders "Configure" upfront and pushes Delete into the
+ * ⋯ menu. Every intent dispatches through the shared `onAction`.
+ */
+function nodeRowActions(
+  n: NodeRow,
+  onAction: (action: TemplateNodesCatalogAction) => void,
+  disabled: { deleteDisabled: boolean }
+): DataTableAction<NodeRow>[] {
+  if (n.isBuiltin) return [];
+  return [
+    {
+      label: 'Configure',
+      icon: <Settings2 size={13} />,
+      onSelect: () => onAction({ type: TEMPLATE_NODES_CATALOG_ACTION.CONFIGURE, payload: { node: n } }),
+    },
+    {
+      label: 'Delete',
+      icon: <Trash2 size={13} />,
+      destructive: true,
+      disabled: disabled.deleteDisabled,
+      onSelect: () => onAction({ type: TEMPLATE_NODES_CATALOG_ACTION.REQUEST_DELETE, payload: { node: n } }),
+    },
+  ];
+}
+
+/**
+ * Column contract for the catalog table: Node | Description | Kind | Scope
+ * | Updated | actions. Catalog-specific renderers live in
+ * `../components/cellRenderers`. Row actions render through the shared
+ * actions cell (the first action upfront, the rest in the ⋯ menu). All
+ * intents dispatch through the screen's single `onAction`.
+ */
+export function nodeColumns(
+  onAction: (action: TemplateNodesCatalogAction) => void,
+  disabled: { deleteDisabled: boolean }
+): TableScreenColumn<NodeRow>[] {
+  return [
+    {
+      id: 'name',
+      header: 'Node',
+      skeletonClassName: 'w-64',
+      cellRenderer: ({ row: n }) => <NodeNameCell icon={n.icon} kind={n.kind} nodeKey={n.key} name={n.name} />,
+    },
+    {
+      id: 'description',
+      header: 'Description',
+      skeletonClassName: 'w-64',
+      cellRenderer: ({ row: n }) => (
+        <p className="m-0 max-w-[420px] truncate text-[12px] text-muted-foreground">{n.description || '—'}</p>
+      ),
+    },
+    {
+      id: 'kind',
+      header: 'Kind',
+      skeletonClassName: 'w-20',
+      cellRenderer: ({ row: n }) => <NodeKindCell kind={n.kind} />,
+    },
+    {
+      id: 'scope',
+      header: 'Scope',
+      skeletonClassName: 'w-20',
+      cellRenderer: ({ row: n }) => <NodeScopeBadge isBuiltin={n.isBuiltin} isLocal={n.isLocal} />,
+    },
+    {
+      id: 'updated',
+      header: 'Updated',
+      skeletonClassName: 'w-28',
+      cellRenderer: ({ row: n }) => <NodeUpdatedCell version={n.version} updatedAt={n.updatedAt} />,
+    },
+    {
+      id: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      headerClassName: 'w-px',
+      cellClassName: 'text-right',
+      skeletonClassName: 'w-8',
+      cellRenderer: ({ row: n }) => (
+        <DataTableActionsCell row={n} actions={nodeRowActions(n, onAction, disabled)} primaryIconOnly />
+      ),
+    },
+  ];
+}

@@ -184,10 +184,10 @@ describe('useDeleteTemplate', () => {
     const target = template();
 
     act(() => result.current.requestDelete(target));
-    expect(result.current.pendingTemplate).toBe(target);
+    expect(result.current.pendingRow).toBe(target);
 
     act(() => result.current.confirm(target));
-    await waitFor(() => expect(result.current.pendingTemplate).toBeNull());
+    await waitFor(() => expect(result.current.pendingRow).toBeNull());
     expect(vi.mocked(apiDelete)).toHaveBeenCalledWith('/api/templates/tpl_1');
   });
 
@@ -200,10 +200,10 @@ describe('useDeleteTemplate', () => {
     act(() => result.current.confirm(target));
 
     await waitFor(() => expect(result.current.errorMessage).toBe('cannot delete'));
-    expect(result.current.pendingTemplate).toBe(target);
+    expect(result.current.pendingRow).toBe(target);
 
     act(() => result.current.close());
-    expect(result.current.pendingTemplate).toBeNull();
+    expect(result.current.pendingRow).toBeNull();
     expect(result.current.errorMessage).toBeNull();
   });
 
@@ -218,7 +218,7 @@ describe('useDeleteTemplate', () => {
     await waitFor(() => expect(result.current.errorMessage).toBe('cannot delete'));
 
     act(() => result.current.requestDelete(other));
-    expect(result.current.pendingTemplate).toBe(other);
+    expect(result.current.pendingRow).toBe(other);
     expect(result.current.errorMessage).toBeNull();
   });
 });

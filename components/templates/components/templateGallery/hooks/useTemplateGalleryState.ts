@@ -107,10 +107,10 @@ export function useTemplateGalleryState({ refreshAll }: TemplateGalleryStateInpu
   );
 
   let dialog: TemplateGalleryDialogState = overlayDialog;
-  if (deleteTemplate.pendingTemplate) {
+  if (deleteTemplate.pendingRow) {
     dialog = {
       kind: TEMPLATE_GALLERY_DIALOG_KIND.DELETE,
-      template: deleteTemplate.pendingTemplate,
+      template: deleteTemplate.pendingRow,
       busy: deleteTemplate.busy,
       errorMessage: deleteTemplate.errorMessage,
     };

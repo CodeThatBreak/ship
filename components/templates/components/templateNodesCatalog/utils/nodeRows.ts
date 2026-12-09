@@ -1,5 +1,5 @@
-import { isNodeKind, scopeOf } from '../constants';
-import type { NodeRow } from '../types';
+import { isNodeKind, scopeOf } from '../../../constants';
+import type { NodeRow } from '@/types/templates';
 
 /** Default order: built-in SDLC nodes pinned first, newest within each group. */
 export function sortNodes(rows: readonly NodeRow[]): NodeRow[] {
@@ -17,4 +17,9 @@ export function matchesNodeSearch(n: NodeRow, query: string): boolean {
   return [n.name, n.description ?? '', isNodeKind(n.kind) ? n.kind : '', scopeOf(n)].some(value =>
     value.toLowerCase().includes(q)
   );
+}
+
+/** The catalog's visible rows: search-filtered, built-ins pinned first. */
+export function visibleNodes(rows: readonly NodeRow[], search: string): NodeRow[] {
+  return sortNodes(rows.filter(n => matchesNodeSearch(n, search)));
 }

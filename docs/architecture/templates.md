@@ -100,7 +100,7 @@ flowchart LR
 
 ### UI surface
 
-- **Gallery** — `app/(workspace)/templates/page.tsx` → `components/templates/components/templateGallery/TemplateGallery.tsx` (SSR-prefetched via `loaders/templates.ts`, hydrated into TanStack Query); `app/(workspace)/templates/nodes/page.tsx` → `TemplateNodesCatalog.tsx` for the node catalog.
+- **Gallery** — `app/(workspace)/templates/page.tsx` → `components/templates/components/templateGallery/TemplateGallery.tsx` (SSR-prefetched via `loaders/templates.ts`, hydrated into TanStack Query); `app/(workspace)/templates/nodes/page.tsx` → `components/templates/components/templateNodesCatalog/TemplateNodesCatalog.tsx` for the node catalog.
 - **Editor** — `app/templates/[id]/page.tsx` → `components/builder/editor/EditorPage.tsx`; the editor island lives under `components/templateEditor/` (builder canvas, palette rail, node configurator, edge editor, webhook card, condition builder with the JSONata preview line). First paint is dehydrated from server-side service calls — the same mappings the API routes wrap.
 
 ## Data model

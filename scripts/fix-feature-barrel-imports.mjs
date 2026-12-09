@@ -51,7 +51,7 @@ const MAPS = {
   },
   '@/components/templates': {
     TemplateGallery: '@/components/templates/components/templateGallery/TemplateGallery',
-    TemplateNodesCatalog: '@/components/templates/TemplateNodesCatalog',
+    TemplateNodesCatalog: '@/components/templates/components/templateNodesCatalog/TemplateNodesCatalog',
   },
   '@/components/builder': {
     TemplateEditor: '@/components/builder/editor/EditorPage',

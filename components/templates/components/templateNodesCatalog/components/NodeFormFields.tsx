@@ -4,8 +4,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import type { NodeContract } from '@/components/templateEditor/types';
 import type { NodeTemplateKind } from '@/components/templateEditor/boilerplate';
 import { DeclarativeConfigFields } from '@/components/templateEditor/components/configurator/components/fields/DeclarativeConfigFields';
-import { NODE_KINDS } from '../constants';
-import type { NodeFormState } from '../types';
+import { NODE_KINDS } from '../../../constants';
+import type { NodeFormState } from '@/types/templates';
 
 /**
  * The create/configure dialog's identity + definition form: name,

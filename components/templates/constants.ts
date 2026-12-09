@@ -28,7 +28,3 @@ export function scopeOf(n: Pick<NodeRow, 'isBuiltin' | 'isLocal'>): NodeScope {
   return n.isLocal ? 'template-local' : 'library';
 }
 
-/** Ids of the node catalog's toolbar actions, matched in its `onAction`. */
-export const TEMPLATE_NODE_ACTION_ID = {
-  NEW_NODE: 'new-node',
-} as const;

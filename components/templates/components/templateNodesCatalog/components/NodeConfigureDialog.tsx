@@ -3,12 +3,13 @@
  * The catalog's create/configure dialog: identity + the kind's full
  * definition, boilerplate-seeded so a new node runs as-is (authors remap
  * inputs and tweak knobs instead of starting from a blank def). Owns the
- * form draft, the schema-driven contract fetch (`useNodeSchemaContract`), the
+ * form draft, the schema-driven contract query (`useNodeSchemaContract`), the
  * http secret-names chip query and the save — validation problems stay in
  * the dialog, next to the definition they point at.
  */
 import { useCallback, useState } from 'react';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
+import { useMutation } from '@/hooks/api/useMutation';
 import { Plus } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -25,11 +26,10 @@ import { Spinner } from '@/components/ui/spinner';
 import { NODE_KIND_DESCRIPTIONS, type NodeTemplateKind, boilerplateFor } from '@/components/templateEditor/boilerplate';
 import { secretRefFields } from '@/components/templateEditor/configFieldLogic';
 import { queryKeys } from '@/constants/queryKeys';
-import { apiFetch } from '@/hooks/localApiToken';
 import { settingsQueryOptions } from '@/components/settings/queries';
-import { isNodeKind } from '../constants';
-import { useNodeSchemaContract } from '../hooks/useNodeSchemaContract';
-import type { NodeFormState, NodeRow } from '../types';
+import { isNodeKind } from '../../../constants';
+import { useNodeSchemaContract } from '../../../hooks/useNodeSchemaContract';
+import type { NodeFormState, NodeRow } from '@/types/templates';
 import { NodeFormFields } from './NodeFormFields';
 
 /** A fresh create form: boilerplate definition + boilerplate description,
@@ -93,33 +93,19 @@ export function NodeConfigureDialog({
     }));
   }, []);
 
-  const queryClient = useQueryClient();
-  const saveMutation = useMutation({
-    /** Create or save — the server re-validates the whole definition through
-     *  the kind's zod schema; every field of it was editable here. */
-    mutationFn: () => {
-      const body = JSON.stringify({
-        name: form.name,
-        description: form.description || null,
-        kind: form.kind,
-        config: form.config,
-      });
-      return apiFetch(node ? `/api/node-templates/${node.id}` : '/api/node-templates', {
-        method: node ? 'PATCH' : 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body,
-      }).then(async r => {
-        const payload = (await r.json().catch(() => null)) as { error?: string } | null;
-        if (!r.ok || payload?.error) {
-          throw new Error(payload?.error ?? `Request failed (${r.status})`);
-        }
-        return payload;
-      });
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: queryKeys.nodeTemplates });
-      onClose();
-    },
+  /** Create or save — the server re-validates the whole definition through
+   *  the kind's zod schema; every field of it was editable here. */
+  const saveMutation = useMutation<void, unknown>({
+    method: () => (node ? 'PATCH' : 'POST'),
+    url: () => (node ? `/api/node-templates/${node.id}` : '/api/node-templates'),
+    body: () => ({
+      name: form.name,
+      description: form.description || null,
+      kind: form.kind,
+      config: form.config,
+    }),
+    invalidates: () => [queryKeys.nodeTemplates],
+    onSuccess: onClose,
     onError: e => setFormError(e.message),
   });
 
@@ -128,7 +114,7 @@ export function NodeConfigureDialog({
       setFormError('name is required');
       return;
     }
-    saveMutation.mutate();
+    saveMutation.mutate(undefined as void);
   };
 
   return (
