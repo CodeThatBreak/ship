@@ -6,11 +6,13 @@
  * to pass without `useCallback` shims, and the hook takes its args per call
  * (one instance can serve several call sites that differ in arguments).
  *
- * Used for the prompt body's config writes (use-template-draft.ts chains a
- * draft change into a re-keyed /api/contracts fetch — per-keystroke writes
- * refetch the contract chaotically; the diagram keeps its linter warm, the
- * network stays cold). On unmount the pending call flushes first, so the
- * typed tail survives closing the drawer or switching tabs mid-burst.
+ * On unmount the pending call flushes first, so a trailing write survives
+ * closing the surface mid-burst (the configurator's prompt body) or simply
+ * lands before teardown (the tasks search text). Consumers: the prompt
+ * body's config writes (a draft change re-keys an /api/contracts fetch —
+ * per-keystroke writes refetch the contract chaotically; the diagram keeps
+ * its linter warm, the network stays cold) and the tasks feed's debounced
+ * search text.
  */
 import { useCallback, useEffect, useRef } from 'react';
 

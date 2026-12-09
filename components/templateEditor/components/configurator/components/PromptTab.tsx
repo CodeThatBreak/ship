@@ -13,7 +13,7 @@ import { Skeleton } from '../../../../ui/skeleton';
 import type { NodeContract } from '../../../types';
 import { promptEditorKeys, writeConfig, excludedDataBlockIdsOf } from '../../../configFieldLogic';
 import { PromptSectionField, type PromptTemplateSection } from './prompt/PromptSectionField';
-import { useDebouncedCallback } from '../hooks/useDebouncedCallback';
+import { useDebouncedCallback } from '@/hooks/useDebouncedCallback';
 import type { EditorNode, EditorNodePatch } from '../../../types';
 import type { VarGroup } from '../../../variables/types';
 import { BUILTIN_CONFIG_KIND } from '../../../constants/configFieldGroups';
