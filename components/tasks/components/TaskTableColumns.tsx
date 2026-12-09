@@ -1,5 +1,7 @@
 'use client';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import { IdCell } from '@/components/shared/tableScreen/cells/IdCell';
+import { SummaryCell } from '@/components/shared/tableScreen/cells/SummaryCell';
 import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
 import type { LiveTask } from '@/types/tasks';
 import { PriorityBadge } from '../PriorityBadge';
@@ -7,20 +9,6 @@ import { StatusBadge } from '../StatusBadge';
 import { TypeBadge } from '../TypeBadge';
 import { BuildTaskButton } from './BuildTaskButton';
 import type { TaskTableRow } from '../types/taskRow';
-
-const TaskId = ({ task }: { task: LiveTask }) =>
-  task.externalUrl ? (
-    <a
-      href={task.externalUrl}
-      target="_blank"
-      rel="noopener noreferrer"
-      className="font-mono text-[12px] text-muted-foreground transition-colors hover:text-foreground"
-    >
-      {task.key}
-    </a>
-  ) : (
-    <span className="font-mono text-[12px] text-muted-foreground">{task.key}</span>
-  );
 
 /** Expand/collapse control for a parent ticket. Owns its click handler so the
  *  table never creates callbacks per row (§2.5). */
@@ -67,7 +55,7 @@ export function buildTaskColumns({
           ) : (
             <span aria-hidden="true" className="size-4 shrink-0" />
           )}
-          <TaskId task={task} />
+          <IdCell value={task.key} href={task.externalUrl} />
         </div>
       ),
     },
@@ -75,11 +63,8 @@ export function buildTaskColumns({
       id: 'summary',
       header: 'Summary',
       skeletonClassName: 'w-64',
-      cell: ({ task }) => (
-        <div className="min-w-0 max-w-[560px]">
-          <span className="block truncate text-[13px] leading-tight font-medium">{task.summary}</span>
-        </div>
-      ),
+      width: 560,
+      cell: ({ task }) => <SummaryCell value={task.summary} />,
     },
     {
       id: 'type',

@@ -141,7 +141,11 @@ export function TableScreen<TData>({
           <TableHeader className="sticky top-0 z-10 bg-muted">
             <TableRow className="hover:bg-transparent">
               {columns.map(column => (
-                <TableHead key={column.id} className={cn('px-4', column.headerClassName)}>
+                <TableHead
+                  key={column.id}
+                  className={cn('px-4', column.headerClassName)}
+                  style={column.width !== undefined ? { width: column.width } : undefined}
+                >
                   {column.header}
                 </TableHead>
               ))}

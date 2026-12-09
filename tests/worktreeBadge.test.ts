@@ -1,7 +1,7 @@
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { WorktreeBadge } from '@/components/flows/flowStatus/WorktreeBadge';
+import { WorktreeBadge } from '@/components/flows/components/flowView/components/cellRenderers/WorktreeBadge';
 
 describe('WorktreeBadge', () => {
   it('renders a DB-backed branch before live worktree metrics arrive', () => {

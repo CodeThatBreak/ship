@@ -1,4 +1,4 @@
-import { FolderGit2 } from 'lucide-react';
+import { GitBranch } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
 import type { WorktreeStatus } from '@/types/flows';
 
@@ -9,14 +9,16 @@ export const WorktreeBadge = ({ status, branch }: { status?: WorktreeStatus; bra
     return (
       <Badge
         variant="outline"
-        className="border-warning/30 text-warning"
+        className="border-warning/30 bg-warning/10 text-warning"
         title={`Code workspace not ready yet${status.reason ? `: ${status.reason}` : ''}`}
       >
-        <FolderGit2 size={11} /> unavailable
+        <GitBranch size={11} /> unavailable
       </Badge>
     );
   }
-  const branchName = branch ?? status?.branch ?? 'detached';
+  let branchName = 'detached';
+  if (branch) branchName = branch;
+  else if (status?.branch) branchName = status.branch;
   const ahead = status?.ahead ?? 0;
   const behind = status?.behind ?? 0;
   const title =
@@ -28,10 +30,14 @@ export const WorktreeBadge = ({ status, branch }: { status?: WorktreeStatus; bra
         (status.pushed ? ' · pushed' : ' · not pushed')
       : '');
   return (
-    <Badge variant="outline" title={title} className="max-w-[240px] gap-1 font-mono text-[11px]">
-      <FolderGit2 size={11} />
+    <Badge
+      variant="outline"
+      title={title}
+      className="max-w-[240px] gap-1 font-mono text-[11px] text-foreground tabular-nums"
+    >
+      <GitBranch size={11} className="text-muted-foreground" />
       <span className="truncate">{branchName}</span>
-      {status?.dirty && <span className="size-1.5 shrink-0 rounded-full bg-warning" />}
+      {status?.dirty && <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-warning" />}
       {ahead > 0 && <span className="text-success">↑{ahead}</span>}
       {behind > 0 && <span className="text-warning">↓{behind}</span>}
     </Badge>

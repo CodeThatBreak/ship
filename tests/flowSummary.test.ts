@@ -8,9 +8,11 @@ const listRow = {
   name: 'Run',
   status: 'running',
   mrUrl: 'https://gitlab.example.com/a/b/-/merge_requests/1',
+  mrIid: 1,
   executionMode: 'local',
   worktreeBranch: 'bugfix/dev-1-abc123',
   task: { key: 'DEV-1', summary: 'Do the thing' },
+  template: { name: 'SDLC loop' },
 };
 
 describe('flowSummary', () => {
@@ -23,8 +25,10 @@ describe('flowSummary', () => {
       taskKey: 'DEV-1',
       taskSummary: 'Do the thing',
       mrUrl: 'https://gitlab.example.com/a/b/-/merge_requests/1',
+      mrIid: 1,
       executionMode: 'local',
       worktreeBranch: 'bugfix/dev-1-abc123',
+      templateName: 'SDLC loop',
     });
   });
 

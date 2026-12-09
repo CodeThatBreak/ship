@@ -1,5 +1,5 @@
 import { getFlowListData } from '@/loaders/flows';
-import { FlowsView } from '@/components/flows/components/FlowsView';
+import { FlowsView } from '@/components/flows/components/flowView/FlowsView';
 
 export const dynamic = 'force-dynamic';
 

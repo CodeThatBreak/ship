@@ -21,7 +21,11 @@ export function TableBodyRow<TData>({
       className={cn(onRowClick && 'cursor-pointer', rowClassName)}
     >
       {columns.map(column => (
-        <TableCell key={column.id} className={cn('px-4', column.cellClassName)}>
+        <TableCell
+          key={column.id}
+          className={cn('px-4', column.cellClassName)}
+          style={column.width !== undefined ? { width: column.width } : undefined}
+        >
           {column.cell(row)}
         </TableCell>
       ))}

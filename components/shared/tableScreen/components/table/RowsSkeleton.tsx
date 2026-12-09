@@ -16,7 +16,11 @@ export function TableRowsSkeleton<TData>({
       {Array.from({ length: rows }, (_, rowIndex) => (
         <TableRow key={rowIndex}>
           {columns.map(column => (
-            <TableCell key={column.id} className={column.cellClassName}>
+            <TableCell
+              key={column.id}
+              className={column.cellClassName}
+              style={column.width !== undefined ? { width: column.width } : undefined}
+            >
               <Skeleton className={cn('h-4', column.skeletonClassName ?? 'w-24')} />
             </TableCell>
           ))}

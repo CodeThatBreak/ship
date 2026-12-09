@@ -205,6 +205,7 @@ export class FlowReadModel {
         createdAt: true,
         updatedAt: true,
         task: { select: { key: true, summary: true } },
+        template: { select: { name: true } },
       },
     });
     return flows;

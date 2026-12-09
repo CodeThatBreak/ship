@@ -12,8 +12,11 @@ export type FlowSummary = {
   taskKey: string;
   taskSummary: string;
   mrUrl?: string;
+  mrIid?: number | null;
   executionMode?: string;
   worktreeBranch?: string | null;
+  /** Display name of the flow's template (null when none/deleted). */
+  templateName?: string | null;
 };
 
 /** Worktree git state for one local flow row (GET /api/flows/worktree-status). */
@@ -44,6 +47,17 @@ function taskOf(v: unknown): { key: string; summary: string } {
   return { key: str(t.key), summary: str(t.summary) };
 }
 
+/** The list row selects the template relation as `{ name }` (Prisma row). */
+function templateNameOf(v: unknown): string | null {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) return null;
+  const name = str((v as Record<string, unknown>).name);
+  return name ? name : null;
+}
+
+function optNum(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? v : null;
+}
+
 /**
  * Narrow one engine flow row (`flowEngine.list()` returns camelCase Prisma
  * rows) into the typed list row. Unknown fields are dropped; the missing
@@ -59,8 +73,10 @@ export function flowSummary(row: Record<string, unknown>): FlowSummary {
     taskKey: task.key,
     taskSummary: task.summary,
     mrUrl: optStr(row.mrUrl),
+    mrIid: optNum(row.mrIid),
     executionMode: optStr(row.executionMode),
     worktreeBranch: optStr(row.worktreeBranch) ?? null,
+    templateName: templateNameOf(row.template),
   };
 }
 

@@ -16,6 +16,13 @@ export type TableScreenColumn<TData> = {
   headerClassName?: string;
   /** Extra classes for every body cell in this column. */
   cellClassName?: string;
+  /**
+   * Column width in px, applied as the header/body/skeleton cells' `width`
+   * style. Set it here — once, on the column — so truncating cells
+   * (`SummaryCell`) ellipsize against it instead of repeating max-widths
+   * in every cell.
+   */
+  width?: number;
   /** Width utility for this column's loading skeleton (defaults to `w-24`). */
   skeletonClassName?: string;
 };

@@ -3,5 +3,9 @@ import { statusStyle } from './statusStyle';
 
 export const StatusBadge = ({ status }: { status: string }) => {
   const { className, label } = statusStyle(status);
-  return <Badge className={className}>{status ? label : '—'}</Badge>;
+  return (
+    <Badge variant="outline" className={className}>
+      {status ? label : '—'}
+    </Badge>
+  );
 };
