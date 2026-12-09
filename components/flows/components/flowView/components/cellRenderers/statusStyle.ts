@@ -16,8 +16,7 @@ const STATUS_STYLE: Readonly<Record<string, { className: string; label: string }
 const MUTED_STYLE = 'border-border bg-muted/50 text-muted-foreground';
 
 export const statusStyle = (status: string): { className: string; label: string } => {
-  const s = (status ?? '').toLowerCase();
-  const known = STATUS_STYLE[s];
+  const known = STATUS_STYLE[status];
   if (known) return known;
-  return { className: MUTED_STYLE, label: s };
+  return { className: MUTED_STYLE, label: status };
 };

@@ -2,6 +2,7 @@
  * Client-safe flow-list types shared by the server-rendered page and the
  * client island. No `lib/` imports here — this module must stay bundleable.
  */
+import { RUN_MODE, type RunMode } from '@/constants/execution';
 
 /** One row of the workspace flow list (engine flow projection, §flow list). */
 export type FlowSummary = {
@@ -13,23 +14,10 @@ export type FlowSummary = {
   taskSummary: string;
   mrUrl?: string;
   mrIid?: number | null;
-  executionMode?: string;
+  executionMode?: RunMode;
   worktreeBranch?: string | null;
   /** Display name of the flow's template (null when none/deleted). */
   templateName?: string | null;
-};
-
-/** Worktree git state for one local flow row (GET /api/flows/worktree-status). */
-export type WorktreeStatus = {
-  path: string;
-  registered: boolean;
-  branch?: string | null;
-  dirty?: boolean;
-  ahead?: number;
-  behind?: number;
-  pushed?: boolean;
-  mrBranch?: string | null;
-  reason?: string;
 };
 
 function str(v: unknown): string {
@@ -54,6 +42,13 @@ function templateNameOf(v: unknown): string | null {
   return name ? name : null;
 }
 
+/** Narrow the wire execution mode to the closed `RunMode` vocabulary; anything else is absent. */
+function runModeOf(v: unknown): RunMode | undefined {
+  const mode = optStr(v);
+  if (mode === RUN_MODE.CLOUD || mode === RUN_MODE.LOCAL || mode === RUN_MODE.DRY_RUN) return mode;
+  return undefined;
+}
+
 function optNum(v: unknown): number | null {
   return typeof v === 'number' && Number.isFinite(v) ? v : null;
 }
@@ -74,7 +69,7 @@ export function flowSummary(row: Record<string, unknown>): FlowSummary {
     taskSummary: task.summary,
     mrUrl: optStr(row.mrUrl),
     mrIid: optNum(row.mrIid),
-    executionMode: optStr(row.executionMode),
+    executionMode: runModeOf(row.executionMode),
     worktreeBranch: optStr(row.worktreeBranch) ?? null,
     templateName: templateNameOf(row.template),
   };

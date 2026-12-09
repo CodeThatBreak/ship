@@ -21,8 +21,8 @@ const flowRowId = (f: FlowSummary) => f.id;
 
 /**
  * The flows list island (client): the rows arrive server-rendered as
- * `initialFlows`. Data lives in `useFlowsViewQuery` (fetching rows +
- * worktree scan); state and actions live in `useFlowViewState` (active view,
+ * `initialFlows`. Data lives in `useFlowsViewQuery` (fetching rows);
+ * state and actions live in `useFlowViewState` (active view,
  * both confirm-dialog mutations, the derived `dialog` state) — and every
  * consumer here (toolbar, row click, columns, overlay) only dispatches
  * through its single `onAction`.
@@ -32,13 +32,10 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
     data,
     active,
     finished,
-    worktreeStatuses,
     listError,
-    worktreeError,
     loading,
     refreshing,
     retryFlows,
-    retryWorktrees,
     refreshAll,
   } = useFlowsViewQuery(initialFlows);
 
@@ -55,8 +52,8 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   const rows = useMemo(() => rowsForView(selectedViewId, active, finished), [selectedViewId, active, finished]);
 
   const error = useMemo(
-    () => flowsTableError({ listError, worktreeError, onRetryFlows: retryFlows, onRetryWorktrees: retryWorktrees }),
-    [listError, worktreeError, retryFlows, retryWorktrees]
+    () => flowsTableError({ listError, onRetryFlows: retryFlows }),
+    [listError, retryFlows]
   );
 
   const emptyMessage = useMemo(() => EMPTY_MESSAGE_BY_VIEW[selectedViewId], [selectedViewId]);
@@ -71,8 +68,8 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
   );
 
   const columns = useMemo(
-    () => flowColumns(worktreeStatuses, onAction, { deleteDisabled, finishDisabled }),
-    [worktreeStatuses, onAction, deleteDisabled, finishDisabled]
+    () => flowColumns(onAction, { deleteDisabled, finishDisabled }),
+    [onAction, deleteDisabled, finishDisabled]
   );
 
   return (

@@ -68,8 +68,6 @@ export const queryKeys = {
     comments: (flowId: string) => ['flows', 'comments', flowId] as const,
     /** the workspace flow list (initial data rendered server-side) */
     list: ['flows', 'list'] as const,
-    /** per-flow worktree git state (polled while local flows exist) */
-    worktreeStatus: ['flows', 'worktree-status'] as const,
   },
 
   // ── flow/chat cluster (Phase 2) ──────────────────────────────────────────

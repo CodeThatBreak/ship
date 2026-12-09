@@ -6,7 +6,7 @@ import { IdCell } from '@/components/shared/tableScreen/cells/IdCell';
 import { SummaryCell } from '@/components/shared/tableScreen/cells/SummaryCell';
 import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
 import { FLOW_STATUS } from '@/constants/flow';
-import type { FlowSummary, WorktreeStatus } from '@/types/flows';
+import type { FlowSummary } from '@/types/flows';
 import { BranchCell } from '../components/cellRenderers/BranchCell';
 import { ModeBadge } from '../components/cellRenderers/ModeBadge';
 import { MrBadge } from '../components/cellRenderers/MrBadge';
@@ -58,13 +58,11 @@ function flowRowActions(
  * Column contract for the flows table: ID (ticket) | Description | Template |
  * Status | Mode | Branch | MR | actions. Standard cells (id, summary) come
  * from the shared table-screen cells; flow-specific renderers live in
- * `../components/cellRenderers`. Branch identity comes from the flow row; polled worktree
- * status only enriches it with live git metrics. Row actions render through
+ * `../components/cellRenderers`. Branch identity comes from the flow row. Row actions render through
  * the shared actions cell (the first action upfront, the rest in the ⋯ menu).
  * All intents dispatch through the screen's single `onAction`.
  */
 export function flowColumns(
-  worktrees: Record<string, WorktreeStatus>,
   onAction: (action: FlowsViewAction) => void,
   disabled: { deleteDisabled: boolean; finishDisabled: boolean }
 ): TableScreenColumn<FlowSummary>[] {
@@ -104,9 +102,7 @@ export function flowColumns(
       id: 'worktree',
       header: 'Branch',
       skeletonClassName: 'w-32',
-      cellRenderer: ({ row: f }) => (
-        <BranchCell executionMode={f.executionMode} worktreeBranch={f.worktreeBranch} status={worktrees[f.id]} />
-      ),
+      cellRenderer: ({ row: f }) => <BranchCell executionMode={f.executionMode} worktreeBranch={f.worktreeBranch} />,
     },
     {
       id: 'mr',

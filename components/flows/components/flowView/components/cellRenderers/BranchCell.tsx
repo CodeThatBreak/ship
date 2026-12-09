@@ -1,26 +1,32 @@
 'use client';
-import type { WorktreeStatus } from '@/types/flows';
+import { GitBranch } from 'lucide-react';
+import { Badge } from '@/components/ui/badge';
+import { RUN_MODE, type RunMode } from '@/constants/execution';
 import { EmptyCell } from '@/components/shared/tableScreen/cells/EmptyCell';
-import { EXECUTION_MODE_LOCAL } from '../../../../constants/execution';
-import { WorktreeBadge } from './WorktreeBadge';
 
 /**
- * Branch cell for local flows: the persisted branch always renders; the
- * polled worktree status only enriches it with live git metrics. Non-local
- * flows (and local flows with neither) render the empty cell.
+ * Branch cell for local flows: the persisted branch from the flow row.
+ * Non-local flows (and local flows without a persisted branch) render the
+ * empty cell.
  */
 export const BranchCell = ({
   executionMode,
   worktreeBranch,
-  status,
 }: {
-  executionMode?: string;
+  executionMode?: RunMode;
   worktreeBranch?: string | null;
-  status?: WorktreeStatus;
 }) => {
-  if (executionMode !== EXECUTION_MODE_LOCAL) return <EmptyCell />;
-  if (status?.registered) return <WorktreeBadge status={status} branch={worktreeBranch} />;
-  if (worktreeBranch) return <WorktreeBadge branch={worktreeBranch} />;
-  if (status) return <WorktreeBadge status={status} />;
-  return <EmptyCell />;
+  if (executionMode !== RUN_MODE.LOCAL) return <EmptyCell />;
+  if (!worktreeBranch) return <EmptyCell />;
+
+  return (
+    <Badge
+      variant="outline"
+      title={worktreeBranch}
+      className="max-w-[240px] gap-1 font-mono text-[11px] text-foreground tabular-nums"
+    >
+      <GitBranch size={11} className="text-muted-foreground" />
+      <span className="truncate">{worktreeBranch}</span>
+    </Badge>
+  );
 };

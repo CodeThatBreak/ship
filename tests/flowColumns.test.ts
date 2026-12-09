@@ -17,7 +17,7 @@ const flow: FlowSummary = {
   templateName: 'SDLC loop',
 };
 
-const columns = flowColumns({}, () => {}, { deleteDisabled: false, finishDisabled: false });
+const columns = flowColumns(() => {}, { deleteDisabled: false, finishDisabled: false });
 const byId = (id: string) => columns.find(c => c.id === id);
 const render = (id: string, f: FlowSummary = flow) =>
   renderToStaticMarkup(byId(id)?.cellRenderer({ row: f, rowIndex: 0 }) ?? null);

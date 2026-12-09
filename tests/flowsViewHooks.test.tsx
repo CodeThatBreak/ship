@@ -53,13 +53,11 @@ beforeEach(() => {
   vi.mocked(apiPost).mockReset();
   vi.mocked(apiDelete).mockReset();
   push.mockClear();
-  vi.mocked(apiGet).mockImplementation(async (url: string) =>
-    url.includes('worktree-status') ? { statuses: {} } : { flows: [] }
-  );
+  vi.mocked(apiGet).mockImplementation(async () => ({ flows: [] }));
 });
 
 describe('useFlowsViewQuery (data layer)', () => {
-  it('partitions rows by status and exposes the worktree scan', () => {
+  it('partitions rows by status', () => {
     const activeFlow = flow({ id: 'f_active' });
     const doneFlow = flow({ id: 'f_done', status: FLOW_STATUS.DONE });
 
@@ -68,7 +66,6 @@ describe('useFlowsViewQuery (data layer)', () => {
     expect(result.current.data.map(f => f.id)).toEqual(['f_active', 'f_done']);
     expect(result.current.active.map(f => f.id)).toEqual(['f_active']);
     expect(result.current.finished.map(f => f.id)).toEqual(['f_done']);
-    expect(result.current.worktreeStatuses).toEqual({});
     expect(result.current.loading).toBe(false);
   });
 });
@@ -170,6 +167,21 @@ describe('useDeleteFlow', () => {
 
     act(() => result.current.close());
     expect(result.current.pendingFlow).toBeNull();
+    expect(result.current.errorMessage).toBeNull();
+  });
+
+  it('does not surface the previous flow’s failure for a newly requested flow', async () => {
+    vi.mocked(apiDelete).mockRejectedValue(new HttpError('cannot delete', { status: 500 }));
+    const { result } = renderHook(() => useDeleteFlow(), { wrapper });
+    const target = flow();
+    const other = flow({ id: 'flw_2' });
+
+    act(() => result.current.requestDelete(target));
+    act(() => result.current.confirm(target));
+    await waitFor(() => expect(result.current.errorMessage).toBe('cannot delete'));
+
+    act(() => result.current.requestDelete(other));
+    expect(result.current.pendingFlow).toBe(other);
     expect(result.current.errorMessage).toBeNull();
   });
 });

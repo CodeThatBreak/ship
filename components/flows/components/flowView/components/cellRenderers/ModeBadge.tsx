@@ -1,12 +1,13 @@
 'use client';
 import { Cloud, FlaskConical, FolderGit2 } from 'lucide-react';
 import { Badge } from '@/components/ui/badge';
-import { RUN_MODE } from '@/constants/execution';
-import { EXECUTION_MODE_LOCAL } from '../../../../constants/execution';
+import { RUN_MODE, type RunMode } from '@/constants/execution';
+import { EmptyCell } from '@/components/shared/tableScreen/cells/EmptyCell';
 
-/** Execution-mode pill (icon + label), tinted only via shadcn theme tokens. */
-export const ModeBadge = ({ mode }: { mode?: string }) => {
-  if (mode === EXECUTION_MODE_LOCAL) {
+/** Execution-mode pill (icon + label), tinted only via shadcn theme tokens. Absent mode → empty cell. */
+export const ModeBadge = ({ mode }: { mode?: RunMode }) => {
+  if (!mode) return <EmptyCell />;
+  if (mode === RUN_MODE.LOCAL) {
     return (
       <Badge variant="secondary">
         <FolderGit2 size={11} /> local
