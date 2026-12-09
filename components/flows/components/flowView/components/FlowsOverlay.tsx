@@ -44,7 +44,7 @@ export function FlowsOverlay({
           payload: { flow },
         })
       }
-      onClose={() => onAction({ type: FLOWS_VIEW_ACTION.CLOSE_DIALOG, payload: {} })}
+      onClose={() => onAction({ type: FLOWS_VIEW_ACTION.CLOSE_DIALOG })}
     />
   );
 }

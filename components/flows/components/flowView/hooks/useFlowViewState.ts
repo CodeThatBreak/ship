@@ -1,6 +1,9 @@
 'use client';
 import { useCallback, useState } from 'react';
 import { useRouter } from 'next/navigation';
+import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
+import type { TableScreenAction } from '@/components/shared/tableScreen/types/action';
+import type { FlowSummary } from '@/types/flows';
 import { FLOW_VIEW, isFlowView, type FlowView } from '../../../constants/flowViews';
 import { FLOWS_VIEW_ACTION } from '../constants/action';
 import { FLOWS_DIALOG_KIND } from '../constants';
@@ -17,7 +20,9 @@ type FlowsViewStateInput = {
  * State layer for the flows screen: owns everything that is not fetching —
  * the active view, both confirm-dialog mutations (`useDeleteFlow` /
  * `useFinishFlow`), navigation, and the single `onAction` dispatch every
- * consumer (row actions, toolbar, overlay) goes through. The screen derives
+ * consumer (row actions, toolbar, overlay, and the table chrome) goes
+ * through — it accepts both the flows intents and the table intents it
+ * translates (row click, view change, refresh/retry). The screen derives
  * rows, empty copy and the error from the query it already owns.
  */
 export function useFlowViewState({ refreshAll }: FlowsViewStateInput) {
@@ -30,10 +35,13 @@ export function useFlowViewState({ refreshAll }: FlowsViewStateInput) {
   const { requestFinish, confirm: confirmFinish, close: closeFinish } = finishFlow;
 
   const onAction = useCallback(
-    (action: FlowsViewAction) => {
+    (action: FlowsViewAction | TableScreenAction<FlowSummary>) => {
       switch (action.type) {
         case FLOWS_VIEW_ACTION.OPEN:
           void router.push(`/flows/${action.payload.flow.id}`);
+          return;
+        case TABLE_SCREEN_ACTION.ROW_CLICKED:
+          void router.push(`/flows/${action.payload.row.id}`);
           return;
         case FLOWS_VIEW_ACTION.REQUEST_DELETE:
           requestDelete(action.payload.flow);
@@ -51,11 +59,12 @@ export function useFlowViewState({ refreshAll }: FlowsViewStateInput) {
           closeDelete();
           closeFinish();
           return;
-        case FLOWS_VIEW_ACTION.CHANGE_VIEW:
+        case TABLE_SCREEN_ACTION.VIEW_CHANGED:
           if (!isFlowView(action.payload.viewId)) return;
           setSelectedViewId(action.payload.viewId);
           return;
-        case FLOWS_VIEW_ACTION.REFRESH:
+        case TABLE_SCREEN_ACTION.REFRESH:
+        case TABLE_SCREEN_ACTION.RETRY:
           refreshAll();
           return;
       }

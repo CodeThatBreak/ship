@@ -11,6 +11,7 @@ import { useFinishFlow } from '@/components/flows/components/flowView/hooks/useF
 import { useFlowViewState } from '@/components/flows/components/flowView/hooks/useFlowViewState';
 import { useFlowsViewQuery } from '@/components/flows/components/flowView/hooks/useFlowsViewQuery';
 import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
+import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
 import { FLOW_VIEW } from '@/components/flows/constants/flowViews';
 import { EMPTY_MESSAGE_BY_VIEW, FLOWS_DIALOG_KIND } from '@/components/flows/components/flowView/constants';
 import { FLOWS_VIEW_ACTION } from '@/components/flows/components/flowView/constants/action';
@@ -100,17 +101,17 @@ describe('useFlowViewState (state layer, over useFlowsViewQuery)', () => {
     expect(result.current.views.map(v => v.label)).toEqual(['All (2)', 'Running (1)', 'Finished (1)']);
     expect(result.current.emptyMessage).toBe('No flows.');
 
-    act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId: FLOW_VIEW.RUNNING } }));
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.VIEW_CHANGED, payload: { viewId: FLOW_VIEW.RUNNING } }));
     expect(result.current.rows.map(f => f.id)).toEqual(['f_active']);
     expect(result.current.emptyMessage).toContain('Nothing running');
 
     act(() =>
-      result.current.onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId: FLOW_VIEW.FINISHED } })
+      result.current.onAction({ type: TABLE_SCREEN_ACTION.VIEW_CHANGED, payload: { viewId: FLOW_VIEW.FINISHED } })
     );
     expect(result.current.rows.map(f => f.id)).toEqual(['f_done']);
     expect(result.current.emptyMessage).toBe('Nothing finished yet.');
 
-    act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId: 'bogus' } }));
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.VIEW_CHANGED, payload: { viewId: 'bogus' } }));
     expect(result.current.selectedViewId).toBe(FLOW_VIEW.FINISHED);
   });
 
@@ -126,7 +127,7 @@ describe('useFlowViewState (state layer, over useFlowsViewQuery)', () => {
     act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.REQUEST_DELETE, payload: { flow: target } }));
     expect(result.current.dialog).toMatchObject({ kind: FLOWS_DIALOG_KIND.DELETE, flow: target });
 
-    act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.CLOSE_DIALOG, payload: {} }));
+    act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.CLOSE_DIALOG }));
     expect(result.current.dialog).toBeNull();
 
     act(() => result.current.onAction({ type: FLOWS_VIEW_ACTION.REQUEST_FINISH, payload: { flow: target } }));
@@ -137,6 +138,26 @@ describe('useFlowViewState (state layer, over useFlowsViewQuery)', () => {
     expect(vi.mocked(apiPost)).toHaveBeenCalledWith('/api/flows/flw_1/action', {
       action: FLOW_ACTION.FINISH,
     });
+  });
+
+  it('handles table chrome intents in the same onAction dispatch', () => {
+    const refreshAll = vi.fn();
+    const { result } = renderHook(() => useFlowViewState({ refreshAll }), { wrapper });
+    const target = flow();
+
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.VIEW_CHANGED, payload: { viewId: FLOW_VIEW.RUNNING } }));
+    expect(result.current.selectedViewId).toBe(FLOW_VIEW.RUNNING);
+
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.ROW_CLICKED, payload: { row: target } }));
+    expect(push).toHaveBeenCalledWith('/flows/flw_1');
+
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.REFRESH, payload: {} }));
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.RETRY, payload: {} }));
+    expect(refreshAll).toHaveBeenCalledTimes(2);
+
+    act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.SEARCH_CHANGED, payload: { value: 'x' } }));
+    expect(result.current.selectedViewId).toBe(FLOW_VIEW.RUNNING);
+    expect(refreshAll).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -29,17 +29,6 @@ type ConfirmFinishAction = {
 
 type CloseDialogAction = {
   type: typeof FLOWS_VIEW_ACTION.CLOSE_DIALOG;
-  payload: Record<string, never>;
-};
-
-type ChangeViewAction = {
-  type: typeof FLOWS_VIEW_ACTION.CHANGE_VIEW;
-  payload: { viewId: string };
-};
-
-type RefreshAction = {
-  type: typeof FLOWS_VIEW_ACTION.REFRESH;
-  payload: Record<string, never>;
 };
 
 export type FlowsViewAction =
@@ -48,6 +37,4 @@ export type FlowsViewAction =
   | RequestFinishAction
   | ConfirmDeleteAction
   | ConfirmFinishAction
-  | CloseDialogAction
-  | ChangeViewAction
-  | RefreshAction;
+  | CloseDialogAction;

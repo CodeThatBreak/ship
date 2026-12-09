@@ -6,6 +6,4 @@ export const FLOWS_VIEW_ACTION = {
   CONFIRM_DELETE: 'confirm-delete',
   CONFIRM_FINISH: 'confirm-finish',
   CLOSE_DIALOG: 'close-dialog',
-  CHANGE_VIEW: 'change-view',
-  REFRESH: 'refresh',
 } as const;
