@@ -19,7 +19,8 @@ const flow: FlowSummary = {
 
 const columns = flowColumns({}, () => {}, { deleteDisabled: false, finishDisabled: false });
 const byId = (id: string) => columns.find(c => c.id === id);
-const render = (id: string, f: FlowSummary = flow) => renderToStaticMarkup(byId(id)?.cell(f) ?? null);
+const render = (id: string, f: FlowSummary = flow) =>
+  renderToStaticMarkup(byId(id)?.cellRenderer({ row: f, rowIndex: 0 }) ?? null);
 
 describe('flowColumns', () => {
   it('orders columns as ID (ticket) | Description | Template | … | MR', () => {

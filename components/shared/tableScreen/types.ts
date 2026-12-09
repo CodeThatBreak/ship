@@ -2,6 +2,15 @@ import type { ReactNode } from 'react';
 import type { TableFilterGroup } from './components/toolbar/components/filter/types/filter';
 import type { TableToolbarAction, TableViewOption } from './components/toolbar/types/toolbar';
 
+/** Context handed to every column's `cellRenderer`, so a cell can render
+ *  from the whole row — not just one field lifted into a closure. */
+export type TableScreenCellContext<TData> = {
+  /** The row this cell belongs to. */
+  row: TData;
+  /** Zero-based position of the row in `rows` (e.g. for row numbers). */
+  rowIndex: number;
+};
+
 /**
  * One column of a `TableScreen`: a header and a cell renderer per row.
  * The generic table owns layout, states and scroll pagination; everything
@@ -11,7 +20,8 @@ export type TableScreenColumn<TData> = {
   /** Stable identity for React keys and skeleton rows. */
   id: string;
   header: ReactNode;
-  cell: (row: TData) => ReactNode;
+  /** Renders this column's cell for a row; receives the row (and its index). */
+  cellRenderer: (context: TableScreenCellContext<TData>) => ReactNode;
   /** Extra classes for the header cell (layout, alignment, width). */
   headerClassName?: string;
   /** Extra classes for every body cell in this column. */

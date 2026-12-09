@@ -157,10 +157,11 @@ export function TableScreen<TData>({
             ) : rows.length === 0 ? (
               <TableEmptyRow colSpan={columns.length} message={emptyMessage} />
             ) : (
-              rows.map(row => (
+              rows.map((row, rowIndex) => (
                 <TableBodyRow
                   key={getRowId(row)}
                   row={row}
+                  rowIndex={rowIndex}
                   columns={columns}
                   rowClassName={rowClassName?.(row)}
                   onRowClick={onRowClick}

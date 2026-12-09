@@ -73,38 +73,38 @@ export function flowColumns(
       id: 'id',
       header: 'ID',
       skeletonClassName: 'w-20',
-      cell: f => <IdCell value={f.taskKey} />,
+      cellRenderer: ({ row: f }) => <IdCell value={f.taskKey} />,
     },
     {
       id: 'description',
       header: 'Description',
       width: 560,
       skeletonClassName: 'w-64',
-      cell: f => <SummaryCell value={f.taskSummary} />,
+      cellRenderer: ({ row: f }) => <SummaryCell value={f.taskSummary} />,
     },
     {
       id: 'template',
       header: 'Template',
       skeletonClassName: 'w-32',
-      cell: f => <TemplateBadge name={f.templateName} />,
+      cellRenderer: ({ row: f }) => <TemplateBadge name={f.templateName} />,
     },
     {
       id: 'status',
       header: 'Status',
       skeletonClassName: 'w-20',
-      cell: f => <StatusBadge status={f.status} />,
+      cellRenderer: ({ row: f }) => <StatusBadge status={f.status} />,
     },
     {
       id: 'mode',
       header: 'Mode',
       skeletonClassName: 'w-20',
-      cell: f => <ModeBadge mode={f.executionMode} />,
+      cellRenderer: ({ row: f }) => <ModeBadge mode={f.executionMode} />,
     },
     {
       id: 'worktree',
       header: 'Branch',
       skeletonClassName: 'w-32',
-      cell: f => (
+      cellRenderer: ({ row: f }) => (
         <BranchCell executionMode={f.executionMode} worktreeBranch={f.worktreeBranch} status={worktrees[f.id]} />
       ),
     },
@@ -112,7 +112,7 @@ export function flowColumns(
       id: 'mr',
       header: 'MR',
       skeletonClassName: 'w-24',
-      cell: f => <MrBadge mrUrl={f.mrUrl} mrIid={f.mrIid} />,
+      cellRenderer: ({ row: f }) => <MrBadge mrUrl={f.mrUrl} mrIid={f.mrIid} />,
     },
     {
       id: 'actions',
@@ -120,7 +120,9 @@ export function flowColumns(
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cell: f => <DataTableActionsCell row={f} actions={flowRowActions(f, onAction, disabled)} primaryIconOnly />,
+      cellRenderer: ({ row: f }) => (
+        <DataTableActionsCell row={f} actions={flowRowActions(f, onAction, disabled)} primaryIconOnly />
+      ),
     },
   ];
 }

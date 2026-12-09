@@ -19,7 +19,7 @@ export function buildNodeColumns(
       id: 'name',
       header: 'Node',
       skeletonClassName: 'w-64',
-      cell: n => {
+      cellRenderer: ({ row: n }) => {
         // the row's own lucide icon name (what the builder palette renders),
         // falling back through the kind — never a generic glyph
         const Icon = iconForIconName(n.icon, n.kind, n.key);
@@ -39,7 +39,7 @@ export function buildNodeColumns(
       id: 'description',
       header: 'Description',
       skeletonClassName: 'w-64',
-      cell: n => (
+      cellRenderer: ({ row: n }) => (
         <p className="m-0 max-w-[420px] truncate text-[12px] text-muted-foreground">{n.description || '—'}</p>
       ),
     },
@@ -49,7 +49,7 @@ export function buildNodeColumns(
       id: 'kind',
       header: 'Kind',
       skeletonClassName: 'w-20',
-      cell: n => (
+      cellRenderer: ({ row: n }) => (
         <span className="text-[12px] text-muted-foreground">{isNodeKind(n.kind) ? n.kind : '—'}</span>
       ),
     },
@@ -57,7 +57,7 @@ export function buildNodeColumns(
       id: 'scope',
       header: 'Scope',
       skeletonClassName: 'w-20',
-      cell: n => {
+      cellRenderer: ({ row: n }) => {
         const scope = scopeOf(n);
         return scope === 'built-in' ? (
           <Badge className="bg-info/10 text-info">built-in</Badge>
@@ -72,7 +72,7 @@ export function buildNodeColumns(
       id: 'updated',
       header: 'Updated',
       skeletonClassName: 'w-28',
-      cell: n => {
+      cellRenderer: ({ row: n }) => {
         const date = fmtDate(n.updatedAt);
         return (
           <span className="text-[12px] text-muted-foreground tabular-nums whitespace-nowrap">
@@ -88,7 +88,7 @@ export function buildNodeColumns(
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cell: n => <DataTableActionsCell row={n} actions={getActions(n)} primaryIconOnly />,
+      cellRenderer: ({ row: n }) => <DataTableActionsCell row={n} actions={getActions(n)} primaryIconOnly />,
     },
   ];
 }

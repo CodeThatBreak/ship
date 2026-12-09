@@ -48,7 +48,7 @@ export function buildTaskColumns({
       id: 'id',
       header: 'ID',
       skeletonClassName: 'w-20',
-      cell: ({ task, depth, hasChildren }) => (
+      cellRenderer: ({ row: { task, depth, hasChildren } }) => (
         <div className="flex items-center gap-1" style={{ paddingLeft: depth * 16 }}>
           {hasChildren ? (
             <TaskTreeToggle taskKey={task.key} collapsed={collapsedKeys.has(task.key)} onToggle={onToggleParent} />
@@ -64,25 +64,25 @@ export function buildTaskColumns({
       header: 'Summary',
       skeletonClassName: 'w-64',
       width: 560,
-      cell: ({ task }) => <SummaryCell value={task.summary} />,
+      cellRenderer: ({ row: { task } }) => <SummaryCell value={task.summary} />,
     },
     {
       id: 'type',
       header: 'Type',
       skeletonClassName: 'w-20',
-      cell: ({ task }) => <TypeBadge issueType={task.issueType} />,
+      cellRenderer: ({ row: { task } }) => <TypeBadge issueType={task.issueType} />,
     },
     {
       id: 'status',
       header: 'Status',
       skeletonClassName: 'w-20',
-      cell: ({ task }) => <StatusBadge status={task.status} />,
+      cellRenderer: ({ row: { task } }) => <StatusBadge status={task.status} />,
     },
     {
       id: 'priority',
       header: 'Priority',
       skeletonClassName: 'w-20',
-      cell: ({ task }) => <PriorityBadge priority={task.priority} />,
+      cellRenderer: ({ row: { task } }) => <PriorityBadge priority={task.priority} />,
     },
     {
       id: 'actions',
@@ -90,7 +90,7 @@ export function buildTaskColumns({
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cell: ({ task }) => <BuildTaskButton task={task} onBuild={onBuild} />,
+      cellRenderer: ({ row: { task } }) => <BuildTaskButton task={task} onBuild={onBuild} />,
     },
   ];
 }

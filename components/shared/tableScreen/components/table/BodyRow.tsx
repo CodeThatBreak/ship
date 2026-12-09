@@ -6,11 +6,13 @@ import type { TableScreenColumn } from '../../types';
  *  the table never creates event callbacks inside its `.map()` (§2.5). */
 export function TableBodyRow<TData>({
   row,
+  rowIndex,
   columns,
   rowClassName,
   onRowClick,
 }: {
   row: TData;
+  rowIndex: number;
   columns: readonly TableScreenColumn<TData>[];
   rowClassName?: string;
   onRowClick?: (row: TData) => void;
@@ -26,7 +28,7 @@ export function TableBodyRow<TData>({
           className={cn('px-4', column.cellClassName)}
           style={column.width !== undefined ? { width: column.width } : undefined}
         >
-          {column.cell(row)}
+          {column.cellRenderer({ row, rowIndex })}
         </TableCell>
       ))}
     </TableRow>
