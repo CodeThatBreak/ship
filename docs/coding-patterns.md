@@ -11,8 +11,9 @@ Some primitives are marked **(added in Task NN)** with a link to the task in [`d
 | Backend node kind layout | `lib/engine/nodes/kinds/plan/` (thin orchestrator, collaborators, `constants/`, `types/`, co-located tests)                    |
 | Node persistence seam    | `lib/engine/nodes/shared/node-support.ts` (nodes never import `db`; the lint rule enforces it)                                 |
 | Frontend feature layout  | `components/flows/components/plan/` (`components/`, `hooks/`, `constants/`, `types/`, `utils/`, `reducer/`, barrel `index.ts`) |
-| Throwing fetch helpers   | `hooks/fetch-json.ts` (`fetchJson`, `postJson`, `errorMessageOf`)                                                              |
-| Query keys               | `constants/query-keys.ts`                                                                                                      |
+| Client transport + errors | `hooks/api/utils/apiClient.ts` (typed verbs, auth/JSON/params/signal), `hooks/api/helpers/apiError.ts` + `hooks/api/helpers/apiHelpers.ts` (standard `HttpError`, `errorMessageOf`/`errorCodeOf`) |
+| Query/mutation hooks     | `hooks/api/useQuery.ts` (`useQuery`), `hooks/api/useMutation.ts` (`useMutation`), `hooks/api/utils/apiQueryOptions.ts` (`apiQueryOptions` factory) — see §4.3–4.4 and `docs/query-mutation-infra-plan.md` |
+| Query keys               | `constants/queryKeys.ts`                                                                                                      |
 | Domain constants         | `constants/flow.ts` (`FLOW_STATUS` + derived type), `lib/engine/constants/`                                                    |
 | Process-bound services   | `lib/composition/processServices.ts` (`pinnedProcessService`)                                                                  |
 
@@ -413,20 +414,22 @@ components/<feature>/
 - Pages are Server Components. Load data in `loaders/*.ts` (which call services), prefetch into a `QueryClient`, and pass it down with `<HydrationBoundary>`. Interactive parts are client islands.
 - The server `QueryClient` and the browser one share one defaults constant (CR-179).
 
-### 4.3 Queries: one `queryFn` per key
+### 4.3 Queries: one factory per key (`apiQueryOptions`)
+
+Reads go through `useQuery` (`@/hooks/api/useQuery`) — inline reads pass `{ key, url, … }` directly; shared/SSR reads keep a feature factory built on `apiQueryOptions` (`@/hooks/api/utils/apiQueryOptions`) in the feature's `queries.ts` (one factory per `queryKeys` entry, URL as a colocated literal — no URL registry or builder functions) and pass the prebuilt options object to `useQuery`. The factory returns a plain TanStack options object, so `useQuery`, `fetchQuery`, `prefetchQuery` and SSR seeding all share it:
 
 ```ts
 // components/flows/queries.ts
-import { queryOptions } from '@tanstack/react-query';
-import { queryKeys } from '@/constants/query-keys';
-import { fetchJson } from '@/hooks/fetch-json';
+import { queryKeys } from '@/constants/queryKeys';
+import { apiQueryOptions } from '@/hooks/api/utils/apiQueryOptions';
 import type { Artifact } from '@/types/flow';
 
 export const artifactQuery = (id: string) =>
-  queryOptions({
-    queryKey: queryKeys.artifacts.detail(id),
-    queryFn: () => fetchJson<Artifact>(`/api/artifacts/${id}`),
+  apiQueryOptions<Artifact>({
+    key: queryKeys.artifacts.detail(id),
+    url: `/api/artifacts/${id}`,
     staleTime: Infinity, // artifact versions are immutable
+    enabled: id.length > 0,
   });
 
 // usage
@@ -434,24 +437,24 @@ const artifact = useQuery(artifactQuery(id));
 ```
 
 - Every key in `queryKeys` has exactly one `queryOptions` factory, and every reader (`useQuery`, `fetchQuery`, `prefetchQuery`, SSR seeding) goes through it. Two shapes under one key is the bug behind CR-005, CR-121 and CR-135.
-- Fetchers throw. Use `fetchJson`/`postJson` from `@/hooks/fetch-json`. Never `.catch(() => null)`, never return a fallback, never `res.json()` without checking `res.ok`.
-- Polling queries keep previous data (`placeholderData: keepPreviousData`) so a background refetch doesn't flash a skeleton. Per-entity queries don't, so switching entities shows the new entity's loading state.
-- Accumulating feeds (events) keep the merged, de-duplicated buffer in the query cache, not in component state.
+- Fetchers throw the standard `HttpError` (`@/hooks/api/helpers/apiError` + `@/hooks/api/helpers/apiHelpers`: server `error` → `HTTP_STATUS_MESSAGE[status]` → `Request failed (<status>)`, plus typed `code`). Never `.catch(() => null)`, never return a fallback, never check `res.ok` by hand. Transport is `@/hooks/api/utils/apiClient` (`apiGet`/`apiPost`/`apiPatch`/`apiPut`/`apiDelete` — auth, JSON encoding, params and abort signal handled there); raw `fetch`/`apiFetch` outside `hooks/api/utils/apiClient.ts` is lint-banned (containment list in `eslint/apiClientContainment.mjs`). The one sanctioned hatch for stream/text traffic is `apiFetchRaw` + `throwIfNotOk`.
+- Polling queries set `refetchInterval` + `placeholderData: 'keepPreviousData'` so a background refetch doesn't flash a skeleton. Per-entity queries don't, so switching entities shows the new entity's loading state.
+- Accumulating feeds (events) keep the merged, de-duplicated buffer in the query cache, not in component state — hand-written `queryFn`s may still read/write the cache via the `{ client }` context.
 
-### 4.4 Mutations
+### 4.4 Mutations (`useMutation`)
 
-One hook per action family, returning the mutation object, so callers can show pending and error states:
+One hook per action family built on `useMutation` (`@/hooks/api/useMutation`, wraps TanStack's), returning the mutation object so callers can show pending and error states. Method/url/body are declared once; affected keys are listed in `invalidates` and run on settle (success *and* error):
 
 ```ts
 // components/flows/hooks/useNodeAction.ts
-export const useNodeAction = (flowId: string) => {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (action: FlowActionBody) =>
-      postJson<{ ok: true }>(`/api/flows/${flowId}/action`, JSON.stringify(action)),
-    onSettled: () => invalidateFlow(queryClient, flowId), // one helper lists every affected key
+export const useNodeAction = (flowId: string) =>
+  useMutation<FlowActionBody, { ok: true }>({
+    url: () => `/api/flows/${flowId}/action`,
+    invalidates: vars =>
+      vars.action === FLOW_ACTION.SET_NODE_CONFIG
+        ? [queryKeys.flows.detail(flowId), queryKeys.flows.promptScope(flowId)]
+        : [queryKeys.flows.detail(flowId)],
   });
-};
 
 // in a component
 const approve = useNodeAction(flowId);
@@ -461,9 +464,9 @@ const approve = useNodeAction(flowId);
 {approve.isError && <InlineError message={errorMessageOf(approve.error)} onRetry={() => approve.reset()} />}
 ```
 
-- Buttons that trigger mutations are disabled while pending. That is the double-submit guard.
-- Errors render next to the action that failed (inside the dialog, not behind it).
-- Invalidation for a domain lives in one helper (`invalidateFlow`, `invalidatePrompts`), so a new key can't be forgotten.
+- Buttons that trigger mutations are disabled while pending. That is the double-submit guard (mutations never auto-retry: `mutations.retry: false` in `constants/queryClient.ts`).
+- Errors render next to the action that failed (inside the dialog, not behind it) via `errorMessageOf`/`errorCodeOf` from `@/hooks/api/helpers/apiHelpers`.
+- Caller `onSuccess`/`onError`/`onSettled` compose with `invalidates` — they never replace it. Optimistic updates stay caller-owned in `onMutate` (`setQueryData` there, as today).
 - Destructive actions (delete repo, delete instance, clear API key) go through `ConfirmDeleteDialog` with `busy={mutation.isPending}`.
 
 ### 4.5 Loading, error, empty

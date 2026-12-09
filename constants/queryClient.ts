@@ -7,6 +7,10 @@ export const QUERY_CLIENT_DEFAULTS = {
     refetchOnWindowFocus: false,
     retry: false,
   },
+  // Pinned explicitly: a mutation must never silently retry (double-submit).
+  mutations: {
+    retry: false,
+  },
 } as const;
 
 export const makeServerQueryClient = (): QueryClient => new QueryClient({ defaultOptions: QUERY_CLIENT_DEFAULTS });

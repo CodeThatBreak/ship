@@ -3,6 +3,7 @@ import { fileURLToPath } from 'url';
 import { FlatCompat } from '@eslint/eslintrc';
 import { FROZEN_PHASE0_OFFENDERS } from './eslint/frozenPhase0Offenders.mjs';
 import { RAW_SQL_CONTAINMENT } from './eslint/rawSqlContainment.mjs';
+import { API_CLIENT_CONTAINMENT } from './eslint/apiClientContainment.mjs';
 import { devflowPlugin } from './eslint/rules/devflowPlugin.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -445,6 +446,35 @@ const eslintConfig = [
             'CallExpression[callee.property.name=/^\\$(queryRawUnsafe|executeRawUnsafe)$/], TaggedTemplateExpression[tag.property.name=/^\\$(queryRaw|executeRaw)$/]',
           message:
             'Raw SQL outside the containment list is banned (ORM-first, AGENTS.md §0). Use the Prisma query API, or move the statement behind an allowlisted invariant site — see docs/orm-migration/README.md.',
+        },
+      ],
+    },
+  },
+
+  // Client-transport ratchet (docs/query-mutation-infra-plan.md): the client
+  // surface calls the typed verbs in hooks/api/utils/apiClient.ts (apiGet/apiPost/…) —
+  // never bare fetch(/apiFetch( or the legacy fetchJson/postJson/patchJson
+  // helpers. The sanctioned raw hatch is apiFetchRaw + throwIfNotOk
+  // (hooks/api/helpers/apiHelpers.ts). The allowlist (transport internals + frozen
+  // pre-existing offenders) is shared with the architecture scan
+  // (tests/architecture/apiClientContainment.test.ts); shrink it as files
+  // migrate. Server routes (app/api/**) are exempt.
+  {
+    files: [
+      'app/**/*.{ts,tsx}',
+      'components/**/*.{ts,tsx}',
+      'hooks/**/*.{ts,tsx}',
+      'modules/**/*.{ts,tsx}',
+    ],
+    ignores: [...API_CLIENT_CONTAINMENT, 'app/api/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            "CallExpression[callee.name='fetch'], CallExpression[callee.name='apiFetch'], CallExpression[callee.name='fetchJson'], CallExpression[callee.name='postJson'], CallExpression[callee.name='patchJson']",
+          message:
+            'Raw client transport is banned outside hooks/api/utils/apiClient.ts (safe context: hooks/api/utils/apiClient.ts + hooks/localApiToken.ts). Use apiGet/apiPost/apiPatch/apiPut/apiDelete from hooks/api/apiClient, the useQuery/useMutation hooks in hooks/api/, or the apiFetchRaw + throwIfNotOk hatch for stream/text — see docs/query-mutation-infra-plan.md and eslint/apiClientContainment.mjs.',
         },
       ],
     },

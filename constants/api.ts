@@ -31,6 +31,25 @@ export const API_ERROR_CODE = {
 
 export type ApiErrorCode = (typeof API_ERROR_CODE)[keyof typeof API_ERROR_CODE];
 
+/**
+ * Standard client-side message per HTTP status — used by the shared error
+ * schema (hooks/apiError.ts) when a failing response carries no server
+ * `error` field. Statuses not listed fall back to `Request failed (<status>)`.
+ */
+export const HTTP_STATUS_MESSAGE: Readonly<Partial<Record<number, string>>> = {
+  400: 'Bad request',
+  401: 'Unauthorized',
+  403: 'Forbidden',
+  404: 'Not found',
+  409: 'Conflict',
+  422: 'Unprocessable entity',
+  429: 'Too many requests',
+  500: 'Internal server error',
+  502: 'Bad gateway',
+  503: 'Service unavailable',
+  504: 'Gateway timeout',
+};
+
 /** Friendly copy for a skipped duplicate trigger — the node is already
  *  running, so the second trigger was dropped (the skip event lands on the
  *  feed; retrying is unnecessary, not an error). */
