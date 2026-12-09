@@ -35,8 +35,6 @@ export const API_CLIENT_CONTAINMENT = [
   'components/settings/queries.ts',
   'components/settings/repos/hooks/useRepoMutations.ts',
   'components/settings/repos/hooks/useTestSetup.ts',
-  'components/tasks/hooks/useLiveTasks.ts',
-  'components/tasks/utils/executeStartBuild.ts',
   'components/templateEditor/components/palette/NodePalette.tsx',
   'components/templateEditor/components/webhook/webhookPayloadUtils.ts',
   'components/templateEditor/conditionBuilder/hooks/useExpressionPreview.ts',

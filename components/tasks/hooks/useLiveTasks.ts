@@ -1,8 +1,8 @@
 'use client';
 import { useCallback, useEffect } from 'react';
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
-import { errorMessageOf, fetchJson } from '@/hooks/fetchJson';
+import { apiGet } from '@/hooks/api/utils/apiClient';
 import { TASK_ASSIGNEE, TASK_FILTER, TASK_PROVIDER_PARAM } from '@/constants/tasks';
 import type { LiveTasksPayload } from '@/types/tasks';
 
@@ -37,14 +37,17 @@ export const useLiveTasks = (filters: Record<string, string>, text: string) => {
   const queryClient = useQueryClient();
   const params = liveTaskParams(filters, text);
   const queryKey = queryKeys.tasks.live(params);
-  const query = useQuery({
-    queryKey,
-    queryFn: () => fetchJson<LiveTasksPayload>(`/api/tasks/live?${params}`),
-    placeholderData: keepPreviousData,
-  });
+  const query = useQuery(
+    queryOptions({
+      queryKey,
+      queryFn: ({ signal }) => apiGet<LiveTasksPayload>(`/api/tasks/live?${params}`, { signal }),
+      placeholderData: keepPreviousData,
+    })
+  );
 
   const refreshMutation = useMutation({
-    mutationFn: (refreshParams: string) => fetchJson<LiveTasksPayload>(`/api/tasks/live?${refreshParams}&fresh=1`),
+    mutationFn: (refreshParams: string) =>
+      apiGet<LiveTasksPayload>(`/api/tasks/live?${refreshParams}&fresh=1`),
     onSuccess: (payload, refreshParams) => {
       queryClient.setQueryData(queryKeys.tasks.live(refreshParams), payload);
     },
@@ -55,14 +58,14 @@ export const useLiveTasks = (filters: Record<string, string>, text: string) => {
     resetRefresh();
   }, [params, resetRefresh]);
 
-  /** Force a fresh fetch (also the retry for any feed error). */
+  /** Force a fresh load (also the retry for any feed error). */
   const forceRefresh = useCallback(() => {
     resetRefresh();
     mutateRefresh(params);
   }, [mutateRefresh, params, resetRefresh]);
 
   const staleError = typeof query.data?.error === 'string' ? query.data.error : undefined;
-  const queryError = errorMessageOf(query.error);
+  const queryError = query.error?.message ?? null;
 
   return {
     tasks: query.data?.tasks ?? [],
@@ -74,7 +77,7 @@ export const useLiveTasks = (filters: Record<string, string>, text: string) => {
     refetching: query.isFetching,
     /** the forced refresh is in flight */
     refreshing: refreshMutation.isPending,
-    /** route served a stale list after a failed fresh fetch (banner text) */
+    /** route served a stale list after a failed fresh load — banner text */
     staleError,
     /** live query failed with no usable payload (banner + empty state) */
     queryError,

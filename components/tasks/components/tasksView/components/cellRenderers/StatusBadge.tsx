@@ -1,7 +1,7 @@
 'use client';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { badgeLabel, statusBadgeClass, TASK_BADGE_BASE } from './constants/tasks';
+import { badgeLabel, statusBadgeClass, TASK_BADGE_BASE } from '../../../../constants/tasks';
 
 /** Status pill: tinted by status family, with a dot carrying the same color. */
 export const StatusBadge = ({ status }: { status: string }) => {

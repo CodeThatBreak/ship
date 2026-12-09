@@ -1,0 +1,79 @@
+'use client';
+import { SummaryCell } from '@/components/shared/tableScreen/cells/SummaryCell';
+import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
+import { PriorityBadge } from '../components/cellRenderers/PriorityBadge';
+import { StatusBadge } from '../components/cellRenderers/StatusBadge';
+import { TaskIdCell } from '../components/cellRenderers/TaskIdCell';
+import { TypeBadge } from '../components/cellRenderers/TypeBadge';
+import { BuildTaskButton } from '../components/cellRenderers/BuildTaskButton';
+import { TASK_UI_ACTION } from '../constants/action';
+import type { TaskUiAction } from '../types/action';
+import type { TaskTableRow } from '../types';
+
+/**
+ * Column contract for the tasks table: ID (ticket, tree-indented) |
+ * Summary | Type | Status | Priority | actions (start build). Standard
+ * cells (summary) come from the shared table-screen cells; task-specific
+ * renderers live in `../components/cellRenderers`. All intents dispatch
+ * through the screen's single `onAction`.
+ */
+export function taskColumns(
+  onAction: (action: TaskUiAction) => void,
+  collapsedKeys: ReadonlySet<string>
+): readonly TableScreenColumn<TaskTableRow>[] {
+  const onToggleParent = (key: string) => onAction({ type: TASK_UI_ACTION.PARENT_TOGGLED, payload: { key } });
+  const onBuild = (task: TaskTableRow['task']) =>
+    onAction({ type: TASK_UI_ACTION.BUILD_OPENED, payload: { task } });
+  return [
+    {
+      id: 'id',
+      header: 'ID',
+      skeletonClassName: 'w-20',
+      cellRenderer: ({ row: { task, depth, hasChildren } }) => (
+        <TaskIdCell
+          taskKey={task.key}
+          externalUrl={task.externalUrl}
+          depth={depth}
+          hasChildren={hasChildren}
+          collapsed={collapsedKeys.has(task.key)}
+          onToggle={onToggleParent}
+        />
+      ),
+    },
+    {
+      id: 'summary',
+      header: 'Summary',
+      skeletonClassName: 'w-64',
+      width: 560,
+      cellRenderer: ({ row: { task } }) => <SummaryCell value={task.summary} />,
+    },
+    {
+      id: 'type',
+      header: 'Type',
+      skeletonClassName: 'w-20',
+      cellRenderer: ({ row: { task } }) => <TypeBadge issueType={task.issueType} />,
+    },
+    {
+      id: 'status',
+      header: 'Status',
+      skeletonClassName: 'w-20',
+      cellRenderer: ({ row: { task } }) => <StatusBadge status={task.status} />,
+    },
+    {
+      id: 'priority',
+      header: 'Priority',
+      skeletonClassName: 'w-20',
+      cellRenderer: ({ row: { task } }) => <PriorityBadge priority={task.priority} />,
+    },
+    {
+      id: 'actions',
+      header: <span className="sr-only">Actions</span>,
+      headerClassName: 'w-px',
+      cellClassName: 'text-right',
+      skeletonClassName: 'w-8',
+      cellRenderer: ({ row: { task } }) => (
+        <BuildTaskButton task={task} onBuild={onBuild} />
+      ),
+    },
+  ];
+}

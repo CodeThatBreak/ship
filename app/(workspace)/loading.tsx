@@ -10,7 +10,7 @@ type SkeletonColumn = {
   cellClassName?: string;
 };
 
-/** Mirrors `buildTaskColumns`: ID, Summary, Type, Status, Priority, actions. */
+/** Mirrors `taskColumns`: ID, Summary, Type, Status, Priority, actions. */
 const COLUMNS: readonly SkeletonColumn[] = [
   { id: 'id', cellWidth: 'w-20', headerWidth: 'w-10' },
   { id: 'summary', cellWidth: 'w-64', headerWidth: 'w-16' },

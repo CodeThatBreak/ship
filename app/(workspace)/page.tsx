@@ -1,6 +1,6 @@
 import { APP_ROUTES } from '@/constants/routes';
 import { loadTasksBoot } from '@/loaders/tasks';
-import { TasksView } from '@/components/tasks/TasksView';
+import { TasksView } from '@/components/tasks/components/tasksView/TasksView';
 import { TasksBootNotices } from '@/components/tasks/components/TasksBootNotices';
 import type { TaskProviderInfo } from '@/types/tasks';
 

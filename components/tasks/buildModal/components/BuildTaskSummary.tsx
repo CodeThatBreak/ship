@@ -1,7 +1,7 @@
 import type { LiveTask } from '@/types/tasks';
-import { PriorityBadge } from '../PriorityBadge';
-import { StatusBadge } from '../StatusBadge';
-import { TypeChip } from '../TypeChip';
+import { PriorityBadge } from '../../components/tasksView/components/cellRenderers/PriorityBadge';
+import { StatusBadge } from '../../components/tasksView/components/cellRenderers/StatusBadge';
+import { TypeChip } from './TypeChip';
 
 /** Compact task context for the build form, with the summary as the focus. */
 export function BuildTaskSummary({ task }: { task: LiveTask }) {

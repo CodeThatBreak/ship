@@ -1,7 +1,7 @@
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
 import type { TableFilterGroup } from '@/components/shared/tableScreen/components/toolbar/components/filter/types/filter';
 import type { TaskProviderInfo } from '@/types/tasks';
-import { STATUS_VALUES } from '../constants/tasks';
+import { STATUS_VALUES } from '../../../constants/tasks';
 
 type FilterValue = { value: string; label: string };
 

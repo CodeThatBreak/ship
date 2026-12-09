@@ -1,5 +1,5 @@
 import type { LiveTask } from '@/types/tasks';
-import type { TaskTableRow } from '../types/taskRow';
+import type { TaskTableRow } from '../types';
 
 const NO_COLLAPSED: ReadonlySet<string> = new Set();
 

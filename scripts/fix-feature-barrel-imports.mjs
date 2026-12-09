@@ -47,7 +47,7 @@ const MAPS = {
     ArtifactDetail: '@/components/flows/queries',
   },
   '@/components/tasks': {
-    TasksView: '@/components/tasks/TasksView',
+    TasksView: '@/components/tasks/components/tasksView/TasksView',
   },
   '@/components/templates': {
     TemplateGallery: '@/components/templates/components/templateGallery/TemplateGallery',

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
-import { TASK_UI_ACTION } from '@/components/tasks/constants/taskUiActions';
-import { INITIAL_TASKS_UI_STATE, tasksUiReducer } from '@/components/tasks/reducer/tasksUiReducer';
+import { TASK_UI_ACTION } from '@/components/tasks/components/tasksView/constants/action';
+import { INITIAL_TASKS_UI_STATE, tasksUiReducer } from '@/components/tasks/components/tasksView/reducer/tasksUiReducer';
 import type { LiveTask } from '@/types/tasks';
 
 describe('tasksUiReducer', () => {

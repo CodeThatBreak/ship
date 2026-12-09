@@ -1,6 +1,7 @@
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
-import { TASK_UI_ACTION } from '../constants/taskUiActions';
-import type { TaskUiAction, TaskUiState } from '../types/taskUi';
+import { TASK_UI_ACTION } from '../constants/action';
+import type { TaskUiAction } from '../types/action';
+import type { TaskUiState } from '../types';
 
 /** The assignee filter always has a value, so the feed has a defined default. */
 const defaultFilters = (): Record<string, string> => ({ [TASK_FILTER.ASSIGNEE]: TASK_ASSIGNEE.ME });

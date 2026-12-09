@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flattenTaskRows } from '@/components/tasks/utils/taskRows';
+import { flattenTaskRows } from '@/components/tasks/components/tasksView/utils/taskRows';
 import type { LiveTask } from '@/types/tasks';
 
 const task = (key: string, parentKey = ''): LiveTask => ({

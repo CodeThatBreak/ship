@@ -1,10 +1,9 @@
-import { patchJson, postJson } from '@/hooks/fetchJson';
+import { apiPatch, apiPost } from '@/hooks/api/utils/apiClient';
 import { RUN_MODE } from '@/constants/execution';
 import type { ExecutionMode, LiveTask, RepoSummary } from '@/types/tasks';
 
 type MaterializeBody = { id?: string; error?: string };
 type CreateFlowBody = { id?: string; error?: string };
-type PatchTaskBody = Record<string, never>;
 
 /** Everything the start chain needs, gathered once at submit time. */
 export type StartBuildArgs = {
@@ -24,21 +23,18 @@ export const executeStartBuild = async (args: StartBuildArgs): Promise<string> =
   if (executionMode === RUN_MODE.LOCAL && !repo.localPath) {
     throw new Error(`"${repo.name}" has no local path. Set one on the Settings page or run in cloud mode.`);
   }
-  const mat = await postJson<MaterializeBody>('/api/tasks/materialize', JSON.stringify({ task }));
+  const mat = await apiPost<MaterializeBody>('/api/tasks/materialize', { task });
   if (!mat.id) {
     throw new Error(mat.error ?? 'Failed to start. Task could not be stored.');
   }
-  await patchJson<PatchTaskBody>(`/api/tasks/${mat.id}`, JSON.stringify({ repoUrl: repo.cloudUrl }));
-  const flow = await postJson<CreateFlowBody>(
-    '/api/flows',
-    JSON.stringify({
-      taskId: mat.id,
-      repoId: repo.id,
-      executionMode,
-      templateId,
-      startValues,
-    })
-  );
+  await apiPatch<unknown>(`/api/tasks/${mat.id}`, { repoUrl: repo.cloudUrl });
+  const flow = await apiPost<CreateFlowBody>('/api/flows', {
+    taskId: mat.id,
+    repoId: repo.id,
+    executionMode,
+    templateId,
+    startValues,
+  });
   if (!flow.id) throw new Error(flow.error ?? 'Failed to start the flow.');
   return flow.id;
 };

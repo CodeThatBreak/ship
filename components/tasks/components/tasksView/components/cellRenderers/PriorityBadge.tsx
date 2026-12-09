@@ -1,7 +1,7 @@
 'use client';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
-import { badgeLabel, priorityStyle, TASK_BADGE_BASE } from './constants/tasks';
+import { badgeLabel, priorityStyle, TASK_BADGE_BASE } from '../../../../constants/tasks';
 
 /** Priority pill with a meter icon (high / medium / low / unknown). */
 export const PriorityBadge = ({ priority }: { priority: string }) => {
