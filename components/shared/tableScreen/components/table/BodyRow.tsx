@@ -1,26 +1,36 @@
 import { TableCell, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
+import { TABLE_SCREEN_ACTION } from '../../constants/action';
+import type { TableScreenAction } from '../../types/action';
 import type { TableScreenColumn } from '../../types';
 
-/** One body row: renders every column's cell and owns its click handler, so
- *  the table never creates event callbacks inside its `.map()` (§2.5). */
+/** One body row: renders every column's cell and, when `rowClickable`, owns
+ *  its click handler dispatching `ROW_CLICKED` — so the table never creates
+ *  event callbacks inside its `.map()` (§2.5). */
 export function TableBodyRow<TData>({
   row,
   rowIndex,
   columns,
   rowClassName,
-  onRowClick,
+  rowClickable = false,
+  onAction,
 }: {
   row: TData;
   rowIndex: number;
   columns: readonly TableScreenColumn<TData>[];
   rowClassName?: string;
-  onRowClick?: (row: TData) => void;
+  /** Enables the row click (cursor + `ROW_CLICKED` dispatch). */
+  rowClickable?: boolean;
+  onAction?: (action: TableScreenAction<TData>) => void;
 }) {
+  const clickable = rowClickable && onAction !== undefined;
+
   return (
     <TableRow
-      onClick={onRowClick ? () => onRowClick(row) : undefined}
-      className={cn(onRowClick && 'cursor-pointer', rowClassName)}
+      onClick={
+        clickable ? () => onAction({ type: TABLE_SCREEN_ACTION.ROW_CLICKED, payload: { row } }) : undefined
+      }
+      className={cn(clickable && 'cursor-pointer', rowClassName)}
     >
       {columns.map(column => (
         <TableCell

@@ -14,7 +14,7 @@ export function buildAppliedFilters(groups: readonly TableFilterGroup[]): Applie
         groupLabel: group.label,
         value: checked.length === 1 ? first.label : `${first.label} +${checked.length - 1}`,
         icon: first.icon,
-        onRemove: () => checked.forEach(option => option.onToggle()),
+        checkedOptions: checked,
       },
     ];
   });

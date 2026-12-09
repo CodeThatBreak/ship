@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { TABLE_SCREEN_ACTION } from '../../../../constants/action';
+import type { TableScreenChromeAction } from '../../../../types/action';
 import { FilterChip } from './FilterChip';
 import { FilterMenu } from './FilterMenu';
 import { buildAppliedFilters } from './utils/filter';
@@ -12,10 +14,12 @@ import type { TableFilterGroup } from './types/filter';
  */
 export function FilterChips({
   groups,
-  onClearAll,
+  showClearFilters,
+  onAction,
 }: {
   groups?: readonly TableFilterGroup[];
-  onClearAll?: () => void;
+  showClearFilters?: boolean;
+  onAction: (action: TableScreenChromeAction) => void;
 }) {
   if (!groups || groups.length === 0) return null;
 
@@ -25,7 +29,7 @@ export function FilterChips({
   return (
     <div className="mx-4 mb-2 flex flex-wrap items-center gap-2 overflow-x-auto rounded-lg bg-muted/30 px-3 py-2">
       {applied.map(filter => (
-        <FilterChip key={filter.id} filter={filter} />
+        <FilterChip key={filter.id} filter={filter} onAction={onAction} />
       ))}
       <DropdownMenu>
         <DropdownMenuTrigger
@@ -40,13 +44,13 @@ export function FilterChips({
             </Button>
           }
         />
-        <FilterMenu groups={groups} />
+        <FilterMenu groups={groups} onAction={onAction} />
       </DropdownMenu>
-      {onClearAll && (
+      {showClearFilters && (
         <Button
           variant="ghost"
           size="xs"
-          onClick={onClearAll}
+          onClick={() => onAction({ type: TABLE_SCREEN_ACTION.FILTERS_CLEARED, payload: {} })}
           className="ml-auto text-muted-foreground hover:text-foreground"
         >
           Clear all

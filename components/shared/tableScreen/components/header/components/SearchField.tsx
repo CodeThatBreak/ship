@@ -1,15 +1,18 @@
 import { Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
+import { TABLE_SCREEN_ACTION } from '../../../constants/action';
+import type { TableScreenChromeAction } from '../../../types/action';
 
-/** Controlled search input with the magnifier affix. */
+/** Controlled search input with the magnifier affix. Typing dispatches
+ *  `SEARCH_CHANGED` through `onAction`. */
 export function SearchField({
   value,
-  onChange,
   placeholder = 'Search…',
+  onAction,
 }: {
   value?: string;
-  onChange: (value: string) => void;
   placeholder?: string;
+  onAction: (action: TableScreenChromeAction) => void;
 }) {
   return (
     <div className="relative min-w-0 flex-1 sm:w-56 sm:flex-none">
@@ -20,7 +23,9 @@ export function SearchField({
       <Input
         type="search"
         value={value ?? ''}
-        onChange={event => onChange(event.target.value)}
+        onChange={event =>
+          onAction({ type: TABLE_SCREEN_ACTION.SEARCH_CHANGED, payload: { value: event.target.value } })
+        }
         placeholder={placeholder}
         aria-label={placeholder}
         className="h-8 pl-8"

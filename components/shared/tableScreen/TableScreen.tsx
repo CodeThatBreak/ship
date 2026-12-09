@@ -4,11 +4,13 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/toast';
+import { TABLE_SCREEN_ACTION } from './constants/action';
 import { TableScreenLayout } from './TableScreenLayout';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { TableBodyRow } from './components/table/BodyRow';
 import { TableEmptyRow } from './components/table/EmptyRow';
 import { TableRowsSkeleton } from './components/table/RowsSkeleton';
+import type { TableScreenAction } from './types/action';
 import type { TableScreenColumn, TableScreenError, TableScreenSearch, TableScreenToolbarConfig } from './types';
 import type { TableScreenHeaderAction } from './components/header/types/header';
 
@@ -34,7 +36,7 @@ export type TableScreenProps<TData> = {
   getRowId: (row: TData) => string;
   /** Initial load only: renders skeleton rows. Background refetches keep the rows. */
   loading?: boolean;
-  /** A failed load; rendered above the table with a retry when `onRetry` is set. */
+  /** A failed load, surfaced as a toast with a retry when `error.retryable`. */
   error?: TableScreenError;
   /** Shown when `rows` is empty. */
   emptyMessage?: ReactNode;
@@ -43,19 +45,29 @@ export type TableScreenProps<TData> = {
   emptyState?: ReactNode;
   skeletonRows?: number;
   rowClassName?: (row: TData) => string | undefined;
-  onRowClick?: (row: TData) => void;
-  /** Fired when the scroll area's bottom sentinel enters the viewport. */
-  onReachEnd?: () => void;
+  /** Enables row clicks: pointer cursor and a `ROW_CLICKED` dispatch per row. */
+  rowClickable?: boolean;
+  /** Enables the scroll sentinel, which dispatches `REACHED_END` when the
+   *  scroll area's bottom enters the viewport. */
+  reachEndEnabled?: boolean;
   reachEndDisabled?: boolean;
   /** Rendered under the table inside the scroll area (append spinner, end marker). */
   footer?: ReactNode;
+  /**
+   * The single dispatch for every user intent — search typing, view changes,
+   * filter toggles, header/toolbar actions, refresh, retry, row clicks and
+   * scroll pagination. Switch on `action.type` (`TABLE_SCREEN_ACTION`) and
+   * translate to the screen's own actions; configs above carry no callbacks.
+   */
+  onAction: (action: TableScreenAction<TData>) => void;
 };
 
 /**
  * Generic full-bleed table screen: header band (title, description, search,
  * actions), the toolbar row, then a bordered table in the layout's own scroll
  * area with scroll pagination. Column rendering and every state are driven by
- * props, so one component serves any row type.
+ * props, so one component serves any row type; every interaction leaves
+ * through the one `onAction` dispatch.
  *
  * The raw `<table>` (not the ui `Table` root) keeps the layout's scroll area as
  * the only scroll container, so the sticky header tracks it.
@@ -75,10 +87,11 @@ export function TableScreen<TData>({
   emptyState,
   skeletonRows = DEFAULT_SKELETON_ROWS,
   rowClassName,
-  onRowClick,
-  onReachEnd,
+  rowClickable = false,
+  reachEndEnabled = false,
   reachEndDisabled,
   footer,
+  onAction,
 }: TableScreenProps<TData>) {
   const lastErrorSignature = useRef<string | null>(null);
 
@@ -89,7 +102,7 @@ export function TableScreen<TData>({
       lastErrorSignature.current = null;
       return;
     }
-    const signature = `${String(error.title ?? '')}|${String(error.message)}`;
+    const signature = `${String(error.title ?? '')}|${String(error.message)}|${error.retryable ? 'retryable' : ''}`;
     if (lastErrorSignature.current === signature) return;
     lastErrorSignature.current = signature;
     toast.add({
@@ -97,9 +110,14 @@ export function TableScreen<TData>({
       title: error.title ?? 'Something went wrong',
       description: error.message,
       timeout: ERROR_TOAST_TIMEOUT_MS,
-      actionProps: error.onRetry ? { children: 'Retry', onClick: error.onRetry } : undefined,
+      actionProps: error.retryable
+        ? {
+            children: 'Retry',
+            onClick: () => onAction({ type: TABLE_SCREEN_ACTION.RETRY, payload: {} }),
+          }
+        : undefined,
     });
-  }, [error]);
+  }, [error, onAction]);
 
   return (
     <TableScreenLayout
@@ -107,30 +125,23 @@ export function TableScreen<TData>({
       description={description}
       actions={actions}
       searchValue={search?.value}
-      onSearchChange={search?.onChange}
       searchPlaceholder={search?.placeholder}
       toolbar={
         toolbar ? (
           <Toolbar
-            viewSwitcher={
-              toolbar.viewSwitcher
-                ? {
-                    views: toolbar.viewSwitcher.views,
-                    activeViewId: toolbar.viewSwitcher.activeViewId,
-                    onViewChange: toolbar.viewSwitcher.onChange,
-                  }
-                : undefined
-            }
+            viewSwitcher={toolbar.viewSwitcher}
             meta={toolbar.meta}
             filterGroups={toolbar.filterGroups}
-            onClearFilters={toolbar.onClearFilters}
+            showClearFilters={toolbar.showClearFilters}
             actions={toolbar.actions}
-            onRefresh={toolbar.onRefresh}
+            showRefresh={toolbar.showRefresh}
             refreshing={toolbar.refreshing}
+            onAction={onAction}
           />
         ) : undefined
       }
-      onReachEnd={onReachEnd}
+      onAction={onAction}
+      reachEndEnabled={reachEndEnabled}
       reachEndDisabled={reachEndDisabled}
       footer={footer}
     >
@@ -164,7 +175,8 @@ export function TableScreen<TData>({
                   rowIndex={rowIndex}
                   columns={columns}
                   rowClassName={rowClassName?.(row)}
-                  onRowClick={onRowClick}
+                  rowClickable={rowClickable}
+                  onAction={onAction}
                 />
               ))
             )}

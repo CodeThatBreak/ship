@@ -1,12 +1,19 @@
 import { ListFilter } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { DropdownMenu, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import type { TableScreenChromeAction } from '../../../../types/action';
 import { FilterMenu } from './FilterMenu';
 import { countAppliedFilters } from './utils/filter';
 import type { TableFilterGroup } from './types/filter';
 
 /** Filter icon with its applied-count badge, opening the nested filter menu. */
-export function FilterButton({ groups }: { groups: readonly TableFilterGroup[] }) {
+export function FilterButton({
+  groups,
+  onAction,
+}: {
+  groups: readonly TableFilterGroup[];
+  onAction: (action: TableScreenChromeAction) => void;
+}) {
   const appliedCount = countAppliedFilters(groups);
 
   return (
@@ -23,7 +30,7 @@ export function FilterButton({ groups }: { groups: readonly TableFilterGroup[] }
           </Button>
         }
       />
-      <FilterMenu groups={groups} />
+      <FilterMenu groups={groups} onAction={onAction} />
     </DropdownMenu>
   );
 }

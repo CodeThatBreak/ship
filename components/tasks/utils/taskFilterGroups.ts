@@ -8,16 +8,15 @@ type FilterValue = { value: string; label: string };
 /**
  * Maps the tasks feed's filters onto the table toolbar's filter groups.
  * Assignee is single-choice (always one value); provider and status toggle
- * on and off.
+ * on and off. Options are pure display config — toggling reaches this screen
+ * as a `FILTER_TOGGLED` table action keyed by group + option id.
  */
 export function buildTaskFilterGroups({
   providers,
   filters,
-  onToggle,
 }: {
   providers: readonly TaskProviderInfo[];
   filters: Record<string, string>;
-  onToggle: (key: string, value: string) => void;
 }): TableFilterGroup[] {
   const group = (id: string, label: string, values: readonly FilterValue[]): TableFilterGroup => ({
     id,
@@ -26,7 +25,6 @@ export function buildTaskFilterGroups({
       id: entry.value,
       label: entry.label,
       checked: filters[id] === entry.value,
-      onToggle: () => onToggle(id, entry.value),
     })),
   });
 

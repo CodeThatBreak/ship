@@ -19,6 +19,8 @@ import { Blocks, Plus, Upload } from 'lucide-react';
 import { Spinner } from '@/components/ui/spinner';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
+import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
+import type { TableScreenAction } from '@/components/shared/tableScreen/types/action';
 import { TABLE_SCREEN_HEADER_ACTION_VARIANT } from '@/components/shared/tableScreen/components/header/constants/header';
 import { WebhookPayloadDialog } from '@/components/templateEditor/components/webhook/WebhookPayloadDialog';
 import { queryKeys } from '@/constants/queryKeys';
@@ -28,6 +30,7 @@ import { useTemplateList } from './hooks/useTemplateList';
 import { buildTemplateColumns } from './components/TemplateColumns';
 import { ImportTemplateDialog, type ImportDraft } from './components/ImportTemplateDialog';
 import { getTemplateActions } from './utils/templateActions';
+import { TEMPLATE_GALLERY_ACTION_ID } from './constants';
 import { matchesTemplateSearch, sortTemplates } from './utils/templateRows';
 import type { TemplateRow } from './types';
 
@@ -112,6 +115,33 @@ export function TemplateGallery() {
     })
   );
 
+  // Every table interaction lands here; unmatched action ids fall through.
+  const onTableAction = (action: TableScreenAction<TemplateRow>) => {
+    switch (action.type) {
+      case TABLE_SCREEN_ACTION.SEARCH_CHANGED:
+        setSearch(action.payload.value);
+        return;
+      case TABLE_SCREEN_ACTION.HEADER_ACTION_CLICKED:
+        if (action.payload.actionId === TEMPLATE_GALLERY_ACTION_ID.TEMPLATE_NODES) {
+          router.push('/templates/nodes');
+        }
+        return;
+      case TABLE_SCREEN_ACTION.TOOLBAR_ACTION_CLICKED:
+        if (action.payload.actionId === TEMPLATE_GALLERY_ACTION_ID.IMPORT) setImporting(true);
+        if (action.payload.actionId === TEMPLATE_GALLERY_ACTION_ID.CREATE) createMutation.mutate();
+        return;
+      case TABLE_SCREEN_ACTION.REFRESH:
+      case TABLE_SCREEN_ACTION.RETRY:
+        void templatesQuery.refetch();
+        return;
+      case TABLE_SCREEN_ACTION.ROW_CLICKED:
+        router.push(`/templates/${action.payload.row.id}`);
+        return;
+      default:
+        return;
+    }
+  };
+
   const loadError = templatesQuery.isError
     ? `Failed to load templates${templatesQuery.error?.message ? `: ${templatesQuery.error.message}` : ''}. Showing possibly stale rows.`
     : null;
@@ -120,7 +150,7 @@ export function TemplateGallery() {
     ? {
         title: loadError ? 'Could not load templates' : 'Action failed',
         message: errorMessage,
-        onRetry: loadError ? () => void templatesQuery.refetch() : undefined,
+        retryable: Boolean(loadError),
       }
     : undefined;
 
@@ -131,33 +161,30 @@ export function TemplateGallery() {
         description="Flow templates compose built-in and your own nodes. Edit here or ship YAML."
         actions={[
           {
-            id: 'template-nodes',
+            id: TEMPLATE_GALLERY_ACTION_ID.TEMPLATE_NODES,
             label: 'Template nodes',
             icon: <Blocks size={13} />,
             variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-            onClick: () => router.push('/templates/nodes'),
           },
         ]}
-        search={{ value: search, onChange: setSearch, placeholder: 'Search templates…' }}
+        search={{ value: search, placeholder: 'Search templates…' }}
         toolbar={{
           actions: [
             {
-              id: 'import',
+              id: TEMPLATE_GALLERY_ACTION_ID.IMPORT,
               label: 'Import YAML',
               icon: <Upload size={13} />,
               variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-              onClick: () => setImporting(true),
             },
             {
-              id: 'create',
+              id: TEMPLATE_GALLERY_ACTION_ID.CREATE,
               label: 'New template',
               icon: createMutation.isPending ? <Spinner className="size-3.5" /> : <Plus size={13} />,
               variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-              onClick: () => createMutation.mutate(),
               disabled: createMutation.isPending,
             },
           ],
-          onRefresh: () => void templatesQuery.refetch(),
+          showRefresh: true,
           refreshing: templatesQuery.isFetching,
         }}
         columns={columns}
@@ -166,7 +193,8 @@ export function TemplateGallery() {
         loading={templatesQuery.isPending}
         error={error}
         emptyMessage="No templates yet. Duplicate a starter or create one."
-        onRowClick={t => router.push(`/templates/${t.id}`)}
+        rowClickable
+        onAction={onTableAction}
       />
 
       {/* import dialog: file upload / drag-drop + paste; validation problems

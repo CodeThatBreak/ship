@@ -1,9 +1,11 @@
 'use client';
 import Link from 'next/link';
-import { useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { Inbox } from 'lucide-react';
 import { NoDataScreen } from '@/components/shared/NoDataScreen';
 import { TableScreen } from '@/components/shared/tableScreen/TableScreen';
+import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
+import type { TableScreenAction } from '@/components/shared/tableScreen/types/action';
 import { FLOW_STATUS } from '@/constants/flow';
 import { cn } from '@/lib/utils';
 import type { FlowSummary } from '@/types/flows';
@@ -28,16 +30,7 @@ const flowRowId = (f: FlowSummary) => f.id;
  * through its single `onAction`.
  */
 export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
-  const {
-    data,
-    active,
-    finished,
-    listError,
-    loading,
-    refreshing,
-    retryFlows,
-    refreshAll,
-  } = useFlowsViewQuery(initialFlows);
+  const { data, active, finished, listError, loading, refreshing, refreshAll } = useFlowsViewQuery(initialFlows);
 
   const {
     selectedViewId,
@@ -49,12 +42,31 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
     onAction,
   } = useFlowViewState({ refreshAll });
 
+  // The table's chrome intents translate onto this screen's own `onAction`;
+  // intents the flows screen does not use (search, filters, …) fall through.
+  const onTableAction = useCallback(
+    (action: TableScreenAction<FlowSummary>) => {
+      switch (action.type) {
+        case TABLE_SCREEN_ACTION.ROW_CLICKED:
+          onAction({ type: FLOWS_VIEW_ACTION.OPEN, payload: { flow: action.payload.row } });
+          return;
+        case TABLE_SCREEN_ACTION.VIEW_CHANGED:
+          onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId: action.payload.viewId } });
+          return;
+        case TABLE_SCREEN_ACTION.REFRESH:
+        case TABLE_SCREEN_ACTION.RETRY:
+          onAction({ type: FLOWS_VIEW_ACTION.REFRESH, payload: {} });
+          return;
+        default:
+          return;
+      }
+    },
+    [onAction]
+  );
+
   const rows = useMemo(() => rowsForView(selectedViewId, active, finished), [selectedViewId, active, finished]);
 
-  const error = useMemo(
-    () => flowsTableError({ listError, onRetryFlows: retryFlows }),
-    [listError, retryFlows]
-  );
+  const error = useMemo(() => flowsTableError({ listError }), [listError]);
 
   const emptyMessage = useMemo(() => EMPTY_MESSAGE_BY_VIEW[selectedViewId], [selectedViewId]);
 
@@ -81,9 +93,8 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
           viewSwitcher: {
             views,
             activeViewId: selectedViewId,
-            onChange: viewId => onAction({ type: FLOWS_VIEW_ACTION.CHANGE_VIEW, payload: { viewId } }),
           },
-          onRefresh: () => onAction({ type: FLOWS_VIEW_ACTION.REFRESH, payload: {} }),
+          showRefresh: true,
           refreshing,
         }}
         columns={columns}
@@ -110,7 +121,8 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
           ) : undefined
         }
         rowClassName={f => cn({ 'opacity-80': f.status !== FLOW_STATUS.ACTIVE })}
-        onRowClick={flow => onAction({ type: FLOWS_VIEW_ACTION.OPEN, payload: { flow } })}
+        rowClickable
+        onAction={onTableAction}
       />
 
       <FlowsOverlay dialog={dialog} onAction={onAction} />

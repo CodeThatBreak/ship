@@ -37,36 +37,42 @@ export type TableScreenColumn<TData> = {
   skeletonClassName?: string;
 };
 
-/** Controlled search input in the screen header. */
+/**
+ * Controlled search input in the screen header. Pure display config: typing
+ * dispatches `TABLE_SCREEN_ACTION.SEARCH_CHANGED` through `onAction`.
+ */
 export type TableScreenSearch = {
   value: string;
-  onChange: (value: string) => void;
   placeholder?: string;
 };
 
-/** The view switcher and the actions that ride with it in the toolbar. */
+/**
+ * The view switcher and the actions that ride with it in the toolbar. Pure
+ * display config: every interaction dispatches through `onAction` — the
+ * `show*` flags stand in for the callbacks that used to gate each control.
+ */
 export type TableScreenToolbarConfig = {
   viewSwitcher?: {
     views: readonly TableViewOption[];
     activeViewId: string;
-    onChange: (viewId: string) => void;
   };
   /** Meta text after the view switcher (e.g. a row count). */
   meta?: ReactNode;
   /** Filter dropdown sections; checked options become applied-filter chips. */
   filterGroups?: readonly TableFilterGroup[];
-  /** Clears every filter group at once (the "Clear all" action on the chip band). */
-  onClearFilters?: () => void;
+  /** Shows the "Clear all" action on the chip band. */
+  showClearFilters?: boolean;
   /** Extra icon actions in the toolbar's action cluster. */
   actions?: readonly TableToolbarAction[];
-  /** Refresh icon action; shows a spinner while `refreshing`. */
-  onRefresh?: () => void;
+  /** Shows the refresh icon action; shows a spinner while `refreshing`. */
+  showRefresh?: boolean;
   refreshing?: boolean;
 };
 
-/** A failed load, rendered above the table with an optional retry. */
+/** A failed load, surfaced as a toast; `retryable` adds its Retry action,
+ *  which dispatches `TABLE_SCREEN_ACTION.RETRY` through `onAction`. */
 export type TableScreenError = {
   title?: ReactNode;
   message: ReactNode;
-  onRetry?: () => void;
+  retryable?: boolean;
 };

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 
-/** One selectable filter option inside the filter dropdown. */
+/**
+ * One selectable filter option inside the filter dropdown. Pure display
+ * config: toggling dispatches `TABLE_SCREEN_ACTION.FILTER_TOGGLED` with the
+ * owning group's id and this option's id through `onAction`.
+ */
 export type TableFilterOption = {
   id: string;
   label: string;
   checked: boolean;
-  /** Toggling is idempotent — checking and unchecking route here. */
-  onToggle: () => void;
   /** Optional marker shown before the value in its chip (e.g. a color dot). */
   icon?: ReactNode;
 };
@@ -26,5 +28,6 @@ export type AppliedTableFilter = {
   groupLabel: string;
   value: string;
   icon?: ReactNode;
-  onRemove: () => void;
+  /** The group's checked options; removing the chip toggles each of them off. */
+  checkedOptions: readonly TableFilterOption[];
 };

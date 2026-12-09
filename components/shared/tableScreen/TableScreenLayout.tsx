@@ -1,7 +1,9 @@
 import type { ReactNode } from 'react';
 import { useInfiniteScroll } from '@/hooks/useInfiniteScroll';
+import { TABLE_SCREEN_ACTION } from './constants/action';
 import { Header } from './components/header/Header';
 import type { TableScreenHeaderAction } from './components/header/types/header';
+import type { TableScreenChromeAction } from './types/action';
 
 const NOOP = () => {};
 
@@ -13,18 +15,20 @@ export type TableScreenLayoutProps = {
   /** Controlled search input on the right of the header band — wire it to
    *  the same state that keys the table's query. */
   searchValue?: string;
-  onSearchChange?: (value: string) => void;
   searchPlaceholder?: string;
   /** Extra actions rendered at the right of the header band. */
   actions?: readonly TableScreenHeaderAction[];
   /** The separator row between header and table — e.g. the table screen
    *  `Toolbar` (view switcher + actions + applied-filter chips). */
   toolbar?: ReactNode;
-  /** Called when the scroll container's bottom sentinel enters the viewport —
-   *  wire it to `useInfiniteQuery`'s `fetchNextPage` for scroll pagination. */
-  onReachEnd?: () => void;
+  /** The single dispatch for search typing, header-action clicks and the
+   *  scroll-pagination sentinel (`REACHED_END`). */
+  onAction?: (action: TableScreenChromeAction) => void;
+  /** Enables the bottom sentinel that dispatches `REACHED_END` — wire it to
+   *  `useInfiniteQuery`'s `fetchNextPage` for scroll pagination. */
+  reachEndEnabled?: boolean;
   /** When true the bottom sentinel stops firing (all pages fetched / a fetch
-   *  in flight). Defaults to disabled when `onReachEnd` is not provided. */
+   *  in flight). Defaults to disabled when `reachEndEnabled` is not set. */
   reachEndDisabled?: boolean;
   /** Rendered under the table at the bottom of the scroll area — e.g. a
    *  loading-more spinner or an end-of-rows marker. */
@@ -39,25 +43,28 @@ export type TableScreenLayoutProps = {
  * remaining height. Intended for full-bleed workspace routes where the header
  * band touches the sidebar and the page owns its internal scrolling.
  *
- * Scroll pagination is built in: `onReachEnd` + `reachEndDisabled` drive a
+ * Scroll pagination is built in: `reachEndEnabled` + `reachEndDisabled` drive a
  * bottom sentinel (`useInfiniteScroll`) so callers never page by page numbers.
  */
 export function TableScreenLayout({
   title,
   description,
   searchValue,
-  onSearchChange,
   searchPlaceholder,
   actions,
   toolbar,
-  onReachEnd,
+  onAction,
+  reachEndEnabled = false,
   reachEndDisabled,
   footer,
   children,
 }: TableScreenLayoutProps) {
   const sentinelRef = useInfiniteScroll({
-    onIntersect: onReachEnd ?? NOOP,
-    disabled: reachEndDisabled ?? onReachEnd === undefined,
+    onIntersect:
+      onAction && reachEndEnabled
+        ? () => onAction({ type: TABLE_SCREEN_ACTION.REACHED_END, payload: {} })
+        : NOOP,
+    disabled: reachEndDisabled ?? (!reachEndEnabled || onAction === undefined),
   });
 
   return (
@@ -66,15 +73,15 @@ export function TableScreenLayout({
         title={title}
         description={description}
         searchValue={searchValue}
-        onSearchChange={onSearchChange}
         searchPlaceholder={searchPlaceholder}
         actions={actions}
+        onAction={onAction}
       />
       {toolbar}
       <div className="min-h-0 flex-1 overflow-y-auto">
         {children}
         {footer}
-        {onReachEnd && <div ref={sentinelRef} aria-hidden="true" className="h-px" />}
+        {reachEndEnabled && onAction && <div ref={sentinelRef} aria-hidden="true" className="h-px" />}
       </div>
     </div>
   );

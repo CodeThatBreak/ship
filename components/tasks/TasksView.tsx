@@ -3,6 +3,8 @@ import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { Inbox } from 'lucide-react';
 import { NoDataScreen, NO_DATA_ACTION_VARIANT, type NoDataScreenAction } from '@/components/shared/NoDataScreen';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
+import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
+import type { TableScreenAction } from '@/components/shared/tableScreen/types/action';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
 import type { ExecutionMode, LiveTask, RepoSummary, TaskProviderInfo, TemplateOption } from '@/types/tasks';
 import { TEXT_DEBOUNCE_MS } from './constants/tasks';
@@ -51,13 +53,44 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     },
     []
   );
-  const onSearchChange = (value: string) => {
-    onAction({ type: TASK_UI_ACTION.TEXT_INPUT_CHANGED, payload: { value } });
-    if (debounceRef.current) clearTimeout(debounceRef.current);
-    debounceRef.current = setTimeout(() => {
-      onAction({ type: TASK_UI_ACTION.TEXT_DEBOUNCED, payload: { value } });
-    }, TEXT_DEBOUNCE_MS);
-  };
+  const onSearchChange = useCallback(
+    (value: string) => {
+      onAction({ type: TASK_UI_ACTION.TEXT_INPUT_CHANGED, payload: { value } });
+      if (debounceRef.current) clearTimeout(debounceRef.current);
+      debounceRef.current = setTimeout(() => {
+        onAction({ type: TASK_UI_ACTION.TEXT_DEBOUNCED, payload: { value } });
+      }, TEXT_DEBOUNCE_MS);
+    },
+    [onAction]
+  );
+
+  // The table's chrome intents translate onto the reducer dispatch; intents
+  // the tasks screen does not use (view switcher, row click, …) fall through.
+  const onTableAction = useCallback(
+    (action: TableScreenAction<TaskTableRow>) => {
+      switch (action.type) {
+        case TABLE_SCREEN_ACTION.SEARCH_CHANGED:
+          onSearchChange(action.payload.value);
+          return;
+        case TABLE_SCREEN_ACTION.FILTER_TOGGLED:
+          onAction({
+            type: TASK_UI_ACTION.FILTER_TOGGLED,
+            payload: { key: action.payload.groupId, value: action.payload.optionId },
+          });
+          return;
+        case TABLE_SCREEN_ACTION.FILTERS_CLEARED:
+          onAction({ type: TASK_UI_ACTION.FILTERS_CLEARED });
+          return;
+        case TABLE_SCREEN_ACTION.REFRESH:
+        case TABLE_SCREEN_ACTION.RETRY:
+          forceRefresh();
+          return;
+        default:
+          return;
+      }
+    },
+    [onAction, onSearchChange, forceRefresh]
+  );
 
   const openBuild = useCallback(
     (task: LiveTask) => onAction({ type: TASK_UI_ACTION.BUILD_OPENED, payload: { task } }),
@@ -73,19 +106,11 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     [openBuild, toggleParent, collapsedKeys]
   );
   const rows = useMemo(() => flattenTaskRows(tasks, collapsedKeys), [tasks, collapsedKeys]);
-  const filterGroups = useMemo(
-    () =>
-      buildTaskFilterGroups({
-        providers,
-        filters,
-        onToggle: (key, value) => onAction({ type: TASK_UI_ACTION.FILTER_TOGGLED, payload: { key, value } }),
-      }),
-    [providers, filters, onAction]
-  );
+  const filterGroups = useMemo(() => buildTaskFilterGroups({ providers, filters }), [providers, filters]);
 
   const feedError = staleError ?? refreshError ?? queryError ?? null;
   const error: TableScreenProps<TaskTableRow>['error'] = feedError
-    ? { title: staleError ? 'Stale tasks' : 'Could not load tasks', message: feedError, onRetry: forceRefresh }
+    ? { title: staleError ? 'Stale tasks' : 'Could not load tasks', message: feedError, retryable: true }
     : undefined;
 
   const hasNarrowing =
@@ -117,13 +142,14 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
       <TableScreen<TaskTableRow>
         title="Tasks"
         description="Pick a task, choose a repo and template, and kick off a build."
-        search={{ value: textInput, onChange: onSearchChange, placeholder: 'Search tasks…' }}
+        search={{ value: textInput, placeholder: 'Search tasks…' }}
         toolbar={{
           filterGroups,
-          onClearFilters: () => onAction({ type: TASK_UI_ACTION.FILTERS_CLEARED }),
-          onRefresh: forceRefresh,
+          showClearFilters: true,
+          showRefresh: true,
           refreshing: refetching || refreshing,
         }}
+        onAction={onTableAction}
         columns={columns}
         rows={rows}
         getRowId={getTaskRowId}

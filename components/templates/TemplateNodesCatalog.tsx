@@ -16,6 +16,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
 import { TableScreen, type TableScreenProps } from '@/components/shared/tableScreen/TableScreen';
+import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
+import type { TableScreenAction } from '@/components/shared/tableScreen/types/action';
 import { TABLE_SCREEN_HEADER_ACTION_VARIANT } from '@/components/shared/tableScreen/components/header/constants/header';
 import type { DataTableAction } from '@/components/shared/dataTable/types';
 import { queryKeys } from '@/constants/queryKeys';
@@ -23,6 +25,7 @@ import { apiFetch } from '@/hooks/localApiToken';
 import { useNodeList } from './hooks/useNodeList';
 import { buildNodeColumns } from './components/NodeColumns';
 import { NodeConfigureDialog } from './components/NodeConfigureDialog';
+import { TEMPLATE_NODE_ACTION_ID } from './constants';
 import { matchesNodeSearch, sortNodes } from './utils/nodeRows';
 import type { NodeRow } from './types';
 
@@ -90,11 +93,29 @@ export function TemplateNodesCatalog() {
     ? `Failed to load template nodes${nodesQuery.error?.message ? `: ${nodesQuery.error.message}` : ''}. Showing possibly stale rows.`
     : null;
   const errorMessage = [loadError, pageError].filter(Boolean).join(' ');
+  // Every table interaction lands here; unmatched action ids fall through.
+  const onTableAction = (action: TableScreenAction<NodeRow>) => {
+    switch (action.type) {
+      case TABLE_SCREEN_ACTION.SEARCH_CHANGED:
+        setSearch(action.payload.value);
+        return;
+      case TABLE_SCREEN_ACTION.TOOLBAR_ACTION_CLICKED:
+        if (action.payload.actionId === TEMPLATE_NODE_ACTION_ID.NEW_NODE) setEditing({ node: null });
+        return;
+      case TABLE_SCREEN_ACTION.REFRESH:
+      case TABLE_SCREEN_ACTION.RETRY:
+        void nodesQuery.refetch();
+        return;
+      default:
+        return;
+    }
+  };
+
   const error: TableScreenProps<NodeRow>['error'] = errorMessage
     ? {
         title: loadError ? 'Could not load template nodes' : 'Action failed',
         message: errorMessage,
-        onRetry: loadError ? () => void nodesQuery.refetch() : undefined,
+        retryable: Boolean(loadError),
       }
     : undefined;
 
@@ -103,20 +124,20 @@ export function TemplateNodesCatalog() {
       <TableScreen<NodeRow>
         title="Template nodes"
         description="Built-in SDLC nodes plus your reusable custom nodes. Every template's builder lists them under Library."
-        search={{ value: search, onChange: setSearch, placeholder: 'Search nodes…' }}
+        search={{ value: search, placeholder: 'Search nodes…' }}
         toolbar={{
           actions: [
             {
-              id: 'new-node',
+              id: TEMPLATE_NODE_ACTION_ID.NEW_NODE,
               label: 'New node',
               icon: <Plus size={13} />,
               variant: TABLE_SCREEN_HEADER_ACTION_VARIANT.BUTTON,
-              onClick: () => setEditing({ node: null }),
             },
           ],
-          onRefresh: () => void nodesQuery.refetch(),
+          showRefresh: true,
           refreshing: nodesQuery.isFetching,
         }}
+        onAction={onTableAction}
         columns={columns}
         rows={rows}
         getRowId={nodeRowId}

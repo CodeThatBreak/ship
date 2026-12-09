@@ -11,11 +11,12 @@ export function Header({
   title,
   description,
   searchValue,
-  onSearchChange,
   searchPlaceholder = 'Search…',
   actions,
+  onAction,
 }: TableScreenHeaderProps) {
   const hasActions = actions !== undefined && actions.length > 0;
+  const showSearch = searchValue !== undefined && onAction !== undefined;
 
   return (
     <header className="flex flex-col items-stretch gap-3 border-b border-border px-4 py-2 sm:flex-row sm:items-center sm:justify-between">
@@ -23,12 +24,10 @@ export function Header({
         <h2 className="font-semibold">{title}</h2>
         {description && <p className="mt-0 text-xs text-muted-foreground">{description}</p>}
       </div>
-      {(onSearchChange || hasActions) && (
+      {(showSearch || hasActions) && (
         <div className="flex w-full shrink-0 items-center justify-end gap-2 sm:w-auto">
-          {onSearchChange && (
-            <SearchField value={searchValue} onChange={onSearchChange} placeholder={searchPlaceholder} />
-          )}
-          {actions && hasActions && <HeaderActions actions={actions} />}
+          {showSearch && <SearchField value={searchValue} placeholder={searchPlaceholder} onAction={onAction} />}
+          {actions && hasActions && onAction && <HeaderActions actions={actions} onAction={onAction} />}
         </div>
       )}
     </header>
