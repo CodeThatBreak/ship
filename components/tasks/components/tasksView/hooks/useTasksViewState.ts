@@ -14,10 +14,12 @@ import { useTasksViewQuery } from './useTasksViewQuery';
  * State layer for the tasks screen: owns everything that is not fetching —
  * the reducer state (filters, debounced search, build target, collapsed
  * parents), the debounced-text timer, and the single `onAction` dispatch
- * every consumer (row actions, toolbar, overlay, and the table chrome)
- * goes through. It accepts both the tasks intents (dispatched straight to
- * the reducer) and the table intents it translates (search → debounced
- * text, filter toggles/clears, refresh/retry). The feed query is keyed by
+ * every consumer (row actions, toolbar, overlay, table chrome, and the
+ * no-data screen) goes through. It accepts the tasks intents (dispatched
+ * straight to the reducer), the table intents it translates (search →
+ * debounced text, filter toggles/clears, refresh/retry), and the no-data
+ * screen's bare action ids (refresh → force-refresh, reset → clear the
+ * narrowing). The feed query is keyed by
  * the reducer's filters + text, so this hook composes
  * `useTasksViewQuery` itself; the screen derives rows and the error from
  * the feed it receives back here.
@@ -45,7 +47,20 @@ export function useTasksViewState() {
   );
 
   const onAction = useCallback(
-    (action: TaskUiAction | TableScreenAction<TaskTableRow>) => {
+    (action: TaskUiAction | TableScreenAction<TaskTableRow> | string) => {
+      // the no-data screen dispatches bare action ids, not intent objects
+      if (typeof action === 'string') {
+        switch (action) {
+          case TASKS_EMPTY_ACTION.REFRESH:
+            forceRefresh();
+            return;
+          case TASKS_EMPTY_ACTION.RESET:
+            dispatch({ type: TASK_UI_ACTION.NARROWING_CLEARED });
+            return;
+          default:
+            return;
+        }
+      }
       switch (action.type) {
         case TABLE_SCREEN_ACTION.SEARCH_CHANGED:
           onSearchChange(action.payload.value);
@@ -81,22 +96,6 @@ export function useTasksViewState() {
     [onSearchChange, forceRefresh]
   );
 
-  /** The no-data screen's actions, translated onto the same dispatch:
-   *  refresh force-refreshes the feed, reset clears the narrowing. */
-  const onEmptyAction = useCallback(
-    (actionId: string) => {
-      switch (actionId) {
-        case TASKS_EMPTY_ACTION.REFRESH:
-          onAction({ type: TABLE_SCREEN_ACTION.REFRESH, payload: {} });
-          break;
-        case TASKS_EMPTY_ACTION.RESET:
-          onAction({ type: TASK_UI_ACTION.NARROWING_CLEARED });
-          break;
-      }
-    },
-    [onAction]
-  );
-
   return {
     tasks,
     loading,
@@ -112,6 +111,5 @@ export function useTasksViewState() {
     collapsedKeys,
 
     onAction,
-    onEmptyAction,
   };
 }

@@ -137,18 +137,18 @@ describe('useTasksViewState (state layer, over useTasksViewQuery)', () => {
     await waitFor(() => expect(lastGetUrl()).toContain('fresh=1'));
   });
 
-  it('routes no-data screen actions through onEmptyAction', async () => {
+  it('routes no-data screen action ids through onAction', async () => {
     const { result } = renderHook(() => useTasksViewState(), { wrapper });
     await waitFor(() => expect(result.current.tasks).toHaveLength(1));
 
     act(() => result.current.onAction({ type: TABLE_SCREEN_ACTION.SEARCH_CHANGED, payload: { value: 'plan' } }));
     expect(result.current.textInput).toBe('plan');
 
-    act(() => result.current.onEmptyAction(TASKS_EMPTY_ACTION.RESET));
+    act(() => result.current.onAction(TASKS_EMPTY_ACTION.RESET));
     expect(result.current.textInput).toBe('');
     expect(result.current.text).toBe('');
 
-    act(() => result.current.onEmptyAction(TASKS_EMPTY_ACTION.REFRESH));
+    act(() => result.current.onAction(TASKS_EMPTY_ACTION.REFRESH));
     await waitFor(() => expect(lastGetUrl()).toContain('fresh=1'));
   });
 });

@@ -53,7 +53,6 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     buildTarget,
     collapsedKeys,
     onAction,
-    onEmptyAction,
   } = useTasksViewState();
 
   const columns = useMemo(() => taskColumns(onAction, collapsedKeys), [onAction, collapsedKeys]);
@@ -100,7 +99,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
                 : 'No tasks match the current filters.'
             }
             actions={emptyActions}
-            onAction={onEmptyAction}
+            onAction={onAction}
           />
         }
       />
