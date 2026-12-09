@@ -50,7 +50,7 @@ const MAPS = {
     TasksView: '@/components/tasks/TasksView',
   },
   '@/components/templates': {
-    TemplateGallery: '@/components/templates/TemplateGallery',
+    TemplateGallery: '@/components/templates/components/templateGallery/TemplateGallery',
     TemplateNodesCatalog: '@/components/templates/TemplateNodesCatalog',
   },
   '@/components/builder': {

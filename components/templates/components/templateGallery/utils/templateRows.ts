@@ -1,5 +1,8 @@
 import { FLOW_TRIGGER_TYPE } from '@/components/templateEditor/constants/editorCopy';
-import type { TemplateRow } from '../types';
+import type { TemplateRow } from '@/types/templates';
+
+/** "3 nodes" / "1 node" — shared by the gallery's Nodes column. */
+export const nodeCountLabel = (n: number): string => `${n} node${n === 1 ? '' : 's'}`;
 
 /** Runtime trigger label for one template row (shared by the column and search). */
 export function templateTriggerLabel(t: TemplateRow): string {
@@ -22,4 +25,9 @@ export function matchesTemplateSearch(t: TemplateRow, query: string): boolean {
   return [t.name, t.description ?? '', templateTriggerLabel(t), t.isBuiltin ? 'built-in' : 'custom'].some(value =>
     value.toLowerCase().includes(q)
   );
+}
+
+/** The gallery's visible rows: search-filtered, starters pinned first. */
+export function visibleTemplates(rows: readonly TemplateRow[], search: string): TemplateRow[] {
+  return sortTemplates(rows.filter(t => matchesTemplateSearch(t, search)));
 }

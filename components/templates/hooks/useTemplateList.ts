@@ -1,14 +1,12 @@
 'use client';
-import { useQuery } from '@tanstack/react-query';
+import { queryOptions } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
-import { fetchJson } from '@/hooks/fetchJson';
-import type { TemplateRow } from '../types';
+import { useQuery } from '@/hooks/api/useQuery';
+import { apiGet } from '@/hooks/api/utils/apiClient';
+import type { TemplateRow } from '@/types/templates';
 
-/** GET /api/templates — the `{ templates }` payload's row list. */
-async function fetchTemplates(): Promise<TemplateRow[]> {
-  const payload = await fetchJson<{ templates: TemplateRow[] }>('/api/templates');
-  return payload.templates;
-}
+/** Payload of GET /api/templates (loosely-typed engine rows). */
+type TemplatesPayload = { templates: TemplateRow[] };
 
 /**
  * The gallery's template list — hydrated by the server page through
@@ -17,8 +15,10 @@ async function fetchTemplates(): Promise<TemplateRow[]> {
  * the table visible (§2.8).
  */
 export function useTemplateList() {
-  return useQuery({
-    queryKey: queryKeys.templatesGallery,
-    queryFn: fetchTemplates,
-  });
+  return useQuery(
+    queryOptions({
+      queryKey: queryKeys.templatesGallery,
+      queryFn: ({ signal }) => apiGet<TemplatesPayload>('/api/templates', { signal }).then(payload => payload.templates),
+    })
+  );
 }

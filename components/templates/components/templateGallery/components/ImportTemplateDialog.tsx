@@ -3,12 +3,13 @@
  * The gallery's Import-YAML dialog: a file (upload or drag-drop) or paste,
  * validation problems rendered inside the dialog, next to the YAML they
  * point at (A4), an explicit Cancel (A5). The YAML draft + in-dialog error
- * live in the container (`ImportDraft` — the dialog unmounts between opens,
- * and the paste box must survive like the original page state did); the
- * dialog owns the busy state and the import itself, invalidates the gallery
- * list, and hands the created id back to the container (which navigates).
+ * live in the gallery state hook (`ImportDraft` — the dialog unmounts
+ * between opens, and the paste box must survive like the original page
+ * state did); the dialog owns the busy state and the import itself,
+ * invalidates the gallery list, and hands the created id back through
+ * `onImported` (the container opens it).
  */
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@/hooks/api/useMutation';
 import { Upload } from 'lucide-react';
 import { Alert } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -16,7 +17,6 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import { queryKeys } from '@/constants/queryKeys';
-import { postJson } from '@/hooks/fetchJson';
 import { cn } from '@/lib/utils';
 
 /** The import draft the container keeps alive across dialog opens. */
@@ -48,9 +48,11 @@ export function ImportTemplateDialog({
   /** success callback — the created template's id (the container opens it) */
   onImported: (id: string) => void;
 }) {
-  const queryClient = useQueryClient();
-  const importMutation = useMutation({
-    mutationFn: (yaml: string) => postJson<{ id: string }>('/api/templates/import', JSON.stringify({ yaml })),
+  const importMutation = useMutation<string, { id: string }>({
+    method: 'POST',
+    url: () => '/api/templates/import',
+    body: yaml => ({ yaml }),
+    invalidates: () => [queryKeys.templatesGallery],
     onSuccess: ({ id }) => {
       onDraftChange({ yaml: '', error: null });
       onClose();
@@ -59,7 +61,6 @@ export function ImportTemplateDialog({
     // A4: validation problems stay inside the dialog, next to the YAML they
     // point at — not as a page-top alert
     onError: e => onDraftChange({ error: e.message }),
-    onSettled: () => void queryClient.invalidateQueries({ queryKey: queryKeys.templatesGallery }),
   });
 
   const cancel = () => {

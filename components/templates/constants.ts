@@ -28,16 +28,6 @@ export function scopeOf(n: Pick<NodeRow, 'isBuiltin' | 'isLocal'>): NodeScope {
   return n.isLocal ? 'template-local' : 'library';
 }
 
-/** "3 nodes" / "1 node" — shared by the gallery's Nodes column. */
-export const nodeCountLabel = (n: number): string => `${n} node${n === 1 ? '' : 's'}`;
-
-/** Ids of the gallery's header/toolbar actions, matched in its `onAction`. */
-export const TEMPLATE_GALLERY_ACTION_ID = {
-  TEMPLATE_NODES: 'template-nodes',
-  IMPORT: 'import',
-  CREATE: 'create',
-} as const;
-
 /** Ids of the node catalog's toolbar actions, matched in its `onAction`. */
 export const TEMPLATE_NODE_ACTION_ID = {
   NEW_NODE: 'new-node',

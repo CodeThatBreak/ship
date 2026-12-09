@@ -45,11 +45,8 @@ export const API_CLIENT_CONTAINMENT = [
   'components/templateEditor/hooks/usePaletteCatalog.ts',
   'components/templateEditor/hooks/useTemplateValidation.ts',
   'components/templateEditor/queries.ts',
-  'components/templates/TemplateGallery.tsx',
   'components/templates/TemplateNodesCatalog.tsx',
-  'components/templates/components/ImportTemplateDialog.tsx',
   'components/templates/components/NodeConfigureDialog.tsx',
   'components/templates/hooks/useNodeList.ts',
-  'components/templates/hooks/useTemplateList.ts',
   'hooks/useFlowChat.ts',
 ];
