@@ -5,6 +5,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { TASK_GROUP_BY } from '@/components/tasks/components/tasksView/constants/groupBy';
 import { TASK_GROUP_OPTIONS } from '@/components/tasks/components/tasksView/utils/taskGroupOptions';
+import { taskColumns } from '@/components/tasks/components/tasksView/utils/taskColumns';
 import { buildGroupedNodes } from '@/components/shared/tableScreen/components/table/utils/groupRows';
 import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_STATUS } from '@/constants/taskCanonical';
 import type { TaskTableRow } from '@/components/tasks/components/tasksView/types';
@@ -42,6 +43,23 @@ const optionById = (id: string) => {
   if (!option) throw new Error(`Missing group option ${id}`);
   return option;
 };
+
+describe('taskColumns widths', () => {
+  it('gives every column an explicit width so collapsing groups cannot resize them', () => {
+    // The shared table is auto-layout: a width-less column sizes from its
+    // widest visible cell, so hiding all rows (every group collapsed) would
+    // shrink it to its header label. Explicit widths pin the proportions.
+    const columns = taskColumns(() => {}, new Set());
+    expect(columns.map(column => [column.id, column.width])).toEqual([
+      ['id', 168],
+      ['summary', 560],
+      ['type', 152],
+      ['status', 176],
+      ['priority', 168],
+      ['actions', 64],
+    ]);
+  });
+});
 
 describe('TASK_GROUP_OPTIONS', () => {
   it('offers one level per canonical field', () => {

@@ -20,6 +20,13 @@ import type { TaskTableRow } from '../types';
  * (`components/shared/task/components/*`), and the remaining task-specific
  * renderers live in `../components/cellRenderers`. All intents dispatch
  * through the screen's single `onAction`.
+ *
+ * Every column carries an explicit `width`: the shared table uses auto
+ * layout, which sizes columns from their widest visible cell — collapsing
+ * every group unmounts the data rows (group headers span all columns), so
+ * width-less columns would shrink to their header labels and jump when
+ * re-expanded. The widths are preferred widths in auto layout, so a wider
+ * verbatim badge can still expand its column, but typical content fits.
  */
 export function taskColumns(
   onAction: (action: TaskUiAction) => void,
@@ -31,6 +38,7 @@ export function taskColumns(
     {
       id: 'id',
       header: 'ID',
+      width: 168,
       skeletonClassName: 'w-20',
       cellRenderer: ({ row: { task, depth, hasChildren } }) => (
         <TaskIdCell
@@ -53,6 +61,7 @@ export function taskColumns(
     {
       id: 'type',
       header: 'Type',
+      width: 152,
       skeletonClassName: 'w-20',
       cellRenderer: ({ row: { task } }) => (
         <TaskTypeBadge issueType={task.issueType} canonicalIssueType={task.canonicalIssueType} />
@@ -61,12 +70,14 @@ export function taskColumns(
     {
       id: 'status',
       header: 'Status',
+      width: 176,
       skeletonClassName: 'w-20',
       cellRenderer: ({ row: { task } }) => <StatusBadge status={task.status} canonicalStatus={task.canonicalStatus} />,
     },
     {
       id: 'priority',
       header: 'Priority',
+      width: 168,
       skeletonClassName: 'w-20',
       cellRenderer: ({ row: { task } }) => (
         <PriorityBadge priority={task.priority} canonicalPriority={task.canonicalPriority} />
@@ -75,7 +86,7 @@ export function taskColumns(
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
-      headerClassName: 'w-px',
+      width: 64,
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
       cellRenderer: ({ row: { task } }) => <BuildTaskButton task={task} onBuild={onBuild} />,
