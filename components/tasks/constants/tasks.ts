@@ -1,20 +1,4 @@
-import {
-  Bookmark,
-  Bug,
-  Circle,
-  CircleCheck,
-  CircleDashed,
-  CircleDot,
-  CircleDotDashed,
-  CircleHelp,
-  CircleMinus,
-  CircleX,
-  LayoutGrid,
-  Plus,
-  SquareCheckBig,
-  Zap,
-  type LucideIcon,
-} from 'lucide-react';
+import { Bookmark, Bug, Check, CircleHelp, GitBranch, Plus, Zap, type LucideIcon } from 'lucide-react';
 import {
   TASK_BUCKETS,
   TASK_ISSUE_TYPE,
@@ -31,30 +15,13 @@ import type { SoftPillVariant } from '@/components/shared/pill/SoftPill';
 export const TEXT_DEBOUNCE_MS = 400;
 
 /**
- * Badge tone palette: one fill/text pair per meaning, shared by every task
- * pill so a hue always means the same thing across the table. Colors are the
- * theme's semantic tokens wherever one exists.
+ * Tone palette from the task-badges design reference, dark pairs: the app
+ * is dark throughout (app/globals.css `:root`), so the reference's dark
+ * values are the base classes here — -900 tints with -200 ink for status,
+ * gray-800 chips for priority, -900 tints with solid -600 tiles for issue
+ * types. Easy to scan by color; if a light theme ever lands, restore the
+ * reference's light pairs behind `dark:` variants.
  */
-const TASK_TONES = {
-  neutral: 'bg-zinc-500/10 text-zinc-400',
-  info: 'bg-info/10 text-info',
-  success: 'bg-success/10 text-success',
-  warning: 'bg-warning/10 text-warning',
-  danger: 'bg-destructive/10 text-destructive',
-  accent: 'bg-violet-500/10 text-violet-300',
-  teal: 'bg-teal-500/10 text-teal-300',
-} as const;
-
-export type TaskTone = keyof typeof TASK_TONES;
-
-export const taskToneClass = (tone: TaskTone): string => TASK_TONES[tone];
-
-/**
- * Text-only grey for the outline pill variants (`todo` / `unknown` statuses):
- * the SoftPill outline variant paints the background, so the tone class only
- * carries text color — the `border-current` recipe tints the border to match.
- */
-const OUTLINE_NEUTRAL = 'text-zinc-400';
 
 /** Trimmed badge label, falling back when the provider sent nothing usable. */
 export const badgeLabel = (value: string | null | undefined, fallback: string): string => {
@@ -64,67 +31,69 @@ export const badgeLabel = (value: string | null | undefined, fallback: string): 
 };
 
 /**
- * Status pill lookups keyed by canonical status (`docs/canonical-task-fields-plan.md`,
- * "Soft pills"): the tint, variant and icon come from the canonical bucket
- * while the pill's text stays the provider-verbatim label.
- * `todo` / `unknown` are outline variants per the design; `unknown` is dashed.
+ * Status pill lookups keyed by canonical status: the design's tint class and
+ * SoftPill variant per bucket, while the pill's text stays the
+ * provider-verbatim label. Only `unknown` is dashed per the design.
  */
-export const TASK_STATUS_PILL: Record<
-  CanonicalTaskStatus,
-  { variant: SoftPillVariant; className: string; Icon: LucideIcon }
-> = {
-  [TASK_STATUS.TODO]: { variant: 'outline', className: OUTLINE_NEUTRAL, Icon: Circle },
-  [TASK_STATUS.IN_PROGRESS]: { variant: 'tinted', className: taskToneClass('info'), Icon: CircleDot },
-  [TASK_STATUS.IN_REVIEW]: { variant: 'tinted', className: taskToneClass('accent'), Icon: CircleDotDashed },
-  [TASK_STATUS.BLOCKED]: { variant: 'tinted', className: taskToneClass('danger'), Icon: CircleMinus },
-  [TASK_STATUS.DONE]: { variant: 'tinted', className: taskToneClass('success'), Icon: CircleCheck },
-  [TASK_STATUS.CANCELLED]: { variant: 'tinted', className: taskToneClass('neutral'), Icon: CircleX },
-  [TASK_STATUS.UNKNOWN]: { variant: 'dashed', className: OUTLINE_NEUTRAL, Icon: CircleDashed },
+export const TASK_STATUS_PILL: Record<CanonicalTaskStatus, { variant: SoftPillVariant; className: string }> = {
+  [TASK_STATUS.TODO]: { variant: 'tinted', className: 'bg-gray-800 text-gray-300' },
+  [TASK_STATUS.IN_PROGRESS]: { variant: 'tinted', className: 'bg-blue-900 text-blue-200' },
+  [TASK_STATUS.IN_REVIEW]: { variant: 'tinted', className: 'bg-purple-900 text-purple-200' },
+  [TASK_STATUS.BLOCKED]: { variant: 'tinted', className: 'bg-red-900 text-red-200' },
+  [TASK_STATUS.DONE]: { variant: 'tinted', className: 'bg-green-900 text-green-200' },
+  [TASK_STATUS.CANCELLED]: { variant: 'tinted', className: 'bg-gray-800 text-gray-300' },
+  [TASK_STATUS.UNKNOWN]: { variant: 'dashed', className: 'border-gray-500 text-gray-300' },
 };
 
 /**
- * Bar colors for the priority meter, keyed by canonical priority. The lit
- * bar count comes from `TASK_PRIORITY_RANK`, so the meter and the sort order
- * can never disagree.
+ * Neutral priority chip: the design's dark gray-800 fill with gray-100 ink;
+ * only the signal bars carry the level color.
  */
-const TASK_PRIORITY_BAR_TONES: Record<CanonicalTaskPriority, string> = {
-  [TASK_PRIORITY.LOWEST]: 'bg-info',
-  [TASK_PRIORITY.LOW]: 'bg-info',
-  [TASK_PRIORITY.MEDIUM]: 'bg-warning',
-  [TASK_PRIORITY.HIGH]: 'bg-destructive',
-  [TASK_PRIORITY.HIGHEST]: 'bg-destructive',
-  [TASK_PRIORITY.UNKNOWN]: 'bg-info',
+export const TASK_PRIORITY_CHIP_CLASS = 'bg-gray-800 text-gray-100';
+
+/**
+ * Lit-bar fills per canonical priority, verbatim from the design reference.
+ * The lit-bar count comes from `TASK_PRIORITY_RANK`, so the meter and the
+ * sort order can never disagree.
+ */
+const TASK_PRIORITY_BAR_FILLS: Record<CanonicalTaskPriority, string> = {
+  [TASK_PRIORITY.LOWEST]: '#a1a1aa',
+  [TASK_PRIORITY.LOW]: '#38bdf8',
+  [TASK_PRIORITY.MEDIUM]: '#fbbf24',
+  [TASK_PRIORITY.HIGH]: '#fb923c',
+  [TASK_PRIORITY.HIGHEST]: '#f87171',
+  [TASK_PRIORITY.UNKNOWN]: '#a1a1aa',
 };
+
+/** Fill of the meter's unlit bars in the design reference (dark pair). */
+export const TASK_PRIORITY_BAR_INACTIVE_FILL = '#52525b';
 
 /** The meter's full scale — the highest rank in the canonical vocabulary. */
 export const TASK_PRIORITY_BARS = Math.max(...Object.values(TASK_PRIORITY_RANK));
 
-/** Meter config for one canonical priority: lit-bar count + lit-bar tone. */
-export const priorityMeter = (priority: CanonicalTaskPriority): { active: number; activeClassName: string } => ({
+/** Meter config for one canonical priority: lit-bar count + lit-bar fill. */
+export const priorityMeter = (priority: CanonicalTaskPriority): { active: number; activeFill: string } => ({
   active: TASK_PRIORITY_RANK[priority],
-  activeClassName: TASK_PRIORITY_BAR_TONES[priority],
+  activeFill: TASK_PRIORITY_BAR_FILLS[priority],
 });
 
 /**
- * Issue-type tag lookups keyed by canonical issue type: the chip tint plus
- * the solid-tone tile (background + white glyph) rendered as the pill's
- * leading slot.
+ * Issue-type tag lookups keyed by canonical issue type: the design's dark
+ * -900 tint (gray-800 for task/unknown) with gray-100 ink, the solid -600
+ * tile class, and the Lucide glyph rendered white on the tile.
  */
 export const TASK_ISSUE_TYPE_TAG: Record<
   CanonicalTaskIssueType,
-  { chipClassName: string; tileClassName: string; TileIcon: LucideIcon }
+  { chipClassName: string; tileClassName: string; Icon: LucideIcon }
 > = {
-  [TASK_ISSUE_TYPE.BUG]: { chipClassName: taskToneClass('danger'), tileClassName: 'bg-destructive', TileIcon: Bug },
-  [TASK_ISSUE_TYPE.FEATURE]: { chipClassName: taskToneClass('success'), tileClassName: 'bg-success', TileIcon: Plus },
-  [TASK_ISSUE_TYPE.STORY]: { chipClassName: taskToneClass('info'), tileClassName: 'bg-info', TileIcon: Bookmark },
-  [TASK_ISSUE_TYPE.TASK]: { chipClassName: taskToneClass('neutral'), tileClassName: 'bg-zinc-600', TileIcon: SquareCheckBig },
-  [TASK_ISSUE_TYPE.EPIC]: { chipClassName: taskToneClass('accent'), tileClassName: 'bg-violet-500', TileIcon: Zap },
-  [TASK_ISSUE_TYPE.SUBTASK]: { chipClassName: taskToneClass('teal'), tileClassName: 'bg-teal-500', TileIcon: LayoutGrid },
-  [TASK_ISSUE_TYPE.UNKNOWN]: { chipClassName: taskToneClass('neutral'), tileClassName: 'bg-zinc-600', TileIcon: CircleHelp },
+  [TASK_ISSUE_TYPE.BUG]: { chipClassName: 'bg-red-900 text-gray-100', tileClassName: 'bg-red-600', Icon: Bug },
+  [TASK_ISSUE_TYPE.FEATURE]: { chipClassName: 'bg-green-900 text-gray-100', tileClassName: 'bg-green-600', Icon: Plus },
+  [TASK_ISSUE_TYPE.STORY]: { chipClassName: 'bg-blue-900 text-gray-100', tileClassName: 'bg-blue-600', Icon: Bookmark },
+  [TASK_ISSUE_TYPE.TASK]: { chipClassName: 'bg-gray-800 text-gray-100', tileClassName: 'bg-gray-600', Icon: Check },
+  [TASK_ISSUE_TYPE.EPIC]: { chipClassName: 'bg-purple-900 text-gray-100', tileClassName: 'bg-purple-600', Icon: Zap },
+  [TASK_ISSUE_TYPE.SUBTASK]: { chipClassName: 'bg-teal-900 text-gray-100', tileClassName: 'bg-teal-600', Icon: GitBranch },
+  [TASK_ISSUE_TYPE.UNKNOWN]: { chipClassName: 'bg-gray-800 text-gray-100', tileClassName: 'bg-gray-500', Icon: CircleHelp },
 };
-
-/** Tile glyph color — the solid tone tiles carry a white glyph per the design. */
-export const TASK_TILE_GLYPH_CLASS = 'text-white';
 
 /**
  * Predefined status buckets for the filter bar — derived from the canonical

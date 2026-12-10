@@ -12,7 +12,9 @@ import type { TaskTableRow } from '../types';
 
 /**
  * Column contract for the tasks table: ID (ticket, tree-indented) |
- * Summary | Type | Status | Priority | actions (start build). Standard
+ * Summary | Type | Status | Priority | actions (start build). The type,
+ * status and priority pills render in their unfilled variant here (glyph +
+ * label only); filled pills appear in the build summary and mapping preview. Standard
  * cells (summary) come from the shared table-screen cells; task-specific
  * renderers live in `../components/cellRenderers`. All intents dispatch
  * through the screen's single `onAction`.
@@ -22,8 +24,7 @@ export function taskColumns(
   collapsedKeys: ReadonlySet<string>
 ): readonly TableScreenColumn<TaskTableRow>[] {
   const onToggleParent = (key: string) => onAction({ type: TASK_UI_ACTION.PARENT_TOGGLED, payload: { key } });
-  const onBuild = (task: TaskTableRow['task']) =>
-    onAction({ type: TASK_UI_ACTION.BUILD_OPENED, payload: { task } });
+  const onBuild = (task: TaskTableRow['task']) => onAction({ type: TASK_UI_ACTION.BUILD_OPENED, payload: { task } });
   return [
     {
       id: 'id',
@@ -59,9 +60,7 @@ export function taskColumns(
       id: 'status',
       header: 'Status',
       skeletonClassName: 'w-20',
-      cellRenderer: ({ row: { task } }) => (
-        <StatusBadge status={task.status} canonicalStatus={task.canonicalStatus} />
-      ),
+      cellRenderer: ({ row: { task } }) => <StatusBadge status={task.status} canonicalStatus={task.canonicalStatus} />,
     },
     {
       id: 'priority',
@@ -77,9 +76,7 @@ export function taskColumns(
       headerClassName: 'w-px',
       cellClassName: 'text-right',
       skeletonClassName: 'w-8',
-      cellRenderer: ({ row: { task } }) => (
-        <BuildTaskButton task={task} onBuild={onBuild} />
-      ),
+      cellRenderer: ({ row: { task } }) => <BuildTaskButton task={task} onBuild={onBuild} />,
     },
   ];
 }

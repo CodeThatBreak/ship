@@ -17,6 +17,10 @@ import { findMatchingRuleIndex } from '@/components/settings/integrations/utils/
 import { resolveCanonical, unmappedLabels } from '@/modules/taskMapping/utils';
 import type { TaskFieldKind, TaskFieldMappingConfig } from '@/modules/taskMapping/types';
 import type { LiveTask } from '@/types/tasks';
+import type { CanonicalTaskIssueType, CanonicalTaskPriority, CanonicalTaskStatus } from '@/constants/taskCanonical';
+import { StatusBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/StatusBadge';
+import { PriorityBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/PriorityBadge';
+import { TypeBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/TypeBadge';
 
 /**
  * The paste-preview + unmapped-labels panel, sharing one field-kind selector:
@@ -49,17 +53,17 @@ export const MappingPreviewPanel = ({
     () => (label.trim() ? findMatchingRuleIndex(focusKind, rules, label) : -1),
     [focusKind, rules, label]
   );
-  const resolvedLabel = useMemo(() => {
+  const resolved = useMemo(() => {
     if (!label.trim()) return null;
-    const resolved = resolveCanonical(focusKind, rules, label);
-    return CANONICAL_LABELS_BY_KIND[focusKind][resolved];
+    const value = resolveCanonical(focusKind, rules, label);
+    return { value, label: CANONICAL_LABELS_BY_KIND[focusKind][value] };
   }, [focusKind, rules, label]);
 
   const unmapped = useMemo(() => unmappedLabels(tasks, focusKind, rules), [tasks, focusKind, rules]);
 
   return (
-    <section aria-label={FIELD_MAPPING_COPY.PREVIEW_HEADING} className="grid gap-2 rounded-lg border p-3">
-      <h4 className="text-[12px] font-medium">{FIELD_MAPPING_COPY.PREVIEW_HEADING}</h4>
+    <section aria-label={FIELD_MAPPING_COPY.PREVIEW_HEADING} className="grid gap-2.5 rounded-xl border bg-white/[0.02] p-3.5">
+      <h4 className="text-[13px] font-semibold">{FIELD_MAPPING_COPY.PREVIEW_HEADING}</h4>
       <div className="flex items-start gap-2">
         <SelectField
           id="mapping-preview-kind"
@@ -80,23 +84,22 @@ export const MappingPreviewPanel = ({
           className="min-w-0 flex-1"
         />
       </div>
-      {label.trim() ? (
-        <p className="text-[12px]">
-          <span className="text-muted-foreground">{FIELD_MAPPING_COPY.PREVIEW_RESOLVES} </span>
-          <span className="font-medium">{resolvedLabel}</span>
+      {label.trim() && resolved ? (
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[12.5px]">
+          <span className="text-muted-foreground">{FIELD_MAPPING_COPY.PREVIEW_RESOLVES}</span>
+          <ResolvedPill kind={focusKind} value={resolved.value} labelText={resolved.label} />
           <span className="text-muted-foreground">
-            {' — '}
             {matchIndex >= 0 ? previewMatchText(matchIndex, rules[matchIndex].pattern) : FIELD_MAPPING_COPY.PREVIEW_NO_MATCH}
           </span>
         </p>
       ) : (
-        <p className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.PREVIEW_EMPTY}</p>
+        <p className="text-[12.5px] text-muted-foreground">{FIELD_MAPPING_COPY.PREVIEW_EMPTY}</p>
       )}
 
-      <div className="mt-1 grid gap-1.5 border-t pt-2">
-        <div className="flex items-baseline justify-between gap-2">
-          <h5 className="text-[12px] font-medium">{FIELD_MAPPING_COPY.UNMAPPED_HEADING}</h5>
-          <span className="text-[11px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_HINT}</span>
+      <div className="mt-1 grid gap-2 border-t pt-3">
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+          <h5 className="text-[13px] font-semibold">{FIELD_MAPPING_COPY.UNMAPPED_HEADING}</h5>
+          <span className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_HINT}</span>
         </div>
         {isActiveInstance ? (
           <UnmappedLabelList
@@ -107,11 +110,25 @@ export const MappingPreviewPanel = ({
             onAdd={pattern => onQuickAdd(focusKind, pattern)}
           />
         ) : (
-          <p className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_INACTIVE_NOTE}</p>
+          <p className="text-[12.5px] leading-relaxed text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_INACTIVE_NOTE}</p>
         )}
       </div>
     </section>
   );
+};
+
+/**
+ * The resolved value rendered as the exact soft pill the tasks table will
+ * show for it — the preview is where a mapping rule's look is verified.
+ */
+const ResolvedPill = ({ kind, value, labelText }: { kind: TaskFieldKind; value: string; labelText: string }) => {
+  if (kind === 'status') {
+    return <StatusBadge status={labelText} canonicalStatus={value as CanonicalTaskStatus} />;
+  }
+  if (kind === 'priority') {
+    return <PriorityBadge priority={labelText} canonicalPriority={value as CanonicalTaskPriority} />;
+  }
+  return <TypeBadge issueType={labelText} canonicalIssueType={value as CanonicalTaskIssueType} />;
 };
 
 const UnmappedLabelList = ({
@@ -128,11 +145,11 @@ const UnmappedLabelList = ({
   onAdd: (label: string) => void;
 }) => {
   if (pending) {
-    return <p className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_LOADING}</p>;
+    return <p className="text-[12.5px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_LOADING}</p>;
   }
   if (error) {
     return (
-      <p role="alert" className="text-[11.5px] text-destructive">
+      <p role="alert" className="flex items-center gap-2 text-[12.5px] text-destructive">
         {FIELD_MAPPING_COPY.UNMAPPED_ERROR}{' '}
         <Button size="xs" variant="outline" onClick={onRetry}>
           Retry
@@ -141,15 +158,20 @@ const UnmappedLabelList = ({
     );
   }
   if (labels.length === 0) {
-    return <p className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_EMPTY}</p>;
+    return <p className="text-[12.5px] text-muted-foreground">{FIELD_MAPPING_COPY.UNMAPPED_EMPTY}</p>;
   }
   return (
     <ul className="flex flex-wrap gap-1.5">
       {labels.map(label => (
         <li key={label}>
-          <Button size="xs" variant="outline" title={quickAddLabel(label)} onClick={() => onAdd(label)}>
-            <Plus size={11} /> {label}
-          </Button>
+          <button
+            type="button"
+            title={quickAddLabel(label)}
+            onClick={() => onAdd(label)}
+            className="inline-flex h-6 items-center gap-1 rounded-full bg-white/[0.08] px-2.5 text-[12px] font-semibold text-foreground transition-colors hover:bg-white/[0.14] focus-visible:ring-2 focus-visible:ring-ring/60 focus-visible:outline-none"
+          >
+            <Plus size={12} strokeWidth={2.5} /> {label}
+          </button>
         </li>
       ))}
     </ul>

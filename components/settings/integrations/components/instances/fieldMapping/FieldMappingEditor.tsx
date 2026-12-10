@@ -77,7 +77,7 @@ export const FieldMappingEditor = ({
       submitting={save.isPending}
       onSubmit={submit}
     >
-      <p className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.ORDER_HINT}</p>
+      <p className="text-[12.5px] leading-relaxed text-muted-foreground">{FIELD_MAPPING_COPY.ORDER_HINT}</p>
       {TASK_FIELD_KINDS.map(fieldKind => (
         <MappingKindSection
           key={fieldKind}
@@ -90,7 +90,7 @@ export const FieldMappingEditor = ({
         />
       ))}
       {save.isError && (
-        <p role="alert" className="text-[11.5px] text-destructive">
+        <p role="alert" className="text-[12.5px] text-destructive">
           {errorMessageOf(save.error) ?? FIELD_MAPPING_COPY.SAVE_ERROR}
         </p>
       )}

@@ -39,7 +39,10 @@ export const MappingRuleRow = ({
 
   return (
     <div className="flex items-start gap-1.5">
-      <span aria-hidden className="w-5 shrink-0 pt-2.5 text-center font-mono text-[11px] text-muted-foreground">
+      <span
+        aria-hidden
+        className="mt-1.5 grid size-5 shrink-0 place-items-center rounded-md bg-white/[0.06] font-mono text-[11px] text-muted-foreground"
+      >
         {index + 1}
       </span>
       <TextField

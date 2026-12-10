@@ -1,28 +1,46 @@
-'use client';
-import { Badge } from '@/components/ui/badge';
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
 /**
- * Visual variants of the soft pill. `tinted` keeps the caller's tone fill;
- * `outline` and `dashed` paint the neutral background so the tone classes
- * only need to carry text color (the `border-current` recipe tints the
- * border with the text color automatically).
+ * Visual variants of the soft pill. `tinted` carries the caller's exact fill
+ * and ink; `dashed` adds the dashed border (its color comes from the caller,
+ * as in the design's unknown status); `outline` is a neutral bordered chip.
  */
 const SOFT_PILL_VARIANTS = {
   tinted: '',
-  outline: 'bg-background',
-  dashed: 'bg-background border-dashed',
+  outline: 'border border-current/30 bg-transparent',
+  dashed: 'border border-dashed',
 } as const;
 
 export type SoftPillVariant = keyof typeof SOFT_PILL_VARIANTS;
 
+/**
+ * Pill anatomy per shape, from the task-badges design reference: status and
+ * priority are full-radius pills (`px-2.5 py-0.5`); issue-type tags are
+ * 6px-radius (`py-0.5 pl-1.5 pr-2` — the reference's `rounded-md` on the
+ * default scale; the app theme's `rounded-md` token is 8px, hence pinned).
+ * Both sit on the reference's `text-xs font-semibold` label with a 6px gap.
+ */
+const SOFT_PILL_SHAPES = {
+  pill: 'rounded-full px-2.5 py-0.5',
+  tag: 'rounded-[6px] py-0.5 pr-2 pl-1.5',
+} as const;
+
+export type SoftPillShape = keyof typeof SOFT_PILL_SHAPES;
+
 type SoftPillProps = {
   /** visual treatment — tinted fill, outline, or dashed outline */
   variant?: SoftPillVariant;
-  /** tone classes (fill/text or text-only for outline variants) from the caller's palette */
+  /**
+   * Whether the fill renders. `false` drops the background to transparent
+   * (overriding the caller's tone fill) so only text, glyph and border show.
+   */
+  filled?: boolean;
+  /** corner language — full pill (status, priority) or rounded tag (issue type) */
+  shape?: SoftPillShape;
+  /** tone classes (the design's exact fill/ink hexes) from the caller's palette */
   className?: string;
-  /** leading slot — an icon, a tile, or any small node rendered before the label */
+  /** leading slot — a glyph, tile, or meter rendered before the label */
   leading?: ReactNode;
   /** tooltip text (typically the classification the tone encodes) */
   title?: string;
@@ -31,14 +49,30 @@ type SoftPillProps = {
 
 /**
  * Soft pill — the shared badge primitive for metadata chips (status, priority,
- * type, …). Owns the pill recipe (shape, gap, text size, subtle current-color
- * border); callers supply only the tone classes, the leading slot and the
- * label, so every consumer family stays visually consistent without sharing
- * domain vocabulary.
+ * type, …). Owns the pill recipe (12px/16px semibold label, 6px gap, design
+ * padding/radii); callers supply only the exact tone classes, the leading
+ * glyph and the label.
  */
-export const SoftPill = ({ variant = 'tinted', className, leading, title, children }: SoftPillProps) => (
-  <Badge variant="outline" title={title} className={cn('gap-1.5 border-current/15 text-[11px] font-medium', SOFT_PILL_VARIANTS[variant], className)}>
+export const SoftPill = ({
+  variant = 'tinted',
+  filled = true,
+  shape = 'pill',
+  className,
+  leading,
+  title,
+  children,
+}: SoftPillProps) => (
+  <span
+    title={title}
+    className={cn(
+      'inline-flex w-fit shrink-0 items-center gap-1.5 text-xs font-semibold whitespace-nowrap',
+      SOFT_PILL_VARIANTS[variant],
+      SOFT_PILL_SHAPES[shape],
+      className,
+      filled ? undefined : 'bg-transparent'
+    )}
+  >
     {leading}
     {children}
-  </Badge>
+  </span>
 );

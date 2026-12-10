@@ -1,4 +1,4 @@
-import { Circle, CircleCheck, CircleDashed, LayoutGrid, SquareCheckBig } from 'lucide-react';
+import { Bookmark, Bug, Check, CircleHelp, GitBranch, Plus, Zap } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
 import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_PRIORITY_RANK, TASK_STATUS } from '@/constants/taskCanonical';
 import {
@@ -7,45 +7,64 @@ import {
   STATUS_VALUES,
   TASK_ISSUE_TYPE_TAG,
   TASK_PRIORITY_BARS,
+  TASK_PRIORITY_BAR_INACTIVE_FILL,
   TASK_STATUS_PILL,
-  taskToneClass,
 } from '@/components/tasks/constants/tasks';
 
+// Expected values are the task-badges design reference's dark-pair classes,
+// tile tones and meter fills (the app is dark throughout) — keep them pinned.
 describe('task canonical badge lookups', () => {
-  it('styles every canonical status, with outline variants for todo/unknown', () => {
-    expect(TASK_STATUS_PILL[TASK_STATUS.TODO]).toMatchObject({ variant: 'outline', Icon: Circle });
-    expect(TASK_STATUS_PILL[TASK_STATUS.UNKNOWN]).toMatchObject({ variant: 'dashed', Icon: CircleDashed });
-    expect(TASK_STATUS_PILL[TASK_STATUS.DONE]).toMatchObject({
-      variant: 'tinted',
-      className: taskToneClass('success'),
-      Icon: CircleCheck,
+  it('styles every canonical status with the reference dark tint and variant', () => {
+    expect(TASK_STATUS_PILL[TASK_STATUS.TODO]).toMatchObject({ variant: 'tinted', className: 'bg-gray-800 text-gray-300' });
+    expect(TASK_STATUS_PILL[TASK_STATUS.IN_PROGRESS].className).toBe('bg-blue-900 text-blue-200');
+    expect(TASK_STATUS_PILL[TASK_STATUS.IN_REVIEW].className).toBe('bg-purple-900 text-purple-200');
+    expect(TASK_STATUS_PILL[TASK_STATUS.BLOCKED].className).toBe('bg-red-900 text-red-200');
+    expect(TASK_STATUS_PILL[TASK_STATUS.DONE].className).toBe('bg-green-900 text-green-200');
+    expect(TASK_STATUS_PILL[TASK_STATUS.CANCELLED].className).toBe('bg-gray-800 text-gray-300');
+    expect(TASK_STATUS_PILL[TASK_STATUS.UNKNOWN]).toMatchObject({
+      variant: 'dashed',
+      className: 'border-gray-500 text-gray-300',
     });
-    expect(TASK_STATUS_PILL[TASK_STATUS.IN_PROGRESS].className).toContain('info');
-    expect(TASK_STATUS_PILL[TASK_STATUS.BLOCKED].className).toContain('destructive');
-    expect(TASK_STATUS_PILL[TASK_STATUS.CANCELLED].className).toContain('zinc');
-    expect(TASK_STATUS_PILL[TASK_STATUS.IN_REVIEW].className).toContain('violet');
   });
 
   it('drives the priority meter from TASK_PRIORITY_RANK so meter and sort agree', () => {
     expect(TASK_PRIORITY_BARS).toBe(5);
+    expect(TASK_PRIORITY_BAR_INACTIVE_FILL).toBe('#52525b');
     for (const priority of Object.values(TASK_PRIORITY)) {
       expect(priorityMeter(priority).active).toBe(TASK_PRIORITY_RANK[priority]);
     }
-    expect(priorityMeter(TASK_PRIORITY.HIGHEST)).toMatchObject({ active: 5, activeClassName: 'bg-destructive' });
-    expect(priorityMeter(TASK_PRIORITY.MEDIUM).activeClassName).toBe('bg-warning');
-    expect(priorityMeter(TASK_PRIORITY.LOWEST).activeClassName).toBe('bg-info');
+    expect(priorityMeter(TASK_PRIORITY.HIGHEST)).toMatchObject({ active: 5, activeFill: '#f87171' });
+    expect(priorityMeter(TASK_PRIORITY.HIGH).activeFill).toBe('#fb923c');
+    expect(priorityMeter(TASK_PRIORITY.MEDIUM).activeFill).toBe('#fbbf24');
+    expect(priorityMeter(TASK_PRIORITY.LOW).activeFill).toBe('#38bdf8');
+    expect(priorityMeter(TASK_PRIORITY.LOWEST).activeFill).toBe('#a1a1aa');
     expect(priorityMeter(TASK_PRIORITY.UNKNOWN).active).toBe(0);
   });
 
-  it('gives every canonical issue type a chip tone and a tile', () => {
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.BUG].chipClassName).toContain('destructive');
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.SUBTASK]).toMatchObject({
-      chipClassName: taskToneClass('teal'),
-      tileClassName: 'bg-teal-500',
-      TileIcon: LayoutGrid,
+  it('gives every canonical issue type the reference dark tint, tile and icon', () => {
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.BUG]).toMatchObject({
+      chipClassName: 'bg-red-900 text-gray-100',
+      tileClassName: 'bg-red-600',
+      Icon: Bug,
     });
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.TASK].TileIcon).toBe(SquareCheckBig);
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.UNKNOWN].chipClassName).toContain('zinc');
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.FEATURE].Icon).toBe(Plus);
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.STORY]).toMatchObject({ tileClassName: 'bg-blue-600', Icon: Bookmark });
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.TASK]).toMatchObject({
+      chipClassName: 'bg-gray-800 text-gray-100',
+      tileClassName: 'bg-gray-600',
+      Icon: Check,
+    });
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.EPIC]).toMatchObject({
+      chipClassName: 'bg-purple-900 text-gray-100',
+      tileClassName: 'bg-purple-600',
+      Icon: Zap,
+    });
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.SUBTASK]).toMatchObject({
+      chipClassName: 'bg-teal-900 text-gray-100',
+      tileClassName: 'bg-teal-600',
+      Icon: GitBranch,
+    });
+    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.UNKNOWN].Icon).toBe(CircleHelp);
   });
 
   it('derives the filter-bar status options from the canonical buckets', () => {

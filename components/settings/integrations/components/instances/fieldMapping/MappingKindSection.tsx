@@ -37,9 +37,9 @@ export const MappingKindSection = ({
   onRemove,
   onMove,
 }: MappingKindSectionProps) => (
-  <section aria-label={FIELD_KIND_LABELS[kind]} className="grid gap-1.5">
+  <section aria-label={FIELD_KIND_LABELS[kind]} className="grid gap-2">
     <div className="flex items-center justify-between">
-      <h4 className="text-[12px] font-medium">{FIELD_KIND_LABELS[kind]}</h4>
+      <h4 className="text-[13px] font-semibold">{FIELD_KIND_LABELS[kind]}</h4>
       {canAdd && (
         <Button size="xs" variant="ghost" onClick={() => onAdd(kind)}>
           <Plus size={12} /> {FIELD_MAPPING_COPY.ADD_RULE}
@@ -47,14 +47,14 @@ export const MappingKindSection = ({
       )}
     </div>
     {kindError && (
-      <p role="alert" className="text-[11.5px] text-destructive">
+      <p role="alert" className="text-[12.5px] text-destructive">
         {kindError}
       </p>
     )}
     {rules.length === 0 ? (
-      <p className="text-[11.5px] text-muted-foreground">{FIELD_MAPPING_COPY.EMPTY_SECTION}</p>
+      <p className="text-[12.5px] text-muted-foreground">{FIELD_MAPPING_COPY.EMPTY_SECTION}</p>
     ) : (
-      <div className="grid gap-1">
+      <div className="grid gap-1.5">
         {rules.map((rule, index) => (
           <MappingRuleRow
             // rows are fully controlled (value from the draft, no local

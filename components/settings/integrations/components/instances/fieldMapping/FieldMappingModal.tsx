@@ -10,7 +10,7 @@ import type { InstanceRow } from '../../../types';
 import { FieldMappingEditor } from './FieldMappingEditor';
 import { FieldMappingSkeleton } from './FieldMappingSkeleton';
 
-const MODAL_WIDTH = 'max-w-[560px]! sm:max-w-[560px]!';
+const MODAL_WIDTH = 'max-w-[680px]! sm:max-w-[680px]!';
 
 /**
  * Data-loading shell for the per-instance field-mapping editor

@@ -2,7 +2,13 @@
 import { MeterBars } from '@/components/shared/meter/MeterBars';
 import { SoftPill } from '@/components/shared/pill/SoftPill';
 import { TASK_PRIORITY_LABELS, type CanonicalTaskPriority } from '@/constants/taskCanonical';
-import { badgeLabel, priorityMeter, taskToneClass, TASK_PRIORITY_BARS } from '../../../../constants/tasks';
+import {
+  badgeLabel,
+  priorityMeter,
+  TASK_PRIORITY_BARS,
+  TASK_PRIORITY_BAR_INACTIVE_FILL,
+  TASK_PRIORITY_CHIP_CLASS,
+} from '../../../../constants/tasks';
 
 /**
  * Priority chip (soft pills): a neutral chip whose signal is the shared
@@ -13,22 +19,27 @@ import { badgeLabel, priorityMeter, taskToneClass, TASK_PRIORITY_BARS } from '..
 export const PriorityBadge = ({
   priority,
   canonicalPriority,
+  filled = true,
 }: {
   priority: string;
   canonicalPriority: CanonicalTaskPriority;
+  /** `false` drops the chip fill — meter and label only */
+  filled?: boolean;
 }) => {
   const label = badgeLabel(priority, TASK_PRIORITY_LABELS[canonicalPriority]);
-  const { active, activeClassName } = priorityMeter(canonicalPriority);
+  const { active, activeFill } = priorityMeter(canonicalPriority);
   return (
     <SoftPill
       variant="tinted"
-      className={taskToneClass('neutral')}
+      filled={filled}
+      className={TASK_PRIORITY_CHIP_CLASS}
       title={TASK_PRIORITY_LABELS[canonicalPriority]}
       leading={
         <MeterBars
           total={TASK_PRIORITY_BARS}
           active={active}
-          activeClassName={activeClassName}
+          activeFill={activeFill}
+          inactiveFill={TASK_PRIORITY_BAR_INACTIVE_FILL}
           title={TASK_PRIORITY_LABELS[canonicalPriority]}
         />
       }
