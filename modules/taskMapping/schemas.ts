@@ -5,10 +5,10 @@ import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_STATUS } from '@/constants/taskCan
 import type { TaskFieldMappingConfig } from './types';
 
 /** A pattern may not exceed this many characters (matches provider labels). */
-const TASK_MAPPING_PATTERN_MAX = 64;
+export const TASK_MAPPING_PATTERN_MAX = 64;
 
 /** At most this many rules per field kind. */
-const TASK_MAPPING_RULES_MAX = 50;
+export const TASK_MAPPING_RULES_MAX = 50;
 
 /**
  * Client-safe schemas for per-instance task field mappings

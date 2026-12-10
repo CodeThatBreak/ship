@@ -10,6 +10,7 @@ import { ConnectEmpty } from './components/connect/ConnectEmpty';
 import { ConnectModal } from './components/connect/ConnectModal';
 import { InstanceCard } from './components/instances/InstanceCard';
 import { InstanceList } from './components/instances/InstanceList';
+import { FieldMappingSection } from './components/instances/fieldMapping/FieldMappingSection';
 import { TaskConnectFields } from './components/connect/TaskConnectFields';
 import type { TabProps } from './types';
 
@@ -116,7 +117,9 @@ export function TaskTab({ open, onOpenChange, onError }: TabProps) {
             onTest={runTest}
             onDelete={requestDelete}
             deleting={remove.isPending && remove.variables === i.id}
-          />
+          >
+            <FieldMappingSection kind={PROVIDER_KIND.JIRA} instance={i} isActiveInstance={instances[0]?.id === i.id} />
+          </InstanceCard>
         ))}
       </InstanceList>
 
