@@ -60,6 +60,9 @@ const TASK_VARS = {
   'task.status': 'open',
   'task.priority': 'P2',
   'task.issue_type': 'story',
+  'task.canonical_status': 'todo',
+  'task.canonical_priority': 'medium',
+  'task.canonical_issue_type': 'story',
   'task.repo_url': 'https://git.example.com/repo.git',
 };
 
@@ -142,6 +145,9 @@ const ctx: FlowCtx = {
     status: 'open',
     issueType: 'story',
     priority: 'P2',
+    canonicalStatus: 'todo',
+    canonicalIssueType: 'story',
+    canonicalPriority: 'medium',
   },
   repo: { defaultBranch: 'main', localPath: '/tmp/fixture-hub' },
 } as unknown as FlowCtx;

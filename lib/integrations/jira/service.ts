@@ -5,6 +5,7 @@ import { baseUrlOverrideRequiresToken } from '../instanceCredentialPolicy';
 import { truncateUpstreamBody } from '../../engine/ports/utils/upstreamErrorText';
 import type { JiraInstanceStore, JiraInstanceMeta } from '../../db/stores/jiraInstanceStore';
 import { type JiraInstance } from '../../db/rows';
+import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
 import { jiraAuthHeaders, jiraAuthModeForInstance, jiraMyselfPath, type JiraAuthMode } from './apiProfile';
 import { JIRA_HTTP_TIMEOUT_MS } from './constants';
 
@@ -66,10 +67,20 @@ export class JiraService {
     return this.instances.add(input);
   }
 
-  /** Update by id; a blank/absent token or email keeps the stored one. */
+  /**
+   * Update by id; a blank/absent token or email keeps the stored one.
+   * `fieldMappings` rides along when present — absent keeps the stored rules,
+   * null clears them (defaults-only mapping).
+   */
   async updateInstance(
     id: string,
-    input: { name?: string | null; baseUrl?: string; email?: string; token?: string }
+    input: {
+      name?: string | null;
+      baseUrl?: string;
+      email?: string;
+      token?: string;
+      fieldMappings?: TaskFieldMappingConfig | null;
+    }
   ): Promise<void> {
     const existing = await this.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);

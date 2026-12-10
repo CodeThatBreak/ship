@@ -134,6 +134,9 @@ describe('FlowContextHelper.taskPromptVars — the full task vocabulary', () => 
         status: 'open',
         issueType: 'bug',
         priority: 'P1',
+        canonicalStatus: 'todo',
+        canonicalIssueType: 'bug',
+        canonicalPriority: 'high',
         repoUrl: 'https://git.example.com/repo.git',
       })
     );
@@ -148,11 +151,25 @@ describe('FlowContextHelper.taskPromptVars — the full task vocabulary', () => 
     expect(vars['task.description']).toContain(UNTRUSTED_DATA_NOTE);
     expect(vars['task.description']).toContain('<untrusted-data source="task description">');
     expect(vars['task.description']).toContain('a provider description');
+    // the canonical vars carry the classification; the verbatim vars stay verbatim
+    expect(vars['task.status']).toBe('open');
+    expect(vars['task.canonical_status']).toBe('todo');
+    expect(vars['task.canonical_priority']).toBe('high');
+    expect(vars['task.canonical_issue_type']).toBe('bug');
   });
 
   it('renders nullable row fields as empty strings', () => {
     const vars = new FlowContextHelper().taskPromptVars(
-      taskCtx({ description: null, status: null, issueType: null, priority: null, repoUrl: null })
+      taskCtx({
+        description: null,
+        status: null,
+        issueType: null,
+        priority: null,
+        canonicalStatus: 'unknown',
+        canonicalIssueType: 'unknown',
+        canonicalPriority: 'unknown',
+        repoUrl: null,
+      })
     );
 
     expect(vars['task.description']).toBe('');
@@ -160,6 +177,10 @@ describe('FlowContextHelper.taskPromptVars — the full task vocabulary', () => 
     expect(vars['task.issue_type']).toBe('');
     expect(vars['task.priority']).toBe('');
     expect(vars['task.repo_url']).toBe('');
+    // canonical values are never null — an unmapped task resolves to 'unknown'
+    expect(vars['task.canonical_status']).toBe('unknown');
+    expect(vars['task.canonical_priority']).toBe('unknown');
+    expect(vars['task.canonical_issue_type']).toBe('unknown');
   });
 });
 

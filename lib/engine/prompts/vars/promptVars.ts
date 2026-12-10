@@ -78,6 +78,33 @@ export const PROMPT_VARS = {
     required: false,
     internal: false,
   },
+  'task.canonical_status': {
+    name: 'task.canonical_status',
+    label: 'Canonical status',
+    description:
+      "The task's status mapped into the canonical vocabulary (todo, in_progress, in_review, blocked, done, cancelled, unknown) — task.status keeps the provider's verbatim label.",
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.canonical_priority': {
+    name: 'task.canonical_priority',
+    label: 'Canonical priority',
+    description:
+      "The task's priority mapped into the canonical vocabulary (lowest, low, medium, high, highest, unknown) — task.priority keeps the provider's verbatim label.",
+    group: 'task',
+    required: false,
+    internal: false,
+  },
+  'task.canonical_issue_type': {
+    name: 'task.canonical_issue_type',
+    label: 'Canonical issue type',
+    description:
+      "The ticket type mapped into the canonical vocabulary (bug, feature, story, task, epic, subtask, unknown) — task.issue_type keeps the provider's verbatim label.",
+    group: 'task',
+    required: false,
+    internal: false,
+  },
   'task.repo_url': {
     name: 'task.repo_url',
     label: 'Task repo URL',
@@ -227,6 +254,9 @@ export const TASK_PROMPT_VAR_NAMES = [
   'task.status',
   'task.priority',
   'task.issue_type',
+  'task.canonical_status',
+  'task.canonical_priority',
+  'task.canonical_issue_type',
   'task.repo_url',
 ] as const satisfies readonly PromptVarName[];
 

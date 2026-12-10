@@ -285,6 +285,9 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       'task.status': 'open',
       'task.priority': 'P2',
       'task.issue_type': 'story',
+      'task.canonical_status': 'todo',
+      'task.canonical_priority': 'medium',
+      'task.canonical_issue_type': 'story',
       'task.repo_url': 'https://git.example.com/repo.git',
     };
     const ctxHelper = {

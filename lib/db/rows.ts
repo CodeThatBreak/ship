@@ -27,6 +27,8 @@ import {
   PLAN_STEP_STATUSES,
   RUN_STATUSES,
 } from './constants/rowStatuses';
+import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_STATUS } from '@/constants/taskCanonical';
+import { TaskFieldMappingConfigSchema } from '@/modules/taskMapping/schemas';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 /** ISO 8601 timestamp string (raw queries surface timestamptz as Date — callers alias and convert). */
@@ -51,9 +53,18 @@ export const TaskRow = z.object({
   key: z.string(),
   summary: z.string(),
   description: z.string().nullable(),
+  // Verbatim provider labels — never read as canonical values (the
+  // CanonicalTask* union types make that a compile error; see
+  // constants/taskCanonical.ts).
   status: z.string().nullable(),
   issueType: z.string().nullable(),
   priority: z.string().nullable(),
+  // Canonical classification (docs/canonical-task-fields-plan.md): validated
+  // strings over the canonical vocabulary, NOT NULL DEFAULT 'unknown' in the
+  // DB — every materialized row carries a canonical value.
+  canonicalStatus: z.enum(Object.values(TASK_STATUS)),
+  canonicalPriority: z.enum(Object.values(TASK_PRIORITY)),
+  canonicalIssueType: z.enum(Object.values(TASK_ISSUE_TYPE)),
   repoUrl: z.string().nullable(),
   parentKey: z.string().nullable(),
   externalUrl: z.string().nullable(),
@@ -71,7 +82,9 @@ export type TaskRow = z.infer<typeof TaskRow>;
  *
  * The common columns carry everything the engine hydrates; the `fields`
  * JSONB payload stays available for providers that need provider-specific
- * extras (Q11: JSONB payload keys are camelCase).
+ * extras (Q11: JSONB payload keys are camelCase). Naming rule: `status` /
+ * `priority` / `issueType` are provider-verbatim; the `canonical*`-prefixed
+ * fields carry the canonical vocabulary.
  */
 export const Task = TaskRow.transform(t => ({
   id: t.id,
@@ -81,6 +94,9 @@ export const Task = TaskRow.transform(t => ({
   status: t.status,
   issueType: t.issueType,
   priority: t.priority,
+  canonicalStatus: t.canonicalStatus,
+  canonicalPriority: t.canonicalPriority,
+  canonicalIssueType: t.canonicalIssueType,
   repoUrl: t.repoUrl,
   parentKey: t.parentKey,
   externalUrl: t.externalUrl,
@@ -299,6 +315,15 @@ export const JiraInstanceRow = z.object({
   baseUrl: z.string(),
   email: z.string(),
   token: z.string(),
+  /**
+   * Per-instance task field-mapping rules (JSONB, nullable — no user rules
+   * means provider defaults only), narrowed through the shared
+   * `TaskFieldMappingConfigSchema` per the JSONB-validator coordination rule.
+   * Written only through the validated instance PATCH boundary, so a payload
+   * that no longer parses is a hand-edit/corruption case — the strict
+   * `jsonCol` behavior of the neighboring JSONB columns applies.
+   */
+  fieldMappings: jsonCol(TaskFieldMappingConfigSchema),
   createdAt: isoTs,
 });
 export type JiraInstanceRow = z.infer<typeof JiraInstanceRow>;

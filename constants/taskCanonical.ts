@@ -119,3 +119,19 @@ export const TASK_STATUS_BUCKET = {
   [TASK_STATUS.DONE]: TASK_BUCKETS.DONE,
   [TASK_STATUS.CANCELLED]: TASK_BUCKETS.DONE,
 } as const satisfies Partial<Record<CanonicalTaskStatus, CanonicalTaskBucket>>;
+
+/**
+ * Issue types that branch off `feature/` rather than `bugfix/` — the
+ * canonical replacement for the BranchNamer's old `/story|feature|task|epic/`
+ * regex, so branch naming and the mapping vocabulary can never drift.
+ */
+export const FEATURE_BRANCH_ISSUE_TYPES: readonly CanonicalTaskIssueType[] = [
+  TASK_ISSUE_TYPE.STORY,
+  TASK_ISSUE_TYPE.FEATURE,
+  TASK_ISSUE_TYPE.TASK,
+  TASK_ISSUE_TYPE.EPIC,
+];
+
+/** Type guard for canonical bucket values (the Jira `statusCategory` filter vocabulary). */
+export const isCanonicalTaskBucket = (value: string): value is CanonicalTaskBucket =>
+  (Object.values(TASK_BUCKETS) as readonly string[]).includes(value);

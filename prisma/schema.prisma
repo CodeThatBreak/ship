@@ -145,6 +145,12 @@ model Task {
   status      String?
   issueType   String?  @map("issue_type")
   priority    String?
+  // Canonical vocabulary (docs/canonical-task-fields-plan.md): the plain
+  // columns above stay provider-verbatim; these additive columns carry the
+  // canonical classification, defaulted and backfilled to 'unknown'.
+  canonicalStatus    String @default("unknown") @map("canonical_status")
+  canonicalPriority  String @default("unknown") @map("canonical_priority")
+  canonicalIssueType String @default("unknown") @map("canonical_issue_type")
   repoUrl     String?  @map("repo_url")
   parentKey   String?  @map("parent_key")
   externalUrl String?  @map("external_url")
@@ -442,6 +448,11 @@ model JiraInstance {
   baseUrl   String   @unique @map("base_url")
   email     String
   token     String
+  // Per-instance task field-mapping rules (docs/canonical-task-fields-plan.md);
+  // null = no user rules (provider defaults only). Rules share the instance's
+  // lifecycle; validated at the boundary by TaskFieldMappingConfigSchema via
+  // lib/db/rows.ts.
+  fieldMappings Json?    @map("field_mappings")
   createdAt DateTime @map("created_at") @db.Timestamptz
 
   @@map("jira_instances")

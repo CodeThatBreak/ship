@@ -2,6 +2,8 @@ import 'server-only';
 
 import { z } from 'zod';
 
+import { TaskFieldMappingConfigSchema } from '@/modules/taskMapping/schemas';
+
 const httpsBaseUrl = z
   .string()
   .trim()
@@ -67,6 +69,13 @@ export const taskInstancePatchBodySchema = z.object({
   baseUrl: httpsBaseUrl.optional(),
   email: z.string().optional(),
   token: z.string().optional(),
+  /**
+   * Per-instance task field-mapping rules (docs/canonical-task-fields-plan.md)
+   * — validated against the shared schema; nullable to allow clearing the
+   * rules back to defaults-only. Only providers with a mapping surface
+   * consume it.
+   */
+  fieldMappings: TaskFieldMappingConfigSchema.nullable().optional(),
 });
 
 export const taskInstanceTestBodySchema = z.object({

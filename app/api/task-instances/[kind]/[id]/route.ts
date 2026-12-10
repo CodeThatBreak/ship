@@ -19,11 +19,21 @@ export const PATCH = async (req: Request, { params }: { params: Promise<{ kind: 
     if (nextBase) {
       await validateTaskInstanceBaseUrl(() => store.instances(), id, nextBase);
     }
+    // fieldMappings only reaches providers with a mapping surface — anything
+    // else would silently swallow the user's rules, so reject instead.
+    const supportsFieldMappings = typeof store.getFieldMappings === 'function';
+    if (body.fieldMappings !== undefined && !supportsFieldMappings) {
+      return NextResponse.json(
+        { error: `task provider ${kind} does not support field mappings` },
+        { status: 400 }
+      );
+    }
     await store.updateInstance(id, {
       name: body.name,
       baseUrl: body.baseUrl,
       email: body.email,
       token: body.token,
+      fieldMappings: supportsFieldMappings ? body.fieldMappings : undefined,
     });
     return NextResponse.json({ ok: true });
   } catch (err: unknown) {

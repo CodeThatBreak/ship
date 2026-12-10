@@ -23,21 +23,25 @@ vi.mock('@/hooks/api/utils/apiClient', () => ({
 
 const { apiGet } = await import('@/hooks/api/utils/apiClient');
 
-const task = (overrides: Partial<LiveTask> = {}): LiveTask => ({
-  type: 'jira',
-  id: '1',
-  key: 'DEV-1',
-  summary: 'Fix feed',
-  description: '',
-  status: 'Open',
-  issueType: 'Task',
-  priority: 'Medium',
-  externalUrl: 'https://jira.example/DEV-1',
-  parentKey: '',
-  fields: {},
-  raw: {},
-  ...overrides,
-});
+const task = (overrides: Partial<LiveTask> = {}): LiveTask =>
+  ({
+    type: 'jira',
+    id: '1',
+    key: 'DEV-1',
+    summary: 'Fix feed',
+    description: '',
+    status: 'Open',
+    issueType: 'Task',
+    priority: 'Medium',
+    canonicalStatus: 'todo',
+    canonicalPriority: 'medium',
+    canonicalIssueType: 'task',
+    externalUrl: 'https://jira.example/DEV-1',
+    parentKey: '',
+    fields: {},
+    raw: {},
+    ...overrides,
+  }) as LiveTask;
 
 function wrapper({ children }: { children: ReactNode }) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
