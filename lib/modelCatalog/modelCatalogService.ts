@@ -55,6 +55,15 @@ export class ModelCatalogService {
     const catalogList = [...raw.values()];
     const source = catalogList.length ? 'catalog' : 'fallback';
     const models = catalogList.length ? catalogList.map(m => m.id) : [...port.fallbackModels];
+    if (source === 'fallback') {
+      // synthesize id-only catalog rows so pickers (which read `catalog`)
+      // still offer the built-in models when the catalog is unreachable;
+      // "auto" stays models-list-only — it means "no pick", not a model row
+      for (const id of models) {
+        if (id === 'auto') continue;
+        catalogList.push({ id, displayName: id, aliases: [], parameters: [], variants: [] });
+      }
+    }
     const currentDefault = await this.defaultModelSpec();
     const parsedDefault = parseModelSpec(currentDefault);
     const defaultChoice = parsedDefault

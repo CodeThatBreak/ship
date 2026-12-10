@@ -1,38 +1,44 @@
 'use client';
 import { useCallback, useMemo } from 'react';
+import { composeModelChoice, parseModelSpec } from '@/lib/modelSpec';
+import type { ModelChoice } from '@/types/modelSpec';
 import type { Settings } from '../../context';
 import { useModels } from '@/components/chat/hooks/useModels';
 import { usePatchSettings } from './usePatchSettings';
 
 /**
- * The default-model select. `defaultModel` arrives from the API normalized —
- * no bracket params — and matching rows are normalized by the DB migration;
- * when the catalog is unreachable the stored default is still kept selectable
- * by prepending it to the fallback list.
+ * The default-model pick. The stored spec ("<id>[param=value,…]") is parsed
+ * into a structured choice so the selector can edit the model AND its
+ * parameters; saves compose it back to the wire spec (empty = account
+ * default). `source` carries the catalog health for the fallback note.
  */
 export function useDefaultModel(settings: Settings) {
   const models = useModels();
   const patch = usePatchSettings();
   const { mutate } = patch;
 
-  const { options, stored, source } = useMemo(() => {
-    const list = models?.models ?? [];
-    const base = (settings.defaultModel ?? '').trim();
-    // catalog fallback (same semantics as before): keep the stored default
-    // selectable even when the model list can't show it
-    return {
-      options: base && !list.includes(base) ? [base, ...list] : list,
-      stored: base || null,
-      source: models?.source ?? null,
-    };
+  const { choice, source } = useMemo(() => {
+    const parsed = parseModelSpec(settings.defaultModel);
+    const choice: ModelChoice | null = parsed
+      ? {
+          id: parsed.id,
+          ...(parsed.params?.length
+            ? { params: Object.fromEntries(parsed.params.map(p => [p.id, p.value])) }
+            : {}),
+        }
+      : null;
+    return { choice, source: models?.source ?? null };
   }, [models, settings.defaultModel]);
 
   const save = useCallback(
-    (value: string | null, handlers?: { onSuccess?: () => void; onError?: (e: Error) => void }) => {
-      mutate({ defaultModel: value ?? '' }, handlers);
+    (
+      value: ModelChoice | null,
+      handlers?: { onSuccess?: () => void; onError?: (e: Error) => void }
+    ) => {
+      mutate({ defaultModel: composeModelChoice(value) }, handlers);
     },
     [mutate]
   );
 
-  return { options, stored, source, save, isPending: patch.isPending };
+  return { choice, source, save, isPending: patch.isPending };
 }

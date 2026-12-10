@@ -41,7 +41,12 @@ export default function ModelSelector({
   // nothing picked = the account's default model; resolve it (id + params)
   // so the menu preselects that model instead of a vague "account default"
   const valueId = value?.id || data?.defaultChoice?.id || data?.default || '';
-  const valueParams = React.useMemo(() => value?.params ?? data?.defaultChoice?.params ?? {}, [value, data]);
+  // explicit params of the picked model only — the catalog default's params
+  // belong to the default model and must not leak into a different pick
+  const valueParams = React.useMemo(
+    () => value?.params ?? (value ? {} : (data?.defaultChoice?.params ?? {})),
+    [value, data]
+  );
 
   const options = React.useMemo<CatalogModel[]>(
     () =>

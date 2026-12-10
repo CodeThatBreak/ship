@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { Cpu } from 'lucide-react';
 import type { Settings } from '../../context';
 import { Card } from '@/components/ui/card';
+import type { ModelChoice } from '@/types/modelSpec';
 import { useDefaultMode } from '../hooks/useDefaultMode';
 import { useDefaultModel } from '../hooks/useDefaultModel';
 import { DefaultModelFields } from './DefaultModelFields';
@@ -40,7 +41,7 @@ export function ExecutionSection({ settings, onError }: { settings: Settings; on
     [saveModeValue, onError]
   );
   const saveModel = useCallback(
-    (value: string | null) => {
+    (value: ModelChoice | null) => {
       saveModelHook(value, {
         onSuccess: () => onError(null),
         onError: e => onError(e.message),
@@ -63,8 +64,7 @@ export function ExecutionSection({ settings, onError }: { settings: Settings; on
         />
         <div className="border-t border-border pt-4">
           <DefaultModelFields
-            options={model.options}
-            stored={model.stored}
+            choice={model.choice}
             source={model.source}
             saving={model.isPending}
             onSave={saveModel}
