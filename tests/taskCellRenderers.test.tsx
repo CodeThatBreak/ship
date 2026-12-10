@@ -5,9 +5,9 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { MeterBars } from '@/components/shared/meter/MeterBars';
 import { SoftPill } from '@/components/shared/pill/SoftPill';
-import { StatusBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/StatusBadge';
-import { PriorityBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/PriorityBadge';
-import { TypeBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/TypeBadge';
+import { PriorityBadge } from '@/components/shared/task/components/priority/components/PriorityBadge';
+import { StatusBadge } from '@/components/shared/task/components/status/components/StatusBadge';
+import { TaskTypeBadge } from '@/components/shared/task/components/type/components/TaskTypeBadge';
 import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_STATUS } from '@/constants/taskCanonical';
 
 describe('SoftPill', () => {
@@ -92,7 +92,7 @@ describe('task cell renderers (soft pills)', () => {
   });
 
   it('renders the issue-type tile with the verbatim label', () => {
-    const { container } = render(<TypeBadge issueType="Bug" canonicalIssueType={TASK_ISSUE_TYPE.BUG} />);
+    const { container } = render(<TaskTypeBadge issueType="Bug" canonicalIssueType={TASK_ISSUE_TYPE.BUG} />);
     expect(screen.getByText('Bug')).toBeInTheDocument();
     expect(container.querySelector('span.bg-red-600')).not.toBeNull();
   });

@@ -1,7 +1,7 @@
 import type { LiveTask } from '@/types/tasks';
-import { PriorityBadge } from '../../components/tasksView/components/cellRenderers/PriorityBadge';
-import { StatusBadge } from '../../components/tasksView/components/cellRenderers/StatusBadge';
-import { TypeBadge } from '../../components/tasksView/components/cellRenderers/TypeBadge';
+import { PriorityBadge } from '@/components/shared/task/components/priority/components/PriorityBadge';
+import { TaskTypeBadge } from '@/components/shared/task/components/type/components/TaskTypeBadge';
+import { StatusBadge } from '@/components/shared/task/components/status/components/StatusBadge';
 import { TypeChip } from './TypeChip';
 
 /** Compact task context for the build form: key link, summary, then the soft pills. */
@@ -15,7 +15,7 @@ export function BuildTaskSummary({ task }: { task: LiveTask }) {
       <p className="m-0 text-[14px] font-semibold text-foreground">{task.summary}</p>
       <div className="flex flex-wrap items-center gap-2">
         <StatusBadge status={task.status} canonicalStatus={task.canonicalStatus} />
-        <TypeBadge issueType={task.issueType} canonicalIssueType={task.canonicalIssueType} />
+        <TaskTypeBadge issueType={task.issueType} canonicalIssueType={task.canonicalIssueType} />
       </div>
     </div>
   );

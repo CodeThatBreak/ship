@@ -241,7 +241,7 @@ the canonical label is the fallback text.
 | `unknown` | White bg, **dotted** grey border, grey text | Dotted circle → `CircleDashed` (already used in this repo) |
 
 Today's leading dot (`size-1.5 rounded-full bg-current` in
-[`StatusBadge.tsx`](../components/tasks/components/tasksView/components/cellRenderers/StatusBadge.tsx))
+[`StatusBadge.tsx`](../components/shared/task/components/status/components/StatusBadge.tsx))
 is replaced by the icon. The exact glyph for `in_progress`/`in_review` is an
 implementation-time pick — the image is authoritative; a small custom SVG is
 preferred over a wrong-looking stock icon.

@@ -1,35 +1,35 @@
-import { Bookmark, Bug, Check, CircleHelp, GitBranch, Plus, Zap } from 'lucide-react';
+import { Bookmark, Bug, Check, CircleHelp, DiagramFlowVertical, Plus, Zap } from 'lucide-react';
 import { describe, expect, it } from 'vitest';
-import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_PRIORITY_RANK, TASK_STATUS } from '@/constants/taskCanonical';
+import { badgeLabel } from '@/components/shared/pill/badgeLabel';
+import { statusPillVariants } from '@/components/shared/task/components/status/constants/statusVariants';
+import { TASK_TYPE_ICONS } from '@/components/shared/task/components/type/constants/taskTypeIcons';
+import { taskTypeChipVariants, taskTypeTileVariants } from '@/components/shared/task/components/type/constants/taskTypeVariants';
 import {
-  badgeLabel,
   priorityMeter,
-  STATUS_VALUES,
-  TASK_ISSUE_TYPE_TAG,
   TASK_PRIORITY_BARS,
   TASK_PRIORITY_BAR_INACTIVE_FILL,
-  TASK_STATUS_PILL,
-} from '@/components/tasks/constants/tasks';
+} from '@/components/shared/task/components/priority/constants/priorityMeter';
+import { TASK_PRIORITY_CHIP_CLASS } from '@/components/shared/task/components/priority/constants/priorityChip';
+import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_PRIORITY_RANK, TASK_STATUS } from '@/constants/taskCanonical';
+import { STATUS_VALUES } from '@/components/tasks/constants/tasks';
 
 // Expected values are the task-badges design reference's dark-pair classes,
 // tile tones and meter fills (the app is dark throughout) — keep them pinned.
 describe('task canonical badge lookups', () => {
   it('styles every canonical status with the reference dark tint and variant', () => {
-    expect(TASK_STATUS_PILL[TASK_STATUS.TODO]).toMatchObject({ variant: 'tinted', className: 'bg-gray-800 text-gray-300' });
-    expect(TASK_STATUS_PILL[TASK_STATUS.IN_PROGRESS].className).toBe('bg-blue-900 text-blue-200');
-    expect(TASK_STATUS_PILL[TASK_STATUS.IN_REVIEW].className).toBe('bg-purple-900 text-purple-200');
-    expect(TASK_STATUS_PILL[TASK_STATUS.BLOCKED].className).toBe('bg-red-900 text-red-200');
-    expect(TASK_STATUS_PILL[TASK_STATUS.DONE].className).toBe('bg-green-900 text-green-200');
-    expect(TASK_STATUS_PILL[TASK_STATUS.CANCELLED].className).toBe('bg-gray-800 text-gray-300');
-    expect(TASK_STATUS_PILL[TASK_STATUS.UNKNOWN]).toMatchObject({
-      variant: 'dashed',
-      className: 'border-gray-500 text-gray-300',
-    });
+    expect(statusPillVariants({ status: TASK_STATUS.TODO })).toBe('bg-gray-800 text-gray-300');
+    expect(statusPillVariants({ status: TASK_STATUS.IN_PROGRESS })).toBe('bg-blue-900 text-blue-200');
+    expect(statusPillVariants({ status: TASK_STATUS.IN_REVIEW })).toBe('bg-purple-900 text-purple-200');
+    expect(statusPillVariants({ status: TASK_STATUS.BLOCKED })).toBe('bg-red-900 text-red-200');
+    expect(statusPillVariants({ status: TASK_STATUS.DONE })).toBe('bg-green-900 text-green-200');
+    expect(statusPillVariants({ status: TASK_STATUS.CANCELLED })).toBe('bg-gray-800 text-gray-300');
+    expect(statusPillVariants({ status: TASK_STATUS.UNKNOWN })).toBe('border-gray-500 text-gray-300');
   });
 
   it('drives the priority meter from TASK_PRIORITY_RANK so meter and sort agree', () => {
     expect(TASK_PRIORITY_BARS).toBe(5);
     expect(TASK_PRIORITY_BAR_INACTIVE_FILL).toBe('#52525b');
+    expect(TASK_PRIORITY_CHIP_CLASS).toBe('bg-gray-800 text-gray-100');
     for (const priority of Object.values(TASK_PRIORITY)) {
       expect(priorityMeter(priority).active).toBe(TASK_PRIORITY_RANK[priority]);
     }
@@ -42,29 +42,22 @@ describe('task canonical badge lookups', () => {
   });
 
   it('gives every canonical issue type the reference dark tint, tile and icon', () => {
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.BUG]).toMatchObject({
-      chipClassName: 'bg-red-900 text-gray-100',
-      tileClassName: 'bg-red-600',
-      Icon: Bug,
-    });
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.FEATURE].Icon).toBe(Plus);
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.STORY]).toMatchObject({ tileClassName: 'bg-blue-600', Icon: Bookmark });
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.TASK]).toMatchObject({
-      chipClassName: 'bg-gray-800 text-gray-100',
-      tileClassName: 'bg-gray-600',
-      Icon: Check,
-    });
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.EPIC]).toMatchObject({
-      chipClassName: 'bg-purple-900 text-gray-100',
-      tileClassName: 'bg-purple-600',
-      Icon: Zap,
-    });
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.SUBTASK]).toMatchObject({
-      chipClassName: 'bg-teal-900 text-gray-100',
-      tileClassName: 'bg-teal-600',
-      Icon: GitBranch,
-    });
-    expect(TASK_ISSUE_TYPE_TAG[TASK_ISSUE_TYPE.UNKNOWN].Icon).toBe(CircleHelp);
+    expect(taskTypeChipVariants({ type: TASK_ISSUE_TYPE.BUG })).toBe('bg-red-900 text-gray-100');
+    expect(taskTypeTileVariants({ type: TASK_ISSUE_TYPE.BUG })).toContain('bg-red-600');
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.BUG]).toBe(Bug);
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.FEATURE]).toBe(Plus);
+    expect(taskTypeTileVariants({ type: TASK_ISSUE_TYPE.STORY })).toContain('bg-blue-600');
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.STORY]).toBe(Bookmark);
+    expect(taskTypeChipVariants({ type: TASK_ISSUE_TYPE.TASK })).toBe('bg-gray-800 text-gray-100');
+    expect(taskTypeTileVariants({ type: TASK_ISSUE_TYPE.TASK })).toContain('bg-gray-600');
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.TASK]).toBe(Check);
+    expect(taskTypeChipVariants({ type: TASK_ISSUE_TYPE.EPIC })).toBe('bg-purple-900 text-gray-100');
+    expect(taskTypeTileVariants({ type: TASK_ISSUE_TYPE.EPIC })).toContain('bg-purple-600');
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.EPIC]).toBe(Zap);
+    expect(taskTypeChipVariants({ type: TASK_ISSUE_TYPE.SUBTASK })).toBe('bg-teal-900 text-gray-100');
+    expect(taskTypeTileVariants({ type: TASK_ISSUE_TYPE.SUBTASK })).toContain('bg-teal-600');
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.SUBTASK]).toBe(DiagramFlowVertical);
+    expect(TASK_TYPE_ICONS[TASK_ISSUE_TYPE.UNKNOWN]).toBe(CircleHelp);
   });
 
   it('derives the filter-bar status options from the canonical buckets', () => {

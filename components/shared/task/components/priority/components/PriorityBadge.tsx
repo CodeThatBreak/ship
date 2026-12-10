@@ -1,14 +1,10 @@
 'use client';
 import { MeterBars } from '@/components/shared/meter/MeterBars';
 import { SoftPill } from '@/components/shared/pill/SoftPill';
+import { badgeLabel } from '@/components/shared/pill/badgeLabel';
 import { TASK_PRIORITY_LABELS, type CanonicalTaskPriority } from '@/constants/taskCanonical';
-import {
-  badgeLabel,
-  priorityMeter,
-  TASK_PRIORITY_BARS,
-  TASK_PRIORITY_BAR_INACTIVE_FILL,
-  TASK_PRIORITY_CHIP_CLASS,
-} from '../../../../constants/tasks';
+import { TASK_PRIORITY_CHIP_CLASS } from '../constants/priorityChip';
+import { priorityMeter, TASK_PRIORITY_BARS, TASK_PRIORITY_BAR_INACTIVE_FILL } from '../constants/priorityMeter';
 
 /**
  * Priority chip (soft pills): a neutral chip whose signal is the shared

@@ -1,10 +1,10 @@
 'use client';
 import { SummaryCell } from '@/components/shared/tableScreen/cells/SummaryCell';
 import type { TableScreenColumn } from '@/components/shared/tableScreen/types';
-import { PriorityBadge } from '../components/cellRenderers/PriorityBadge';
-import { StatusBadge } from '../components/cellRenderers/StatusBadge';
+import { PriorityBadge } from '@/components/shared/task/components/priority/components/PriorityBadge';
+import { TaskTypeBadge } from '@/components/shared/task/components/type/components/TaskTypeBadge';
+import { StatusBadge } from '@/components/shared/task/components/status/components/StatusBadge';
 import { TaskIdCell } from '../components/cellRenderers/TaskIdCell';
-import { TypeBadge } from '../components/cellRenderers/TypeBadge';
 import { BuildTaskButton } from '../components/cellRenderers/BuildTaskButton';
 import { TASK_UI_ACTION } from '../constants/action';
 import type { TaskUiAction } from '../types/action';
@@ -15,7 +15,9 @@ import type { TaskTableRow } from '../types';
  * Summary | Type | Status | Priority | actions (start build). The type,
  * status and priority pills render in their unfilled variant here (glyph +
  * label only); filled pills appear in the build summary and mapping preview. Standard
- * cells (summary) come from the shared table-screen cells; task-specific
+ * cells (summary) come from the shared table-screen cells; the type, status
+ * and priority pills come from the shared task badges
+ * (`components/shared/task/components/*`), and the remaining task-specific
  * renderers live in `../components/cellRenderers`. All intents dispatch
  * through the screen's single `onAction`.
  */
@@ -53,7 +55,7 @@ export function taskColumns(
       header: 'Type',
       skeletonClassName: 'w-20',
       cellRenderer: ({ row: { task } }) => (
-        <TypeBadge issueType={task.issueType} canonicalIssueType={task.canonicalIssueType} />
+        <TaskTypeBadge issueType={task.issueType} canonicalIssueType={task.canonicalIssueType} />
       ),
     },
     {

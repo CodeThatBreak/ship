@@ -9,9 +9,9 @@ import { cn } from '@/lib/utils';
 import { CANONICAL_LABELS_BY_KIND, FIELD_MAPPING_COPY } from '@/components/settings/integrations/constants/fieldMapping';
 import type { TaskFieldKind, TaskMappingRule } from '@/modules/taskMapping/types';
 import type { CanonicalTaskIssueType, CanonicalTaskPriority, CanonicalTaskStatus } from '@/constants/taskCanonical';
-import { StatusBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/StatusBadge';
-import { PriorityBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/PriorityBadge';
-import { TypeBadge } from '@/components/tasks/components/tasksView/components/cellRenderers/TypeBadge';
+import { PriorityBadge } from '@/components/shared/task/components/priority/components/PriorityBadge';
+import { StatusBadge } from '@/components/shared/task/components/status/components/StatusBadge';
+import { TaskTypeBadge } from '@/components/shared/task/components/type/components/TaskTypeBadge';
 import type { MappingRuleErrors } from '@/components/settings/integrations/utils/fieldMappingValidation';
 
 /** One ordered rule row, styled like the group-by level rows: drag grip (the
@@ -111,5 +111,5 @@ const CanonicalOptionPreview = ({ kind, value, labelText }: { kind: TaskFieldKin
   if (kind === 'priority') {
     return <PriorityBadge priority={labelText} canonicalPriority={value as CanonicalTaskPriority} filled={false} />;
   }
-  return <TypeBadge issueType={labelText} canonicalIssueType={value as CanonicalTaskIssueType} filled={false} />;
+  return <TaskTypeBadge issueType={labelText} canonicalIssueType={value as CanonicalTaskIssueType} filled={false} />;
 };
