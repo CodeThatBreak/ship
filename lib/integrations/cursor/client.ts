@@ -65,11 +65,12 @@ export class CursorClient {
     return { agent: { id: started.agentId }, run: { id: started.runId } };
   }
 
-  async followUp(agentId: string, prompt: string, mode?: 'agent' | 'plan') {
+  async followUp(agentId: string, prompt: string, mode?: 'agent' | 'plan', model?: string) {
     const started = await cursorAgent.createRun({
       prompt,
       mode,
       resumeAgentId: agentId,
+      model: this.modelSelection(model),
     });
     return { run: { id: started.runId } };
   }

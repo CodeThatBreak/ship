@@ -29,9 +29,10 @@ export class CursorCloudAgentPort implements AgentPort {
   readonly rateOverrides = CURSOR_RATE_OVERRIDES;
 
   async start(spec: AgentStartSpec): Promise<AgentStarted> {
-    // Follow-up runs inherit the agent's model.
+    // Follow-up runs carry the runner-resolved model (per-run pick → settings
+    // default); an unset model leaves the agent's own model in place.
     if (spec.followUpOn) {
-      const r = await cursorClient.followUp(spec.followUpOn, spec.prompt, spec.mode);
+      const r = await cursorClient.followUp(spec.followUpOn, spec.prompt, spec.mode, spec.model ?? undefined);
       return { agentId: spec.followUpOn, runId: r.run.id as string };
     }
     // spec.settingSources is intentionally NOT forwarded: per the SDK, cloud

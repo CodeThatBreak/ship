@@ -6,7 +6,6 @@ import { composeModelChoice } from '@/lib/modelSpec';
 import type { ModelChoice } from '@/types/modelSpec';
 import type { FeedEvent } from '@/components/chat/timeline';
 import type { FlowData, Node } from '@/types/flow';
-import { EXECUTION_MODE_LOCAL, LOCAL_MODE_MODEL } from '../../../constants/execution';
 import { NodePanelContext, type ActionPayload, type NodePanelContextValue } from '../../context';
 import { resolveNodePanel } from '../../panelFactory';
 
@@ -40,11 +39,10 @@ export default function NodePanel({
 }) {
   // the flow-wide model override for this flow's runs — picked in the chat
   // panel's model selector, consumed by run-start action payloads in the
-  // panels and by the plan composer. Local flows (mode picked at start)
-  // prefill the local runtime's model; cloud stays on the account default (null).
-  const [modelChoice, setModelChoice] = useState<ModelChoice | null>(
-    flow.executionMode === EXECUTION_MODE_LOCAL ? { id: LOCAL_MODE_MODEL } : null
-  );
+  // panels and by the plan composer. Null until the user picks: the server
+  // then resolves settings default → env (and, for local runs only, a
+  // concrete fallback model — see resolveAgentRunModel).
+  const [modelChoice, setModelChoice] = useState<ModelChoice | null>(null);
   const model = composeModelChoice(modelChoice);
 
   const context = useMemo<NodePanelContextValue>(
