@@ -20,13 +20,17 @@ import { loadEnvConfig } from '@next/env';
 import path from 'node:path';
 
 // load `.env` exactly like the Next dev/start wrappers do (DATABASE_URL,
-// GITLAB_WEBHOOK_SECRET, …) before anything reads the environment
+// GITLAB_WEBHOOK_SECRET, …) before anything reads the environment.
+//
+// ENTRY ORDER IS LOAD-BEARING: the `@/lib/*` imports in `main` below MUST
+// stay dynamic (`await import(...)`), never static. Static imports are
+// evaluated before this statement runs, and evaluating the module graph
+// constructs the `db` singleton (`lib/db/app`) whose `AtRestCipher`
+// captures `masterKeyBytes()` from `process.env` at construction time —
+// before `.env` loads that is the fallback derived key, so every sealed
+// secret (Cursor key, integration tokens, flow secrets) fails GCM
+// authentication in the worker while the web process reads them fine.
 loadEnvConfig(path.resolve(import.meta.dirname, '..'), false);
-
-import { config } from '@/lib/config';
-import { prisma } from '@/lib/db/prismaClient';
-import { ProcessLock } from '@/lib/engine/runtime/locks/processLock';
-import { FlowPoller } from '@/lib/engine/runtime/flowPoller';
 
 /** How often an idled worker retries acquisition (dead-holder failover). */
 const LOCK_RETRY_MS = 60_000;
@@ -34,47 +38,54 @@ const LOCK_RETRY_MS = 60_000;
 /** The poller tick — same cadence the old in-web poller ran at. */
 const TICK_MS = 30_000;
 
-const lock = new ProcessLock();
-let poller: FlowPoller | null = null;
-let shuttingDown = false;
-
-const startPolling = (): void => {
-  if (poller) return;
-  poller = new FlowPoller(lock);
-  poller.start(TICK_MS);
-};
-
-const tryAcquire = async (): Promise<void> => {
-  if (lock.held) return;
-  try {
-    if (await lock.acquire()) {
-      console.log('[devflow-worker] writer lock acquired — poller/reconciler/job sweeps running');
-      startPolling();
-    } else {
-      console.warn(
-        '[devflow-worker] another process holds the writer lock — idling ' +
-          `(retrying in ${LOCK_RETRY_MS / 1000}s; see /api/health)`
-      );
-    }
-  } catch (e: unknown) {
-    console.error(`[devflow-worker] lock acquisition failed: ${e instanceof Error ? e.message : e}`);
-  }
-};
-
-const shutdown = async (): Promise<void> => {
-  if (shuttingDown) return;
-  shuttingDown = true;
-  console.log('[devflow-worker] shutting down — releasing the writer lock');
-  // the poller's lock gate makes further ticks no-ops; release + disconnect
-  await lock.release().catch(() => {});
-  await prisma.$disconnect().catch(() => {});
-  process.exit(0);
-};
-
-process.on('SIGINT', () => void shutdown());
-process.on('SIGTERM', () => void shutdown());
-
 const main = async (): Promise<void> => {
+  const [{ config }, { prisma }, { ProcessLock }, { FlowPoller }] = await Promise.all([
+    import('@/lib/config'),
+    import('@/lib/db/prismaClient'),
+    import('@/lib/engine/runtime/locks/processLock'),
+    import('@/lib/engine/runtime/flowPoller'),
+  ]);
+
+  const lock = new ProcessLock();
+  let poller: InstanceType<typeof FlowPoller> | null = null;
+  let shuttingDown = false;
+
+  const startPolling = (): void => {
+    if (poller) return;
+    poller = new FlowPoller(lock);
+    poller.start(TICK_MS);
+  };
+
+  const tryAcquire = async (): Promise<void> => {
+    if (lock.held) return;
+    try {
+      if (await lock.acquire()) {
+        console.log('[devflow-worker] writer lock acquired — poller/reconciler/job sweeps running');
+        startPolling();
+      } else {
+        console.warn(
+          '[devflow-worker] another process holds the writer lock — idling ' +
+            `(retrying in ${LOCK_RETRY_MS / 1000}s; see /api/health)`
+        );
+      }
+    } catch (e: unknown) {
+      console.error(`[devflow-worker] lock acquisition failed: ${e instanceof Error ? e.message : e}`);
+    }
+  };
+
+  const shutdown = async (): Promise<void> => {
+    if (shuttingDown) return;
+    shuttingDown = true;
+    console.log('[devflow-worker] shutting down — releasing the writer lock');
+    // the poller's lock gate makes further ticks no-ops; release + disconnect
+    await lock.release().catch(() => {});
+    await prisma.$disconnect().catch(() => {});
+    process.exit(0);
+  };
+
+  process.on('SIGINT', () => void shutdown());
+  process.on('SIGTERM', () => void shutdown());
+
   config.gitlab.logStartupWarnings();
   await tryAcquire();
   // an idled worker retries acquisition periodically — a dead holder is
