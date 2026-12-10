@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { cn } from '@/lib/utils';
 import { toast } from '@/components/ui/toast';
@@ -9,9 +9,17 @@ import { TableScreenLayout } from './TableScreenLayout';
 import { Toolbar } from './components/toolbar/Toolbar';
 import { TableBodyRow } from './components/table/BodyRow';
 import { TableEmptyRow } from './components/table/EmptyRow';
+import { TableGroupRow } from './components/table/GroupRow';
 import { TableRowsSkeleton } from './components/table/RowsSkeleton';
+import { buildGroupedNodes } from './components/table/utils/groupRows';
 import type { TableScreenAction } from './types/action';
-import type { TableScreenColumn, TableScreenError, TableScreenSearch, TableScreenToolbarConfig } from './types';
+import type {
+  TableScreenColumn,
+  TableScreenError,
+  TableScreenGrouping,
+  TableScreenSearch,
+  TableScreenToolbarConfig,
+} from './types';
 import type { TableScreenHeaderAction } from './components/header/types/header';
 
 /** Grid borders on every cell, matching the table screen design. */
@@ -34,6 +42,11 @@ export type TableScreenProps<TData> = {
   rows: readonly TData[];
   /** Stable row identity for React keys. */
   getRowId: (row: TData) => string;
+  /** Grouping config: the groupable fields, the active nesting levels
+   *  (outer-to-inner; omit or `selectedIds: []` for a flat table) and the
+   *  collapsed groups. Shows the toolbar settings menu (gear) with its nested group-by submenu; level changes
+   *  dispatch `GROUP_BY_CHANGED` and header toggles `GROUP_TOGGLED`. */
+  grouping?: TableScreenGrouping<TData>;
   /** Initial load only: renders skeleton rows. Background refetches keep the rows. */
   loading?: boolean;
   /** A failed load, surfaced as a toast with a retry when `error.retryable`. */
@@ -81,6 +94,7 @@ export function TableScreen<TData>({
   columns,
   rows,
   getRowId,
+  grouping,
   loading = false,
   error,
   emptyMessage = 'No results.',
@@ -119,6 +133,33 @@ export function TableScreen<TData>({
     });
   }, [error, onAction]);
 
+  // Resolve the selected levels against the known options (unknown or
+  // duplicate ids drop out) and flatten once per rows/selection change.
+  const groupedNodes = useMemo(() => {
+    if (!grouping || grouping.selectedIds.length === 0) return null;
+    const byId = new Map(grouping.options.map(option => [option.id, option]));
+    const selectedOptions = [...new Set(grouping.selectedIds)]
+      .map(id => byId.get(id))
+      .filter(option => option !== undefined);
+    if (selectedOptions.length === 0) return null;
+    const collapsed = new Set<string>(grouping.collapsedIds ?? []);
+    return buildGroupedNodes(rows, selectedOptions, collapsed, grouping.showEmptyGroups ?? false);
+  }, [grouping, rows]);
+
+  const groupByPicker = useMemo(
+    () =>
+      grouping
+        ? {
+            options: grouping.options.map(option => ({ id: option.id, label: option.label })),
+            selectedIds: grouping.selectedIds,
+            showEmptyGroups: grouping.showEmptyGroups ?? false,
+          }
+        : undefined,
+    [grouping]
+  );
+
+  const showToolbar = toolbar !== undefined || groupByPicker !== undefined;
+
   return (
     <TableScreenLayout
       title={title}
@@ -127,15 +168,16 @@ export function TableScreen<TData>({
       searchValue={search?.value}
       searchPlaceholder={search?.placeholder}
       toolbar={
-        toolbar ? (
+        showToolbar ? (
           <Toolbar
-            viewSwitcher={toolbar.viewSwitcher}
-            meta={toolbar.meta}
-            filterGroups={toolbar.filterGroups}
-            showClearFilters={toolbar.showClearFilters}
-            actions={toolbar.actions}
-            showRefresh={toolbar.showRefresh}
-            refreshing={toolbar.refreshing}
+            viewSwitcher={toolbar?.viewSwitcher}
+            meta={toolbar?.meta}
+            filterGroups={toolbar?.filterGroups}
+            showClearFilters={toolbar?.showClearFilters}
+            actions={toolbar?.actions}
+            showRefresh={toolbar?.showRefresh}
+            refreshing={toolbar?.refreshing}
+            groupBy={groupByPicker}
             onAction={onAction}
           />
         ) : undefined
@@ -167,6 +209,22 @@ export function TableScreen<TData>({
               <TableRowsSkeleton columns={columns} rows={skeletonRows} />
             ) : rows.length === 0 ? (
               <TableEmptyRow colSpan={columns.length} message={emptyMessage} />
+            ) : groupedNodes ? (
+              groupedNodes.map(node =>
+                node.kind === 'group' ? (
+                  <TableGroupRow key={node.id} group={node} colSpan={columns.length} onAction={onAction} />
+                ) : (
+                  <TableBodyRow
+                    key={getRowId(node.row)}
+                    row={node.row}
+                    rowIndex={node.rowIndex}
+                    columns={columns}
+                    rowClassName={rowClassName?.(node.row)}
+                    rowClickable={rowClickable}
+                    onAction={onAction}
+                  />
+                )
+              )
             ) : (
               rows.map((row, rowIndex) => (
                 <TableBodyRow

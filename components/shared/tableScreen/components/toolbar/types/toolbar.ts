@@ -34,6 +34,22 @@ export type TableToolbarAction = {
   variant?: TableToolbarActionVariant;
 };
 
+/** One groupable field as shown in the settings menu's group-by submenu. Pure
+ *  display config (id + label): selecting levels dispatches
+ *  `TABLE_SCREEN_ACTION.GROUP_BY_CHANGED` with the ordered selection. */
+export type TableGroupByOption = {
+  id: string;
+  label: string;
+};
+
+/** The active nesting levels shown by the group-by submenu, outermost first. */
+export type TableGroupBySelection = {
+  options: readonly TableGroupByOption[];
+  selectedIds: readonly string[];
+  /** The panel's "Show empty groups" setting. */
+  showEmptyGroups?: boolean;
+};
+
 export type TableScreenToolbarProps = {
   /** The switchable table views; omitted when the table has none. */
   viewSwitcher?: TableViewSwitcher;
@@ -50,6 +66,8 @@ export type TableScreenToolbarProps = {
   /** Shows the refresh icon action; shows a spinner while `refreshing`. */
   showRefresh?: boolean;
   refreshing?: boolean;
+  /** Shows the settings menu with its nested group-by submenu (level checkboxes, outermost first). */
+  groupBy?: TableGroupBySelection;
   /** The single dispatch for every toolbar interaction. */
   onAction: (action: TableScreenChromeAction) => void;
 };

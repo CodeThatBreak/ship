@@ -14,6 +14,7 @@ import { useFlowsViewQuery } from './hooks/useFlowsViewQuery';
 import { FLOW_VIEW } from '../../constants/flowViews';
 import { EMPTY_MESSAGE_BY_VIEW } from './constants';
 import { flowsTableError } from './utils/flowsTableError';
+import { flowGroupOptions } from './utils/flowGroupOptions';
 import { rowsForView } from './utils/rowsForView';
 
 const flowRowId = (f: FlowSummary) => f.id;
@@ -31,6 +32,9 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
 
   const {
     selectedViewId,
+    groupByIds,
+    showEmptyGroups,
+    collapsedGroupIds,
 
     dialog,
     deleteDisabled,
@@ -59,6 +63,16 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
     [onAction, deleteDisabled, finishDisabled]
   );
 
+  const grouping = useMemo(
+    () => ({
+      options: flowGroupOptions(data),
+      selectedIds: groupByIds,
+      collapsedIds: collapsedGroupIds,
+      showEmptyGroups,
+    }),
+    [data, groupByIds, collapsedGroupIds, showEmptyGroups]
+  );
+
   const toolbar = useMemo(
     () => ({
       viewSwitcher: {
@@ -80,6 +94,7 @@ export function FlowsView({ initialFlows }: { initialFlows: FlowSummary[] }) {
         columns={columns}
         rows={rows}
         getRowId={flowRowId}
+        grouping={grouping}
         loading={loading}
         error={error}
         emptyMessage={emptyMessage}
