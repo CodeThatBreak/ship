@@ -1,5 +1,6 @@
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
 import { TASK_UI_ACTION } from '../constants/action';
+import { TASK_GROUP_BY } from '../constants/groupBy';
 import type { TaskUiAction } from '../types/action';
 import type { TaskUiState } from '../types';
 
@@ -12,6 +13,11 @@ export const INITIAL_TASKS_UI_STATE: TaskUiState = {
   text: '',
   buildTarget: null,
   collapsedKeys: new Set(),
+  // Grouping defaults to the canonical status bucket; the toolbar picker
+  // can nest canonical priority / issue type underneath it (or clear it).
+  groupByIds: [TASK_GROUP_BY.STATUS],
+  showEmptyGroups: false,
+  collapsedGroupIds: new Set(),
 };
 
 /** All tasks-screen state transitions: filters, debounced search and the build modal. */
@@ -54,6 +60,23 @@ export function tasksUiReducer(state: TaskUiState, action: TaskUiAction): TaskUi
       if (collapsedKeys.has(action.payload.key)) collapsedKeys.delete(action.payload.key);
       else collapsedKeys.add(action.payload.key);
       return { ...state, collapsedKeys };
+    }
+
+    case TASK_UI_ACTION.GROUP_BY_CHANGED:
+      return {
+        ...state,
+        groupByIds: action.payload.groupByIds,
+        showEmptyGroups: action.payload.showEmptyGroups ?? state.showEmptyGroups,
+        // Group path ids embed the level order, so a new selection starts
+        // fully expanded rather than inheriting stale collapses.
+        collapsedGroupIds: new Set(),
+      };
+
+    case TASK_UI_ACTION.GROUP_TOGGLED: {
+      const collapsedGroupIds = new Set(state.collapsedGroupIds);
+      if (action.payload.collapsed) collapsedGroupIds.add(action.payload.groupId);
+      else collapsedGroupIds.delete(action.payload.groupId);
+      return { ...state, collapsedGroupIds };
     }
 
     default:

@@ -10,6 +10,7 @@ import { useTasksViewQuery } from '@/components/tasks/components/tasksView/hooks
 import { useTasksViewState } from '@/components/tasks/components/tasksView/hooks/useTasksViewState';
 import { TEXT_DEBOUNCE_MS } from '@/components/tasks/constants/tasks';
 import { TASKS_EMPTY_ACTION, TASK_UI_ACTION } from '@/components/tasks/components/tasksView/constants/action';
+import { TASK_GROUP_BY } from '@/components/tasks/components/tasksView/constants/groupBy';
 import { tasksTableError } from '@/components/tasks/components/tasksView/utils/tasksTableError';
 import { TABLE_SCREEN_ACTION } from '@/components/shared/tableScreen/constants/action';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
@@ -128,6 +129,44 @@ describe('useTasksViewState (state layer, over useTasksViewQuery)', () => {
     act(() => result.current.onAction({ type: TASK_UI_ACTION.NARROWING_CLEARED }));
     expect(result.current.text).toBe('');
     expect(result.current.textInput).toBe('');
+  });
+
+  it('routes group-by table intents onto the grouping state, dropping unknown levels', async () => {
+    const { result } = renderHook(() => useTasksViewState(), { wrapper });
+    await waitFor(() => expect(result.current.tasks).toHaveLength(1));
+    expect(result.current.groupByIds).toEqual([TASK_GROUP_BY.STATUS]);
+
+    act(() =>
+      result.current.onAction({
+        type: TABLE_SCREEN_ACTION.GROUP_BY_CHANGED,
+        payload: {
+          groupIds: [TASK_GROUP_BY.STATUS, TASK_GROUP_BY.PRIORITY, TASK_GROUP_BY.ISSUE_TYPE, 'bogus'],
+          showEmptyGroups: true,
+        },
+      })
+    );
+    expect(result.current.groupByIds).toEqual([
+      TASK_GROUP_BY.STATUS,
+      TASK_GROUP_BY.PRIORITY,
+      TASK_GROUP_BY.ISSUE_TYPE,
+    ]);
+    expect(result.current.showEmptyGroups).toBe(true);
+
+    act(() =>
+      result.current.onAction({
+        type: TABLE_SCREEN_ACTION.GROUP_TOGGLED,
+        payload: { groupId: 'g1', collapsed: true },
+      })
+    );
+    expect(result.current.collapsedGroupIds.has('g1')).toBe(true);
+
+    act(() =>
+      result.current.onAction({
+        type: TABLE_SCREEN_ACTION.GROUP_TOGGLED,
+        payload: { groupId: 'g1', collapsed: false },
+      })
+    );
+    expect(result.current.collapsedGroupIds.has('g1')).toBe(false);
   });
 
   it('handles refresh/retry table intents via a forced refresh', async () => {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { TASK_ASSIGNEE, TASK_FILTER } from '@/constants/tasks';
 import { TASK_UI_ACTION } from '@/components/tasks/components/tasksView/constants/action';
+import { TASK_GROUP_BY } from '@/components/tasks/components/tasksView/constants/groupBy';
 import { INITIAL_TASKS_UI_STATE, tasksUiReducer } from '@/components/tasks/components/tasksView/reducer/tasksUiReducer';
 import type { LiveTask } from '@/types/tasks';
 
@@ -86,6 +87,63 @@ describe('tasksUiReducer', () => {
     });
     expect(opened.buildTarget).toBe(target);
     expect(tasksUiReducer(opened, { type: TASK_UI_ACTION.BUILD_CLOSED }).buildTarget).toBeNull();
+  });
+
+  it('defaults to grouping by canonical status with no empty groups', () => {
+    expect(INITIAL_TASKS_UI_STATE.groupByIds).toEqual([TASK_GROUP_BY.STATUS]);
+    expect(INITIAL_TASKS_UI_STATE.showEmptyGroups).toBe(false);
+    expect(INITIAL_TASKS_UI_STATE.collapsedGroupIds.size).toBe(0);
+  });
+
+  it('applies a group-by change and resets stale collapsed groups', () => {
+    const collapsed = tasksUiReducer(INITIAL_TASKS_UI_STATE, {
+      type: TASK_UI_ACTION.GROUP_TOGGLED,
+      payload: { groupId: '["canonicalStatus","todo"]', collapsed: true },
+    });
+    expect(collapsed.collapsedGroupIds.has('["canonicalStatus","todo"]')).toBe(true);
+
+    const regrouped = tasksUiReducer(collapsed, {
+      type: TASK_UI_ACTION.GROUP_BY_CHANGED,
+      payload: {
+        groupByIds: [TASK_GROUP_BY.STATUS, TASK_GROUP_BY.PRIORITY, TASK_GROUP_BY.ISSUE_TYPE],
+        showEmptyGroups: true,
+      },
+    });
+    expect(regrouped.groupByIds).toEqual([
+      TASK_GROUP_BY.STATUS,
+      TASK_GROUP_BY.PRIORITY,
+      TASK_GROUP_BY.ISSUE_TYPE,
+    ]);
+    expect(regrouped.showEmptyGroups).toBe(true);
+    expect(regrouped.collapsedGroupIds.size).toBe(0);
+
+    // A change without the empty-groups flag keeps the current setting.
+    const cleared = tasksUiReducer(regrouped, {
+      type: TASK_UI_ACTION.GROUP_BY_CHANGED,
+      payload: { groupByIds: [] },
+    });
+    expect(cleared.groupByIds).toEqual([]);
+    expect(cleared.showEmptyGroups).toBe(true);
+  });
+
+  it('toggles a collapsed group on and off', () => {
+    const collapsed = tasksUiReducer(INITIAL_TASKS_UI_STATE, {
+      type: TASK_UI_ACTION.GROUP_TOGGLED,
+      payload: { groupId: 'g1', collapsed: true },
+    });
+    expect(collapsed.collapsedGroupIds.has('g1')).toBe(true);
+
+    const stillCollapsed = tasksUiReducer(collapsed, {
+      type: TASK_UI_ACTION.GROUP_TOGGLED,
+      payload: { groupId: 'g1', collapsed: true },
+    });
+    expect(stillCollapsed.collapsedGroupIds.has('g1')).toBe(true);
+
+    const expanded = tasksUiReducer(stillCollapsed, {
+      type: TASK_UI_ACTION.GROUP_TOGGLED,
+      payload: { groupId: 'g1', collapsed: false },
+    });
+    expect(expanded.collapsedGroupIds.has('g1')).toBe(false);
   });
 
   it('clears filters and search back to the defaults', () => {

@@ -1,4 +1,5 @@
 import type { LiveTask } from '@/types/tasks';
+import type { TaskGroupBy } from '../constants/groupBy';
 
 /** Everything the tasks screen keeps in its reducer. */
 export type TaskUiState = {
@@ -12,6 +13,12 @@ export type TaskUiState = {
   buildTarget: LiveTask | null;
   /** parent keys whose children are hidden */
   collapsedKeys: ReadonlySet<string>;
+  /** active group-by levels (canonical fields), outermost first; `[]` = flat */
+  groupByIds: readonly TaskGroupBy[];
+  /** also render canonical buckets that hold no current rows */
+  showEmptyGroups: boolean;
+  /** collapsed group path ids (see `buildGroupedNodes`) */
+  collapsedGroupIds: ReadonlySet<string>;
 };
 
 /** A task plus its nesting depth, ready for the flat table. */

@@ -8,6 +8,8 @@ export const TASK_UI_ACTION = {
   BUILD_OPENED: 'buildOpened',
   BUILD_CLOSED: 'buildClosed',
   PARENT_TOGGLED: 'parentToggled',
+  GROUP_BY_CHANGED: 'groupByChanged',
+  GROUP_TOGGLED: 'groupToggled',
 } as const;
 
 /** Ids emitted by the tasks no-data screen's actions. */
