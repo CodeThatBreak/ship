@@ -60,7 +60,10 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
   const filterGroups = useMemo(() => buildTaskFilterGroups({ providers, filters }), [providers, filters]);
 
   const feedError = staleError ?? refreshError ?? queryError;
-  const error = useMemo(() => tasksTableError({ staleError, refreshError, queryError }), [staleError, refreshError, queryError]);
+  const error = useMemo(
+    () => tasksTableError({ staleError, refreshError, queryError }),
+    [staleError, refreshError, queryError]
+  );
 
   const hasNarrowing =
     text.length > 0 ||
@@ -94,9 +97,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
             icon={Inbox}
             label={text ? 'No matching tasks' : 'No tasks'}
             description={
-              text
-                ? `Nothing matches "${text}". Try clearing the search.`
-                : 'No tasks match the current filters.'
+              text ? `Nothing matches "${text}". Try clearing the search.` : 'No tasks match the current filters.'
             }
             actions={emptyActions}
             onAction={onAction}
