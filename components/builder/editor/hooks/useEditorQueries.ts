@@ -10,11 +10,11 @@
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
 import { fetchJson } from '@/hooks/fetchJson';
-import { repoChoicesQueryOptions, taskProvidersQueryOptions } from '../queries';
+import { repoChoicesQueryOptions, taskChoicesQueryOptions, taskProvidersQueryOptions } from '../queries';
 import { initialPositions } from '@/components/templateEditor/layout';
 import type { CanvasPosition, Draft } from '@/components/templateEditor/draft';
 import type { EditorNode } from '@/components/templateEditor/types';
-import type { EditorRepoChoice, EditorTaskProvider, TemplateEditorDetail } from '@/types/templateEditor';
+import type { EditorRepoChoice, EditorTaskChoice, EditorTaskProvider, TemplateEditorDetail } from '@/types/templateEditor';
 import { EDITOR_NODE_KIND, TRIGGER_TYPE } from '../constants/editorGraph';
 
 /** GET /api/templates/[id] — the full editor payload (non-OK throws). */
@@ -32,7 +32,7 @@ export function useTemplateDetail(templateId: string): UseQueryResult<TemplateEd
   });
 }
 
-export { fetchRepoChoices, fetchTaskProviders } from '../queries';
+export { fetchRepoChoices, fetchTaskChoices, fetchTaskProviders } from '../queries';
 
 export function useTaskProviders(): UseQueryResult<EditorTaskProvider[], Error> {
   return useQuery(taskProvidersQueryOptions());
@@ -40,6 +40,10 @@ export function useTaskProviders(): UseQueryResult<EditorTaskProvider[], Error> 
 
 export function useRepoChoices(): UseQueryResult<EditorRepoChoice[], Error> {
   return useQuery(repoChoicesQueryOptions());
+}
+
+export function useTaskChoices(): UseQueryResult<EditorTaskChoice[], Error> {
+  return useQuery(taskChoicesQueryOptions());
 }
 
 // ── the detail payload → editing draft ──────────────────────────────────────

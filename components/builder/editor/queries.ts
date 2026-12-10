@@ -1,7 +1,7 @@
 import { queryOptions } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
 import { fetchJson } from '@/hooks/fetchJson';
-import type { EditorRepoChoice, EditorTaskProvider } from '@/types/templateEditor';
+import type { EditorRepoChoice, EditorTaskChoice, EditorTaskProvider } from '@/types/templateEditor';
 
 type ReposPayload = { repos?: EditorRepoChoice[] };
 
@@ -36,3 +36,23 @@ export const taskProvidersQueryOptions = () =>
   });
 
 export const fetchTaskProviders = loadTaskProviders;
+
+type TasksPayload = { tasks?: EditorTaskChoice[] };
+
+const loadTaskChoices = async (): Promise<EditorTaskChoice[]> => {
+  const payload = await fetchJson<TasksPayload>('/api/tasks');
+  return (payload.tasks ?? []).map(t => ({
+    id: t.id,
+    key: t.key,
+    summary: t.summary ?? '',
+    type: t.type ?? '',
+  }));
+};
+
+export const taskChoicesQueryOptions = () =>
+  queryOptions({
+    queryKey: queryKeys.taskChoices,
+    queryFn: loadTaskChoices,
+  });
+
+export const fetchTaskChoices = loadTaskChoices;

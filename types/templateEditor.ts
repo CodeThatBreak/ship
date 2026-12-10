@@ -20,6 +20,16 @@ import type { RepoSummary } from '@/types/repos';
 /** A registered repo's editor-facing slice (GET /repos list) — the Bound-repo picker's option. */
 export type EditorRepoChoice = Pick<RepoSummary, 'id' | 'name' | 'localPath'>;
 
+/** One imported task's editor-facing slice (GET /api/tasks) — the schedule
+ *  settings' pinned-task picker option. The pin stores the task `key` (stable
+ *  across materialization), resolved against the template's declared type. */
+export interface EditorTaskChoice {
+  id: string;
+  key: string;
+  summary: string;
+  type: string;
+}
+
 /** One node instance row in the editor payload. */
 export interface EditorNodeRow {
   key: string;

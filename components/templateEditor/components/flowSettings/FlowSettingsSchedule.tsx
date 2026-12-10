@@ -8,7 +8,7 @@ import { Skeleton } from '../../../ui/skeleton';
 import { NumberField } from '../../../ui/formFields/NumberField';
 import { SelectField } from '../../../ui/formFields/SelectField';
 import { SwitchField } from '../../../ui/formFields/SwitchField';
-import type { RepoOption } from './FlowSettings';
+import type { RepoOption, TaskOption } from './FlowSettings';
 
 const NO_REPO_BOUND_LABEL = 'no repo bound';
 const NO_REPOS_LABEL = 'no repos imported yet';
@@ -21,31 +21,52 @@ const BOUND_REPO_HINT = (
     <code className="font-mono">repo</code> in its payload.
   </>
 );
+const PINNED_TASK_LABEL = 'Pinned task';
+const LATEST_TASK_OPTION_VALUE = '__latest__';
+const LATEST_TASK_LABEL = 'Latest synced task (auto)';
+const PINNED_TASK_HINT =
+  'Every fire starts a flow on this exact task. Leave on auto to use the latest synced task of the declared type.';
 
 export const FlowSettingsSchedule = ({
   scheduled,
   intervalMin,
   repos,
   boundRepo,
+  taskOptions,
+  pinnedTaskKey,
+  tasksEmptyLabel,
   readonly,
   reposPending = false,
   reposError = null,
   onRetryRepos,
+  tasksPending = false,
+  tasksError = null,
+  onRetryTasks,
   onToggleScheduled,
   onIntervalChange,
   onRepoChange,
+  onTaskChange,
 }: {
   scheduled: boolean;
   intervalMin: number | undefined;
   repos: RepoOption[];
   boundRepo: RepoOption | null;
+  /** imported tasks of the template's declared type — the pinned-task picker's options */
+  taskOptions: TaskOption[];
+  /** the pinned task key, or undefined for latest-synced (auto) */
+  pinnedTaskKey: string | undefined;
+  tasksEmptyLabel: string;
   readonly: boolean;
   reposPending?: boolean;
   reposError?: string | null;
   onRetryRepos?: () => void;
+  tasksPending?: boolean;
+  tasksError?: string | null;
+  onRetryTasks?: () => void;
   onToggleScheduled: () => void;
   onIntervalChange: (minutes: number | undefined) => void;
   onRepoChange: (repoId: string) => void;
+  onTaskChange: (taskKey: string) => void;
 }) => {
   const [intervalText, setIntervalText] = useState(() =>
     intervalMin != null && intervalMin > 0 ? String(intervalMin) : ''
@@ -73,7 +94,7 @@ export const FlowSettingsSchedule = ({
         disabled={readonly}
         value={scheduled}
         onChange={onToggleScheduled}
-        description="Flows also start on demand, from the task picker or a webhook delivery. When on, one extra flow is auto-created from the bound repo below every interval."
+        description="Flows also start on demand, from the task picker or a webhook delivery. When on, one extra flow is auto-created on the pinned task (or the latest synced task) in the bound repo below, every interval."
       />
       {scheduled && (
         <>
@@ -127,6 +148,48 @@ export const FlowSettingsSchedule = ({
                 </div>
               )}
               <FieldDescription>{BOUND_REPO_HINT}</FieldDescription>
+            </Field>
+          )}
+          {!tasksPending && !tasksError && taskOptions.length > 0 ? (
+            <SelectField
+              id="flow-pinned-task"
+              label={PINNED_TASK_LABEL}
+              value={pinnedTaskKey ?? LATEST_TASK_OPTION_VALUE}
+              disabled={readonly}
+              options={[
+                { value: LATEST_TASK_OPTION_VALUE, label: LATEST_TASK_LABEL },
+                ...taskOptions.map(t => ({
+                  value: t.key,
+                  label: t.summary ? `${t.key} — ${t.summary}` : t.key,
+                })),
+              ]}
+              onValueChange={value => onTaskChange(value === LATEST_TASK_OPTION_VALUE ? '' : value)}
+              triggerClassName="w-full rounded-lg border-border bg-card"
+              description={PINNED_TASK_HINT}
+            />
+          ) : (
+            <Field>
+              <FieldLabel htmlFor="flow-pinned-task">{PINNED_TASK_LABEL}</FieldLabel>
+              {tasksPending ? (
+                <Skeleton className="h-9 w-full rounded-lg" />
+              ) : tasksError ? (
+                <p className="text-[12px] text-destructive m-0 flex items-center gap-2">
+                  {tasksError}
+                  {onRetryTasks && (
+                    <Button variant="outline" size="xs" onClick={() => void onRetryTasks()}>
+                      <RefreshCw size={12} /> Retry
+                    </Button>
+                  )}
+                </p>
+              ) : (
+                <div
+                  className="flex items-center h-9 rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
+                  aria-disabled
+                >
+                  {LATEST_TASK_LABEL} · {tasksEmptyLabel}
+                </div>
+              )}
+              <FieldDescription>{PINNED_TASK_HINT}</FieldDescription>
             </Field>
           )}
         </>

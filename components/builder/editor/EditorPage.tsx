@@ -33,6 +33,7 @@ import {
   detailToDraft,
   positionsOf,
   useRepoChoices,
+  useTaskChoices,
   useTaskProviders,
   useTemplateDetail,
 } from './hooks/useEditorQueries';
@@ -54,6 +55,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
   const detailQuery = useTemplateDetail(templateId);
   const providersQuery = useTaskProviders();
   const reposQuery = useRepoChoices();
+  const tasksQuery = useTaskChoices();
 
   // undo/redo may invalidate the open drawers — the actions hook registers
   // its closer here (the machine reads the ref at every history jump)
@@ -195,6 +197,7 @@ export function TemplateEditor({ templateId }: TemplateEditorProps) {
         onSettingsOpenChange={navigation.setSettingsOpen}
         providersQuery={providersQuery}
         reposQuery={reposQuery}
+        tasksQuery={tasksQuery}
       />
 
       <EditorLeaveConfirm

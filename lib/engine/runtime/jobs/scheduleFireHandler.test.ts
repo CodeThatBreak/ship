@@ -100,4 +100,79 @@ nodes:
     if (!tpl?.scheduleNextAt) throw new Error('expected the fired schedule to have advanced');
     expect(tpl.scheduleNextAt.getTime()).toBeGreaterThan(fireAt);
   });
+
+  it('fires on the pinned task (trigger taskKey), not the latest synced task', async () => {
+    const repoId = db.uid('repo_');
+    await testRun(
+      `INSERT INTO repos (id, name, cloud_url, local_path, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6)`,
+      repoId,
+      'schedule pin repo',
+      'https://git.example.com/schedule/pin-repo.git',
+      null,
+      db.now(),
+      db.now()
+    );
+    // the pinned task synced EARLIER than the other — latest-synced picking
+    // would choose task_pin_latest, the pin must win
+    await testRun(
+      `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority, synced_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      'task_pinned',
+      'jira',
+      'TST-PIN',
+      'pinned task',
+      'open',
+      'task',
+      'P2',
+      new Date(Date.now() - 3_600_000)
+    );
+    await testRun(
+      `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority, synced_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+      'task_pin_latest',
+      'jira',
+      'TST-LATEST',
+      'latest task',
+      'open',
+      'task',
+      'P2',
+      new Date(Date.now() - 60_000)
+    );
+
+    const { id: templateId } = await importTemplateYaml(
+      templateStore,
+      `
+name: Overhaul schedule pin fire
+trigger:
+  type: schedule
+  interval_min: 60
+  repoId: ${repoId}
+  taskKey: TST-PIN
+nodes:
+  - key: entry
+    type: script
+    config:
+      runtime: shell
+      script: "echo '{}'"
+`,
+      { namePrefix: 'ovh-schedule-pin-fire' }
+    );
+
+    const fireAt = Date.now() - 60_000;
+    await testRun(`UPDATE flow_templates SET schedule_next_at=$1 WHERE id=$2`, new Date(fireAt), templateId);
+
+    const jobs = new JobQueue();
+    const handler = new ScheduleFireHandler(jobs);
+    await jobs.enqueue({
+      kind: JOB_KIND.SCHEDULE_FIRE,
+      dedupKey: `template:${templateId}:${fireAt}`,
+      payload: { templateId, fireAt, intervalMin: 60 },
+    });
+
+    const processed = await jobs.sweepDue({
+      [JOB_KIND.SCHEDULE_FIRE]: async job => handler.handle(job),
+    });
+    expect(processed).toBe(1);
+
+    const flow = await testGet<{ task_id: string }>(`SELECT task_id FROM flows WHERE template_id=$1`, templateId);
+    expect(flow?.task_id).toBe('task_pinned');
+  });
 });

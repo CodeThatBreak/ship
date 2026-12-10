@@ -9,6 +9,7 @@ import { Settings2 } from 'lucide-react';
 import { Sheet, SheetBody, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@/components/ui/sheet';
 import { FlowSettingsBody, type RepoOption } from '@/components/templateEditor/components/flowSettings/FlowSettings';
 import type { TaskProviderInfo } from '@/components/templateEditor/types';
+import type { EditorTaskChoice } from '@/types/templateEditor';
 import type { Draft } from '@/components/templateEditor/draft';
 
 export interface EditorSettingsDrawerProps {
@@ -24,6 +25,10 @@ export interface EditorSettingsDrawerProps {
   reposPending?: boolean;
   reposError?: string | null;
   onRetryRepos?: () => void;
+  tasks: EditorTaskChoice[];
+  tasksPending?: boolean;
+  tasksError?: string | null;
+  onRetryTasks?: () => void;
   templateId: string;
   /** the start contract's fields — the delivery filter's payload vocabulary */
   triggerFields?: { key: string; label?: string; type?: string }[];
@@ -43,6 +48,10 @@ export function EditorSettingsDrawer({
   reposPending,
   reposError,
   onRetryRepos,
+  tasks,
+  tasksPending,
+  tasksError,
+  onRetryTasks,
   templateId,
   triggerFields,
   onTemplateChange,
@@ -68,6 +77,10 @@ export function EditorSettingsDrawer({
             reposPending={reposPending}
             reposError={reposError}
             onRetryRepos={onRetryRepos}
+            tasks={tasks}
+            tasksPending={tasksPending}
+            tasksError={tasksError}
+            onRetryTasks={onRetryTasks}
             templateId={templateId}
             triggerFields={triggerFields}
             onChange={onTemplateChange}

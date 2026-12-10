@@ -1141,9 +1141,12 @@ export class TemplateStore {
    * Normalize a flow trigger: the type + per-type knobs, plus the declared
    * task type (`task_type` — which task type the template's flows run on,
    * defaulting to the first registered provider when absent). The output is
-   * rebuilt from the known keys — stray keys on stored rows (an old
-   * `ticket_id` pin) simply don't survive; task binding is the declared
-   * type, not one mutable row.
+   * rebuilt from the known keys — stray keys on stored rows simply don't
+   * survive. Task binding is the declared type; a `schedule` trigger may
+   * additionally pin one task by key (`taskKey`/`task_key`) so every fire
+   * runs on that exact task instead of the latest synced one. The snake_case
+   * spellings (`task_type`, `repo_id`, `task_key`) are the editor draft's —
+   * accepted as aliases of the canonical camelCase keys.
    */
   private static flowTrigger(o: unknown): Record<string, unknown> {
     const rec = (o && typeof o === 'object' ? o : {}) as Record<string, unknown>;
@@ -1162,14 +1165,22 @@ export class TemplateStore {
     if (type === 'schedule' && typeof rec.interval_min === 'number' && rec.interval_min > 0) {
       out.interval_min = rec.interval_min;
     }
+    // a schedule may pin one task by key: every fire then runs on that exact
+    // task (flowFactory resolves it against the declared type); absent = the
+    // latest synced task of the type, as before
+    if (type === 'schedule') {
+      const pinnedKey = typeof rec.taskKey === 'string' ? rec.taskKey : typeof rec.task_key === 'string' ? rec.task_key : '';
+      if (pinnedKey.trim()) out.taskKey = pinnedKey.trim();
+    }
     // the hook's JSONata filter applies on every trigger type — webhook
     // deliveries are always an available start lever (never removed with the
     // template's trigger type)
     if (typeof rec.filter === 'string') out.filter = rec.filter;
     // the binding feeds auto-starts (schedule fires, webhook deliveries
     // without a `repo` key in the payload): kept whenever a valid id is present
-    if (typeof rec.repoId === 'string' && rec.repoId.trim()) out.repoId = rec.repoId.trim();
-    out.taskType = TemplateStore.validTaskType(rec.taskType);
+    const repoId = typeof rec.repoId === 'string' ? rec.repoId : typeof rec.repo_id === 'string' ? rec.repo_id : '';
+    if (repoId.trim()) out.repoId = repoId.trim();
+    out.taskType = TemplateStore.validTaskType(typeof rec.taskType === 'string' ? rec.taskType : rec.task_type);
     return out;
   }
 

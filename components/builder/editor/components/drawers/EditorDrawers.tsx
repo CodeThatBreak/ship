@@ -7,7 +7,7 @@
  */
 import type { UseQueryResult } from '@tanstack/react-query';
 import type { Draft } from '@/components/templateEditor/draft';
-import type { EditorRepoChoice, EditorTaskProvider } from '@/types/templateEditor';
+import type { EditorRepoChoice, EditorTaskChoice, EditorTaskProvider } from '@/types/templateEditor';
 import { errorMessageOf } from '@/hooks/fetchJson';
 import type { TemplateDraftMachine } from '@/components/templateEditor/hooks/useTemplateDraft';
 import type { TemplateValidationApi } from '@/components/templateEditor/hooks/useTemplateValidation';
@@ -32,6 +32,7 @@ export interface EditorDrawersProps {
   onSettingsOpenChange: (open: boolean) => void;
   providersQuery: UseQueryResult<EditorTaskProvider[], Error>;
   reposQuery: UseQueryResult<EditorRepoChoice[], Error>;
+  tasksQuery: UseQueryResult<EditorTaskChoice[], Error>;
 }
 
 export function EditorDrawers({
@@ -46,13 +47,16 @@ export function EditorDrawers({
   onSettingsOpenChange,
   providersQuery,
   reposQuery,
+  tasksQuery,
 }: EditorDrawersProps) {
   const providers = providersQuery.data ?? [];
   const repos = reposQuery.data ?? [];
+  const tasks = tasksQuery.data ?? [];
   const providersError = providersQuery.isError
     ? (errorMessageOf(providersQuery.error) ?? EDITOR_MESSAGES.PROVIDERS_LOAD_FAILED)
     : null;
   const reposError = reposQuery.isError ? (errorMessageOf(reposQuery.error) ?? EDITOR_MESSAGES.REPOS_LOAD_FAILED) : null;
+  const tasksError = tasksQuery.isError ? (errorMessageOf(tasksQuery.error) ?? EDITOR_MESSAGES.TASKS_LOAD_FAILED) : null;
   const taskFields = resolveTaskFields(draft, providers);
   const { configuring, editingEdge, configuringLocked, configuringIncoming } = resolveDrawerTargets(
     draft,
@@ -120,6 +124,10 @@ export function EditorDrawers({
         reposPending={reposQuery.isPending}
         reposError={reposError}
         onRetryRepos={() => void reposQuery.refetch()}
+        tasks={tasks}
+        tasksPending={tasksQuery.isPending}
+        tasksError={tasksError}
+        onRetryTasks={() => void tasksQuery.refetch()}
         templateId={draft.template.id}
         triggerFields={contracts.triggerFields}
         onTemplateChange={t =>

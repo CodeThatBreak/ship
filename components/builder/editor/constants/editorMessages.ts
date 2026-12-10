@@ -4,6 +4,7 @@ export const EDITOR_MESSAGES = {
   DETAIL_LOAD_FAILED: 'Failed to load the template.',
   PROVIDERS_LOAD_FAILED: "Couldn't load task providers.",
   REPOS_LOAD_FAILED: "Couldn't load repos.",
+  TASKS_LOAD_FAILED: "Couldn't load tasks.",
   NODE_PLACED: 'Node placed. Drag from one of its handles to connect it.',
   NODE_DUPLICATED: 'Node duplicated. Drag from one of its handles to connect it.',
   START_NODE_UNDELETABLE: "The Start node can't be deleted. It's the flow's entry. Rewire its edges instead.",

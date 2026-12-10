@@ -190,6 +190,21 @@ export class FlowFactory {
           `task is a "${existing.type}" task but template "${t.name}" declares "${taskType}" task context. Pick a ${taskType} task or change the template's task type`
         );
       }
+    } else if (typeof trigger.taskKey === 'string' && trigger.taskKey.trim()) {
+      // a schedule-pinned template: every auto-start (schedule fire, webhook
+      // delivery) runs on the pinned task — resolved by key against the
+      // declared type, never silently falling back to the latest task
+      const pinnedKey = trigger.taskKey.trim();
+      const pinned = await db.prisma.task.findFirst({
+        where: { type: taskType, key: pinnedKey },
+        select: { id: true },
+      });
+      if (!pinned) {
+        throw new Error(
+          `template "${t.name}" is pinned to ${taskType} task ${pinnedKey} but no imported task with that key exists. Import it on the task import screen first or clear the pinned task in the template's flow settings`
+        );
+      }
+      taskId = pinned.id;
     } else {
       const latest = await db.prisma.task.findFirst({
         where: { type: taskType },

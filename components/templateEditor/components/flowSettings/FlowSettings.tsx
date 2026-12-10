@@ -26,6 +26,14 @@ export type RepoOption = {
   localPath: string | null;
 };
 
+/** An imported task (a GET /api/tasks slice), the schedule pinned-task picker's option. */
+export type TaskOption = {
+  id: string;
+  key: string;
+  summary: string;
+  type: string;
+};
+
 /** The slice of the template draft this drawer edits. */
 export type FlowSettingsDraft = {
   template: {
@@ -47,6 +55,10 @@ export function FlowSettingsBody({
   reposPending = false,
   reposError = null,
   onRetryRepos,
+  tasks = [],
+  tasksPending = false,
+  tasksError = null,
+  onRetryTasks,
   templateId,
   triggerFields,
   onChange,
@@ -61,6 +73,10 @@ export function FlowSettingsBody({
   reposPending?: boolean;
   reposError?: string | null;
   onRetryRepos?: () => void;
+  tasks?: TaskOption[];
+  tasksPending?: boolean;
+  tasksError?: string | null;
+  onRetryTasks?: () => void;
   /** the owning template's id (Phase 5), the filter's live preview */
   templateId: string;
   /** the start contract's fields — the delivery filter's payload vocabulary */
@@ -74,14 +90,22 @@ export function FlowSettingsBody({
   const scheduled = String(trigger.type ?? 'manual') === 'schedule';
   const scheduledOn = () => setTrigger({ type: scheduled ? 'manual' : 'schedule' });
   /** the bound repo row. SelectValue's label is computed from it, and the
-   *  copy action's sample payload seeds its reserved `repo` key from it */
-  const triggerRepoId = typeof trigger.repo_id === 'string' ? trigger.repo_id : '';
+   *  copy action's sample payload seeds its reserved `repo` key from it.
+   *  The stored trigger is camelCase (`repoId`); the draft writes snake_case
+   *  (`repo_id`) — accept both spellings. */
+  const triggerRepoId =
+    typeof trigger.repoId === 'string' ? trigger.repoId : typeof trigger.repo_id === 'string' ? trigger.repo_id : '';
   const boundRepo = repos.find(r => r.id === triggerRepoId) ?? null;
   // the declared task type (Phase 3): which task type the template's flows
   // run on. When absent, the first registered provider (matching the
   // store's parse rule); its fields become the {{task.*}} vocabulary the
   // sections below document.
-  const taskType = String(trigger.task_type ?? providers[0]?.kind ?? '');
+  const taskType = String(trigger.task_type ?? trigger.taskType ?? providers[0]?.kind ?? '');
+  /** the schedule's pinned task key (stored camelCase `taskKey`, draft
+   *  snake_case `task_key`); empty = latest synced task of the declared type */
+  const pinnedTaskKey =
+    typeof trigger.taskKey === 'string' ? trigger.taskKey : typeof trigger.task_key === 'string' ? trigger.task_key : '';
+  const taskOptions = tasks.filter(t => t.type === taskType);
   return (
     <div className="grid px-5 py-4">
       <div className="grid gap-3 pb-5">
@@ -113,7 +137,8 @@ export function FlowSettingsBody({
           pending={providersPending}
           error={providersError}
           onRetry={onRetryProviders}
-          onPick={v => setTrigger({ task_type: v || undefined })}
+          // a pin names a task of the old type — changing type clears it
+          onPick={v => setTrigger({ task_type: v || undefined, taskType: undefined, task_key: undefined, taskKey: undefined })}
         />
 
         {/* When flows start (Phase 6 grouping): built-in options + schedule */}
@@ -124,13 +149,20 @@ export function FlowSettingsBody({
           }
           repos={repos}
           boundRepo={boundRepo}
+          taskOptions={taskOptions}
+          pinnedTaskKey={pinnedTaskKey || undefined}
+          tasksEmptyLabel={taskType ? `no ${taskType} tasks imported yet` : 'no tasks imported yet'}
           readonly={readonly}
           reposPending={reposPending}
           reposError={reposError}
           onRetryRepos={onRetryRepos}
+          tasksPending={tasksPending}
+          tasksError={tasksError}
+          onRetryTasks={onRetryTasks}
           onToggleScheduled={scheduledOn}
           onIntervalChange={intervalMin => setTrigger({ interval_min: intervalMin })}
           onRepoChange={repoId => setTrigger({ repo_id: repoId })}
+          onTaskChange={taskKey => setTrigger({ task_key: taskKey || undefined, taskKey: undefined })}
         />
 
         {/* Delivery filter: which webhook deliveries start a flow */}

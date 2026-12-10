@@ -23,6 +23,8 @@ export const queryKeys = {
   /** registered task providers (GET /api/tasks/providers — the editor's
    *  Task-context picker + {{task.*}} chip vocabulary) */
   taskProviders: ['tasks', 'providers'] as const,
+  /** imported tasks slice (GET /api/tasks — the editor's schedule pinned-task picker) */
+  taskChoices: ['tasks', 'editor-choices'] as const,
   gitHosts: ['git-hosts'] as const,
   integrations: {
     /** instance list of one provider kind (host = git hosts, task = task providers) */
