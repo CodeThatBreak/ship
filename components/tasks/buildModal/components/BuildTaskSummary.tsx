@@ -9,11 +9,11 @@ export function BuildTaskSummary({ task }: { task: LiveTask }) {
     <div aria-label="Selected task" className="grid gap-2.5">
       <div className="flex items-center justify-between gap-3">
         <TypeChip task={task} />
-        {task.priority && <PriorityBadge priority={task.priority} />}
+        {task.priority && <PriorityBadge priority={task.priority} canonicalPriority={task.canonicalPriority} />}
       </div>
       <p className="m-0 text-[14px] font-medium leading-snug text-foreground">{task.summary}</p>
       <div className="flex flex-wrap items-center gap-2">
-        <StatusBadge status={task.status} />
+        <StatusBadge status={task.status} canonicalStatus={task.canonicalStatus} />
         <span className="text-[11px] text-muted-foreground">{task.issueType || 'Issue'}</span>
       </div>
     </div>

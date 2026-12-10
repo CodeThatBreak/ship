@@ -1,29 +1,34 @@
 import {
-  BookOpen,
+  Bookmark,
   Bug,
-  ChevronDown,
-  ChevronUp,
-  ChevronsUp,
+  Circle,
+  CircleCheck,
   CircleDashed,
-  CornerDownRight,
-  Layers,
-  Minus,
+  CircleDot,
+  CircleDotDashed,
+  CircleHelp,
+  CircleMinus,
+  CircleX,
+  LayoutGrid,
+  Plus,
   SquareCheckBig,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
-
-/** Predefined status buckets (workflow-agnostic, mapped to statusCategory). */
-export const STATUS_VALUES: { value: string; label: string }[] = [
-  { value: 'To Do', label: 'To Do' },
-  { value: 'In Progress', label: 'In Progress' },
-  { value: 'Done', label: 'Done' },
-];
+import {
+  TASK_BUCKETS,
+  TASK_ISSUE_TYPE,
+  TASK_PRIORITY,
+  TASK_PRIORITY_RANK,
+  TASK_STATUS,
+  type CanonicalTaskIssueType,
+  type CanonicalTaskPriority,
+  type CanonicalTaskStatus,
+} from '@/constants/taskCanonical';
+import type { SoftPillVariant } from '@/components/shared/pill/SoftPill';
 
 /** Debounce applied to the table's free-text filter before it refetches. */
 export const TEXT_DEBOUNCE_MS = 400;
-
-/** Shared pill recipe for task metadata badges (status / priority / type). */
-export const TASK_BADGE_BASE = 'gap-1.5 border-current/15 text-[11px] font-medium';
 
 /**
  * Badge tone palette: one fill/text pair per meaning, shared by every task
@@ -37,11 +42,19 @@ const TASK_TONES = {
   warning: 'bg-warning/10 text-warning',
   danger: 'bg-destructive/10 text-destructive',
   accent: 'bg-violet-500/10 text-violet-300',
+  teal: 'bg-teal-500/10 text-teal-300',
 } as const;
 
 export type TaskTone = keyof typeof TASK_TONES;
 
 export const taskToneClass = (tone: TaskTone): string => TASK_TONES[tone];
+
+/**
+ * Text-only grey for the outline pill variants (`todo` / `unknown` statuses):
+ * the SoftPill outline variant paints the background, so the tone class only
+ * carries text color — the `border-current` recipe tints the border to match.
+ */
+const OUTLINE_NEUTRAL = 'text-zinc-400';
 
 /** Trimmed badge label, falling back when the provider sent nothing usable. */
 export const badgeLabel = (value: string | null | undefined, fallback: string): string => {
@@ -50,69 +63,75 @@ export const badgeLabel = (value: string | null | undefined, fallback: string): 
   return label || fallback;
 };
 
-type TypeStyle = { className: string; Icon: LucideIcon };
-
-const ISSUE_TYPE_STYLES: [RegExp, TypeStyle][] = [
-  [/sub-task|subtask/, { Icon: CornerDownRight, className: TASK_TONES.neutral }],
-  [/bug/, { Icon: Bug, className: TASK_TONES.danger }],
-  [/story/, { Icon: BookOpen, className: TASK_TONES.success }],
-  [/epic/, { Icon: Layers, className: TASK_TONES.accent }],
-  [/task/, { Icon: SquareCheckBig, className: TASK_TONES.info }],
-];
-
-const DEFAULT_TYPE_STYLE: TypeStyle = {
-  Icon: CircleDashed,
-  className: TASK_TONES.neutral,
+/**
+ * Status pill lookups keyed by canonical status (`docs/canonical-task-fields-plan.md`,
+ * "Soft pills"): the tint, variant and icon come from the canonical bucket
+ * while the pill's text stays the provider-verbatim label.
+ * `todo` / `unknown` are outline variants per the design; `unknown` is dashed.
+ */
+export const TASK_STATUS_PILL: Record<
+  CanonicalTaskStatus,
+  { variant: SoftPillVariant; className: string; Icon: LucideIcon }
+> = {
+  [TASK_STATUS.TODO]: { variant: 'outline', className: OUTLINE_NEUTRAL, Icon: Circle },
+  [TASK_STATUS.IN_PROGRESS]: { variant: 'tinted', className: taskToneClass('info'), Icon: CircleDot },
+  [TASK_STATUS.IN_REVIEW]: { variant: 'tinted', className: taskToneClass('accent'), Icon: CircleDotDashed },
+  [TASK_STATUS.BLOCKED]: { variant: 'tinted', className: taskToneClass('danger'), Icon: CircleMinus },
+  [TASK_STATUS.DONE]: { variant: 'tinted', className: taskToneClass('success'), Icon: CircleCheck },
+  [TASK_STATUS.CANCELLED]: { variant: 'tinted', className: taskToneClass('neutral'), Icon: CircleX },
+  [TASK_STATUS.UNKNOWN]: { variant: 'dashed', className: OUTLINE_NEUTRAL, Icon: CircleDashed },
 };
 
-/** Issue-type icon + chip tint (sub-task / bug / story / epic / task). */
-export const issueTypeStyle = (issueType: string): TypeStyle => {
-  const t = (issueType ?? '').toLowerCase();
-  for (const [pattern, style] of ISSUE_TYPE_STYLES) {
-    if (pattern.test(t)) return style;
-  }
-  return DEFAULT_TYPE_STYLE;
+/**
+ * Bar colors for the priority meter, keyed by canonical priority. The lit
+ * bar count comes from `TASK_PRIORITY_RANK`, so the meter and the sort order
+ * can never disagree.
+ */
+const TASK_PRIORITY_BAR_TONES: Record<CanonicalTaskPriority, string> = {
+  [TASK_PRIORITY.LOWEST]: 'bg-info',
+  [TASK_PRIORITY.LOW]: 'bg-info',
+  [TASK_PRIORITY.MEDIUM]: 'bg-warning',
+  [TASK_PRIORITY.HIGH]: 'bg-destructive',
+  [TASK_PRIORITY.HIGHEST]: 'bg-destructive',
+  [TASK_PRIORITY.UNKNOWN]: 'bg-info',
 };
 
-const STATUS_TONE_RULES: [RegExp, TaskTone][] = [
-  [/done|closed|resolved|complete|merged/, 'success'],
-  [/review/, 'accent'],
-  [/progress|testing|in dev/, 'info'],
-  [/block|fail|error/, 'danger'],
-  [/wait|pending|hold|stale/, 'warning'],
-];
+/** The meter's full scale — the highest rank in the canonical vocabulary. */
+export const TASK_PRIORITY_BARS = Math.max(...Object.values(TASK_PRIORITY_RANK));
 
-export const statusBadgeClass = (status: string): string => {
-  const s = (status ?? '').toLowerCase();
-  for (const [pattern, tone] of STATUS_TONE_RULES) {
-    if (pattern.test(s)) return taskToneClass(tone);
-  }
-  return taskToneClass('neutral');
+/** Meter config for one canonical priority: lit-bar count + lit-bar tone. */
+export const priorityMeter = (priority: CanonicalTaskPriority): { active: number; activeClassName: string } => ({
+  active: TASK_PRIORITY_RANK[priority],
+  activeClassName: TASK_PRIORITY_BAR_TONES[priority],
+});
+
+/**
+ * Issue-type tag lookups keyed by canonical issue type: the chip tint plus
+ * the solid-tone tile (background + white glyph) rendered as the pill's
+ * leading slot.
+ */
+export const TASK_ISSUE_TYPE_TAG: Record<
+  CanonicalTaskIssueType,
+  { chipClassName: string; tileClassName: string; TileIcon: LucideIcon }
+> = {
+  [TASK_ISSUE_TYPE.BUG]: { chipClassName: taskToneClass('danger'), tileClassName: 'bg-destructive', TileIcon: Bug },
+  [TASK_ISSUE_TYPE.FEATURE]: { chipClassName: taskToneClass('success'), tileClassName: 'bg-success', TileIcon: Plus },
+  [TASK_ISSUE_TYPE.STORY]: { chipClassName: taskToneClass('info'), tileClassName: 'bg-info', TileIcon: Bookmark },
+  [TASK_ISSUE_TYPE.TASK]: { chipClassName: taskToneClass('neutral'), tileClassName: 'bg-zinc-600', TileIcon: SquareCheckBig },
+  [TASK_ISSUE_TYPE.EPIC]: { chipClassName: taskToneClass('accent'), tileClassName: 'bg-violet-500', TileIcon: Zap },
+  [TASK_ISSUE_TYPE.SUBTASK]: { chipClassName: taskToneClass('teal'), tileClassName: 'bg-teal-500', TileIcon: LayoutGrid },
+  [TASK_ISSUE_TYPE.UNKNOWN]: { chipClassName: taskToneClass('neutral'), tileClassName: 'bg-zinc-600', TileIcon: CircleHelp },
 };
 
-type PriorityStyle = { className: string; Icon: LucideIcon };
+/** Tile glyph color — the solid tone tiles carry a white glyph per the design. */
+export const TASK_TILE_GLYPH_CLASS = 'text-white';
 
-const PRIORITY_STYLES: [RegExp, PriorityStyle][] = [
-  [/highest|high|critical|urgent/, { Icon: ChevronsUp, className: TASK_TONES.danger }],
-  [/medium|moderate/, { Icon: ChevronUp, className: TASK_TONES.warning }],
-  [/low|minor|trivial/, { Icon: ChevronDown, className: TASK_TONES.neutral }],
-];
-
-const DEFAULT_PRIORITY_STYLE: PriorityStyle = {
-  Icon: Minus,
-  className: TASK_TONES.neutral,
-};
-
-/** Priority tone + meter icon from one lookup, so color and icon never disagree. */
-export const priorityStyle = (priority: string): PriorityStyle => {
-  const p = (priority ?? '').toLowerCase();
-  for (const [pattern, style] of PRIORITY_STYLES) {
-    if (pattern.test(p)) return style;
-  }
-  return DEFAULT_PRIORITY_STYLE;
-};
-
-export const priorityBadgeClass = (priority: string): string => priorityStyle(priority).className;
-
-/** Priority meter icon (high / medium / low / unknown). */
-export const priorityIcon = (priority: string): LucideIcon => priorityStyle(priority).Icon;
+/**
+ * Predefined status buckets for the filter bar — derived from the canonical
+ * bucket projection (`constants/taskCanonical.ts`) so the filter options and
+ * the JQL translation share one source of truth.
+ */
+export const STATUS_VALUES: { value: string; label: string }[] = Object.values(TASK_BUCKETS).map(value => ({
+  value,
+  label: value,
+}));

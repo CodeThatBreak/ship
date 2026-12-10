@@ -51,19 +51,25 @@ export function taskColumns(
       id: 'type',
       header: 'Type',
       skeletonClassName: 'w-20',
-      cellRenderer: ({ row: { task } }) => <TypeBadge issueType={task.issueType} />,
+      cellRenderer: ({ row: { task } }) => (
+        <TypeBadge issueType={task.issueType} canonicalIssueType={task.canonicalIssueType} />
+      ),
     },
     {
       id: 'status',
       header: 'Status',
       skeletonClassName: 'w-20',
-      cellRenderer: ({ row: { task } }) => <StatusBadge status={task.status} />,
+      cellRenderer: ({ row: { task } }) => (
+        <StatusBadge status={task.status} canonicalStatus={task.canonicalStatus} />
+      ),
     },
     {
       id: 'priority',
       header: 'Priority',
       skeletonClassName: 'w-20',
-      cellRenderer: ({ row: { task } }) => <PriorityBadge priority={task.priority} />,
+      cellRenderer: ({ row: { task } }) => (
+        <PriorityBadge priority={task.priority} canonicalPriority={task.canonicalPriority} />
+      ),
     },
     {
       id: 'actions',
