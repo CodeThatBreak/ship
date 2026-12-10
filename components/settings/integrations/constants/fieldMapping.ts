@@ -58,25 +58,11 @@ export const FIELD_MAPPING_COPY = {
   TARGET_LABEL: 'Canonical value',
   PATTERN_PLACEHOLDER: 'e.g. done|merged',
   ADD_RULE: 'Add rule',
-  MOVE_UP: 'Move rule up',
-  MOVE_DOWN: 'Move rule down',
+  REORDER_RULE: 'Drag to reorder rule',
   REMOVE_RULE: 'Remove rule',
   ORDER_HINT: 'Rules run top to bottom — the first pattern that matches wins.',
   EMPTY_SECTION: 'No rules — provider defaults apply.',
-  PREVIEW_HEADING: 'Preview',
-  PREVIEW_FIELD_LABEL: 'Field',
-  PREVIEW_LABEL: 'Provider label',
-  PREVIEW_PLACEHOLDER: 'Paste a provider label',
-  PREVIEW_EMPTY: 'Paste a provider label to see how these rules resolve it.',
-  PREVIEW_RESOLVES: 'Resolves to',
-  PREVIEW_NO_MATCH: 'No rule matched — falls through to the provider defaults (unknown).',
-  UNMAPPED_HEADING: 'Unmapped labels',
-  UNMAPPED_HINT: 'Live-feed labels that resolve to unknown under these rules.',
-  UNMAPPED_INACTIVE_NOTE:
-    'Quick-add reflects the active (first) instance only — the live feed browses that one. Use the preview to test labels for this instance.',
-  UNMAPPED_LOADING: 'Loading live labels…',
-  UNMAPPED_ERROR: 'Could not load the live feed.',
-  UNMAPPED_EMPTY: 'Every label in the live feed maps under these rules.',
+  KIND_TABS_LABEL: 'Mapping field',
   SAVED_TOAST_TITLE: 'Field mappings saved',
   SAVED_TOAST_DESCRIPTION:
     'The tasks feed may show values from the old rules for up to 60 s — use the tasks table’s refresh for the new rules right away.',
@@ -89,9 +75,3 @@ export const FIELD_MAPPING_COPY = {
   TOO_MANY_RULES: `At most ${TASK_MAPPING_RULES_MAX} rules per field`,
 } as const;
 
-/** Preview feedback for a resolved label: which rule matched (1-based). */
-export const previewMatchText = (index: number, pattern: string): string =>
-  `Matches rule ${index + 1} ("${pattern}")`;
-
-/** Quick-add button tooltip/aria text for one unmapped label. */
-export const quickAddLabel = (label: string): string => `Add rule for "${label}"`;

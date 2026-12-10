@@ -1,4 +1,4 @@
-import { Bookmark, Bug, Check, CircleHelp, GitBranch, Plus, Zap, type LucideIcon } from 'lucide-react';
+import { Bookmark, Bug, Check, CircleHelp, Plus, Zap, type LucideIcon, DiagramFlowVertical } from 'lucide-react';
 import {
   TASK_BUCKETS,
   TASK_ISSUE_TYPE,
@@ -91,8 +91,16 @@ export const TASK_ISSUE_TYPE_TAG: Record<
   [TASK_ISSUE_TYPE.STORY]: { chipClassName: 'bg-blue-900 text-gray-100', tileClassName: 'bg-blue-600', Icon: Bookmark },
   [TASK_ISSUE_TYPE.TASK]: { chipClassName: 'bg-gray-800 text-gray-100', tileClassName: 'bg-gray-600', Icon: Check },
   [TASK_ISSUE_TYPE.EPIC]: { chipClassName: 'bg-purple-900 text-gray-100', tileClassName: 'bg-purple-600', Icon: Zap },
-  [TASK_ISSUE_TYPE.SUBTASK]: { chipClassName: 'bg-teal-900 text-gray-100', tileClassName: 'bg-teal-600', Icon: GitBranch },
-  [TASK_ISSUE_TYPE.UNKNOWN]: { chipClassName: 'bg-gray-800 text-gray-100', tileClassName: 'bg-gray-500', Icon: CircleHelp },
+  [TASK_ISSUE_TYPE.SUBTASK]: {
+    chipClassName: 'bg-teal-900 text-gray-100',
+    tileClassName: 'bg-teal-600',
+    Icon: DiagramFlowVertical,
+  },
+  [TASK_ISSUE_TYPE.UNKNOWN]: {
+    chipClassName: 'bg-gray-800 text-gray-100',
+    tileClassName: 'bg-gray-500',
+    Icon: CircleHelp,
+  },
 };
 
 /**

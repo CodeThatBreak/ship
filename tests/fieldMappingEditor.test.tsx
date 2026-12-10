@@ -3,12 +3,12 @@
 import '@/tests/setupDom';
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, renderHook, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { FieldMappingEditor } from '@/components/settings/integrations/components/instances/fieldMapping/FieldMappingEditor';
+import { useFieldMappingDraft } from '@/components/settings/integrations/hooks/useFieldMappingDraft';
 import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
-import type { LiveTask } from '@/types/tasks';
 
 vi.mock('@/components/shared/Modal', () => {
   const Modal = ({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) => (
@@ -42,57 +42,33 @@ const initial: TaskFieldMappingConfig = {
   issueType: [],
 };
 
-const task = (status: string): LiveTask =>
-  ({
-    type: 'jira',
-    id: '1',
-    key: 'DEV-1',
-    summary: 'Fix feed',
-    description: '',
-    status,
-    issueType: 'Task',
-    priority: 'Medium',
-    canonicalStatus: 'todo',
-    canonicalPriority: 'medium',
-    canonicalIssueType: 'task',
-    externalUrl: 'https://jira.example/DEV-1',
-    parentKey: '',
-    fields: {},
-    raw: {},
-  }) as LiveTask;
-
 const renderEditor = (props: Partial<Parameters<typeof FieldMappingEditor>[0]> = {}) => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <FieldMappingEditor
-        kind="jira"
-        instance={instance}
-        isActiveInstance
-        initial={initial}
-        tasks={[task('Pending Review'), task('done')]}
-        tasksPending={false}
-        tasksError={false}
-        onTasksRetry={() => undefined}
-        onClose={() => undefined}
-        {...props}
-      />
+      <FieldMappingEditor kind="jira" instance={instance} initial={initial} onClose={() => undefined} {...props} />
     </QueryClientProvider>
   );
 };
 
 const statusSection = () => within(screen.getByRole('region', { name: 'Status' }));
+const prioritySection = () => within(screen.getByRole('region', { name: 'Priority' }));
 
 describe('FieldMappingEditor (mapping editor, PR 4)', () => {
-  it('renders the stored rules with their order index and canonical targets', () => {
+  it('renders the stored rules per field-kind tab with their order index and canonical targets', async () => {
+    const user = userEvent.setup();
     renderEditor();
 
-    const patterns = screen.getAllByRole('textbox', { name: 'Pattern' });
-    expect(patterns.map(input => (input as HTMLInputElement).value)).toEqual(['qa verified', 'done', 'highest']);
+    const patterns = statusSection().getAllByRole('textbox', { name: 'Pattern' });
+    expect(patterns.map(input => (input as HTMLInputElement).value)).toEqual(['qa verified', 'done']);
     expect(statusSection().getByText('1')).toBeInTheDocument();
     const statusSelects = statusSection().getAllByRole('combobox', { name: 'Canonical value' });
     expect(statusSelects[0]).toHaveTextContent('In review');
     expect(statusSelects[1]).toHaveTextContent('Done');
+
+    await user.click(screen.getByRole('tab', { name: 'Priority' }));
+    const priorityPatterns = prioritySection().getAllByRole('textbox', { name: 'Pattern' });
+    expect(priorityPatterns.map(input => (input as HTMLInputElement).value)).toEqual(['highest']);
   });
 
   it('adds a rule row and removes one', async () => {
@@ -110,17 +86,11 @@ describe('FieldMappingEditor (mapping editor, PR 4)', () => {
     expect((screen.getAllByRole('textbox', { name: 'Pattern' })[0] as HTMLInputElement).value).toBe('done');
   });
 
-  it('reorders rules with the up/down controls', async () => {
-    const user = userEvent.setup();
+  it('renders a drag grip per rule row (the reorder activator)', () => {
     renderEditor();
 
-    const firstDown = statusSection().getAllByRole('button', { name: 'Move rule down' })[0];
-    if (!firstDown) throw new Error('expected a Move rule down button');
-    await user.click(firstDown);
-
-    const patterns = screen.getAllByRole('textbox', { name: 'Pattern' });
-    expect((patterns[0] as HTMLInputElement).value).toBe('done');
-    expect((patterns[1] as HTMLInputElement).value).toBe('qa verified');
+    expect(statusSection().getByRole('button', { name: 'Drag to reorder rule 1' })).toBeInTheDocument();
+    expect(statusSection().getByRole('button', { name: 'Drag to reorder rule 2' })).toBeInTheDocument();
   });
 
   it('shows an inline error for an empty pattern and blocks save', async () => {
@@ -147,43 +117,6 @@ describe('FieldMappingEditor (mapping editor, PR 4)', () => {
     expect(screen.getByRole('button', { name: 'Save rules' })).toBeDisabled();
   });
 
-  it('previews a pasted label against the in-editor rules and names the matching rule', async () => {
-    const user = userEvent.setup();
-    renderEditor();
-
-    await user.type(screen.getByRole('textbox', { name: 'Provider label' }), 'QA Verified');
-
-    const preview = screen.getByRole('region', { name: 'Preview' });
-    expect(preview).toHaveTextContent('In review');
-    expect(preview).toHaveTextContent('Matches rule 1 ("qa verified")');
-  });
-
-  it('reports the no-match fallback for an unmapped preview label', async () => {
-    const user = userEvent.setup();
-    renderEditor();
-
-    await user.type(screen.getByRole('textbox', { name: 'Provider label' }), 'totally new label');
-
-    expect(screen.getByText(/No rule matched/)).toBeInTheDocument();
-  });
-
-  it('offers quick-add for live-feed labels that resolve to unknown', async () => {
-    const user = userEvent.setup();
-    renderEditor();
-
-    await user.click(screen.getByRole('button', { name: 'Pending Review' }));
-
-    const patterns = statusSection().getAllByRole('textbox', { name: 'Pattern' });
-    expect((patterns[patterns.length - 1] as HTMLInputElement).value).toBe('Pending Review');
-  });
-
-  it('hides quick-add with a note when the edited instance is not the active one', () => {
-    renderEditor({ isActiveInstance: false });
-
-    expect(screen.queryByRole('button', { name: /Pending Review/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Quick-add reflects the active \(first\) instance only/)).toBeInTheDocument();
-  });
-
   it('saves the draft through the PATCH endpoint and fires the staleness toast', async () => {
     const user = userEvent.setup();
     vi.mocked(apiPatch).mockClear();
@@ -195,5 +128,20 @@ describe('FieldMappingEditor (mapping editor, PR 4)', () => {
     await waitFor(() => expect(apiPatch).toHaveBeenCalledWith('/api/task-instances/jira/jri_1', { fieldMappings: initial }));
     await waitFor(() => expect(toast.add).toHaveBeenCalled());
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+});
+
+describe('useFieldMappingDraft reorderRule (drag-and-drop reorder)', () => {
+  it('moves a rule to the dropped position and ignores no-op moves', () => {
+    const { result } = renderHook(() => useFieldMappingDraft(initial));
+
+    act(() => result.current.reorderRule('status', 0, 1));
+    expect(result.current.config.status.map(rule => rule.pattern)).toEqual(['done', 'qa verified']);
+
+    act(() => result.current.reorderRule('status', 1, 1));
+    expect(result.current.config.status.map(rule => rule.pattern)).toEqual(['done', 'qa verified']);
+
+    act(() => result.current.reorderRule('status', 0, 5));
+    expect(result.current.config.status.map(rule => rule.pattern)).toEqual(['done', 'qa verified']);
   });
 });

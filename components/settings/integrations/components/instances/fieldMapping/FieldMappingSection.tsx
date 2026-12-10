@@ -8,15 +8,7 @@ import { FieldMappingModal } from './FieldMappingModal';
 
 /** The instance card's "Field mapping" entry point: trigger button + the
  *  editor modal, mounted only while open so the draft resets each open. */
-export const FieldMappingSection = ({
-  kind,
-  instance,
-  isActiveInstance,
-}: {
-  kind: string;
-  instance: InstanceRow;
-  isActiveInstance: boolean;
-}) => {
+export const FieldMappingSection = ({ kind, instance }: { kind: string; instance: InstanceRow }) => {
   const [open, setOpen] = useState(false);
 
   return (
@@ -27,7 +19,7 @@ export const FieldMappingSection = ({
         </Button>
       </div>
       {open && (
-        <FieldMappingModal kind={kind} instance={instance} isActiveInstance={isActiveInstance} onClose={() => setOpen(false)} />
+        <FieldMappingModal kind={kind} instance={instance} onClose={() => setOpen(false)} />
       )}
     </>
   );

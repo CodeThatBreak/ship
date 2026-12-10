@@ -1,46 +1,39 @@
 'use client';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { Save } from 'lucide-react';
 import { toast } from '@/components/ui/toast';
 import { FormModal } from '@/components/shared/FormModal';
+import { ControlledTabs } from '@/components/shared/ControlledTabs';
+import { TabsContent } from '@/components/ui/tabs';
 import { errorMessageOf } from '@/hooks/api/helpers/apiHelpers';
 import { TASK_MAPPING_RULES_MAX } from '@/modules/taskMapping/schemas';
-import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
-import type { LiveTask } from '@/types/tasks';
-import { FIELD_MAPPING_COPY, TASK_FIELD_KINDS } from '@/components/settings/integrations/constants/fieldMapping';
+import type { TaskFieldKind, TaskFieldMappingConfig } from '@/modules/taskMapping/types';
+import { FIELD_KIND_LABELS, FIELD_MAPPING_COPY, TASK_FIELD_KINDS } from '@/components/settings/integrations/constants/fieldMapping';
 import { usePutFieldMappings } from '@/components/settings/integrations/hooks/useFieldMappings';
 import { useFieldMappingDraft } from '@/components/settings/integrations/hooks/useFieldMappingDraft';
 import type { InstanceRow } from '../../../types';
 import { MappingKindSection } from './MappingKindSection';
-import { MappingPreviewPanel } from './MappingPreviewPanel';
 
 /**
  * The field-mapping editor proper (owns the draft + the save mutation);
- * the modal's data-loading shell lives in `FieldMappingModal`.
+ * the modal's data-loading shell lives in `FieldMappingModal`. One tab per
+ * field kind (status / priority / issue type), each holding that kind's
+ * ordered, drag-reorderable rule list.
  */
 export const FieldMappingEditor = ({
   kind,
   instance,
-  isActiveInstance,
   initial,
-  tasks,
-  tasksPending,
-  tasksError,
-  onTasksRetry,
   onClose,
 }: {
   kind: string;
   instance: InstanceRow;
-  isActiveInstance: boolean;
   initial: TaskFieldMappingConfig;
-  tasks: readonly LiveTask[];
-  tasksPending: boolean;
-  tasksError: boolean;
-  onTasksRetry: () => void;
   onClose: () => void;
 }) => {
   const draft = useFieldMappingDraft(initial);
   const save = usePutFieldMappings(kind, instance.id);
+  const [activeKind, setActiveKind] = useState<TaskFieldKind>(TASK_FIELD_KINDS[0]);
 
   const submit = useCallback(() => {
     save.mutate(draft.config, {
@@ -57,20 +50,12 @@ export const FieldMappingEditor = ({
     });
   }, [save, draft.config, onClose]);
 
-  const ruleProps = {
-    onAdd: draft.addRule,
-    onPatternChange: draft.setPattern,
-    onTargetChange: draft.setTarget,
-    onRemove: draft.removeRule,
-    onMove: draft.moveRule,
-  };
-
   return (
     <FormModal
       open
       onClose={onClose}
       title={`${FIELD_MAPPING_COPY.TITLE} — ${instance.name || instance.baseUrl}`}
-      width="lg"
+      width="xl"
       submitLabel={FIELD_MAPPING_COPY.SAVE}
       submitIcon={<Save size={13} />}
       canSubmit={draft.validation.isValid && !save.isPending}
@@ -78,31 +63,35 @@ export const FieldMappingEditor = ({
       onSubmit={submit}
     >
       <p className="text-[12.5px] leading-relaxed text-muted-foreground">{FIELD_MAPPING_COPY.ORDER_HINT}</p>
-      {TASK_FIELD_KINDS.map(fieldKind => (
-        <MappingKindSection
-          key={fieldKind}
-          kind={fieldKind}
-          rules={draft.config[fieldKind]}
-          ruleErrors={draft.validation.ruleErrors[fieldKind]}
-          kindError={draft.validation.kindErrors[fieldKind]}
-          canAdd={draft.config[fieldKind].length < TASK_MAPPING_RULES_MAX}
-          {...ruleProps}
-        />
-      ))}
+      <ControlledTabs
+        items={TASK_FIELD_KINDS.map(fieldKind => ({ value: fieldKind, label: FIELD_KIND_LABELS[fieldKind] }))}
+        value={activeKind}
+        onValueChange={setActiveKind}
+        ariaLabel={FIELD_MAPPING_COPY.KIND_TABS_LABEL}
+        className="gap-3"
+      >
+        {TASK_FIELD_KINDS.map(fieldKind => (
+          <TabsContent key={fieldKind} value={fieldKind}>
+            <MappingKindSection
+              kind={fieldKind}
+              rules={draft.config[fieldKind]}
+              ruleErrors={draft.validation.ruleErrors[fieldKind]}
+              kindError={draft.validation.kindErrors[fieldKind]}
+              canAdd={draft.config[fieldKind].length < TASK_MAPPING_RULES_MAX}
+              onAdd={draft.addRule}
+              onPatternChange={draft.setPattern}
+              onTargetChange={draft.setTarget}
+              onRemove={draft.removeRule}
+              onReorder={draft.reorderRule}
+            />
+          </TabsContent>
+        ))}
+      </ControlledTabs>
       {save.isError && (
         <p role="alert" className="text-[12.5px] text-destructive">
           {errorMessageOf(save.error) ?? FIELD_MAPPING_COPY.SAVE_ERROR}
         </p>
       )}
-      <MappingPreviewPanel
-        config={draft.config}
-        tasks={tasks}
-        tasksPending={tasksPending}
-        tasksError={tasksError}
-        isActiveInstance={isActiveInstance}
-        onQuickAdd={draft.addRule}
-        onTasksRetry={onTasksRetry}
-      />
     </FormModal>
   );
 };

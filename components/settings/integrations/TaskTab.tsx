@@ -118,7 +118,7 @@ export function TaskTab({ open, onOpenChange, onError }: TabProps) {
             onDelete={requestDelete}
             deleting={remove.isPending && remove.variables === i.id}
           >
-            <FieldMappingSection kind={PROVIDER_KIND.JIRA} instance={i} isActiveInstance={instances[0]?.id === i.id} />
+            <FieldMappingSection kind={PROVIDER_KIND.JIRA} instance={i} />
           </InstanceCard>
         ))}
       </InstanceList>

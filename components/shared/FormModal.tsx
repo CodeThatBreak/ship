@@ -5,10 +5,11 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { Modal } from './Modal';
 
-const FORM_MODAL_WIDTH = {
+export const FORM_MODAL_WIDTH = {
   sm: 'max-w-[420px]! sm:max-w-[420px]!',
   md: 'max-w-[460px]! sm:max-w-[460px]!',
   lg: 'max-w-[560px]! sm:max-w-[560px]!',
+  xl: 'max-w-[680px]! sm:max-w-[680px]!',
 } as const;
 
 export type FormModalWidth = keyof typeof FORM_MODAL_WIDTH;

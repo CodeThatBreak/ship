@@ -1,5 +1,6 @@
 'use client';
 import { useCallback, useMemo, useState } from 'react';
+import { arrayMove } from '@dnd-kit/sortable';
 import { TASK_MAPPING_RULES_MAX } from '@/modules/taskMapping/schemas';
 import type { TaskFieldKind, TaskFieldMappingConfig, TaskMappingRule } from '@/modules/taskMapping/types';
 import { DEFAULT_TARGET_BY_KIND } from '../constants/fieldMapping';
@@ -36,7 +37,7 @@ export const useFieldMappingDraft = (initial: TaskFieldMappingConfig) => {
     setConfig(prev => setKindRules(prev, kind, replaceAt(prev[kind], index, { ...prev[kind][index], target })));
   }, []);
 
-  /** Add a rule row — `pattern` seeds the quick-add case. No-op at the cap. */
+  /** Add a rule row. No-op at the cap. */
   const addRule = useCallback((kind: TaskFieldKind, pattern = '') => {
     setConfig(prev =>
       prev[kind].length >= TASK_MAPPING_RULES_MAX
@@ -49,18 +50,19 @@ export const useFieldMappingDraft = (initial: TaskFieldMappingConfig) => {
     setConfig(prev => setKindRules(prev, kind, prev[kind].filter((_, position) => position !== index)));
   }, []);
 
-  /** Swap a rule with its neighbor (`-1` up, `+1` down) — no-op at the ends. */
-  const moveRule = useCallback((kind: TaskFieldKind, index: number, offset: -1 | 1) => {
+  /** Move the rule at `fromIndex` to `toIndex` (drag-and-drop reorder) —
+   *  no-op for a same-position or out-of-range move. */
+  const reorderRule = useCallback((kind: TaskFieldKind, fromIndex: number, toIndex: number) => {
     setConfig(prev => {
-      const target = index + offset;
-      if (target < 0 || target >= prev[kind].length) return prev;
-      const rules = [...prev[kind]];
-      [rules[index], rules[target]] = [rules[target], rules[index]];
-      return setKindRules(prev, kind, rules);
+      const rules = prev[kind];
+      if (fromIndex === toIndex || fromIndex < 0 || toIndex < 0 || fromIndex >= rules.length || toIndex >= rules.length) {
+        return prev;
+      }
+      return setKindRules(prev, kind, arrayMove(rules, fromIndex, toIndex));
     });
   }, []);
 
-  return { config, validation, setPattern, setTarget, addRule, removeRule, moveRule };
+  return { config, validation, setPattern, setTarget, addRule, removeRule, reorderRule };
 };
 
 export type FieldMappingDraft = ReturnType<typeof useFieldMappingDraft>;
