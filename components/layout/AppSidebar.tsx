@@ -19,10 +19,16 @@ import { pickActiveNavHref } from './utils/activeNavHref';
  * pinned to the bottom. Collapses to an icon rail (with tooltips) and persists
  * the preference; the edge strip toggles it too, like an IDE panel.
  */
-export const AppSidebar = () => {
+interface AppSidebarProps {
+  /** Collapse state read from the cookie by the server layout, so SSR paints
+   *  the sidebar at its stored width instead of shifting after hydration. */
+  initialCollapsed?: boolean;
+}
+
+export const AppSidebar = ({ initialCollapsed = false }: AppSidebarProps) => {
   const pathname = usePathname();
   const activeHref = useMemo(() => pickActiveNavHref(pathname, ALL_NAV_ITEMS), [pathname]);
-  const { collapsed, toggle } = useSidebarCollapsed();
+  const { collapsed, toggle } = useSidebarCollapsed(initialCollapsed);
   const toggleLabel = collapsed ? 'Expand sidebar' : 'Collapse sidebar';
 
   return (
