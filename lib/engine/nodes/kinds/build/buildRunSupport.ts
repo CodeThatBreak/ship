@@ -7,7 +7,7 @@ import type { FlowContextHelper } from '../../shared/runContext/flowContextHelpe
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { nodeSupport } from '@/lib/composition/container';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import { branchNamer } from '../../shared/branchNamer';
+import { BranchNameGenerator } from '../../shared/branchNameGenerator';
 import { setupAdvisory } from '../../shared/constants/setupAdvisory';
 import { configString } from '../../../templates/nodeConfig';
 import { worktreeManager } from '../../../runtime/worktreeLifecycle';
@@ -34,7 +34,7 @@ export class BuildRunSupport {
    */
   branchName(ctx: FlowCtx, config: Record<string, unknown>): string {
     const pattern = configString(config, 'branch_pattern');
-    return branchNamer.branchName(ctx, pattern);
+    return BranchNameGenerator.generate(ctx, pattern);
   }
 
   /** The flow's existing branch, or the built-in name before the first build. */

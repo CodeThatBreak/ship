@@ -32,8 +32,8 @@ vi.mock('../../git/gitRunner', () => ({
   GIT_FETCH_TIMEOUT_MS: 300_000,
 }));
 
-vi.mock('../../git/branchName', () => ({
-  assertValidBranchName: async () => {},
+vi.mock('../../git/branchNameValidator', () => ({
+  BranchNameValidator: { assertValid: async () => {} },
 }));
 
 vi.mock('../cursorSdk', () => ({

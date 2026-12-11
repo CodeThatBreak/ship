@@ -1,7 +1,6 @@
 import 'server-only';
 
-export { branchNamer } from './branchNamer';
-export { BranchNamer } from './branchNamer/branchNamer';
+export { BranchNameGenerator } from './branchNameGenerator';
 export { mrTargetResolver } from './mrTargetResolver';
 export { MrTargetResolver } from './mrTargetResolver/mrTargetResolver';
 export { flowCtxHelper } from './runContext';

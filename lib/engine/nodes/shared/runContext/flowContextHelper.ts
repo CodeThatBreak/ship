@@ -10,7 +10,7 @@ import { untrustedData } from '../../../prompts/untrustedData';
 import { resolveRunMode } from '../../../utils/runMode';
 import { TASK_CONTEXT_CAP } from '../../../prompts/caps';
 import type { PromptVars } from '../../../prompts/vars/promptVars';
-import { branchNamer } from '../branchNamer';
+import { BranchNameGenerator } from '../branchNameGenerator';
 import type { ExecMode, FlowCtx } from './types/flowContext';
 import { DIFF_ATTRIBUTION } from '../../../facts/constants/diffFactMeta';
 import type { DiffCapture, DiffProjection } from '../../../facts/types/facts';
@@ -119,7 +119,7 @@ export class FlowContextHelper {
    * name gets rejected on push.
    */
   buildBranch(ctx: FlowCtx): string {
-    return branchNamer.builtInBranch(ctx);
+    return BranchNameGenerator.builtIn(ctx);
   }
 
   /**

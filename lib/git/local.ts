@@ -9,7 +9,7 @@ import { AuthedUrlResolutionError } from './gitErrors';
 import { GitRunner, GIT_FETCH_TIMEOUT_MS, gitRunner, type GitRunOpts } from './gitRunner';
 import { stripCredentialsFromRemoteUrl } from './stripRemoteCredentials';
 import { workspacePaths } from './workspacePaths';
-import { assertValidBranchName, rejectInvalidBranchNameShape } from './branchName';
+import { BranchNameValidator } from './branchNameValidator';
 
 export interface DiffFile {
   file: string;
@@ -110,7 +110,7 @@ export class LocalGit {
     branch: string,
     resolveRemote?: GitRemoteContextResolver
   ): Promise<string> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const dir = await this.ensureClone(flowId, repoUrl, resolveRemote);
     const ctx = await this.resolveRemote(repoUrl, resolveRemote);
     await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', branch], {
@@ -150,7 +150,7 @@ export class LocalGit {
     localPath?: string | null,
     resolveRemote?: GitRemoteContextResolver
   ): Promise<{ files: DiffFile[]; stat: string; raw: string; headSha: string }> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     let dir: string;
     const ctx = await this.resolveRemote(repoUrl, resolveRemote);
     if (localPath && fs.existsSync(path.join(localPath, '.git'))) {
@@ -206,7 +206,7 @@ export class LocalGit {
     repoUrl?: string,
     resolveRemote?: GitRemoteContextResolver
   ): Promise<'origin' | 'https'> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const base = ['-C', localPath];
     const opts = { timeout: GIT_FETCH_TIMEOUT_MS };
     try {
@@ -256,7 +256,7 @@ export class LocalGit {
     baseBranch = 'main',
     opts: { includeDiff?: boolean } = {}
   ): Promise<LocalBranchState> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const none: LocalBranchState = {
       exists: false,
       commitsAhead: 0,
@@ -339,7 +339,7 @@ export class LocalGit {
     repoUrl: string,
     resolveRemote?: GitRemoteContextResolver
   ): Promise<boolean> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const opts = await this.probeOpts(repoUrl, resolveRemote);
     const fetched = await this.git(['-C', localPath, 'fetch', 'origin', '--end-of-options', branch], opts)
       .then(() => true)
@@ -362,7 +362,7 @@ export class LocalGit {
     repoUrl: string,
     resolveRemote?: GitRemoteContextResolver
   ): Promise<boolean> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const opts = await this.probeOpts(repoUrl, resolveRemote);
     await this.git(['-C', localPath, 'fetch', 'origin', '--end-of-options', branch], opts).catch(() => undefined);
     return await this.git(['-C', localPath, 'merge-base', '--is-ancestor', branch, `origin/${branch}`])
@@ -378,7 +378,7 @@ export class LocalGit {
    * decides the fallback (an unanchored capture stays unattributed).
    */
   async resolveSha(dir: string, ref: string): Promise<string | null> {
-    rejectInvalidBranchNameShape(ref);
+    BranchNameValidator.rejectInvalidShape(ref);
     for (const candidate of [ref, `origin/${ref}`]) {
       try {
         const { stdout } = await this.git(['-C', dir, 'rev-parse', '--verify', `${candidate}^{commit}`]);
@@ -393,8 +393,8 @@ export class LocalGit {
 
   /** The committed diff between two SHAs (the two-dot range `from..to`). */
   async diffShaRange(dir: string, fromSha: string, toSha: string): Promise<{ stat: string; raw: string }> {
-    rejectInvalidBranchNameShape(fromSha);
-    rejectInvalidBranchNameShape(toSha);
+    BranchNameValidator.rejectInvalidShape(fromSha);
+    BranchNameValidator.rejectInvalidShape(toSha);
     const { stdout: raw } = await this.git(['-C', dir, 'diff', fromSha, toSha]);
     const { stdout: stat } = await this.git(['-C', dir, 'diff', '--stat', fromSha, toSha]);
     return { stat, raw };
@@ -407,7 +407,7 @@ export class LocalGit {
    * capture stays read-only to the worktree's git state.
    */
   async worktreeDiff(dir: string, baseRef: string): Promise<{ stat: string; raw: string }> {
-    rejectInvalidBranchNameShape(baseRef);
+    BranchNameValidator.rejectInvalidShape(baseRef);
     const tmpIndex = path.join(os.tmpdir(), `devflow-wtindex-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: tmpIndex };
     try {

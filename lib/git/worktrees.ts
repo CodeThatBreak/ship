@@ -13,7 +13,7 @@ import {
   MAX_GIT_BUFFER,
   gitRunner,
 } from './gitRunner';
-import { assertValidBranchName } from './branchName';
+import { BranchNameValidator } from './branchNameValidator';
 
 const GIT_TIMEOUT_MS = GIT_COMMAND_TIMEOUT_MS;
 const MAX_BUFFER = MAX_GIT_BUFFER;
@@ -324,7 +324,7 @@ export class Worktrees {
 
   private async createWorktreeUnlocked(input: CreateWorktreeInput): Promise<WorktreeCreateResult> {
     const { repoPath, dir, branch } = input;
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const worktrees = await this.listWorktrees(repoPath);
     const existing = worktrees.find(w => !w.isMainWorktree && samePath(w.path, dir));
 
@@ -697,7 +697,7 @@ export class Worktrees {
     force: boolean
   ): Promise<{ deleted: boolean; reason?: 'unmerged' | 'checked-out' | 'missing' }> {
     try {
-      await assertValidBranchName(branch);
+      await BranchNameValidator.assertValid(branch);
       const branchRef = `refs/heads/${branch}`;
       if (!(await this.refExists(repoPath, branchRef))) return { deleted: false, reason: 'missing' };
 

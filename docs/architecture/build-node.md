@@ -104,7 +104,7 @@ Generic `NodeChat`: refine sends rerun the node with the message as `feedback`; 
 - `BuildRunSupport` — branch naming, worktree binding, result-branch detection, and `diff` artifact writes.
 - `BranchStore` (`branchStore`) — generic branch-fact persistence and named-fact lookup for declarative agents and commit-fix targeting; it is not a plan-decomposition store.
 - `planSteps` — checklist reads (`markdown`) and `build-progress` application (`markDone`).
-- `prompts` (PromptLibrary), `branchNamer`, `worktreeManager`, `mcpSourcesOf` — prompt assembly, naming, local checkouts, and ambient MCP config.
+- `prompts` (PromptLibrary), `BranchNameGenerator`, `worktreeManager`, `mcpSourcesOf` — prompt assembly, naming, local checkouts, and ambient MCP config.
 
 ### Run lifecycle (`run`)
 
@@ -195,7 +195,7 @@ Whole build: free-form reply plus completed step ids reported through the authen
 ### Retries and guards
 
 - Missing plan throws before any run (the typed, levers-naming copy); a refine without a build agent **refuses loudly** when no plan artifact exists — `build refine has no build agent to follow up on and no approved plan to build from — start a build first` — never a silent build from an empty plan; with a plan artifact present it runs a full build with the feedback as a developer note. The refine fallback reads through the same nodeType-filtered "latest plan" read the trigger path uses (plan-node artifacts only).
-- Branch names validated (`rejectInvalidBranchNameShape`, `assertValidBranchName`).
+- Branch names validated (`BranchNameValidator.rejectInvalidShape`, `BranchNameValidator.assertValid`).
 - Bounded fix loop: `max_commit_fix_attempts` (MR creation) — exhaustion fails visibly, never loops silently.
 - Reconcile requires `flow.mrIid` for an `approved` built-in build. An MR attached only to an unrelated branch-fact row does not satisfy that flow-level requirement. A gate-off build resting `done` with no flow MR and no live `mr_create` job is reverted to a visible `failed` by the reconciler's `DoneHandler` (recency window + MR-producing + gate-off guards; `mrFail` transition + typed event).
 

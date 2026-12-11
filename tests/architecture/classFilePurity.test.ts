@@ -50,7 +50,6 @@ const FROZEN_OFFENDERS: readonly string[] = [
   'lib/db/stores/jiraInstanceStore.ts',
   'lib/db/templateSeeder.ts',
   'lib/errors.ts',
-  'lib/git/branchName.ts',
   'lib/git/depPolicy.ts',
   'lib/git/gitRunner.ts',
   'lib/git/local.ts',

@@ -14,7 +14,7 @@ import { pinnedProcessService } from '../../composition/processServices';
 import { SETTINGS_KEYS } from '@/constants/settings';
 import { settingBoolean, settingNumber } from '../../schemas/settingValues';
 import { GIT_FETCH_TIMEOUT_MS, gitRunner } from '../../git/gitRunner';
-import { assertValidBranchName } from '../../git/branchName';
+import { BranchNameValidator } from '../../git/branchNameValidator';
 import { AgentBranchCheckoutError, AgentRunTimeoutError } from '../../engine/ports/agentErrors';
 import { LocalAgentHost } from './host/localAgentHost';
 import type { LocalAgentHostRunInput } from './host/types/localAgentHostTypes';
@@ -144,7 +144,7 @@ export class LocalAgentService {
    * workspace already had on is silent wrong work, the worst failure class.
    */
   private async ensureBranch(workspace: string, branch: string): Promise<void> {
-    await assertValidBranchName(branch);
+    await BranchNameValidator.assertValid(branch);
     const prefix = ['-C', workspace];
     await gitRunner.run([...prefix, 'fetch', 'origin', '--end-of-options', branch], {
       timeout: GIT_FETCH_TIMEOUT_MS,

@@ -2,6 +2,13 @@ import 'server-only';
 
 import { redactGitSecrets } from './redactGitSecrets';
 
+export class InvalidBranchNameError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InvalidBranchNameError';
+  }
+}
+
 export class GitCommandError extends Error {
   constructor(
     message: string,
