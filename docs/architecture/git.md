@@ -100,7 +100,7 @@ Clones and worktrees never share a directory — the sweep distinguishes them by
 
 ## Base refs and branch naming
 
-- `resolveWorktreeBaseRef` (`lib/git/baseRef.ts`) walks `origin/<base>` → `<base>` → `origin/master` → `master` and throws `BaseRefNotFoundError` when none exists — it never falls back to the hub's checked-out HEAD. `localBranchBaseCandidates` provides the same chain for diff/base picks that must not throw.
+- `BaseRef.resolve` (`lib/git/baseRef.ts`) walks `origin/<base>` → `<base>` → `origin/master` → `master` and throws `BaseRefNotFoundError` when none exists — it never falls back to the hub's checked-out HEAD. `BaseRef.diffCandidates` provides the same chain for diff/base picks that must not throw.
 - `assertValidBranchName` (`lib/git/branchName.ts`) rejects empty names, leading `-`, and NUL bytes synchronously, then runs `git check-ref-format --branch`; violations throw `InvalidBranchNameError`. Every branch argument that reaches git argv passes it.
 
 ## Error taxonomy

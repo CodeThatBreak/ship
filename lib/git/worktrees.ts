@@ -3,7 +3,7 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { pinnedProcessService } from '../composition/processServices';
-import { resolveWorktreeBaseRef } from './baseRef';
+import { BaseRef } from './baseRef';
 import { GitCommandError } from './gitErrors';
 import {
   GitRunner,
@@ -512,7 +512,7 @@ export class Worktrees {
 
   /** Resolve the base ref through the shared candidate chain (never the hub HEAD). */
   private async resolveBaseRef(repoPath: string, base?: string): Promise<string> {
-    return resolveWorktreeBaseRef(ref => this.refExists(repoPath, ref), base);
+    return BaseRef.resolve(ref => this.refExists(repoPath, ref), base);
   }
 
   /**

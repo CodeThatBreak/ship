@@ -1,22 +1,22 @@
 import { describe, expect, it } from 'vitest';
-import { baseRefCandidates, resolveWorktreeBaseRef } from './baseRef';
+import { BaseRef } from './baseRef';
 import { BaseRefNotFoundError } from './gitErrors';
 
-describe('resolveWorktreeBaseRef', () => {
-  it('does not fall back to HEAD (CR-224)', async () => {
+describe('BaseRef.resolve', () => {
+  it('does not fall back to HEAD', async () => {
     const tried: string[] = [];
     await expect(
-      resolveWorktreeBaseRef(async ref => {
+      BaseRef.resolve(async ref => {
         tried.push(ref);
         return ref === 'HEAD';
       }, 'develop')
     ).rejects.toBeInstanceOf(BaseRefNotFoundError);
     expect(tried).not.toContain('HEAD');
-    expect(tried).toEqual(baseRefCandidates('develop').candidates);
+    expect(tried).toEqual(BaseRef.candidates('develop').candidates);
   });
 
   it('returns the first matching candidate', async () => {
-    const resolved = await resolveWorktreeBaseRef(async ref => ref === 'origin/main', 'main');
+    const resolved = await BaseRef.resolve(async ref => ref === 'origin/main', 'main');
     expect(resolved).toBe('origin/main');
   });
 });

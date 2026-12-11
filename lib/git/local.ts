@@ -4,7 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { localBranchBaseCandidates } from './baseRef';
+import { BaseRef } from './baseRef';
 import { AuthedUrlResolutionError } from './gitErrors';
 import { GitRunner, GIT_FETCH_TIMEOUT_MS, gitRunner, type GitRunOpts } from './gitRunner';
 import { stripCredentialsFromRemoteUrl } from './stripRemoteCredentials';
@@ -276,7 +276,7 @@ export class LocalGit {
     }
     // best available base ref: fetched origin/<base> first, then local <base>/master
     let baseRef = `origin/${baseBranch}`;
-    for (const cand of localBranchBaseCandidates(baseBranch)) {
+    for (const cand of BaseRef.diffCandidates(baseBranch)) {
       try {
         await this.git([...base, 'rev-parse', '--verify', cand]);
         baseRef = cand;
