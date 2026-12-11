@@ -21,25 +21,37 @@ const httpsBaseUrl = z
 
 const hasBaseUrl = (body: { baseUrl?: string }): boolean => Boolean((body.baseUrl ?? '').trim());
 
+/**
+ * Instance-level default MR labels: trimmed, empties dropped, deduped at the
+ * boundary so the stored list is always clean.
+ */
+const instanceLabels = z.array(z.string()).transform(labels => [
+  ...new Set(labels.map(label => label.trim()).filter(Boolean)),
+]);
+
 export const gitHostInstanceCreateBodySchema = z
   .object({
     name: z.string().nullable().optional(),
     baseUrl: httpsBaseUrl.optional(),
     token: z.string().min(1),
+    labels: instanceLabels.optional(),
   })
   .refine(hasBaseUrl, { message: 'baseUrl and token are required', path: ['baseUrl'] })
   .transform(body => ({
     name: body.name ?? null,
     baseUrl: (body.baseUrl ?? '').trim(),
     token: body.token,
+    labels: body.labels,
   }));
 
 export type GitHostInstanceCreateBody = z.infer<typeof gitHostInstanceCreateBodySchema>;
 
 export const gitHostInstancePatchBodySchema = z.object({
-  name: z.string().nullable().optional(),
+    name: z.string().nullable().optional(),
   baseUrl: httpsBaseUrl.optional(),
   token: z.string().optional(),
+  /** absent = keep the stored labels; an array (possibly empty) replaces them */
+  labels: instanceLabels.nullable().optional(),
 });
 
 export const gitHostInstanceTestBodySchema = z.object({

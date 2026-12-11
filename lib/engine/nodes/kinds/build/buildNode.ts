@@ -97,6 +97,8 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     prompt_body: z.string().optional(),
     /** custom branch naming, e.g. "bugfix/{ticket}-{id}"; empty = built-in pattern */
     branch_pattern: z.string().default(''),
+    /** comma-separated labels applied to the MR this build creates (engine-consumed) */
+    mr_labels: z.string().default(''),
     /** commit-fix agent attempts when the push is rejected during MR creation (engine-consumed) */
     max_commit_fix_attempts: z.number().int().min(1).default(2),
     /** ambient MCP servers for build/refine agent runs — defaults to ALL sources enabled */
@@ -109,6 +111,12 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       label: 'Branch pattern',
       type: 'string',
       help: 'Tokens: {prefix} {slug} {ticket} {id}. Empty = built-in bugfix/feature pattern.',
+    },
+    {
+      key: 'mr_labels',
+      label: 'MR labels',
+      type: 'string',
+      help: 'Comma-separated labels applied to the merge request this build creates (instance defaults are merged in too).',
     },
     {
       key: 'max_commit_fix_attempts',

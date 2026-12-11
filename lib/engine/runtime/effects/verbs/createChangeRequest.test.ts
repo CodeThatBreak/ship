@@ -109,6 +109,57 @@ describe('create_change_request verb (task 11 — design §4.2, findings A4/F2)'
     expect(jobs[0]?.status).toBe('done');
   });
 
+  it('the node mr_labels config rides the payload and the host create call, normalized', async () => {
+    // comma-separated (the form field's shape) with a duplicate + whitespace noise
+    const templateId = await seedVerbTemplate({
+      produces: ['branch'],
+      effects: { afterApproval: ['create_change_request'] },
+      mr_labels: 'devflow, needs-review , devflow',
+    });
+    const flowId = await harness.seedInlineFlow(
+      [{ key: 'changelog_labels', def: templateId, trigger: { type: 'auto', wait_for_approval: true } }],
+      []
+    );
+    // the fake's outcome queue keeps a sticky tail (the last outcome repeats) —
+    // drain it so THIS test's push is the next run's outcome, then report a
+    // branch unique to this flow (a colliding name would adopt an earlier
+    // test's MR instead of creating one)
+    agent.drainQueue();
+    agent.pushRun({ status: 'finished', result: '# changelog', git: { branches: [{ branch: 'feat/labeled' }] } });
+
+    await flowEngine.startNodeStage(flowId, 'changelog_labels');
+    await until(
+      async () => (await harness.nodeStatus(flowId, 'changelog_labels')) === 'awaiting_approval',
+      'the changelog node to hold awaiting_approval'
+    );
+    // `git.calls` accumulates across the file's tests — snapshot the length so
+    // only THIS flow's create is inspected
+    const callsBefore = git.calls.length;
+    await flowEngine.approvals.approveNode(flowId, 'changelog_labels');
+    // the MR create lands through the journaled job — under a busy runner it
+    // can complete after approveNode resolves, so wait for the host call
+    await until(
+      async () => git.calls.slice(callsBefore).some(c => c.kind === 'createChangeRequest'),
+      'the verb’s host create call to land'
+    );
+
+    // the host saw the normalized labels (trimmed, deduped)
+    const creates = git.calls
+      .slice(callsBefore)
+      .filter((c): c is Extract<import('@/tests/helpers/fakeGitHost').GitHostCall, { kind: 'createChangeRequest' }> =>
+        c.kind === 'createChangeRequest'
+      );
+    expect(creates).toHaveLength(1);
+    expect(creates[0]?.input.labels).toEqual(['devflow', 'needs-review']);
+
+    // the journaled payload carried the same enqueue-time snapshot
+    const payload = await testGet<{ payload: { labels?: string[] } }>(
+      `SELECT payload FROM jobs WHERE flow_id=$1 AND kind='mr_create'`,
+      flowId
+    );
+    expect(payload?.payload.labels).toEqual(['devflow', 'needs-review']);
+  });
+
   it('a node without a branch fact fails with the typed event and the MR is NOT created', async () => {
     const templateId = await seedVerbTemplate({
       // the form no longer exposes `produces`; an explicit [] is the opt-out

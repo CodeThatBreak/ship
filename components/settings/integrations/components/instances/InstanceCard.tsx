@@ -62,6 +62,15 @@ export function InstanceCard({
               {instance.tokenMasked}
             </Badge>
           </div>
+          {instance.labels && instance.labels.length > 0 && (
+            <div className="flex flex-wrap gap-1 mt-1">
+              {instance.labels.map(label => (
+                <Badge key={label} variant="outline" className="text-[10.5px] shrink-0">
+                  {label}
+                </Badge>
+              ))}
+            </div>
+          )}
         </div>
         {testResult && !testResult.ok && (
           <span className="text-destructive text-[11.5px] max-w-[220px] truncate" title={testResult.detail}>

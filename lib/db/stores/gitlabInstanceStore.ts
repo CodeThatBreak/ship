@@ -8,6 +8,11 @@ export type GitLabInstanceMeta = Omit<GitLabInstance, 'token'>;
 
 const metaSchema = GitLabInstanceRow.omit({ token: true });
 
+/** Trim, drop empties and dedupe a label list (boundary normalization). */
+export const normalizeLabels = (labels: readonly string[]): string[] => [
+  ...new Set(labels.map(label => label.trim()).filter(Boolean)),
+];
+
 /** Self-hosted GitLab instances: repo host → API token (sealed at rest). */
 export class GitLabInstanceStore {
   constructor(
@@ -18,7 +23,7 @@ export class GitLabInstanceStore {
   async listMeta(): Promise<GitLabInstanceMeta[]> {
     const rows = await this.db.prisma.gitlabInstance.findMany({
       orderBy: { baseUrl: 'asc' },
-      select: { id: true, name: true, baseUrl: true, createdAt: true },
+      select: { id: true, name: true, baseUrl: true, labels: true, createdAt: true },
     });
     const decoded: GitLabInstanceMeta[] = [];
     for (const raw of rows) {
@@ -39,26 +44,28 @@ export class GitLabInstanceStore {
     return this.secrets.readGitLabToken(id);
   }
 
-  async add(input: { name?: string | null; baseUrl: string; token: string }): Promise<GitLabInstance> {
+  async add(input: { name?: string | null; baseUrl: string; token: string; labels?: string[] }): Promise<GitLabInstance> {
     const baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
+    const labels = normalizeLabels(input.labels ?? []);
     const id = this.db.uid('gli_');
     // one Date for the row and the return value — a second `new Date()` can
     // land a millisecond later and disagree with what listMeta reads back
     const createdAt = new Date();
     const sealed = this.secrets.seal(input.token);
     await this.db.prisma.gitlabInstance.create({
-      data: { id, name: input.name ?? null, baseUrl, token: sealed, createdAt },
+      data: { id, name: input.name ?? null, baseUrl, token: sealed, labels, createdAt },
     });
-    return { id, name: input.name ?? null, baseUrl, token: input.token, createdAt: createdAt.toISOString() };
+    return { id, name: input.name ?? null, baseUrl, token: input.token, labels, createdAt: createdAt.toISOString() };
   }
 
-  async update(id: string, input: { name?: string | null; baseUrl: string; token: string }): Promise<void> {
+  async update(id: string, input: { name?: string | null; baseUrl: string; token: string; labels?: string[] }): Promise<void> {
     await this.db.prisma.gitlabInstance.update({
       where: { id },
       data: {
         name: input.name ?? null,
         baseUrl: input.baseUrl.trim().replace(/\/+$/, ''),
         token: this.secrets.seal(input.token),
+        ...(input.labels ? { labels: normalizeLabels(input.labels) } : {}),
       },
     });
   }

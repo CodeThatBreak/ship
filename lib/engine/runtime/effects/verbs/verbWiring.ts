@@ -42,7 +42,11 @@ const createChangeRequest = new CreateChangeRequest(
     return flowEngine.ctx(flowId);
   },
   engineParts.facts,
-  engineParts.events
+  engineParts.events,
+  async (flowId, nodeKey) => {
+    const { flowEngine } = await import('../../../flowEngine');
+    return flowEngine.nodeConfigFor(flowId, nodeKey);
+  }
 );
 
 const CREATE_CHANGE_REQUEST: VerbDescriptor = {

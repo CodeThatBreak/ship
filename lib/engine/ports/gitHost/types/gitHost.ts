@@ -106,6 +106,8 @@ export interface HostInstance {
   baseUrl: string;
   /** masked token ("••••abcd") for the settings UI — never the real value */
   tokenMasked: string;
+  /** labels auto-applied to every change request created through this instance */
+  defaultLabels: string[];
 }
 
 /** Create-a-change-request input, normalized. */
@@ -114,6 +116,8 @@ export interface CreateChangeRequestInput {
   targetBranch: string;
   title: string;
   description?: string;
+  /** Labels to apply at creation (merged with the host instance's defaults). */
+  labels?: string[];
 }
 
 /** A normalized webhook delivery from a git host. */
@@ -195,9 +199,9 @@ export interface GitHostService {
 
   // ── instance registry (settings admin) ───────────────────────────────────
   instances(): Promise<HostInstance[]>;
-  addInstance(input: { name?: string | null; baseUrl: string; token: string }): Promise<HostInstance>;
+  addInstance(input: { name?: string | null; baseUrl: string; token: string; labels?: string[] }): Promise<HostInstance>;
   /** Update by id; a blank/absent token keeps the stored one. */
-  updateInstance(id: string, input: { name?: string | null; baseUrl?: string; token?: string }): Promise<void>;
+  updateInstance(id: string, input: { name?: string | null; baseUrl?: string; token?: string; labels?: string[] }): Promise<void>;
   removeInstance(id: string): Promise<void>;
   /**
    * Quick reachability/auth check used by the settings page — tests the

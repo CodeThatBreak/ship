@@ -303,6 +303,8 @@ export const GitLabInstanceRow = z.object({
   name: z.string().nullable(),
   baseUrl: z.string(),
   token: z.string(),
+  /** labels auto-applied to every MR created through this instance */
+  labels: z.array(z.string()),
   createdAt: isoTs,
 });
 export type GitLabInstanceRow = z.infer<typeof GitLabInstanceRow>;

@@ -437,6 +437,10 @@ model GitlabInstance {
   name      String?
   baseUrl   String   @unique @map("base_url")
   token     String
+  // Labels auto-applied to every merge request created through this instance
+  // (the settings UI edits them; the git-host adapter merges them with any
+  // node-configured labels at MR-creation time).
+  labels    String[] @default([])
   createdAt DateTime @map("created_at") @db.Timestamptz
 
   @@map("gitlab_instances")

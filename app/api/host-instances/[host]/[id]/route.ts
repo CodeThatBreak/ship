@@ -22,6 +22,7 @@ export const PATCH = async (req: Request, { params }: { params: Promise<{ host: 
       name: body.name,
       baseUrl: body.baseUrl,
       token: body.token,
+      labels: body.labels ?? undefined,
     });
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {

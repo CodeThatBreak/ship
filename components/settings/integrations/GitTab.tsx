@@ -6,6 +6,7 @@ import { INSTANCE_SURFACE, PROVIDER_KIND } from './constants/providers';
 import { useConnectForm } from './hooks/useConnectForm';
 import { useRecordTestResult, testResultKey, useTestResults } from './hooks/useTestResults';
 import { useConnectInstance, useInstances, useRemoveInstance, useTestInstance } from './hooks/useInstances';
+import { parseLabels } from './utils/parseLabels';
 import { ConnectEmpty } from './components/connect/ConnectEmpty';
 import { ConnectModal } from './components/connect/ConnectModal';
 import { InstanceCard } from './components/instances/InstanceCard';
@@ -46,6 +47,7 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
         name: isCustom ? fields.name : null,
         baseUrl: isCustom ? fields.baseUrl : 'https://gitlab.com',
         token: fields.token,
+        labels: parseLabels(fields.labels),
       },
       {
         onSuccess: () => {
