@@ -5,13 +5,15 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Spinner } from '@/components/ui/spinner';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { CheckCircle2, PlugZap, Trash2, XCircle } from 'lucide-react';
+import { CheckCircle2, Pencil, PlugZap, Trash2, XCircle } from 'lucide-react';
 import type { InstanceRow, TestResult } from '../../types';
+import { instanceLabelsOf } from '../../utils/buildInstancePatchPayload';
 
 export function InstanceCard({
   icon,
   instance,
   onTest,
+  onEdit,
   onDelete,
   testing,
   deleting = false,
@@ -21,6 +23,8 @@ export function InstanceCard({
   icon: React.ReactNode;
   instance: InstanceRow;
   onTest?: (id: string) => void;
+  /** When set, an edit button opens the caller's edit modal for this instance. */
+  onEdit?: (id: string) => void;
   onDelete: (id: string) => void;
   testing?: boolean;
   deleting?: boolean;
@@ -32,6 +36,10 @@ export function InstanceCard({
     if (onTest) onTest(instance.id);
   }, [onTest, instance.id]);
   const handleDelete = useCallback(() => onDelete(instance.id), [onDelete, instance.id]);
+  const handleEdit = useCallback(() => {
+    if (onEdit) onEdit(instance.id);
+  }, [onEdit, instance.id]);
+  const labels = instanceLabelsOf(instance);
 
   return (
     <Card className="flex flex-col px-4 py-3">
@@ -62,9 +70,9 @@ export function InstanceCard({
               {instance.tokenMasked}
             </Badge>
           </div>
-          {instance.labels && instance.labels.length > 0 && (
+          {labels.length > 0 && (
             <div className="flex flex-wrap gap-1 mt-1">
-              {instance.labels.map(label => (
+              {labels.map(label => (
                 <Badge key={label} variant="outline" className="text-[10.5px] shrink-0">
                   {label}
                 </Badge>
@@ -94,6 +102,24 @@ export function InstanceCard({
                 {testing ? <Spinner /> : <PlugZap size={14} className="text-muted-foreground" />}
               </TooltipTrigger>
               <TooltipContent>Test connection</TooltipContent>
+            </Tooltip>
+          )}
+          {onEdit && (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    aria-label="Edit instance"
+                    className="text-muted-foreground"
+                    onClick={handleEdit}
+                  />
+                }
+              >
+                <Pencil size={14} className="text-muted-foreground" />
+              </TooltipTrigger>
+              <TooltipContent>Edit instance</TooltipContent>
             </Tooltip>
           )}
           <Tooltip>
