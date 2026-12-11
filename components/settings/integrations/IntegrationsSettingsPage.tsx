@@ -1,5 +1,6 @@
 'use client';
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Cpu, GitBranch, ListTree, Link2, XCircle } from 'lucide-react';
 import { GitTab } from './GitTab';
 import { TaskTab } from './TaskTab';
@@ -9,6 +10,11 @@ import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { ControlledTabs } from '@/components/shared/ControlledTabs';
 import { TabsContent } from '@/components/ui/tabs';
+import {
+  INTEGRATIONS_TAB_QUERY_KEY,
+  integrationsSettingsHref,
+  parseIntegrationsTabFromQuery,
+} from './constants/hrefs';
 import { INTEGRATIONS_TAB, type IntegrationsTab } from './constants/tabs';
 
 const INTEGRATIONS_TABS = [
@@ -20,8 +26,25 @@ const INTEGRATIONS_TABS = [
 /** Settings → Integrations client island — each tab owns its instance queries. */
 export const IntegrationsSettingsPage = () => {
   const { actionError, reportError, clearError } = useSettingsPageError();
-  const [tab, setTab] = useState<IntegrationsTab>(INTEGRATIONS_TAB.GIT);
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const [tab, setTab] = useState<IntegrationsTab>(() =>
+    parseIntegrationsTabFromQuery(searchParams.get(INTEGRATIONS_TAB_QUERY_KEY))
+  );
   const [connectOpen, setConnectOpen] = useState(false);
+
+  useEffect(() => {
+    setTab(parseIntegrationsTabFromQuery(searchParams.get(INTEGRATIONS_TAB_QUERY_KEY)));
+  }, [searchParams]);
+
+  const onTabChange = useCallback(
+    (next: IntegrationsTab) => {
+      setTab(next);
+      const href = integrationsSettingsHref(next);
+      router.replace(href, { scroll: false });
+    },
+    [router]
+  );
 
   const onError = (message: string | null) => {
     if (message === null) {
@@ -50,7 +73,7 @@ export const IntegrationsSettingsPage = () => {
       <ControlledTabs
         items={INTEGRATIONS_TABS}
         value={tab}
-        onValueChange={setTab}
+        onValueChange={onTabChange}
         ariaLabel="Integration types"
         className="flex-1"
         listContainerClassName="flex items-center justify-between gap-3 mb-2"

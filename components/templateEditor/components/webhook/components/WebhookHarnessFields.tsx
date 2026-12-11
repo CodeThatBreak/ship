@@ -5,6 +5,7 @@
 import { Field, FieldLabel } from '../../../../ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../ui/select';
 import { Skeleton } from '../../../../ui/skeleton';
+import { SettingsIntegrationsHarnessPath } from '@/components/shared/settingsPathLinks';
 import type { Harness } from '@/types/settings';
 
 export interface WebhookHarnessFieldsProps {
@@ -44,11 +45,11 @@ export function WebhookHarnessFields({
             </SelectContent>
           </Select>
         ) : (
-          <div
-            className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
-            aria-disabled
-          >
-            No harness connected. Add one in Settings, then Integrations.
+        <div
+          className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
+          aria-disabled
+        >
+          no harness connected — <SettingsIntegrationsHarnessPath className="inline" />
           </div>
         )}
       </Field>

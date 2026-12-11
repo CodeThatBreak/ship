@@ -1,5 +1,6 @@
 import { AlertTriangleIcon } from 'lucide-react';
 
+import { SettingsIntegrationsHarnessPath } from '@/components/shared/settingsPathLinks';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 /**
@@ -13,7 +14,8 @@ export default function ChatHarnessWarning() {
       <AlertTriangleIcon />
       <AlertTitle className="text-xs">No agent harness connected</AlertTitle>
       <AlertDescription className="text-xs">
-        Add one in Settings, then Integrations, then Harness, to pick a model and run agents.
+        Add one in{' '}
+        <SettingsIntegrationsHarnessPath linkClassName="text-inherit font-medium" /> to pick a model and run agents.
       </AlertDescription>
     </Alert>
   );

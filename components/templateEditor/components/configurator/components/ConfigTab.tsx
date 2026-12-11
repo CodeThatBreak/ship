@@ -7,8 +7,10 @@
  * the {{secrets.NAME}} vocabulary read from the shared settings query.
  */
 import { useQuery } from '@tanstack/react-query';
+import Link from 'next/link';
 import { RefreshCw } from 'lucide-react';
 import { NODE_KIND } from '@/constants/nodeKind';
+import { APP_ROUTES } from '@/constants/routes';
 import { Button } from '../../../../ui/button';
 import { settingsQueryOptions } from '../../../../settings/queries';
 import type { EditorNode, NodeContract } from '../../../types';
@@ -76,7 +78,11 @@ export function ConfigTab({
   const hasNoSecrets = needsSecretNames && secretsQuery.isSuccess && secretNames !== null && secretNames.length === 0;
   const noSecretsNotice = hasNoSecrets ? (
     <p className="text-[11px] text-muted-foreground m-0">
-      No secrets configured. Add them under Settings to use secret references.
+      No secrets configured. Add them under{' '}
+      <Link href={APP_ROUTES.SETTINGS} className="underline underline-offset-2">
+        Settings
+      </Link>{' '}
+      to use secret references.
     </p>
   ) : null;
   const secretsNoticeGroupId = isHttp ? CONFIG_FIELD_GROUP.REQUEST : CONFIG_FIELD_GROUP.TOOLS;
