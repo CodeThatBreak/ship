@@ -37,8 +37,11 @@ describe('GitLabHostService', () => {
   it('supplies GIT_CONFIG auth env without embedding the token in the URL', async () => {
     vi.mocked(gitlab.instanceForRepo).mockResolvedValue(instanceFixture);
     const env = await service.gitAuthEnv('https://gitlab.example.com/group/repo.git');
+    expect(env.GIT_CONFIG_COUNT).toBe('1');
     expect(env.GIT_CONFIG_KEY_0).toBe('http.extraHeader');
     expect(env.GIT_CONFIG_VALUE_0).not.toContain('secret-token');
+    const encoded = env.GIT_CONFIG_VALUE_0.replace('Authorization: Basic ', '');
+    expect(Buffer.from(encoded, 'base64').toString('utf8')).toBe('oauth2:secret-token');
     expect(await service.gitRedactValues('https://gitlab.example.com/group/repo.git')).toEqual(['secret-token']);
   });
 

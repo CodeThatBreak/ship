@@ -31,7 +31,6 @@ import {
 } from './client';
 import { buildDiscussionPosition } from './diffCommentPosition';
 
-import { gitLabOAuthBasicHeaderEnv } from '../../git/gitAuthEnv';
 import { maskToken } from '../../maskToken';
 
 const normalizeCloneUrl = (repoUrl: string): string => {
@@ -288,7 +287,13 @@ export class GitLabHostService implements GitHostService {
     try {
       const token = (await this.gitlab.instanceForRepo(repoUrl)).token;
       if (!token) return {};
-      return gitLabOAuthBasicHeaderEnv(token);
+      // GitLab HTTPS git operations accept Basic auth with user `oauth2` and the PAT as password.
+      const header = `Authorization: Basic ${Buffer.from(`oauth2:${token}`).toString('base64')}`;
+      return {
+        GIT_CONFIG_COUNT: '1',
+        GIT_CONFIG_KEY_0: 'http.extraHeader',
+        GIT_CONFIG_VALUE_0: header,
+      };
     } catch {
       return {};
     }

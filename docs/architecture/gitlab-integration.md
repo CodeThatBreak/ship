@@ -22,7 +22,7 @@ The GitLab integration is the engine's only registered git host: it opens merge 
 - **`GitHostClient`** — the per-repo API surface, bound by the service to one instance plus the repo's project; every method fails loudly when no instance owns the repo.
 - **`GitHostRegistry`** — mirrors `TaskProviderRegistry` (`lib/engine/tasks/registry.ts`): `register` / `get` / `maybe` / `list` / `forRepo`. `forRepo` picks the first registered host whose `ownsRepo` matches and throws "add one on the Settings page" otherwise. The exported `gitHostRegistry` singleton is the engine's only entry point.
 - **Normalized vocabulary** — `ChangeRequest` (`number` is the host-native human id, GitLab MR iid), `Pipeline`, `HeadPipelineInfo`, `HostComment` (discussion `threadId`, `resolvable`/`resolved`/`system` flags driving the resolve loop), `HostJob` (`manual` = waiting for play), `HostProject`, `HostInstance` (`tokenMasked` only, never the real token), and `HostWebhookEvent` (`cr_comment` | `pipeline`).
-- **Local-git bridge** — `gitRemoteContextFor` / `authedCloneUrlFor` hand `lib/git` a plain clone URL plus `GIT_CONFIG_*` auth env (`gitLabOAuthBasicHeaderEnv`), so tokens never appear in remote URLs and `lib/git` stays free of engine imports.
+- **Local-git bridge** — `gitRemoteContextFor` / `authedCloneUrlFor` hand `lib/git` a plain clone URL plus `GIT_CONFIG_*` auth env (built inline in `GitLabHostService.gitAuthEnv`), so tokens never appear in remote URLs and `lib/git` stays free of engine imports.
 
 ### Instance configuration and credential storage
 
