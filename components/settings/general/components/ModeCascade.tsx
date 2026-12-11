@@ -3,7 +3,9 @@ import type { Harness } from '../../context';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldLabel } from '@/components/ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { EXECUTION_MODE_META, INTEGRATIONS_HARNESS_HINT, MODE_FALLBACK_ICON } from '../constants';
+import { SettingsIntegrationsHarnessPath } from '@/components/shared/settingsPathLinks';
+
+import { EXECUTION_MODE_META, MODE_FALLBACK_ICON } from '../constants';
 
 /**
  * The harness → execution-mode cascade, data-driven from `settings.harnesses`
@@ -70,12 +72,13 @@ export const ModeCascade = ({
           })}
           {!savedModeOffered && configured.length > 0 && (
             <p className="text-muted-foreground text-[12px] w-full">
-              The saved mode isn&apos;t offered by this harness. Pick one below to fix it.
+              The saved mode isn&apos;t offered by this harness — pick one below to fix it.
             </p>
           )}
           {configured.length === 0 && (
             <p className="text-warning text-[12px] w-full">
-              No configured modes for {selected.label} Set it up under {INTEGRATIONS_HARNESS_HINT}.
+              No configured modes for {selected.label} — set it up under{' '}
+              <SettingsIntegrationsHarnessPath linkClassName="text-inherit font-medium" />.
             </p>
           )}
         </div>
@@ -87,7 +90,8 @@ export const ModeCascade = ({
 
       {harnesses.length === 0 && (
         <p className="text-muted-foreground text-[12px] mt-2">
-          No harness options. Connect one under {INTEGRATIONS_HARNESS_HINT}.
+          No harness options — connect one under{' '}
+          <SettingsIntegrationsHarnessPath linkClassName="text-inherit font-medium" />.
         </p>
       )}
     </div>

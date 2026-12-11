@@ -5,6 +5,7 @@
 import { Field, FieldLabel } from '../../../../ui/field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../../../ui/select';
 import { Skeleton } from '../../../../ui/skeleton';
+import { SettingsRepositoriesPath } from '@/components/shared/settingsPathLinks';
 import type { Repo } from '@/types/repos';
 import { repoLabel } from '../webhookPayloadUtils';
 
@@ -26,10 +27,10 @@ export function WebhookRepoField({ repos, repo, pending, error, onChange }: Webh
         <p className="text-[12px] text-destructive m-0">Couldn&apos;t load repos.</p>
       ) : repos.length === 0 ? (
         <div
-          className="flex h-9 items-center rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
+          className="flex h-9 flex-wrap items-center gap-x-1 rounded-lg border border-dashed border-border bg-muted/30 px-3 text-[12.5px] text-muted-foreground"
           aria-disabled
         >
-          No repos imported yet. Add one in Settings, then Repositories.
+          no repos imported yet — add one in <SettingsRepositoriesPath />
         </div>
       ) : (
         <Select value={repo?.id ?? ''} onValueChange={onChange}>
