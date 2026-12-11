@@ -3,10 +3,11 @@ import 'server-only';
 import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS, SKIP_WALK_DIRS } from './constants/depPolicyConstants';
+import { DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS, SKIP_WALK_DIRS } from './constants';
 import { EcosystemRule } from './ecosystem/ecosystemRule';
 import { NodeRule } from './ecosystem/nodeRule';
-import type { DepPolicy, RepoDepOverrides } from './types/depPolicyTypes';
+import { DepStrategy } from './constants/depStrategy';
+import type { DepPolicy, RepoDepOverrides } from './types';
 import { globToRegExp } from './utils/globToRegExp';
 
 /**
@@ -27,12 +28,12 @@ export class DepPolicyResolver {
     const overrides = input.overrides ?? {};
     // Per-repo overrides win over everything — odd repos are configuration.
     if (overrides.skipInstall) {
-      return { strategy: 'none', source: 'override:skip_install' };
+      return { strategy: DepStrategy.None, source: 'override:skip_install' };
     }
     const installCommand = overrides.installCommand?.trim();
     if (installCommand) {
       return {
-        strategy: 'command',
+        strategy: DepStrategy.Command,
         command: installCommand,
         timeoutMs: DEFAULT_SETUP_TIMEOUT_MS,
         source: 'override:install_command',
@@ -41,7 +42,7 @@ export class DepPolicyResolver {
     for (const rule of this.rules) {
       if (rule.applies(input.hubPath)) return rule.policy(input.hubPath);
     }
-    return { strategy: 'none', source: 'no recognized manifest+lockfile' };
+    return { strategy: DepStrategy.None, source: 'no recognized manifest+lockfile' };
   }
 
   // ── path-list / glob helpers (shared with the setup executor) ────────────
@@ -71,8 +72,9 @@ export class DepPolicyResolver {
   expandSyncPaths(treePath: string, globs: string[], opts: { maxDepth?: number; maxEntries?: number } = {}): string[] {
     const regexes = globs.map(globToRegExp).filter(r => r.source !== '^$');
     if (!regexes.length) return [];
-    const maxDepth = opts.maxDepth ?? 4;
-    const maxEntries = opts.maxEntries ?? 5000;
+
+    const { maxDepth = 4, maxEntries = 5000 } = opts;
+
     const out: string[] = [];
     let seen = 0;
     const matches = (rel: string) => regexes.some(re => re.test(rel));

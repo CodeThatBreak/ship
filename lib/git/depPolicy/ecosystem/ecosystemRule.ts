@@ -2,7 +2,7 @@ import 'server-only';
 
 import fs from 'fs';
 import path from 'path';
-import type { DepPolicy } from '../types/depPolicyTypes';
+import type { DepPolicy } from '../types';
 
 /**
  * Base class for an ecosystem rule in the strategy table: each rule decides

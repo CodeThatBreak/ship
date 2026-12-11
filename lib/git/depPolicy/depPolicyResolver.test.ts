@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SYNC_GLOBS } from './constants/depPolicyConstants';
+import { DEFAULT_SYNC_GLOBS } from './constants';
 import { depPolicies } from './depPolicyResolver';
-import type { RepoDepOverrides } from './types/depPolicyTypes';
+import { DepStrategy } from './constants/depStrategy';
+import type { RepoDepOverrides } from './types';
 
 describe('DepPolicyResolver', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devflow-dep-policy-'));
@@ -17,7 +18,7 @@ describe('DepPolicyResolver', () => {
   it('returns none when no manifest is recognized', () => {
     const empty = path.join(tmp, 'empty');
     fs.mkdirSync(empty, { recursive: true });
-    expect(pol(empty)).toMatchObject({ strategy: 'none', source: 'no recognized manifest+lockfile' });
+    expect(pol(empty)).toMatchObject({ strategy: DepStrategy.None, source: 'no recognized manifest+lockfile' });
   });
 
   it('prefers npm clone with frozen-install fallback when lockfile exists', () => {
@@ -26,9 +27,9 @@ describe('DepPolicyResolver', () => {
     fs.writeFileSync(path.join(npmHub, 'package.json'), '{}');
     fs.writeFileSync(path.join(npmHub, 'package-lock.json'), '{}');
     expect(pol(npmHub)).toMatchObject({
-      strategy: 'clone',
+      strategy: DepStrategy.Clone,
       lockfile: 'package-lock.json',
-      fallback: { strategy: 'install', command: 'npm ci' },
+      fallback: { strategy: DepStrategy.Install, command: 'npm ci' },
     });
   });
 
@@ -39,7 +40,7 @@ describe('DepPolicyResolver', () => {
     fs.writeFileSync(path.join(npmHub, 'package-lock.json'), '{}');
     expect(pol(npmHub, { skipInstall: true }).source).toBe('override:skip_install');
     expect(pol(npmHub, { installCommand: ' pnpm install ' })).toMatchObject({
-      strategy: 'command',
+      strategy: DepStrategy.Command,
       command: 'pnpm install',
     });
   });

@@ -8,9 +8,10 @@ import { promisify } from 'util';
 import { MAX_GIT_BUFFER } from './gitRunner';
 import { worktrees } from './worktrees';
 import { buildAgentHostEnv } from '../integrations/localAgent/host/agentHostEnv';
-import { COMMON_CACHE_DIRS, DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS } from './depPolicy/constants/depPolicyConstants';
+import { COMMON_CACHE_DIRS, DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS } from './depPolicy/constants';
 import { depPolicies } from './depPolicy/depPolicyResolver';
-import type { DepPolicy, DepStrategy, RepoDepOverrides } from './depPolicy/types/depPolicyTypes';
+import { DepStrategy } from './depPolicy/constants/depStrategy';
+import type { DepPolicy, RepoDepOverrides } from './depPolicy/types';
 import { containsPath, samePath } from './worktrees';
 
 /** Path segments that must never be symlinked into a worktree. */
@@ -310,11 +311,11 @@ class CloneStrategy extends DepStrategyRunner {
 /** The strategy table: strategy name → runner class (extend, don't branch). */
 class DepStrategyTable {
   private readonly runners: Record<DepStrategy, new (policy: DepPolicy) => DepStrategyRunner> = {
-    none: NoneStrategy,
-    command: CommandStrategy,
-    install: CommandStrategy,
-    'store-install': CommandStrategy,
-    clone: CloneStrategy,
+    [DepStrategy.None]: NoneStrategy,
+    [DepStrategy.Command]: CommandStrategy,
+    [DepStrategy.Install]: CommandStrategy,
+    [DepStrategy.StoreInstall]: CommandStrategy,
+    [DepStrategy.Clone]: CloneStrategy,
   };
 
   /** Execute a policy through its runner (clone fallbacks recurse through here). */

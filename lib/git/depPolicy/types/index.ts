@@ -1,6 +1,6 @@
 import 'server-only';
 
-export type DepStrategy = 'clone' | 'store-install' | 'install' | 'command' | 'none';
+import type { DepStrategy } from '../constants/depStrategy';
 
 export interface DepPolicy {
   strategy: DepStrategy;

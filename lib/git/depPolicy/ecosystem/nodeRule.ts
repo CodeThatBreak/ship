@@ -2,8 +2,9 @@ import 'server-only';
 
 import fs from 'fs';
 import path from 'path';
-import { DEFAULT_SETUP_TIMEOUT_MS } from '../constants/depPolicyConstants';
-import type { DepPolicy } from '../types/depPolicyTypes';
+import { DEFAULT_SETUP_TIMEOUT_MS } from '../constants';
+import { DepStrategy } from '../constants/depStrategy';
+import type { DepPolicy } from '../types';
 import { EcosystemRule } from './ecosystemRule';
 
 /**
@@ -39,14 +40,14 @@ export class NodeRule extends EcosystemRule {
     const row = NodeRule.LOCKFILES.find(r => this.exists(hubPath, r.lockfile));
     if (!row) {
       // No lockfile → no reproducible frozen install; the agent self-repairs.
-      return { strategy: 'none', source: 'node:manifest-without-lockfile' };
+      return { strategy: DepStrategy.None, source: 'node:manifest-without-lockfile' };
     }
     return {
-      strategy: 'clone',
+      strategy: DepStrategy.Clone,
       depDirs: ['node_modules'],
       lockfile: row.lockfile,
       fallback: {
-        strategy: 'install',
+        strategy: DepStrategy.Install,
         command: row.frozenInstall(hubPath),
         timeoutMs: DEFAULT_SETUP_TIMEOUT_MS,
         source: `node:${row.pm}:frozen-install`,
