@@ -8,15 +8,9 @@ import { promisify } from 'util';
 import { MAX_GIT_BUFFER } from './gitRunner';
 import { worktrees } from './worktrees';
 import { buildAgentHostEnv } from '../integrations/localAgent/host/agentHostEnv';
-import {
-  COMMON_CACHE_DIRS,
-  DEFAULT_SETUP_TIMEOUT_MS,
-  DEFAULT_SYNC_GLOBS,
-  depPolicies,
-  type DepPolicy,
-  type DepStrategy,
-  type RepoDepOverrides,
-} from './depPolicy';
+import { COMMON_CACHE_DIRS, DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS } from './depPolicy/constants/depPolicyConstants';
+import { depPolicies } from './depPolicy/depPolicyResolver';
+import type { DepPolicy, DepStrategy, RepoDepOverrides } from './depPolicy/types/depPolicyTypes';
 import { containsPath, samePath } from './worktrees';
 
 /** Path segments that must never be symlinked into a worktree. */
@@ -67,7 +61,7 @@ export interface WorktreeSetupInput {
   hubPath: string;
   /** the flow's git worktree (setup target) */
   worktreePath: string;
-  /** the resolved dependency-setup policy (dep-policy.ts) */
+  /** the resolved dependency-setup policy */
   policy: DepPolicy;
   /** untracked-config globs synced hub → worktree (copied, NEVER symlinked) */
   syncGlobs?: string[];
@@ -408,7 +402,7 @@ export class WorktreeSetup {
     try {
       steps = [
         new SharedDirsStep(ctx, this.sharedDirSpecs(hub, input.sharedDirs)),
-        new ConfigSyncStep(ctx, input.syncGlobs?.length ? input.syncGlobs : DEFAULT_SYNC_GLOBS),
+        new ConfigSyncStep(ctx, input.syncGlobs ?? DEFAULT_SYNC_GLOBS),
         new CacheCopyStep(ctx, input.cacheDirs ?? COMMON_CACHE_DIRS),
         new DepPolicyStep(ctx, input.policy),
       ];
@@ -669,5 +663,5 @@ function fail(actions: string[], error: string): WorktreeSetupResult {
   return { ok: false, error, actions };
 }
 
-/** Shared worktree-setup executor (stateless — decision Q9, plain module const). */
+/** Shared worktree-setup executor (stateless, plain module const). */
 export const worktreeSetup = new WorktreeSetup();

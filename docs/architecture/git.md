@@ -24,7 +24,7 @@ flowchart TD
   subgraph pure [Pure layer — lib/git (no db/engine imports)]
     WM --> WT["Worktrees — worktrees.ts"]
     WM --> WS["WorktreeSetup — worktreeSetup.ts"]
-    WS --> DP["depPolicies — depPolicy.ts"]
+    WS --> DP["depPolicies — depPolicy/"]
     WT --> GR["GitRunner — gitRunner.ts"]
     LG["LocalGit — local.ts"] --> GR
   end
@@ -81,12 +81,12 @@ Clones and worktrees never share a directory — the sweep distinguishes them by
 `WorktreeSetup` (`lib/git/worktreeSetup.ts`) prepares a fresh worktree for an agent run as an ordered, time-bounded pipeline; every step failure is non-fatal (`{ ok: false, error }` — the engine surfaces it on the agent's prompt for self-repair):
 
 1. **Shared dirs** — per-repo `shared_dirs` symlinked hub → worktree (relative links, never shadowing existing paths; `node_modules` and `.git` segments and `..` traversal are rejected by `normalizeSharedDirSpec`).
-2. **Config sync** — untracked config **copied, never symlinked** (default globs `.env*`, `*.rc` from `DEFAULT_SYNC_GLOBS`), never clobbering tracked files.
+2. **Config sync** — untracked config **copied, never symlinked** (default globs `.env*`, `*.rc` from `DEFAULT_SYNC_GLOBS` when `sync_paths` is unset; an explicitly empty `sync_paths` disables sync), never clobbering tracked files.
 3. **Warm caches** — best-effort CoW copy of `COMMON_CACHE_DIRS` (`.turbo`, `.nx`, `.next`, `target`, `__pycache__`).
 4. **Dependency strategy** — the resolved `DepPolicy` executes through a strategy table (`none` / `command` / `install` / `store-install` / `clone`); `clone` copies dep dirs only after proving hub dirs exist and hub/worktree lockfile hashes match, else falls back to the policy's recorded frozen install.
 5. **Setup command** — the per-repo `setup_command` escape valve, always last.
 
-`depPolicies.resolve` (`lib/git/depPolicy.ts`) picks the policy: per-repo overrides first (`skip_install` → `none`, `install_command` → `command`), then ecosystem rules (Node lockfiles — pnpm/npm/yarn/bun — each with a frozen-install fallback), else `none`. Overrides live on the `repos` row. Shell steps run with a 10-minute default timeout (`DEFAULT_SETUP_TIMEOUT_MS`), process-group kill, and `AbortSignal` support. `WorktreeSetup.probe` runs the full pipeline in a throwaway worktree (`devflow/setup-probe-*` branch, force-removed after) to power the repo form's "Test setup" button.
+`depPolicies.resolve` (`lib/git/depPolicy/depPolicyResolver.ts`) picks the policy: per-repo overrides first (`skip_install` → `none`, `install_command` → `command`), then ecosystem rules (Node lockfiles — pnpm/npm/yarn/bun — each with a frozen-install fallback), else `none`. Overrides live on the `repos` row. Shell steps run with a 10-minute default timeout (`DEFAULT_SETUP_TIMEOUT_MS`), process-group kill, and `AbortSignal` support. `WorktreeSetup.probe` runs the full pipeline in a throwaway worktree (`devflow/setup-probe-*` branch, force-removed after) to power the repo form's "Test setup" button.
 
 ## Engine-side lifecycle (`WorktreeManager`)
 
@@ -129,7 +129,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | `gitRunner`            | `lib/git/gitRunner.ts`                           | Bounded git exec                                       |
 | `worktrees`            | `lib/git/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
 | `worktreeSetup`        | `lib/git/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
-| `depPolicies`          | `lib/git/depPolicy.ts`                           | Dependency-policy resolution                           |
+| `depPolicies`          | `lib/git/depPolicy/depPolicyResolver.ts`                     | Dependency-policy resolution                           |
 | `localGit`             | `lib/git/local.ts`                               | Clones, branch diffs, `localBranchState`, `pushBranch` |
 | `worktreeManager`      | `lib/engine/runtime/worktreeLifecycle.ts`        | Flow binding, crash-safe removal, sweep                |
 
@@ -150,7 +150,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | Bounded exec + timeouts  | `lib/git/gitRunner.ts`                                                                                                          |
 | Worktree mechanics       | `lib/git/worktrees.ts`                                                                                                            |
-| Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy.ts`                                                                                |
+| Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy/`                                                                                |
 | Clones / diffs / push    | `lib/git/local.ts`                                                                                                                |
 | Workspace layout         | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`)                                                                    |
 | Base refs / branch names | `lib/git/baseRef.ts`, `lib/git/branchNameValidator.ts`                                                                            |

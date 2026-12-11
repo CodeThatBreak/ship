@@ -61,6 +61,11 @@ export class RepoService {
       const trimmed = value.trim();
       return trimmed || null;
     };
+    // Empty stays empty: clearing syncPaths disables config sync; unset keeps the stored value.
+    const trimKeepEmpty = (value: string | undefined, fallback: string | null): string | null => {
+      if (value === undefined) return fallback;
+      return value.trim();
+    };
     return this.database.upsertRepo({
       id,
       name: patch.name ?? existing.name,
@@ -70,7 +75,7 @@ export class RepoService {
       useWorktrees: patch.useWorktrees !== undefined ? Boolean(patch.useWorktrees) : Boolean(existing.useWorktrees),
       installCommand: trimOrKeep(patch.installCommand, existing.installCommand),
       skipInstall: patch.skipInstall !== undefined ? Boolean(patch.skipInstall) : Boolean(existing.skipInstall),
-      syncPaths: trimOrKeep(patch.syncPaths, existing.syncPaths),
+      syncPaths: trimKeepEmpty(patch.syncPaths, existing.syncPaths),
       sharedDirs: trimOrKeep(patch.sharedDirs, existing.sharedDirs),
       setupCommand: trimOrKeep(patch.setupCommand, existing.setupCommand),
       worktreeTimeoutMs: patch.worktreeTimeoutS !== undefined ? patch.worktreeTimeoutS : existing.worktreeTimeoutMs,

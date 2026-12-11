@@ -45,6 +45,20 @@ describe('repoCreateBodySchema', () => {
     expect(parsed.installCommand).toBeNull();
   });
 
+  it('keeps an explicit empty syncPaths empty (disables sync); unset stays null (defaults)', () => {
+    const cleared = repoCreateBodySchema.parse({
+      name: 'devflow',
+      cloudUrl: 'https://gitlab.example.com/a/b',
+      syncPaths: '  ',
+    });
+    expect(cleared.syncPaths).toBe('');
+    const unset = repoCreateBodySchema.parse({
+      name: 'devflow',
+      cloudUrl: 'https://gitlab.example.com/a/b',
+    });
+    expect(unset.syncPaths).toBeNull();
+  });
+
   it('converts worktreeTimeoutS to milliseconds', () => {
     const parsed = repoCreateBodySchema.parse({
       name: 'devflow',

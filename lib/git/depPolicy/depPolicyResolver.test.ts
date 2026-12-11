@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { DEFAULT_SYNC_GLOBS, depPolicies, type RepoDepOverrides } from './depPolicy';
+import { DEFAULT_SYNC_GLOBS } from './constants/depPolicyConstants';
+import { depPolicies } from './depPolicyResolver';
+import type { RepoDepOverrides } from './types/depPolicyTypes';
 
 describe('DepPolicyResolver', () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'devflow-dep-policy-'));
@@ -51,5 +53,14 @@ describe('DepPolicyResolver', () => {
     fs.writeFileSync(path.join(globHub, '.git', 'ignored'), '');
     expect(depPolicies.resolveSyncGlobs()).toEqual(DEFAULT_SYNC_GLOBS);
     expect(depPolicies.expandSyncPaths(globHub, ['.env*', '*.rc']).sort()).toEqual(['.env.local', 'app.rc'].sort());
+  });
+
+  it('uses defaults only when syncPaths is unset; explicit empty disables sync', () => {
+    expect(depPolicies.resolveSyncGlobs(null)).toEqual(DEFAULT_SYNC_GLOBS);
+    expect(depPolicies.resolveSyncGlobs({})).toEqual(DEFAULT_SYNC_GLOBS);
+    expect(depPolicies.resolveSyncGlobs({ syncPaths: null })).toEqual(DEFAULT_SYNC_GLOBS);
+    expect(depPolicies.resolveSyncGlobs({ syncPaths: '' })).toEqual([]);
+    expect(depPolicies.resolveSyncGlobs({ syncPaths: '  ' })).toEqual([]);
+    expect(depPolicies.resolveSyncGlobs({ syncPaths: '.env*\n*.ini' })).toEqual(['.env*', '*.ini']);
   });
 });

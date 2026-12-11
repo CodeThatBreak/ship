@@ -52,6 +52,12 @@ const optionalEmptyToNull = z
     return trimmed || null;
   });
 
+/** Empty stays empty: an explicit clear disables config sync; unset (undefined) stays null (defaults). */
+const syncPathsInput = z
+  .string()
+  .optional()
+  .transform(value => (value === undefined ? null : value.trim()));
+
 const worktreeTimeoutSeconds = z
   .union([z.string(), z.number()])
   .optional()
@@ -67,7 +73,7 @@ const repoWorktreeFields = {
   useWorktrees: z.boolean().optional(),
   installCommand: optionalEmptyToNull,
   skipInstall: z.boolean().optional(),
-  syncPaths: optionalEmptyToNull,
+  syncPaths: syncPathsInput,
   sharedDirs: optionalEmptyToNull,
   setupCommand: optionalEmptyToNull,
   worktreeTimeoutS: worktreeTimeoutSeconds,

@@ -4,14 +4,14 @@ import { repoService } from '@/lib/repos/repoService';
 import { repoDetectQuerySchema } from '@/lib/schemas/repo';
 import { NextResponse } from 'next/server';
 import fs from 'fs';
-import { depPolicies } from '../../../../lib/git/depPolicy';
+import { depPolicies } from '../../../../lib/git/depPolicy/depPolicyResolver';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
 /**
  * GET /api/repos/detect?localPath=… — the worktree setup policy DevFlow would
- * apply with NO per-repo overrides, resolved by lib/git/dep-policy.ts against
+ * apply with NO per-repo overrides, resolved by depPolicies against
  * the repo's local checkout. Used to prefill the repo form so the user sees
  * what's going to be applied instead of trusting invisible auto-detection.
  */

@@ -1,15 +1,15 @@
 import 'server-only';
 
 import { db, type Repo } from '../../../db/app';
-import { depPolicies, type RepoDepOverrides } from '../../../git/depPolicy';
+import { depPolicies } from '../../../git/depPolicy/depPolicyResolver';
+import type { RepoDepOverrides } from '../../../git/depPolicy/types/depPolicyTypes';
 import { worktreeSetup } from '../../../git/worktreeSetup';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { WorktreeActivity } from './worktreeActivity';
 
 /**
  * WorktreeDepSetup — runs the repo's dependency-setup policy inside a freshly
- * created worktree (policy resolved from lib/git/depPolicy.ts, executed by
- * lib/git/worktreeSetup.ts).
+ * created worktree (resolved by depPolicies, executed by worktreeSetup).
  *
  * Invariant: deps setup FAILS NON-FATALLY — the failure comes back as a
  * one-line `setupNote` (surfaced on the agent's run prompt so the agent can

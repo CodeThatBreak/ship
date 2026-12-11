@@ -62,4 +62,24 @@ describe('RepoService', () => {
     await expect(service.delete('repo_in_use')).rejects.toThrow(ConflictError);
     expect(await db.repoById('repo_in_use')).toBeDefined();
   });
+
+  it('clearing syncPaths stores empty (disables sync); omitting it keeps the stored value', async () => {
+    const ts = new Date().toISOString();
+    await testRun(
+      `INSERT INTO repos (id,name,cloud_url,default_branch,sync_paths,created_at,updated_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      'repo_sync',
+      'Sync',
+      'https://gitlab.example.com/group/sync',
+      'main',
+      '.env*',
+      ts,
+      ts
+    );
+    const service = new RepoService(db);
+    await service.update('repo_sync', { syncPaths: '', localPath: null, worktreeTimeoutS: null });
+    expect((await db.repoById('repo_sync'))?.syncPaths).toBe('');
+    await service.update('repo_sync', { localPath: null, worktreeTimeoutS: null });
+    expect((await db.repoById('repo_sync'))?.syncPaths).toBe('');
+  });
 });

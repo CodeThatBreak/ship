@@ -145,7 +145,7 @@ export const RepoForm = ({
 
           <Field>
             <FieldLabel htmlFor="repo-sync-paths">Sync paths</FieldLabel>
-            <FieldDescription>Globs copied from the checkout into each worktree, one per line.</FieldDescription>
+            <FieldDescription>Globs copied from the checkout into each worktree, one per line. Leave unset for defaults; clear a set value to disable.</FieldDescription>
             <Textarea
               id="repo-sync-paths"
               placeholder={syncPlaceholder}
