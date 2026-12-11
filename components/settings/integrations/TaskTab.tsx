@@ -8,8 +8,10 @@ import { useRecordTestResult, testResultKey, useTestResults } from './hooks/useT
 import { useConnectInstance, useInstances, useRemoveInstance, useTestInstance } from './hooks/useInstances';
 import { ConnectEmpty } from './components/connect/ConnectEmpty';
 import { ConnectModal } from './components/connect/ConnectModal';
+import { EditInstanceModal } from './components/instances/editInstance/EditInstanceModal';
 import { InstanceCard } from './components/instances/InstanceCard';
 import { InstanceList } from './components/instances/InstanceList';
+import { FieldMappingSection } from './components/instances/fieldMapping/FieldMappingSection';
 import { TaskConnectFields } from './components/connect/TaskConnectFields';
 import type { TabProps } from './types';
 
@@ -17,6 +19,7 @@ import type { TabProps } from './types';
 
 export function TaskTab({ open, onOpenChange, onError }: TabProps) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { instances, isPending, isError, refetch } = useInstances(INSTANCE_SURFACE.TASK, PROVIDER_KIND.JIRA);
   const connect = useConnectInstance(INSTANCE_SURFACE.TASK, PROVIDER_KIND.JIRA);
   const remove = useRemoveInstance(INSTANCE_SURFACE.TASK, PROVIDER_KIND.JIRA);
@@ -73,11 +76,16 @@ export function TaskTab({ open, onOpenChange, onError }: TabProps) {
     setPendingDeleteId(id);
   }, []);
 
+  const requestEdit = useCallback((id: string) => {
+    setEditingId(id);
+  }, []);
+
   const retryList = useCallback(() => {
     void refetch();
   }, [refetch]);
 
   const pendingInstance = pendingDeleteId ? (instances.find(i => i.id === pendingDeleteId) ?? null) : null;
+  const editingInstance = editingId ? (instances.find(i => i.id === editingId) ?? null) : null;
 
   const confirmRemove = () => {
     if (!pendingDeleteId) return;
@@ -114,9 +122,12 @@ export function TaskTab({ open, onOpenChange, onError }: TabProps) {
             testing={test.isPending && test.variables === i.id}
             testResult={testResults[testResultKey(PROVIDER_KIND.JIRA, i.id)]}
             onTest={runTest}
+            onEdit={requestEdit}
             onDelete={requestDelete}
             deleting={remove.isPending && remove.variables === i.id}
-          />
+          >
+            <FieldMappingSection kind={PROVIDER_KIND.JIRA} instance={i} />
+          </InstanceCard>
         ))}
       </InstanceList>
 
@@ -138,6 +149,17 @@ export function TaskTab({ open, onOpenChange, onError }: TabProps) {
           onFieldChange={setField}
         />
       </ConnectModal>
+
+      {editingInstance && (
+        <EditInstanceModal
+          surface={INSTANCE_SURFACE.TASK}
+          kind={PROVIDER_KIND.JIRA}
+          title="Edit Jira instance"
+          instance={editingInstance}
+          onClose={() => setEditingId(null)}
+          onError={onError}
+        />
+      )}
 
       <ConfirmDeleteDialog
         open={pendingDeleteId != null}

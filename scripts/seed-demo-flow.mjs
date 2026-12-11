@@ -164,8 +164,14 @@ await prisma.task.create({
     summary: 'Webhook delivery retries with exponential backoff',
     description: PRD,
     status: 'In Progress',
+    // canonical values mirroring the verbatim labels above (plain .mjs — the
+    // canonical vocabularies live in constants/taskCanonical.ts, server-only
+    // for TS; keep the literals in sync with the default mapping rules)
+    canonicalStatus: 'in_progress',
     issueType: 'Story',
+    canonicalIssueType: 'story',
     priority: 'High',
+    canonicalPriority: 'high',
     repoUrl: repo?.cloudUrl ?? null,
     externalUrl: 'https://jira.example.com/browse/DEMO-142',
     raw: JSON.stringify({ demo: true }),

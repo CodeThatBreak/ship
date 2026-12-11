@@ -1,8 +1,12 @@
 import 'server-only';
 
+import { Prisma } from '@prisma/client';
+
 import { JiraInstanceRow, type JiraInstance } from '../rows';
 import type { Database } from '../database';
 import type { IntegrationSecretStore } from '../integrationSecretStore';
+import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
+import { jsonInput } from '../ormRowHelpers';
 
 export type JiraInstanceMeta = Omit<JiraInstance, 'token'>;
 
@@ -18,7 +22,7 @@ export class JiraInstanceStore {
   async listMeta(): Promise<JiraInstanceMeta[]> {
     const rows = await this.db.prisma.jiraInstance.findMany({
       orderBy: { baseUrl: 'asc' },
-      select: { id: true, name: true, baseUrl: true, email: true, createdAt: true },
+      select: { id: true, name: true, baseUrl: true, email: true, fieldMappings: true, createdAt: true },
     });
     const decoded: JiraInstanceMeta[] = [];
     for (const raw of rows) {
@@ -54,13 +58,21 @@ export class JiraInstanceStore {
       baseUrl,
       email: input.email.trim(),
       token: input.token,
+      // new instances start with no user rules (defaults-only mapping)
+      fieldMappings: null,
       createdAt: createdAt.toISOString(),
     };
   }
 
   async update(
     id: string,
-    input: { name?: string | null; baseUrl?: string; email?: string; token?: string },
+    input: {
+      name?: string | null;
+      baseUrl?: string;
+      email?: string;
+      token?: string;
+      fieldMappings?: TaskFieldMappingConfig | null;
+    },
     existing: JiraInstance
   ): Promise<void> {
     const token = input.token || existing.token;
@@ -71,6 +83,10 @@ export class JiraInstanceStore {
         baseUrl: (input.baseUrl ?? existing.baseUrl).trim().replace(/\/+$/, ''),
         email: (input.email ?? existing.email).trim(),
         token: this.secrets.seal(token),
+        // absent keeps the stored rules; null clears them (JSONB DbNull)
+        ...(input.fieldMappings !== undefined
+          ? { fieldMappings: input.fieldMappings === null ? Prisma.DbNull : jsonInput(input.fieldMappings) }
+          : {}),
       },
     });
   }

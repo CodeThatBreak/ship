@@ -5,6 +5,7 @@ import type { TableScreenAction } from '@/components/shared/tableScreen/types/ac
 import { useDebouncedCallback } from '@/hooks/useDebouncedCallback';
 import { TEXT_DEBOUNCE_MS } from '../../../constants/tasks';
 import { TASKS_EMPTY_ACTION, TASK_UI_ACTION } from '../constants/action';
+import { isTaskGroupBy } from '../constants/groupBy';
 import { INITIAL_TASKS_UI_STATE, tasksUiReducer } from '../reducer/tasksUiReducer';
 import type { TaskUiAction } from '../types/action';
 import type { TaskTableRow } from '../types';
@@ -26,7 +27,8 @@ import { useTasksViewQuery } from './useTasksViewQuery';
  */
 export function useTasksViewState() {
   const [state, dispatch] = useReducer(tasksUiReducer, INITIAL_TASKS_UI_STATE);
-  const { filters, textInput, text, buildTarget, collapsedKeys } = state;
+  const { filters, textInput, text, buildTarget, collapsedKeys, groupByIds, showEmptyGroups, collapsedGroupIds } =
+    state;
 
   const { tasks, loading, refreshing, staleError, queryError, refreshError, forceRefresh } = useTasksViewQuery(
     filters,
@@ -78,6 +80,21 @@ export function useTasksViewState() {
         case TABLE_SCREEN_ACTION.RETRY:
           forceRefresh();
           return;
+        case TABLE_SCREEN_ACTION.GROUP_BY_CHANGED:
+          dispatch({
+            type: TASK_UI_ACTION.GROUP_BY_CHANGED,
+            payload: {
+              groupByIds: action.payload.groupIds.filter(isTaskGroupBy),
+              showEmptyGroups: action.payload.showEmptyGroups,
+            },
+          });
+          return;
+        case TABLE_SCREEN_ACTION.GROUP_TOGGLED:
+          dispatch({
+            type: TASK_UI_ACTION.GROUP_TOGGLED,
+            payload: { groupId: action.payload.groupId, collapsed: action.payload.collapsed },
+          });
+          return;
         // every tasks intent goes straight to the reducer
         case TASK_UI_ACTION.FILTER_TOGGLED:
         case TASK_UI_ACTION.FILTERS_CLEARED:
@@ -87,6 +104,8 @@ export function useTasksViewState() {
         case TASK_UI_ACTION.BUILD_OPENED:
         case TASK_UI_ACTION.BUILD_CLOSED:
         case TASK_UI_ACTION.PARENT_TOGGLED:
+        case TASK_UI_ACTION.GROUP_BY_CHANGED:
+        case TASK_UI_ACTION.GROUP_TOGGLED:
           dispatch(action);
           return;
         default:
@@ -109,6 +128,9 @@ export function useTasksViewState() {
     text,
     buildTarget,
     collapsedKeys,
+    groupByIds,
+    showEmptyGroups,
+    collapsedGroupIds,
 
     onAction,
   };

@@ -17,6 +17,7 @@ export function Toolbar({
   actions,
   showRefresh,
   refreshing,
+  groupBy,
   onAction,
 }: TableScreenToolbarProps) {
   return (
@@ -33,6 +34,7 @@ export function Toolbar({
           filterGroups={filterGroups}
           showRefresh={showRefresh}
           refreshing={refreshing}
+          groupBy={groupBy}
           onAction={onAction}
         />
       </div>

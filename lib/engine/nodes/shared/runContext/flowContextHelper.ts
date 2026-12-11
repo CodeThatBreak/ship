@@ -108,6 +108,11 @@ export class FlowContextHelper {
       'task.status': t.status ?? '',
       'task.priority': t.priority ?? '',
       'task.issue_type': t.issueType ?? '',
+      // canonical values (never null — the DB defaults to 'unknown'); the
+      // verbatim vars above keep serving the provider labels
+      'task.canonical_status': t.canonicalStatus,
+      'task.canonical_priority': t.canonicalPriority,
+      'task.canonical_issue_type': t.canonicalIssueType,
       'task.repo_url': t.repoUrl ?? '',
     };
   }

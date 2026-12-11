@@ -8,6 +8,7 @@ const instance = {
   name: null,
   baseUrl: 'https://gitlab.example.com',
   token: 'secret-token',
+  labels: [] as string[],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -36,6 +37,24 @@ describe('GitLabClient', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(String(fetchMock.mock.calls[0][0])).toContain('per_page=100&page=1');
     expect(String(fetchMock.mock.calls[1][0])).toContain('page=2');
+  });
+
+  it('createMR sends labels as a comma-separated string and omits it when empty', async () => {
+    const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(jsonResponse({ iid: 1 })));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const client = new GitLabClient(instance);
+    await client.createMR('group%2Frepo', {
+      source_branch: 'feat/x',
+      target_branch: 'main',
+      title: 't',
+      labels: ['devflow', 'needs-review'],
+    });
+    await client.createMR('group%2Frepo', { source_branch: 'feat/x', target_branch: 'main', title: 't' });
+
+    const [withLabels, withoutLabels] = fetchMock.mock.calls as [string, RequestInit][];
+    expect(JSON.parse(String(withLabels[1].body))).toMatchObject({ labels: 'devflow,needs-review' });
+    expect(JSON.parse(String(withoutLabels[1].body))).not.toHaveProperty('labels');
   });
 
   it('throws GitHostApiError with HTTP status on failure', async () => {

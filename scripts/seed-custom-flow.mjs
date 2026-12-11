@@ -85,8 +85,14 @@ await prisma.task.create({
     summary: 'Custom-flow demo — webhook retry release notes',
     description: 'Demo task for the custom-flow seed: release notes drafted, decided, notified.',
     status: 'Done',
+    // canonical values mirroring the verbatim labels above (plain .mjs — the
+    // canonical vocabularies live in constants/taskCanonical.ts, server-only
+    // for TS; keep the literals in sync with the default mapping rules)
+    canonicalStatus: 'done',
     issueType: 'Story',
+    canonicalIssueType: 'story',
     priority: 'Medium',
+    canonicalPriority: 'medium',
     repoUrl: repo?.cloudUrl ?? null,
     externalUrl: 'https://jira.example.com/browse/DEMO-201',
     raw: JSON.stringify({ demo: true }),

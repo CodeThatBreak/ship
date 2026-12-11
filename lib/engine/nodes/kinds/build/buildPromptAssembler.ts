@@ -61,11 +61,11 @@ export class BuildPromptAssembler {
     const configBody = args.promptOverride;
     if (configBody) {
       if (args.promptIsBody) {
-        // chat first turn: the message is the full edited body — the same
-        // resolution the verbatim `prompt_body` config knob produces (the
-        // build template is body-only: plan, checklist and instructions all
-        // render inside the body, so a light edit of the prefilled body keeps
-        // them). Distinct from review/resolve/pipeline, whose internal blocks
+        // the `prompt_body` config knob and the chat first turn both resolve
+        // here: the body is the FULL edited body — the build template is
+        // body-only, so plan, checklist and instructions all render inside
+        // the body, and a light edit of the prefilled body keeps them.
+        // Distinct from review/resolve/pipeline, whose internal blocks
         // carry the contracts and re-append around their body slot.
         return {
           configBody,

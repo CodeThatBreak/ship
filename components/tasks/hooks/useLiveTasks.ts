@@ -23,6 +23,18 @@ export const liveTaskParams = (filters: Record<string, string>, text: string): s
 };
 
 /**
+ * The one queryOptions factory for the live-feed key (docs/coding-patterns.md
+ * §4.3) — the tasks table and the settings mapping editor read through it, so
+ * both share one cache entry per filter-set and invalidations hit both.
+ */
+export const liveTasksQueryOptions = (params: string) =>
+  queryOptions({
+    queryKey: queryKeys.tasks.live(params),
+    queryFn: ({ signal }) => apiGet<LiveTasksPayload>(`/api/tasks/live?${params}`, { signal }),
+    placeholderData: keepPreviousData,
+  });
+
+/**
  * The runtime task feed behind the tasks table, through TanStack Query:
  * one query per filter-set (the route caches server-side per filter-set for
  * 60s), updating while the filters change.
@@ -36,14 +48,7 @@ export const liveTaskParams = (filters: Record<string, string>, text: string): s
 export const useLiveTasks = (filters: Record<string, string>, text: string) => {
   const queryClient = useQueryClient();
   const params = liveTaskParams(filters, text);
-  const queryKey = queryKeys.tasks.live(params);
-  const query = useQuery(
-    queryOptions({
-      queryKey,
-      queryFn: ({ signal }) => apiGet<LiveTasksPayload>(`/api/tasks/live?${params}`, { signal }),
-      placeholderData: keepPreviousData,
-    })
-  );
+  const query = useQuery(liveTasksQueryOptions(params));
 
   const refreshMutation = useMutation({
     mutationFn: (refreshParams: string) =>

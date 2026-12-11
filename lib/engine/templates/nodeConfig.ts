@@ -143,3 +143,19 @@ export function configString(cfg: Record<string, unknown>, key: string): string 
   const v = cfg[key];
   return typeof v === 'string' && v.trim() ? v : undefined;
 }
+
+/**
+ * A label list knob: a comma-separated string (the form field's shape) or a
+ * string array (raw template config) — both normalize to trimmed, deduped,
+ * empty-free labels. Unknown shapes bow out (never throw a run down).
+ */
+export function configLabels(cfg: Record<string, unknown>, key: string): string[] {
+  const v = cfg[key];
+  const raw =
+    typeof v === 'string'
+      ? v.split(',')
+      : Array.isArray(v)
+        ? v.filter((x): x is string => typeof x === 'string')
+        : [];
+  return [...new Set(raw.map(label => label.trim()).filter(Boolean))];
+}

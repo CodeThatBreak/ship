@@ -7,6 +7,7 @@ import type { FlowSummary } from '@/types/flows';
 import { FLOW_VIEW, isFlowView, type FlowView } from '../../../constants/flowViews';
 import { FLOWS_VIEW_ACTION } from '../constants/action';
 import { FLOWS_DIALOG_KIND } from '../constants';
+import { FLOW_GROUP_BY, isFlowGroupBy, type FlowGroupBy } from '../constants/groupBy';
 import type { FlowsViewAction } from '../types/action';
 import type { FlowsDialogState } from '../types';
 import { useDeleteFlow } from './useDeleteFlow';
@@ -30,6 +31,11 @@ export function useFlowViewState({ refreshAll }: FlowsViewStateInput) {
   const deleteFlow = useDeleteFlow();
   const finishFlow = useFinishFlow();
   const [selectedViewId, setSelectedViewId] = useState<FlowView>(FLOW_VIEW.ALL);
+  // Grouping defaults to one level (ticket); the toolbar picker can add
+  // template underneath it (or replace it) to any depth the options allow.
+  const [groupByIds, setGroupByIds] = useState<readonly FlowGroupBy[]>([FLOW_GROUP_BY.TICKET]);
+  const [showEmptyGroups, setShowEmptyGroups] = useState(false);
+  const [collapsedGroupIds, setCollapsedGroupIds] = useState<ReadonlySet<string>>(new Set());
 
   const { requestDelete, confirm: confirmDelete, close: closeDelete } = deleteFlow;
   const { requestFinish, confirm: confirmFinish, close: closeFinish } = finishFlow;
@@ -67,6 +73,25 @@ export function useFlowViewState({ refreshAll }: FlowsViewStateInput) {
         case TABLE_SCREEN_ACTION.RETRY:
           refreshAll();
           return;
+        case TABLE_SCREEN_ACTION.GROUP_BY_CHANGED: {
+          const next = action.payload.groupIds.filter(isFlowGroupBy);
+          setGroupByIds(next);
+          if (action.payload.showEmptyGroups !== undefined) {
+            setShowEmptyGroups(action.payload.showEmptyGroups);
+          }
+          // Group path ids embed the level order, so a new selection starts
+          // fully expanded rather than inheriting stale collapses.
+          setCollapsedGroupIds(new Set());
+          return;
+        }
+        case TABLE_SCREEN_ACTION.GROUP_TOGGLED:
+          setCollapsedGroupIds(prev => {
+            const nextSet = new Set(prev);
+            if (action.payload.collapsed) nextSet.add(action.payload.groupId);
+            else nextSet.delete(action.payload.groupId);
+            return nextSet;
+          });
+          return;
       }
     },
     [router, requestDelete, requestFinish, confirmDelete, confirmFinish, closeDelete, closeFinish, refreshAll]
@@ -91,6 +116,9 @@ export function useFlowViewState({ refreshAll }: FlowsViewStateInput) {
 
   return {
     selectedViewId,
+    groupByIds,
+    showEmptyGroups,
+    collapsedGroupIds,
 
     deleteDisabled: deleteFlow.isPending,
     finishDisabled: finishFlow.isPending,

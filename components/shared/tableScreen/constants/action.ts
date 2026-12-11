@@ -10,4 +10,6 @@ export const TABLE_SCREEN_ACTION = {
   RETRY: 'retry',
   ROW_CLICKED: 'row-clicked',
   REACHED_END: 'reached-end',
+  GROUP_BY_CHANGED: 'group-by-changed',
+  GROUP_TOGGLED: 'group-toggled',
 } as const;

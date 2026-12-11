@@ -51,6 +51,21 @@ type ReachedEndAction = {
   payload: Record<string, never>;
 };
 
+/** The ordered group-by selection changed (outermost level first), along
+ *  with the "show empty groups" setting carried by the same panel. */
+type GroupByChangedAction = {
+  type: typeof TABLE_SCREEN_ACTION.GROUP_BY_CHANGED;
+  payload: { groupIds: readonly string[]; showEmptyGroups?: boolean };
+};
+
+/** One group's expanded/collapsed state was toggled; `groupId` is the
+ *  group's nesting path (see `buildGroupedNodes`), so the same value under
+ *  different parents toggles independently. */
+type GroupToggledAction = {
+  type: typeof TABLE_SCREEN_ACTION.GROUP_TOGGLED;
+  payload: { groupId: string; collapsed: boolean };
+};
+
 /** Table-chrome intents that carry no row — what the header, toolbar and
  *  layout dispatch. A screen's `onAction` accepts these plus the row intent. */
 export type TableScreenChromeAction =
@@ -62,7 +77,9 @@ export type TableScreenChromeAction =
   | ToolbarActionClickedAction
   | RefreshAction
   | RetryAction
-  | ReachedEndAction;
+  | ReachedEndAction
+  | GroupByChangedAction
+  | GroupToggledAction;
 
 type RowClickedAction<TData> = {
   type: typeof TABLE_SCREEN_ACTION.ROW_CLICKED;

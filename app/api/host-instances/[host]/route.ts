@@ -23,7 +23,7 @@ export const POST = async (req: Request, { params }: { params: Promise<{ host: s
     if (!svc) return NextResponse.json({ error: `unknown git host: ${host}` }, { status: 404 });
     const body = await parseJson(req, gitHostInstanceCreateBodySchema);
     const baseUrl = await validateNewGitHostBaseUrl(body.baseUrl);
-    const inst = await svc.addInstance({ name: body.name, baseUrl, token: body.token });
+    const inst = await svc.addInstance({ name: body.name, baseUrl, token: body.token, labels: body.labels });
     return NextResponse.json({ instance: inst });
   } catch (e: unknown) {
     return toErrorResponse(e);

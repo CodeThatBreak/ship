@@ -89,6 +89,16 @@ export function GitConnectFields({
               onChange={e => onFieldChange('token', e.target.value)}
             />
           </Field>
+          <Field>
+            <FieldLabel htmlFor="gitlab-labels">MR labels</FieldLabel>
+            <Input
+              id="gitlab-labels"
+              placeholder="e.g. devflow, needs-review (comma-separated)"
+              value={fields.labels ?? ''}
+              onChange={e => onFieldChange('labels', e.target.value)}
+            />
+            <p className="text-muted-foreground text-[11.5px]">Applied to every merge request created through this instance.</p>
+          </Field>
         </>
       )}
     </>

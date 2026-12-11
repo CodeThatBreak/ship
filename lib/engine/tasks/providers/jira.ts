@@ -16,8 +16,17 @@ import {
 import { JIRA_HTTP_TIMEOUT_MS } from '../../../integrations/jira/constants';
 import { jira } from '../../../integrations/jira/singleton';
 import { maskToken } from '../../../integrations/jira/service';
+import { TaskFieldMapping } from '../mapping/taskFieldMapping';
 import { TaskProvider } from '../taskProvider';
-import type { LiveTask, LiveTaskFilters, ProviderInstance, TaskField, TaskInstanceStore } from '../types/taskProvider';
+import type {
+  LiveTask,
+  LiveTaskFilters,
+  ProviderInstance,
+  TaskField,
+  TaskInstanceStore,
+} from '../types/taskProvider';
+import { isCanonicalTaskBucket } from '@/constants/taskCanonical';
+import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
 import type { JiraIssue } from './jira/types/jiraIssue';
 
 /**
@@ -40,6 +49,15 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
   readonly kind = 'jira';
   readonly label = 'Jira';
 
+  /**
+   * The verbatim → canonical mapper (docs/canonical-task-fields-plan.md).
+   * Stateless and dependency-free, so it is constructed here rather than
+   * threaded through a composition root — the provider already holds the
+   * active instance row on every fetch, and the mapping service's API takes
+   * the parsed rules straight through (see its wiring note).
+   */
+  private readonly fieldMapping = new TaskFieldMapping();
+
   /** The {{task.*}} vocabulary this type exposes (Phase-3 lint vocabulary). */
   readonly contextFields: TaskField[] = [
     { key: 'key', label: 'Key', type: 'string', required: true },
@@ -48,6 +66,9 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     { key: 'status', label: 'Status', type: 'string' },
     { key: 'priority', label: 'Priority', type: 'string' },
     { key: 'issue_type', label: 'Issue type', type: 'string' },
+    { key: 'canonical_status', label: 'Canonical status', type: 'string' },
+    { key: 'canonical_priority', label: 'Canonical priority', type: 'string' },
+    { key: 'canonical_issue_type', label: 'Canonical issue type', type: 'string' },
     { key: 'repo_url', label: 'Repo URL', type: 'string' },
   ];
 
@@ -101,7 +122,13 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
 
   async updateInstance(
     id: string,
-    input: { name?: string | null; baseUrl?: string; email?: string; token?: string }
+    input: {
+      name?: string | null;
+      baseUrl?: string;
+      email?: string;
+      token?: string;
+      fieldMappings?: TaskFieldMappingConfig | null;
+    }
   ): Promise<void> {
     const existing = await jira.getInstance(id);
     if (!existing) throw new Error(`jira instance not found: ${id}`);
@@ -113,11 +140,23 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       baseUrl: input.baseUrl,
       email: input.email,
       token: input.token,
+      fieldMappings: input.fieldMappings,
     });
   }
 
   async removeInstance(id: string): Promise<void> {
     await jira.deleteInstance(id);
+  }
+
+  /** The instance's parsed field-mapping rules (null = defaults only). */
+  async getFieldMappings(id: string): Promise<TaskFieldMappingConfig | null> {
+    const existing = await jira.getInstance(id);
+    return existing?.fieldMappings ?? null;
+  }
+
+  /** Replace the instance's field-mapping rules. */
+  async putFieldMappings(id: string, config: TaskFieldMappingConfig): Promise<void> {
+    await jira.updateInstance(id, { fieldMappings: config });
   }
 
   async testInstance(
@@ -169,14 +208,20 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     return [...byKey.values()];
   }
 
-  /** Structured filters → JQL. No filters = your assigned, not-done issues. */
+  /**
+   * Structured filters → JQL. No filters = your assigned, not-done issues.
+   * `statusCategory` must be one of the closed canonical bucket values — an
+   * invalid value (the live route passes a raw query param through) is
+   * ignored rather than interpolated into JQL.
+   */
   private jqlFor({ assignee, statusCategory, text }: LiveTaskFilters): string {
+    const bucket = statusCategory && isCanonicalTaskBucket(statusCategory) ? statusCategory : null;
     const parts: string[] = [assignee === 'any' ? 'assignee IS NOT EMPTY' : 'assignee = currentUser()'];
-    if (!statusCategory && !text?.trim()) {
+    if (!bucket && !text?.trim()) {
       // default view: only open work
       parts.push('statusCategory != Done');
-    } else if (statusCategory) {
-      parts.push(`statusCategory = ${JSON.stringify(statusCategory)}`);
+    } else if (bucket) {
+      parts.push(`statusCategory = ${JSON.stringify(bucket)}`);
     }
     if (text?.trim()) parts.push(`text ~ ${JSON.stringify(text.trim())}`);
     return `${parts.join(' AND ')} ORDER BY updated DESC`;
@@ -192,6 +237,9 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       status: task.status,
       issueType: task.issueType,
       priority: task.priority,
+      canonicalStatus: task.canonicalStatus,
+      canonicalPriority: task.canonicalPriority,
+      canonicalIssueType: task.canonicalIssueType,
       externalUrl: task.externalUrl,
       parentKey: task.parentKey,
       raw: task.raw,
@@ -210,6 +258,9 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
       status: issue.status,
       issueType: issue.issueType,
       priority: issue.priority,
+      canonicalStatus: issue.canonicalStatus,
+      canonicalPriority: issue.canonicalPriority,
+      canonicalIssueType: issue.canonicalIssueType,
       externalUrl: issue.externalUrl,
       parentKey: issue.parentKey,
       fields: {},
@@ -237,15 +288,25 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     const typeObj = f.issuetype as { name?: string } | undefined;
     const priorityObj = f.priority as { name?: string } | undefined;
     const parentObj = f.parent as { key?: string } | undefined;
+    const status = statusObj?.name ?? '';
+    const issueType = typeObj?.name ?? '';
+    const priority = priorityObj?.name ?? '';
     const inst = await jira.active();
+    // The active instance's user-authored rules feed the canonical mapping —
+    // the row is already in hand here, so mapping costs zero extra reads.
+    // No rules stored → `null` → the defaults-only chain.
+    const rules: TaskFieldMappingConfig | undefined = inst?.fieldMappings ?? undefined;
     return {
       id: String(issue.id),
       key: issue.key,
       summary,
       description: descText,
-      status: statusObj?.name ?? '',
-      issueType: typeObj?.name ?? '',
-      priority: priorityObj?.name ?? '',
+      status,
+      issueType,
+      priority,
+      canonicalStatus: this.fieldMapping.canonicalStatus(status, rules),
+      canonicalPriority: this.fieldMapping.canonicalPriority(priority, rules),
+      canonicalIssueType: this.fieldMapping.canonicalIssueType(issueType, rules),
       externalUrl: `${inst?.baseUrl ?? ''}/browse/${issue.key}`,
       parentKey: parentObj?.key ?? '',
       raw: issue,
@@ -310,6 +371,9 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
           status: issue.status,
           issueType: issue.issueType,
           priority: issue.priority,
+          canonicalStatus: issue.canonicalStatus,
+          canonicalPriority: issue.canonicalPriority,
+          canonicalIssueType: issue.canonicalIssueType,
           externalUrl: issue.externalUrl,
           parentKey: issue.parentKey || null,
           raw: JSON.stringify(issue.raw),
@@ -329,6 +393,9 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
           status: issue.status,
           issueType: issue.issueType,
           priority: issue.priority,
+          canonicalStatus: issue.canonicalStatus,
+          canonicalPriority: issue.canonicalPriority,
+          canonicalIssueType: issue.canonicalIssueType,
           repoUrl: null,
           parentKey: issue.parentKey || null,
           externalUrl: issue.externalUrl,

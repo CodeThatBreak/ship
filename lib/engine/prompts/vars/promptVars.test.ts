@@ -15,6 +15,11 @@ const DOC_VAR_NAMES = [
   'task.status',
   'task.priority',
   'task.issue_type',
+  // the canonical classification (docs/canonical-task-fields-plan.md §2) —
+  // task.status/priority/issue_type keep serving the verbatim provider labels
+  'task.canonical_status',
+  'task.canonical_priority',
+  'task.canonical_issue_type',
   'task.repo_url',
   'dev.message',
   'plan.context',

@@ -40,6 +40,8 @@ export class MergeRequestService {
       emitNodeKey?: string;
       gateKey?: string | null;
       reviewKey?: string | null;
+      /** labels applied at creation; merged with the host instance's defaults */
+      labels?: string[];
       skipGateReviewReset?: boolean;
       /**
        * Completion hook (step 06 task 5, Invariant 7): runs in the SAME
@@ -97,6 +99,7 @@ export class MergeRequestService {
         targetBranch: ctx.repo?.defaultBranch ?? 'main',
         title: crTitle,
         description: `Implements ${ctx.task.externalUrl}\n\n${ctx.task.summary}${branchName ? `\n\nBranch: ${branchName}` : ''}`,
+        ...(opts.labels?.length ? { labels: opts.labels } : {}),
       });
     }
     const project = await host.getProject(repoUrl);
@@ -161,6 +164,8 @@ export class MergeRequestService {
       emitNodeKey?: string;
       gateKey?: string | null;
       reviewKey?: string | null;
+      /** labels applied at creation (the enqueue-time config snapshot) */
+      labels?: string[];
       skipGateReviewReset?: boolean;
       onPersist?: (tx: Prisma.TransactionClient) => Promise<void>;
     }
@@ -171,6 +176,7 @@ export class MergeRequestService {
           emitNodeKey: opts.emitNodeKey,
           gateKey: opts.gateKey,
           reviewKey: opts.reviewKey,
+          labels: opts.labels,
           skipGateReviewReset: opts.skipGateReviewReset,
           onPersist: opts.onPersist,
         });

@@ -6,7 +6,8 @@ import type { TableScreenChromeAction } from '../../../types/action';
 import { FilterButton } from './filter/FilterButton';
 import { ToolbarActionButton } from './ToolbarActionButton';
 import type { TableFilterGroup } from './filter/types/filter';
-import type { TableToolbarAction } from '../types/toolbar';
+import type { TableGroupBySelection, TableToolbarAction } from '../types/toolbar';
+import { SettingsButton } from './settings/SettingsButton';
 
 /**
  * The toolbar's right cluster: caller-supplied icon actions, then filter,
@@ -18,16 +19,19 @@ export function ToolbarActions({
   filterGroups,
   showRefresh,
   refreshing = false,
+  groupBy,
   onAction,
 }: {
   actions?: readonly TableToolbarAction[];
   filterGroups?: readonly TableFilterGroup[];
   showRefresh?: boolean;
   refreshing?: boolean;
+  groupBy?: TableGroupBySelection;
   onAction: (action: TableScreenChromeAction) => void;
 }) {
   return (
     <div className="flex shrink-0 items-center gap-1">
+      {groupBy && groupBy.options.length > 0 && <SettingsButton groupBy={groupBy} onAction={onAction} />}
       {filterGroups && filterGroups.length > 0 && <FilterButton groups={filterGroups} onAction={onAction} />}
       {showRefresh && (
         <Button
@@ -40,7 +44,9 @@ export function ToolbarActions({
           {refreshing ? <Spinner className="size-3" /> : <RotateCw className="size-3.5" />}
         </Button>
       )}
-      {actions?.map(action => <ToolbarActionButton key={action.id} action={action} onAction={onAction} />)}
+      {actions?.map(action => (
+        <ToolbarActionButton key={action.id} action={action} onAction={onAction} />
+      ))}
     </div>
   );
 }

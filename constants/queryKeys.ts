@@ -29,6 +29,8 @@ export const queryKeys = {
   integrations: {
     /** instance list of one provider kind (host = git hosts, task = task providers) */
     instances: (surface: string, kind: string) => ['integrations', 'instances', surface, kind] as const,
+    /** one task instance's stored field-mapping rules (GET …/field-mappings; null = defaults only) */
+    fieldMappings: (kind: string, id: string) => ['integrations', 'field-mappings', kind, id] as const,
     /** localStorage-persisted connection-test outcomes, keyed `provider:id` */
     testResults: ['integrations', 'test-results'] as const,
   },
@@ -45,6 +47,8 @@ export const queryKeys = {
    *  (def/kind + the instance config, per /api/contracts) */
   nodeContracts: (cacheKey: string) => ['node-contracts', cacheKey] as const,
   tasks: {
+    /** invalidation prefix covering every live-feed filter-set (mapping saves) */
+    liveScope: ['tasks', 'live'] as const,
     /** the runtime live-feed behind the tasks table — the serialized query
      *  string (filters + text) is the identity, so every filter change is a
      *  new query key and refetches keep serving through the route's cache */

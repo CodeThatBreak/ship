@@ -31,6 +31,7 @@ describe('JiraService', () => {
           name: null,
           baseUrl: 'https://a.atlassian.net',
           email: 'a@b.c',
+          fieldMappings: null,
           createdAt: '2026-01-01T00:00:00.000Z',
         },
       ]) as unknown as JiraInstanceStore
@@ -38,5 +39,30 @@ describe('JiraService', () => {
     await expect(svc.addInstance({ baseUrl: 'https://b.atlassian.net', email: 'x@y.z', token: 'tok' })).rejects.toThrow(
       /Only one Jira instance/
     );
+  });
+
+  it('passes fieldMappings through to the store update (absent keeps, null clears)', async () => {
+    const store = makeStore([]) as unknown as JiraInstanceStore;
+    const existing = {
+      id: 'jri_1',
+      name: null,
+      baseUrl: 'https://a.atlassian.net',
+      email: 'a@b.c',
+      fieldMappings: null,
+      createdAt: '2026-01-01T00:00:00.000Z',
+      token: 'tok',
+    };
+    store.get = vi.fn(async () => existing);
+    const svc = new JiraService(store);
+
+    const config = { status: [], priority: [], issueType: [] };
+    await svc.updateInstance('jri_1', { fieldMappings: config });
+    expect(store.update).toHaveBeenCalledWith('jri_1', { fieldMappings: config }, existing);
+
+    await svc.updateInstance('jri_1', { fieldMappings: null });
+    expect(store.update).toHaveBeenLastCalledWith('jri_1', { fieldMappings: null }, existing);
+
+    await svc.updateInstance('jri_1', {});
+    expect(store.update).toHaveBeenLastCalledWith('jri_1', {}, existing);
   });
 });
