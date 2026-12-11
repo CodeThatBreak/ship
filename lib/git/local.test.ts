@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { LocalGit } from './local';
-import type { GitRunner } from './gitRunner';
+import type { GitCommandExecutor } from './commandExecutor/gitCommandExecutor';
 
 type GitArgs = readonly string[];
 
@@ -9,7 +9,7 @@ type FakeGit = {
 };
 
 /**
- * Build a fake GitRunner that dispatches on the git subcommand+ref patterns
+ * Build a fake GitCommandExecutor that dispatches on the git subcommand+ref patterns
  * localBranchState issues (rev-parse / rev-list / diff), so tests can control
  * branch existence, base refs and remote sync without a real repo.
  */
@@ -58,7 +58,7 @@ const defaultHandlers = {
 describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => {
   it('missing branch → none state with unpushedAhead = 0', async () => {
     const git = failingFakeGit([BRANCH]);
-    const local = new LocalGit(git as unknown as GitRunner);
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
     const state = await local.localBranchState('/repo', BRANCH, 'main');
     expect(state.exists).toBe(false);
     expect(state.unpushedAhead).toBe(0);
@@ -71,7 +71,7 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
       // origin/feature/fix absent: does not exist; local branch commits ahead of base
       'origin/main..feature/fix': () => '4',
     });
-    const local = new LocalGit(git as unknown as GitRunner);
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
     const state = await local.localBranchState('/repo', BRANCH, 'main');
     expect(state.exists).toBe(true);
     expect(state.pushed).toBe(false);
@@ -90,7 +90,7 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
       // origin/<branch>..branch is empty: remote tip == local tip
       [`origin/${BRANCH}..${BRANCH}`]: () => '0',
     });
-    const local = new LocalGit(git as unknown as GitRunner);
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
     const state = await local.localBranchState('/repo', BRANCH, 'main');
     expect(state.exists).toBe(true);
     expect(state.pushed).toBe(true);
@@ -104,7 +104,7 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
       [ORIGIN_REF]: () => '999aaa',
       [`origin/${BRANCH}..${BRANCH}`]: () => '2',
     });
-    const local = new LocalGit(git as unknown as GitRunner);
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
     const state = await local.localBranchState('/repo', BRANCH, 'main');
     expect(state.exists).toBe(true);
     expect(state.pushed).toBe(true);
@@ -119,7 +119,7 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
       [`origin/${BRANCH}..${BRANCH}`]: () => '3',
       [`feature/fix..origin/main`]: () => '1',
     });
-    const local = new LocalGit(git as unknown as GitRunner);
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
     const state = await local.localBranchState('/repo', BRANCH, 'main');
     expect(state.commitsAhead).toBe(5);
     expect(state.commitsBehind).toBe(1);
@@ -128,7 +128,7 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
 
   it('status-only probes skip the expensive diff payload', async () => {
     const git = fakeGit(defaultHandlers);
-    const local = new LocalGit(git as unknown as GitRunner);
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
     const state = await local.localBranchState('/repo', BRANCH, 'main', { includeDiff: false });
 
     expect(state.exists).toBe(true);

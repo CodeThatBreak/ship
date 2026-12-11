@@ -293,7 +293,7 @@ Every node kind declares what it needs and what it publishes
 
 ### 3.9 Outbound I/O (git, HTTP, agents)
 
-- **One wrapper per tool.** Git runs through one `GitRunner` (timeout, max buffer, redaction, typed `GitError`), and HTTP to git hosts through one client method (`AbortSignal.timeout`, typed errors, bounded retry with `Retry-After` for idempotent GETs, `paginate<T>()` for lists).
+- **One wrapper per tool.** Git runs through one `GitCommandExecutor` (timeout, max buffer, redaction, typed `GitError`), and HTTP to git hosts through one client method (`AbortSignal.timeout`, typed errors, bounded retry with `Retry-After` for idempotent GETs, `paginate<T>()` for lists).
 - **Every call has a timeout**, from a named module constant.
 - **Credentials never go in URLs or argv.** Pass them out of band (`GIT_ASKPASS`, `http.extraHeader` via `GIT_CONFIG_*`, request headers).
 - **Child processes** get an explicit env (`extendEnv: false`), run in their own process group, and are killed as a group on timeout or abort.

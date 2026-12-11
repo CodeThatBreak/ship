@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BaseRef } from './baseRef';
-import { BaseRefNotFoundError } from './gitErrors';
+import { BaseRefNotFoundError } from './errors/baseRefNotFoundError';
 
 describe('BaseRef.resolve', () => {
   it('does not fall back to HEAD', async () => {

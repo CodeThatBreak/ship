@@ -1,7 +1,7 @@
 import 'server-only';
 
-import { InvalidBranchNameError } from './gitErrors';
-import { gitRunner } from './gitRunner';
+import { InvalidBranchNameError } from './errors/invalidBranchNameError';
+import { gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
 
 /**
  * Branch/ref name validation before a name reaches git argv. Stateless;
@@ -29,7 +29,7 @@ export class BranchNameValidator {
   static async assertValid(name: string): Promise<void> {
     BranchNameValidator.rejectInvalidShape(name);
     try {
-      await gitRunner.run(['check-ref-format', '--branch', name], { timeout: 5_000 });
+      await gitCommandExecutor.run(['check-ref-format', '--branch', name], { timeout: 5_000 });
     } catch (e: unknown) {
       const detail = e instanceof Error ? e.message : String(e);
       throw new InvalidBranchNameError(`invalid branch name "${name}": ${detail}`);

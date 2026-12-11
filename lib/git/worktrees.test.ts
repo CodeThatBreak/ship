@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Worktrees, parseWorktreeList, sanitizeWorktreeName, worktreeBranchName } from './worktrees';
-import type { GitRunner } from './gitRunner';
+import type { GitCommandExecutor } from './commandExecutor/gitCommandExecutor';
 
 type GitArgs = readonly string[];
 
@@ -20,7 +20,7 @@ function switchWorktreeBranchOf(
 }
 
 /**
- * Fake GitRunner dispatching on subcommand/ref patterns (the local.test.ts
+ * Fake GitCommandExecutor dispatching on subcommand/ref patterns (the local.test.ts
  * `fakeGit`/`failingFakeGit` convention): a pattern in `failPatterns` throws
  * (non-zero exit); otherwise the first handler pattern found in the args wins;
  * unhandled args throw exit 128.
@@ -76,7 +76,7 @@ describe('worktrees helpers', () => {
 describe('Worktrees dirty probe', () => {
   it('collapses untracked directories instead of enumerating every file', async () => {
     const run = vi.fn(async () => ({ stdout: '', stderr: '' }));
-    const wt = new Worktrees({ run } as unknown as GitRunner);
+    const wt = new Worktrees({ run } as unknown as GitCommandExecutor);
 
     await expect(wt.isWorktreeDirty('/wt')).resolves.toBe(false);
     expect(run).toHaveBeenCalledWith(expect.arrayContaining(['--untracked-files=normal']), expect.any(Object));
@@ -145,7 +145,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
       },
       [HEADS_REF] // local branch missing — the origin-only case
     );
-    const wt = new Worktrees(git as unknown as GitRunner);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
 
     const result = await wt.createWorktree({ repoPath: REPO, dir: DIR, branch: BRANCH, base: 'main' });
 
@@ -179,7 +179,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
       },
       ['fetch', HEADS_REF, REMOTE_REF]
     );
-    const wt = new Worktrees(git as unknown as GitRunner);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
 
     const result = await wt.createWorktree({ repoPath: REPO, dir: DIR, branch: BRANCH, base: 'main' });
 
@@ -200,7 +200,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
       },
       [HEADS_REF, REMOTE_REF]
     );
-    const wt = new Worktrees(git as unknown as GitRunner);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
 
     const result = await wt.createWorktree({ repoPath: REPO, dir: DIR, branch: BRANCH, base: 'main' });
 
@@ -215,7 +215,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
       [HEADS_REF]: () => 'abc123',
       add: () => '',
     });
-    const wt = new Worktrees(git as unknown as GitRunner);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
 
     const result = await wt.createWorktree({ repoPath: REPO, dir: DIR, branch: BRANCH, base: 'main' });
 
@@ -235,7 +235,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
       },
       [HEADS_REF]
     );
-    const wt = new Worktrees(git as unknown as GitRunner);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
     const switchBranch = switchWorktreeBranchOf(wt);
 
     const result = await switchBranch(DIR, BRANCH, 'main');
@@ -264,7 +264,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
       },
       ['fetch', HEADS_REF, REMOTE_REF]
     );
-    const wt = new Worktrees(git as unknown as GitRunner);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
     const switchBranch = switchWorktreeBranchOf(wt);
 
     const result = await switchBranch(DIR, BRANCH, 'main');

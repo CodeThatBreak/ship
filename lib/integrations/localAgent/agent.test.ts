@@ -27,8 +27,11 @@ vi.mock('../../db', () => ({
 
 const gitRun = vi.fn();
 
-vi.mock('../../git/gitRunner', () => ({
-  gitRunner: { run: (...args: unknown[]) => gitRun(...args) },
+vi.mock('../../git/commandExecutor/gitCommandExecutor', () => ({
+  gitCommandExecutor: { run: (...args: unknown[]) => gitRun(...args) },
+}));
+
+vi.mock('../../git/commandExecutor/constants/index', () => ({
   GIT_FETCH_TIMEOUT_MS: 300_000,
 }));
 

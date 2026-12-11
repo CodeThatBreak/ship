@@ -13,7 +13,8 @@ import { db, type Database } from '../../db/app';
 import { pinnedProcessService } from '../../composition/processServices';
 import { SETTINGS_KEYS } from '@/constants/settings';
 import { settingBoolean, settingNumber } from '../../schemas/settingValues';
-import { GIT_FETCH_TIMEOUT_MS, gitRunner } from '../../git/gitRunner';
+import { GIT_FETCH_TIMEOUT_MS } from '../../git/commandExecutor/constants/index';
+import { gitCommandExecutor } from '../../git/commandExecutor/gitCommandExecutor';
 import { BranchNameValidator } from '../../git/branchNameValidator';
 import { AgentBranchCheckoutError, AgentRunTimeoutError } from '../../engine/ports/agentErrors';
 import { LocalAgentHost } from './host/localAgentHost';
@@ -146,10 +147,10 @@ export class LocalAgentService {
   private async ensureBranch(workspace: string, branch: string): Promise<void> {
     await BranchNameValidator.assertValid(branch);
     const prefix = ['-C', workspace];
-    await gitRunner.run([...prefix, 'fetch', 'origin', '--end-of-options', branch], {
+    await gitCommandExecutor.run([...prefix, 'fetch', 'origin', '--end-of-options', branch], {
       timeout: GIT_FETCH_TIMEOUT_MS,
     }).catch(() => {});
-    const { stdout: cur } = await gitRunner.run([...prefix, 'rev-parse', '--abbrev-ref', 'HEAD']);
+    const { stdout: cur } = await gitCommandExecutor.run([...prefix, 'rev-parse', '--abbrev-ref', 'HEAD']);
     if (cur.trim() === branch) return;
     const attempts: readonly string[][] = [
       ['checkout', '--end-of-options', branch],
@@ -159,7 +160,7 @@ export class LocalAgentService {
     let lastError: unknown = null;
     for (const args of attempts) {
       try {
-        await gitRunner.run([...prefix, ...args]);
+        await gitCommandExecutor.run([...prefix, ...args]);
         return;
       } catch (e: unknown) {
         lastError = e;

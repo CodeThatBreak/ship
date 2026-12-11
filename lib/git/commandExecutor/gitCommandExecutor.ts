@@ -2,30 +2,20 @@ import 'server-only';
 
 import { execFile } from 'child_process';
 import { promisify } from 'util';
-import { GitCommandError } from './gitErrors';
+import { GIT_COMMAND_TIMEOUT_MS, MAX_GIT_BUFFER } from './constants/index';
+import { GitCommandError } from './errors/gitCommandError';
+import type { GitCommandExecutorOpts } from './types/index';
 
 const execFileAsync = promisify(execFile);
-
-export const GIT_COMMAND_TIMEOUT_MS = 200_000;
-export const GIT_FETCH_TIMEOUT_MS = 300_000;
-export const GIT_WORKTREE_ADD_TIMEOUT_MS = 120_000;
-export const MAX_GIT_BUFFER = 1024 * 1024 * 50;
-
-export type GitRunOpts = {
-  timeout?: number;
-  maxBuffer?: number;
-  env?: Record<string, string>;
-  redactSecrets?: readonly string[];
-};
 
 /**
  * Bounded `git` exec: timeouts, buffer cap, and typed errors for callers.
  * All git subprocess I/O in DevFlow goes through this class.
  */
-export class GitRunner {
-  constructor(private readonly defaults: GitRunOpts = {}) {}
+export class GitCommandExecutor {
+  constructor(private readonly defaults: GitCommandExecutorOpts = {}) {}
 
-  async run(args: string[], opts: GitRunOpts = {}): Promise<{ stdout: string; stderr: string }> {
+  async run(args: string[], opts: GitCommandExecutorOpts = {}): Promise<{ stdout: string; stderr: string }> {
     try {
       return await execFileAsync('git', args, {
         maxBuffer: opts.maxBuffer ?? this.defaults.maxBuffer ?? MAX_GIT_BUFFER,
@@ -39,4 +29,4 @@ export class GitRunner {
 }
 
 /** Shared bounded-git executor (stateless — decision Q9, plain module const). */
-export const gitRunner = new GitRunner();
+export const gitCommandExecutor = new GitCommandExecutor();

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { BranchNameValidator } from './branchNameValidator';
-import { InvalidBranchNameError } from './gitErrors';
+import { InvalidBranchNameError } from './errors/invalidBranchNameError';
 
 describe('BranchNameValidator', () => {
   it('rejects names that look like git options', () => {

@@ -4,15 +4,14 @@ import fs from 'fs';
 import path from 'path';
 import { pinnedProcessService } from '../composition/processServices';
 import { BaseRef } from './baseRef';
-import { GitCommandError } from './gitErrors';
+import { GitCommandError } from './commandExecutor/errors/gitCommandError';
 import {
-  GitRunner,
   GIT_COMMAND_TIMEOUT_MS,
   GIT_FETCH_TIMEOUT_MS,
   GIT_WORKTREE_ADD_TIMEOUT_MS,
   MAX_GIT_BUFFER,
-  gitRunner,
-} from './gitRunner';
+} from './commandExecutor/constants/index';
+import { GitCommandExecutor, gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
 import { BranchNameValidator } from './branchNameValidator';
 
 const GIT_TIMEOUT_MS = GIT_COMMAND_TIMEOUT_MS;
@@ -251,7 +250,7 @@ export interface WorktreeRemovalResult {
  *    separate and merged-only by default
  */
 export class Worktrees {
-  constructor(private readonly gitExec: GitRunner = gitRunner) {}
+  constructor(private readonly gitExec: GitCommandExecutor = gitCommandExecutor) {}
 
   /** One in-flight scan per repo — concurrent callers share the same git exec. */
   private readonly inflight = new Map<string, Promise<GitWorktreeInfo[]>>();

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { BaseRefNotFoundError } from './gitErrors';
+import { BaseRefNotFoundError } from './errors/baseRefNotFoundError';
 
 /**
  * Resolves the git base ref that worktrees and diffs are anchored against.

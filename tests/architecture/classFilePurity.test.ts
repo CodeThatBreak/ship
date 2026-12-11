@@ -49,7 +49,7 @@ const FROZEN_OFFENDERS: readonly string[] = [
   'lib/db/templateSeeder.ts',
   'lib/errors.ts',
   'lib/git/depPolicy/depPolicyResolver.ts',
-  'lib/git/gitRunner.ts',
+  'lib/git/commandExecutor/gitCommandExecutor.ts',
   'lib/git/local.ts',
   'lib/git/workspacePaths.ts',
   'lib/git/worktreeSetup.ts',

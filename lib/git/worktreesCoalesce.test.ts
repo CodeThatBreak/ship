@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Worktrees } from './worktrees';
-import type { GitRunner } from './gitRunner';
+import type { GitCommandExecutor } from './commandExecutor/gitCommandExecutor';
 
 describe('Worktrees listWorktrees coalescing (CR-218)', () => {
   it('fresh: true bypasses an in-flight scan', async () => {
@@ -16,7 +16,7 @@ describe('Worktrees listWorktrees coalescing (CR-218)', () => {
       }),
     };
 
-    const wt = new Worktrees(gitExec as unknown as GitRunner);
+    const wt = new Worktrees(gitExec as unknown as GitCommandExecutor);
     const repo = '/tmp/repo';
     const shared = wt.listWorktrees(repo);
     const fresh = wt.listWorktrees(repo, { fresh: true });

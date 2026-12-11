@@ -5,7 +5,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
-import { MAX_GIT_BUFFER } from './gitRunner';
+import { MAX_GIT_BUFFER } from './commandExecutor/constants/index';
 import { worktrees } from './worktrees';
 import { buildAgentHostEnv } from '../integrations/localAgent/host/agentHostEnv';
 import { COMMON_CACHE_DIRS, DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS } from './depPolicy/constants';

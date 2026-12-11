@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { AuthedUrlResolutionError } from '../../git/gitErrors';
+import { AuthedUrlResolutionError } from '../../git/errors/authedUrlResolutionError';
 import { authedCloneUrlFor, gitHostRegistry, gitRemoteContextFor } from './gitHost';
 
 describe('gitRemoteContextFor (CR-023)', () => {

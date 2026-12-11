@@ -5,8 +5,10 @@ import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
 import { BaseRef } from './baseRef';
-import { AuthedUrlResolutionError } from './gitErrors';
-import { GitRunner, GIT_FETCH_TIMEOUT_MS, gitRunner, type GitRunOpts } from './gitRunner';
+import { AuthedUrlResolutionError } from './errors/authedUrlResolutionError';
+import { GIT_FETCH_TIMEOUT_MS } from './commandExecutor/constants/index';
+import { GitCommandExecutor, gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
+import type { GitCommandExecutorOpts } from './commandExecutor/types/index';
 import { stripCredentialsFromRemoteUrl } from './stripRemoteCredentials';
 import { workspacePaths } from './workspacePaths';
 import { BranchNameValidator } from './branchNameValidator';
@@ -56,7 +58,7 @@ export type AuthedUrlResolver = (repoUrl: string) => string;
  * to a per-flow clone under workspaces/.
  */
 export class LocalGit {
-  constructor(private readonly gitExec: GitRunner = gitRunner) {}
+  constructor(private readonly gitExec: GitCommandExecutor = gitCommandExecutor) {}
 
   /** Run a git command (never hangs the engine: bounded timeouts). */
   private async git(
@@ -316,8 +318,8 @@ export class LocalGit {
    * when a repoUrl resolves, plain local-remote-config opts otherwise (an
    * empty repoUrl still probes — the fetch fails and the caller skips).
    */
-  private async probeOpts(repoUrl: string, resolveRemote?: GitRemoteContextResolver): Promise<GitRunOpts> {
-    const opts: GitRunOpts = { timeout: GIT_FETCH_TIMEOUT_MS };
+  private async probeOpts(repoUrl: string, resolveRemote?: GitRemoteContextResolver): Promise<GitCommandExecutorOpts> {
+    const opts: GitCommandExecutorOpts = { timeout: GIT_FETCH_TIMEOUT_MS };
     if (!repoUrl) return opts;
     const remote = await this.resolveRemote(repoUrl, resolveRemote).catch(() => null);
     if (remote) {
