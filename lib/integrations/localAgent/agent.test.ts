@@ -25,10 +25,10 @@ vi.mock('../../db', () => ({
   },
 }));
 
-const runGit = vi.fn();
+const gitRun = vi.fn();
 
-vi.mock('../../git/boundedExec', () => ({
-  runGit: (...args: unknown[]) => runGit(...args),
+vi.mock('../../git/gitRunner', () => ({
+  gitRunner: { run: (...args: unknown[]) => gitRun(...args) },
   GIT_FETCH_TIMEOUT_MS: 300_000,
 }));
 
@@ -64,7 +64,7 @@ const BRANCH = 'chore/edge-4894';
 
 /** fetch succeeds, rev-parse answers with a different branch; checkout calls run through `behave`. */
 const mockGit = (behave: (args: string[]) => Promise<{ stdout: string; stderr: string }>) => {
-  runGit.mockImplementation(async (args: string[]) => {
+  gitRun.mockImplementation(async (args: string[]) => {
     if (args.includes('fetch')) return { stdout: '', stderr: '' };
     if (args.includes('rev-parse')) return { stdout: 'feature/other\n', stderr: '' };
     return behave(args);
@@ -72,7 +72,7 @@ const mockGit = (behave: (args: string[]) => Promise<{ stdout: string; stderr: s
 };
 
 const checkoutCalls = (): string[][] =>
-  runGit.mock.calls.map(([args]) => args as string[]).filter(args => args.includes('checkout'));
+  gitRun.mock.calls.map(([args]) => args as string[]).filter(args => args.includes('checkout'));
 
 describe('LocalAgentService.streamRun', () => {
   afterEach(() => {
@@ -137,7 +137,7 @@ describe('LocalAgentService.createRun — branch checkout', () => {
   });
 
   it('no checkout when the workspace is already on the branch', async () => {
-    runGit.mockImplementation(async (args: string[]) =>
+    gitRun.mockImplementation(async (args: string[]) =>
       args.includes('rev-parse') ? { stdout: `${BRANCH}\n`, stderr: '' } : { stdout: '', stderr: '' }
     );
 

@@ -25,7 +25,7 @@ flowchart TD
     WM --> WT["Worktrees — worktrees.ts"]
     WM --> WS["WorktreeSetup — worktreeSetup.ts"]
     WS --> DP["depPolicies — depPolicy.ts"]
-    WT --> GR["GitRunner — gitRunner.ts / boundedExec.ts"]
+    WT --> GR["GitRunner — gitRunner.ts"]
     LG["LocalGit — local.ts"] --> GR
   end
   HOST["git-host registry (GitLabHostService)"] -->|"cloneUrl + auth env + redact values"| LG
@@ -38,7 +38,7 @@ flowchart TD
 
 ## Bounded exec (`GitRunner`)
 
-All git subprocess I/O goes through `GitRunner` (`lib/git/gitRunner.ts`): `execFile` (no shell), per-call `env` merged over `process.env`, and typed errors. `boundedExec.ts` re-exports the thin `runGit` wrapper plus the timeout constants.
+All git subprocess I/O goes through `GitRunner` (`lib/git/gitRunner.ts`): `execFile` (no shell), per-call `env` merged over `process.env`, and typed errors.
 
 | Constant                      | Value  | Applies to                                                          |
 | ----------------------------- | ------ | ------------------------------------------------------------------- |
@@ -126,7 +126,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 
 | Export                 | Location                                         | Purpose                                                |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------ |
-| `gitRunner` / `runGit` | `lib/git/gitRunner.ts`, `lib/git/boundedExec.ts` | Bounded git exec                                       |
+| `gitRunner`            | `lib/git/gitRunner.ts`                           | Bounded git exec                                       |
 | `worktrees`            | `lib/git/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
 | `worktreeSetup`        | `lib/git/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
 | `depPolicies`          | `lib/git/depPolicy.ts`                           | Dependency-policy resolution                           |
@@ -148,7 +148,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 
 | Concern                  | Location                                                                                                                          |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
-| Bounded exec + timeouts  | `lib/git/gitRunner.ts`, `lib/git/boundedExec.ts`                                                                                  |
+| Bounded exec + timeouts  | `lib/git/gitRunner.ts`                                                                                                          |
 | Worktree mechanics       | `lib/git/worktrees.ts`                                                                                                            |
 | Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy.ts`                                                                                |
 | Clones / diffs / push    | `lib/git/local.ts`                                                                                                                |
