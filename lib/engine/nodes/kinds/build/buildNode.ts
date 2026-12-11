@@ -144,10 +144,14 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     const plan = input.plan;
     if (!plan) throw new Error('plan is required for a build');
 
-    // the prompt-body knob folds into the per-run prompt override path
+    // the prompt-body knob folds into the per-run prompt override path as a
+    // BODY to render (promptIsBody: true — the review/pipeline/resolve
+    // precedent), never a verbatim override: a verbatim fold sent the raw
+    // {{plan.approved}}/{{plan.checklist}} tokens to the agent unfilled.
+    // Rebuilt through the schema (G16: no mutation, no cast).
     if (!input.prompt) {
       const body = configString(config, 'prompt_body');
-      if (body) input = { ...input, prompt: body } as BuildInput;
+      if (body) input = BuildInput.parse({ ...input, prompt: body, promptIsBody: true });
     }
 
     const mode = this.ctxHelper.execMode(ctx);
@@ -344,6 +348,9 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
     const { configBody: resolvedBody, assembly } = await this.promptAssembler.assemble(ctx, config, {
       plan: planRow?.content ?? null,
       promptOverride: configBody,
+      // the knob is a BODY to render (the run() fold sets promptIsBody too) —
+      // CR-004: the preview cannot drift from the prompt a run actually sends
+      promptIsBody: configBody != null,
       setupNote: null,
     });
     return {

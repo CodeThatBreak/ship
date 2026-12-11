@@ -24,7 +24,10 @@ const makePort = () => {
   let exitCode: number | null = null;
   const handlers: { parent?: (raw: unknown) => void; disconnect?: () => void } = {};
   const port: AgentHostChildPort = {
-    post: message => posted.push(message),
+    post: message => {
+      posted.push(message);
+      return Promise.resolve();
+    },
     onParentMessage: handler => {
       handlers.parent = handler;
     },
@@ -100,6 +103,45 @@ describe('runAgentHostChild', () => {
     const resultMsg = posted.at(-1);
     if (resultMsg?.kind !== AGENT_HOST_MESSAGE_KINDS.RESULT) throw new Error('expected result');
     expect(resultMsg.result.status).toBe('finished');
+  });
+
+  it('exit-race guard: does not exit until the result message has flushed to the channel', async () => {
+    // models the production failure: process.send is async, and exiting
+    // before the flush drops the RESULT — the parent then fails the run with
+    // AgentHostExitError even though the run finished cleanly
+    let flushResult!: () => void;
+    const resultFlush = new Promise<void>(resolve => {
+      flushResult = resolve;
+    });
+    const posted: AgentHostChildMessage[] = [];
+    let exitCode: number | null = null;
+    const handlers: { parent?: (raw: unknown) => void } = {};
+    const port: AgentHostChildPort = {
+      post: message => {
+        posted.push(message);
+        if (message.kind === AGENT_HOST_MESSAGE_KINDS.RESULT) return resultFlush;
+        return Promise.resolve();
+      },
+      onParentMessage: handler => {
+        handlers.parent = handler;
+      },
+      onDisconnect: () => {},
+      exit: code => {
+        exitCode = code;
+      },
+    };
+    const { sdk } = makeSdk(makeRun([], { id: 'run-1', status: 'finished', result: 'done' }));
+
+    runAgentHostChild(port, sdk);
+    handlers.parent?.(START);
+    await vi.waitFor(() => expect(posted.some(m => m.kind === AGENT_HOST_MESSAGE_KINDS.RESULT)).toBe(true));
+
+    // the result is posted but still unflushed — the child must not have exited
+    expect(exitCode).toBeNull();
+
+    flushResult();
+    await vi.waitFor(() => expect(exitCode).not.toBeNull());
+    expect(exitCode).toBe(0);
   });
 
   it('fails before started when the cwd does not exist: posts error, exits 1, never creates the agent', async () => {

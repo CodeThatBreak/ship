@@ -18,13 +18,23 @@ delete process.env.TSX_TSCONFIG_PATH;
 
 runAgentHostChild(
   {
-    post: (message: AgentHostChildMessage) => {
-      try {
-        process.send?.(message);
-      } catch {
-        // channel already closed — the disconnect handler exits the child
-      }
-    },
+    // Flush-aware: resolves only once the message has been handed off to the
+    // IPC channel (the send callback), so `exit` can never outrun a terminal
+    // `result`/`error`/`started` post — a dropped RESULT makes the parent
+    // report the run as "exited without a result" even when it finished.
+    // Never rejects: an undeliverable message (channel closed) resolves so
+    // the child can still reach `exit`.
+    post: (message: AgentHostChildMessage) =>
+      new Promise<void>(resolve => {
+        try {
+          const queued = process.send?.(message, () => resolve());
+          if (queued === false) resolve();
+        } catch {
+          // channel already closed — nothing can be delivered; the
+          // disconnect handler exits the child
+          resolve();
+        }
+      }),
     onParentMessage: handler => process.on('message', (raw: unknown) => handler(raw)),
     onDisconnect: handler => process.on('disconnect', handler),
     exit: code => process.exit(code),
