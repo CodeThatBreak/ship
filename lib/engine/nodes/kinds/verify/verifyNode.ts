@@ -130,14 +130,21 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   }
 
   /**
-   * The kind's tool allowlist: `read_flow_state` + `report_failure` only for
-   * now — the sandbox trio (`sandbox_exec` / `sandbox_logs` / `sandbox_http`)
-   * joins in Task 3.4 once Phase 3 creates those descriptors. Script-mode
-   * runs call no tools themselves; the allowlist exists for the fix runs
+   * The kind's tool allowlist: `read_flow_state` + `report_failure` + the
+   * sandbox trio (`sandbox_exec` / `sandbox_logs` / `sandbox_http`) — every
+   * sandbox tool resolves only the authenticated attempt's own node, so an
+   * agent can never reach another node's or another flow's sandbox.
+   * Script-mode runs call no tools themselves; the trio serves the fix runs
    * (Phase 4) and any future agent-mode verification.
    */
   override agentTools(): ToolDescriptor[] {
-    return [AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.READ_FLOW_STATE], AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.REPORT_FAILURE]];
+    return [
+      AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.READ_FLOW_STATE],
+      AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.REPORT_FAILURE],
+      AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.SANDBOX_EXEC],
+      AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.SANDBOX_LOGS],
+      AGENT_TOOL_DESCRIPTORS[AGENT_TOOL.SANDBOX_HTTP],
+    ];
   }
 
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {

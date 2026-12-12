@@ -131,6 +131,19 @@ export class AgentToolService {
         return { tool: payload.tool, reason: payload.reason, detail: payload.detail };
       case AGENT_TOOL.CREATE_CHANGE_REQUEST:
         return { tool: payload.tool, branchName: payload.branchName };
+      case AGENT_TOOL.SANDBOX_EXEC:
+        return { tool: payload.tool, command: payload.command, timeoutMs: payload.timeoutMs };
+      case AGENT_TOOL.SANDBOX_LOGS:
+        return { tool: payload.tool, tail: payload.tail };
+      case AGENT_TOOL.SANDBOX_HTTP:
+        return {
+          tool: payload.tool,
+          method: payload.method,
+          path: payload.path,
+          headers: payload.headers,
+          body: payload.body,
+          timeoutMs: payload.timeoutMs,
+        };
       default:
         return { tool: payload.tool };
     }

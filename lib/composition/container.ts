@@ -23,7 +23,11 @@ import { ReadFlowStateTool } from '../engine/agentTools/tools/readFlowStateTool'
 import { ClaimChecklistProgressTool } from '../engine/agentTools/tools/claimChecklistProgressTool';
 import { ReportFailureTool } from '../engine/agentTools/tools/reportFailureTool';
 import { CreateChangeRequestTool } from '../engine/agentTools/tools/createChangeRequestTool';
+import { SandboxExecTool } from '../engine/agentTools/tools/sandboxExecTool';
+import { SandboxLogsTool } from '../engine/agentTools/tools/sandboxLogsTool';
+import { SandboxHttpTool } from '../engine/agentTools/tools/sandboxHttpTool';
 import { AgentToolService } from '../engine/agentTools/agentToolService';
+import { SandboxManager } from '../engine/runtime/sandboxes/sandboxManager';
 import { FactStore } from '../engine/facts/factStore';
 import { branchStore } from '../engine/nodes/kinds/build/branchStore';
 import { planSteps } from '../engine/runtime/planStepStore';
@@ -73,6 +77,12 @@ export interface EngineParts {
   agentTools: AgentToolService;
   /** the tool registry behind `agentTools` (exposed for tests) */
   agentToolRegistry: ToolRegistry;
+  /** the sandbox_exec tool behind `agentTools` (exposed for tests) */
+  sandboxExecTool: SandboxExecTool;
+  /** the sandbox_logs tool behind `agentTools` (exposed for tests) */
+  sandboxLogsTool: SandboxLogsTool;
+  /** the sandbox_http tool behind `agentTools` (exposed for tests) */
+  sandboxHttpTool: SandboxHttpTool;
   /** the typed fact vocabulary (task 06, design §4.1): persists facts into
    *  the existing homes and resolves fact lookups */
   facts: FactStore;
@@ -134,6 +144,17 @@ export const createEngineParts = (): EngineParts => {
       return verbRegistry.run(verb, ctx);
     })
   );
+  // verify-sandbox-node plan Task 3.3: the sandbox trio — a FRESH manager is
+  // constructed here (not the sandboxRuntime pin) so every engineParts build —
+  // including each test's — gets its own instance; the manager is stateless
+  // (all truth lives in the `sandboxes` rows), so copies cannot disagree
+  const sandboxManager = new SandboxManager();
+  const sandboxExecTool = new SandboxExecTool(sandboxManager);
+  const sandboxLogsTool = new SandboxLogsTool(sandboxManager);
+  const sandboxHttpTool = new SandboxHttpTool(sandboxManager);
+  agentToolRegistry.register(sandboxExecTool);
+  agentToolRegistry.register(sandboxLogsTool);
+  agentToolRegistry.register(sandboxHttpTool);
   const agentTools = new AgentToolService(nodeSupport, transitions, agentToolRegistry);
   // task 06 (design §4.1): the fact vocabulary over the existing homes —
   // branch rows, diff artifacts, flow MR columns
@@ -149,6 +170,9 @@ export const createEngineParts = (): EngineParts => {
     triggers,
     agentTools,
     agentToolRegistry,
+    sandboxExecTool,
+    sandboxLogsTool,
+    sandboxHttpTool,
     facts,
   };
 };
