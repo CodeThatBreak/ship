@@ -1,0 +1,58 @@
+import 'server-only';
+
+/** One file entry in a parsed git diff. */
+export interface DiffFile {
+  file: string;
+  patch: string;
+  additions: number;
+  deletions: number;
+}
+
+export interface LocalBranchState {
+  exists: boolean;
+  commitsAhead: number;
+  /** commits on the base ref that the branch hasn't picked up yet (0 when current) */
+  commitsBehind: number;
+  /** commits on the branch that origin/<branch> does not have yet; a missing
+   *  origin/<branch> counts every branch commit as unpushed */
+  unpushedAhead: number;
+  base: string;
+  /** the branch's commit SHA — the diff fact's head anchor */
+  headSha: string;
+  stat: string;
+  raw: string;
+  /** origin/<branch> exists at all — not that it is current (see unpushedAhead) */
+  pushed: boolean;
+}
+
+/** Result of `LocalGit.diffBranch`: parsed per-file diff plus summary views. */
+export interface DiffBranchResult {
+  files: DiffFile[];
+  stat: string;
+  raw: string;
+  headSha: string;
+}
+
+/** Stat + raw patch pair returned by the SHA/worktree diff reads. */
+export interface ShaRangeDiff {
+  stat: string;
+  raw: string;
+}
+
+/** Options for `LocalGit.localBranchState`. */
+export interface LocalBranchStateOptions {
+  /** When false, skip the expensive diff payload (`raw`/`stat` stay empty). */
+  includeDiff?: boolean;
+}
+
+/**
+ * Plain clone URL plus out-of-band git auth env for HTTPS remotes. The engine
+ * supplies this (via the git-host registry) so this module stays engine-free.
+ */
+export type GitRemoteContext = {
+  cloneUrl: string;
+  env: Record<string, string>;
+  redactSecrets: readonly string[];
+};
+
+export type GitRemoteContextResolver = (repoUrl: string) => Promise<GitRemoteContext>;

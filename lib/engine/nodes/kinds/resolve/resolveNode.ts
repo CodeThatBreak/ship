@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { NodeRow } from '../../../../db/rows';
 import { z } from 'zod';
-import { localGit } from '../../../../git/local';
+import { localGit } from '../../../../git/local/localGit';
 import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';

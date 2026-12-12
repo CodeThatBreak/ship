@@ -1,5 +1,11 @@
 import 'server-only';
 
+/** Result of one bounded git execution. */
+export interface GitCommandResult {
+  stdout: string;
+  stderr: string;
+}
+
 /** Per-call overrides for one bounded git execution. */
 export interface GitCommandExecutorOpts {
   /** Kill the git subprocess after this many ms. */

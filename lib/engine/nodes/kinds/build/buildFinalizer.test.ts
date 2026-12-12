@@ -25,7 +25,7 @@ const { branchStore } = await import('./branchStore');
 const { planSteps } = await import('../../../runtime/planStepStore');
 const { BuildOutput } = await import('./schema');
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { DiffFile } from '../../../../git/local';
+import type { DiffFile } from '../../../../git/local/types/localGitTypes';
 import type { FlowCtx } from '../../shared/nodeSharedExports';
 
 const now = () => new Date().toISOString();

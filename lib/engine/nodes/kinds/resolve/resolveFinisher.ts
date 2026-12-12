@@ -28,7 +28,7 @@ import 'server-only';
  * or publish outcomes (that stays with the def's `applyOutcome`), or trust the
  * agent's self-report for the push state — only host-verified facts count (§6A).
  */
-import { localGit } from '../../../../git/local';
+import { localGit } from '../../../../git/local/localGit';
 import { gitRemoteContextFor, type GitHostResolver } from '../../../ports/gitHost';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import {

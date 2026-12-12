@@ -20,7 +20,7 @@ import 'server-only';
  * re-create a deleted `origin/<branch>` (F-R12: both plain pushes probe the
  * remote first and skip with an explicit event when the branch is gone).
  */
-import { localGit } from '../../../../git/local';
+import { localGit } from '../../../../git/local/localGit';
 import { gitRemoteContextFor } from '../../../ports/gitHost';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { EVENT_KIND } from '../../../constants/vocabulary';

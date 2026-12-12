@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { DiffFile } from '../../../git/local';
+import type { DiffFile } from '../../../git/local/types/localGitTypes';
 import type { DiffAttribution } from '../constants/diffFactMeta';
 
 /**

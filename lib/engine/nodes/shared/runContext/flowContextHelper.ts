@@ -2,7 +2,7 @@ import 'server-only';
 
 import fs from 'fs';
 import path from 'path';
-import { localGit } from '../../../../git/local';
+import { localGit } from '../../../../git/local/localGit';
 import { worktrees } from '../../../../git/worktrees';
 import { gitRemoteContextFor } from '../../../ports/gitHost';
 import { taskRegistry } from '../../../tasks/registry';

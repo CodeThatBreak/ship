@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { LocalGit } from './local';
-import type { GitCommandExecutor } from './commandExecutor/gitCommandExecutor';
+import { LocalGit } from './localGit';
+import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
 
 type GitArgs = readonly string[];
 

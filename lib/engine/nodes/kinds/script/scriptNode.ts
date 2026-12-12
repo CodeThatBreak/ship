@@ -14,7 +14,7 @@ import { EVENT_KIND } from '../../../constants/vocabulary';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { OutputContractError } from '../../../errors/outputContractError';
 import { worktreeManager } from '../../../runtime/worktreeLifecycle';
-import { workspaceForFlow } from '../../../../git/local';
+import { workspaceForFlow } from '../../../../git/local/utils/workspaceForFlow';
 import { firstLines, headLines, runProcess } from './utils/exec';
 import { ScriptRunInput, scriptOutputContract } from './schema';
 

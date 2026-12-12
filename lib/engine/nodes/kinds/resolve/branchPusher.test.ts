@@ -8,7 +8,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { localGit } from '../../../../git/local';
+import { localGit } from '../../../../git/local/localGit';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { BranchPusher } from './branchPusher';
 import type { BranchPushParams } from './types/branchPush';

@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { Prisma } from '@prisma/client';
 import { db } from '../../../../../db/app';
-import { localGit } from '../../../../../git/local';
+import { localGit } from '../../../../../git/local/localGit';
 import { gitHostRegistry, gitRemoteContextFor, type ChangeRequest } from '../../../../ports/gitHost';
 import { flowCtxHelper } from '../../../shared/runContext';
 import type { FlowCtx } from '../../../shared/runContext/types/flowContext';

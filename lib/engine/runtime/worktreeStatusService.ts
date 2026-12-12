@@ -2,7 +2,7 @@ import 'server-only';
 
 import { db } from '@/lib/db/app';
 import { samePath, worktrees } from '@/lib/git/worktrees';
-import { localGit } from '@/lib/git/local';
+import { localGit } from '@/lib/git/local/localGit';
 import { mapPool } from './utils/mapPool';
 import type { FlowWorktreeRow, WorktreeStatusEntry } from './types/worktreeStatus';
 

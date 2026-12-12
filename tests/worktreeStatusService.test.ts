@@ -18,7 +18,7 @@ vi.mock('@/lib/git/worktrees', () => ({
   worktrees: { listWorktrees, isWorktreeDirty },
 }));
 
-vi.mock('@/lib/git/local', () => ({
+vi.mock('@/lib/git/local/localGit', () => ({
   localGit: { localBranchState },
 }));
 

@@ -4,53 +4,31 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { randomUUID } from 'crypto';
-import { BaseRef } from './baseRef';
-import { AuthedUrlResolutionError } from './errors/authedUrlResolutionError';
-import { GIT_FETCH_TIMEOUT_MS } from './commandExecutor/constants/index';
-import { GitCommandExecutor, gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
-import type { GitCommandExecutorOpts } from './commandExecutor/types/index';
-import { GitCredentialHygiene } from './credentialHygiene';
-import { workspacePaths } from './workspacePaths';
-import { BranchNameValidator } from './branchNameValidator';
-
-export interface DiffFile {
-  file: string;
-  patch: string;
-  additions: number;
-  deletions: number;
-}
-
-export interface LocalBranchState {
-  exists: boolean;
-  commitsAhead: number;
-  /** commits on the base ref that the branch hasn't picked up yet (0 when current) */
-  commitsBehind: number;
-  /** commits on the branch that origin/<branch> does not have yet; a missing
-   *  origin/<branch> counts every branch commit as unpushed */
-  unpushedAhead: number;
-  base: string;
-  /** the branch's commit SHA — the diff fact's head anchor (Task 08) */
-  headSha: string;
-  stat: string;
-  raw: string;
-  /** origin/<branch> exists at all — not that it is current (see unpushedAhead) */
-  pushed: boolean;
-}
-
-/**
- * Plain clone URL plus out-of-band git auth env for HTTPS remotes. The engine
- * supplies this (via the git-host registry) so this module stays engine-free.
- */
-export type GitRemoteContext = {
-  cloneUrl: string;
-  env: Record<string, string>;
-  redactSecrets: readonly string[];
-};
-
-export type GitRemoteContextResolver = (repoUrl: string) => Promise<GitRemoteContext>;
-
-/** @deprecated Use {@link GitRemoteContextResolver}. */
-export type AuthedUrlResolver = (repoUrl: string) => string;
+import { BaseRef } from '../baseRef';
+import { AuthedUrlResolutionError } from '../errors/authedUrlResolutionError';
+import { GIT_FETCH_TIMEOUT_MS } from '../commandExecutor/constants/index';
+import { GitCommandExecutor, gitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
+import type { GitCommandExecutorOpts, GitCommandResult } from '../commandExecutor/types/index';
+import { GitCredentialHygiene } from '../credentialHygiene';
+import { workspacePaths } from '../workspacePaths';
+import { BranchNameValidator } from '../branchNameValidator';
+import {
+  DEFAULT_BASE_BRANCH,
+  DEFAULT_BASE_REF,
+  FALLBACK_BASE_REF,
+  GIT_CLONE_TIMEOUT_MS,
+  PUSH_ATTEMPT_LIMIT,
+  PUSH_ERROR_DETAIL_MAX_LENGTH,
+} from './constants/localGitConstants';
+import type {
+  DiffBranchResult,
+  GitRemoteContext,
+  GitRemoteContextResolver,
+  LocalBranchState,
+  LocalBranchStateOptions,
+  ShaRangeDiff,
+} from './types/localGitTypes';
+import { parseDiff } from './utils/parseDiff';
 
 /**
  * Local git operations: per-flow clones, branch diffs, pushes and worktrees.
@@ -63,14 +41,47 @@ export class LocalGit {
   /** Run a git command (never hangs the engine: bounded timeouts). */
   private async git(
     args: string[],
-    opts: {
-      timeout?: number;
-      maxBuffer?: number;
-      env?: Record<string, string>;
-      redactSecrets?: readonly string[];
-    } = {}
-  ): Promise<{ stdout: string; stderr: string }> {
+    opts: GitCommandExecutorOpts = {}
+  ): Promise<GitCommandResult> {
     return this.gitExec.run(args, opts);
+  }
+
+  /** Executor opts carrying a resolved remote's out-of-band auth env + redaction. */
+  private remoteOpts(ctx: GitRemoteContext, timeout: number = GIT_FETCH_TIMEOUT_MS): GitCommandExecutorOpts {
+    return { timeout, env: ctx.env, redactSecrets: ctx.redactSecrets };
+  }
+
+  /** Whether `git rev-parse --verify <ref>` succeeds under the given arg prefix (e.g. `['-C', dir]`). */
+  private async refResolves(prefixArgs: readonly string[], ref: string): Promise<boolean> {
+    try {
+      await this.git([...prefixArgs, 'rev-parse', '--verify', '--quiet', ref]);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /** Trimmed `rev-parse --verify <ref>` output, or '' when the ref does not resolve. */
+  private async headShaOrEmpty(prefixArgs: readonly string[], ref: string): Promise<string> {
+    return this.git([...prefixArgs, 'rev-parse', '--verify', ref])
+      .then(({ stdout }) => stdout.trim())
+      .catch(() => '');
+  }
+
+  /** `git rev-list --count <range>` as a number (unparseable output counts as 0). */
+  private async revListCount(prefixArgs: readonly string[], range: string): Promise<number> {
+    const { stdout } = await this.git([...prefixArgs, 'rev-list', '--count', range]);
+    return parseInt(stdout.trim(), 10) || 0;
+  }
+
+  /** `git fetch origin --prune` — throws on failure; callers choose to swallow. */
+  private async fetchPrune(dir: string, opts: GitCommandExecutorOpts): Promise<void> {
+    await this.git(['-C', dir, 'fetch', 'origin', '--prune'], opts);
+  }
+
+  /** `git fetch origin <branch>` — throws on failure; callers choose to swallow. */
+  private async fetchBranchRef(dir: string, branch: string, opts: GitCommandExecutorOpts): Promise<void> {
+    await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', branch], opts);
   }
 
   private async resolveRemote(repoUrl: string, resolve?: GitRemoteContextResolver): Promise<GitRemoteContext> {
@@ -86,23 +97,20 @@ export class LocalGit {
 
   /** Clone (or reuse) a repo for a flow and fetch a branch. */
   async ensureClone(flowId: string, repoUrl: string, resolveRemote?: GitRemoteContextResolver): Promise<string> {
-    const dir = this.cloneDir(flowId);
-    fs.mkdirSync(path.dirname(dir), { recursive: true });
     const remote = await this.resolveRemote(repoUrl, resolveRemote);
+    return this.ensureCloneWithRemote(flowId, remote);
+  }
+
+  /** {@link ensureClone} with the remote already resolved (no second resolution). */
+  private async ensureCloneWithRemote(flowId: string, remote: GitRemoteContext): Promise<string> {
+    const dir = workspacePaths.cloneDir(flowId);
+    fs.mkdirSync(path.dirname(dir), { recursive: true });
     if (!fs.existsSync(path.join(dir, '.git'))) {
-      await this.git(['clone', '--no-checkout', remote.cloneUrl, dir], {
-        timeout: GIT_FETCH_TIMEOUT_MS * 8,
-        env: remote.env,
-        redactSecrets: remote.redactSecrets,
-      });
+      await this.git(['clone', '--no-checkout', remote.cloneUrl, dir], this.remoteOpts(remote, GIT_CLONE_TIMEOUT_MS));
     } else {
       await this.sanitizeOriginRemote(dir);
     }
-    await this.git(['-C', dir, 'fetch', 'origin', '--prune'], {
-      timeout: GIT_FETCH_TIMEOUT_MS,
-      env: remote.env,
-      redactSecrets: remote.redactSecrets,
-    });
+    await this.fetchPrune(dir, this.remoteOpts(remote));
     return dir;
   }
 
@@ -113,30 +121,29 @@ export class LocalGit {
     resolveRemote?: GitRemoteContextResolver
   ): Promise<string> {
     await BranchNameValidator.assertValid(branch);
-    const dir = await this.ensureClone(flowId, repoUrl, resolveRemote);
-    const ctx = await this.resolveRemote(repoUrl, resolveRemote);
-    await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', branch], {
-      timeout: GIT_FETCH_TIMEOUT_MS,
-      env: ctx.env,
-      redactSecrets: ctx.redactSecrets,
-    }).catch(() => {});
-    return dir;
-  }
-  private async sanitizeOriginRemote(dir: string): Promise<void> {
-    try {
-      const { stdout } = await this.git(['-C', dir, 'remote', 'get-url', 'origin']);
-      const current = stdout.trim();
-      const plain = GitCredentialHygiene.stripCredentialsFromRemoteUrl(current);
-      if (plain && plain !== current) {
-        await this.git(['-C', dir, 'remote', 'set-url', 'origin', plain]);
-      }
-    } catch {
-      /* no origin yet */
-    }
+    const remote = await this.resolveRemote(repoUrl, resolveRemote);
+    return this.fetchBranchWithRemote(flowId, branch, remote);
   }
 
-  cloneDir(flowId: string): string {
-    return workspacePaths.cloneDir(flowId);
+  /** {@link fetchBranch} with branch already validated and remote already resolved. */
+  private async fetchBranchWithRemote(flowId: string, branch: string, remote: GitRemoteContext): Promise<string> {
+    const dir = await this.ensureCloneWithRemote(flowId, remote);
+    await this.fetchBranchRef(dir, branch, this.remoteOpts(remote)).catch(() => {});
+    return dir;
+  }
+
+  private async sanitizeOriginRemote(dir: string): Promise<void> {
+    let current: string;
+    try {
+      const { stdout } = await this.git(['-C', dir, 'remote', 'get-url', 'origin']);
+      current = stdout.trim();
+    } catch {
+      return; // no origin yet
+    }
+    const plain = GitCredentialHygiene.stripCredentialsFromRemoteUrl(current);
+    if (plain && plain !== current) {
+      await this.git(['-C', dir, 'remote', 'set-url', 'origin', plain]);
+    }
   }
 
   /**
@@ -151,39 +158,28 @@ export class LocalGit {
     baseRef?: string,
     localPath?: string | null,
     resolveRemote?: GitRemoteContextResolver
-  ): Promise<{ files: DiffFile[]; stat: string; raw: string; headSha: string }> {
+  ): Promise<DiffBranchResult> {
     await BranchNameValidator.assertValid(branch);
     let dir: string;
     const ctx = await this.resolveRemote(repoUrl, resolveRemote);
+    const opts = this.remoteOpts(ctx);
     if (localPath && fs.existsSync(path.join(localPath, '.git'))) {
       dir = localPath;
-      await this.git(['-C', dir, 'fetch', 'origin', '--prune'], {
-        timeout: GIT_FETCH_TIMEOUT_MS,
-        env: ctx.env,
-        redactSecrets: ctx.redactSecrets,
-      }).catch(() => {});
-      await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', branch], {
-        timeout: GIT_FETCH_TIMEOUT_MS,
-        env: ctx.env,
-        redactSecrets: ctx.redactSecrets,
-      }).catch(() => {});
+      await this.fetchPrune(dir, opts).catch(() => {});
+      await this.fetchBranchRef(dir, branch, opts).catch(() => {});
     } else {
-      dir = await this.fetchBranch(flowId, repoUrl, branch, resolveRemote);
+      dir = await this.fetchBranchWithRemote(flowId, branch, ctx);
     }
     const target = `origin/${branch}`;
     // make sure base exists; fall back to master
-    let base = baseRef ?? 'origin/main';
-    try {
-      await this.git(['-C', dir, 'rev-parse', '--verify', base]);
-    } catch {
-      base = 'origin/master';
+    let base = baseRef ?? DEFAULT_BASE_REF;
+    if (!(await this.refResolves(['-C', dir], base))) {
+      base = FALLBACK_BASE_REF;
     }
     const { stdout: raw } = await this.git(['-C', dir, 'diff', `${base}...${target}`]);
     const { stdout: stat } = await this.git(['-C', dir, 'diff', '--stat', `${base}...${target}`]);
-    const headSha = await this.git(['-C', dir, 'rev-parse', '--verify', target])
-      .then(({ stdout }) => stdout.trim())
-      .catch(() => '');
-    return { files: this.parseDiff(raw), stat, raw, headSha };
+    const headSha = await this.headShaOrEmpty(['-C', dir], target);
+    return { files: parseDiff(raw), stat, raw, headSha };
   }
 
   /** Current branch of a local checkout (null on error / detached). */
@@ -221,16 +217,12 @@ export class LocalGit {
       }
     }
     const remote = await this.resolveRemote(repoUrl, resolveRemote);
-    const pushOpts = {
-      ...opts,
-      env: remote.env,
-      redactSecrets: remote.redactSecrets,
-    };
+    const pushOpts = this.remoteOpts(remote);
     let lastErr: unknown = null;
     // retry once: local pre-push hooks (type checks) can flake, and a push that
     // got killed mid-hook may have actually landed — "Everything up-to-date" then
     // succeeds on the retry
-    for (let attempt = 0; attempt < 2; attempt++) {
+    for (let attempt = 0; attempt < PUSH_ATTEMPT_LIMIT; attempt++) {
       try {
         await this.git([...base, 'push', remote.cloneUrl, '--end-of-options', `${branch}:${branch}`], pushOpts);
         // keep origin/<branch> in sync for later diffs
@@ -243,7 +235,7 @@ export class LocalGit {
     }
     const lastMsg = lastErr instanceof Error ? lastErr.message : lastErr != null ? String(lastErr) : 'unknown error';
     throw new Error(
-      `could not push branch ${branch}. Check VPN/network access to the git host and your git credentials (${lastMsg.slice(0, 300)})`
+      `could not push branch ${branch}. Check VPN/network access to the git host and your git credentials (${lastMsg.slice(0, PUSH_ERROR_DETAIL_MAX_LENGTH)})`
     );
   }
 
@@ -255,8 +247,8 @@ export class LocalGit {
   async localBranchState(
     localPath: string,
     branch: string,
-    baseBranch = 'main',
-    opts: { includeDiff?: boolean } = {}
+    baseBranch = DEFAULT_BASE_BRANCH,
+    opts: LocalBranchStateOptions = {}
   ): Promise<LocalBranchState> {
     await BranchNameValidator.assertValid(branch);
     const none: LocalBranchState = {
@@ -271,47 +263,30 @@ export class LocalGit {
       pushed: false,
     };
     const base = ['-C', localPath];
-    try {
-      await this.git([...base, 'rev-parse', '--verify', '--quiet', branch]);
-    } catch {
+    if (!(await this.refResolves(base, branch))) {
       return none;
     }
     // best available base ref: fetched origin/<base> first, then local <base>/master
     let baseRef = `origin/${baseBranch}`;
     for (const cand of BaseRef.diffCandidates(baseBranch)) {
-      try {
-        await this.git([...base, 'rev-parse', '--verify', cand]);
+      if (await this.refResolves(base, cand)) {
         baseRef = cand;
         break;
-      } catch {
-        /* try next */
       }
     }
-    const { stdout: count } = await this.git([...base, 'rev-list', '--count', `${baseRef}..${branch}`]);
-    const commitsAhead = parseInt(count.trim(), 10) || 0;
-    const { stdout: behindCount } = await this.git([...base, 'rev-list', '--count', `${branch}..${baseRef}`]);
-    const commitsBehind = parseInt(behindCount.trim(), 10) || 0;
-    const headSha = await this.git([...base, 'rev-parse', '--verify', branch])
-      .then(({ stdout }) => stdout.trim())
-      .catch(() => '');
+    const commitsAhead = await this.revListCount(base, `${baseRef}..${branch}`);
+    const commitsBehind = await this.revListCount(base, `${branch}..${baseRef}`);
+    const headSha = await this.headShaOrEmpty(base, branch);
     const raw = opts.includeDiff === false ? '' : (await this.git([...base, 'diff', `${baseRef}...${branch}`])).stdout;
     const stat =
       opts.includeDiff === false ? '' : (await this.git([...base, 'diff', '--stat', `${baseRef}...${branch}`])).stdout;
-    const pushed = await this.git([...base, 'rev-parse', '--verify', '--quiet', `origin/${branch}`])
-      .then(() => true)
-      .catch(() => false);
+    const pushed = await this.refResolves(base, `origin/${branch}`);
     // How far the local branch is ahead of origin/<branch> — the push-state
     // signal ("local_only") for callers. `pushed` only says origin/<branch>
     // exists, so a stale (or missing) remote ref needs this count.
-    const unpushedAhead = pushed
-      ? await this.git([...base, 'rev-list', '--count', `origin/${branch}..${branch}`]).then(
-          ({ stdout }) => parseInt(stdout.trim(), 10) || 0
-        )
-      : commitsAhead;
+    const unpushedAhead = pushed ? await this.revListCount(base, `origin/${branch}..${branch}`) : commitsAhead;
     return { exists: true, commitsAhead, commitsBehind, unpushedAhead, base: baseRef, headSha, stat, raw, pushed };
   }
-
-  // ── remote-branch probes (resolve §6A attribution — F-R11/F-R12) ────────
 
   /**
    * Bounded remote-context opts for the probes: the git-auth env + redaction
@@ -319,18 +294,13 @@ export class LocalGit {
    * empty repoUrl still probes — the fetch fails and the caller skips).
    */
   private async probeOpts(repoUrl: string, resolveRemote?: GitRemoteContextResolver): Promise<GitCommandExecutorOpts> {
-    const opts: GitCommandExecutorOpts = { timeout: GIT_FETCH_TIMEOUT_MS };
-    if (!repoUrl) return opts;
+    if (!repoUrl) return { timeout: GIT_FETCH_TIMEOUT_MS };
     const remote = await this.resolveRemote(repoUrl, resolveRemote).catch(() => null);
-    if (remote) {
-      opts.env = remote.env;
-      opts.redactSecrets = remote.redactSecrets;
-    }
-    return opts;
+    return remote ? this.remoteOpts(remote) : { timeout: GIT_FETCH_TIMEOUT_MS };
   }
 
   /**
-   * Fetch-probe: does `origin/<branch>` still exist on the remote (F-R12)?
+   * Fetch-probe: does `origin/<branch>` still exist on the remote?
    * Fetches the branch (bounded, env/redaction — a failed fetch answers
    * false), then verifies the fetched ref locally. Read-only: a missing
    * remote branch answers false instead of being re-created by a push.
@@ -343,17 +313,15 @@ export class LocalGit {
   ): Promise<boolean> {
     await BranchNameValidator.assertValid(branch);
     const opts = await this.probeOpts(repoUrl, resolveRemote);
-    const fetched = await this.git(['-C', localPath, 'fetch', 'origin', '--end-of-options', branch], opts)
+    const fetched = await this.fetchBranchRef(localPath, branch, opts)
       .then(() => true)
       .catch(() => false);
     if (!fetched) return false;
-    return await this.git(['-C', localPath, 'rev-parse', '--verify', '--quiet', `origin/${branch}`])
-      .then(() => true)
-      .catch(() => false);
+    return this.refResolves(['-C', localPath], `origin/${branch}`);
   }
 
   /**
-   * Containment read (F-R11): is the local branch's head an ancestor of the
+   * Containment read: is the local branch's head an ancestor of the
    * FETCHED `origin/<branch>`? The fetch first (bounded, env/redaction,
    * failure tolerated), then `merge-base --is-ancestor` — false when either
    * step fails (the caller treats a false like "not contained").
@@ -366,13 +334,11 @@ export class LocalGit {
   ): Promise<boolean> {
     await BranchNameValidator.assertValid(branch);
     const opts = await this.probeOpts(repoUrl, resolveRemote);
-    await this.git(['-C', localPath, 'fetch', 'origin', '--end-of-options', branch], opts).catch(() => undefined);
+    await this.fetchBranchRef(localPath, branch, opts).catch(() => undefined);
     return await this.git(['-C', localPath, 'merge-base', '--is-ancestor', branch, `origin/${branch}`])
       .then(() => true)
       .catch(() => false);
   }
-
-  // ── diff-attribution reads (Task 08) ─────────────────────────────────────
 
   /**
    * Resolve a ref (branch, tag or SHA) to the commit it points at — the local
@@ -394,7 +360,7 @@ export class LocalGit {
   }
 
   /** The committed diff between two SHAs (the two-dot range `from..to`). */
-  async diffShaRange(dir: string, fromSha: string, toSha: string): Promise<{ stat: string; raw: string }> {
+  async diffShaRange(dir: string, fromSha: string, toSha: string): Promise<ShaRangeDiff> {
     BranchNameValidator.rejectInvalidShape(fromSha);
     BranchNameValidator.rejectInvalidShape(toSha);
     const { stdout: raw } = await this.git(['-C', dir, 'diff', fromSha, toSha]);
@@ -408,7 +374,7 @@ export class LocalGit {
    * (`GIT_INDEX_FILE`), so the worktree's own index is never touched — the
    * capture stays read-only to the worktree's git state.
    */
-  async worktreeDiff(dir: string, baseRef: string): Promise<{ stat: string; raw: string }> {
+  async worktreeDiff(dir: string, baseRef: string): Promise<ShaRangeDiff> {
     BranchNameValidator.rejectInvalidShape(baseRef);
     const tmpIndex = path.join(os.tmpdir(), `devflow-wtindex-${randomUUID()}`);
     const env = { GIT_INDEX_FILE: tmpIndex };
@@ -423,41 +389,7 @@ export class LocalGit {
     }
   }
 
-  // ── worktrees ────────────────────────────────────────────────────────────
-  // Moved to lib/git/worktrees.ts (Phase 1): the pure worktree layer
-  // (create/list/preflight/remove + porcelain parsing), consumed via the
-  // engine adapter in lib/engine/worktree-lifecycle.ts.
-
-  private parseDiff(raw: string): DiffFile[] {
-    const files: DiffFile[] = [];
-    const chunks = raw.split(/^diff --git /m).filter(Boolean);
-    for (const c of chunks) {
-      const head = c.split('\n', 1)[0];
-      const m = head.match(/a\/(.+?) b\/(.+)/);
-      const file = m ? m[2] : head;
-      let additions = 0;
-      let deletions = 0;
-      for (const line of c.split('\n')) {
-        if (line.startsWith('+') && !line.startsWith('+++')) additions++;
-        else if (line.startsWith('-') && !line.startsWith('---')) deletions++;
-      }
-      files.push({ file, patch: 'diff --git ' + c, additions, deletions });
-    }
-    return files;
-  }
 }
 
-/** Shared local-git reads (stateless — decision Q9, plain module const). */
+/** Shared local-git instance (stateless). */
 export const localGit = new LocalGit();
-
-/** The per-flow workspace clone directory (`workspaces/clones/<flowId>`), or null when absent. */
-export function workspaceForFlow(flowId: string): string | null {
-  const dir = workspacePaths.cloneDir(flowId);
-  try {
-    const dotGit = path.join(dir, '.git');
-    if (!fs.existsSync(dotGit)) return null;
-    return fs.lstatSync(dotGit).isDirectory() ? dir : null;
-  } catch {
-    return null;
-  }
-}

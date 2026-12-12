@@ -26,7 +26,7 @@ flowchart TD
     WM --> WS["WorktreeSetup — worktreeSetup.ts"]
     WS --> DP["depPolicies — depPolicy/"]
     WT --> GR["GitCommandExecutor — commandExecutor/gitCommandExecutor.ts"]
-    LG["LocalGit — local.ts"] --> GR
+    LG["LocalGit — local/localGit.ts"] --> GR
   end
   HOST["git-host registry (GitLabHostService)"] -->|"cloneUrl + auth env + redact values"| LG
   GR --> GIT[("git subprocess (execFile)")]
@@ -130,7 +130,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | `worktrees`            | `lib/git/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
 | `worktreeSetup`        | `lib/git/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
 | `depPolicies`          | `lib/git/depPolicy/depPolicyResolver.ts`                     | Dependency-policy resolution                           |
-| `localGit`             | `lib/git/local.ts`                               | Clones, branch diffs, `localBranchState`, `pushBranch` |
+| `localGit`             | `lib/git/local/localGit.ts`                               | Clones, branch diffs, `localBranchState`, `pushBranch` |
 | `worktreeManager`      | `lib/engine/runtime/worktreeLifecycle.ts`        | Flow binding, crash-safe removal, sweep                |
 
 ## Data model
@@ -151,7 +151,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | Bounded exec + timeouts  | `lib/git/commandExecutor/gitCommandExecutor.ts`                                                                                                          |
 | Worktree mechanics       | `lib/git/worktrees.ts`                                                                                                            |
 | Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy/`                                                                                |
-| Clones / diffs / push    | `lib/git/local.ts`                                                                                                                |
+| Clones / diffs / push    | `lib/git/local/localGit.ts`                                                                                                                |
 | Workspace layout         | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`)                                                                    |
 | Base refs / branch names | `lib/git/baseRef.ts`, `lib/git/branchNameValidator.ts`                                                                            |
 | Credential hygiene       | `lib/git/credentialHygiene.ts`, `lib/integrations/gitlab/gitHost.ts`                                  |

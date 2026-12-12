@@ -4,7 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { db } from '../../db/app';
 import type { ArtifactRow } from '../../db/rows';
-import { localGit } from '../../git/local';
+import { localGit } from '../../git/local/localGit';
 import { ARTIFACT_KIND } from '../constants/vocabulary';
 import { DIFF_FACT_META } from './constants/diffFactMeta';
 import type { DiffStaleness } from './types/diffStaleness';

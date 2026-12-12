@@ -50,7 +50,7 @@ const FROZEN_OFFENDERS: readonly string[] = [
   'lib/errors.ts',
   'lib/git/depPolicy/depPolicyResolver.ts',
   'lib/git/commandExecutor/gitCommandExecutor.ts',
-  'lib/git/local.ts',
+  'lib/git/local/localGit.ts',
   'lib/git/workspacePaths.ts',
   'lib/git/worktreeSetup.ts',
   'lib/git/worktrees.ts',

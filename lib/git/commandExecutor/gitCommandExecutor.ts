@@ -4,7 +4,7 @@ import { execFile } from 'child_process';
 import { promisify } from 'util';
 import { GIT_COMMAND_TIMEOUT_MS, MAX_GIT_BUFFER } from './constants/index';
 import { GitCommandError } from './errors/gitCommandError';
-import type { GitCommandExecutorOpts } from './types/index';
+import type { GitCommandExecutorOpts, GitCommandResult } from './types/index';
 
 const execFileAsync = promisify(execFile);
 
@@ -15,7 +15,7 @@ const execFileAsync = promisify(execFile);
 export class GitCommandExecutor {
   constructor(private readonly defaults: GitCommandExecutorOpts = {}) {}
 
-  async run(args: string[], opts: GitCommandExecutorOpts = {}): Promise<{ stdout: string; stderr: string }> {
+  async run(args: string[], opts: GitCommandExecutorOpts = {}): Promise<GitCommandResult> {
     try {
       return await execFileAsync('git', args, {
         maxBuffer: opts.maxBuffer ?? this.defaults.maxBuffer ?? MAX_GIT_BUFFER,
@@ -28,5 +28,5 @@ export class GitCommandExecutor {
   }
 }
 
-/** Shared bounded-git executor (stateless — decision Q9, plain module const). */
+/** Shared bounded-git executor (stateless module const). */
 export const gitCommandExecutor = new GitCommandExecutor();

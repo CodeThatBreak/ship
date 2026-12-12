@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { localGit } from '../../../../git/local';
+import { localGit } from '../../../../git/local/localGit';
 import type { FlowCtx } from '../../shared/nodeSharedExports';
 import { flowCtxHelper } from '../../shared/runContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';

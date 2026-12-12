@@ -12,6 +12,7 @@ import {
   MAX_GIT_BUFFER,
 } from './commandExecutor/constants/index';
 import { GitCommandExecutor, gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
+import type { GitCommandResult } from './commandExecutor/types/index';
 import { BranchNameValidator } from './branchNameValidator';
 
 const GIT_TIMEOUT_MS = GIT_COMMAND_TIMEOUT_MS;
@@ -743,7 +744,7 @@ export class Worktrees {
   private async git(
     args: string[],
     opts: { timeout?: number; maxBuffer?: number } = {}
-  ): Promise<{ stdout: string; stderr: string }> {
+  ): Promise<GitCommandResult> {
     return this.gitExec.run(args, opts);
   }
 }

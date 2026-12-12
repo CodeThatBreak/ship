@@ -12,7 +12,7 @@ assignTestDatabase();
 const { db } = await import('../../db/app');
 beforeAll(resetTestDatabase);
 const { diffStaleness } = await import('./diffStaleness');
-const { localGit } = await import('../../git/local');
+const { localGit } = await import('../../git/local/localGit');
 
 const now = () => new Date().toISOString();
 
