@@ -42,6 +42,7 @@ export type FlowEventType = (typeof FLOW_EVENT_TYPE)[keyof typeof FLOW_EVENT_TYP
  */
 export const ACTIVITY_GROUP = {
   WORKTREE: 'worktree',
+  SANDBOX: 'sandbox',
 } as const;
 
 export type ActivityGroup = (typeof ACTIVITY_GROUP)[keyof typeof ACTIVITY_GROUP];
@@ -49,6 +50,7 @@ export type ActivityGroup = (typeof ACTIVITY_GROUP)[keyof typeof ACTIVITY_GROUP]
 /** Section heading shown for each activity group. */
 export const ACTIVITY_SECTION_LABEL: Record<ActivityGroup, string> = {
   [ACTIVITY_GROUP.WORKTREE]: 'Worktree related',
+  [ACTIVITY_GROUP.SANDBOX]: 'Sandbox related',
 };
 
 /** Plan step / branch merge rollup statuses (STEP_MERGE_STATUSES on the wire). */

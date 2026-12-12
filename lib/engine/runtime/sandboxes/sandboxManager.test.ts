@@ -1,0 +1,406 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import { SandboxError } from '../../errors/sandboxError';
+import type { SandboxHost } from '../../ports/sandboxHost';
+import { MAX_CONCURRENT_SANDBOXES } from './constants/sandboxLimits';
+import { SANDBOX_PROVIDER, SANDBOX_STATUS } from './constants/sandboxVocabulary';
+import type { SandboxSpec } from './types/sandboxTypes';
+import { SandboxManager } from './sandboxManager';
+
+// ── db mock (hoisted above the static imports) ──────────────────────────────
+// The manager reaches the database only through `db.prisma.*` (via the real
+// SandboxStore/SandboxActivity against the mock), `db.uid` and `db.emitEvent` —
+// the exact seams worktreeManager.test.ts stubs.
+
+const emitEvent = vi.hoisted(() => vi.fn(async () => undefined));
+const uid = vi.hoisted(() => vi.fn());
+const nodeFindFirst = vi.hoisted(() => vi.fn());
+const sandboxCreate = vi.hoisted(() => vi.fn());
+const sandboxFindFirst = vi.hoisted(() => vi.fn());
+const sandboxUpdate = vi.hoisted(() => vi.fn());
+const sandboxCount = vi.hoisted(() => vi.fn());
+const sandboxFindMany = vi.hoisted(() => vi.fn());
+
+vi.mock('../../../db/app', () => ({
+  db: {
+    prisma: {
+      node: { findFirst: nodeFindFirst },
+      sandbox: {
+        create: sandboxCreate,
+        findFirst: sandboxFindFirst,
+        update: sandboxUpdate,
+        count: sandboxCount,
+        findMany: sandboxFindMany,
+      },
+    },
+    uid,
+    emitEvent,
+  },
+}));
+
+/** A representative Prisma row (camelCase client fields, Date timestamps). */
+const prismaRow = (overrides: Record<string, unknown> = {}) => ({
+  id: 'sbx_1',
+  flowId: 'flow-1',
+  nodeId: 'node-1',
+  provider: SANDBOX_PROVIDER.DOCKER,
+  handle: 'devflow-sbx-node-1',
+  status: SANDBOX_STATUS.PROVISIONING,
+  baseUrl: null,
+  spec: { image: 'node:22' },
+  error: null,
+  createdAt: new Date('2026-01-01T00:00:00.000Z'),
+  updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+  ...overrides,
+});
+
+/** In-test SandboxHost: async arrow methods recording calls, scriptable status, failing create option. */
+class FakeSandboxHost implements SandboxHost {
+  readonly createCalls: Array<{ spec: SandboxSpec; containerName: string }> = [];
+  readonly destroyCalls: string[] = [];
+  readonly restartCalls: string[] = [];
+  failCreate = false;
+  private readonly statusResults = new Map<string, 'running' | 'exited' | 'missing'>();
+
+  create = async (spec: SandboxSpec, containerName: string) => {
+    this.createCalls.push({ spec, containerName });
+    if (this.failCreate) throw new SandboxError('create_failed', 'docker boom');
+    this.statusResults.set(containerName, 'running');
+    return { containerName, baseUrl: 'http://127.0.0.1:32123' };
+  };
+
+  status = async (containerName: string) => this.statusResults.get(containerName) ?? 'running';
+
+  exec = async (
+    containerName: string,
+    command: string[],
+    opts?: { timeoutMs?: number; env?: Record<string, string> }
+  ) => ({
+    exitCode: 0,
+    stdout: `ran ${command.join(' ')} in ${containerName} (timeout ${opts?.timeoutMs ?? 'default'})`,
+    stderr: '',
+    timedOut: false,
+    durationMs: 1,
+  });
+
+  logs = async (containerName: string, tail: number) => `logs tail=${tail} of ${containerName}`;
+
+  restart = async (containerName: string) => {
+    this.restartCalls.push(containerName);
+  };
+
+  destroy = async (containerName: string) => {
+    this.destroyCalls.push(containerName);
+    this.statusResults.set(containerName, 'missing');
+  };
+}
+
+const ctx = { flow: { id: 'flow-1' } } as unknown as FlowCtx;
+
+const spec: SandboxSpec = {
+  image: 'node:22',
+  worktreeDir: '/worktrees/flow-1',
+  containerPort: 3000,
+  runCommand: ['npm', 'run', 'dev'],
+  installCommand: null,
+  env: {},
+  cpus: 2,
+  memoryMb: 2048,
+};
+
+const fetchMock = vi.hoisted(() => vi.fn());
+
+const healthy = () => fetchMock.mockResolvedValueOnce(new Response(null, { status: 200 }));
+const unhealthy = () => fetchMock.mockResolvedValueOnce(new Response(null, { status: 500 }));
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  uid.mockImplementation((prefix = '') => `${prefix}test`);
+  nodeFindFirst.mockResolvedValue({ nodeKey: 'verify-1' });
+  sandboxUpdate.mockResolvedValue({});
+  sandboxCount.mockResolvedValue(0);
+  fetchMock.mockReset();
+  vi.stubGlobal('fetch', fetchMock);
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const newManager = (host: FakeSandboxHost) => new SandboxManager(host);
+
+describe('SandboxManager.ensureNodeSandbox', () => {
+  it('silently reuses a healthy running sandbox (reused: true, no create, no event)', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' })
+    );
+    healthy();
+
+    const binding = await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 1_000,
+    });
+
+    expect(binding).toEqual({
+      sandboxId: 'sbx_1',
+      containerName: 'devflow-sbx-node-1',
+      baseUrl: 'http://127.0.0.1:32123',
+      reused: true,
+    });
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:32123/api/health',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    expect(host.createCalls).toEqual([]);
+    expect(sandboxCreate).not.toHaveBeenCalled();
+    expect(emitEvent).not.toHaveBeenCalled();
+  });
+
+  it('adopts a provisioning row with a live container: health-checks, marks running, emits ready', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({ status: SANDBOX_STATUS.PROVISIONING, baseUrl: 'http://127.0.0.1:32123' })
+    );
+    healthy();
+
+    const binding = await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 1_000,
+    });
+
+    expect(binding).toEqual({
+      sandboxId: 'sbx_1',
+      containerName: 'devflow-sbx-node-1',
+      baseUrl: 'http://127.0.0.1:32123',
+      reused: true,
+    });
+    expect(host.createCalls).toEqual([]);
+    expect(sandboxCreate).not.toHaveBeenCalled();
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' }),
+    });
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox ready at http://127.0.0.1:32123',
+      expect.objectContaining({ nodeKey: 'verify-1', activityGroup: 'sandbox' })
+    );
+  });
+
+  it('destroys an unhealthy running sandbox and re-creates it', async () => {
+    const host = new FakeSandboxHost();
+    const existing = prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' });
+    sandboxFindFirst
+      .mockResolvedValueOnce(existing) // ensure lookup
+      .mockResolvedValueOnce(existing); // destroyNodeSandbox lookup
+    sandboxCreate.mockResolvedValue(
+      prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+    );
+    unhealthy(); // the reuse probe — the app crashed inside the live container
+    healthy(); // the fresh sandbox's first health probe
+
+    const binding = await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 2_000,
+    });
+
+    expect(binding).toEqual({
+      sandboxId: 'sbx_2',
+      containerName: 'devflow-sbx-test',
+      baseUrl: 'http://127.0.0.1:32123',
+      reused: false,
+    });
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+    expect(host.createCalls).toEqual([{ spec, containerName: 'devflow-sbx-test' }]);
+    // row transitions in order: old row destroying → done, new row provisioning(+port) → running
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.DONE }),
+    });
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+      }),
+    });
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox provisioning (image node:22)…',
+      expect.anything()
+    );
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox ready at http://127.0.0.1:32123',
+      expect.anything()
+    );
+  });
+
+  it('throws quota and creates nothing when activeCount is at the cap', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(null);
+    sandboxCount.mockResolvedValue(MAX_CONCURRENT_SANDBOXES);
+
+    await expect(
+      newManager(host).ensureNodeSandbox({ ctx, nodeId: 'node-1', spec, healthPath: '/', healthTimeoutMs: 1_000 })
+    ).rejects.toMatchObject({ code: 'quota' });
+
+    expect(host.createCalls).toEqual([]);
+    expect(sandboxCreate).not.toHaveBeenCalled();
+  });
+
+  it('destroys the sandbox and throws health_timeout when the app never becomes healthy', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst
+      .mockResolvedValueOnce(null) // ensure lookup — nothing to reuse
+      .mockResolvedValueOnce( // destroyNodeSandbox lookup after the deadline
+        prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING, baseUrl: 'http://127.0.0.1:32123' })
+      );
+    sandboxCreate.mockResolvedValue(
+      prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+    );
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 })); // never healthy
+
+    await expect(
+      newManager(host).ensureNodeSandbox({
+        ctx,
+        nodeId: 'node-1',
+        spec,
+        healthPath: '/api/health',
+        healthTimeoutMs: 80,
+      })
+    ).rejects.toMatchObject({ code: 'health_timeout' });
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-test']);
+    expect(sandboxUpdate).toHaveBeenLastCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.DONE, error: 'health check timed out' }),
+    });
+  });
+});
+
+describe('SandboxManager.destroyNodeSandbox', () => {
+  it('is idempotent: a done row and a missing row are no-ops', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst
+      .mockResolvedValueOnce(prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' }))
+      .mockResolvedValueOnce(prismaRow({ status: SANDBOX_STATUS.DONE }))
+      .mockResolvedValueOnce(null);
+
+    const mgr = newManager(host);
+    await mgr.destroyNodeSandbox('node-1', { reason: 'node terminal' });
+    await mgr.destroyNodeSandbox('node-1');
+    await mgr.destroyNodeSandbox('node-1');
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox destroyed (node terminal)',
+      expect.objectContaining({ reason: 'node terminal' })
+    );
+  });
+});
+
+describe('SandboxManager.exec/logs/restart', () => {
+  it('throws not_found for a missing or non-running sandbox', async () => {
+    const host = new FakeSandboxHost();
+    const mgr = newManager(host);
+
+    sandboxFindFirst.mockResolvedValue(null);
+    await expect(mgr.execInNode({ nodeId: 'node-1', command: ['ls'] })).rejects.toMatchObject({ code: 'not_found' });
+    await expect(mgr.logsForNode('node-1', 50)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(mgr.restartNode('node-1')).rejects.toMatchObject({ code: 'not_found' });
+
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.PROVISIONING }));
+    await expect(mgr.execInNode({ nodeId: 'node-1', command: ['ls'] })).rejects.toBeInstanceOf(SandboxError);
+    await expect(mgr.logsForNode('node-1', 50)).rejects.toMatchObject({ code: 'not_found' });
+    await expect(mgr.restartNode('node-1')).rejects.toMatchObject({ code: 'not_found' });
+
+    expect(host.createCalls).toEqual([]);
+  });
+
+  it('exec/logs/restart resolve through the running row', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' })
+    );
+    const mgr = newManager(host);
+
+    const result = await mgr.execInNode({
+      nodeId: 'node-1',
+      command: ['cat', '/tmp/devflow-verify-output.json'],
+      opts: { timeoutMs: 5_000 },
+    });
+    expect(result.exitCode).toBe(0);
+    expect(result.stdout).toContain('cat /tmp/devflow-verify-output.json');
+
+    const logs = await mgr.logsForNode('node-1', 25);
+    expect(logs).toContain('tail=25');
+
+    await mgr.restartNode('node-1');
+    expect(host.restartCalls).toEqual(['devflow-sbx-node-1']);
+  });
+});
+
+describe('SandboxManager.destroyFlowSandboxes', () => {
+  it('terminals every active row of the flow and leaves other flows and inactive rows alone', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindMany.mockResolvedValue([
+      prismaRow({ id: 'sbx_1', status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' }),
+      prismaRow({
+        id: 'sbx_2',
+        nodeId: 'node-2',
+        handle: 'devflow-sbx-node-2',
+        status: SANDBOX_STATUS.PROVISIONING,
+      }),
+      prismaRow({
+        id: 'sbx_3',
+        flowId: 'flow-2',
+        nodeId: 'node-3',
+        handle: 'devflow-sbx-node-3',
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+      }),
+      prismaRow({ id: 'sbx_4', status: SANDBOX_STATUS.DONE }),
+      prismaRow({
+        id: 'sbx_5',
+        nodeId: 'node-5',
+        handle: 'devflow-sbx-node-5',
+        status: SANDBOX_STATUS.DESTROYING,
+      }),
+    ]);
+
+    await newManager(host).destroyFlowSandboxes('flow-1', { reason: 'flow finished' });
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1', 'devflow-sbx-node-2']);
+    const doneMarks = sandboxUpdate.mock.calls.filter(
+      call => (call[0] as { data: { status: string } }).data.status === SANDBOX_STATUS.DONE
+    );
+    expect(doneMarks).toHaveLength(2);
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox destroyed (flow finished)',
+      expect.anything()
+    );
+  });
+});
