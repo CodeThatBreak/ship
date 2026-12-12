@@ -36,6 +36,8 @@ const runningRow = (overrides: Partial<SandboxRow> = {}): SandboxRow => ({
   provisionStartedAt: '2026-01-01T00:00:00.000Z',
   readyAt: '2026-01-01T00:00:02.000Z',
   destroyedAt: null,
+  phase: null,
+  phases: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...overrides,

@@ -659,6 +659,13 @@ model Sandbox {
   provisionStartedAt DateTime?  @map("provision_started_at") @db.Timestamptz
   readyAt            DateTime?  @map("ready_at") @db.Timestamptz
   destroyedAt        DateTime?  @map("destroyed_at") @db.Timestamptz
+  // Provisioning phase tracking: `phase` is the step RUNNING RIGHT NOW
+  // (pull | create | install | start | health — TEXT, vocabulary in
+  // sandboxVocabulary.ts), nulled once the row reaches `running`/terminal;
+  // `phases` maps each completed step to its EventTiming
+  // ({ startedAt, finishedAt, durationMs }).
+  phase              String?
+  phases             Json?
   createdAt DateTime      @map("created_at") @db.Timestamptz
   updatedAt DateTime      @map("updated_at") @db.Timestamptz
 

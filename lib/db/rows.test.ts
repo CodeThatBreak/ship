@@ -169,6 +169,8 @@ describe('row payload schemas', () => {
       provisionStartedAt: now(),
       readyAt: now(),
       destroyedAt: null,
+      phase: null,
+      phases: null,
       createdAt: now(),
       updatedAt: now(),
     };
@@ -192,6 +194,8 @@ describe('row payload schemas', () => {
       provisionStartedAt: now(),
       readyAt: null,
       destroyedAt: null,
+      phase: null,
+      phases: null,
       createdAt: now(),
       updatedAt: now(),
     });
@@ -213,6 +217,8 @@ describe('row payload schemas', () => {
       provisionStartedAt: null,
       readyAt: null,
       destroyedAt: null,
+      phase: null,
+      phases: null,
       createdAt: now(),
       updatedAt: now(),
     };

@@ -2,10 +2,12 @@
  * Pure derivations for the verify panel (§2.2's presentational split): the
  * live run state — step tracker, attempt timeline, sandbox facts, agent
  * activity, terminal verdict — computed from the node snapshot and the flow's
- * event feed. Every fact comes from an existing event or artifact (the
- * no-engine-changes scope): the step tracker and fix budget read the durable
- * `verify_progress` artifact meta, the timeline reads the attempt log /
- * lifecycle events, the sandbox card parses the provisioning/ready events.
+ * event feed. The step tracker and fix budget read the durable
+ * `verify_progress` artifact meta — the engine persists the fix loop's
+ * fixing/health phases into it, so the tracker reads the phase directly
+ * instead of inferring it from event ordering; the timeline reads the attempt
+ * log / lifecycle events, the sandbox card parses the provisioning/ready
+ * events.
  *
  * The feed is a 500-row ring — on very long flows the earliest run events can
  * fall out; the node snapshot's terminal status stays authoritative either way.
@@ -262,7 +264,9 @@ export const verifyAttemptsOf = (nodeEvents: FeedEvent[]): VerifyAttemptRow[] =>
 };
 
 /** The fix loop's lifecycle markers ("verification failed. Fix run 1/3",
- *  "sandbox restarted for fix run 1", "sandbox healthy again after fix run 1"). */
+ *  "sandbox restarted for fix run 1", "sandbox healthy again after fix run 1").
+ *  Serves the timeline's fix-cycle rows — the step tracker reads the durable
+ *  phase instead (runStepsOf). */
 export const fixRunMarkersOf = (nodeEvents: FeedEvent[]): FeedEvent[] =>
   nodeEvents.filter(e => e.type === FLOW_EVENT_TYPE.LIFECYCLE && FIX_MARKER.test(e.message ?? ''));
 
@@ -279,13 +283,14 @@ export const verdictOf = (node: Node): VerifyVerdictInfo | null => {
 // ── step tracker ─────────────────────────────────────────────────────────────
 
 /** The run's step tracker: provisioning → health → verifying → (fix) → teardown.
- *  Statuses derive from the durable phase, the sandbox-ready marker, the
+ *  The durable phase is the run's state — the engine persists the fix loop's
+ *  fixing/health sub-phases into `verify_progress`, so the tracker reads it
+ *  directly; statuses derive from the phase, the sandbox-ready marker, the
  *  attempt rows and the node's terminal status — never guessed. */
 export const runStepsOf = (args: { node: Node; nodeEvents: FeedEvent[] }): RunStep[] => {
   const { node, nodeEvents } = args;
   const progress = latestProgressOf(node);
   const attempts = verifyAttemptsOf(nodeEvents);
-  const fixMarkers = fixRunMarkersOf(nodeEvents);
   const budget = maxFixAttemptsOf(node);
   const fixUsed = progress?.fixes ?? 0;
   const phase = progress?.phase ?? null;
@@ -295,16 +300,13 @@ export const runStepsOf = (args: { node: Node; nodeEvents: FeedEvent[] }): RunSt
   const verdict = verdictOf(node);
   const passed = verdict?.passed === true;
 
-  const provisioned = hasSandboxReady(nodeEvents) || phase === VERIFY_PHASE.VERIFYING;
-  const lastAttempt = attempts[attempts.length - 1] ?? null;
-  const lastFixMarker = fixMarkers[fixMarkers.length - 1] ?? null;
-  // the fix loop is in flight when the run's latest signal is a fix marker —
-  // after it, the re-verify attempt (or a later marker) supersedes it
-  const fixInFlight =
-    running &&
-    fixUsed > 0 &&
-    lastFixMarker != null &&
-    (lastAttempt == null || lastFixMarker.createdAt > lastAttempt.createdAt);
+  // any persisted phase past provisioning means the sandbox came up — the
+  // durable truth when the ready event has fallen out of the feed's ring
+  const provisioned = hasSandboxReady(nodeEvents) || (phase != null && phase !== VERIFY_PHASE.PROVISIONING);
+  // the fix cycle owns the run between 'fixing' (the fix run executes) and
+  // 'health' (the container restarts + re-runs its health wait); the re-verify
+  // afterwards reads 'verifying' again — the durable phase, not marker ordering
+  const fixInFlight = running && (phase === VERIFY_PHASE.FIXING || phase === VERIFY_PHASE.HEALTH);
 
   const steps: RunStep[] = [
     {

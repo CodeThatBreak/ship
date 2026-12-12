@@ -92,6 +92,14 @@ const makeFixRunner = (rejectWith?: Error) => {
   return { fixRunner: { fix } as unknown as VerifyFixRunner, fix };
 };
 
+/** The persisted verify_progress metas in write order — the fix loop's phase trail. */
+const progressMetasOf = (support: NodeSupport): Array<{ phase?: string; fixes?: number | null }> =>
+  ((support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
+    NodeSupport['saveArtifact']
+  >[])
+    .filter(([, , kind]) => kind === 'verify_progress')
+    .map(([, , , , meta]) => meta as { phase?: string; fixes?: number | null });
+
 /** A fake VerifyAgentRunner — records the verify calls and returns a
  *  configurable verdict per call, or throws (the typed catch-path cases). */
 const makeAgentVerifier = (results: Array<VerifyAgentVerdict | Error>) => {
@@ -409,6 +417,16 @@ describe('VerifyNode.run', () => {
     expect(awaitNodeHealthy).toHaveBeenCalledWith('node-1', '/', 120_000);
     // 3 execs: the failed verify, the passing re-verify, the report cat
     expect(execInNode).toHaveBeenCalledTimes(3);
+    // the durable progress phase cycles through the fix loop's states — the
+    // panel's tracker reads the phase directly instead of inferring it from
+    // event ordering
+    expect(progressMetasOf(support).map(m => m.phase)).toEqual([
+      'provisioning',
+      'verifying',
+      'fixing',
+      'health',
+      'verifying',
+    ]);
     expect(outcome.status).toBe('done');
     expect((outcome.output as { passed?: boolean }).passed).toBe(true);
     expect((outcome.output as { report?: Record<string, unknown> }).report).toEqual({ failures: 0, total: 12 });
@@ -451,14 +469,11 @@ describe('VerifyNode.run', () => {
     const first = await node.run(ctx, { task: 'T-1' }, config);
     expect(first.status).toBe('failed');
 
-    // the spent budget is readable from the persisted progress meta
-    const progressMetas = ((support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
-      NodeSupport['saveArtifact']
-    >[])
-      .filter(([, , kind]) => kind === 'verify_progress')
-      .map(([, , , , meta]) => meta as { fixes?: number | null });
+    // the spent budget + the loop's final phase are readable from the persisted progress meta
+    const progressMetas = progressMetasOf(support);
     expect(progressMetas.length).toBeGreaterThan(0);
     expect(progressMetas[progressMetas.length - 1]?.fixes).toBe(2);
+    expect(progressMetas[progressMetas.length - 1]?.phase).toBe('verifying');
 
     // a resume that loads the last persisted progress starts at fixes=2: the
     // first failed attempt exhausts the budget with NO new fix run

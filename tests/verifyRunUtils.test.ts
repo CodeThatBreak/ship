@@ -197,7 +197,32 @@ describe('runStepsOf', () => {
     expect(byId.get(VERIFY_STEP.FIX)?.status).toBe('pending');
   });
 
-  it('a fix marker as the latest signal puts the fix loop active and verifying on hold', () => {
+  it('the durable fixing phase puts the fix loop active and verifying on hold — no events needed', () => {
+    const n = node({
+      status: 'running',
+      config: { max_fix_attempts: 3 },
+      artifacts: [art('verify_progress', { phase: 'fixing', deadlineAt: 999, fixes: 1 }, 1)],
+    });
+    const steps = runStepsOf({ node: n, nodeEvents: [] });
+    const byId = new Map(steps.map(s => [s.id, s]));
+    expect(byId.get(VERIFY_STEP.PROVISIONING)?.status).toBe('done');
+    expect(byId.get(VERIFY_STEP.VERIFYING)?.status).toBe('pending');
+    expect(byId.get(VERIFY_STEP.FIX)).toMatchObject({ status: 'active', detail: 'fix run 1 of 3' });
+  });
+
+  it('the durable health phase (restart + health wait after a fix run) keeps the fix loop active', () => {
+    const n = node({
+      status: 'running',
+      config: { max_fix_attempts: 3 },
+      artifacts: [art('verify_progress', { phase: 'health', deadlineAt: 999, fixes: 1 }, 1)],
+    });
+    const steps = runStepsOf({ node: n, nodeEvents: [] });
+    const byId = new Map(steps.map(s => [s.id, s]));
+    expect(byId.get(VERIFY_STEP.VERIFYING)?.status).toBe('pending');
+    expect(byId.get(VERIFY_STEP.FIX)).toMatchObject({ status: 'active', detail: 'fix run 1 of 3' });
+  });
+
+  it('the durable verifying phase after a spent fix run re-activates verifying — marker ordering no longer decides', () => {
     const n = node({
       status: 'running',
       config: { max_fix_attempts: 3 },
@@ -212,8 +237,8 @@ describe('runStepsOf', () => {
       ],
     });
     const byId = new Map(steps.map(s => [s.id, s]));
-    expect(byId.get(VERIFY_STEP.VERIFYING)?.status).toBe('pending');
-    expect(byId.get(VERIFY_STEP.FIX)).toMatchObject({ status: 'active', detail: 'fix run 1 of 3' });
+    expect(byId.get(VERIFY_STEP.VERIFYING)).toMatchObject({ status: 'active', detail: 'attempt 2' });
+    expect(byId.get(VERIFY_STEP.FIX)?.status).toBe('done');
   });
 
   it('a terminal pass marks every step done and teardown reports the container removed', () => {

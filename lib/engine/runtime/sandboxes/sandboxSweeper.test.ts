@@ -57,6 +57,8 @@ const prismaRow = (overrides: Record<string, unknown> = {}) => ({
   provisionStartedAt: new Date('2026-01-01T00:00:00.000Z'),
   readyAt: new Date('2026-01-01T00:00:02.000Z'),
   destroyedAt: null,
+  phase: null,
+  phases: null,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   ...overrides,

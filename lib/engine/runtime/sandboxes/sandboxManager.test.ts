@@ -3,8 +3,8 @@ import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import { SandboxError } from '../../errors/sandboxError';
 import type { SandboxHost } from '../../ports/sandboxHost';
 import { MAX_CONCURRENT_SANDBOXES } from './constants/sandboxLimits';
-import { SANDBOX_PROVIDER, SANDBOX_STATUS } from './constants/sandboxVocabulary';
-import type { SandboxSpec } from './types/sandboxTypes';
+import { SANDBOX_PHASE, SANDBOX_PROVIDER, SANDBOX_STATUS } from './constants/sandboxVocabulary';
+import type { SandboxProgress, SandboxSpec } from './types/sandboxTypes';
 import { SandboxManager } from './sandboxManager';
 
 // ── db mock (hoisted above the static imports) ──────────────────────────────
@@ -17,6 +17,7 @@ const uid = vi.hoisted(() => vi.fn());
 const nodeFindFirst = vi.hoisted(() => vi.fn());
 const sandboxCreate = vi.hoisted(() => vi.fn());
 const sandboxFindFirst = vi.hoisted(() => vi.fn());
+const sandboxFindUnique = vi.hoisted(() => vi.fn());
 const sandboxUpdate = vi.hoisted(() => vi.fn());
 const sandboxCount = vi.hoisted(() => vi.fn());
 const sandboxFindMany = vi.hoisted(() => vi.fn());
@@ -28,6 +29,7 @@ vi.mock('../../../db/app', () => ({
       sandbox: {
         create: sandboxCreate,
         findFirst: sandboxFindFirst,
+        findUnique: sandboxFindUnique,
         update: sandboxUpdate,
         count: sandboxCount,
         findMany: sandboxFindMany,
@@ -52,6 +54,8 @@ const prismaRow = (overrides: Record<string, unknown> = {}) => ({
   provisionStartedAt: new Date('2026-01-01T00:00:00.000Z'),
   readyAt: null,
   destroyedAt: null,
+  phase: null,
+  phases: null,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   ...overrides,
@@ -63,12 +67,18 @@ class FakeSandboxHost implements SandboxHost {
   readonly destroyCalls: string[] = [];
   readonly restartCalls: string[] = [];
   failCreate = false;
+  /** what `status` reports for containers this host created (simulates a container dying mid-provisioning) */
+  statusAfterCreate: 'running' | 'exited' = 'running';
   private readonly statusResults = new Map<string, 'running' | 'exited' | 'missing'>();
 
-  create = async (spec: SandboxSpec, containerName: string) => {
+  create = async (spec: SandboxSpec, containerName: string, progress?: SandboxProgress) => {
     this.createCalls.push({ spec, containerName });
     if (this.failCreate) throw new SandboxError('create_failed', 'docker boom');
-    this.statusResults.set(containerName, 'running');
+    // the real host reports its provisioning phases through the awaited hook
+    await progress?.(SANDBOX_PHASE.PULL);
+    if (spec.installCommand !== null) await progress?.(SANDBOX_PHASE.INSTALL);
+    await progress?.(SANDBOX_PHASE.CREATE);
+    this.statusResults.set(containerName, this.statusAfterCreate);
     return { containerName, baseUrl: 'http://127.0.0.1:32123' };
   };
 
@@ -330,6 +340,140 @@ describe('SandboxManager.ensureNodeSandbox', () => {
   });
 });
 
+describe('SandboxManager provisioning phases', () => {
+  it('tracks pull → install → create → start as timed steps (row phases + begin/end events)', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(null);
+    sandboxCreate.mockResolvedValue(
+      prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+    );
+    // stateful phases JSONB so recordPhase's read-merge-write accumulates
+    let storedPhases: Record<string, unknown> = {};
+    sandboxFindUnique.mockImplementation(async () => prismaRow({ id: 'sbx_2', phases: storedPhases }));
+    sandboxUpdate.mockImplementation(async ({ data }: { data: { phases?: Record<string, unknown> } }) => {
+      if (data.phases !== undefined) storedPhases = data.phases;
+      return {};
+    });
+    unhealthy(); // first probe: the app is still booting
+    healthy(); // second probe: the app is up
+
+    await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec: { ...spec, installCommand: ['npm', 'ci'] },
+      healthPath: '/api/health',
+      healthTimeoutMs: 5_000,
+    });
+
+    // every step was stamped as it began; reaching `running` clears the phase
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ phase: SANDBOX_PHASE.PULL }),
+    });
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ phase: SANDBOX_PHASE.INSTALL }),
+    });
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ phase: SANDBOX_PHASE.CREATE }),
+    });
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ phase: SANDBOX_PHASE.START }),
+    });
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.RUNNING, phase: null, readyAt: expect.any(Date) }),
+    });
+
+    // begin + end events per step; the ends carry the EventTiming contract
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox pulling image node:22…',
+      expect.objectContaining({ startedAt: expect.any(String) })
+    );
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox pull step ended',
+      expect.objectContaining({
+        startedAt: expect.any(String),
+        finishedAt: expect.any(String),
+        durationMs: expect.any(Number),
+      })
+    );
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox installing dependencies…', expect.anything());
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox install step ended', expect.anything());
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox creating container…', expect.anything());
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox create step ended', expect.anything());
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox starting app http://127.0.0.1:32123…',
+      expect.anything()
+    );
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox start step ended', expect.anything());
+
+    // all four completed phases accumulated in the row's `phases` JSONB
+    expect(Object.keys(storedPhases).sort()).toEqual(['create', 'install', 'pull', 'start']);
+    for (const timing of Object.values(storedPhases)) {
+      expect(timing).toMatchObject({
+        startedAt: expect.any(String),
+        finishedAt: expect.any(String),
+        durationMs: expect.any(Number),
+      });
+    }
+  });
+
+  it('a container that exits mid-boot keeps its last phase on the row for debugging', async () => {
+    const host = new FakeSandboxHost();
+    host.statusAfterCreate = 'exited';
+    sandboxFindFirst
+      .mockResolvedValueOnce(null) // ensure lookup — nothing to reuse
+      .mockResolvedValueOnce( // destroyNodeSandbox lookup after the exit
+        prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+      );
+    sandboxCreate.mockResolvedValue(
+      prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+    );
+    // no fetch at all — the container is already gone at the first status check
+
+    await expect(
+      newManager(host).ensureNodeSandbox({
+        ctx,
+        nodeId: 'node-1',
+        spec: { ...spec, installCommand: ['npm', 'ci'] },
+        healthPath: '/api/health',
+        healthTimeoutMs: 1_000,
+      })
+    ).rejects.toMatchObject({ code: 'create_failed' });
+
+    // install ran (its own one-shot container) and the boot window's `start`
+    // phase was closed with its timing before the destroy
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ phase: SANDBOX_PHASE.INSTALL }),
+    });
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_2' },
+      data: expect.objectContaining({ phase: SANDBOX_PHASE.START }),
+    });
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox start step ended',
+      expect.objectContaining({ durationMs: expect.any(Number) })
+    );
+    expect(host.destroyCalls).toEqual(['devflow-sbx-test']);
+  });
+});
+
 describe('SandboxManager.destroyNodeSandbox', () => {
   it('is idempotent: a done row and a missing row are no-ops', async () => {
     const host = new FakeSandboxHost();
@@ -442,6 +586,8 @@ describe('SandboxManager.describeNode', () => {
       provisionStartedAt: '2026-01-01T00:00:00.000Z',
       readyAt: null,
       destroyedAt: null,
+      phase: null,
+      phases: null,
     });
   });
 
@@ -466,6 +612,8 @@ describe('SandboxManager.describeNode', () => {
       provisionStartedAt: '2026-01-01T00:00:00.000Z',
       readyAt: null,
       destroyedAt: null,
+      phase: null,
+      phases: null,
     });
 
     sandboxFindFirst.mockResolvedValue(null);
@@ -476,6 +624,8 @@ describe('SandboxManager.describeNode', () => {
       provisionStartedAt: null,
       readyAt: null,
       destroyedAt: null,
+      phase: null,
+      phases: null,
     });
   });
 
@@ -495,6 +645,8 @@ describe('SandboxManager.describeNode', () => {
       provisionStartedAt: '2026-01-01T00:00:00.000Z',
       readyAt: null,
       destroyedAt: null,
+      phase: null,
+      phases: null,
     });
   });
 });

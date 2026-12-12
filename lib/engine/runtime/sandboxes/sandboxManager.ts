@@ -12,7 +12,15 @@ import { DockerSandboxHost } from './dockerSandboxHost';
 import { SandboxActivity } from './sandboxActivity';
 import { SandboxStore } from './sandboxStore';
 import { timingFields } from './utils/sandboxTiming';
-import type { ExecResult, SandboxBinding, SandboxHandle, SandboxSnapshot, SandboxSpec } from './types/sandboxTypes';
+import { SANDBOX_PHASE, type SandboxPhaseValue } from './constants/sandboxVocabulary';
+import type {
+  ExecResult,
+  SandboxBinding,
+  SandboxHandle,
+  SandboxPhaseTracker,
+  SandboxSnapshot,
+  SandboxSpec,
+} from './types/sandboxTypes';
 
 /**
  * SandboxManager — the node ↔ sandbox binding facade (engine §1 runtime
@@ -48,6 +56,15 @@ import type { ExecResult, SandboxBinding, SandboxHandle, SandboxSnapshot, Sandbo
  * when the destroy path begins. Each timing transition emits its lifecycle
  * event carrying the `EventTiming` contract (`startedAt`/`finishedAt`/
  * `durationMs` in `data`) so the feed and the row agree.
+ *
+ * Provisioning phases (this manager owns the `phase`/`phases` columns):
+ * every ensure drives a per-attempt `SandboxPhaseTracker` — the host reports
+ * `pull`/`install`/`create` through its progress hook (install is a one-shot
+ * container of its own), and `start` is the app's boot window until the
+ * health probe passes. Each step emits a begin + end lifecycle event (end
+ * carrying the EventTiming) and lands its timing in the row's `phases`
+ * JSONB, so "which step is running" and "how long each step took" are both
+ * durable facts.
  */
 export class SandboxManager {
   constructor(
@@ -94,9 +111,18 @@ export class SandboxManager {
       if (live && baseUrl !== null) {
         // crash adoption: the previous process died mid-provisioning with a
         // live container — finish its health check and adopt the row
-        await this.awaitHealthy({ nodeId, containerName: existing.handle, baseUrl, healthPath, healthTimeoutMs });
+        const tracker = this.phaseTracker(flowId, nodeId, existing.id);
+        await tracker.begin(SANDBOX_PHASE.START, baseUrl);
+        await this.awaitHealthy({
+          nodeId,
+          containerName: existing.handle,
+          baseUrl,
+          healthPath,
+          healthTimeoutMs,
+          tracker,
+        });
         const readyAt = new Date();
-        await this.store.markStatus(existing.id, SANDBOX_STATUS.RUNNING, { baseUrl, readyAt });
+        await this.store.markStatus(existing.id, SANDBOX_STATUS.RUNNING, { baseUrl, readyAt, phase: null });
         await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${baseUrl}`, {
           baseUrl,
           ...timingFields(existing.provisionStartedAt, readyAt),
@@ -120,31 +146,41 @@ export class SandboxManager {
       image: spec.image,
       container: containerName,
     });
+    const tracker = this.phaseTracker(flowId, nodeId, row.id, (phase) =>
+      phase === SANDBOX_PHASE.PULL ? spec.image : undefined
+    );
     let handle: SandboxHandle;
     try {
-      handle = await this.host.create(spec, containerName);
+      handle = await this.host.create(spec, containerName, tracker.progress);
     } catch (e: unknown) {
-      // the host already best-effort-destroyed the container — terminal the
-      // row so the durable truth matches, then fail loudly
+      // the host already best-effort-destroyed the container — record the
+      // phase we died in, terminal the row so the durable truth matches,
+      // then fail loudly
+      await tracker.close();
       await this.store.markStatus(row.id, SANDBOX_STATUS.FAILED, { error: e instanceof Error ? e.message : String(e) });
       throw e;
     }
     if (handle.baseUrl === null) {
+      await tracker.close();
       await this.destroyNodeSandbox(nodeId, { reason: 'docker reported no host port' });
       throw new SandboxError('create_failed', `docker reported no host port for sandbox ${containerName}`);
     }
     // persist the host port BEFORE health polling — a crash mid-provisioning
     // must leave a row the retry can adopt
     await this.store.markStatus(row.id, SANDBOX_STATUS.PROVISIONING, { baseUrl: handle.baseUrl });
+    // the app container is booting: install (if any) already ran as its own
+    // one-shot container, so the remaining window is the app start
+    await tracker.begin(SANDBOX_PHASE.START, handle.baseUrl);
     await this.awaitHealthy({
       nodeId,
       containerName,
       baseUrl: handle.baseUrl,
       healthPath,
       healthTimeoutMs,
+      tracker,
     });
     const readyAt = new Date();
-    await this.store.markStatus(row.id, SANDBOX_STATUS.RUNNING, { baseUrl: handle.baseUrl, readyAt });
+    await this.store.markStatus(row.id, SANDBOX_STATUS.RUNNING, { baseUrl: handle.baseUrl, readyAt, phase: null });
     await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${handle.baseUrl}`, {
       baseUrl: handle.baseUrl,
       ...timingFields(row.provisionStartedAt, readyAt),
@@ -205,7 +241,16 @@ export class SandboxManager {
   async describeNode(nodeId: string, tail: number): Promise<SandboxSnapshot> {
     const row = await this.store.forNode(nodeId);
     if (!row) {
-      return { status: null, baseUrl: null, logs: null, provisionStartedAt: null, readyAt: null, destroyedAt: null };
+      return {
+        status: null,
+        baseUrl: null,
+        logs: null,
+        provisionStartedAt: null,
+        readyAt: null,
+        destroyedAt: null,
+        phase: null,
+        phases: null,
+      };
     }
     const logs = this.isActive(row) ? await this.tryLogs(row.handle, tail) : null;
     return {
@@ -215,6 +260,8 @@ export class SandboxManager {
       provisionStartedAt: row.provisionStartedAt,
       readyAt: row.readyAt,
       destroyedAt: row.destroyedAt,
+      phase: row.phase,
+      phases: row.phases,
     };
   }
 
@@ -253,6 +300,64 @@ export class SandboxManager {
 
   // ── internals ───────────────────────────────────────────────────────────────
 
+  /**
+   * One provisioning attempt's phase machine (fresh per ensure call — the
+   * only state is the active phase + its start stamp, method-scoped, never
+   * module-level). `begin` closes the previous phase first (the pipeline is
+   * sequential), stamps the row's `phase` column and emits the step's begin
+   * event; `close` records the active phase's EventTiming into the row's
+   * `phases` JSONB and emits its end event. Idempotent for the already-active
+   * phase — repeated marker reads and host progress calls never double-emit.
+   * `detailFor` enriches the begin message (the pull's image).
+   */
+  private phaseTracker(
+    flowId: string,
+    nodeId: string,
+    sandboxId: string,
+    detailFor?: (phase: SandboxPhaseValue) => string | undefined
+  ): SandboxPhaseTracker {
+    let active: { phase: SandboxPhaseValue; startedAt: Date } | null = null;
+    const close = async (): Promise<void> => {
+      const current = active;
+      if (!current) return;
+      active = null;
+      const finishedAt = new Date();
+      const timing = {
+        startedAt: current.startedAt.toISOString(),
+        finishedAt: finishedAt.toISOString(),
+        durationMs: finishedAt.getTime() - current.startedAt.getTime(),
+      };
+      await this.store.recordPhase(sandboxId, current.phase, timing);
+      await this.emitLifecycle(flowId, nodeId, `sandbox ${current.phase} step ended`, timing);
+    };
+    const begin = async (phase: SandboxPhaseValue, detail?: string): Promise<void> => {
+      if (active?.phase === phase) return;
+      await close();
+      await this.store.markPhase(sandboxId, phase);
+      active = { phase, startedAt: new Date() };
+      await this.emitLifecycle(flowId, nodeId, this.phaseStartMessage(phase, detail), {
+        startedAt: active.startedAt.toISOString(),
+      });
+    };
+    return {
+      begin,
+      close,
+      progress: async (phase: SandboxPhaseValue) => begin(phase, detailFor?.(phase)),
+    };
+  }
+
+  /** The begin-event message per provisioning step (lookup table, §2.7). */
+  private phaseStartMessage(phase: SandboxPhaseValue, detail?: string): string {
+    const labels: Record<SandboxPhaseValue, string> = {
+      pull: 'sandbox pulling image',
+      install: 'sandbox installing dependencies',
+      create: 'sandbox creating container',
+      start: 'sandbox starting app',
+    };
+    const label = labels[phase];
+    return detail ? `${label} ${detail}…` : `${label}…`;
+  }
+
   /** An active row is one the manager may still owe a container: provisioning or running. */
   private isActive(row: SandboxRow): boolean {
     return row.status === SANDBOX_STATUS.PROVISIONING || row.status === SANDBOX_STATUS.RUNNING;
@@ -269,8 +374,10 @@ export class SandboxManager {
 
   /**
    * Poll the sandbox's health endpoint until it answers 2xx/3xx. A container
-   * that exits mid-provisioning fails loudly as `create_failed`; a deadline
-   * that elapses destroys the sandbox and fails as `health_timeout`.
+   * that exits during boot fails loudly as `create_failed`; a deadline
+   * that elapses destroys the sandbox and fails as `health_timeout`. When a
+   * phase tracker is running it is closed (the `start` step's EventTiming
+   * recorded) before both the success return and the failure throws.
    */
   private async awaitHealthy(params: {
     nodeId: string;
@@ -278,11 +385,13 @@ export class SandboxManager {
     baseUrl: string;
     healthPath: string;
     healthTimeoutMs: number;
+    tracker?: SandboxPhaseTracker;
   }): Promise<void> {
     const deadline = Date.now() + params.healthTimeoutMs;
     for (;;) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
+        await params.tracker?.close();
         await this.destroyNodeSandbox(params.nodeId, { reason: 'health check timed out' });
         throw new SandboxError(
           'health_timeout',
@@ -290,13 +399,17 @@ export class SandboxManager {
         );
       }
       if ((await this.host.status(params.containerName)) !== 'running') {
-        await this.destroyNodeSandbox(params.nodeId, { reason: 'container exited during provisioning' });
+        await params.tracker?.close();
+        await this.destroyNodeSandbox(params.nodeId, { reason: 'container exited during boot' });
         throw new SandboxError(
           'create_failed',
           `sandbox container ${params.containerName} exited before becoming healthy`
         );
       }
-      if (await this.probeHealthOnce(params.baseUrl, params.healthPath)) return;
+      if (await this.probeHealthOnce(params.baseUrl, params.healthPath)) {
+        await params.tracker?.close();
+        return;
+      }
       await this.delay(Math.min(SANDBOX_HEALTH_POLL_MS, remaining));
     }
   }

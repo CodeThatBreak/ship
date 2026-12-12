@@ -70,10 +70,14 @@ import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelope
  *    unvalidated
  *  - the bounded fix loop (Phase 4): a failed verification with a budget
  *    spends one fix agent run per cycle (reproduce in the failed sandbox →
- *    restart → re-verify), persisting the spent budget BEFORE each fix run so
- *    a restart mid-loop never re-spends it; `max_fix_attempts: 0` is watch
- *    mode — the honest verdict rides a done outcome and the chain advances
- *    (the gate's zero-budget stance)
+ *    restart → re-verify), persisting the spent budget + the loop's phase
+ *    (`fixing` → `health` → `verifying`) so a restart mid-loop never re-spends
+ *    the budget and the panel's step tracker reads the phase from durable
+ *    progress instead of inferring it from event ordering; a resume mid-loop
+ *    re-enters at `verifying` after the sandbox comes back (a fix run dies
+ *    with the process — the spent budget stays); `max_fix_attempts: 0` is
+ *    watch mode — the honest verdict rides a done outcome and the chain
+ *    advances (the gate's zero-budget stance)
  *
  * Must never: run the verify command outside the sandbox; re-arm the deadline
  * on a resume; leave a sandbox alive after the node terminal; publish over a
@@ -378,7 +382,10 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         }
         fixes++;
         progress.fixes = fixes;
-        // the budget persists BEFORE the fix run — a crash mid-fix never re-spends it
+        // the budget + fixing phase persist BEFORE the fix run — a crash mid-fix
+        // never re-spends it, and the tracker reads the loop's phase from
+        // durable state instead of inferring it from event ordering
+        progress.phase = 'fixing';
         await this.persistProgress(ctx, node.id, progress);
         await this.fixRunner.fix({
           ctx,
@@ -396,6 +403,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox restarted for fix run ${fixes}`, {
           attempt: fixes,
         });
+        progress.phase = 'health';
+        await this.persistProgress(ctx, node.id, progress);
         await withHeartbeat(
           this.support,
           node.id,
@@ -404,6 +413,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox healthy again after fix run ${fixes}`, {
           attempt: fixes,
         });
+        progress.phase = 'verifying';
         await this.persistProgress(ctx, node.id, progress);
       }
     } catch (e: unknown) {

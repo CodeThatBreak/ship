@@ -1,5 +1,6 @@
+import { Prisma } from '@prisma/client';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { SANDBOX_PROVIDER, SANDBOX_STATUS } from './constants/sandboxVocabulary';
+import { SANDBOX_PHASE, SANDBOX_PROVIDER, SANDBOX_STATUS } from './constants/sandboxVocabulary';
 import { SandboxStore } from './sandboxStore';
 
 // ── db mock (hoisted above the static imports) ──────────────────────────────
@@ -8,6 +9,7 @@ import { SandboxStore } from './sandboxStore';
 
 const sandboxCreate = vi.hoisted(() => vi.fn());
 const sandboxFindFirst = vi.hoisted(() => vi.fn());
+const sandboxFindUnique = vi.hoisted(() => vi.fn());
 const sandboxUpdate = vi.hoisted(() => vi.fn());
 const sandboxCount = vi.hoisted(() => vi.fn());
 const sandboxFindMany = vi.hoisted(() => vi.fn());
@@ -19,6 +21,7 @@ vi.mock('../../../db/app', () => ({
       sandbox: {
         create: sandboxCreate,
         findFirst: sandboxFindFirst,
+        findUnique: sandboxFindUnique,
         update: sandboxUpdate,
         count: sandboxCount,
         findMany: sandboxFindMany,
@@ -42,6 +45,8 @@ const prismaRow = (overrides: Record<string, unknown> = {}) => ({
   provisionStartedAt: null,
   readyAt: null,
   destroyedAt: null,
+  phase: null,
+  phases: null,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   ...overrides,
@@ -61,6 +66,8 @@ const parsedRow = (overrides: Record<string, unknown> = {}) => ({
   provisionStartedAt: null,
   readyAt: null,
   destroyedAt: null,
+  phase: null,
+  phases: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...overrides,
@@ -102,6 +109,8 @@ describe('SandboxStore.create', () => {
         provisionStartedAt: expect.any(Date),
         readyAt: null,
         destroyedAt: null,
+        phase: null,
+        phases: Prisma.JsonNull,
         createdAt: expect.any(Date),
         updatedAt: expect.any(Date),
       },
@@ -186,6 +195,56 @@ describe('SandboxStore.markStatus', () => {
         updatedAt: expect.any(Date),
       },
     });
+  });
+});
+
+describe('SandboxStore.markPhase', () => {
+  it('stamps the provisioning step running right now', async () => {
+    sandboxUpdate.mockResolvedValue(prismaRow({ phase: 'install' }));
+
+    await new SandboxStore().markPhase('sbx_1', SANDBOX_PHASE.INSTALL);
+
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: { phase: SANDBOX_PHASE.INSTALL, updatedAt: expect.any(Date) },
+    });
+  });
+});
+
+describe('SandboxStore.recordPhase', () => {
+  it('merges the completed step timing into the existing phases JSONB', async () => {
+    sandboxFindUnique.mockResolvedValue(
+      prismaRow({ phases: { pull: { startedAt: '2026-01-01T00:00:00.000Z', finishedAt: '2026-01-01T00:00:05.000Z', durationMs: 5000 } } })
+    );
+
+    await new SandboxStore().recordPhase('sbx_1', SANDBOX_PHASE.CREATE, {
+      startedAt: '2026-01-01T00:00:05.000Z',
+      finishedAt: '2026-01-01T00:00:07.000Z',
+      durationMs: 2000,
+    });
+
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: {
+        phases: {
+          pull: { startedAt: '2026-01-01T00:00:00.000Z', finishedAt: '2026-01-01T00:00:05.000Z', durationMs: 5000 },
+          create: { startedAt: '2026-01-01T00:00:05.000Z', finishedAt: '2026-01-01T00:00:07.000Z', durationMs: 2000 },
+        },
+        updatedAt: expect.any(Date),
+      },
+    });
+  });
+
+  it('skips the record when the row is already gone (a destroy won the race)', async () => {
+    sandboxFindUnique.mockResolvedValue(null);
+
+    await new SandboxStore().recordPhase('sbx_gone', SANDBOX_PHASE.START, {
+      startedAt: '2026-01-01T00:00:00.000Z',
+      finishedAt: '2026-01-01T00:00:01.000Z',
+      durationMs: 1000,
+    });
+
+    expect(sandboxUpdate).not.toHaveBeenCalled();
   });
 });
 

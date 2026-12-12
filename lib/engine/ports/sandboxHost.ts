@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { ExecResult, SandboxHandle, SandboxSpec } from '../runtime/sandboxes/types/sandboxTypes';
+import type { ExecResult, SandboxHandle, SandboxProgress, SandboxSpec } from '../runtime/sandboxes/types/sandboxTypes';
 
 /**
  * The sandbox provider port. Docker is today's only implementation; a remote
@@ -9,8 +9,11 @@ import type { ExecResult, SandboxHandle, SandboxSpec } from '../runtime/sandboxe
 export interface SandboxHost {
   /** Create + start the container. Resolves once started (NOT healthy — the
    * manager polls health). Throws SandboxError('unavailable') when the docker
-   * CLI is missing and SandboxError('create_failed') on a docker failure. */
-  create(spec: SandboxSpec, containerName: string): Promise<SandboxHandle>;
+   * CLI is missing and SandboxError('create_failed') on a docker failure.
+   * `progress` (optional) is called at each provisioning phase boundary
+   * (pull → create); the manager turns the calls into the row's phase stamps
+   * and the feed's step events. Implementations must await the hook. */
+  create(spec: SandboxSpec, containerName: string, progress?: SandboxProgress): Promise<SandboxHandle>;
   status(containerName: string): Promise<'running' | 'exited' | 'missing'>;
   /** Run a command inside the container. Never receives a capability token. */
   exec(

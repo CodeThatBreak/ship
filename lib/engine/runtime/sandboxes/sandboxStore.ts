@@ -1,9 +1,12 @@
 import 'server-only';
 
+import { Prisma } from '@prisma/client';
+
 import { db } from '../../../db/app';
 import { jsonInput, parseRow, parseRows } from '../../../db/ormRowHelpers';
 import { SandboxRow } from '../../../db/rows';
-import { SANDBOX_PROVIDER, SANDBOX_STATUS, type SandboxStatusValue } from './constants/sandboxVocabulary';
+import { SANDBOX_STATUS, SANDBOX_PROVIDER, type SandboxPhaseValue, type SandboxStatusValue } from './constants/sandboxVocabulary';
+import type { SandboxPhaseTiming, SandboxPhaseTimings } from './types/sandboxTypes';
 
 /**
  * SandboxStore — durable `sandboxes` row CRUD for the sandbox runtime. The
@@ -52,6 +55,8 @@ export class SandboxStore {
         provisionStartedAt: now,
         readyAt: null,
         destroyedAt: null,
+        phase: null,
+        phases: Prisma.JsonNull,
         createdAt: now,
         updatedAt: now,
       },
@@ -68,6 +73,34 @@ export class SandboxStore {
     return row ? parseRow(SandboxRow, row, `sandbox for node ${nodeId}`) : null;
   }
 
+  /** One row by id, or null (e.g. a destroy already won the race). */
+  async byId(id: string): Promise<SandboxRow | null> {
+    const row = await db.prisma.sandbox.findUnique({ where: { id } });
+    return row ? parseRow(SandboxRow, row, `sandbox ${id}`) : null;
+  }
+
+  /**
+   * Stamp the provisioning step running right now (`phase` column). The
+   * manager owns the phase machine — status moves through {@link markStatus},
+   * phases through this.
+   */
+  async markPhase(id: string, phase: SandboxPhaseValue): Promise<void> {
+    await db.prisma.sandbox.update({ where: { id }, data: { phase, updatedAt: new Date() } });
+  }
+
+  /**
+   * Record one completed provisioning step's EventTiming into the row's
+   * `phases` JSONB (read-merge-write — the manager is the single writer).
+   * A vanished row (destroy won the race) is silently skipped — there is
+   * nothing left to record.
+   */
+  async recordPhase(id: string, phase: SandboxPhaseValue, timing: SandboxPhaseTiming): Promise<void> {
+    const row = await this.byId(id);
+    if (!row) return;
+    const phases = { ...row.phases, [phase]: timing } as SandboxPhaseTimings;
+    await db.prisma.sandbox.update({ where: { id }, data: { phases: jsonInput(phases), updatedAt: new Date() } });
+  }
+
   /**
    * Move one row's status (and optionally stamp `baseUrl`/`error`), by id.
    * Patch fields are written only when present in the patch — an absent
@@ -76,7 +109,13 @@ export class SandboxStore {
   async markStatus(
     id: string,
     status: SandboxStatusValue,
-    patch?: { baseUrl?: string | null; error?: string | null; readyAt?: Date; destroyedAt?: Date }
+    patch?: {
+      baseUrl?: string | null;
+      error?: string | null;
+      readyAt?: Date;
+      destroyedAt?: Date;
+      phase?: string | null;
+    }
   ): Promise<void> {
     const data: {
       status: SandboxStatusValue;
@@ -85,6 +124,7 @@ export class SandboxStore {
       error?: string | null;
       readyAt?: Date;
       destroyedAt?: Date;
+      phase?: string | null;
     } = {
       status,
       updatedAt: new Date(),
@@ -93,6 +133,7 @@ export class SandboxStore {
     if (patch?.error !== undefined) data.error = patch.error;
     if (patch?.readyAt !== undefined) data.readyAt = patch.readyAt;
     if (patch?.destroyedAt !== undefined) data.destroyedAt = patch.destroyedAt;
+    if (patch?.phase !== undefined) data.phase = patch.phase;
     await db.prisma.sandbox.update({ where: { id }, data });
   }
 

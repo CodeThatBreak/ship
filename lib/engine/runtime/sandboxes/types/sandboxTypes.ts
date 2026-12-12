@@ -1,5 +1,7 @@
 import 'server-only';
 
+import type { SandboxPhaseValue } from '../constants/sandboxVocabulary';
+
 /** Everything the provider needs to run the repo in isolation. */
 export interface SandboxSpec {
   /** docker image, e.g. "node:22" */
@@ -25,6 +27,33 @@ export interface SandboxHandle {
   baseUrl: string | null;
 }
 
+/** One provisioning step's wall-clock timing (the EventTiming contract). */
+export interface SandboxPhaseTiming {
+  startedAt: string;
+  finishedAt: string;
+  durationMs: number | null;
+}
+
+/** The `sandboxes.phases` JSONB payload: per-phase timing for completed steps. */
+export type SandboxPhaseTimings = Partial<Record<SandboxPhaseValue, SandboxPhaseTiming>>;
+
+/** The host → manager progress hook: called at each provisioning phase boundary. */
+export type SandboxProgress = (phase: SandboxPhaseValue) => Promise<void> | void;
+
+/**
+ * The manager's per-ensure phase machine (one instance per provisioning
+ * attempt): the host reports host-side steps (`pull`/`create`) through
+ * {@link SandboxProgress}, in-container steps (`install`/`start`) arrive from
+ * the worktree's phase marker, and `health` is the manager's own probe
+ * window. `begin` is idempotent for the phase already running; `close`
+ * records the active phase's EventTiming into the row and the feed.
+ */
+export interface SandboxPhaseTracker {
+  begin(phase: SandboxPhaseValue, detail?: string): Promise<void>;
+  close(): Promise<void>;
+  progress: SandboxProgress;
+}
+
 export interface ExecResult {
   exitCode: number;
   stdout: string;
@@ -47,7 +76,9 @@ export interface SandboxBinding {
  *  Null status = the node has no sandbox row at all; null logs for an active
  *  row = the container could not be read (e.g. a destroy won the race).
  *  `provisionStartedAt`/`readyAt`/`destroyedAt` are the row's lifecycle
- *  timing stamps (ISO 8601) — null on legacy rows or an absent row. */
+ *  timing stamps (ISO 8601) — null on legacy rows or an absent row.
+ *  `phase` is the provisioning step RUNNING RIGHT NOW (null once running /
+ *  terminal); `phases` maps completed steps to their EventTiming. */
 export interface SandboxSnapshot {
   status: string | null;
   baseUrl: string | null;
@@ -55,4 +86,6 @@ export interface SandboxSnapshot {
   provisionStartedAt: string | null;
   readyAt: string | null;
   destroyedAt: string | null;
+  phase: string | null;
+  phases: Record<string, { startedAt: string; finishedAt: string; durationMs: number | null }> | null;
 }

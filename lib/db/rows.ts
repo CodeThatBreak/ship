@@ -372,6 +372,19 @@ export const SandboxRow = z.object({
   provisionStartedAt: isoTsNullable,
   readyAt: isoTsNullable,
   destroyedAt: isoTsNullable,
+  /** the provisioning step running right now (pull|install|create|start) — null once running */
+  phase: z.enum(['pull', 'install', 'create', 'start']).nullable(),
+  /** completed provisioning phases → their EventTiming */
+  phases: jsonCol(
+    z.record(
+      z.string(),
+      z.object({
+        startedAt: isoTs,
+        finishedAt: isoTs,
+        durationMs: z.number().nullable(),
+      })
+    )
+  ),
   createdAt: isoTs,
   updatedAt: isoTs,
 });

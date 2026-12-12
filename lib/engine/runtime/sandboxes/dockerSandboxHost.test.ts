@@ -52,19 +52,18 @@ const makeHost = (scripted: Array<() => FakeDockerResult>) => {
 describe('DockerSandboxHost', () => {
   describe('create', () => {
     it('creates the network, wires limits, bind-mount, loopback port publish, and parses the baseUrl', async () => {
-      const { host, calls } = makeHost([() => ok(), () => ok('abc123'), () => ok('127.0.0.1:32768')]);
+      const { host, calls } = makeHost([() => ok(), () => ok(), () => ok('abc123'), () => ok('127.0.0.1:32768')]);
 
-      const handle = await host.create(
-        makeSpec({ installCommand: ['npm', 'ci'], env: { NODE_ENV: 'test' } }),
-        'sbx'
-      );
+      const handle = await host.create(makeSpec(), 'sbx');
 
       expect(handle).toEqual({ containerName: 'sbx', baseUrl: 'http://127.0.0.1:32768' });
 
-      expect(calls).toHaveLength(3);
+      // no install step: network → pull → app run → port
+      expect(calls).toHaveLength(4);
       expect(calls[0].args).toEqual(['network', 'create', 'sbx-net']);
-      expect(calls[2].args).toEqual(['port', 'sbx', '3000/tcp']);
-      expect(calls[1].args).toEqual([
+      // the pull is its own explicit step — a cold first pull is measurable
+      expect(calls[1].args).toEqual(['pull', 'node:22']);
+      expect(calls[2].args).toEqual([
         'run',
         '-d',
         '--name',
@@ -84,35 +83,116 @@ describe('DockerSandboxHost', () => {
         '/workspace',
         '-p',
         '127.0.0.1::3000',
-        '-e',
-        'NODE_ENV=test',
+        'node:22',
+        'npm',
+        'run',
+        'dev',
+      ]);
+      expect(calls[3].args).toEqual(['port', 'sbx', '3000/tcp']);
+    });
+
+    it('runs dependency install as its own one-shot container before the app container', async () => {
+      const { host, calls } = makeHost([
+        () => ok(),
+        () => ok(),
+        () => ok('added 312 packages'),
+        () => ok('abc123'),
+        () => ok('127.0.0.1:32768'),
+      ]);
+
+      const handle = await host.create(makeSpec({ installCommand: ['npm', 'ci'] }), 'sbx');
+
+      expect(handle).toEqual({ containerName: 'sbx', baseUrl: 'http://127.0.0.1:32768' });
+
+      expect(calls).toHaveLength(5);
+      // the install container: foreground one-shot, same mount/limits/env,
+      // real exit code — no network or port publish (nothing listens yet)
+      expect(calls[2].args).toEqual([
+        'run',
+        '--rm',
+        '--name',
+        'sbx-install',
+        '--init',
+        '--cpus',
+        '2',
+        '--memory',
+        '2048m',
+        '--pids-limit',
+        String(SANDBOX_PIDS_LIMIT),
+        '-v',
+        '/tmp/devflow-wt:/workspace',
+        '-w',
+        '/workspace',
         'node:22',
         'sh',
         '-lc',
-        'npm ci && npm run dev',
+        'npm ci',
+      ]);
+      // the app container starts detached with the run command as its main
+      // process (its output stays in docker logs for the drawer)
+      expect(calls[3].args).toEqual([
+        'run',
+        '-d',
+        '--name',
+        'sbx',
+        '--network',
+        'sbx-net',
+        '--init',
+        '--cpus',
+        '2',
+        '--memory',
+        '2048m',
+        '--pids-limit',
+        String(SANDBOX_PIDS_LIMIT),
+        '-v',
+        '/tmp/devflow-wt:/workspace',
+        '-w',
+        '/workspace',
+        '-p',
+        '127.0.0.1::3000',
+        'node:22',
+        'npm',
+        'run',
+        'dev',
       ]);
     });
 
-    it('passes the runCommand argv directly when installCommand is null', async () => {
-      const { host, calls } = makeHost([() => ok(), () => ok('abc123'), () => ok('127.0.0.1:49153')]);
+    it('reports the pull → install → create phase boundaries through the awaited progress hook', async () => {
+      const { host } = makeHost([() => ok(), () => ok(), () => ok(), () => ok('abc123'), () => ok('127.0.0.1:49153')]);
+      const phases: string[] = [];
+      let awaiting = false;
 
-      await host.create(makeSpec(), 'sbx');
+      await host.create(makeSpec({ installCommand: ['npm', 'ci'] }), 'sbx', async (phase) => {
+        // the host must await the hook — ordering here proves it
+        if (awaiting) throw new Error('progress calls overlapped');
+        awaiting = true;
+        phases.push(phase);
+        awaiting = false;
+      });
 
-      expect(calls).toHaveLength(3);
-      const runArgs = calls[1].args;
-      expect(runArgs.slice(-4)).toEqual(['node:22', 'npm', 'run', 'dev']);
-      expect(runArgs).not.toContain('sh');
+      expect(phases).toEqual(['pull', 'install', 'create']);
+    });
+
+    it('skips the install phase when installCommand is null', async () => {
+      const { host } = makeHost([() => ok(), () => ok(), () => ok('abc123'), () => ok('127.0.0.1:49153')]);
+      const phases: string[] = [];
+
+      await host.create(makeSpec(), 'sbx', async (phase) => {
+        phases.push(phase);
+      });
+
+      expect(phases).toEqual(['pull', 'create']);
     });
 
     it('returns a null baseUrl when docker port prints no mapping', async () => {
-      const { host } = makeHost([() => ok(), () => ok('abc123'), () => ok('')]);
+      const { host } = makeHost([() => ok(), () => ok(), () => ok('abc123'), () => ok('')]);
 
       const handle = await host.create(makeSpec(), 'sbx');
 
       expect(handle).toEqual({ containerName: 'sbx', baseUrl: null });
     });
 
-    it('destroys best-effort and throws create_failed when docker run fails', async () => {
+    it('destroys best-effort and throws create_failed when docker pull fails', async () => {
       const { host, calls } = makeHost([
         () => ok(),
         () => fail('docker: image not found\nsecond line\n'),
@@ -126,9 +206,51 @@ describe('DockerSandboxHost', () => {
         message: expect.stringContaining('docker: image not found'),
       });
 
+      // no container exists yet — the network teardown still runs
       expect(calls).toHaveLength(4);
       expect(calls[2].args).toEqual(['rm', '-f', 'sbx']);
       expect(calls[3].args).toEqual(['network', 'rm', 'sbx-net']);
+    });
+
+    it('destroys best-effort and throws create_failed (with the captured output) when install fails', async () => {
+      const { host, calls } = makeHost([
+        () => ok(),
+        () => ok(),
+        () => ({ exitCode: 1, stdout: 'npm error missing script\n', stderr: '', timedOut: false, durationMs: 5 }),
+        () => ok(),
+        () => ok(),
+      ]);
+
+      await expect(host.create(makeSpec({ installCommand: ['npm', 'ci'] }), 'sbx')).rejects.toMatchObject({
+        name: 'SandboxError',
+        code: 'create_failed',
+        message: expect.stringContaining('npm error missing script'),
+      });
+
+      // --rm already reaped the install container — the network teardown runs
+      expect(calls).toHaveLength(5);
+      expect(calls[3].args).toEqual(['rm', '-f', 'sbx']);
+      expect(calls[4].args).toEqual(['network', 'rm', 'sbx-net']);
+    });
+
+    it('destroys best-effort and throws create_failed when the app container run fails', async () => {
+      const { host, calls } = makeHost([
+        () => ok(),
+        () => ok(),
+        () => fail('docker: boom\nsecond line\n'),
+        () => ok(),
+        () => ok(),
+      ]);
+
+      await expect(host.create(makeSpec(), 'sbx')).rejects.toMatchObject({
+        name: 'SandboxError',
+        code: 'create_failed',
+        message: expect.stringContaining('docker: boom'),
+      });
+
+      expect(calls).toHaveLength(5);
+      expect(calls[3].args).toEqual(['rm', '-f', 'sbx']);
+      expect(calls[4].args).toEqual(['network', 'rm', 'sbx-net']);
     });
   });
 

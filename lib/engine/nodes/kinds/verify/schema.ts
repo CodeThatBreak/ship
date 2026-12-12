@@ -21,8 +21,12 @@ export type VerifyRunInput = z.infer<typeof VerifyRunInput>;
  * become a fresh loop state.
  */
 export const VerifyProgressSchema = z.object({
-  /** provisioning = sandbox bring-up; verifying = the verify command runs */
-  phase: z.enum(['provisioning', 'verifying']),
+  /** provisioning = sandbox bring-up; verifying = the verify command runs;
+   *  fixing = a fix run is in flight (persisted BEFORE it, beside the spent
+   *  budget); health = the container is restarting + re-running its health
+   *  wait after a fix run (the panel's step tracker reads the phase directly —
+   *  no event-ordering inference) */
+  phase: z.enum(['provisioning', 'verifying', 'fixing', 'health']),
   /** absolute epoch-ms deadline for the whole run; null until armed */
   deadlineAt: z.number().nullable(),
   /** the last lifecycle event line, surfaced on resume */

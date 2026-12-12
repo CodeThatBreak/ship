@@ -20,10 +20,17 @@ export const VERIFY_ARTIFACT_KIND = {
   REPORT: 'verify_report',
 } as const;
 
-/** The run progress' phase values (VerifyProgressSchema). */
+/** The run progress' phase values (VerifyProgressSchema) — the engine persists
+ *  the fix loop's sub-states (`fixing` before a fix run, `health` during the
+ *  restart + health wait after it), so the step tracker reads the phase
+ *  directly instead of inferring it from event ordering. */
 export const VERIFY_PHASE = {
   PROVISIONING: 'provisioning',
   VERIFYING: 'verifying',
+  /** a fix run is in flight (persisted before it, beside the spent budget) */
+  FIXING: 'fixing',
+  /** the container is restarting + re-running its health wait after a fix run */
+  HEALTH: 'health',
 } as const;
 
 /** The step tracker's stages — the UI's view of one verify run. */
