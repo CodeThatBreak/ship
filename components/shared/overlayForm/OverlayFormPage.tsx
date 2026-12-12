@@ -102,15 +102,20 @@ export function OverlayFormPage({
       onSubmit={onFormSubmit}
       className="fixed inset-0 z-50 flex flex-col bg-background text-foreground"
     >
-      <header className="shrink-0 border-b border-border px-4 py-4 sm:px-6">
-        <div className="mx-auto w-full max-w-6xl">
-          {breadcrumb ? (
-            <div className="text-[13px] text-muted-foreground">{breadcrumb}</div>
-          ) : null}
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
-            <h1 className="text-[22px] leading-tight font-semibold tracking-tight">{title}</h1>
-            {headerStatus}
+      <header className="shrink-0 border-b border-border px-4 py-2.5 sm:px-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex min-w-0 items-center gap-2">
+            {breadcrumb ? (
+              <>
+                <div className="truncate text-[13px] text-muted-foreground">{breadcrumb}</div>
+                <span aria-hidden="true" className="shrink-0 text-muted-foreground/60">
+                  /
+                </span>
+              </>
+            ) : null}
+            <h1 className="truncate text-[15px] leading-snug font-semibold">{title}</h1>
           </div>
+          {headerStatus ? <div className="flex shrink-0 items-center">{headerStatus}</div> : null}
         </div>
       </header>
 
@@ -124,7 +129,7 @@ export function OverlayFormPage({
       </div>
 
       <footer className="shrink-0 border-t border-border px-4 py-3.5 sm:px-6">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-end gap-2">
+        <div className="flex w-full items-center justify-end gap-2">
           <Button type="button" variant="outline" size="lg" disabled={submitting} onClick={onClose}>
             {cancelLabel}
           </Button>
