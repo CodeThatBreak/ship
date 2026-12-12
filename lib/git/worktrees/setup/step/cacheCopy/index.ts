@@ -27,7 +27,7 @@ export class CacheCopyStep extends SetupStep {
       const dst = path.join(this.ctx.wt, dir);
       if (!fs.existsSync(src) || fs.existsSync(dst)) continue;
       try {
-        await copyDirCoW(src, dst);
+        await copyDirCoW(src, dst, this.ctx.signal);
         actions.push(`copied cache ${dir} from the hub`);
         this.ctx.emit(`copied cache ${dir} from the hub`);
       } catch (e: unknown) {

@@ -17,7 +17,7 @@ describe('copyDirCoW (CR-103)', () => {
   beforeEach(async () => {
     vi.resetModules();
     execFileMock.mockReset();
-    const mod = await import('./utils/copyDirCoW');
+    const mod = await import('./copyDirCoW');
     copyDirCoW = mod.copyDirCoW;
   });
 

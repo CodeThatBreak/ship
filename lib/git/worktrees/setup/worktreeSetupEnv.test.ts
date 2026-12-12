@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { runCommand } from './utils/runCommand';
 
 /**
- * runCommand's environment, separately from worktreeSetup.test.ts (which
+ * runCommand's environment, separately from copyDirCoW.test.ts (which
  * mocks child_process for its own cases): setup commands must run under the
  * scrubbed server env — the same policy the agent host children run under —
  * so `yarn install` doesn't skip devDependencies under NODE_ENV=production

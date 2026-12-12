@@ -3,15 +3,14 @@ import 'server-only';
 import type { GitWorktreeInfo } from '../types/index';
 
 /** "refs/heads/bugfix/x" → "bugfix/x"; ""/detached → null. */
-export function worktreeBranchName(wt: Pick<GitWorktreeInfo, 'branch'>): string | null {
-  return wt.branch.startsWith('refs/heads/') ? wt.branch.slice('refs/heads/'.length) : null;
-}
+export const worktreeBranchName = (wt: Pick<GitWorktreeInfo, 'branch'>): string | null =>
+  wt.branch.startsWith('refs/heads/') ? wt.branch.slice('refs/heads/'.length) : null;
 
 /**
  * Parse the output of `git worktree list --porcelain` (NUL-delimited when
  * `nulDelimited`, the format the `-z` flag produces — paths can contain \n).
  */
-export function parseWorktreeList(output: string, options: { nulDelimited?: boolean } = {}): GitWorktreeInfo[] {
+export const parseWorktreeList = (output: string, options: { nulDelimited?: boolean } = {}): GitWorktreeInfo[] => {
   const blocks = options.nulDelimited
     ? splitNul(output)
     : output
@@ -52,9 +51,9 @@ export function parseWorktreeList(output: string, options: { nulDelimited?: bool
     if (wt?.path) worktrees.push(wt);
   }
   return worktrees;
-}
+};
 
-function splitNul(output: string): string[][] {
+const splitNul = (output: string): string[][] => {
   if (!output.includes('\0')) {
     // older git or a defensive fallback: line-delimited records
     return output
@@ -74,4 +73,4 @@ function splitNul(output: string): string[][] {
   }
   if (current.length > 0) blocks.push(current);
   return blocks;
-}
+};

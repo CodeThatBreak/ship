@@ -30,7 +30,7 @@ export class CloneStrategy extends DepStrategyRunner {
         continue;
       }
       emit(`copying ${dir} from the hub`);
-      await copyDirCoW(path.join(hub, dir), dst);
+      await copyDirCoW(path.join(hub, dir), dst, signal);
       actions.push(`copied ${dir} from the hub`);
     }
     return actions;

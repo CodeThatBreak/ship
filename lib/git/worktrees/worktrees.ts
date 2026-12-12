@@ -53,13 +53,16 @@ export class Worktrees {
     const key = path.resolve(dir);
     const prev = this.dirChains.get(key) ?? Promise.resolve();
     const run = prev.then(fn, fn);
-    this.dirChains.set(
-      key,
-      run.then(
-        () => undefined,
-        () => undefined
-      )
+    const tail = run.then(
+      () => undefined,
+      () => undefined
     );
+    this.dirChains.set(key, tail);
+    // the entry exists only as a serialization handle — once this chain settles
+    // and no newer call has replaced it, drop it so the map can't grow unbounded
+    void tail.then(() => {
+      if (this.dirChains.get(key) === tail) this.dirChains.delete(key);
+    });
     return run;
   }
 
@@ -291,8 +294,8 @@ export class Worktrees {
       if (e instanceof GitCommandError && e.killed) {
         const last = e.stderr.trim().slice(-200);
         throw new Error(
-          `git worktree add timed out after ${Math.round(timeoutMs / 1000)}s.` +
-            `raise the repo's worktree timeout in Settings for very large checkouts` +
+          `git worktree add timed out after ${Math.round(timeoutMs / 1000)}s. ` +
+            `Raise the repo's worktree timeout in Settings for very large checkouts` +
             (last ? ` (last output: ${last})` : '')
         );
       }
@@ -312,8 +315,8 @@ export class Worktrees {
    * probe below just misses. The user's hub remote and their credentials —
    * the same trust model as the first origin push attempt.
    */
-  private async fetchBranchBestEffort(runDir: string, branch: string): Promise<void> {
-    await this.git(['-C', runDir, 'fetch', 'origin', '--end-of-options', branch], {
+  private async fetchBranchBestEffort(cwd: string, branch: string): Promise<void> {
+    await this.git(['-C', cwd, 'fetch', 'origin', '--end-of-options', branch], {
       timeout: GIT_FETCH_TIMEOUT_MS,
     }).catch(() => {});
   }

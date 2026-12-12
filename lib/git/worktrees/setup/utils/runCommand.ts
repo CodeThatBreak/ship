@@ -3,6 +3,7 @@ import 'server-only';
 import { spawn, type ChildProcess } from 'child_process';
 import { buildAgentHostEnv } from '../../../../integrations/localAgent/host/agentHostEnv';
 import { DEFAULT_SETUP_TIMEOUT_MS } from '../../../depPolicy/constants/index';
+import { COMMAND_OUTPUT_TAIL_CHARS } from '../constants/index';
 
 const killProcessGroup = (child: ChildProcess): void => {
   const pid = child.pid;
@@ -21,13 +22,17 @@ const killProcessGroup = (child: ChildProcess): void => {
   }
 };
 
+/** Rolling last-N-chars capture — a chatty install must not buffer its full output. */
+const appendTail = (captured: string, chunk: string): string =>
+  (captured + chunk).slice(-COMMAND_OUTPUT_TAIL_CHARS);
+
 /** Run a shell command in the worktree (time-bounded; kills the process group). */
-export async function runCommand(
+export const runCommand = async (
   command: string,
   cwd: string,
   timeoutMs?: number,
   signal?: AbortSignal
-): Promise<void> {
+): Promise<void> => {
   if (signal?.aborted) {
     throw new Error('worktree setup cancelled');
   }
@@ -51,10 +56,10 @@ export async function runCommand(
     let stderr = '';
     let stdout = '';
     child.stderr?.on('data', (chunk: Buffer | string) => {
-      stderr += String(chunk);
+      stderr = appendTail(stderr, String(chunk));
     });
     child.stdout?.on('data', (chunk: Buffer | string) => {
-      stdout += String(chunk);
+      stdout = appendTail(stdout, String(chunk));
     });
 
     const fail = (message: string) => {
@@ -86,4 +91,4 @@ export async function runCommand(
       else fail(`${command} exited with code ${code ?? 'unknown'}`);
     });
   });
-}
+};
