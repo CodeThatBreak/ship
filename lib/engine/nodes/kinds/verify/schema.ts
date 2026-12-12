@@ -1,0 +1,52 @@
+import 'server-only';
+
+import { z } from 'zod';
+
+import { outputSchemaContract } from '../../shared/outputSchemaContract';
+
+/**
+ * No declared input contract — the engine seeds inherited upstream output and
+ * `input_map` overlays it. Loose: extra context fields pass through
+ * unenforced.
+ */
+export const VerifyRunInput = z.looseObject({
+  branchName: z.string().optional(),
+});
+export type VerifyRunInput = z.infer<typeof VerifyRunInput>;
+
+/**
+ * The verify node's durable run progress (the GateProgressStore precedent):
+ * persisted as the `VERIFY_PROGRESS_ARTIFACT` meta — every write and read of
+ * the artifact goes through this, so a corrupt blob can never silently
+ * become a fresh loop state.
+ */
+export const VerifyProgressSchema = z.object({
+  /** provisioning = sandbox bring-up; verifying = the verify command runs */
+  phase: z.enum(['provisioning', 'verifying']),
+  /** absolute epoch-ms deadline for the whole run; null until armed */
+  deadlineAt: z.number().nullable(),
+  /** the last lifecycle event line, surfaced on resume */
+  lastEvent: z.string().nullable(),
+});
+export type VerifyProgress = z.infer<typeof VerifyProgressSchema>;
+
+/**
+ * The verify node's REAL output contract (nothing is published unvalidated):
+ * the verdict, the sandbox it ran in, the sandbox's base URL at verify time,
+ * and the report the verify command produced.
+ */
+export const VerifyOutputSchema = z.object({
+  passed: z.boolean(),
+  sandboxId: z.string(),
+  baseUrl: z.string().nullable(),
+  report: z.record(z.string(), z.unknown()),
+});
+export type VerifyOutput = z.infer<typeof VerifyOutputSchema>;
+
+/**
+ * The `report` field's contract: a declared `output_schema` converts through
+ * the shared output-schema helper exactly like the script node's output;
+ * undeclared, the report must still be a JSON object.
+ */
+export const verifyReportContract = (declared: unknown, label: string): z.ZodType<Record<string, unknown>> =>
+  outputSchemaContract(declared, label);

@@ -14,6 +14,10 @@ import {
   SCRIPT_RUNTIMES,
 } from '../../constants/declarative';
 import { AGENT_TOOL, AGENT_TOOL_NAMES } from '../../agentTools/constants/agentTools';
+import {
+  SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT,
+  SANDBOX_TIMEOUT_MS_DEFAULT,
+} from '../../runtime/sandboxes/constants/sandboxLimits';
 
 /** Closed value sets live in `constants/declarative.ts`; re-exported here so
  *  this module's public surface is unchanged. */
@@ -184,3 +188,33 @@ export const ScriptDefSchema = z.looseObject({
   needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
 });
 export type ScriptDef = z.infer<typeof ScriptDefSchema>;
+
+export const VerifyDefSchema = z.looseObject({
+  /** docker image the repo runs in, e.g. "node:22" */
+  image: z.string().min(1).default('node:22'),
+  /** deps install run inside the container BEFORE the app (empty = skip) */
+  install_command: z.string().default(''),
+  /** how the app starts inside the container, in /workspace (the flow worktree) */
+  run_command: z.string().min(1).default('npm run dev'),
+  /** container port the app listens on */
+  app_port: z.number().int().min(1).max(65535).default(3000),
+  /** path polled until it answers 2xx/3xx */
+  health_path: z.string().default('/'),
+  /** how long the app may take to become healthy */
+  health_timeout_ms: z.number().int().positive().default(SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT),
+  /** the verification command — the author's logic, run inside the container */
+  verify_command: z.string().default(''),
+  /** overall node deadline (provisioning + health + verify) */
+  timeout_ms: z.number().int().positive().default(SANDBOX_TIMEOUT_MS_DEFAULT),
+  /** env var NAMES passed into the container from the server env (allowlist, same rule as script env) */
+  env: z.array(z.string()).default([]),
+  /** JSON Schema the verify report must satisfy (validates the `report` output field) */
+  output_schema: z.unknown().optional().default(null),
+  /** bounded fix-agent budget on failure (0 = watch mode: record and advance) */
+  max_fix_attempts: z.number().int().min(0).max(5).default(0),
+  /** the declarative effects map (task 10) — see DeclarativeEffectsSchema */
+  effects: DeclarativeEffectsSchema,
+  /** the declared fact needs (task 14) — see AgentDefSchema.needs */
+  needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
+});
+export type VerifyDef = z.infer<typeof VerifyDefSchema>;
