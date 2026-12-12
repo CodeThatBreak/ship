@@ -360,6 +360,53 @@ describe('SandboxManager.exec/logs/restart', () => {
   });
 });
 
+describe('SandboxManager.awaitNodeHealthy', () => {
+  it('resolves the running row and polls its baseUrl to health', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' })
+    );
+    healthy();
+
+    await newManager(host).awaitNodeHealthy('node-1', '/api/health', 1_000);
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:32123/api/health',
+      expect.objectContaining({ signal: expect.any(AbortSignal) })
+    );
+    expect(host.createCalls).toEqual([]);
+  });
+
+  it('throws not_found for a missing or non-running row (no probe)', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(null);
+    await expect(newManager(host).awaitNodeHealthy('node-1', '/', 1_000)).rejects.toMatchObject({ code: 'not_found' });
+
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.PROVISIONING }));
+    await expect(newManager(host).awaitNodeHealthy('node-1', '/', 1_000)).rejects.toMatchObject({ code: 'not_found' });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('shares the provisioning semantics: a deadline that elapses destroys the sandbox and throws health_timeout', async () => {
+    const host = new FakeSandboxHost();
+    const running = prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' });
+    sandboxFindFirst
+      .mockResolvedValueOnce(running) // awaitNodeHealthy's resolve
+      .mockResolvedValueOnce(running); // destroyNodeSandbox's lookup after the deadline
+    fetchMock.mockResolvedValue(new Response(null, { status: 500 })); // never healthy
+
+    await expect(newManager(host).awaitNodeHealthy('node-1', '/api/health', 80)).rejects.toMatchObject({
+      code: 'health_timeout',
+    });
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+    expect(sandboxUpdate).toHaveBeenLastCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.DONE, error: 'health check timed out' }),
+    });
+  });
+});
+
 describe('SandboxManager.destroyFlowSandboxes', () => {
   it('terminals every active row of the flow and leaves other flows and inactive rows alone', async () => {
     const host = new FakeSandboxHost();

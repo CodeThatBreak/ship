@@ -1637,3 +1637,87 @@ RESPONSE FORMAT
   ],
 }
 `;
+
+exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_fix > absent config — the default-run bytes, pinned (RD1) 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "rules",
+      "text": "The verify command \`\` failed on branch fix/demo-142 — the failed verification report is attached below.
+
+Fix discipline:
+- reproduce the failure yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- never claim a fix you did not observe: re-check against the live sandbox before finishing the run
+- a failure you cannot fix is reported as this run's failure, naming what still fails — never claim success while the verification still fails",
+    },
+    {
+      "kind": "data",
+      "text": "Failed verification report (the verify command wrote it to $DEVFLOW_OUTPUT):",
+    },
+  ],
+  "body": "The verification failed for bug DEMO-142 on branch fix/demo-142.
+
+Reproduce the failure using the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http) against the app at , fix it in the worktree, then restart the app and re-run the verify command () to confirm the fix.
+
+DEVELOPER-FOCUS",
+  "final": "The verification failed for bug DEMO-142 on branch fix/demo-142.
+
+Reproduce the failure using the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http) against the app at , fix it in the worktree, then restart the app and re-run the verify command () to confirm the fix.
+
+DEVELOPER-FOCUS
+
+The verify command \`\` failed on branch fix/demo-142 — the failed verification report is attached below.
+
+Fix discipline:
+- reproduce the failure yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- never claim a fix you did not observe: re-check against the live sandbox before finishing the run
+- a failure you cannot fix is reported as this run's failure, naming what still fails — never claim success while the verification still fails
+
+Failed verification report (the verify command wrote it to $DEVFLOW_OUTPUT):",
+  "warnings": [],
+}
+`;
+
+exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_fix > empty excluded_data_blocks — byte-identical to absent config 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "rules",
+      "text": "The verify command \`\` failed on branch fix/demo-142 — the failed verification report is attached below.
+
+Fix discipline:
+- reproduce the failure yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- never claim a fix you did not observe: re-check against the live sandbox before finishing the run
+- a failure you cannot fix is reported as this run's failure, naming what still fails — never claim success while the verification still fails",
+    },
+    {
+      "kind": "data",
+      "text": "Failed verification report (the verify command wrote it to $DEVFLOW_OUTPUT):",
+    },
+  ],
+  "body": "The verification failed for bug DEMO-142 on branch fix/demo-142.
+
+Reproduce the failure using the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http) against the app at , fix it in the worktree, then restart the app and re-run the verify command () to confirm the fix.
+
+DEVELOPER-FOCUS",
+  "final": "The verification failed for bug DEMO-142 on branch fix/demo-142.
+
+Reproduce the failure using the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http) against the app at , fix it in the worktree, then restart the app and re-run the verify command () to confirm the fix.
+
+DEVELOPER-FOCUS
+
+The verify command \`\` failed on branch fix/demo-142 — the failed verification report is attached below.
+
+Fix discipline:
+- reproduce the failure yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- never claim a fix you did not observe: re-check against the live sandbox before finishing the run
+- a failure you cannot fix is reported as this run's failure, naming what still fails — never claim success while the verification still fails
+
+Failed verification report (the verify command wrote it to $DEVFLOW_OUTPUT):",
+  "warnings": [],
+}
+`;

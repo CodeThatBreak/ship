@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { pipelineFixTemplate } from '../nodes/kinds/pipeline/promptTemplate';
+import { verifyFixTemplate } from '../nodes/kinds/verify/promptTemplate';
 import { resolveTemplate } from '../nodes/kinds/resolve/promptTemplate';
 import { AgentOutputError } from '../nodes/shared/agent/outputError/outputErrorExports';
 import { PLAN_TURN_OUTPUT_JSON_SCHEMA } from '../nodes/kinds/plan/schema';
@@ -20,7 +21,7 @@ import { TASK_PROMPT_VAR_NAMES, type PromptVarName } from './vars/promptVars';
  *
  * `data` blocks carry live run data (diffs, logs, comments, context packs).
  *
- * Node-owned templates (`resolve`, `pipeline_fix`) live in the node's own
+ * Node-owned templates (`resolve`, `pipeline_fix`, `verify_fix`) live in the node's own
  * folder — `lib/engine/nodes/kinds/<node>/promptTemplate.ts` (AGENTS §2.3) —
  * and are registered here instead of defined inline, so each node's prompt
  * stays next to its code: `promptDefaults` is the registry, not the author.
@@ -180,6 +181,7 @@ export const DEFAULT_PROMPT_TEMPLATES: Record<string, PromptTemplate> = {
     mode: 'agent',
   },
   pipeline_fix: pipelineFixTemplate,
+  verify_fix: verifyFixTemplate,
   review: {
     label: 'AI review',
     description: 'Sent to the review agent to analyse the MR diff and post inline comments.',

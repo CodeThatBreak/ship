@@ -7,8 +7,15 @@ import type { SandboxManager } from '../../../runtime/sandboxes/sandboxManager';
 import type { WorktreeManager } from '../../../runtime/worktreeLifecycle/worktreeManager';
 import type { ExecResult } from '../../../runtime/sandboxes/types/sandboxTypes';
 import type { NodeRow } from '../../../../db/rows';
-import { VerifyNode } from './verifyNode';
+import type { VerifyFixRunner } from './verifyFixRunner';
+import { RunSupersededError } from '../../../errors/runSupersededError';
 import { VERIFY_OUTPUT_PATH } from './constants/verifyVocabulary';
+
+// registry first — it pulls the node kinds (and the prompt assemblies the fix
+// runner reaches through the node) in ahead of everything else; the direct
+// kind import then hits a live module (resolveNode.test.ts's pattern)
+await import('../../registry');
+const { VerifyNode } = await import('./verifyNode');
 
 // ── harness (the gateFixRunner.test.ts style: constructor-injected fakes) ────
 // The node's seams are its constructor services — a fake NodeSupport, a fake
@@ -17,7 +24,13 @@ import { VERIFY_OUTPUT_PATH } from './constants/verifyVocabulary';
 
 const ctx = { flow: { id: 'flow-1', mrBranch: null } } as unknown as FlowCtx;
 const ctxHelper = { buildBranch: vi.fn().mockReturnValue('feature/T-1-flow1') } as unknown as FlowContextHelper;
-const nodeRow = { id: 'node-1', nodeKey: 'verify_1', attemptId: null } as unknown as NodeRow;
+const nodeRow = {
+  id: 'node-1',
+  nodeKey: 'verify_1',
+  attemptId: null,
+  status: 'cancelled',
+  output: null,
+} as unknown as NodeRow;
 const binding = { sandboxId: 'sbx_1', containerName: 'devflow-sbx-1', baseUrl: 'http://127.0.0.1:32123', reused: false };
 const WORKTREE_DIR = '/worktrees/flow-1';
 
@@ -54,6 +67,8 @@ const makeSandboxes = () => {
   const sandboxes = {
     ensureNodeSandbox: vi.fn().mockResolvedValue(binding),
     execInNode: vi.fn().mockResolvedValue(execResult()),
+    restartNode: vi.fn().mockResolvedValue(undefined),
+    awaitNodeHealthy: vi.fn().mockResolvedValue(undefined),
     destroyNodeSandbox: vi.fn().mockResolvedValue(undefined),
   };
   return { sandboxes: sandboxes as unknown as SandboxManager, ...sandboxes };
@@ -66,12 +81,19 @@ const makeWorktrees = (dir: string | null = WORKTREE_DIR) => {
   return { worktrees: worktrees as unknown as WorktreeManager, ensureFlowWorktree: worktrees.ensureFlowWorktree };
 };
 
+/** A fake VerifyFixRunner — records the fix call, optionally rejecting (the supersede case). */
+const makeFixRunner = (rejectWith?: Error) => {
+  const fix = vi.fn(rejectWith ? () => Promise.reject(rejectWith) : () => Promise.resolve(undefined));
+  return { fixRunner: { fix } as unknown as VerifyFixRunner, fix };
+};
+
 const makeNode = (
   config: Record<string, unknown>,
   parts: {
     support: NodeSupport;
     sandboxes: SandboxManager;
     worktrees: WorktreeManager;
+    fixRunner?: VerifyFixRunner;
   }
 ) =>
   new VerifyNode({ id: 'nt_verify_1', name: 'Verify', description: null, config }, 'verify_1', {
@@ -79,6 +101,7 @@ const makeNode = (
     ctxHelper,
     sandboxManager: parts.sandboxes,
     worktreeManager: parts.worktrees,
+    verifyFixRunner: parts.fixRunner,
   });
 
 /** The full happy-path config (defaults filled by VerifyDefSchema). */
@@ -185,43 +208,59 @@ describe('VerifyNode.run', () => {
     }
   });
 
-  it('fails with passed: false and the stderr head when the verify command exits non-zero (sandbox still destroyed)', async () => {
+  it('watch mode (max_fix_attempts 0): a failed command advances done with passed: false and the report — no fix run', async () => {
     const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
     const { sandboxes, execInNode, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode
-      .mockResolvedValueOnce(
-        execResult({
-          exitCode: 1,
-          stderr: 'AssertionError: expected 5 to be 3\n    at Test.fn (test.js:2:3)\n',
-        })
-      )
-      .mockResolvedValueOnce(execResult()); // the report cat
-    const node = makeNode(baseConfig, { support, sandboxes, worktrees });
+    execInNode.mockResolvedValueOnce(
+      execResult({
+        exitCode: 1,
+        stderr: 'AssertionError: expected 5 to be 3\n    at Test.fn (test.js:2:3)\n',
+      })
+    );
+    const node = makeNode(baseConfig, { support, sandboxes, worktrees, fixRunner });
 
     const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
 
-    expect(outcome.status).toBe('failed');
-    expect((outcome.output as { passed?: boolean }).passed).toBe(false);
-    expect(outcome.reply).toContain('exited with code 1');
-    expect(outcome.reply).toContain('AssertionError: expected 5 to be 3');
-    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verify command failed' });
+    // the honest verdict rides a DONE outcome — the chain advances (watch mode)
+    expect(outcome.status).toBe('done');
+    expect(outcome.output).toEqual({
+      passed: false,
+      sandboxId: 'sbx_1',
+      baseUrl: 'http://127.0.0.1:32123',
+      report: {},
+    });
+    expect(outcome.reply).toContain('verification failed');
+    expect(outcome.reply).toContain('Watch mode');
+    // the report artifact rides the terminal batch with the failing exit code
+    const savedCalls = (support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
+      NodeSupport['saveArtifact']
+    >[];
+    expect(
+      savedCalls.some(
+        ([, , kind, , meta]) => kind === 'verify_report' && (meta as { exitCode?: number } | undefined)?.exitCode === 1
+      )
+    ).toBe(true);
+    // no fix run ever starts in watch mode
+    expect(fix).not.toHaveBeenCalled();
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification finished' });
   });
 
-  it('fails when the verify command times out (sandbox still destroyed)', async () => {
+  it('watch mode records a timed-out command the same way: done, passed: false, the killed exit code', async () => {
     const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
     const { sandboxes, execInNode, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode
-      .mockResolvedValueOnce(execResult({ exitCode: 137, timedOut: true, durationMs: 30_000 }))
-      .mockResolvedValueOnce(execResult()); // the report cat
-    const node = makeNode(baseConfig, { support, sandboxes, worktrees });
+    execInNode.mockResolvedValueOnce(execResult({ exitCode: 137, timedOut: true, durationMs: 30_000 }));
+    const node = makeNode(baseConfig, { support, sandboxes, worktrees, fixRunner });
 
     const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
 
-    expect(outcome.status).toBe('failed');
-    expect(outcome.reply).toContain('exceeded the timeout and was killed');
-    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verify command timed out' });
+    expect(outcome.status).toBe('done');
+    expect((outcome.output as { passed?: boolean }).passed).toBe(false);
+    expect(fix).not.toHaveBeenCalled();
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification finished' });
   });
 
   it('maps a report file with invalid JSON to the typed output_contract_violation path', async () => {
@@ -312,6 +351,131 @@ describe('VerifyNode.run', () => {
     expect(outcome.reply).toContain('verify timed out');
     expect(ensureNodeSandbox).not.toHaveBeenCalled();
     expect(destroyNodeSandbox).not.toHaveBeenCalled();
+  });
+
+  it('a fix cycle restarts the container and re-runs health + verify between attempts', async () => {
+    const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
+    const { sandboxes, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    // attempt 1 fails → fix → restart/health → attempt 2 passes
+    execInNode
+      .mockResolvedValueOnce(execResult({ exitCode: 1, stderr: 'boom' })) // attempt 1's verify — fails
+      .mockResolvedValueOnce(execResult()) // attempt 2's verify — passes
+      .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' })); // the report cat
+    const config = {
+      ...baseConfig,
+      max_fix_attempts: 1,
+      output_schema: { type: 'object', properties: { failures: { type: 'number' }, total: { type: 'number' } } },
+    };
+    const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, config);
+
+    // exactly one fix cycle, spent before the passing re-verify
+    expect(fix).toHaveBeenCalledTimes(1);
+    expect(fix).toHaveBeenCalledWith(
+      expect.objectContaining({
+        report: {},
+        verifyCommand: 'npm run test:e2e',
+        baseUrl: 'http://127.0.0.1:32123',
+        attempt: 1,
+        maxFixAttempts: 1,
+        label: 'Verify',
+      })
+    );
+    // the container restart + health wait sit between the two verify attempts
+    expect(restartNode).toHaveBeenCalledTimes(1);
+    expect(awaitNodeHealthy).toHaveBeenCalledWith('node-1', '/', 120_000);
+    // 3 execs: the failed verify, the passing re-verify, the report cat
+    expect(execInNode).toHaveBeenCalledTimes(3);
+    expect(outcome.status).toBe('done');
+    expect((outcome.output as { passed?: boolean }).passed).toBe(true);
+    expect((outcome.output as { report?: Record<string, unknown> }).report).toEqual({ failures: 0, total: 12 });
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification finished' });
+  });
+
+  it('a budget runs EXACTLY N fix cycles, then fails with "still failing after N fix run(s)"', async () => {
+    const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
+    const { sandboxes, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'AssertionError: still broken' }));
+    const config = { ...baseConfig, max_fix_attempts: 2 };
+    const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, config);
+
+    expect(outcome.status).toBe('failed');
+    expect((outcome.output as { passed?: boolean }).passed).toBe(false);
+    expect(outcome.reply).toContain('verification still failing after 2 fix run(s)');
+    expect(outcome.reply).toContain('AssertionError: still broken');
+    // exactly N fix cycles: fix runs 1 and 2, restart+health between attempts,
+    // 3 verify attempts in total (fail, fail, fail → exhausted)
+    expect(fix).toHaveBeenCalledTimes(2);
+    expect(restartNode).toHaveBeenCalledTimes(2);
+    expect(awaitNodeHealthy).toHaveBeenCalledTimes(2);
+    expect(execInNode).toHaveBeenCalledTimes(3);
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verify command failed' });
+  });
+
+  it('the budget persists in the progress artifact — a resume reads the spent count and never re-spends it', async () => {
+    const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
+    const { sandboxes, execInNode } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'boom' }));
+    const config = { ...baseConfig, max_fix_attempts: 2 };
+    const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
+
+    const first = await node.run(ctx, { task: 'T-1' }, config);
+    expect(first.status).toBe('failed');
+
+    // the spent budget is readable from the persisted progress meta
+    const progressMetas = ((support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
+      NodeSupport['saveArtifact']
+    >[])
+      .filter(([, , kind]) => kind === 'verify_progress')
+      .map(([, , , , meta]) => meta as { fixes?: number | null });
+    expect(progressMetas.length).toBeGreaterThan(0);
+    expect(progressMetas[progressMetas.length - 1]?.fixes).toBe(2);
+
+    // a resume that loads the last persisted progress starts at fixes=2: the
+    // first failed attempt exhausts the budget with NO new fix run
+    (support.latestArtifact as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      id: 'art_prog',
+      version: 9,
+      content: '',
+      meta: progressMetas[progressMetas.length - 1],
+    });
+    const resumeNode = makeNode(config, { support, sandboxes, worktrees, fixRunner });
+    const resumed = await resumeNode.run(ctx, { task: 'T-1' }, config);
+
+    expect(resumed.status).toBe('failed');
+    expect(resumed.reply).toContain('verification still failing after 2 fix run(s)');
+    expect(fix).toHaveBeenCalledTimes(2); // the resume added none
+  });
+
+  it('a RunSupersededError from a fix run ends the loop quietly — the node terminals without throwing', async () => {
+    const { support } = makeSupport();
+    const { fixRunner } = makeFixRunner(new RunSupersededError('node-1', 'cancelled', 'run-9'));
+    const { sandboxes, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'boom' }));
+    const config = { ...baseConfig, max_fix_attempts: 1 };
+    const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
+
+    // no throw: the loop ends quietly, echoing the node's current state
+    const outcome = await node.run(ctx, { task: 'T-1' }, config);
+
+    expect(outcome.status).toBe('cancelled');
+    expect(outcome.event).toBe('Verify superseded');
+    expect(outcome.reply).toBe('');
+    // the loop stopped at the fix step: no restart, no re-verify
+    expect(restartNode).not.toHaveBeenCalled();
+    expect(awaitNodeHealthy).not.toHaveBeenCalled();
+    expect(execInNode).toHaveBeenCalledTimes(1);
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification superseded' });
   });
 
   it('recover() is always manual with the retry reason', async () => {

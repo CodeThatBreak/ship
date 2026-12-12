@@ -81,7 +81,9 @@ const configSchemaKeys = (configSchema: z.ZodTypeAny): ReadonlySet<string> => {
 /**
  * template key → the owning kind's node def key (the refine-only templates
  * run on their kind's own def, so a gate there validates against that kind's
- * configSchema too).
+ * configSchema too). `verify_fix` maps to the DECLARATIVE verify kind — its
+ * defs resolve per template row, never a nodeRegistry builtin — so it is also
+ * listed in DECLARATIVE_OWNED_TEMPLATES below.
  */
 const TEMPLATE_DEF_KEYS: Record<string, string> = {
   plan: NODE_KEYS.PLAN,
@@ -89,9 +91,19 @@ const TEMPLATE_DEF_KEYS: Record<string, string> = {
   build: NODE_KEYS.BUILD,
   build_refine: NODE_KEYS.BUILD,
   pipeline_fix: NODE_KEYS.PIPELINE,
+  verify_fix: 'verify',
   review: NODE_KEYS.REVIEW,
   resolve: NODE_KEYS.RESOLVE,
 };
+
+/**
+ * Templates owned by a DECLARATIVE kind: their defs resolve per template row
+ * (`declarativeKindRegistry`), so `configSchemaOf` — which reaches defs
+ * through `nodeRegistry` — cannot reach them statically. They ship no gates
+ * (the shipped-gates test pins that), and the gate vocabulary check is the
+ * only configSchema consumer — skipped there, loud if a gate ever ships.
+ */
+const DECLARATIVE_OWNED_TEMPLATES: ReadonlySet<string> = new Set(['verify_fix']);
 
 /** The kinds whose templates ship id'd data blocks — def key, template key, shared constants. */
 const DATA_BLOCK_KINDS: readonly { defKey: string; templateKey: string; ids: readonly string[] }[] = [
@@ -193,6 +205,14 @@ describe('promptDataBlocks — run-data selection invariants (run-data-selection
     for (const [key, tpl] of Object.entries(DEFAULT_PROMPT_TEMPLATES)) {
       const defKey = TEMPLATE_DEF_KEYS[key];
       if (!defKey) throw new Error(`template ${key} has no owning node def in the registry map`);
+      if (DECLARATIVE_OWNED_TEMPLATES.has(key)) {
+        // no static configSchema exists to validate a gate key against — a
+        // declarative-owned template shipping one is a loud design need
+        if (tpl.internalBlocks.some(b => b.gate != null)) {
+          throw new Error(`template ${key} is owned by a declarative kind and ships a gate — no static configSchema to validate it against`);
+        }
+        continue;
+      }
       const configKeys = configSchemaKeys(configSchemaOf(defKey));
       const blockIds = new Set(iddIds(key));
       for (const block of tpl.internalBlocks) {

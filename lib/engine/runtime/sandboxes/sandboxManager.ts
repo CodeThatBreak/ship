@@ -141,6 +141,27 @@ export class SandboxManager {
     return this.store.forNode(nodeId);
   }
 
+  /**
+   * Wait for the node's sandbox to become healthy again (the fix loop's
+   * post-restart wait): resolve the row first — anything but a `running` row
+   * is a loud `not_found` — then poll the row's baseUrl with the SAME
+   * probe/deadline semantics provisioning uses (the one shared
+   * {@link awaitHealthy} implementation; no duplicated poll loop).
+   */
+  async awaitNodeHealthy(nodeId: string, healthPath: string, healthTimeoutMs: number): Promise<void> {
+    const row = await this.requireRunning(nodeId);
+    if (row.baseUrl == null) {
+      throw new SandboxError('not_found', `sandbox for node ${nodeId} has no base URL to health-probe`);
+    }
+    await this.awaitHealthy({
+      nodeId,
+      containerName: row.handle,
+      baseUrl: row.baseUrl,
+      healthPath,
+      healthTimeoutMs,
+    });
+  }
+
   // ── exec / logs / restart ───────────────────────────────────────────────────
 
   async execInNode(params: {

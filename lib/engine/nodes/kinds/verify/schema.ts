@@ -27,6 +27,10 @@ export const VerifyProgressSchema = z.object({
   deadlineAt: z.number().nullable(),
   /** the last lifecycle event line, surfaced on resume */
   lastEvent: z.string().nullable(),
+  /** the fix budget already spent (the GateProgress `fixes` precedent) —
+   *  persisted BEFORE each fix run so a restart mid-loop never re-spends it;
+   *  null only in pre-Phase-4 artifacts, read as 0 */
+  fixes: z.number().nullable().default(0),
 });
 export type VerifyProgress = z.infer<typeof VerifyProgressSchema>;
 
