@@ -124,6 +124,11 @@ export class ContractService {
         ? (row.config as Record<string, unknown>)
         : {};
     const mergedDef = { ...baseConfig, ...overrides };
+    // the def's prompt sections — the verify kind's verification template
+    // rides here so the drawer's Verification tab can prefill the brief and
+    // list its registry variables (the other declarative kinds are
+    // free-standing prompts and declare no sections)
+    const defPromptSections = promptSections(inst.promptSections);
     return Response.json({
       key: row.id,
       catalogKey,
@@ -133,6 +138,7 @@ export class ContractService {
       output: inst.outputContract(mergedDef),
       choices: inst.choices(mergedDef) ?? undefined,
       capabilities: inst.capabilities,
+      ...(defPromptSections.length ? { prompt: defPromptSections } : {}),
       config: {
         fields: inst.configFields,
         defaults: mergedDef,

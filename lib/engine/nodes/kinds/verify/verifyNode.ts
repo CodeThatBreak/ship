@@ -117,15 +117,15 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     {
       key: 'verify_model',
       label: 'Verify model',
-      type: 'text' as const,
+      type: 'string' as const,
       nullable: true,
-      help: "Agent mode: the verification agent's model (empty = the flow/default model)",
+      help: "The verification agent's model (empty = the flow/default model)",
     },
     {
       key: 'verify_prompt_body',
       label: 'Verification brief',
       type: 'text' as const,
-      help: "Agent mode: the verification agent's prompt body — what to verify and how strict. Empty = the default template body",
+      help: "The verification agent's prompt body — what to verify and how strict. Empty = the default template body",
     },
     { key: 'image', label: 'Image', type: 'text' as const, help: 'Docker image the repo runs in, e.g. "node:22"' },
     {
@@ -147,7 +147,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       key: 'verify_command',
       label: 'Verify command',
       type: 'text' as const,
-      help: 'runs inside the sandbox with the mapped input in $DEVFLOW_INPUT; write the report JSON to $DEVFLOW_OUTPUT. Ignored in agent mode.',
+      help: 'runs inside the sandbox with the mapped input in $DEVFLOW_INPUT; write the report JSON to $DEVFLOW_OUTPUT',
     },
     { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const, help: 'Agent mode usually needs more than the default — raise it.' },
     {

@@ -11,6 +11,7 @@ import { CONFIGURATOR_TAB, TAB_LABELS, useConfiguratorTabs } from './hooks/useCo
 import { buildVarGroups } from '../../variables/groupBuilders';
 import { InputsTab } from './components/InputsTab';
 import { PromptTab } from './components/PromptTab';
+import { VerificationTab } from './components/VerificationTab';
 import { TriggerTab } from './components/TriggerTab';
 import { ConfigTab } from './components/ConfigTab';
 import { StartContractEditor } from './components/contract/components/StartContractEditor';
@@ -159,6 +160,17 @@ export function NodeConfiguratorBody({
                 contract={contract}
                 varGroups={varGroups}
                 invalidRefs={invalidRefs}
+                onChange={emitChange}
+                registerPendingFlush={registerPendingFlush}
+              />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.VERIFICATION}>
+              <VerificationTab
+                node={node}
+                contract={contract}
+                varGroups={varGroups}
+                invalidRefs={invalidRefs}
+                templateId={templateId}
                 onChange={emitChange}
                 registerPendingFlush={registerPendingFlush}
               />

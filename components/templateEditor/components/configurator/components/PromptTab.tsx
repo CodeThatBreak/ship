@@ -22,7 +22,7 @@ import { isPipelineWatchMode } from '@/modules/pipelineConfig/pipelineMode';
 /** Typing in the prompt body writes the config this often post-quiet — the
  *  draft change re-keys the node's /api/contracts fetch, so per-keystroke
  *  writes would refetch the contract chaotically (and re-key the linter). */
-const PROMPT_WRITE_DEBOUNCE_MS = 500;
+export const PROMPT_WRITE_DEBOUNCE_MS = 500;
 
 export function PromptTab({
   node,

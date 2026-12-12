@@ -105,10 +105,12 @@ export interface NodeContract {
   /** decision nodes: the branch labels out-edges must carry (§4.3) */
   choices?: { label: string; description?: string; condition?: string }[];
   /**
-   * Built-ins only: the def's prompt templates as unrendered three-part
-   * sections (body / locked rules / locked output contract) — the Prompt
-   * tab's reference data. Absent for declarative kinds (their prompts are
-   * free-standing).
+   * The def's prompt templates as unrendered three-part sections (body /
+   * locked rules / locked output contract) — the prompt-editing surfaces'
+   * reference data. Built-ins ship one per owned template; declarative kinds
+   * are free-standing prompts except the verify kind, whose verification
+   * template (`verify_agent`) rides here so the Verification tab can prefill
+   * the brief and list its registry variables.
    */
   prompt?: {
     key: string;

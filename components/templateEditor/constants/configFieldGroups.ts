@@ -60,6 +60,16 @@ export interface ConfigFieldGroupDefinition {
   keys: readonly string[];
 }
 
+/** The verify kind's verification knobs — edited on the drawer's dedicated
+ *  Verification tab; the Settings tab hides the same keys. */
+export const VERIFICATION_FIELD_KEYS: readonly string[] = [
+  'verify_mode',
+  'verify_command',
+  'verify_model',
+  'verify_prompt_body',
+  'output_schema',
+];
+
 /** Related settings, ordered by the way authors configure each node kind. */
 export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigFieldGroupDefinition[]> = {
   [NODE_KIND.AGENT]: [
@@ -103,7 +113,7 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigField
       id: CONFIG_FIELD_GROUP.SANDBOX,
       keys: ['image', 'install_command', 'run_command', 'app_port', 'health_path', 'health_timeout_ms', 'timeout_ms'],
     },
-    { id: CONFIG_FIELD_GROUP.VERIFICATION, keys: ['verify_mode', 'verify_command', 'verify_model', 'verify_prompt_body', 'output_schema'] },
+    { id: CONFIG_FIELD_GROUP.VERIFICATION, keys: VERIFICATION_FIELD_KEYS },
     { id: CONFIG_FIELD_GROUP.ENVIRONMENT, keys: ['env'] },
     { id: CONFIG_FIELD_GROUP.RETRIES, keys: ['max_fix_attempts'] },
     { id: CONFIG_FIELD_GROUP.EFFECTS, keys: ['effects'] },

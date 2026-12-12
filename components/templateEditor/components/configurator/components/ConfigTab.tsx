@@ -15,7 +15,7 @@ import { Button } from '../../../../ui/button';
 import { settingsQueryOptions } from '../../../../settings/queries';
 import type { EditorNode, NodeContract } from '../../../types';
 import { groupConfigFields } from '../../../groupConfigFields';
-import { BUILTIN_CONFIG_KIND, CONFIG_FIELD_GROUP } from '../../../constants/configFieldGroups';
+import { BUILTIN_CONFIG_KIND, CONFIG_FIELD_GROUP, VERIFICATION_FIELD_KEYS } from '../../../constants/configFieldGroups';
 import { ConfigFieldRow } from './fields/components/ConfigFieldRow';
 import { ConfigFieldSection } from './fields/components/ConfigFieldSection';
 import { ConfigFieldsSkeleton } from './fields/components/ConfigFieldsSkeleton';
@@ -96,6 +96,13 @@ export function ConfigTab({
   // renders every knob the kind declares; values set here override the
   // catalog definition for this template instance
   if (!node.isBuiltin) {
+    // the verify kind's verification knobs live on the dedicated Verification
+    // tab (the brief edits as the prompt surface there) — hidden here alongside
+    // every kind's prompt fields
+    const hideFields =
+      node.kind === NODE_KIND.VERIFY
+        ? new Set([...promptEditorKeys, ...VERIFICATION_FIELD_KEYS])
+        : promptEditorKeys;
     return (
       <div className="grid gap-5">
         {inheritHint}
@@ -109,7 +116,7 @@ export function ConfigTab({
           varGroups={varGroups}
           invalidRefs={invalidRefs}
           templateId={templateId}
-          hideFields={promptEditorKeys}
+          hideFields={hideFields}
           bleedSections
           secretsNotice={noSecretsNotice}
           secretsNoticeGroupId={secretsNoticeGroupId}

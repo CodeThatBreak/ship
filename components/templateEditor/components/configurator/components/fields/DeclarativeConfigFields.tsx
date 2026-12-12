@@ -27,9 +27,10 @@ import {
   secretFields,
   secretRefFields,
   secretRefOptions,
+  verifyModeHiddenFields,
   writeConfig,
 } from '../../../../configFieldLogic';
-import { PromptSectionField } from '../prompt/PromptSectionField';
+import { PromptSectionField, type PromptTemplateSection } from '../prompt/PromptSectionField';
 import { EffectsConfigFields } from './components/EffectsConfigFields';
 import { httpResponseVarGroups } from '../../../../variables/groupBuilders';
 import type { VarGroup } from '../../../../variables/types';
@@ -62,6 +63,19 @@ export interface DeclarativeConfigFieldsProps {
   templateId?: string;
   /** field keys rendered elsewhere (the builder drawer's Prompt tab) */
   hideFields?: Set<string>;
+  /** field keys rendered HERE (the drawer's Verification tab) — everything
+   *  else drops, the inverse of `hideFields` */
+  onlyFields?: ReadonlySet<string>;
+  /** render the fields without their collapsible group sections (a host tab
+   *  that IS the group — the Verification tab) */
+  flat?: boolean;
+  /** the def's prompt template section (unrendered body / locked rules /
+   *  contract) — prefills the prompt editor and lists its registry variables */
+  promptSection?: PromptTemplateSection;
+  /** per-field write (the drawer's debounced prompt-write path) — when set,
+   *  every editor writes through it instead of the whole-config callback, so
+   *  the host applies functional patches against the latest node draft */
+  onFieldChange?: (key: string, v: unknown, extra?: Record<string, unknown>) => void;
   /** Extend section headers to the host surface edges (builder drawer only). */
   bleedSections?: boolean;
   /** Contextual empty state rendered inside the section that uses secrets. */
@@ -80,6 +94,10 @@ export function DeclarativeConfigFields({
   invalidRefs,
   templateId,
   hideFields,
+  onlyFields,
+  flat = false,
+  promptSection,
+  onFieldChange,
   bleedSections = false,
   secretsNotice,
   secretsNoticeGroupId,
@@ -100,6 +118,9 @@ export function DeclarativeConfigFields({
   // agent source, and the single global expression field is superseded by the
   // per-choice conditions edited inside the choices editor
   const decisionSource = kind === NODE_KIND.DECISION ? String(config.source ?? defaults.source ?? 'manual') : undefined;
+  // the verify kind's knobs are mode-relevant: the selected verify_mode decides
+  // which of the command/agent knobs render (the decision question's pattern)
+  const verifyMode = kind === NODE_KIND.VERIFY ? String(config.verify_mode ?? defaults.verify_mode ?? 'command') : undefined;
   const isHttp = kind === NODE_KIND.HTTP;
   // the builder drawer's Config tab: prompt fields moved to the Prompt tab —
   // the create/configure dialog (no tabs) still renders them inline below
@@ -111,11 +132,18 @@ export function DeclarativeConfigFields({
     )
     .filter(f => !(kind === NODE_KIND.DECISION && f.key === 'expression'))
     .filter(f => !(kind === NODE_KIND.DECISION && f.key === 'question') || decisionSource === 'agent')
-    .filter(f => !hidden.has(f.key));
+    .filter(f => !(verifyMode != null && verifyModeHiddenFields(verifyMode).has(f.key)))
+    .filter(f => !hidden.has(f.key))
+    .filter(f => !onlyFields || onlyFields.has(f.key));
   if (visibleFields.length === 0) {
     return <p className="text-muted-foreground text-[13px]">This node has no settings.</p>;
   }
   const groups = groupConfigFields(kind, visibleFields);
+
+  // the per-field writer: the debounced host path (functional patches against
+  // the latest draft) when provided, the whole-config path otherwise
+  const writeField = (f: ContractField, v: unknown, extra?: Record<string, unknown>) =>
+    onFieldChange ? onFieldChange(f.key, v, extra) : onConfigChange(writeConfig(config, f.key, v, extra));
 
   // One renderer for every group; only the placement changes.
   const renderField = (f: ContractField) => {
@@ -126,24 +154,27 @@ export function DeclarativeConfigFields({
       return (
         <EffectsConfigFields
           key={f.key}
+          kind={kind}
           field={f}
           value={config[f.key]}
-          onChange={next => onConfigChange(writeConfig(config, f.key, next))}
+          onChange={next => writeField(f, next)}
         />
       );
     }
     if (promptEditorKeys.has(f.key)) {
       // the prompt surface: body + everything in one — declarative
-      // prompts have no locked blocks yet
+      // prompts have no locked blocks yet (the verify kind's brief does,
+      // via its contract's prompt section)
       return (
         <PromptSectionField
           key={f.key}
           field={f}
           value={config[f.key]}
           defaultValue={defaults[f.key]}
+          section={promptSection}
           varGroups={f.key === 'response_map' ? httpResponseVarGroups() : varGroups}
           invalidRefs={invalidRefs}
-          onBodyChange={(v, extra) => onConfigChange(writeConfig(config, f.key, v, extra))}
+          onBodyChange={(v, extra) => writeField(f, v, extra)}
         />
       );
     }
@@ -165,10 +196,15 @@ export function DeclarativeConfigFields({
         }
         invalidRefs={invalidRefs}
         templateId={templateId}
-        onChange={(v, extra) => onConfigChange(writeConfig(config, f.key, v, extra))}
+        onChange={(v, extra) => writeField(f, v, extra)}
       />
     );
   };
+
+  if (flat) {
+    // the host tab IS the group — no collapsible section wrappers
+    return <div className="grid gap-5">{groups.flatMap(group => group.fields.map(renderField))}</div>;
+  }
 
   return (
     <div className="grid">
