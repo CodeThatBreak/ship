@@ -78,7 +78,7 @@ Clones and worktrees never share a directory — the sweep distinguishes them by
 
 ## Worktree setup and dependency policy
 
-`WorktreeSetup` (`lib/git/worktreeSetup.ts`) prepares a fresh worktree for an agent run as an ordered, time-bounded pipeline; every step failure is non-fatal (`{ ok: false, error }` — the engine surfaces it on the agent's prompt for self-repair):
+`WorktreeSetup` (`lib/git/worktrees/setup/worktreeSetup.ts`) prepares a fresh worktree for an agent run as an ordered, time-bounded pipeline; every step failure is non-fatal (`{ ok: false, error }` — the engine surfaces it on the agent's prompt for self-repair):
 
 1. **Shared dirs** — per-repo `shared_dirs` symlinked hub → worktree (relative links, never shadowing existing paths; `node_modules` and `.git` segments and `..` traversal are rejected by `normalizeSharedDirSpec`).
 2. **Config sync** — untracked config **copied, never symlinked** (default globs `.env*`, `*.rc` from `DEFAULT_SYNC_GLOBS` when `sync_paths` is unset; an explicitly empty `sync_paths` disables sync), never clobbering tracked files.
@@ -128,7 +128,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------ |
 | `gitCommandExecutor`            | `lib/git/commandExecutor/gitCommandExecutor.ts`                           | Bounded git exec                                       |
 | `worktrees`            | `lib/git/worktrees/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
-| `worktreeSetup`        | `lib/git/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
+| `worktreeSetup`        | `lib/git/worktrees/setup/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
 | `depPolicies`          | `lib/git/depPolicy/depPolicyResolver.ts`                     | Dependency-policy resolution                           |
 | `localGit`             | `lib/git/local/localGit.ts`                               | Clones, branch diffs, `localBranchState`, `pushBranch` |
 | `worktreeManager`      | `lib/engine/runtime/worktreeLifecycle.ts`        | Flow binding, crash-safe removal, sweep                |
@@ -150,7 +150,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | Bounded exec + timeouts  | `lib/git/commandExecutor/gitCommandExecutor.ts`                                                                                                          |
 | Worktree mechanics       | `lib/git/worktrees/worktrees.ts`                                                                                                            |
-| Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy/`                                                                                |
+| Setup pipeline           | `lib/git/worktrees/setup/worktreeSetup.ts`, `lib/git/depPolicy/`                                                                                |
 | Clones / diffs / push    | `lib/git/local/localGit.ts`                                                                                                                |
 | Workspace layout         | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`)                                                                    |
 | Base refs / branch names | `lib/git/baseRef.ts`, `lib/git/branchNameValidator.ts`                                                                            |

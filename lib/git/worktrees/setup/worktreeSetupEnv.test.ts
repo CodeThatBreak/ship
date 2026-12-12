@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { runCommand } from './worktreeSetup';
+import { runCommand } from './utils/runCommand';
 
 /**
  * runCommand's environment, separately from worktreeSetup.test.ts (which

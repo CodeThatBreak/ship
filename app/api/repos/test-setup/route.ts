@@ -3,8 +3,8 @@ import { parseJson } from '@/lib/http/parse';
 import { repoTestSetupBodySchema } from '@/lib/schemas/repo';
 import { config } from '../../../../lib/config';
 import type { RepoDepOverrides } from '../../../../lib/git/depPolicy/types';
-import { worktreeSetup } from '../../../../lib/git/worktreeSetup';
-import type { WorktreeSetupProbeResult } from '../../../../lib/git/worktreeSetup';
+import { worktreeSetup } from '../../../../lib/git/worktrees/setup/worktreeSetup';
+import type { WorktreeSetupProbeResult } from '../../../../lib/git/worktrees/setup/types/index';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';

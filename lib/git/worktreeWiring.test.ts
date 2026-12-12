@@ -8,7 +8,14 @@ describe('worktree wiring tripwires', () => {
       'depPolicy/depPolicyResolver.ts',
       'depPolicy/ecosystem/ecosystemRule.ts',
       'depPolicy/ecosystem/nodeRule.ts',
-      'worktreeSetup.ts',
+      'worktrees/setup/worktreeSetup.ts',
+      'worktrees/setup/step/setupStep.ts',
+      'worktrees/setup/step/sharedDirs/index.ts',
+      'worktrees/setup/step/configSync/index.ts',
+      'worktrees/setup/step/cacheCopy/index.ts',
+      'worktrees/setup/step/depPolicy/index.ts',
+      'worktrees/setup/step/depPolicy/runners/depStrategyRunner.ts',
+      'worktrees/setup/step/setupCommand/index.ts',
     ]) {
       const src = fs.readFileSync(new URL(`./${file}`, import.meta.url), 'utf8');
       expect(/from\s+["'].*(\.\.\/db|\.\.\/engine|@\/)/.test(src)).toBe(false);

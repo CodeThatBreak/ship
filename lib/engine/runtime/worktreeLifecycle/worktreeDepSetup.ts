@@ -3,7 +3,7 @@ import 'server-only';
 import { db, type Repo } from '../../../db/app';
 import { depPolicies } from '../../../git/depPolicy/depPolicyResolver';
 import type { RepoDepOverrides } from '../../../git/depPolicy/types';
-import { worktreeSetup } from '../../../git/worktreeSetup';
+import { worktreeSetup } from '../../../git/worktrees/setup/worktreeSetup';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { WorktreeActivity } from './worktreeActivity';
 

@@ -2,7 +2,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { afterEach, describe, expect, it } from 'vitest';
-import { normalizeSharedDirSpec, sharedDirPaths } from './worktreeSetup';
+import { normalizeSharedDirSpec, sharedDirPaths } from './sharedDirSpec';
 
 describe('shared_dirs path containment', () => {
   const tmpDirs: string[] = [];
