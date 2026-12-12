@@ -9,6 +9,12 @@ export const REPO_BADGE = {
   LOCAL_MISSING: 'path missing',
 } as const;
 
+/** Which dialog the repositories overlay shows (see `RepositoriesDialogState`). */
+export const REPOSITORIES_DIALOG_KIND = {
+  EDITOR: 'editor',
+  DELETE: 'delete',
+} as const;
+
 /** Modal titles for the add / edit forms. */
 export const REPO_MODAL_TITLE = {
   ADD: 'Add repo',
