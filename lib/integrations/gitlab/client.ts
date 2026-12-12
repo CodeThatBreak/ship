@@ -156,11 +156,16 @@ export class GitLabClient {
 
   async createMR(
     projectPath: string,
-    input: { source_branch: string; target_branch: string; title: string; description?: string }
+    input: { source_branch: string; target_branch: string; title: string; description?: string; labels?: string[] }
   ): Promise<MergeRequest> {
     return this.api(`/projects/${projectPath}/merge_requests`, {
       method: 'POST',
-      body: JSON.stringify({ ...input, remove_source_branch: false }),
+      // GitLab takes labels as a comma-separated string; absent = no labels param
+      body: JSON.stringify({
+        ...input,
+        ...(input.labels?.length ? { labels: input.labels.join(',') } : {}),
+        remove_source_branch: false,
+      }),
     });
   }
 
@@ -295,11 +300,16 @@ export class GitLabService {
     return this.instances.get(id);
   }
 
-  async addInstance(input: { name?: string | null; baseUrl: string; token: string }): Promise<GitLabInstance> {
+  async addInstance(input: {
+    name?: string | null;
+    baseUrl: string;
+    token: string;
+    labels?: string[];
+  }): Promise<GitLabInstance> {
     return this.instances.add(input);
   }
 
-  async updateInstance(id: string, input: { name?: string | null; baseUrl: string; token: string }): Promise<void> {
+  async updateInstance(id: string, input: { name?: string | null; baseUrl: string; token: string; labels?: string[] }): Promise<void> {
     await this.instances.update(id, input);
   }
 

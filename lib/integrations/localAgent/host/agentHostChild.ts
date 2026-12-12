@@ -20,7 +20,15 @@ const errorMessage = (e: unknown): string => (e instanceof Error ? e.message : S
  * `process.send`/`process.on("message")`/`process.exit` adapters.
  */
 export interface AgentHostChildPort {
-  post(message: AgentHostChildMessage): void;
+  /**
+   * Posts a message, resolving only once it has been handed off to the IPC
+   * channel (never rejects — an undeliverable message resolves anyway so the
+   * child can always reach `exit`). The exit-race guarantee: `exit` must
+   * never outrun the flush of a terminal message (`started`, `result`,
+   * `error`), or the parent sees the child exit with no result and fails the
+   * run with `AgentHostExitError` even though the run finished cleanly.
+   */
+  post(message: AgentHostChildMessage): Promise<void>;
   onParentMessage(handler: (raw: unknown) => void): void;
   onDisconnect(handler: () => void): void;
   exit(code: number): void;
@@ -75,7 +83,10 @@ const sendOpts = (msg: AgentHostStartMessage) => ({
  * agent, issues the first send, posts `started` BEFORE consuming the run's
  * stream (the ordering the parent's per-run buffer relies on), forwards every
  * SDK message as an `event`, posts the terminal `result`, closes the agent,
- * and exits. Failures post `error` — before `started` that rejects the
+ * and exits. Terminal posts are awaited to the channel before exiting — a
+ * bare `process.exit` can race the IPC flush and drop the message, which the
+ * parent reports as `AgentHostExitError` despite a clean run. Failures post
+ * `error` — before `started` that rejects the
  * parent's createRun, after it the parent's streamRun. On `cancel` it cancels
  * the SDK run; on `disconnect` (the parent died) it cancels and exits so no
  * orphaned agent keeps editing files.
@@ -83,13 +94,15 @@ const sendOpts = (msg: AgentHostStartMessage) => ({
 export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildSdk): void => {
   let activeRun: Run | null = null;
 
-  // one child = one run: every dispatched SDK message becomes one IPC event
+  // one child = one run: every dispatched SDK message becomes one IPC event.
+  // Streamed events are fire-and-forget — the run keeps running after each,
+  // so their flush has runway; only terminal posts are awaited (see `post`).
   const callbacks: StreamCallbacks = {
-    onStatus: status => port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'status', status } }),
-    onAssistant: text => port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'assistant', text } }),
-    onThinking: text => port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'thinking', text } }),
+    onStatus: status => void port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'status', status } }),
+    onAssistant: text => void port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'assistant', text } }),
+    onThinking: text => void port.post({ kind: AGENT_HOST_MESSAGE_KINDS.EVENT, event: { type: 'thinking', text } }),
     onTool: (name, status, args, callId, extra) =>
-      port.post({
+      void port.post({
         kind: AGENT_HOST_MESSAGE_KINDS.EVENT,
         event: { type: 'tool', name, status, args, callId, result: extra?.result, truncated: extra?.truncated },
       }),
@@ -107,14 +120,16 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
       try {
         const run = await agent.send(msg.prompt, sendOpts(msg));
         activeRun = run;
-        port.post({ kind: AGENT_HOST_MESSAGE_KINDS.STARTED, agentId: agent.agentId, runId: run.id });
+        await port.post({ kind: AGENT_HOST_MESSAGE_KINDS.STARTED, agentId: agent.agentId, runId: run.id });
         const done = run.wait();
         try {
           callbacks.onStatus?.('RUNNING');
           for await (const m of run.stream()) {
             dispatchSdkMessage(m, callbacks);
           }
-          port.post({ kind: AGENT_HOST_MESSAGE_KINDS.RESULT, result: await done });
+          // the exit-race guarantee: flush the result before the child can
+          // exit — a dropped RESULT surfaces as AgentHostExitError upstream
+          await port.post({ kind: AGENT_HOST_MESSAGE_KINDS.RESULT, result: await done });
           exitCode = 0;
         } finally {
           // observe the wait promise so a late rejection after a stream error
@@ -129,7 +144,7 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
     } catch (e) {
       // before `started` this rejects the parent's createRun; after it, the
       // parent's streamRun
-      port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: errorMessage(e) });
+      await port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: errorMessage(e) });
       exitCode = 1;
     }
     port.exit(exitCode);
@@ -140,14 +155,14 @@ export const runAgentHostChild = (port: AgentHostChildPort, sdk: AgentHostChildS
     try {
       msg = parseAgentHostParentMessage(raw);
     } catch (e) {
-      port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: errorMessage(e) });
-      port.exit(1);
+      void port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: errorMessage(e) }).then(() => port.exit(1));
       return;
     }
     if (msg.kind === AGENT_HOST_MESSAGE_KINDS.START) {
       if (activeRun) {
-        port.post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: 'start received while a run is already active' });
-        port.exit(1);
+        void port
+          .post({ kind: AGENT_HOST_MESSAGE_KINDS.ERROR, message: 'start received while a run is already active' })
+          .then(() => port.exit(1));
         return;
       }
       void handleStart(msg);

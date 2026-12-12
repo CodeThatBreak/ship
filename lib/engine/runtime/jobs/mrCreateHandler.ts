@@ -65,6 +65,7 @@ export class MrCreateHandler {
         emitNodeKey: p.emitNodeKey,
         gateKey: p.gateKey,
         reviewKey: p.reviewKey,
+        labels: p.labels,
         skipGateReviewReset: p.skipGateReviewReset,
         runFix: (attempt, error) => this.runFix(target, attempt, error),
         onPersist: async tx => {

@@ -72,6 +72,8 @@ export const mrCreatePayloadSchema = z.object({
   skipGateReviewReset: z.boolean().optional(),
   maxCommitFixAttempts: z.number().int().positive().optional(),
   approvalRequired: z.boolean().optional(),
+  /** node-configured MR labels (enqueue-time snapshot); absent = none */
+  labels: z.array(z.string()).optional(),
 });
 
 export type MrCreatePayload = z.infer<typeof mrCreatePayloadSchema>;

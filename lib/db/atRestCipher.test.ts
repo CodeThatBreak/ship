@@ -43,6 +43,7 @@ describe('GitLabInstanceStore at rest', () => {
         id: inst.id,
         name: 'corp',
         baseUrl: 'https://gitlab.example.com',
+        labels: [],
         createdAt: inst.createdAt,
       },
     ]);

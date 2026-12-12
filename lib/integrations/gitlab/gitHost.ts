@@ -134,7 +134,9 @@ function mapJobs(jobs: { id: number; name: string; status: string; when?: string
 class GitLabHostClient implements GitHostClient {
   constructor(
     private readonly raw: GitLabClient,
-    private readonly projectPath: string
+    private readonly projectPath: string,
+    /** the owning instance's default labels — merged under request labels */
+    private readonly defaultLabels: readonly string[]
   ) {}
 
   getChangeRequest(crNumber: number): Promise<ChangeRequest> {
@@ -142,12 +144,15 @@ class GitLabHostClient implements GitHostClient {
   }
 
   createChangeRequest(input: CreateChangeRequestInput): Promise<ChangeRequest> {
+    // instance defaults first, request labels appended — deduped, order-stable
+    const labels = [...new Set([...this.defaultLabels, ...(input.labels ?? [])])];
     return this.raw
       .createMR(this.projectPath, {
         source_branch: input.sourceBranch,
         target_branch: input.targetBranch,
         title: input.title,
         description: input.description,
+        ...(labels.length ? { labels } : {}),
       })
       .then(mapChangeRequest);
   }
@@ -271,7 +276,12 @@ export class GitLabHostService implements GitHostService {
   }
 
   async clientForRepo(repoUrl: string): Promise<GitHostClient> {
-    return new GitLabHostClient(await this.gitlab.clientFor(repoUrl), this.gitlab.projectPathFromUrl(repoUrl));
+    const instance = await this.gitlab.instanceForRepo(repoUrl);
+    return new GitLabHostClient(
+      await this.gitlab.clientFor(repoUrl),
+      this.gitlab.projectPathFromUrl(repoUrl),
+      instance.labels
+    );
   }
 
   async authedCloneUrl(repoUrl: string): Promise<string> {
@@ -312,24 +322,40 @@ export class GitLabHostService implements GitHostService {
 
   async instances(): Promise<HostInstance[]> {
     const list = await this.gitlab.listInstances();
-    return list.map(({ id, name, baseUrl }) => ({
+    return list.map(({ id, name, baseUrl, labels }) => ({
       id,
       name,
       baseUrl,
       tokenMasked: '••••',
+      defaultLabels: labels,
     }));
   }
 
-  async addInstance(input: { name?: string | null; baseUrl: string; token: string }): Promise<HostInstance> {
+  async addInstance(input: {
+    name?: string | null;
+    baseUrl: string;
+    token: string;
+    labels?: string[];
+  }): Promise<HostInstance> {
     const inst = await this.gitlab.addInstance({
       name: input.name ?? undefined,
       baseUrl: input.baseUrl,
       token: input.token,
+      labels: input.labels,
     });
-    return { id: inst.id, name: inst.name, baseUrl: inst.baseUrl, tokenMasked: maskToken(inst.token) };
+    return {
+      id: inst.id,
+      name: inst.name,
+      baseUrl: inst.baseUrl,
+      tokenMasked: maskToken(inst.token),
+      defaultLabels: inst.labels,
+    };
   }
 
-  async updateInstance(id: string, input: { name?: string | null; baseUrl?: string; token?: string }): Promise<void> {
+  async updateInstance(
+    id: string,
+    input: { name?: string | null; baseUrl?: string; token?: string; labels?: string[] }
+  ): Promise<void> {
     const existing = await this.gitlab.getInstance(id);
     if (!existing) throw new NotFoundError('host instance', id);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
@@ -340,6 +366,7 @@ export class GitLabHostService implements GitHostService {
       baseUrl: input.baseUrl ?? existing.baseUrl,
       // blank token = keep the stored one
       token: input.token || existing.token,
+      labels: input.labels,
     });
   }
 

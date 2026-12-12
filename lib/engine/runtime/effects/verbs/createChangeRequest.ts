@@ -14,6 +14,8 @@ import { mrCreateDedupKey } from '../../jobs/utils/jobDedupKeys';
 import type { EffectVerb } from '../constants/effectVerbs';
 import type { VerbCtx } from './types/verbDescriptor';
 import { EffectContractViolation } from './effectContractViolation';
+import { configLabels } from '../../../templates/nodeConfig';
+import { MR_LABELS } from '../../../constants/mrLabels';
 
 /**
  * The `create_change_request` verb (task 11, design §4.2 — findings A4/F2):
@@ -54,7 +56,10 @@ export class CreateChangeRequest {
     /** the fact vocabulary read model (branch facts live in branch rows) */
     private readonly facts: Pick<FactStore, 'branchFacts'>,
     /** the typed event emission primitive (the feed's contract-violation kind) */
-    private readonly events: Pick<TransitionEvents, 'emit'>
+    private readonly events: Pick<TransitionEvents, 'emit'>,
+    /** the dispatching node's effective config (call-time resolved) — the
+     *  `mr_labels` knob's source for this verb's MR creation */
+    private readonly configOf: (flowId: string, nodeKey: string) => Promise<Record<string, unknown>>
   ) {}
 
   /** Run the verb. Returns `true` when the MR actually landed (or was
@@ -62,6 +67,7 @@ export class CreateChangeRequest {
    *  `false` when another live intent already owns the creation. */
   async run(ctx: VerbCtx): Promise<boolean> {
     const branch = await this.targetBranch(ctx);
+    const labels = configLabels(await this.configOf(ctx.flowId, ctx.nodeKey), MR_LABELS.CONFIG_KEY);
     const jobs = new JobQueue();
     // write-ahead journal (Invariant 7): the intent exists before any host
     // I/O, deduped per branch target — a retried approve re-enqueues into
@@ -78,6 +84,7 @@ export class CreateChangeRequest {
         // a declarative effect does not own the built-in gate/review
         // handbacks — the effect's follow-on is the template edge walk
         skipGateReviewReset: true,
+        ...(labels.length ? { labels } : {}),
       },
     });
     // A prior attempt may have failed the push (or host create) and left its
@@ -92,6 +99,7 @@ export class CreateChangeRequest {
     try {
       await this.mr.create(await this.ctxOf(ctx.flowId), branch, {
         emitNodeKey: ctx.nodeKey,
+        ...(labels.length ? { labels } : {}),
         skipGateReviewReset: true,
         // the MR rows' persist and the journal job's completion land in ONE
         // transaction (the service's own contract) — a crash cannot split

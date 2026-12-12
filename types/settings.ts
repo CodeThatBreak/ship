@@ -5,6 +5,10 @@ export type InstanceRow = {
   baseUrl: string;
   email?: string;
   tokenMasked: string;
+  /** git hosts only: labels auto-applied to every MR the instance creates */
+  labels?: string[];
+  /** git hosts only: same list under the host API's field name (`defaultLabels`) */
+  defaultLabels?: string[];
 };
 
 /** One registered git host and its connected instances (GET /api/git-hosts). */

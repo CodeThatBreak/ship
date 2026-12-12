@@ -48,6 +48,20 @@ async function createInstance(
   return requireCreatedInstance(body);
 }
 
+async function updateInstance(
+  surface: InstanceSurface,
+  kind: string,
+  id: string,
+  payload: Record<string, unknown>
+): Promise<void> {
+  const res = await apiFetch(instancesUrl(surface, kind, id), {
+    method: 'PATCH',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+  if (!res.ok) throw await readError(res, FAILED_ACTION.SAVE);
+}
+
 async function deleteInstance(surface: InstanceSurface, kind: string, id: string): Promise<void> {
   const res = await apiFetch(instancesUrl(surface, kind, id), { method: 'DELETE' });
   if (!res.ok) throw await readError(res, FAILED_ACTION.REMOVE);
@@ -98,6 +112,23 @@ export function useConnectInstance(surface: InstanceSurface, kind: string) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (payload: Record<string, unknown>) => createInstance(surface, kind, payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.integrations.instances(surface, kind),
+      });
+      await Promise.all(
+        integrationStatusInvalidations(surface).map(queryKey => queryClient.invalidateQueries({ queryKey }))
+      );
+    },
+  });
+}
+
+/** Edit an instance (label, URL, credentials, MR labels) and refresh the list. */
+export function useUpdateInstance(surface: InstanceSurface, kind: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, payload }: { id: string; payload: Record<string, unknown> }) =>
+      updateInstance(surface, kind, id, payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: queryKeys.integrations.instances(surface, kind),

@@ -10,6 +10,7 @@ import { TasksOverlay } from './components/TasksOverlay';
 import { useTasksViewState } from './hooks/useTasksViewState';
 import { taskColumns } from './utils/taskColumns';
 import { buildTaskFilterGroups } from './utils/taskFilterGroups';
+import { TASK_GROUP_OPTIONS } from './utils/taskGroupOptions';
 import { flattenTaskRows } from './utils/taskRows';
 import { tasksTableError } from './utils/tasksTableError';
 import type { TaskTableRow } from './types';
@@ -52,12 +53,24 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
     text,
     buildTarget,
     collapsedKeys,
+    groupByIds,
+    showEmptyGroups,
+    collapsedGroupIds,
     onAction,
   } = useTasksViewState();
 
   const columns = useMemo(() => taskColumns(onAction, collapsedKeys), [onAction, collapsedKeys]);
   const rows = useMemo(() => flattenTaskRows(tasks, collapsedKeys), [tasks, collapsedKeys]);
   const filterGroups = useMemo(() => buildTaskFilterGroups({ providers, filters }), [providers, filters]);
+  const grouping = useMemo(
+    () => ({
+      options: TASK_GROUP_OPTIONS,
+      selectedIds: groupByIds,
+      collapsedIds: collapsedGroupIds,
+      showEmptyGroups,
+    }),
+    [groupByIds, collapsedGroupIds, showEmptyGroups]
+  );
 
   const feedError = staleError ?? refreshError ?? queryError;
   const error = useMemo(
@@ -89,6 +102,7 @@ export function TasksView({ providers, repos, defaultMode, templates, defaultTem
         columns={columns}
         rows={rows}
         getRowId={getTaskRowId}
+        grouping={grouping}
         loading={loading}
         error={error}
         emptyMessage={feedError ? `Failed to load tasks: ${feedError}` : TASKS_VIEW_EMPTY_MESSAGE}

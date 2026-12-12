@@ -4,7 +4,8 @@ import { NODE_KEYS } from '../../constants/nodeKeys';
 import { NODE_STATUS } from '../../constants/nodeStatus';
 import { NotFoundError, ValidationError } from '../../../errors';
 import { TRIGGER_SOURCE } from '../../runtime/triggers/constants/triggerSources';
-import { configNumber } from '../../templates/nodeConfig';
+import { configLabels, configNumber } from '../../templates/nodeConfig';
+import { MR_LABELS } from '../../constants/mrLabels';
 import type { CommitError } from '../kinds/mergeRequest/mergeRequestExports';
 import { JobQueue } from '../../runtime/jobs/jobQueue';
 import { MrCreateHandler } from '../../runtime/jobs/mrCreateHandler';
@@ -69,7 +70,9 @@ export class SdlcChain {
     this.host.bg(flowId, null, async () => {
       const gate = await this.host.gateKey(flowId);
       const reviewKey = await this.host.keyOfRole(flowId, NODE_KEYS.REVIEW);
-      const maxAttempts = configNumber(await this.host.nodeConfigFor(flowId, buildKey), 'max_commit_fix_attempts', 2);
+      const cfg = await this.host.nodeConfigFor(flowId, buildKey);
+      const maxAttempts = configNumber(cfg, 'max_commit_fix_attempts', 2);
+      const mrLabels = configLabels(cfg, MR_LABELS.CONFIG_KEY);
       const approvalRequired = await this.host.requiresApproval(flowId, buildKey);
       const jobs = new JobQueue();
       const outcome = await this.dispatchJournaledMrCreate(
@@ -79,6 +82,7 @@ export class SdlcChain {
         reviewKey,
         maxAttempts,
         approvalRequired,
+        mrLabels,
         jobs
       );
       if (outcome == null) return;
@@ -99,6 +103,7 @@ export class SdlcChain {
     reviewKey: string | null,
     maxAttempts: number,
     approvalRequired: boolean,
+    mrLabels: string[],
     jobs: JobQueue
   ): Promise<ChangeRequest | null> {
     // C4 (build-standalone-flows.md): the build's recorded input carries the
@@ -121,6 +126,7 @@ export class SdlcChain {
         // only a resolved non-empty name rides the payload — the SDLC path's
         // payload shape is untouched
         ...(branchName ? { branchName } : {}),
+        ...(mrLabels.length ? { labels: mrLabels } : {}),
       },
     });
     if (deduplicated) return null;

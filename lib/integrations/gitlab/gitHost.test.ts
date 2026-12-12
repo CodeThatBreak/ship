@@ -8,6 +8,7 @@ const instanceFixture = {
   name: null,
   baseUrl: 'https://gitlab.example.com',
   token: 'secret-token',
+  labels: [] as string[],
   createdAt: '2026-01-01T00:00:00.000Z',
 };
 
@@ -82,6 +83,7 @@ describe('GitLabHostService', () => {
   });
 
   it('replyToComment posts to the thread and normalizes the note to the gl_ id scheme', async () => {
+    vi.mocked(gitlab.instanceForRepo).mockResolvedValue(instanceFixture);
     vi.mocked(gitlab.clientFor).mockResolvedValue({
       createMRDiscussionNote: vi.fn().mockResolvedValue({
         id: 123,
@@ -99,6 +101,63 @@ describe('GitLabHostService', () => {
       author: 'ai',
       createdAt: '2026-11-04T00:00:00.000Z',
     });
+  });
+
+  it('createChangeRequest merges the instance default labels under the request labels', async () => {
+    vi.mocked(gitlab.instanceForRepo).mockResolvedValue({ ...instanceFixture, labels: ['devflow', 'auto'] });
+    const createMR = vi.fn().mockResolvedValue({
+      id: 1,
+      iid: 9,
+      title: 't',
+      state: 'opened',
+      web_url: 'https://gitlab.example.com/g/r/-/merge_requests/9',
+      source_branch: 'feat/x',
+      target_branch: 'main',
+      sha: 'sha_1',
+      head_pipeline: null,
+      project_id: 1,
+    });
+    vi.mocked(gitlab.clientFor).mockResolvedValue({ createMR } as unknown as GitLabClient);
+
+    const cr = await service.createChangeRequest('https://gitlab.example.com/group/repo', {
+      sourceBranch: 'feat/x',
+      targetBranch: 'main',
+      title: 't',
+      // request labels append after the defaults; duplicates collapse
+      labels: ['auto', 'needs-review'],
+    });
+
+    expect(cr.number).toBe(9);
+    expect(createMR).toHaveBeenCalledWith(
+      'group/repo',
+      expect.objectContaining({ labels: ['devflow', 'auto', 'needs-review'] })
+    );
+  });
+
+  it('createChangeRequest omits the labels param when neither the instance nor the request carries labels', async () => {
+    vi.mocked(gitlab.instanceForRepo).mockResolvedValue(instanceFixture);
+    const createMR = vi.fn().mockResolvedValue({
+      id: 1,
+      iid: 10,
+      title: 't',
+      state: 'opened',
+      web_url: 'https://gitlab.example.com/g/r/-/merge_requests/10',
+      source_branch: 'feat/y',
+      target_branch: 'main',
+      sha: 'sha_1',
+      head_pipeline: null,
+      project_id: 1,
+    });
+    vi.mocked(gitlab.clientFor).mockResolvedValue({ createMR } as unknown as GitLabClient);
+
+    await service.createChangeRequest('https://gitlab.example.com/group/repo', {
+      sourceBranch: 'feat/y',
+      targetBranch: 'main',
+      title: 't',
+    });
+
+    const input = createMR.mock.calls[0]?.[1] as Record<string, unknown>;
+    expect(input).not.toHaveProperty('labels');
   });
 
   describe('verifyWebhook', () => {

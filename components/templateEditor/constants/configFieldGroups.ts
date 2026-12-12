@@ -22,6 +22,7 @@ export const CONFIG_FIELD_GROUP = {
   SCRIPT: 'script',
   ENVIRONMENT: 'environment',
   GIT: 'git',
+  MERGE_REQUEST: 'mergeRequest',
   CI_BEHAVIOR: 'ciBehavior',
   RETRIES: 'retries',
   REVIEW_OUTPUT: 'reviewOutput',
@@ -43,6 +44,7 @@ export const CONFIG_FIELD_GROUP_LABELS: Record<ConfigFieldGroupId, string> = {
   [CONFIG_FIELD_GROUP.SCRIPT]: 'Script & runtime',
   [CONFIG_FIELD_GROUP.ENVIRONMENT]: 'Environment',
   [CONFIG_FIELD_GROUP.GIT]: 'Git behavior',
+  [CONFIG_FIELD_GROUP.MERGE_REQUEST]: 'Merge request',
   [CONFIG_FIELD_GROUP.CI_BEHAVIOR]: 'CI behavior',
   [CONFIG_FIELD_GROUP.RETRIES]: 'Retries',
   [CONFIG_FIELD_GROUP.REVIEW_OUTPUT]: 'Review output',
@@ -97,6 +99,7 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigField
     { id: CONFIG_FIELD_GROUP.GIT, keys: ['branch_pattern'] },
     { id: CONFIG_FIELD_GROUP.RETRIES, keys: ['max_commit_fix_attempts'] },
     { id: CONFIG_FIELD_GROUP.TOOLS, keys: ['mcp_sources'] },
+    { id: CONFIG_FIELD_GROUP.MERGE_REQUEST, keys: ['mr_labels'] },
   ],
   [BUILTIN_CONFIG_KIND.PIPELINE]: [
     {

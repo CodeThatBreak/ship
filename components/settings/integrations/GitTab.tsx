@@ -6,8 +6,10 @@ import { INSTANCE_SURFACE, PROVIDER_KIND } from './constants/providers';
 import { useConnectForm } from './hooks/useConnectForm';
 import { useRecordTestResult, testResultKey, useTestResults } from './hooks/useTestResults';
 import { useConnectInstance, useInstances, useRemoveInstance, useTestInstance } from './hooks/useInstances';
+import { parseLabels } from './utils/parseLabels';
 import { ConnectEmpty } from './components/connect/ConnectEmpty';
 import { ConnectModal } from './components/connect/ConnectModal';
+import { EditInstanceModal } from './components/instances/editInstance/EditInstanceModal';
 import { InstanceCard } from './components/instances/InstanceCard';
 import { InstanceList } from './components/instances/InstanceList';
 import { GitConnectFields } from './components/connect/GitConnectFields';
@@ -17,6 +19,7 @@ import type { TabProps } from './types';
 
 export function GitTab({ open, onOpenChange, onError }: TabProps) {
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const { instances, isPending, isError, refetch } = useInstances(INSTANCE_SURFACE.HOST, PROVIDER_KIND.GITLAB);
   const connect = useConnectInstance(INSTANCE_SURFACE.HOST, PROVIDER_KIND.GITLAB);
   const remove = useRemoveInstance(INSTANCE_SURFACE.HOST, PROVIDER_KIND.GITLAB);
@@ -46,6 +49,7 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
         name: isCustom ? fields.name : null,
         baseUrl: isCustom ? fields.baseUrl : 'https://gitlab.com',
         token: fields.token,
+        labels: parseLabels(fields.labels),
       },
       {
         onSuccess: () => {
@@ -71,11 +75,16 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
     setPendingDeleteId(id);
   }, []);
 
+  const requestEdit = useCallback((id: string) => {
+    setEditingId(id);
+  }, []);
+
   const retryList = useCallback(() => {
     void refetch();
   }, [refetch]);
 
   const pendingInstance = pendingDeleteId ? (instances.find(i => i.id === pendingDeleteId) ?? null) : null;
+  const editingInstance = editingId ? (instances.find(i => i.id === editingId) ?? null) : null;
 
   const confirmRemove = () => {
     if (!pendingDeleteId) return;
@@ -112,6 +121,7 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
             testing={test.isPending && test.variables === i.id}
             testResult={testResults[testResultKey(PROVIDER_KIND.GITLAB, i.id)]}
             onTest={runTest}
+            onEdit={requestEdit}
             onDelete={requestDelete}
             deleting={remove.isPending && remove.variables === i.id}
           />
@@ -136,6 +146,17 @@ export function GitTab({ open, onOpenChange, onError }: TabProps) {
           onFieldChange={setField}
         />
       </ConnectModal>
+
+      {editingInstance && (
+        <EditInstanceModal
+          surface={INSTANCE_SURFACE.HOST}
+          kind={PROVIDER_KIND.GITLAB}
+          title="Edit GitLab instance"
+          instance={editingInstance}
+          onClose={() => setEditingId(null)}
+          onError={onError}
+        />
+      )}
 
       <ConfirmDeleteDialog
         open={pendingDeleteId != null}

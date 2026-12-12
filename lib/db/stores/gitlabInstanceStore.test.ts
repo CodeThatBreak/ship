@@ -15,16 +15,35 @@ describe('GitLabInstanceStore', () => {
       name: 'corp',
       baseUrl: 'https://gitlab.example.com',
       token: 'secret',
+      labels: [' devflow ', 'devflow', 'needs-review', ''],
     });
     expect(inst.id).toMatch(/^gli_/);
+    // labels normalize at the boundary: trimmed, deduped, empties dropped
+    expect(inst.labels).toEqual(['devflow', 'needs-review']);
     expect(await db.gitlabInstances.listMeta()).toEqual([
       {
         id: inst.id,
         name: inst.name,
         baseUrl: inst.baseUrl,
+        labels: ['devflow', 'needs-review'],
         createdAt: inst.createdAt,
       },
     ]);
     expect(await db.gitlabInstances.readToken(inst.id)).toBe('secret');
+
+    // update without labels keeps the stored list; an array replaces it
+    await db.gitlabInstances.update(inst.id, {
+      name: 'corp',
+      baseUrl: 'https://gitlab.example.com',
+      token: 'secret-2',
+    });
+    expect((await db.gitlabInstances.get(inst.id))?.labels).toEqual(['devflow', 'needs-review']);
+    await db.gitlabInstances.update(inst.id, {
+      name: 'corp',
+      baseUrl: 'https://gitlab.example.com',
+      token: 'secret-2',
+      labels: [],
+    });
+    expect((await db.gitlabInstances.get(inst.id))?.labels).toEqual([]);
   });
 });

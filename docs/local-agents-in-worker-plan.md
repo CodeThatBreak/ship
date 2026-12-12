@@ -72,7 +72,7 @@ What stays the same: `AgentPort`, `AgentRunner`, `BgRunner` and the recovery dri
 - It runs under the existing `tsx` + `worker/tsconfig.json` setup, which maps `server-only` to the stub.
 - At boot it deletes its own loader-only var (`TSX_TSCONFIG_PATH`) so it doesn't reach agent shells.
 - On `start`, it calls `Agent.create` or `Agent.resume` with `local: { cwd, sandboxOptions, settingSources }`, then `agent.send`, then posts `started`.
-- It maps each SDK message to an `event` using the dispatch helper from step 5, then posts `result`, closes the agent, and exits 0.
+- It maps each SDK message to an `event` using the dispatch helper from step 5, then posts `result`, closes the agent, and exits 0. Terminal posts (`started`, `result`, `error`) are awaited to the IPC channel before exiting — a bare `process.exit` can race the flush and drop the message, which the parent reports as `AgentHostExitError` despite a clean run.
 - On `cancel` it calls `run.cancel()`. On `disconnect` (the parent died) it cancels and exits, so no orphaned agent keeps editing files.
 
 **4. Parent: `LocalAgentHost` class**

@@ -1,5 +1,8 @@
 import 'server-only';
 
+import type { CanonicalTaskIssueType, CanonicalTaskPriority, CanonicalTaskStatus } from '@/constants/taskCanonical';
+import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
+
 /**
  * A task fetched live from the provider's source — never stored as-is. The
  * tasks table shows these at runtime (filter → refetch); a row is only
@@ -13,9 +16,16 @@ export interface LiveTask {
   key: string;
   summary: string;
   description: string;
+  /** provider-verbatim status label — never read as a canonical value */
   status: string;
+  /** provider-verbatim issue-type label — never read as a canonical value */
   issueType: string;
+  /** provider-verbatim priority label — never read as a canonical value */
   priority: string;
+  /** canonical classification (docs/canonical-task-fields-plan.md) */
+  canonicalStatus: CanonicalTaskStatus;
+  canonicalPriority: CanonicalTaskPriority;
+  canonicalIssueType: CanonicalTaskIssueType;
   externalUrl: string;
   /** parent issue key (sub-task nesting) */
   parentKey: string;
@@ -87,10 +97,16 @@ export interface TaskInstanceStore {
     email?: string;
     token: string;
   }): Promise<ProviderInstance>;
-  /** Update by id; a blank/absent token keeps the stored one. */
+  /** Update by id; a blank/absent token keeps the stored one. `fieldMappings` is only meaningful for providers with a mapping surface (absent keeps stored rules, null clears them). */
   updateInstance(
     id: string,
-    input: { name?: string | null; baseUrl?: string; email?: string; token?: string }
+    input: {
+      name?: string | null;
+      baseUrl?: string;
+      email?: string;
+      token?: string;
+      fieldMappings?: TaskFieldMappingConfig | null;
+    }
   ): Promise<void>;
   removeInstance(id: string): Promise<void>;
   /** Quick reachability/auth check (settings UI "Test" button). */
@@ -98,4 +114,12 @@ export interface TaskInstanceStore {
     id: string,
     input?: { baseUrl?: string; email?: string; token?: string }
   ): Promise<{ ok: boolean; detail: string }>;
+  /**
+   * The provider instance's parsed field-mapping rules (canonical vocabulary)
+   * — `null` when the instance has none. Optional: only providers with a
+   * mapping surface implement the pair.
+   */
+  getFieldMappings?(id: string): Promise<TaskFieldMappingConfig | null>;
+  /** Replace the instance's field-mapping rules (docs/canonical-task-fields-plan.md). */
+  putFieldMappings?(id: string, config: TaskFieldMappingConfig): Promise<void>;
 }
