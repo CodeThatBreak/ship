@@ -1,0 +1,71 @@
+/**
+ * The verify panel's derived shapes (client-safe): everything the panel
+ * renders is computed from the node snapshot + the flow's event feed —
+ * no engine changes, no new routes.
+ */
+import type { VerifyMode, VerifySeverity, VerifyStepId } from '../constants/verify';
+
+/** The durable run progress (artifact meta = VerifyProgressSchema's shape,
+ *  defensively narrowed — the wire value is untyped JSONB). */
+export type VerifyProgressMeta = {
+  phase: string | null;
+  /** absolute epoch-ms deadline for the whole run; null until armed */
+  deadlineAt: number | null;
+  /** the fix budget already spent */
+  fixes: number | null;
+};
+
+export type RunStepStatus = 'done' | 'active' | 'pending' | 'failed' | 'skipped';
+
+export type RunStep = {
+  id: VerifyStepId;
+  status: RunStepStatus;
+  /** what the stage is doing right now (e.g. "attempt 2", "fix run 1 of 3") */
+  detail?: string;
+};
+
+/** One row of the attempt timeline — a completed verify signal. */
+export type VerifyAttemptRow = {
+  id: string;
+  index: number;
+  kind: 'command' | 'agent' | 'contract';
+  createdAt: string;
+  message: string;
+  passed: boolean | null;
+  /** command mode only */
+  exitCode: number | null;
+  durationSec: number | null;
+  timedOut: boolean;
+  stdoutTail: string | null;
+  stderrTail: string | null;
+  /** contract mode only: the output-contract violation's message */
+  contractViolation: string | null;
+};
+
+/** The sandbox's observable facts, parsed from the run's lifecycle events. */
+export type SandboxFacts = {
+  image: string | null;
+  baseUrl: string | null;
+};
+
+/** One observed problem in the agent verdict's findings. */
+export type AgentFinding = {
+  severity: VerifySeverity;
+  area: string;
+  description: string;
+  evidence: string;
+};
+
+/** The terminal verdict — `passed` null = the run failed without a verdict
+ *  (infra error, contract violation, timeout before any attempt landed). */
+export type VerifyVerdictInfo = {
+  passed: boolean | null;
+  /** watch mode (max_fix_attempts 0): a failed verdict rides a done outcome */
+  watchMode: boolean;
+};
+
+/** The verify panel's mode context, derived once per render in VerifyView. */
+export type VerifyModeInfo = {
+  mode: VerifyMode;
+  maxFixAttempts: number;
+};

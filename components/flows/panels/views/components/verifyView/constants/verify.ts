@@ -1,0 +1,62 @@
+/**
+ * Client-safe mirror of the verify node's vocabulary (§2.7): the engine's
+ * closed values (`lib/engine/nodes/kinds/verify/`) the panel compares against,
+ * without importing server-only modules. The wire values are free strings —
+ * this is the UI's closed vocabulary for them.
+ */
+
+/** How the verdict is produced (the VerifyDefSchema's `verify_mode`). */
+export const VERIFY_MODE = {
+  COMMAND: 'command',
+  AGENT: 'agent',
+} as const;
+export type VerifyMode = (typeof VERIFY_MODE)[keyof typeof VERIFY_MODE];
+
+/** The durable artifact kinds the verify run persists (verifyVocabulary). */
+export const VERIFY_ARTIFACT_KIND = {
+  /** artifact meta = the run's progress { phase, deadlineAt, fixes } */
+  PROGRESS: 'verify_progress',
+  /** artifact content = the report (command mode) / verdict envelope (agent mode) */
+  REPORT: 'verify_report',
+} as const;
+
+/** The run progress' phase values (VerifyProgressSchema). */
+export const VERIFY_PHASE = {
+  PROVISIONING: 'provisioning',
+  VERIFYING: 'verifying',
+} as const;
+
+/** The step tracker's stages — the UI's view of one verify run. */
+export const VERIFY_STEP = {
+  PROVISIONING: 'provisioning',
+  HEALTH: 'health',
+  VERIFYING: 'verifying',
+  FIX: 'fix',
+  TEARDOWN: 'teardown',
+} as const;
+export type VerifyStepId = (typeof VERIFY_STEP)[keyof typeof VERIFY_STEP];
+
+export const VERIFY_STEP_LABEL: Record<VerifyStepId, string> = {
+  [VERIFY_STEP.PROVISIONING]: 'Sandbox up',
+  [VERIFY_STEP.HEALTH]: 'Health check',
+  [VERIFY_STEP.VERIFYING]: 'Verifying',
+  [VERIFY_STEP.FIX]: 'Fix loop',
+  [VERIFY_STEP.TEARDOWN]: 'Teardown',
+};
+
+/** The agent verdict's finding severities (VerifyAgentVerdictSchema). */
+export const VERIFY_SEVERITY = {
+  BLOCKER: 'blocker',
+  MAJOR: 'major',
+  MINOR: 'minor',
+  NOTE: 'note',
+} as const;
+export type VerifySeverity = (typeof VERIFY_SEVERITY)[keyof typeof VERIFY_SEVERITY];
+
+/** Badge tone per severity — unlisted severities render muted. */
+export const VERIFY_SEVERITY_VARIANT: Record<VerifySeverity, string> = {
+  [VERIFY_SEVERITY.BLOCKER]: 'bg-destructive/10 text-destructive',
+  [VERIFY_SEVERITY.MAJOR]: 'bg-warning/10 text-warning',
+  [VERIFY_SEVERITY.MINOR]: 'bg-info/10 text-info',
+  [VERIFY_SEVERITY.NOTE]: 'bg-muted text-muted-foreground',
+};

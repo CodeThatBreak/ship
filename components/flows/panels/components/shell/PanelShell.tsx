@@ -36,6 +36,7 @@ export function PanelShell({
   failedRetryLabel = 'Retry',
   actionRetryLabel = 'Retry',
   forceRunningState = false,
+  hideRunningState = false,
   footer,
   children,
   flow,
@@ -57,6 +58,9 @@ export function PanelShell({
   actionRetryLabel?: string;
   /** refinable gates can still need their own running/cancel surface */
   forceRunningState?: boolean;
+  /** the panel renders its own live run state (VerifyView) — suppress the
+   *  generic centered "is running" block so the two never duplicate */
+  hideRunningState?: boolean;
   footer?: React.ReactNode;
   children: React.ReactNode;
   /** start nodes surface their own centered failed state */
@@ -68,7 +72,7 @@ export function PanelShell({
 }) {
   const { actionPending, flow: contextFlow } = useNodePanel();
   const cockpitFlow = flow ?? contextFlow;
-  const showRunningState = forceRunningState || !isAgenticNode(node);
+  const showRunningState = (forceRunningState || !isAgenticNode(node)) && !hideRunningState;
 
   const contentClassName = contentVariants({ contentVariant }) || undefined;
 

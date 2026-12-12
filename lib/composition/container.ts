@@ -83,6 +83,9 @@ export interface EngineParts {
   sandboxLogsTool: SandboxLogsTool;
   /** the sandbox_http tool behind `agentTools` (exposed for tests) */
   sandboxHttpTool: SandboxHttpTool;
+  /** the node ↔ sandbox facade — the UI's sandbox reads (log drawer) resolve
+   *  through the same instance the tools use */
+  sandboxManager: SandboxManager;
   /** the typed fact vocabulary (task 06, design §4.1): persists facts into
    *  the existing homes and resolves fact lookups */
   facts: FactStore;
@@ -173,6 +176,7 @@ export const createEngineParts = (): EngineParts => {
     sandboxExecTool,
     sandboxLogsTool,
     sandboxHttpTool,
+    sandboxManager,
     facts,
   };
 };

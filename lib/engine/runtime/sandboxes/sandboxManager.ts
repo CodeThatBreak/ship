@@ -11,7 +11,7 @@ import { SANDBOX_STATUS } from './constants/sandboxVocabulary';
 import { DockerSandboxHost } from './dockerSandboxHost';
 import { SandboxActivity } from './sandboxActivity';
 import { SandboxStore } from './sandboxStore';
-import type { ExecResult, SandboxBinding, SandboxHandle, SandboxSpec } from './types/sandboxTypes';
+import type { ExecResult, SandboxBinding, SandboxHandle, SandboxSnapshot, SandboxSpec } from './types/sandboxTypes';
 
 /**
  * SandboxManager — the node ↔ sandbox binding facade (engine §1 runtime
@@ -176,6 +176,30 @@ export class SandboxManager {
   async logsForNode(nodeId: string, tail: number): Promise<string> {
     const row = await this.requireRunning(nodeId);
     return this.host.logs(row.handle, tail);
+  }
+
+  /**
+   * The UI's log-drawer read: the node's sandbox status + base URL and, while
+   * the container exists (provisioning or running), its log tail. Absent rows
+   * and terminal rows return nulls — a destroyed or never-created container
+   * is the drawer's expected empty state, never a loud not_found. A log read
+   * that lost a race with a concurrent destroy yields null logs (a read-only
+   * snapshot never throws at the caller for a teardown it did not cause).
+   */
+  async describeNode(nodeId: string, tail: number): Promise<SandboxSnapshot> {
+    const row = await this.store.forNode(nodeId);
+    if (!row) return { status: null, baseUrl: null, logs: null };
+    const logs = this.isActive(row) ? await this.tryLogs(row.handle, tail) : null;
+    return { status: row.status, baseUrl: row.baseUrl, logs };
+  }
+
+  private async tryLogs(containerName: string, tail: number): Promise<string | null> {
+    try {
+      return await this.host.logs(containerName, tail);
+    } catch (e: unknown) {
+      if (e instanceof SandboxError) return null;
+      throw e;
+    }
   }
 
   /** Restart the container (the fix loop re-verifies against a fresh app). */

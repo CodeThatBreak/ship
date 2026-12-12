@@ -360,6 +360,51 @@ describe('SandboxManager.exec/logs/restart', () => {
   });
 });
 
+describe('SandboxManager.describeNode', () => {
+  it('returns the row summary + log tail for a running sandbox', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' })
+    );
+
+    const snapshot = await newManager(host).describeNode('node-1', 100);
+
+    expect(snapshot).toEqual({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123', logs: 'logs tail=100 of devflow-sbx-node-1' });
+  });
+
+  it('reads logs for a provisioning row too (the app is booting inside a live container)', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.PROVISIONING }));
+
+    const snapshot = await newManager(host).describeNode('node-1', 10);
+
+    expect(snapshot).toMatchObject({ status: SANDBOX_STATUS.PROVISIONING, logs: 'logs tail=10 of devflow-sbx-node-1' });
+  });
+
+  it('returns null logs for a terminal row (the container is gone) and nulls for no row', async () => {
+    const host = new FakeSandboxHost();
+    const mgr = newManager(host);
+
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.DONE, error: 'verification finished' }));
+    expect(await mgr.describeNode('node-1', 50)).toEqual({ status: SANDBOX_STATUS.DONE, baseUrl: null, logs: null });
+
+    sandboxFindFirst.mockResolvedValue(null);
+    expect(await mgr.describeNode('node-1', 50)).toEqual({ status: null, baseUrl: null, logs: null });
+  });
+
+  it('a log read that lost a race with a concurrent destroy yields null logs, not a throw', async () => {
+    const host = new FakeSandboxHost();
+    host.logs = async () => {
+      throw new SandboxError('not_found', 'No such container');
+    };
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.RUNNING }));
+
+    const snapshot = await newManager(host).describeNode('node-1', 50);
+
+    expect(snapshot).toEqual({ status: SANDBOX_STATUS.RUNNING, baseUrl: null, logs: null });
+  });
+});
+
 describe('SandboxManager.awaitNodeHealthy', () => {
   it('resolves the running row and polls its baseUrl to health', async () => {
     const host = new FakeSandboxHost();

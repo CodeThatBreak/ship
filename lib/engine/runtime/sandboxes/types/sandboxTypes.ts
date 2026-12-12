@@ -41,3 +41,13 @@ export interface SandboxBinding {
   /** true when an existing healthy sandbox was adopted instead of created */
   reused: boolean;
 }
+
+/** What the UI's sandbox log-drawer read returns (SandboxManager.describeNode):
+ *  the row's status + base URL and, while the container exists, its log tail.
+ *  Null status = the node has no sandbox row at all; null logs for an active
+ *  row = the container could not be read (e.g. a destroy won the race). */
+export interface SandboxSnapshot {
+  status: string | null;
+  baseUrl: string | null;
+  logs: string | null;
+}

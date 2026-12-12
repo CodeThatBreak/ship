@@ -13,6 +13,7 @@ import PipelineView from './views/components/pipelineView/PipelineView';
 import ResolveView from './views/components/ResolveView';
 import ReviewView from './views/components/ReviewView';
 import StartView from './views/components/startView/StartView';
+import { VerifyView } from './views/components/verifyView/VerifyView';
 
 /**
  * The node workspace factory (§3.1's registry, resolved explicitly): a
@@ -47,6 +48,7 @@ const PANEL_BY_KIND: Record<string, ComponentType> = {
   decision: DeclarativeView,
   http: DeclarativeView,
   script: DeclarativeView,
+  verify: VerifyView,
 };
 
 /** The chat rail for the node's chat-capability grade (or null: nothing to converse with). */
