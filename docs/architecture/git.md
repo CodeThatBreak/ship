@@ -52,8 +52,8 @@ Failures throw `GitCommandError` (see error taxonomy). A timed-out `worktree add
 ## Auth env and credential hygiene
 
 - Auth travels **out of band**, never in persisted URLs. A git-host adapter resolves a `GitRemoteContext` (`{ cloneUrl, env, redactSecrets }`) per repo; `GitLabHostService.gitAuthEnv` (`lib/integrations/gitlab/gitHost.ts`) builds `env` inline, injecting an `http.extraHeader` Basic header (`oauth2:<PAT>`) through `GIT_CONFIG_COUNT` / `GIT_CONFIG_KEY_0` / `GIT_CONFIG_VALUE_0`.
-- `stripCredentialsFromRemoteUrl` (`lib/git/stripRemoteCredentials.ts`) removes embedded `user:pass@` from HTTPS remotes; `LocalGit.sanitizeOriginRemote` rewrites a clone's `origin` on reuse.
-- `redactGitSecrets` (`lib/git/redactGitSecrets.ts`) masks `//user:pass@` as `//***@` and replaces known secret values (the adapter's `redactSecrets`) with `••••`; `GitCommandError.fromExecError` redacts the command line, stderr tail, and message before they reach logs or the DB.
+- `GitCredentialHygiene.stripCredentialsFromRemoteUrl` (`lib/git/credentialHygiene.ts`) removes embedded `user:pass@` from HTTPS remotes; `LocalGit.sanitizeOriginRemote` rewrites a clone's `origin` on reuse.
+- `GitCredentialHygiene.redactSecrets` / `redactUrlUserinfo` (same file) mask `//user:pass@` as `//***@` and replace known secret values (the adapter's `redactSecrets`) with `••••`; `GitCommandError.fromExecError` redacts the command line, stderr tail, and message before they reach logs or the DB.
 - Resolver failures throw `AuthedUrlResolutionError`; adapters return empty env/redact lists when no instance matches (push falls back to the user's own git credentials first — see `LocalGit.pushBranch`).
 
 ## Workspace layout
@@ -154,7 +154,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | Clones / diffs / push    | `lib/git/local.ts`                                                                                                                |
 | Workspace layout         | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`)                                                                    |
 | Base refs / branch names | `lib/git/baseRef.ts`, `lib/git/branchNameValidator.ts`                                                                            |
-| Credential hygiene       | `lib/git/redactGitSecrets.ts`, `lib/git/stripRemoteCredentials.ts`, `lib/integrations/gitlab/gitHost.ts`                                  |
+| Credential hygiene       | `lib/git/credentialHygiene.ts`, `lib/integrations/gitlab/gitHost.ts`                                  |
 | Error types              | `lib/git/commandExecutor/errors/` (`gitCommandError.ts`), `lib/git/errors/` (`baseRefNotFoundError.ts`, `authedUrlResolutionError.ts`, `invalidBranchNameError.ts`) |
 | Flow ↔ worktree binding  | `lib/engine/runtime/worktreeLifecycle.ts`                                                                                         |
 | Run cwd resolution       | `lib/engine/harness/agentRunner.ts`                                                                                               |

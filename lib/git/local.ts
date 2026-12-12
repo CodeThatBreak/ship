@@ -9,7 +9,7 @@ import { AuthedUrlResolutionError } from './errors/authedUrlResolutionError';
 import { GIT_FETCH_TIMEOUT_MS } from './commandExecutor/constants/index';
 import { GitCommandExecutor, gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
 import type { GitCommandExecutorOpts } from './commandExecutor/types/index';
-import { stripCredentialsFromRemoteUrl } from './stripRemoteCredentials';
+import { GitCredentialHygiene } from './credentialHygiene';
 import { workspacePaths } from './workspacePaths';
 import { BranchNameValidator } from './branchNameValidator';
 
@@ -126,7 +126,7 @@ export class LocalGit {
     try {
       const { stdout } = await this.git(['-C', dir, 'remote', 'get-url', 'origin']);
       const current = stdout.trim();
-      const plain = stripCredentialsFromRemoteUrl(current);
+      const plain = GitCredentialHygiene.stripCredentialsFromRemoteUrl(current);
       if (plain && plain !== current) {
         await this.git(['-C', dir, 'remote', 'set-url', 'origin', plain]);
       }

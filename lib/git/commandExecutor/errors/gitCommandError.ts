@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { redactGitSecrets } from '../../redactGitSecrets';
+import { GitCredentialHygiene } from '../../credentialHygiene';
 
 export class GitCommandError extends Error {
   constructor(
@@ -19,11 +19,11 @@ export class GitCommandError extends Error {
       stderr?: unknown;
       message?: unknown;
     };
-    const stderr = redactGitSecrets(String(err.stderr ?? '').trim(), redactSecrets);
+    const stderr = GitCredentialHygiene.redactSecrets(String(err.stderr ?? '').trim(), redactSecrets);
     const killed = !!err.killed;
     const tail = stderr.slice(-500);
-    const cmd = redactGitSecrets(`git ${args.join(' ')}`, redactSecrets);
-    const rawMsg = redactGitSecrets(String(err.message ?? e), redactSecrets);
+    const cmd = GitCredentialHygiene.redactSecrets(`git ${args.join(' ')}`, redactSecrets);
+    const rawMsg = GitCredentialHygiene.redactSecrets(String(err.message ?? e), redactSecrets);
     const base = killed ? `${cmd} timed out` : `${cmd} failed (${rawMsg})`;
     return new GitCommandError(tail ? `${base}. ${tail}` : base, args, killed, stderr);
   }
