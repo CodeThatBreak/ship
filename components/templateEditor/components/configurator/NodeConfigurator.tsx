@@ -128,7 +128,7 @@ export function NodeConfiguratorBody({
         ariaLabel="Node configuration sections"
         variant="line"
         className="flex flex-col min-h-0 flex-1 gap-0"
-        listClassName="h-10 w-full justify-start overflow-x-auto rounded-none border-b border-border bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        listClassName="h-10 w-full justify-start overflow-x-auto rounded-none border-b border-border bg-popover [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         triggerClassName="h-full flex-none rounded-none px-2.5 py-2 text-[12px] font-medium text-muted-foreground sm:px-3 sm:text-[12.5px]"
       >
         <ScrollArea className="flex-1">
