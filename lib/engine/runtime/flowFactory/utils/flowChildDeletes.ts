@@ -19,4 +19,5 @@ export const deleteFlowChildRows = async (tx: Prisma.TransactionClient, flowId: 
   await tx.branch.deleteMany({ where: { flowId } });
   await tx.node.deleteMany({ where: { flowId } });
   await tx.hook.deleteMany({ where: { flowId } }); // flow-bound inbound webhooks (wait_for nodes)
+  await tx.sandbox.deleteMany({ where: { flowId } }); // rows die with the flow (the sweeper destroyed the containers first)
 };

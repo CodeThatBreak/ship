@@ -120,6 +120,7 @@ export async function deleteFlowCascadePg(prisma, flowId) {
     prisma.node.deleteMany({ where: { flowId: { in: ids } } }),
     ...(hookIds.length ? [prisma.hookDelivery.deleteMany({ where: { hookId: { in: hookIds } } })] : []),
     prisma.hook.deleteMany({ where: { OR: [{ flowId: { in: ids } }, { id: { in: hookIds } }] } }),
+    prisma.sandbox.deleteMany({ where: { flowId: { in: ids } } }),
     prisma.flow.deleteMany({ where: { id: { in: ids } } }),
   ]);
   return ids;
@@ -157,6 +158,7 @@ export const FLOW_CHILD_TABLES = [
   'branches',
   'nodes',
   'hooks',
+  'sandboxes',
 ];
 
 /** Demo/dev DB file — legacy sqlite default (pre step-01). */

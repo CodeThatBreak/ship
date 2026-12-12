@@ -10,6 +10,7 @@ const nodeFindMany = vi.hoisted(() => vi.fn());
 const transaction = vi.hoisted(() => vi.fn());
 const journalFlowWorktreeRemoval = vi.hoisted(() => vi.fn());
 const runJournaledRemovals = vi.hoisted(() => vi.fn());
+const destroyFlowSandboxes = vi.hoisted(() => vi.fn());
 const deleteFlowChildRows = vi.hoisted(() => vi.fn());
 
 vi.mock('../../db/app', () => ({
@@ -38,6 +39,10 @@ vi.mock('../templates/templateStore', () => ({
 
 vi.mock('./worktreeLifecycle', () => ({
   worktreeManager: { journalFlowWorktreeRemoval, runJournaledRemovals },
+}));
+
+vi.mock('./sandboxes/sandboxRuntime', () => ({
+  sandboxManager: { destroyFlowSandboxes },
 }));
 
 vi.mock('./flowFactory/utils/flowChildDeletes', () => ({
@@ -93,6 +98,7 @@ describe('FlowFactory.deleteFlow (deferred worktree removal)', () => {
     expect(order).toEqual(['journal', 'delete-children', 'delete-flow', 'run']);
     expect(journalFlowWorktreeRemoval).toHaveBeenCalledWith('flow_1', { reason: 'flow deleted' });
     expect(runJournaledRemovals).toHaveBeenCalledWith([target]);
+    expect(destroyFlowSandboxes).toHaveBeenCalledWith('flow_1', { reason: 'flow deleted' });
   });
 
   it('a flow without a worktree journals nothing and runs nothing', async () => {

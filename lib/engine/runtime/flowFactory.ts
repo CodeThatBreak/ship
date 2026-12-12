@@ -9,6 +9,7 @@ import { FLOW_STATUS } from '@/constants/flow';
 import { nodeRegistry } from '../nodes/registry';
 import { hasAutoEntryPosition } from './flowFactory/utils/entryPositionStart';
 import { worktreeManager } from './worktreeLifecycle';
+import { sandboxManager } from './sandboxes/sandboxRuntime';
 import { deleteFlowChildRows } from './flowFactory/utils/flowChildDeletes';
 import { parseRow } from '@/lib/db/ormRowHelpers';
 import type { NodeStore } from './nodeStore';
@@ -52,6 +53,9 @@ export class FlowFactory {
     for (const fid of ids) {
       const target = await worktreeManager.journalFlowWorktreeRemoval(fid, { reason: 'flow deleted' });
       if (target) removalTargets.push(target);
+      // sandbox containers die with the flow: destroyed here, before the
+      // rows die (the destroy paths resolve the flow's stale rows)
+      await sandboxManager.destroyFlowSandboxes(fid, { reason: 'flow deleted' });
     }
     // durable waits die with the rows: cancelNode moved every running/waiting
     // node out of `waiting` (clearing wait_until), and the child-table delete

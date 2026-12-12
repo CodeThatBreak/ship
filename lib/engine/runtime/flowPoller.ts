@@ -8,6 +8,7 @@ import { gitHostRegistry } from '../ports/gitHost';
 import { flowEngine } from '../flowEngine';
 import { templateStore } from '../templates/templateStore';
 import { worktreeManager } from './worktreeLifecycle';
+import { sandboxSweeper } from './sandboxes/sandboxRuntime';
 import { Reconciler } from './reconcile/reconciler';
 import { WaitStore } from './waits/waitStore';
 import { JobQueue } from './jobs/jobQueue';
@@ -85,7 +86,8 @@ export class FlowPoller {
   ) {}
 
   /** Start the tick loop (idempotent). One-time sweeps first: worktrees —
-   *  resume what a restart interrupted. */
+   *  resume what a restart interrupted — and sandboxes — destroy the
+   *  containers of stale rows nothing live claims. */
   start(intervalMs = 30_000): void {
     if (this.started) return;
     this.started = true;
@@ -94,6 +96,12 @@ export class FlowPoller {
     void worktreeManager
       .sweepWorktrees()
       .catch((e: unknown) => console.warn(`worktree sweep failed: ${e instanceof Error ? e.message : e}`));
+    // one-time sandbox sweep (fire-and-forget): reconcile stale `sandboxes`
+    // rows against the nodes/flows that own them — a failed sweep never
+    // blocks boot (the next start retries it)
+    void sandboxSweeper
+      .sweepSandboxes()
+      .catch((e: unknown) => console.warn(`sandbox sweep failed: ${e instanceof Error ? e.message : e}`));
     // NOTE (step 03): no wait re-arm pass — waits are durable
     // (`nodes.wait_until`); the first tick's sweep resumes them
     setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
