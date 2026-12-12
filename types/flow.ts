@@ -87,6 +87,9 @@ export type Node = {
   input?: Record<string, unknown> | null;
   /** the node's last published output (variables other nodes reference) */
   output?: Record<string, unknown> | null;
+  /** step wall-clock timing (TransitionAuthority stamps): claim sets startedAt, a terminal sets finishedAt */
+  startedAt?: string | null;
+  finishedAt?: string | null;
   artifacts: Artifact[];
   cost?: NodeCost;
 };

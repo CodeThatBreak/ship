@@ -11,6 +11,7 @@ import { SANDBOX_STATUS } from './constants/sandboxVocabulary';
 import { DockerSandboxHost } from './dockerSandboxHost';
 import { SandboxActivity } from './sandboxActivity';
 import { SandboxStore } from './sandboxStore';
+import { timingFields } from './utils/sandboxTiming';
 import type { ExecResult, SandboxBinding, SandboxHandle, SandboxSnapshot, SandboxSpec } from './types/sandboxTypes';
 
 /**
@@ -40,6 +41,13 @@ import type { ExecResult, SandboxBinding, SandboxHandle, SandboxSnapshot, Sandbo
  * never keep lease heartbeats here — the node owns its lease (`withHeartbeat`
  * in the verify node); never emit events for a healthy reuse (an
  * already-healthy sandbox needs no feed noise).
+ *
+ * Lifecycle timing (this manager owns the `sandboxes` timing stamps):
+ * `provision_started_at` is set at row creation (SandboxStore), `ready_at`
+ * when the health probe first passes (fresh or crash-adopted), `destroyed_at`
+ * when the destroy path begins. Each timing transition emits its lifecycle
+ * event carrying the `EventTiming` contract (`startedAt`/`finishedAt`/
+ * `durationMs` in `data`) so the feed and the row agree.
  */
 export class SandboxManager {
   constructor(
@@ -87,8 +95,12 @@ export class SandboxManager {
         // crash adoption: the previous process died mid-provisioning with a
         // live container — finish its health check and adopt the row
         await this.awaitHealthy({ nodeId, containerName: existing.handle, baseUrl, healthPath, healthTimeoutMs });
-        await this.store.markStatus(existing.id, SANDBOX_STATUS.RUNNING, { baseUrl });
-        await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${baseUrl}`, { baseUrl });
+        const readyAt = new Date();
+        await this.store.markStatus(existing.id, SANDBOX_STATUS.RUNNING, { baseUrl, readyAt });
+        await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${baseUrl}`, {
+          baseUrl,
+          ...timingFields(existing.provisionStartedAt, readyAt),
+        });
         return { sandboxId: existing.id, containerName: existing.handle, baseUrl, reused: true };
       }
       await this.destroyNodeSandbox(nodeId, { reason: 'stale provisioning row replaced' });
@@ -131,8 +143,12 @@ export class SandboxManager {
       healthPath,
       healthTimeoutMs,
     });
-    await this.store.markStatus(row.id, SANDBOX_STATUS.RUNNING, { baseUrl: handle.baseUrl });
-    await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${handle.baseUrl}`, { baseUrl: handle.baseUrl });
+    const readyAt = new Date();
+    await this.store.markStatus(row.id, SANDBOX_STATUS.RUNNING, { baseUrl: handle.baseUrl, readyAt });
+    await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${handle.baseUrl}`, {
+      baseUrl: handle.baseUrl,
+      ...timingFields(row.provisionStartedAt, readyAt),
+    });
     return { sandboxId: row.id, containerName, baseUrl: handle.baseUrl, reused: false };
   }
 
@@ -188,9 +204,18 @@ export class SandboxManager {
    */
   async describeNode(nodeId: string, tail: number): Promise<SandboxSnapshot> {
     const row = await this.store.forNode(nodeId);
-    if (!row) return { status: null, baseUrl: null, logs: null };
+    if (!row) {
+      return { status: null, baseUrl: null, logs: null, provisionStartedAt: null, readyAt: null, destroyedAt: null };
+    }
     const logs = this.isActive(row) ? await this.tryLogs(row.handle, tail) : null;
-    return { status: row.status, baseUrl: row.baseUrl, logs };
+    return {
+      status: row.status,
+      baseUrl: row.baseUrl,
+      logs,
+      provisionStartedAt: row.provisionStartedAt,
+      readyAt: row.readyAt,
+      destroyedAt: row.destroyedAt,
+    };
   }
 
   private async tryLogs(containerName: string, tail: number): Promise<string | null> {
@@ -289,14 +314,21 @@ export class SandboxManager {
 
   /** The single destroy path: destroying → host destroy → done, reason as the error note. */
   private async destroyRow(row: SandboxRow, reason?: string): Promise<void> {
-    await this.store.markStatus(row.id, SANDBOX_STATUS.DESTROYING);
+    const destroyedAt = new Date();
+    await this.store.markStatus(row.id, SANDBOX_STATUS.DESTROYING, { destroyedAt });
     await this.host.destroy(row.handle);
     await this.store.markStatus(row.id, SANDBOX_STATUS.DONE, reason === undefined ? undefined : { error: reason });
+    // the destroyed event measures the up phase: ready → destroyed, or, when
+    // the container never became healthy, provision-start → destroyed
+    const upStartIso = row.readyAt !== null ? row.readyAt : row.provisionStartedAt;
     await this.emitLifecycle(
       row.flowId,
       row.nodeId ?? null,
       reason === undefined ? 'sandbox destroyed' : `sandbox destroyed (${reason})`,
-      reason === undefined ? undefined : { reason }
+      {
+        ...(reason === undefined ? {} : { reason }),
+        ...timingFields(upStartIso, destroyedAt),
+      }
     );
   }
 

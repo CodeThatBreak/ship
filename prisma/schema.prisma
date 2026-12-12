@@ -222,6 +222,13 @@ model Node {
   // `updated_at` freshness (step 03).
   waitUntil      DateTime?  @map("wait_until") @db.Timestamptz
   leaseUntil     DateTime?  @map("lease_until") @db.Timestamptz
+  // Step wall-clock timing (TransitionAuthority is the only writer):
+  // `started_at` is stamped on every claim (entering `running`), `finished_at`
+  // on every transition into a terminal status — both on the DB-server clock.
+  // A re-claimed node (retry / resume after waiting) re-stamps both, so the
+  // pair always measures the LAST attempt leg.
+  startedAt      DateTime?  @map("started_at") @db.Timestamptz
+  finishedAt     DateTime?  @map("finished_at") @db.Timestamptz
   agentId        String?    @map("agent_id")
   agentRef       String?    @map("agent_ref")
   sessionId      String?    @map("session_id")
@@ -645,6 +652,13 @@ model Sandbox {
   baseUrl   String?       @map("base_url")
   spec      Json? // resolved spec snapshot (image, port, commands, limits)
   error     String?
+  // Sandbox lifecycle timing (SandboxManager via SandboxStore): provisioning
+  // starts at row creation, `ready_at` when the health probe first passes,
+  // `destroyed_at` when the destroy path begins. Durations derive from the
+  // pairs; the lifecycle event data carries the same numbers for the feed.
+  provisionStartedAt DateTime?  @map("provision_started_at") @db.Timestamptz
+  readyAt            DateTime?  @map("ready_at") @db.Timestamptz
+  destroyedAt        DateTime?  @map("destroyed_at") @db.Timestamptz
   createdAt DateTime      @map("created_at") @db.Timestamptz
   updatedAt DateTime      @map("updated_at") @db.Timestamptz
 

@@ -9,20 +9,12 @@ import { useNodePanel } from '../../../context';
 import { PanelShell } from '../../../components/shell/PanelShell';
 import { ConfigureNodeDialog } from '../../../components/node/ConfigureNodeDialog';
 import { isPanelVerbEligible } from '../../../utils/panelVerbCapability';
-import {
-  latestProgressOf,
-  maxFixAttemptsOf,
-  nodeEventsOf,
-  runStepsOf,
-  sandboxFactsOf,
-  verifyAttemptsOf,
-  verifyModeOf,
-  verdictOf,
-} from './utils/verifyRun';
-import { VerifyStepTracker } from './components/VerifyStepTracker';
+import { latestProgressOf, maxFixAttemptsOf, nodeEventsOf, verdictOf, verifyModeOf } from './utils/verifyRun';
+import { timelineStepsOf } from './utils/verifyTimeline';
+import type { LiveLogsState } from './types/verifyTimeline';
+import { useSandboxSnapshot } from './hooks/useSandboxSnapshot';
 import { VerifyCountdown } from './components/VerifyCountdown';
-import { VerifyAttempts } from './components/VerifyAttempts';
-import { VerifyAgentActivity } from './components/VerifyAgentActivity';
+import { VerifyTimeline } from './components/VerifyTimeline';
 import { VerifyVerdict } from './components/VerifyVerdict';
 import { VerifyLogsDrawer } from './components/VerifyLogsDrawer';
 import { VERIFY_MODE } from './constants/verify';
@@ -30,36 +22,48 @@ import { VERIFY_MODE } from './constants/verify';
 /**
  * The verify kind's panel (§ registry over switch — one entry in the panel
  * factory): a self-sufficient run console for the Docker-sandboxed
- * verification. The live state — step tracker, deadline countdown, attempt
- * timeline, agent activity, terminal verdict — derives entirely from the
- * node snapshot and the flow's event feed (the same stream the chat rail
- * polls); the chat stays off for verify in both modes (the engine has no
- * chat role for the kind — the panel is the surface, not a second one).
+ * verification. The live state — the stage timeline (with each stage's
+ * concrete activities: commands, container, health target, attempts, agent
+ * tool calls, fix markers), the deadline countdown, the streamed container
+ * output and the terminal verdict — derives entirely from the node snapshot,
+ * the flow's event feed (the same stream the chat rail polls) and the
+ * sandbox-snapshot poll; the chat stays off for verify in both modes (the
+ * engine has no chat role for the kind — the panel is the surface, not a
+ * second one).
  */
 export function VerifyView() {
   const { flow, node, action, actionPending, events } = useNodePanel();
   const [configuring, setConfiguring] = useState(false);
   const [logsOpen, setLogsOpen] = useState(false);
 
-  const nodeEvents = nodeEventsOf(events, node.id);
-  const progress = latestProgressOf(node);
   const mode = verifyModeOf(node);
   const maxFixAttempts = maxFixAttemptsOf(node);
-  const steps = runStepsOf({ node, nodeEvents });
-  const attempts = verifyAttemptsOf(nodeEvents);
-  const facts = sandboxFactsOf(nodeEvents);
   const verdict = verdictOf(node);
   const agentMode = mode === VERIFY_MODE.AGENT;
 
   const pending = node.status === FLOW_STATUS.PENDING;
   const running = node.status === FLOW_STATUS.RUNNING;
   const awaitingApproval = node.status === FLOW_STATUS.AWAITING_APPROVAL;
+  const waiting = node.status === FLOW_STATUS.WAITING;
   const finished = isTerminalFlowStatus(node.status);
   const reconfigurable = pending || node.status === FLOW_STATUS.FAILED;
   const branches = flow.branches ?? [];
   const openPrVisible = branches.length > 0 && isPanelVerbEligible(node.status);
   const cfg = (node.config ?? {}) as Record<string, unknown>;
   const timeoutMs = typeof cfg.timeout_ms === 'number' ? cfg.timeout_ms : null;
+
+  // the live container-output poll: on while the container can be alive
+  // (provisioning or running rows), off once the node is terminal — the
+  // timeline's streaming row renders its loading/empty/error states itself
+  const live = running || waiting;
+  const snapshot = useSandboxSnapshot(flow.id, node.nodeKey, !pending, live);
+  const liveLogs: LiveLogsState | null = live
+    ? { content: snapshot.data?.sandbox.logs ?? null, failed: snapshot.isError }
+    : null;
+
+  const nodeEvents = nodeEventsOf(events, node.id);
+  const progress = latestProgressOf(node);
+  const steps = timelineStepsOf({ node, nodeEvents, liveLogs });
 
   const footer = (
     <>
@@ -114,49 +118,34 @@ export function VerifyView() {
         )
       }
     >
-      {running && (
-        <Card className="p-3.5 mb-3.5">
-          <VerifyStepTracker steps={steps} />
-          {progress?.deadlineAt != null && (
-            <div className="mt-2">
-              <VerifyCountdown deadlineAt={progress.deadlineAt} windowMs={timeoutMs} />
-            </div>
-          )}
-          <div className="mt-2 flex items-center gap-3 flex-wrap text-[12px] text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Container size={12} /> {facts.image ?? 'sandbox'}
-            </span>
-            {facts.baseUrl && <span className="font-mono text-[11px]">{facts.baseUrl}</span>}
-            <span>mode: {agentMode ? 'agent' : 'command'}</span>
-            {maxFixAttempts > 0 && (
-              <span>
-                fix budget: {(progress?.fixes ?? 0)}/{maxFixAttempts} used
-              </span>
-            )}
-            {maxFixAttempts === 0 && <span>watch mode — no fix runs</span>}
-          </div>
-        </Card>
-      )}
-
-      {attempts.length > 0 && (
-        <Card className="p-3.5 mb-3.5">
-          <VerifyAttempts attempts={attempts} mode={mode} />
-        </Card>
-      )}
-
-      {agentMode && (running || node.status === FLOW_STATUS.WAITING) && (
-        <Card className="p-3.5 mb-3.5">
-          <VerifyAgentActivity nodeEvents={nodeEvents} />
-        </Card>
-      )}
-
-      {verdict && <VerifyVerdict node={node} verdict={verdict} />}
-
       {pending && (
         <EmptyHint icon={Container}>
           This node verifies the flow&apos;s work inside a Docker sandbox — {agentMode ? 'an agent exercises the live app' : 'the verify command runs against the started app'} and records the verdict.
         </EmptyHint>
       )}
+
+      {!pending && (
+        <Card className="p-3.5 mb-3.5">
+          {running && progress?.deadlineAt != null && (
+            <div className="mb-3 pb-3 border-b border-border/60">
+              <VerifyCountdown deadlineAt={progress.deadlineAt} windowMs={timeoutMs} />
+            </div>
+          )}
+          <VerifyTimeline steps={steps} liveLogs={liveLogs} />
+          {maxFixAttempts > 0 && (
+            <p className="mt-3 pt-2 border-t border-border/60 text-[11px] text-muted-foreground m-0">
+              fix budget: {progress?.fixes ?? 0}/{maxFixAttempts} used — each failed verification spends one fix run
+            </p>
+          )}
+          {maxFixAttempts === 0 && (
+            <p className="mt-3 pt-2 border-t border-border/60 text-[11px] text-muted-foreground m-0">
+              watch mode — the verdict is recorded, no fix runs
+            </p>
+          )}
+        </Card>
+      )}
+
+      {verdict && <VerifyVerdict node={node} verdict={verdict} />}
 
       {configuring && <ConfigureNodeDialog flowId={flow.id} node={node} onClose={() => setConfiguring(false)} />}
 
@@ -165,7 +154,7 @@ export function VerifyView() {
         nodeKey={node.nodeKey}
         open={logsOpen}
         onOpenChange={setLogsOpen}
-        live={running || node.status === FLOW_STATUS.WAITING}
+        live={live}
       />
     </PanelShell>
   );

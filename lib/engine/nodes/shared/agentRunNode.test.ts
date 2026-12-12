@@ -63,6 +63,8 @@ const nodeRow = (overrides: Partial<NodeRow> = {}): NodeRow => ({
   joinMode: null,
   input: {},
   output: {},
+  startedAt: null,
+  finishedAt: null,
   createdAt: new Date().toISOString(),
   updatedAt: new Date().toISOString(),
   ...overrides,

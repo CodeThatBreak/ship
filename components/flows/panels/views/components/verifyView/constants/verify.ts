@@ -28,6 +28,7 @@ export const VERIFY_PHASE = {
 
 /** The step tracker's stages — the UI's view of one verify run. */
 export const VERIFY_STEP = {
+  WORKTREE: 'worktree',
   PROVISIONING: 'provisioning',
   HEALTH: 'health',
   VERIFYING: 'verifying',
@@ -37,6 +38,7 @@ export const VERIFY_STEP = {
 export type VerifyStepId = (typeof VERIFY_STEP)[keyof typeof VERIFY_STEP];
 
 export const VERIFY_STEP_LABEL: Record<VerifyStepId, string> = {
+  [VERIFY_STEP.WORKTREE]: 'Worktree setup',
   [VERIFY_STEP.PROVISIONING]: 'Sandbox up',
   [VERIFY_STEP.HEALTH]: 'Health check',
   [VERIFY_STEP.VERIFYING]: 'Verifying',

@@ -47,6 +47,11 @@ export class SandboxStore {
         baseUrl: null,
         spec: jsonInput(params.spec),
         error: null,
+        // provisioning starts at row creation — the row persists BEFORE any
+        // container work, so this stamp predates every docker call
+        provisionStartedAt: now,
+        readyAt: null,
+        destroyedAt: null,
         createdAt: now,
         updatedAt: now,
       },
@@ -71,14 +76,23 @@ export class SandboxStore {
   async markStatus(
     id: string,
     status: SandboxStatusValue,
-    patch?: { baseUrl?: string | null; error?: string | null }
+    patch?: { baseUrl?: string | null; error?: string | null; readyAt?: Date; destroyedAt?: Date }
   ): Promise<void> {
-    const data: { status: SandboxStatusValue; updatedAt: Date; baseUrl?: string | null; error?: string | null } = {
+    const data: {
+      status: SandboxStatusValue;
+      updatedAt: Date;
+      baseUrl?: string | null;
+      error?: string | null;
+      readyAt?: Date;
+      destroyedAt?: Date;
+    } = {
       status,
       updatedAt: new Date(),
     };
     if (patch?.baseUrl !== undefined) data.baseUrl = patch.baseUrl;
     if (patch?.error !== undefined) data.error = patch.error;
+    if (patch?.readyAt !== undefined) data.readyAt = patch.readyAt;
+    if (patch?.destroyedAt !== undefined) data.destroyedAt = patch.destroyedAt;
     await db.prisma.sandbox.update({ where: { id }, data });
   }
 

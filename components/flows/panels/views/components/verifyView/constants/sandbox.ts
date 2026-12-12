@@ -20,3 +20,8 @@ export const SANDBOX_STATUS_VARIANT: Record<SandboxStatusValue, string> = {
   [SANDBOX_STATUS.DONE]: 'bg-muted text-muted-foreground',
   [SANDBOX_STATUS.FAILED]: 'bg-destructive/10 text-destructive',
 };
+
+/** Client-safe mirror of the runtime's SANDBOX_HEALTH_POLL_MS (sandboxLimits)
+ *  — copy only, the engine module is server-only. The health-check activity
+ *  row shows it so the wait reads as an active probe, not a hang. */
+export const SANDBOX_HEALTH_POLL_SECONDS = 2;

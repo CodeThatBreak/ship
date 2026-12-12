@@ -39,6 +39,9 @@ const prismaRow = (overrides: Record<string, unknown> = {}) => ({
   baseUrl: null,
   spec: { image: 'node:22' },
   error: null,
+  provisionStartedAt: null,
+  readyAt: null,
+  destroyedAt: null,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   ...overrides,
@@ -55,6 +58,9 @@ const parsedRow = (overrides: Record<string, unknown> = {}) => ({
   baseUrl: null,
   spec: { image: 'node:22' },
   error: null,
+  provisionStartedAt: null,
+  readyAt: null,
+  destroyedAt: null,
   createdAt: '2026-01-01T00:00:00.000Z',
   updatedAt: '2026-01-01T00:00:00.000Z',
   ...overrides,
@@ -67,7 +73,13 @@ beforeEach(() => {
 
 describe('SandboxStore.create', () => {
   it('persists status provisioning + provider docker with the spec snapshot and returns the parsed row', async () => {
-    sandboxCreate.mockResolvedValue(prismaRow());
+    // capture the provision stamp the store generates so the parsed-row
+    // assertion can assert the SAME instant survives the round trip
+    let provisionStartedAtIso: string | null = null;
+    sandboxCreate.mockImplementation(async ({ data }: { data: { provisionStartedAt: Date } }) => {
+      provisionStartedAtIso = data.provisionStartedAt.toISOString();
+      return prismaRow({ provisionStartedAt: data.provisionStartedAt });
+    });
 
     const row = await new SandboxStore().create({
       flowId: 'flow-1',
@@ -87,12 +99,15 @@ describe('SandboxStore.create', () => {
         baseUrl: null,
         spec: { image: 'node:22' },
         error: null,
+        provisionStartedAt: expect.any(Date),
+        readyAt: null,
+        destroyedAt: null,
         createdAt: expect.any(Date),
         updatedAt: expect.any(Date),
       },
     });
     // parsed through SandboxRow: Date timestamps surface as ISO strings
-    expect(row).toEqual(parsedRow());
+    expect(row).toEqual(parsedRow({ provisionStartedAt: provisionStartedAtIso }));
     expect(row.status).toBe(SANDBOX_STATUS.PROVISIONING);
     expect(row.provider).toBe(SANDBOX_PROVIDER.DOCKER);
   });
@@ -150,6 +165,26 @@ describe('SandboxStore.markStatus', () => {
     expect(sandboxUpdate).toHaveBeenCalledWith({
       where: { id: 'sbx_1' },
       data: { status: SANDBOX_STATUS.FAILED, updatedAt: expect.any(Date) },
+    });
+  });
+
+  it('stamps the lifecycle timing fields when present in the patch', async () => {
+    sandboxUpdate.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.RUNNING }));
+    const readyAt = new Date('2026-01-01T00:00:05.000Z');
+
+    await new SandboxStore().markStatus('sbx_1', SANDBOX_STATUS.RUNNING, {
+      baseUrl: 'http://127.0.0.1:32123',
+      readyAt,
+    });
+
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: {
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+        readyAt,
+        updatedAt: expect.any(Date),
+      },
     });
   });
 });

@@ -173,6 +173,8 @@ export class FlowReadModel {
             joinMode: n.joinMode,
             input: n.input,
             output: n.output,
+            startedAt: n.startedAt,
+            finishedAt: n.finishedAt,
             artifacts: (artifactsByNodeId.get(n.id) ?? []).map(toFlowArtifact),
             cost,
           };

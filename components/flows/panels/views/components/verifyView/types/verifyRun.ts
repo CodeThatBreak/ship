@@ -46,6 +46,30 @@ export type VerifyAttemptRow = {
 export type SandboxFacts = {
   image: string | null;
   baseUrl: string | null;
+  /** the container name — on the wire in the provisioning event's data */
+  container: string | null;
+  /** when the provisioning event fired (iso) — the bring-up clock's start */
+  provisionedAt: string | null;
+  /** when the ready event fired (iso) — the bring-up clock's end */
+  readyAt: string | null;
+};
+
+/** The worktree ensure's observable facts (the phase before provisioning). */
+export type WorktreeFacts = {
+  branch: string | null;
+  dir: string | null;
+  /** created vs reused; null = the ready marker has not landed */
+  reused: boolean | null;
+  /** the repo opted out of worktrees — the flow binds the registered checkout */
+  registeredCheckout: boolean;
+  depsPolicy: string | null;
+  depsActions: string | null;
+  startedAt: string | null;
+  readyAt: string | null;
+  /** fatal setup failure — the node fails loudly here */
+  fatalFailure: string | null;
+  /** non-fatal deps failure — the run continues, the note rides the run prompt */
+  depsFailure: string | null;
 };
 
 /** One observed problem in the agent verdict's findings. */

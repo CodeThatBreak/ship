@@ -45,9 +45,14 @@ export interface SandboxBinding {
 /** What the UI's sandbox log-drawer read returns (SandboxManager.describeNode):
  *  the row's status + base URL and, while the container exists, its log tail.
  *  Null status = the node has no sandbox row at all; null logs for an active
- *  row = the container could not be read (e.g. a destroy won the race). */
+ *  row = the container could not be read (e.g. a destroy won the race).
+ *  `provisionStartedAt`/`readyAt`/`destroyedAt` are the row's lifecycle
+ *  timing stamps (ISO 8601) — null on legacy rows or an absent row. */
 export interface SandboxSnapshot {
   status: string | null;
   baseUrl: string | null;
   logs: string | null;
+  provisionStartedAt: string | null;
+  readyAt: string | null;
+  destroyedAt: string | null;
 }

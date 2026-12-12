@@ -8,7 +8,7 @@ import { ErrorMessage } from '@/components/shared/ErrorMessage';
 import { EmptyHint } from '@/components/shared/EmptyHint';
 import { errorMessageOf } from '@/hooks/api/helpers/apiHelpers';
 import { SANDBOX_STATUS, SANDBOX_STATUS_VARIANT, type SandboxStatusValue } from '../constants/sandbox';
-import { useSandboxLogs } from '../hooks/useSandboxLogs';
+import { useSandboxSnapshot } from '../hooks/useSandboxSnapshot';
 
 const POLL_LABEL = 'live · refreshed every 3s';
 
@@ -69,7 +69,7 @@ export function VerifyLogsDrawer({
   onOpenChange: (open: boolean) => void;
   live: boolean;
 }) {
-  const { data, isPending, isError, error, refetch, isFetching, dataUpdatedAt } = useSandboxLogs(
+  const { data, isPending, isError, error, refetch, isFetching, dataUpdatedAt } = useSandboxSnapshot(
     flowId,
     nodeKey,
     open,

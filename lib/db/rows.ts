@@ -156,6 +156,9 @@ export const NodeRow = z.object({
   joinMode: z.string().nullable(),
   input: jsonCol(z.record(z.string(), z.unknown())),
   output: jsonCol(z.record(z.string(), z.unknown())),
+  /** wall-clock timing stamps (TransitionAuthority): claim sets startedAt, a terminal sets finishedAt */
+  startedAt: isoTsNullable,
+  finishedAt: isoTsNullable,
   createdAt: isoTs,
   updatedAt: isoTs,
 });
@@ -365,6 +368,10 @@ export const SandboxRow = z.object({
   /** resolved spec snapshot (image, port, commands, limits) */
   spec: jsonCol(z.record(z.string(), z.unknown())),
   error: z.string().nullable(),
+  /** lifecycle timing (SandboxManager): row creation, health-ready, destroy start */
+  provisionStartedAt: isoTsNullable,
+  readyAt: isoTsNullable,
+  destroyedAt: isoTsNullable,
   createdAt: isoTs,
   updatedAt: isoTs,
 });

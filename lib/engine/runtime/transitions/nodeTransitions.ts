@@ -5,6 +5,7 @@ import { db } from '../../../db/app';
 import type { Database, QueryExecutor } from '../../../db/database';
 import { ConflictError } from '../../../errors';
 import { NODE_STATUS, type EngineNodeStatus } from '../../constants/nodeStatus';
+import { NODE_TERMINAL_STATUSES } from './constants/statusSets';
 import { NODE_LEASE_SECONDS } from '../../constants/leases';
 import { NodeAttemptRegistry } from '../nodeAttemptRegistry';
 import { ContractPipeline } from '../contractPipeline';
@@ -32,6 +33,13 @@ import type { TransitionEvents } from './transitionEvents';
  * The `NodeSupport.claim`/`NodeStore.claim` duplicates collapsed into this
  * class; `NodeSupport` keeps only thin delegates over it plus its
  * artifact/run/message helpers.
+ *
+ * Step timing (this class is ALSO the only writer of `nodes.started_at` /
+ * `nodes.finished_at`): a claim stamps `started_at` on the DB-server clock,
+ * a transition into a terminal status (done/approved/failed/skipped —
+ * `NODE_TERMINAL_STATUSES`) stamps `finished_at`. A waiting/approval pause
+ * stamps nothing — the resume claim re-stamps `started_at`, so the pair
+ * always measures the LAST attempt leg, never a paused wall clock.
  *
  * Must never: write a status outside a declared from→to pair, write
  * `attempt_id` outside `claim`, skip the in-memory transition log (the test
@@ -109,7 +117,7 @@ export class TransitionAuthority {
       const hit = (
         await tx.$queryRawUnsafe<{ id: string }[]>(
           `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
-         lease_until = now() + make_interval(secs => $3), updated_at=$4
+         lease_until = now() + make_interval(secs => $3), started_at = now(), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6 AND status IN (${sqlMarks(row.from, 7)})
        RETURNING id`,
           NODE_STATUS.RUNNING,
@@ -161,7 +169,7 @@ export class TransitionAuthority {
       const hit = (
         await tx.$queryRawUnsafe<{ id: string }[]>(
           `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
-         lease_until = now() + make_interval(secs => $3), updated_at=$4
+         lease_until = now() + make_interval(secs => $3), started_at = now(), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6${chainGuard}
          AND status IN (${sqlMarks(row.from, 7 + chainKeys.length)})
        RETURNING id`,
@@ -223,8 +231,12 @@ export class TransitionAuthority {
     // non-claim) transition clears the node lease, and wait_until goes with
     // it unless the transition itself arms a new wait (armWait patches it)
     const clearsWaitUntil = !patchEntries.some(([column]) => column === 'wait_until');
+    // step timing: only a TERMINAL `to` stamps `finished_at` (DB-server clock
+    // — a waiting/approval pause leaves the leg open for its resume claim)
+    const stampsFinish = NODE_TERMINAL_STATUSES.includes(to);
     const sets =
       `status=$1, attempt_id=NULL, lease_until=NULL, updated_at=$2` +
+      (stampsFinish ? `, finished_at = now()` : '') +
       (clearsWaitUntil ? `, wait_until=NULL` : '') +
       (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
     const params: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1]), flowId, nodeKey, ...row.from];
@@ -298,8 +310,12 @@ export class TransitionAuthority {
     const to = resolveToStatus(params.key, params.toStatus);
     const row = TRANSITION_TABLE[params.key];
     const patchEntries = Object.entries(params.patch ?? {});
+    // step timing: only a TERMINAL `to` stamps `finished_at` (same rule as
+    // {@link apply} — a pause leaves the leg open for its resume claim)
+    const stampsFinish = NODE_TERMINAL_STATUSES.includes(to);
     const sets =
       `status=$1, attempt_id=NULL, lease_until=NULL, wait_until=NULL, updated_at=$2` +
+      (stampsFinish ? `, finished_at = now()` : '') +
       (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
     const values: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1])];
     const attemptIdx = values.length + 1;
@@ -367,9 +383,15 @@ export class TransitionAuthority {
     }
     const agentId = params.outcome.agentId ?? null;
     const blocking = QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to);
+    // step timing: a terminal outcome (done/approved/failed/skipped) stamps
+    // `finished_at` on the DB-server clock, in the SAME statement as the
+    // status write (Invariant 7 — the terminal batch stays atomic)
+    const stampsFinish = NODE_TERMINAL_STATUSES.includes(to);
     const casOn = (client: QueryExecutor): Promise<number> =>
       client.$executeRawUnsafe(
-        `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3, updated_at=$4
+        `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3${
+          stampsFinish ? ', finished_at = now()' : ''
+        }, updated_at=$4
        WHERE id=$5${params.attemptId ? ` AND attempt_id=$6` : ''} AND status IN (${sqlMarks(row.from, params.attemptId ? 7 : 6)})`,
         ...([
           to,

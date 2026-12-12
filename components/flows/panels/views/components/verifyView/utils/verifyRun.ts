@@ -29,6 +29,7 @@ import type {
   VerifyAttemptRow,
   VerifyProgressMeta,
   VerifyVerdictInfo,
+  WorktreeFacts,
 } from '../types/verifyRun';
 
 const stringOf = (value: unknown): string | null =>
@@ -79,26 +80,112 @@ const SANDBOX_PROVISIONING = /sandbox provisioning \(image (.+?)\)/;
 const SANDBOX_READY = /sandbox ready at (\S+)/;
 const SANDBOX_READY_GENERIC = /sandbox ready/;
 
-/** The sandbox's image + base URL, parsed from the sandbox-group lifecycle
- *  events ("sandbox provisioning (image …)…", "sandbox ready at <url>"). The
- *  container name is not on the wire — the card only shows what exists. */
+/** The sandbox's image, container name, base URL and bring-up clock, parsed
+ *  from the sandbox-group lifecycle events ("sandbox provisioning (image …)…"
+ *  carries `data.container`; "sandbox ready at <url>" carries `data.baseUrl`).
+ *  The provisioning → ready gap is the whole bring-up (container create +
+ *  install/start + health wait — the engine does not emit the split). */
 export const sandboxFactsOf = (nodeEvents: FeedEvent[]): SandboxFacts => {
   let image: string | null = null;
   let baseUrl: string | null = null;
+  let container: string | null = null;
+  let provisionedAt: string | null = null;
+  let readyAt: string | null = null;
   for (const e of nodeEvents) {
     if (e.type !== FLOW_EVENT_TYPE.LIFECYCLE) continue;
     if (e.data?.activityGroup !== ACTIVITY_GROUP.SANDBOX) continue;
     const message = e.message ?? '';
     const provisioned = SANDBOX_PROVISIONING.exec(message);
-    if (provisioned) image = provisioned[1];
+    if (provisioned) {
+      image = provisioned[1];
+      container = stringOf(e.data?.container) ?? container;
+      provisionedAt = e.createdAt;
+    }
     const ready = SANDBOX_READY.exec(message);
-    if (ready) baseUrl = ready[1];
+    if (ready) {
+      baseUrl = stringOf(e.data?.baseUrl) ?? ready[1];
+      readyAt = e.createdAt;
+    }
   }
-  return { image, baseUrl };
+  return { image, baseUrl, container, provisionedAt, readyAt };
 };
 
 const hasSandboxReady = (nodeEvents: FeedEvent[]): boolean =>
   nodeEvents.some(e => e.type === FLOW_EVENT_TYPE.LIFECYCLE && SANDBOX_READY_GENERIC.test(e.message ?? ''));
+
+// ── worktree facts ───────────────────────────────────────────────────────────
+
+export const WORKTREE_SETUP_STARTED = /setting up worktree \(branch/;
+export const WORKTREE_READY = /worktree (created|reused) at /;
+export const WORKTREE_CHECKOUT = /running in the registered checkout/;
+export const WORKTREE_DEPS_STARTED = /setting up worktree deps/;
+export const WORKTREE_DEPS_READY = /worktree deps ready/;
+export const WORKTREE_DEPS_FAILED = /worktree deps setup failed/;
+export const WORKTREE_SETUP_FAILED = /worktree setup failed/;
+
+/** The worktree ensure's observable facts, parsed from the worktree-group
+ *  lifecycle events that `ensureFlowWorktree` attributes to this node — the
+ *  phase that runs BEFORE the sandbox provisions (a first checkout can take
+ *  minutes). Path/branch/policy prefer the events' typed data fields; the
+ *  messages are the fallback. */
+export const worktreeFactsOf = (nodeEvents: FeedEvent[]): WorktreeFacts => {
+  const facts: WorktreeFacts = {
+    branch: null,
+    dir: null,
+    reused: null,
+    registeredCheckout: false,
+    depsPolicy: null,
+    depsActions: null,
+    startedAt: null,
+    readyAt: null,
+    fatalFailure: null,
+    depsFailure: null,
+  };
+  for (const e of nodeEvents) {
+    if (e.type !== FLOW_EVENT_TYPE.LIFECYCLE && e.type !== FLOW_EVENT_TYPE.ERROR) continue;
+    if (e.data?.activityGroup !== ACTIVITY_GROUP.WORKTREE) continue;
+    const message = e.message ?? '';
+    if (WORKTREE_SETUP_STARTED.test(message)) {
+      facts.branch = stringOf(e.data?.branch) ?? facts.branch;
+      facts.startedAt = e.createdAt;
+      continue;
+    }
+    const ready = WORKTREE_READY.exec(message);
+    if (ready) {
+      facts.dir = stringOf(e.data?.worktree) ?? facts.dir;
+      facts.branch = stringOf(e.data?.branch) ?? facts.branch;
+      facts.reused = ready[1] === 'reused';
+      facts.readyAt = e.createdAt;
+      continue;
+    }
+    if (WORKTREE_CHECKOUT.test(message)) {
+      const checkout = /registered checkout \((.+?)\)/.exec(message);
+      facts.dir = (checkout ? checkout[1] : null) ?? facts.dir;
+      facts.branch = stringOf(e.data?.branch) ?? facts.branch;
+      facts.registeredCheckout = true;
+      facts.readyAt = e.createdAt;
+      continue;
+    }
+    if (WORKTREE_DEPS_STARTED.test(message)) {
+      facts.depsPolicy = stringOf(e.data?.policy);
+      continue;
+    }
+    if (WORKTREE_DEPS_READY.test(message)) {
+      const actions = e.data?.actions;
+      facts.depsActions = Array.isArray(actions) ? actions.filter(a => typeof a === 'string').join('; ') : null;
+      facts.readyAt = e.createdAt;
+      continue;
+    }
+    if (WORKTREE_DEPS_FAILED.test(message)) {
+      facts.depsFailure = message; // non-fatal: the run continues without deps
+      continue;
+    }
+    if (WORKTREE_SETUP_FAILED.test(message)) {
+      facts.fatalFailure = message; // fatal: the node fails loudly here
+    }
+  }
+  return facts;
+};
 
 // ── attempt timeline ─────────────────────────────────────────────────────────
 

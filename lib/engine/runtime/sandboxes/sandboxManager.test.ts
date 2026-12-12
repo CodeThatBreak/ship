@@ -49,6 +49,9 @@ const prismaRow = (overrides: Record<string, unknown> = {}) => ({
   baseUrl: null,
   spec: { image: 'node:22' },
   error: null,
+  provisionStartedAt: new Date('2026-01-01T00:00:00.000Z'),
+  readyAt: null,
+  destroyedAt: null,
   createdAt: new Date('2026-01-01T00:00:00.000Z'),
   updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   ...overrides,
@@ -196,6 +199,38 @@ describe('SandboxManager.ensureNodeSandbox', () => {
     );
   });
 
+  it('stamps lifecycle timing: ready_at joins the status write and the ready event carries the EventTiming contract', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({ status: SANDBOX_STATUS.PROVISIONING, baseUrl: 'http://127.0.0.1:32123' })
+    );
+    healthy();
+
+    await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 1_000,
+    });
+
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.RUNNING, readyAt: expect.any(Date) }),
+    });
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox ready at http://127.0.0.1:32123',
+      expect.objectContaining({
+        startedAt: '2026-01-01T00:00:00.000Z',
+        finishedAt: expect.any(String),
+        durationMs: expect.any(Number),
+      })
+    );
+  });
+
   it('destroys an unhealthy running sandbox and re-creates it', async () => {
     const host = new FakeSandboxHost();
     const existing = prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' });
@@ -317,6 +352,37 @@ describe('SandboxManager.destroyNodeSandbox', () => {
       expect.objectContaining({ reason: 'node terminal' })
     );
   });
+
+  it('stamps destroyed_at and the destroyed event carries the up-phase EventTiming', async () => {
+    const host = new FakeSandboxHost();
+    // the row was ready at 00:00:02 — the up phase runs ready → destroyed
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+        readyAt: new Date('2026-01-01T00:00:02.000Z'),
+      })
+    );
+
+    await newManager(host).destroyNodeSandbox('node-1', { reason: 'node terminal' });
+
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.DESTROYING, destroyedAt: expect.any(Date) }),
+    });
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox destroyed (node terminal)',
+      expect.objectContaining({
+        reason: 'node terminal',
+        startedAt: '2026-01-01T00:00:02.000Z',
+        finishedAt: expect.any(String),
+        durationMs: expect.any(Number),
+      })
+    );
+  });
 });
 
 describe('SandboxManager.exec/logs/restart', () => {
@@ -369,7 +435,14 @@ describe('SandboxManager.describeNode', () => {
 
     const snapshot = await newManager(host).describeNode('node-1', 100);
 
-    expect(snapshot).toEqual({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123', logs: 'logs tail=100 of devflow-sbx-node-1' });
+    expect(snapshot).toEqual({
+      status: SANDBOX_STATUS.RUNNING,
+      baseUrl: 'http://127.0.0.1:32123',
+      logs: 'logs tail=100 of devflow-sbx-node-1',
+      provisionStartedAt: '2026-01-01T00:00:00.000Z',
+      readyAt: null,
+      destroyedAt: null,
+    });
   });
 
   it('reads logs for a provisioning row too (the app is booting inside a live container)', async () => {
@@ -386,10 +459,24 @@ describe('SandboxManager.describeNode', () => {
     const mgr = newManager(host);
 
     sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.DONE, error: 'verification finished' }));
-    expect(await mgr.describeNode('node-1', 50)).toEqual({ status: SANDBOX_STATUS.DONE, baseUrl: null, logs: null });
+    expect(await mgr.describeNode('node-1', 50)).toEqual({
+      status: SANDBOX_STATUS.DONE,
+      baseUrl: null,
+      logs: null,
+      provisionStartedAt: '2026-01-01T00:00:00.000Z',
+      readyAt: null,
+      destroyedAt: null,
+    });
 
     sandboxFindFirst.mockResolvedValue(null);
-    expect(await mgr.describeNode('node-1', 50)).toEqual({ status: null, baseUrl: null, logs: null });
+    expect(await mgr.describeNode('node-1', 50)).toEqual({
+      status: null,
+      baseUrl: null,
+      logs: null,
+      provisionStartedAt: null,
+      readyAt: null,
+      destroyedAt: null,
+    });
   });
 
   it('a log read that lost a race with a concurrent destroy yields null logs, not a throw', async () => {
@@ -401,7 +488,14 @@ describe('SandboxManager.describeNode', () => {
 
     const snapshot = await newManager(host).describeNode('node-1', 50);
 
-    expect(snapshot).toEqual({ status: SANDBOX_STATUS.RUNNING, baseUrl: null, logs: null });
+    expect(snapshot).toEqual({
+      status: SANDBOX_STATUS.RUNNING,
+      baseUrl: null,
+      logs: null,
+      provisionStartedAt: '2026-01-01T00:00:00.000Z',
+      readyAt: null,
+      destroyedAt: null,
+    });
   });
 });
 

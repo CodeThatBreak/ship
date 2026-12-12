@@ -146,6 +146,8 @@ describe('row payload schemas', () => {
       joinMode: null,
       input: { ticket: 'x' },
       output: { ok: true },
+      startedAt: null,
+      finishedAt: null,
       createdAt: now(),
       updatedAt: now(),
     });
@@ -164,6 +166,9 @@ describe('row payload schemas', () => {
       baseUrl: 'http://127.0.0.1:49153',
       spec: { image: 'node:22', containerPort: 3000 },
       error: null,
+      provisionStartedAt: now(),
+      readyAt: now(),
+      destroyedAt: null,
       createdAt: now(),
       updatedAt: now(),
     };
@@ -184,6 +189,9 @@ describe('row payload schemas', () => {
       baseUrl: null,
       spec: null,
       error: null,
+      provisionStartedAt: now(),
+      readyAt: null,
+      destroyedAt: null,
       createdAt: now(),
       updatedAt: now(),
     });
@@ -202,6 +210,9 @@ describe('row payload schemas', () => {
       baseUrl: null,
       spec: null,
       error: null,
+      provisionStartedAt: null,
+      readyAt: null,
+      destroyedAt: null,
       createdAt: now(),
       updatedAt: now(),
     };

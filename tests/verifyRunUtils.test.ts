@@ -12,6 +12,7 @@ import {
   verifyAttemptsOf,
   verifyModeOf,
   verdictOf,
+  worktreeFactsOf,
 } from '@/components/flows/panels/views/components/verifyView/utils/verifyRun';
 
 const ev = (id: string, type: string, message: string, data: Record<string, unknown> | null, createdAt: string): FeedEvent => ({
@@ -80,17 +81,29 @@ describe('verifyModeOf and maxFixAttemptsOf', () => {
 });
 
 describe('sandboxFactsOf', () => {
-  it('parses image and baseUrl from the sandbox lifecycle events', () => {
+  it('parses image, container and baseUrl from the sandbox lifecycle events', () => {
     const facts = sandboxFactsOf([
-      lifecycle('e1', 'Verify: sandbox provisioning (image node:22)…', 't1'),
-      lifecycle('e2', 'Verify: sandbox ready at http://127.0.0.1:41273', 't2', { baseUrl: 'http://127.0.0.1:41273' }),
+      lifecycle('e1', 'Verify: sandbox provisioning (image node:22)…', '2026-01-01T00:00:00.000Z', { container: 'devflow-sbx-abc' }),
+      lifecycle('e2', 'Verify: sandbox ready at http://127.0.0.1:41273', '2026-01-01T00:00:12.000Z', { baseUrl: 'http://127.0.0.1:41273' }),
       ev('e3', 'lifecycle', 'worktree ready', { activityGroup: 'worktree' }, 't3'),
     ]);
-    expect(facts).toEqual({ image: 'node:22', baseUrl: 'http://127.0.0.1:41273' });
+    expect(facts).toEqual({
+      image: 'node:22',
+      baseUrl: 'http://127.0.0.1:41273',
+      container: 'devflow-sbx-abc',
+      provisionedAt: '2026-01-01T00:00:00.000Z',
+      readyAt: '2026-01-01T00:00:12.000Z',
+    });
   });
 
   it('returns nulls when no sandbox events exist', () => {
-    expect(sandboxFactsOf([])).toEqual({ image: null, baseUrl: null });
+    expect(sandboxFactsOf([])).toEqual({
+      image: null,
+      baseUrl: null,
+      container: null,
+      provisionedAt: null,
+      readyAt: null,
+    });
   });
 });
 
@@ -226,6 +239,66 @@ describe('runStepsOf', () => {
     const byId = new Map(steps.map(s => [s.id, s]));
     expect(byId.get(VERIFY_STEP.VERIFYING)?.status).toBe('failed');
     expect(byId.get(VERIFY_STEP.FIX)?.status).toBe('done');
+  });
+});
+
+describe('worktreeFactsOf', () => {
+  const wtEvent = (id: string, type: string, message: string, createdAt: string, data: Record<string, unknown> = {}) =>
+    ev(id, type, message, { ...data, activityGroup: 'worktree' }, createdAt);
+
+  it('parses branch, dir and created/reused from the ensure events', () => {
+    const facts = worktreeFactsOf([
+      wtEvent('e1', 'lifecycle', 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
+      wtEvent(
+        'e2',
+        'lifecycle',
+        'Verify: worktree created at /wt/flow (branch feat/a off main)',
+        '2026-01-01T00:00:08.000Z',
+        { worktree: '/wt/flow', branch: 'feat/a', base: 'main' }
+      ),
+    ]);
+    expect(facts).toMatchObject({
+      branch: 'feat/a',
+      dir: '/wt/flow',
+      reused: false,
+      startedAt: '2026-01-01T00:00:00.000Z',
+      readyAt: '2026-01-01T00:00:08.000Z',
+      fatalFailure: null,
+      depsFailure: null,
+    });
+  });
+
+  it('parses the deps policy, actions and the non-fatal failure', () => {
+    const facts = worktreeFactsOf([
+      wtEvent('e1', 'lifecycle', 'Verify: setting up worktree deps (lockfile pnpm-lock.yaml)…', 't1', { policy: 'lockfile pnpm-lock.yaml' }),
+      wtEvent('e2', 'log', 'Packages: +412', 't2', {}),
+      wtEvent('e3', 'error', 'Verify: worktree deps setup failed: pnpm install exited 1', 't3', {}),
+    ]);
+    expect(facts).toMatchObject({
+      depsPolicy: 'lockfile pnpm-lock.yaml',
+      depsFailure: 'Verify: worktree deps setup failed: pnpm install exited 1',
+      fatalFailure: null,
+      readyAt: null,
+    });
+  });
+
+  it('recognizes the registered-checkout binding when worktrees are disabled', () => {
+    const facts = worktreeFactsOf([
+      wtEvent('e1', 'lifecycle', 'Verify: running in the registered checkout (/repo). Worktrees disabled', 't1', { branch: 'main' }),
+    ]);
+    expect(facts).toMatchObject({ registeredCheckout: true, dir: '/repo', branch: 'main', reused: null });
+  });
+
+  it('captures the fatal setup failure', () => {
+    const facts = worktreeFactsOf([
+      wtEvent('e1', 'error', 'Verify: worktree setup failed (git worktree add timed out)', 't1', {}),
+    ]);
+    expect(facts.fatalFailure).toContain('git worktree add timed out');
+  });
+
+  it('returns nulls without worktree events', () => {
+    expect(worktreeFactsOf([]).dir).toBeNull();
+    expect(worktreeFactsOf([lifecycle('e1', 'Verify: sandbox provisioning (image node:22)…', 't1')]).startedAt).toBeNull();
   });
 });
 

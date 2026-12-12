@@ -72,11 +72,11 @@ describe('TransitionAuthority', () => {
     const { attemptId } = await authority.claim(flowId, 'build', 'runFromPending');
     expect(attemptId).toMatch(/^att_/);
     expect(
-      await testGet<{ status: string; attemptId: string | null }>(
-        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`,
+      await testGet<{ status: string; attemptId: string | null; startedAt: Date | null }>(
+        `SELECT status, attempt_id AS "attemptId", started_at AS "startedAt" FROM nodes WHERE id=$1`,
         nodeId
       )
-    ).toMatchObject({ status: NODE_STATUS.RUNNING, attemptId: attemptId });
+    ).toMatchObject({ status: NODE_STATUS.RUNNING, attemptId: attemptId, startedAt: expect.any(Date) });
     expect(authority.records(flowId).some(r => r.key === 'runFromPending' && r.attemptId === attemptId)).toBe(true);
   });
 
@@ -122,11 +122,22 @@ describe('TransitionAuthority', () => {
       attemptId,
       outcome: { status: NODE_STATUS.DONE, output: { answer: 42 }, agentId: 'agent_x' },
     });
-    const row = await testGet<{ status: string; attemptId: string | null; output: unknown; agentId: string | null }>(
-      `SELECT status, attempt_id AS "attemptId", output, agent_id AS "agentId" FROM nodes WHERE id=$1`,
+    const row = await testGet<{
+      status: string;
+      attemptId: string | null;
+      output: unknown;
+      agentId: string | null;
+      finishedAt: Date | null;
+    }>(
+      `SELECT status, attempt_id AS "attemptId", output, agent_id AS "agentId", finished_at AS "finishedAt" FROM nodes WHERE id=$1`,
       nodeId
     );
-    expect(row).toMatchObject({ status: NODE_STATUS.DONE, attemptId: null, agentId: 'agent_x' });
+    expect(row).toMatchObject({
+      status: NODE_STATUS.DONE,
+      attemptId: null,
+      agentId: 'agent_x',
+      finishedAt: expect.any(Date),
+    });
     expect((row?.output as { answer?: number }).answer).toBe(42);
   });
 
@@ -226,6 +237,45 @@ describe('TransitionAuthority', () => {
     expect(
       await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key='agent'`, flowId)
     ).toMatchObject({ status: NODE_STATUS.WAITING });
+  });
+
+  it('step timing: a pause stamps no finished_at; resume re-stamps started_at; the terminal stamps it', async () => {
+    const flowId = 'flw_ta_timing';
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, 'agent', NODE_STATUS.PENDING);
+    await authority.claim(flowId, 'agent', 'runFromPending');
+    const afterClaim = await testGet<{ startedAt: Date | null; finishedAt: Date | null }>(
+      `SELECT started_at AS "startedAt", finished_at AS "finishedAt" FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    expect(afterClaim?.startedAt).toBeTruthy();
+    expect(afterClaim?.finishedAt).toBeNull();
+    // pause: waiting is NOT terminal — the leg stays open, no finished_at stamp
+    await authority.apply(flowId, 'agent', 'agentInputWait');
+    const paused = await testGet<{ startedAt: Date | null; finishedAt: Date | null }>(
+      `SELECT started_at AS "startedAt", finished_at AS "finishedAt" FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    expect(paused?.finishedAt).toBeNull();
+    // resume: the claim re-stamps started_at — the pair measures the LAST leg
+    await authority.claim(flowId, 'agent', 'resumeWait');
+    const resumed = await testGet<{ startedAt: Date | null }>(
+      `SELECT started_at AS "startedAt" FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    const resumedStartedAt = resumed?.startedAt;
+    const claimStartedAt = afterClaim?.startedAt;
+    if (!resumedStartedAt || !claimStartedAt) {
+      throw new Error('expected started_at stamps after claim and resume');
+    }
+    expect(resumedStartedAt.getTime()).toBeGreaterThanOrEqual(claimStartedAt.getTime());
+    // terminal: failed stamps finished_at on the DB clock, in the same CAS
+    await authority.failFromRunning(flowId, 'agent');
+    const failed = await testGet<{ finishedAt: Date | null }>(
+      `SELECT finished_at AS "finishedAt" FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    expect(failed?.finishedAt).toBeTruthy();
   });
 
   it('apply runs its UPDATE on the passed tx client (uncommitted until the tx commits)', async () => {
