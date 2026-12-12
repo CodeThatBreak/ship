@@ -13,7 +13,13 @@ import { NODE_KIND, type NodeKind } from '@/constants/nodeKind';
 /** @deprecated Prefer {@link NodeKind} from `@/constants/node-kind`. */
 export type NodeTemplateKind = NodeKind;
 
-export const NODE_TEMPLATE_KINDS: NodeKind[] = [NODE_KIND.AGENT, NODE_KIND.DECISION, NODE_KIND.HTTP, NODE_KIND.SCRIPT];
+export const NODE_TEMPLATE_KINDS: NodeKind[] = [
+  NODE_KIND.AGENT,
+  NODE_KIND.DECISION,
+  NODE_KIND.HTTP,
+  NODE_KIND.SCRIPT,
+  NODE_KIND.VERIFY,
+];
 
 /** Boilerplate display description per kind (the create dialog / palette seed). */
 export const NODE_KIND_DESCRIPTIONS: Record<NodeKind, string> = {
@@ -21,6 +27,7 @@ export const NODE_KIND_DESCRIPTIONS: Record<NodeKind, string> = {
   decision: 'Branch pick. Reusable from the Library once saved',
   http: 'HTTP request. Reusable from the Library once saved',
   script: 'Script run. Reusable from the Library once saved',
+  verify: 'Verify run. Reusable from the Library once saved',
 };
 
 /** A working starter definition per kind. Copy per node — never share
@@ -73,6 +80,24 @@ export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
     timeout_ms: 120_000,
     env: [],
     output_schema: null,
+  },
+  verify: {
+    image: 'node:22',
+    install_command: '',
+    run_command: 'npm run dev',
+    app_port: 3000,
+    health_path: '/',
+    health_timeout_ms: 120_000,
+    verify_command: [
+      '# runs inside the sandbox in /workspace (the flow\'s worktree)',
+      '# $DEVFLOW_INPUT: the mapped input JSON. $DEVFLOW_OUTPUT: write the report JSON here',
+      '',
+      "echo 'todo'",
+    ].join('\n'),
+    timeout_ms: 600_000,
+    env: [],
+    output_schema: null,
+    max_fix_attempts: 0,
   },
 };
 

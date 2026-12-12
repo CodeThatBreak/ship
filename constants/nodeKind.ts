@@ -4,11 +4,18 @@ export const NODE_KIND = {
   DECISION: 'decision',
   HTTP: 'http',
   SCRIPT: 'script',
+  VERIFY: 'verify',
 } as const;
 
 export type NodeKind = (typeof NODE_KIND)[keyof typeof NODE_KIND];
 
-export const NODE_KIND_VALUES: NodeKind[] = [NODE_KIND.AGENT, NODE_KIND.DECISION, NODE_KIND.HTTP, NODE_KIND.SCRIPT];
+export const NODE_KIND_VALUES: NodeKind[] = [
+  NODE_KIND.AGENT,
+  NODE_KIND.DECISION,
+  NODE_KIND.HTTP,
+  NODE_KIND.SCRIPT,
+  NODE_KIND.VERIFY,
+];
 
 /** Built-in node_templates row keys (catalog_key / key column). */
 export const CATALOG_KEY = {

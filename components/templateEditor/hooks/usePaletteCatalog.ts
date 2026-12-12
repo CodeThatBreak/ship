@@ -21,6 +21,7 @@ export const KIND_GROUPS: { kind: AuthorKind; title: string }[] = [
   { kind: NODE_KIND.DECISION, title: 'Decision' },
   { kind: NODE_KIND.HTTP, title: 'HTTP' },
   { kind: NODE_KIND.SCRIPT, title: 'Script' },
+  { kind: NODE_KIND.VERIFY, title: 'Verify' },
 ];
 
 /** A Library group: the kind title plus its (deduped) rows. */
