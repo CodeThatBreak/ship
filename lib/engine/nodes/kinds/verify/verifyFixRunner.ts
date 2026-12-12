@@ -12,7 +12,8 @@ import type { FlowContextHelper } from '../../shared/runContext/flowContextHelpe
 import { nodeSupport } from '@/lib/composition/container';
 import { ARTIFACT_KIND } from '../../../constants/vocabulary';
 import { hasRunUsage, runUsagePayload } from '../../../usage/runUsagePayload';
-import { VERIFY_FIX_PROMPT_KEY } from './constants/verifyVocabulary';
+import { VERIFY_FIX_PROMPT_KEY, VERIFY_FIX_AGENT_PROMPT_KEY } from './constants/verifyVocabulary';
+import { VERIFY_MODE, type VerifyMode } from '../../../constants/declarative';
 
 /**
  * VerifyFixRunner — the verify node's fix-agent runs (the GateFixRunner
@@ -44,8 +45,12 @@ export class VerifyFixRunner {
     attempt: number;
     maxFixAttempts: number;
     label: string;
+    /** command → verify_fix ("re-run the verify command"); agent → verify_fix_agent
+     *  (the loop re-runs the verification agent — the fix agent must not claim
+     *  the fix verified itself) */
+    verifyMode: VerifyMode;
   }): Promise<void> {
-    const { ctx, node, branch, report, verifyCommand, baseUrl, attempt, maxFixAttempts, label } = args;
+    const { ctx, node, branch, report, verifyCommand, baseUrl, attempt, maxFixAttempts, label, verifyMode } = args;
     const vars = {
       ...this.ctxHelper.taskPromptVars(ctx),
       'run.branch': branch ?? '',
@@ -54,10 +59,13 @@ export class VerifyFixRunner {
       'sb.verifyCommand': verifyCommand,
       'dev.message': '',
     };
+    // the command fix template's "re-run the verify command" instruction is
+    // wrong for agent mode — there the LOOP re-runs the verification agent
+    const promptKey = verifyMode === VERIFY_MODE.AGENT ? VERIFY_FIX_AGENT_PROMPT_KEY : VERIFY_FIX_PROMPT_KEY;
 
     // byte-parity rule (I7): internal-block whitespace is normalized inside
     // PromptLibrary — no per-node collapse, preview and run stay identical
-    const prompt = prompts.resolve(VERIFY_FIX_PROMPT_KEY, vars);
+    const prompt = prompts.resolve(promptKey, vars);
 
     await this.support.emitLifecycle(
       ctx.flow.id,

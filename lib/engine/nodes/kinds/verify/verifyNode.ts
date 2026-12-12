@@ -16,7 +16,7 @@ import type { WorktreeManager } from '../../../runtime/worktreeLifecycle/worktre
 import type { WorktreeBinding } from '../../../runtime/worktreeLifecycle/types/worktreeBinding';
 import { sandboxManager as pinnedSandboxManager } from '../../../runtime/sandboxes/sandboxRuntime';
 import type { SandboxManager } from '../../../runtime/sandboxes/sandboxManager';
-import type { ExecResult, SandboxSpec } from '../../../runtime/sandboxes/types/sandboxTypes';
+import type { ExecResult, SandboxBinding, SandboxSpec } from '../../../runtime/sandboxes/types/sandboxTypes';
 import { SANDBOX_CPUS_DEFAULT, SANDBOX_MEMORY_MB_DEFAULT } from '../../../runtime/sandboxes/constants/sandboxLimits';
 import { withHeartbeat } from '../../../runtime/sandboxes/utils/withHeartbeat';
 import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../../../agentTools/constants/agentTools';
@@ -25,15 +25,32 @@ import type { NodeSupport } from '../../shared/nodeSupport';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import { headLines, firstLines } from '../script/utils/exec';
 import { VerifyRunInput, VerifyProgressSchema, VerifyOutputSchema, verifyReportContract, type VerifyProgress } from './schema';
-import { VERIFY_PROGRESS_ARTIFACT, VERIFY_REPORT_ARTIFACT, VERIFY_OUTPUT_PATH } from './constants/verifyVocabulary';
+import {
+  VERIFY_PROGRESS_ARTIFACT,
+  VERIFY_REPORT_ARTIFACT,
+  VERIFY_OUTPUT_PATH,
+  VERIFY_AGENT_PROMPT_KEY,
+} from './constants/verifyVocabulary';
 import { VerifyFixRunner } from './verifyFixRunner';
+import { VerifyAgentRunner } from './verifyAgentRunner';
+import type { VerifyAttempt } from './types/verifyAttempt';
+import { VERIFY_MODE } from '../../../constants/declarative';
+import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
+import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelopeExports';
 
 /**
  * The declarative verify node (verify-sandbox-node plan Task 2.4): one runtime
- * class per `node_templates` row with kind='verify'. Script mode — the
+ * class per `node_templates` row with kind='verify'. Command mode — the
  * author's `verify_command` runs inside an isolated Docker sandbox provisioned
  * from the flow's worktree, with the mapped input in `$DEVFLOW_INPUT` and the
  * report JSON written to `$DEVFLOW_OUTPUT`.
+ *
+ * Agent mode (`verify_mode: 'agent'`, the verify-agent-mode plan): the verdict
+ * comes from a verification agent run (`VerifyAgentRunner` — the verdict
+ * source) whose locked output contract is the engine-fixed verdict envelope
+ * `{ passed, summary, findings, report }`. The declared `output_schema`
+ * governs the `report` field in BOTH modes (the rule is mode-invariant) and
+ * the fix loop re-verifies with another agent run after each fix.
  *
  * Contract:
  *  - local mode only: a cloud flow fails loudly, never falling back to the
@@ -64,7 +81,8 @@ import { VerifyFixRunner } from './verifyFixRunner';
  * superseding claim owns the terminal).
  */
 export class VerifyNode extends DeclarativeNode<VerifyDef> {
-  readonly promptKeys = [] as const; // script mode runs no agent
+  readonly promptKeys = [VERIFY_AGENT_PROMPT_KEY] as const; // agent-mode verification body (fix keys resolve internally)
+  override readonly promptSections = [VERIFY_AGENT_PROMPT_KEY] as const;
   readonly order = 1004; // after the script kind's 1003
   override readonly retryable = true;
 
@@ -77,6 +95,38 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   readonly outputSchema = VerifyOutputSchema;
 
   override readonly configFields = [
+    {
+      key: 'verify_mode',
+      label: 'Verify mode',
+      type: 'select' as const,
+      options: [
+        {
+          value: 'command',
+          label: 'Command',
+          description:
+            'Your verify_command runs inside the sandbox; its exit code + $DEVFLOW_OUTPUT decide',
+        },
+        {
+          value: 'agent',
+          label: 'Agent',
+          description:
+            'A verification agent exercises the live app with the sandbox tools and returns the verdict',
+        },
+      ],
+    },
+    {
+      key: 'verify_model',
+      label: 'Verify model',
+      type: 'text' as const,
+      nullable: true,
+      help: "Agent mode: the verification agent's model (empty = the flow/default model)",
+    },
+    {
+      key: 'verify_prompt_body',
+      label: 'Verification brief',
+      type: 'text' as const,
+      help: "Agent mode: the verification agent's prompt body — what to verify and how strict. Empty = the default template body",
+    },
     { key: 'image', label: 'Image', type: 'text' as const, help: 'Docker image the repo runs in, e.g. "node:22"' },
     {
       key: 'install_command',
@@ -97,9 +147,9 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       key: 'verify_command',
       label: 'Verify command',
       type: 'text' as const,
-      help: 'runs inside the sandbox with the mapped input in $DEVFLOW_INPUT; write the report JSON to $DEVFLOW_OUTPUT',
+      help: 'runs inside the sandbox with the mapped input in $DEVFLOW_INPUT; write the report JSON to $DEVFLOW_OUTPUT. Ignored in agent mode.',
     },
-    { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const },
+    { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const, help: 'Agent mode usually needs more than the default — raise it.' },
     {
       key: 'env',
       label: 'Env allowlist (JSON array)',
@@ -122,6 +172,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   private readonly worktrees: WorktreeManager;
   /** the fix loop's agent runs — HOW one fix happens (the loop owns WHEN) */
   private readonly fixRunner: VerifyFixRunner;
+  /** agent mode's verification runs — HOW one verification happens (the loop owns WHEN) */
+  private readonly agentVerifier: VerifyAgentRunner;
   /** the verify node rows' `type` value — scopes the progress artifact lookups */
   private readonly templateRowId: string;
 
@@ -134,6 +186,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       sandboxManager?: SandboxManager;
       worktreeManager?: WorktreeManager;
       verifyFixRunner?: VerifyFixRunner;
+      verifyAgentRunner?: VerifyAgentRunner;
     } = {}
   ) {
     super(tmpl, instanceKey, VerifyDefSchema.parse(tmpl.config ?? {}), 'verify', services.support, services.ctxHelper);
@@ -143,6 +196,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     // the PipelineNode→GateFixRunner pattern: construct the default runner from
     // the node's own injected support/helper (their pin defaults fill gaps)
     this.fixRunner = services.verifyFixRunner ?? new VerifyFixRunner(services.support, undefined, services.ctxHelper);
+    this.agentVerifier =
+      services.verifyAgentRunner ?? new VerifyAgentRunner(services.support, undefined, services.ctxHelper);
   }
 
   /**
@@ -151,7 +206,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
    * sandbox tool resolves only the authenticated attempt's own node, so an
    * agent can never reach another node's or another flow's sandbox.
    * Script-mode runs call no tools themselves; the trio serves the fix runs
-   * (Phase 4) and any future agent-mode verification.
+   * (Phase 4) and the agent-mode verification runs (`verify_mode: 'agent'` —
+   * the verifier drives the live app through it).
    */
   override agentTools(): ToolDescriptor[] {
     return [
@@ -184,7 +240,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
 
   private async runVerify(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: VerifyDef): Promise<RunOutcome> {
     const node = await this.node(ctx);
-    if (!cfg.verify_command.trim()) {
+    if (cfg.verify_mode !== VERIFY_MODE.AGENT && !cfg.verify_command.trim()) {
       const msg = `${this.label}: no verify_command configured. Set one in the template editor`;
       return await this.applyOutcome(ctx, { status: NODE_RUN_STATUS.FAILED, output: {}, event: msg, reply: msg });
     }
@@ -257,24 +313,39 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       progress.phase = 'verifying';
       await this.persistProgress(ctx, node.id, progress);
 
-      // the bounded fix loop: run the verify command; a failure with budget
-      // spends one fix run, restarts the sandbox and re-verifies; budget 0 is
-      // watch mode — record the verdict and advance (the gate's zero-budget stance)
+      // the bounded fix loop: run one verification attempt (command exec or
+      // agent run); a failure with budget spends one fix run, restarts the
+      // sandbox and re-verifies; budget 0 is watch mode — record the verdict
+      // and advance (the gate's zero-budget stance)
       let fixes = progress.fixes ?? 0;
       const maxFixAttempts = cfg.max_fix_attempts;
       for (;;) {
-        const attempt = await this.runVerifyCommand(ctx, node.id, cfg, rawInput, deadlineAt);
+        // the per-attempt deadline check (mode-shared on purpose): an
+        // elapsed-mid-loop deadline ends the loop without spending anything —
+        // no 1ms degenerate execs, no fix budget burned on attempts that
+        // could never pass. An attempt that STARTS in-window is honored even
+        // if it ends late (agent runs are not killed mid-flight).
+        if (Date.now() > deadlineAt) {
+          const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed). Retry the verify node`;
+          return await this.applyOutcome(ctx, {
+            status: NODE_RUN_STATUS.FAILED,
+            output: {},
+            event: `${this.label} failed`,
+            reply: msg,
+          });
+        }
+        const attempt = await this.runVerifyAttempt(ctx, node, cfg, rawInput, branch, sandbox, deadlineAt);
         if (attempt.passed) {
           return await this.applyOutcome(ctx, {
             status: NODE_RUN_STATUS.DONE,
             output: { passed: true, sandboxId: sandbox.sandboxId, baseUrl: sandbox.baseUrl, report: attempt.report },
             artifact: {
               kind: VERIFY_REPORT_ARTIFACT,
-              content: JSON.stringify(attempt.report, null, 2),
-              meta: { exitCode: attempt.result.exitCode },
+              content: attempt.artifactContent,
+              meta: attempt.artifactMeta,
             },
             event: `${this.label} verification passed`,
-            reply: '```json\n' + JSON.stringify(attempt.report, null, 2) + '\n```',
+            reply: attempt.reply,
           });
         }
         if (maxFixAttempts === 0) {
@@ -286,8 +357,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
             output: { passed: false, sandboxId: sandbox.sandboxId, baseUrl: sandbox.baseUrl, report: attempt.report },
             artifact: {
               kind: VERIFY_REPORT_ARTIFACT,
-              content: JSON.stringify(attempt.report, null, 2),
-              meta: { exitCode: attempt.result.exitCode },
+              content: attempt.artifactContent,
+              meta: attempt.artifactMeta,
             },
             event: msg,
             reply: msg,
@@ -295,8 +366,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         }
         if (fixes >= maxFixAttempts) {
           destroyReason = 'verify command failed';
-          // the stderr head carries the diagnostic (the script node's rule)
-          const tail = headLines(attempt.result.stderr) || firstLines(attempt.result.stdout) || '(no output)';
+          // the diagnostic carries the tail (command: output heads; agent: summary + findings)
+          const tail = attempt.diagnostic || '(no output)';
           const msg = `${this.label}: verification still failing after ${maxFixAttempts} fix run(s)`;
           return await this.applyOutcome(ctx, {
             status: NODE_RUN_STATUS.FAILED,
@@ -313,12 +384,13 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           ctx,
           node,
           branch,
-          report: attempt.report,
+          report: attempt.fixContext,
           verifyCommand: cfg.verify_command,
           baseUrl: sandbox.baseUrl,
           attempt: fixes,
           maxFixAttempts,
           label: this.label,
+          verifyMode: cfg.verify_mode,
         });
         await withHeartbeat(this.support, node.id, this.sandboxManager.restartNode(node.id));
         await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox restarted for fix run ${fixes}`, {
@@ -348,6 +420,43 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           event: `${this.label} superseded`,
           reply: '',
         };
+      }
+      if (e instanceof AgentOutputError) {
+        // the verification agent's output contract failed (no_json /
+        // agent_reported / schema_mismatch): the typed event first (the trail
+        // explains the refusal), then the failed terminal through the one
+        // persistence path — mirroring the OutputContractError branch
+        destroyReason = 'verification agent failed to produce a verdict';
+        await this.support.emit(
+          ctx.flow.id,
+          node.id,
+          EVENT_KIND.OUTPUT_CONTRACT_VIOLATION,
+          `${this.label}: ${e.detail.message}`,
+          {
+            nodeKey: this.key,
+            code: e.code,
+            issues: e.detail.issues,
+          }
+        );
+        return await this.applyOutcome(ctx, {
+          status: NODE_RUN_STATUS.FAILED,
+          output: {},
+          event: `${this.label} failed. Output contract violation`,
+          reply: e.detail.message,
+        });
+      }
+      if (e instanceof AgentReplySignal) {
+        // the verifier asked a question instead of judging — it has not
+        // verified: loud, retryable, never a silent pass
+        destroyReason = 'verification agent asked a question';
+        const message = `${this.label}: the verification agent asked a question instead of returning a verdict: ${e.reply.message}`;
+        await this.support.emitLifecycle(ctx.flow.id, node.id, message);
+        return await this.applyOutcome(ctx, {
+          status: NODE_RUN_STATUS.FAILED,
+          output: {},
+          event: `${this.label} failed`,
+          reply: message,
+        });
       }
       if (e instanceof OutputContractError) {
         // the typed event first (the trail explains the refusal), then the
@@ -380,13 +489,89 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   }
 
   /**
-   * One verify attempt (the Phase-2 exec/verdict/report block, extracted for
-   * the fix loop): exec the verify command, emit its exit log, then read +
-   * contract-resolve the report on the passed path. `timedOut` and non-zero
-   * exits map INSIDE to `passed: false` with the reason captured in `result`
-   * (the loop builds its failure context from it); contract violations still
-   * throw `OutputContractError` (the typed path). Stdin is not piped through
-   * docker exec in v1 — the env var is the channel.
+   * The mode dispatch (one method owns the switch): agent mode → the
+   * verification agent run; command mode → today's exec path, repackaged
+   * into the mode-neutral attempt shape.
+   */
+  private async runVerifyAttempt(
+    ctx: FlowCtx,
+    node: NodeRow,
+    cfg: VerifyDef,
+    rawInput: Record<string, unknown>,
+    branch: string,
+    sandbox: SandboxBinding,
+    deadlineAt: number
+  ): Promise<VerifyAttempt> {
+    if (cfg.verify_mode === VERIFY_MODE.AGENT) {
+      return await this.runVerifyAgentAttempt(ctx, node, cfg, branch, sandbox);
+    }
+    return await this.runVerifyCommand(ctx, node.id, cfg, rawInput, deadlineAt);
+  }
+
+  /**
+   * One agent-mode verification attempt: a verification agent run against the
+   * live sandbox (the `VerifyAgentRunner` seam), its verdict validated into
+   * the fixed envelope, then the `report` field through the SAME contract
+   * command mode applies to the `$DEVFLOW_OUTPUT` JSON — no declared schema
+   * and a non-empty report is the typed violation, in both verdict
+   * polarities (a failed verdict carries its report through the same
+   * contract; the mode-invariant rule). The verdict's summary + findings
+   * markdown is the human-readable reply and the exhaustion diagnostic.
+   */
+  private async runVerifyAgentAttempt(
+    ctx: FlowCtx,
+    node: NodeRow,
+    cfg: VerifyDef,
+    branch: string,
+    sandbox: SandboxBinding
+  ): Promise<VerifyAttempt> {
+    const { verdict } = await this.agentVerifier.verify({
+      ctx,
+      node,
+      branch,
+      baseUrl: sandbox.baseUrl,
+      model: cfg.verify_model,
+      promptBody: cfg.verify_prompt_body,
+      label: this.label,
+    });
+
+    // the report contract (command mode's rule, applied to the verdict's report)
+    const declared = cfg.output_schema != null && typeof cfg.output_schema === 'object';
+    if (!declared && Object.keys(verdict.report).length > 0) {
+      throw new OutputContractError({
+        nodeKey: this.key,
+        issues: [
+          'the verification agent produced a report but the node declares no output_schema. Declare one to publish',
+        ],
+      });
+    }
+    const report = declared ? this.parseReportThroughContract(cfg, verdict.report) : {};
+
+    const lines = [
+      verdict.summary,
+      ...verdict.findings.map(f => `- [${f.severity}] ${f.area}: ${f.description} (${f.evidence})`),
+    ];
+    const diagnostic = lines.join('\n');
+    return {
+      passed: verdict.passed,
+      report,
+      diagnostic,
+      artifactContent: JSON.stringify(verdict, null, 2),
+      artifactMeta: { mode: 'agent', summary: verdict.summary },
+      reply: diagnostic, // summary + findings markdown — the human-readable verification report
+      fixContext: verdict, // the FULL verdict — the findings reach the fix prompt's {{sb.report}}
+    };
+  }
+
+  /**
+   * One command-mode verify attempt (the Phase-2 exec/verdict/report block,
+   * extracted for the fix loop): exec the verify command, emit its exit log,
+   * then read + contract-resolve the report on the passed path. `timedOut`
+   * and non-zero exits map INSIDE to `passed: false` with the reason captured
+   * in the attempt (the loop builds its failure context from it); contract
+   * violations still throw `OutputContractError` (the typed path). Stdin is
+   * not piped through docker exec in v1 — the env var is the channel.
+   * Repackaged into the mode-neutral attempt shape (Task 3.1).
    */
   private async runVerifyCommand(
     ctx: FlowCtx,
@@ -394,7 +579,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     cfg: VerifyDef,
     rawInput: Record<string, unknown>,
     deadlineAt: number
-  ): Promise<{ passed: boolean; report: Record<string, unknown>; result: ExecResult }> {
+  ): Promise<VerifyAttempt> {
     const result = await withHeartbeat(
       this.support,
       nodeId,
@@ -409,10 +594,27 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     );
     await this.emitVerifyLog(ctx, nodeId, result);
     if (result.timedOut || result.exitCode !== 0) {
-      return { passed: false, report: {}, result };
+      return {
+        passed: false,
+        report: {},
+        diagnostic: headLines(result.stderr) || firstLines(result.stdout) || '(no output)',
+        artifactContent: JSON.stringify({}, null, 2),
+        artifactMeta: { exitCode: result.exitCode },
+        reply: '```json\n' + JSON.stringify({}, null, 2) + '\n```',
+        fixContext: {},
+      };
     }
     const report = this.resolveReport(cfg, await this.readReportFile(nodeId));
-    return { passed: true, report, result };
+    const reportJson = JSON.stringify(report, null, 2);
+    return {
+      passed: true,
+      report,
+      diagnostic: '',
+      artifactContent: reportJson,
+      artifactMeta: { exitCode: result.exitCode },
+      reply: '```json\n' + reportJson + '\n```',
+      fixContext: report,
+    };
   }
 
   /** The verify command's exit log — exit code + output tails (the script node's emit style). */

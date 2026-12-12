@@ -1638,6 +1638,386 @@ RESPONSE FORMAT
 }
 `;
 
+exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_agent > absent config — the default-run bytes, pinned (RD1) 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "rules",
+      "text": "You are the VERIFIER, not the fixer:
+- observe, never modify — do not edit files, commit or push; code changes belong to the fix run that follows a failed verdict
+- ground every claim in something you observed through sandbox_exec, sandbox_http or sandbox_logs — never claim a result you did not observe
+- judge against the task's acceptance criteria, not against the code's intent
+- report every finding with severity (blocker / major / minor / note), the area it concerns, and the evidence that grounds it
+- the verdict is yours and it is honest: \`passed: true\` only when nothing blocks acceptance; an app you cannot exercise at all is a blocker finding with \`passed: false\`
+- put structured machine-readable results in \`report\` only when the node declares an output schema; otherwise leave \`report\` empty and carry everything in \`findings\` + \`summary\`",
+    },
+    {
+      "kind": "contract",
+      "text": "RESPONSE FORMAT
+  1. Your entire response must be exactly one JSON object. No prose before or after.
+
+  2. It must satisfy this JSON Schema:
+     {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+         "passed": {
+           "type": "boolean"
+         },
+         "summary": {
+           "type": "string",
+           "minLength": 1
+         },
+         "findings": {
+           "default": [],
+           "type": "array",
+           "items": {
+             "type": "object",
+             "properties": {
+               "severity": {
+                 "type": "string",
+                 "enum": [
+                   "blocker",
+                   "major",
+                   "minor",
+                   "note"
+                 ]
+               },
+               "area": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "description": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "evidence": {
+                 "type": "string",
+                 "minLength": 1
+               }
+             },
+             "required": [
+               "severity",
+               "area",
+               "description",
+               "evidence"
+             ],
+             "additionalProperties": false
+           }
+         },
+         "report": {
+           "default": {},
+           "type": "object",
+           "propertyNames": {
+             "type": "string"
+           },
+           "additionalProperties": {}
+         }
+       },
+       "required": [
+         "passed",
+         "summary",
+         "findings",
+         "report"
+       ],
+       "additionalProperties": false
+     }
+  3. If you can complete the task but need something from the developer first, a missing detail, a clarification, or a choice you should not make alone, or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:
+     {"reply": {"message": "<what you want to say or ask. Free text>"}}
+  4. Only if the task itself cannot be achieved, the request is impossible or contradicts itself, respond with the error envelope instead:
+     {"output_error": {"code": "<short-tag>", "reason": "<why you cannot comply. One or two sentences>"}}",
+    },
+  ],
+  "body": "Verify the implementation of bug DEMO-142 on branch fix/demo-142 against its acceptance criteria.
+
+The app runs in an isolated sandbox at  (the flow's worktree is mounted at /workspace in the sandbox).
+
+TASK-CONTEXT-BLOCK
+
+Exercise the app yourself — drive it with the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http), read the logs, and judge what you observe. Return the verdict JSON.",
+  "final": "Verify the implementation of bug DEMO-142 on branch fix/demo-142 against its acceptance criteria.
+
+The app runs in an isolated sandbox at  (the flow's worktree is mounted at /workspace in the sandbox).
+
+TASK-CONTEXT-BLOCK
+
+Exercise the app yourself — drive it with the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http), read the logs, and judge what you observe. Return the verdict JSON.
+
+You are the VERIFIER, not the fixer:
+- observe, never modify — do not edit files, commit or push; code changes belong to the fix run that follows a failed verdict
+- ground every claim in something you observed through sandbox_exec, sandbox_http or sandbox_logs — never claim a result you did not observe
+- judge against the task's acceptance criteria, not against the code's intent
+- report every finding with severity (blocker / major / minor / note), the area it concerns, and the evidence that grounds it
+- the verdict is yours and it is honest: \`passed: true\` only when nothing blocks acceptance; an app you cannot exercise at all is a blocker finding with \`passed: false\`
+- put structured machine-readable results in \`report\` only when the node declares an output schema; otherwise leave \`report\` empty and carry everything in \`findings\` + \`summary\`
+
+RESPONSE FORMAT
+  1. Your entire response must be exactly one JSON object. No prose before or after.
+
+  2. It must satisfy this JSON Schema:
+     {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+         "passed": {
+           "type": "boolean"
+         },
+         "summary": {
+           "type": "string",
+           "minLength": 1
+         },
+         "findings": {
+           "default": [],
+           "type": "array",
+           "items": {
+             "type": "object",
+             "properties": {
+               "severity": {
+                 "type": "string",
+                 "enum": [
+                   "blocker",
+                   "major",
+                   "minor",
+                   "note"
+                 ]
+               },
+               "area": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "description": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "evidence": {
+                 "type": "string",
+                 "minLength": 1
+               }
+             },
+             "required": [
+               "severity",
+               "area",
+               "description",
+               "evidence"
+             ],
+             "additionalProperties": false
+           }
+         },
+         "report": {
+           "default": {},
+           "type": "object",
+           "propertyNames": {
+             "type": "string"
+           },
+           "additionalProperties": {}
+         }
+       },
+       "required": [
+         "passed",
+         "summary",
+         "findings",
+         "report"
+       ],
+       "additionalProperties": false
+     }
+  3. If you can complete the task but need something from the developer first, a missing detail, a clarification, or a choice you should not make alone, or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:
+     {"reply": {"message": "<what you want to say or ask. Free text>"}}
+  4. Only if the task itself cannot be achieved, the request is impossible or contradicts itself, respond with the error envelope instead:
+     {"output_error": {"code": "<short-tag>", "reason": "<why you cannot comply. One or two sentences>"}}",
+  "warnings": [],
+}
+`;
+
+exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_agent > empty excluded_data_blocks — byte-identical to absent config 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "rules",
+      "text": "You are the VERIFIER, not the fixer:
+- observe, never modify — do not edit files, commit or push; code changes belong to the fix run that follows a failed verdict
+- ground every claim in something you observed through sandbox_exec, sandbox_http or sandbox_logs — never claim a result you did not observe
+- judge against the task's acceptance criteria, not against the code's intent
+- report every finding with severity (blocker / major / minor / note), the area it concerns, and the evidence that grounds it
+- the verdict is yours and it is honest: \`passed: true\` only when nothing blocks acceptance; an app you cannot exercise at all is a blocker finding with \`passed: false\`
+- put structured machine-readable results in \`report\` only when the node declares an output schema; otherwise leave \`report\` empty and carry everything in \`findings\` + \`summary\`",
+    },
+    {
+      "kind": "contract",
+      "text": "RESPONSE FORMAT
+  1. Your entire response must be exactly one JSON object. No prose before or after.
+
+  2. It must satisfy this JSON Schema:
+     {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+         "passed": {
+           "type": "boolean"
+         },
+         "summary": {
+           "type": "string",
+           "minLength": 1
+         },
+         "findings": {
+           "default": [],
+           "type": "array",
+           "items": {
+             "type": "object",
+             "properties": {
+               "severity": {
+                 "type": "string",
+                 "enum": [
+                   "blocker",
+                   "major",
+                   "minor",
+                   "note"
+                 ]
+               },
+               "area": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "description": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "evidence": {
+                 "type": "string",
+                 "minLength": 1
+               }
+             },
+             "required": [
+               "severity",
+               "area",
+               "description",
+               "evidence"
+             ],
+             "additionalProperties": false
+           }
+         },
+         "report": {
+           "default": {},
+           "type": "object",
+           "propertyNames": {
+             "type": "string"
+           },
+           "additionalProperties": {}
+         }
+       },
+       "required": [
+         "passed",
+         "summary",
+         "findings",
+         "report"
+       ],
+       "additionalProperties": false
+     }
+  3. If you can complete the task but need something from the developer first, a missing detail, a clarification, or a choice you should not make alone, or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:
+     {"reply": {"message": "<what you want to say or ask. Free text>"}}
+  4. Only if the task itself cannot be achieved, the request is impossible or contradicts itself, respond with the error envelope instead:
+     {"output_error": {"code": "<short-tag>", "reason": "<why you cannot comply. One or two sentences>"}}",
+    },
+  ],
+  "body": "Verify the implementation of bug DEMO-142 on branch fix/demo-142 against its acceptance criteria.
+
+The app runs in an isolated sandbox at  (the flow's worktree is mounted at /workspace in the sandbox).
+
+TASK-CONTEXT-BLOCK
+
+Exercise the app yourself — drive it with the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http), read the logs, and judge what you observe. Return the verdict JSON.",
+  "final": "Verify the implementation of bug DEMO-142 on branch fix/demo-142 against its acceptance criteria.
+
+The app runs in an isolated sandbox at  (the flow's worktree is mounted at /workspace in the sandbox).
+
+TASK-CONTEXT-BLOCK
+
+Exercise the app yourself — drive it with the sandbox tools (sandbox_exec, sandbox_logs, sandbox_http), read the logs, and judge what you observe. Return the verdict JSON.
+
+You are the VERIFIER, not the fixer:
+- observe, never modify — do not edit files, commit or push; code changes belong to the fix run that follows a failed verdict
+- ground every claim in something you observed through sandbox_exec, sandbox_http or sandbox_logs — never claim a result you did not observe
+- judge against the task's acceptance criteria, not against the code's intent
+- report every finding with severity (blocker / major / minor / note), the area it concerns, and the evidence that grounds it
+- the verdict is yours and it is honest: \`passed: true\` only when nothing blocks acceptance; an app you cannot exercise at all is a blocker finding with \`passed: false\`
+- put structured machine-readable results in \`report\` only when the node declares an output schema; otherwise leave \`report\` empty and carry everything in \`findings\` + \`summary\`
+
+RESPONSE FORMAT
+  1. Your entire response must be exactly one JSON object. No prose before or after.
+
+  2. It must satisfy this JSON Schema:
+     {
+       "$schema": "https://json-schema.org/draft/2020-12/schema",
+       "type": "object",
+       "properties": {
+         "passed": {
+           "type": "boolean"
+         },
+         "summary": {
+           "type": "string",
+           "minLength": 1
+         },
+         "findings": {
+           "default": [],
+           "type": "array",
+           "items": {
+             "type": "object",
+             "properties": {
+               "severity": {
+                 "type": "string",
+                 "enum": [
+                   "blocker",
+                   "major",
+                   "minor",
+                   "note"
+                 ]
+               },
+               "area": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "description": {
+                 "type": "string",
+                 "minLength": 1
+               },
+               "evidence": {
+                 "type": "string",
+                 "minLength": 1
+               }
+             },
+             "required": [
+               "severity",
+               "area",
+               "description",
+               "evidence"
+             ],
+             "additionalProperties": false
+           }
+         },
+         "report": {
+           "default": {},
+           "type": "object",
+           "propertyNames": {
+             "type": "string"
+           },
+           "additionalProperties": {}
+         }
+       },
+       "required": [
+         "passed",
+         "summary",
+         "findings",
+         "report"
+       ],
+       "additionalProperties": false
+     }
+  3. If you can complete the task but need something from the developer first, a missing detail, a clarification, or a choice you should not make alone, or the developer's latest message is a question about your work rather than a change request, respond instead with this reply envelope, exactly:
+     {"reply": {"message": "<what you want to say or ask. Free text>"}}
+  4. Only if the task itself cannot be achieved, the request is impossible or contradicts itself, respond with the error envelope instead:
+     {"output_error": {"code": "<short-tag>", "reason": "<why you cannot comply. One or two sentences>"}}",
+  "warnings": [],
+}
+`;
+
 exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_fix > absent config — the default-run bytes, pinned (RD1) 1`] = `
 {
   "blocks": [
@@ -1718,6 +2098,90 @@ Fix discipline:
 - a failure you cannot fix is reported as this run's failure, naming what still fails — never claim success while the verification still fails
 
 Failed verification report (the verify command wrote it to $DEVFLOW_OUTPUT):",
+  "warnings": [],
+}
+`;
+
+exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_fix_agent > absent config — the default-run bytes, pinned (RD1) 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "rules",
+      "text": "The verification agent returned \`passed: false\` on branch fix/demo-142 — its verdict (summary, findings, report) is attached below.
+
+Fix discipline:
+- reproduce each blocker/major finding yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- the verifier runs again after your fix and judges independently — do not claim the fix verified; make the change well and let it decide
+- a finding you cannot fix is reported as this run's failure, naming what still fails",
+    },
+    {
+      "kind": "data",
+      "text": "Failed verification verdict (summary, findings and report):",
+    },
+  ],
+  "body": "The verification agent failed bug DEMO-142 on branch fix/demo-142.
+
+Fix the reported findings in the worktree. The app runs in the sandbox at  — use the sandbox tools to reproduce each finding before changing anything.
+
+DEVELOPER-FOCUS",
+  "final": "The verification agent failed bug DEMO-142 on branch fix/demo-142.
+
+Fix the reported findings in the worktree. The app runs in the sandbox at  — use the sandbox tools to reproduce each finding before changing anything.
+
+DEVELOPER-FOCUS
+
+The verification agent returned \`passed: false\` on branch fix/demo-142 — its verdict (summary, findings, report) is attached below.
+
+Fix discipline:
+- reproduce each blocker/major finding yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- the verifier runs again after your fix and judges independently — do not claim the fix verified; make the change well and let it decide
+- a finding you cannot fix is reported as this run's failure, naming what still fails
+
+Failed verification verdict (summary, findings and report):",
+  "warnings": [],
+}
+`;
+
+exports[`RD1 byte-parity snapshots — every default template in every exclusion state (§7) > verify_fix_agent > empty excluded_data_blocks — byte-identical to absent config 1`] = `
+{
+  "blocks": [
+    {
+      "kind": "rules",
+      "text": "The verification agent returned \`passed: false\` on branch fix/demo-142 — its verdict (summary, findings, report) is attached below.
+
+Fix discipline:
+- reproduce each blocker/major finding yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- the verifier runs again after your fix and judges independently — do not claim the fix verified; make the change well and let it decide
+- a finding you cannot fix is reported as this run's failure, naming what still fails",
+    },
+    {
+      "kind": "data",
+      "text": "Failed verification verdict (summary, findings and report):",
+    },
+  ],
+  "body": "The verification agent failed bug DEMO-142 on branch fix/demo-142.
+
+Fix the reported findings in the worktree. The app runs in the sandbox at  — use the sandbox tools to reproduce each finding before changing anything.
+
+DEVELOPER-FOCUS",
+  "final": "The verification agent failed bug DEMO-142 on branch fix/demo-142.
+
+Fix the reported findings in the worktree. The app runs in the sandbox at  — use the sandbox tools to reproduce each finding before changing anything.
+
+DEVELOPER-FOCUS
+
+The verification agent returned \`passed: false\` on branch fix/demo-142 — its verdict (summary, findings, report) is attached below.
+
+Fix discipline:
+- reproduce each blocker/major finding yourself with the sandbox tools before changing anything — attribute it to this branch's own changes before fixing
+- the sandbox mounts the flow's worktree at /workspace: edits made through sandbox_exec and in your local checkout of fix/demo-142 land in the same files — keep the fix on that branch
+- the verifier runs again after your fix and judges independently — do not claim the fix verified; make the change well and let it decide
+- a finding you cannot fix is reported as this run's failure, naming what still fails
+
+Failed verification verdict (summary, findings and report):",
   "warnings": [],
 }
 `;

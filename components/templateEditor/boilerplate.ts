@@ -82,6 +82,9 @@ export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
     output_schema: null,
   },
   verify: {
+    verify_mode: 'command',
+    verify_model: null,
+    verify_prompt_body: '',
     image: 'node:22',
     install_command: '',
     run_command: 'npm run dev',

@@ -7,4 +7,4 @@ import 'server-only';
  * flow-context refs through the template renderer and stay on the graph
  * roots (`lintRefs`) — a different knob, a different variable universe.
  */
-export const PROMPT_BODY_KEYS: ReadonlySet<string> = new Set(['prompt_body', 'fix_prompt_body']);
+export const PROMPT_BODY_KEYS: ReadonlySet<string> = new Set(['prompt_body', 'fix_prompt_body', 'verify_prompt_body']);

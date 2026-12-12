@@ -54,3 +54,34 @@ export type VerifyOutput = z.infer<typeof VerifyOutputSchema>;
  */
 export const verifyReportContract = (declared: unknown, label: string): z.ZodType<Record<string, unknown>> =>
   outputSchemaContract(declared, label);
+
+// ── agent-mode verdict contract ──────────────────────────────────────────────
+
+/** One observed problem the verification agent reports. `evidence` is HOW the
+ *  agent knows — the sandbox tool call + result that grounds the claim. */
+export const VerifyAgentFindingSchema = z.object({
+  severity: z.enum(['blocker', 'major', 'minor', 'note']),
+  area: z.string().min(1),
+  description: z.string().min(1),
+  evidence: z.string().min(1),
+});
+export type VerifyAgentFinding = z.infer<typeof VerifyAgentFindingSchema>;
+
+/**
+ * The agent-mode verification verdict — the verification agent's ENTIRE
+ * response contract (engine-fixed; no author-authored response schema in v1).
+ * `report` rides out under the same rule as command mode: the declared
+ * `output_schema` governs it, the node validates it after extraction.
+ */
+export const VerifyAgentVerdictSchema = z.object({
+  passed: z.boolean(),
+  summary: z.string().min(1),
+  findings: z.array(VerifyAgentFindingSchema).default([]),
+  report: z.record(z.string(), z.unknown()).default({}),
+});
+export type VerifyAgentVerdict = z.infer<typeof VerifyAgentVerdictSchema>;
+
+/** The schema-generated contract directive the verify_agent template's locked
+ *  contract block carries — preview and run render the identical text (the
+ *  plan/review precedent). */
+export const VERIFY_AGENT_VERDICT_JSON_SCHEMA: unknown = z.toJSONSchema(VerifyAgentVerdictSchema);

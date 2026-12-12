@@ -92,6 +92,8 @@ const TEMPLATE_DEF_KEYS: Record<string, string> = {
   build_refine: NODE_KEYS.BUILD,
   pipeline_fix: NODE_KEYS.PIPELINE,
   verify_fix: 'verify',
+  verify_agent: 'verify',
+  verify_fix_agent: 'verify',
   review: NODE_KEYS.REVIEW,
   resolve: NODE_KEYS.RESOLVE,
 };
@@ -103,7 +105,11 @@ const TEMPLATE_DEF_KEYS: Record<string, string> = {
  * (the shipped-gates test pins that), and the gate vocabulary check is the
  * only configSchema consumer — skipped there, loud if a gate ever ships.
  */
-const DECLARATIVE_OWNED_TEMPLATES: ReadonlySet<string> = new Set(['verify_fix']);
+const DECLARATIVE_OWNED_TEMPLATES: ReadonlySet<string> = new Set([
+  'verify_fix',
+  'verify_agent',
+  'verify_fix_agent',
+]);
 
 /** The kinds whose templates ship id'd data blocks — def key, template key, shared constants. */
 const DATA_BLOCK_KINDS: readonly { defKey: string; templateKey: string; ids: readonly string[] }[] = [

@@ -103,7 +103,7 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigField
       id: CONFIG_FIELD_GROUP.SANDBOX,
       keys: ['image', 'install_command', 'run_command', 'app_port', 'health_path', 'health_timeout_ms', 'timeout_ms'],
     },
-    { id: CONFIG_FIELD_GROUP.VERIFICATION, keys: ['verify_command', 'output_schema'] },
+    { id: CONFIG_FIELD_GROUP.VERIFICATION, keys: ['verify_mode', 'verify_command', 'verify_model', 'verify_prompt_body', 'output_schema'] },
     { id: CONFIG_FIELD_GROUP.ENVIRONMENT, keys: ['env'] },
     { id: CONFIG_FIELD_GROUP.RETRIES, keys: ['max_fix_attempts'] },
     { id: CONFIG_FIELD_GROUP.EFFECTS, keys: ['effects'] },

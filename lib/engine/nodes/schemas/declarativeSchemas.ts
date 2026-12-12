@@ -12,6 +12,8 @@ import {
   DECISION_SOURCES,
   HTTP_METHODS,
   SCRIPT_RUNTIMES,
+  VERIFY_MODE,
+  VERIFY_MODES,
 } from '../../constants/declarative';
 import { AGENT_TOOL, AGENT_TOOL_NAMES } from '../../agentTools/constants/agentTools';
 import {
@@ -29,8 +31,10 @@ export {
   DECISION_SOURCES,
   HTTP_METHODS,
   SCRIPT_RUNTIMES,
+  VERIFY_MODE,
+  VERIFY_MODES,
 } from '../../constants/declarative';
-export type { AgentMode, AgentOutputFormat } from '../../constants/declarative';
+export type { AgentMode, AgentOutputFormat, VerifyMode } from '../../constants/declarative';
 
 /**
  * The declarative effects map (task 10, design §4.2): what the engine should
@@ -190,6 +194,18 @@ export const ScriptDefSchema = z.looseObject({
 export type ScriptDef = z.infer<typeof ScriptDefSchema>;
 
 export const VerifyDefSchema = z.looseObject({
+  /** how the verdict is produced: command = verify_command inside the sandbox
+   *  (exit code + $DEVFLOW_OUTPUT); agent = a verification agent run with the
+   *  sandbox tools — verify_command is ignored */
+  verify_mode: z.enum(VERIFY_MODES).default(VERIFY_MODE.COMMAND),
+  /** agent mode: the verification agent run's model (null = the flow/default
+   *  model resolution — the same chain the fix runs use) */
+  verify_model: z.string().nullable().default(null),
+  /** agent mode: the verification agent's prompt body — the template author's
+   *  verification brief (what to verify, how strict). Empty = the default
+   *  verify_agent template body. Rendered through the prompt library's
+   *  registry vocabulary (PROMPT_BODY_KEYS). */
+  verify_prompt_body: z.string().default(''),
   /** docker image the repo runs in, e.g. "node:22" */
   image: z.string().min(1).default('node:22'),
   /** deps install run inside the container BEFORE the app (empty = skip) */
@@ -208,7 +224,9 @@ export const VerifyDefSchema = z.looseObject({
   timeout_ms: z.number().int().positive().default(SANDBOX_TIMEOUT_MS_DEFAULT),
   /** env var NAMES passed into the container from the server env (allowlist, same rule as script env) */
   env: z.array(z.string()).default([]),
-  /** JSON Schema the verify report must satisfy (validates the `report` output field) */
+  /** JSON Schema the verify report must satisfy (validates the `report` output
+   *  field in both modes — command: the $DEVFLOW_OUTPUT report; agent: the
+   *  verdict's report field) */
   output_schema: z.unknown().optional().default(null),
   /** bounded fix-agent budget on failure (0 = watch mode: record and advance) */
   max_fix_attempts: z.number().int().min(0).max(5).default(0),

@@ -8,6 +8,8 @@ import type { WorktreeManager } from '../../../runtime/worktreeLifecycle/worktre
 import type { ExecResult } from '../../../runtime/sandboxes/types/sandboxTypes';
 import type { NodeRow } from '../../../../db/rows';
 import type { VerifyFixRunner } from './verifyFixRunner';
+import type { VerifyAgentRunner } from './verifyAgentRunner';
+import type { VerifyAgentVerdict } from './schema';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import { VERIFY_OUTPUT_PATH } from './constants/verifyVocabulary';
 
@@ -16,6 +18,9 @@ import { VERIFY_OUTPUT_PATH } from './constants/verifyVocabulary';
 // kind import then hits a live module (resolveNode.test.ts's pattern)
 await import('../../registry');
 const { VerifyNode } = await import('./verifyNode');
+const { AgentOutputError } = await import('../../shared/agent/outputError/outputErrorExports');
+const { AgentReplySignal } = await import('../../shared/agent/replyEnvelope/replyEnvelopeExports');
+const { AGENT_OUTPUT_ERROR } = await import('../../shared/agent/outputError/constants');
 
 // ── harness (the gateFixRunner.test.ts style: constructor-injected fakes) ────
 // The node's seams are its constructor services — a fake NodeSupport, a fake
@@ -87,6 +92,19 @@ const makeFixRunner = (rejectWith?: Error) => {
   return { fixRunner: { fix } as unknown as VerifyFixRunner, fix };
 };
 
+/** A fake VerifyAgentRunner — records the verify calls and returns a
+ *  configurable verdict per call, or throws (the typed catch-path cases). */
+const makeAgentVerifier = (results: Array<VerifyAgentVerdict | Error>) => {
+  let call = 0;
+  const verify = vi.fn(async () => {
+    const next = results[Math.min(call, results.length - 1)];
+    call++;
+    if (next instanceof Error) throw next;
+    return { verdict: next };
+  });
+  return { agentRunner: { verify } as unknown as VerifyAgentRunner, verify };
+};
+
 const makeNode = (
   config: Record<string, unknown>,
   parts: {
@@ -94,6 +112,7 @@ const makeNode = (
     sandboxes: SandboxManager;
     worktrees: WorktreeManager;
     fixRunner?: VerifyFixRunner;
+    agentRunner?: VerifyAgentRunner;
   }
 ) =>
   new VerifyNode({ id: 'nt_verify_1', name: 'Verify', description: null, config }, 'verify_1', {
@@ -102,6 +121,7 @@ const makeNode = (
     sandboxManager: parts.sandboxes,
     worktreeManager: parts.worktrees,
     verifyFixRunner: parts.fixRunner,
+    verifyAgentRunner: parts.agentRunner,
   });
 
 /** The full happy-path config (defaults filled by VerifyDefSchema). */
@@ -490,5 +510,289 @@ describe('VerifyNode.run', () => {
       expect(res.kind === 'manual' && res.reason).toContain('the verify run did not finish');
       expect(res.kind === 'manual' && res.reason).toContain('the sandbox is adopted or re-created');
     }
+  });
+});
+
+// ── agent mode (verify-agent-mode plan, Phase 3) ─────────────────────────────
+
+/** An agent-mode verdict with one grounded finding. */
+const agentVerdict = (overrides: Partial<VerifyAgentVerdict> = {}): VerifyAgentVerdict => ({
+  passed: true,
+  summary: 'the checkout flow works end to end',
+  findings: [
+    {
+      severity: 'minor',
+      area: 'cart badge',
+      description: 'the badge count lags one item behind after a fast double-add',
+      evidence: 'sandbox_http POST /cart/add twice → badge showed 1 (observed)',
+    },
+  ],
+  report: {},
+  ...overrides,
+});
+
+const failingVerdict = agentVerdict({
+  passed: false,
+  summary: 'checkout fails on empty cart',
+  findings: [
+    {
+      severity: 'blocker',
+      area: 'checkout',
+      description: 'empty cart submit throws a 500',
+      evidence: 'POST /checkout returned 500 (sandbox_http)',
+    },
+  ],
+});
+
+const agentConfig = { verify_mode: 'agent', verify_command: '' };
+
+describe('VerifyNode.run — agent mode', () => {
+  it('runs with an empty verify_command when the mode is agent — the guard is mode-aware', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, execInNode } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const { agentRunner, verify } = makeAgentVerifier([agentVerdict()]);
+    const node = makeNode(agentConfig, { support, sandboxes, worktrees, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, agentConfig);
+
+    expect(outcome.status).toBe('done');
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(execInNode).not.toHaveBeenCalled();
+  });
+
+  it('agent success publishes the output envelope, the verdict artifact and the findings reply', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, destroyNodeSandbox } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const verdict = agentVerdict();
+    const { agentRunner } = makeAgentVerifier([verdict]);
+    const node = makeNode(agentConfig, { support, sandboxes, worktrees, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, agentConfig);
+
+    expect(outcome.status).toBe('done');
+    expect(outcome.output).toEqual({
+      passed: true,
+      sandboxId: 'sbx_1',
+      baseUrl: 'http://127.0.0.1:32123',
+      report: {},
+    });
+    expect(outcome.reply).toContain('the checkout flow works end to end');
+    expect(outcome.reply).toContain('- [minor] cart badge: the badge count lags one item behind');
+    // the report artifact rides the terminal batch: full verdict content, agent meta
+    const savedCalls = (support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
+      NodeSupport['saveArtifact']
+    >[];
+    const reportArt = savedCalls.find(([, , kind]) => kind === 'verify_report');
+    expect(reportArt).toBeDefined();
+    expect(JSON.parse(reportArt?.[3] ?? '')).toEqual(verdict);
+    expect(reportArt?.[4]).toEqual({ mode: 'agent', summary: verdict.summary });
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification finished' });
+  });
+
+  it('a failed agent verdict with no budget is watch mode: done with passed: false, no fix run', async () => {
+    const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
+    const { sandboxes } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const { agentRunner, verify } = makeAgentVerifier([failingVerdict]);
+    const node = makeNode(agentConfig, { support, sandboxes, worktrees, fixRunner, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, agentConfig);
+
+    expect(outcome.status).toBe('done');
+    expect((outcome.output as { passed?: boolean }).passed).toBe(false);
+    expect(outcome.reply).toContain('Watch mode');
+    expect(verify).toHaveBeenCalledTimes(1);
+    expect(fix).not.toHaveBeenCalled();
+  });
+
+  it('a failed agent verdict spends the budget: 2 fix runs + re-verify cycles, then exhausts with the diagnostic tail', async () => {
+    const { support } = makeSupport();
+    const { fixRunner, fix } = makeFixRunner();
+    const { sandboxes, restartNode, awaitNodeHealthy } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const { agentRunner, verify } = makeAgentVerifier([failingVerdict]);
+    const config = { ...agentConfig, max_fix_attempts: 2 };
+    const node = makeNode(config, { support, sandboxes, worktrees, fixRunner, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, config);
+
+    // 3 verification attempts (fail, fail, fail → exhausted), exactly 2 fix runs
+    expect(verify).toHaveBeenCalledTimes(3);
+    expect(fix).toHaveBeenCalledTimes(2);
+    // each fix call carries the mode + the FULL verdict as its failure context
+    const fixCalls = (fix as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Array<
+      [Record<string, unknown>]
+    >;
+    expect(fixCalls.length).toBe(2);
+    for (const [args] of fixCalls) {
+      expect(args).toMatchObject({
+        verifyMode: 'agent',
+        report: failingVerdict,
+        baseUrl: 'http://127.0.0.1:32123',
+      });
+    }
+    // restart + health wait sit between the verification attempts
+    expect(restartNode).toHaveBeenCalledTimes(2);
+    expect(awaitNodeHealthy).toHaveBeenCalledTimes(2);
+    // the exhaustion reply carries the diagnostic tail (summary + findings)
+    expect(outcome.status).toBe('failed');
+    expect(outcome.reply).toContain('verification still failing after 2 fix run(s)');
+    expect(outcome.reply).toContain('checkout fails on empty cart');
+    expect(outcome.reply).toContain('- [blocker] checkout: empty cart submit throws a 500');
+  });
+
+  it('an agent report violating the declared output_schema is the typed output-contract violation', async () => {
+    const { support } = makeSupport();
+    const { sandboxes } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const { agentRunner } = makeAgentVerifier([
+      agentVerdict({ report: { failures: 'not-a-number' } }),
+    ]);
+    const config = {
+      ...agentConfig,
+      output_schema: { type: 'object', properties: { failures: { type: 'number' } }, required: ['failures'] },
+    };
+    const node = makeNode(config, { support, sandboxes, worktrees, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, config);
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.reply).toContain('failures');
+    expect(support.emit).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'output_contract_violation',
+      expect.any(String),
+      expect.objectContaining({ nodeKey: 'verify_1', issues: expect.arrayContaining([expect.stringContaining('failures')]) })
+    );
+  });
+
+  it('a non-empty agent report with NO declared schema is the same typed violation (the mode-invariant rule)', async () => {
+    const { support } = makeSupport();
+    const { sandboxes } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const { agentRunner } = makeAgentVerifier([
+      agentVerdict({ passed: false, report: { coverage: 0.4 } }),
+    ]);
+    const node = makeNode(agentConfig, { support, sandboxes, worktrees, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, agentConfig);
+
+    expect(outcome.status).toBe('failed');
+    expect(support.emit).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'output_contract_violation',
+      expect.stringContaining('the verification agent produced a report but the node declares no output_schema'),
+      expect.objectContaining({ nodeKey: 'verify_1' })
+    );
+  });
+
+  it('an AgentOutputError (no_json) from the runner is the typed event + failed outcome, sandbox destroyed', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, destroyNodeSandbox } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const boom = new AgentOutputError({
+      code: AGENT_OUTPUT_ERROR.NO_JSON,
+      label: 'Verify verification',
+      message: 'Verify verification: the agent response contained no JSON. the verification agent must return the verdict JSON (the output contract)',
+      issues: [],
+      response: 'looks fine to me',
+    });
+    const { agentRunner } = makeAgentVerifier([boom]);
+    const node = makeNode(agentConfig, { support, sandboxes, worktrees, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, agentConfig);
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.reply).toContain('the agent response contained no JSON');
+    expect(support.emit).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'output_contract_violation',
+      expect.any(String),
+      expect.objectContaining({ nodeKey: 'verify_1', code: 'no_json' })
+    );
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', {
+      reason: 'verification agent failed to produce a verdict',
+    });
+  });
+
+  it('an AgentReplySignal from the runner fails with the question named, sandbox destroyed', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, destroyNodeSandbox, execInNode } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const signal = new AgentReplySignal({
+      reply: { message: 'Which environment should I verify against?' },
+      response: '{"reply":{"message":"Which environment should I verify against?"}}',
+    });
+    const { agentRunner } = makeAgentVerifier([signal]);
+    const node = makeNode(agentConfig, { support, sandboxes, worktrees, agentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, agentConfig);
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.reply).toContain('Which environment should I verify against?');
+    expect(support.emitLifecycle).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      expect.stringContaining('asked a question instead of returning a verdict')
+    );
+    expect(execInNode).not.toHaveBeenCalled();
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', {
+      reason: 'verification agent asked a question',
+    });
+  });
+
+  it('a deadline that elapsed mid-loop fails fast before the second attempt — the second verify never starts', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, restartNode } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const verify = vi.fn(async () => {
+      // the first attempt starts in-window and runs long (an in-window attempt is honored)
+      await new Promise(resolve => setTimeout(resolve, 250));
+      return { verdict: failingVerdict };
+    });
+    const { fixRunner, fix } = makeFixRunner();
+    const config = { ...agentConfig, max_fix_attempts: 2, timeout_ms: 100 };
+    const node = makeNode(config, { support, sandboxes, worktrees, fixRunner, agentRunner: { verify } as unknown as VerifyAgentRunner });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, config);
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.reply).toContain('verify timed out');
+    expect(verify).toHaveBeenCalledTimes(1); // the second attempt never started
+    // the in-window attempt was honored — its fix run legitimately happened;
+    // the loop then failed fast BEFORE the second verification
+    expect(fix).toHaveBeenCalledTimes(1);
+    expect(restartNode).toHaveBeenCalledTimes(1);
+  });
+
+  it('verify_model and verify_prompt_body reach the runner from the config', async () => {
+    const { support } = makeSupport();
+    const { sandboxes } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    const { agentRunner, verify } = makeAgentVerifier([agentVerdict()]);
+    const config = {
+      ...agentConfig,
+      verify_model: 'claude-opus-4',
+      verify_prompt_body: 'Verify ONLY the login page. Be strict.',
+    };
+    const node = makeNode(config, { support, sandboxes, worktrees, agentRunner });
+
+    await node.run(ctx, { task: 'T-1' }, config);
+
+    expect(verify).toHaveBeenCalledWith(
+      expect.objectContaining({
+        model: 'claude-opus-4',
+        promptBody: 'Verify ONLY the login page. Be strict.',
+        branch: 'feature/T-1-flow1',
+        baseUrl: 'http://127.0.0.1:32123',
+        label: 'Verify',
+      })
+    );
   });
 });

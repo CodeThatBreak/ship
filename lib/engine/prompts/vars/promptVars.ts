@@ -240,7 +240,8 @@ export const PROMPT_VARS = {
   'sb.report': {
     name: 'sb.report',
     label: 'Failed verify report',
-    description: 'The JSON report the failed verify command wrote to $DEVFLOW_OUTPUT inside the sandbox.',
+    description:
+      'The failed verification result: command mode — the JSON report the failed verify command wrote to $DEVFLOW_OUTPUT inside the sandbox; agent mode — the full verification verdict JSON (summary, findings, report).',
     group: 'sb',
     required: false,
     internal: false,

@@ -82,6 +82,7 @@ const fixArgs = {
   attempt: 1,
   maxFixAttempts: 2,
   label: 'Verify',
+  verifyMode: 'command' as const,
 };
 
 describe('VerifyFixRunner fix runs (the GateFixRunner analog)', () => {
@@ -178,5 +179,44 @@ describe('VerifyFixRunner fix runs (the GateFixRunner analog)', () => {
 
     expect(saved).toEqual([]);
     expect(startAgent).not.toHaveBeenCalled();
+  });
+
+  it('verifyMode=agent resolves verify_fix_agent — the agent-mode discipline rides, the command instruction does not', async () => {
+    const { support } = makeSupport();
+    const { runner } = makeRunner();
+    const spy = vi.spyOn(prompts, 'resolve');
+    const fixer = new VerifyFixRunner(support, runner, ctxHelperWith());
+
+    try {
+      await fixer.fix({ ...fixArgs, verifyMode: 'agent' });
+
+      const [key, vars] = spy.mock.calls[0] ?? [];
+      expect(key).toBe('verify_fix_agent');
+      // the verdict (summary, findings, report) rides {{sb.report}}
+      expect(String(vars?.['sb.report'])).toContain('"failures": 3');
+      const final = spy.mock.results[0]?.value as string;
+      expect(final).toContain('the verifier runs again after your fix');
+      expect(final).toContain('Failed verification verdict (summary, findings and report)');
+      // the command-mode vocabulary stays out — the loop re-verifies
+      expect(final).not.toContain('re-run the verify command');
+      expect(final).not.toContain('sb.verifyCommand');
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('verifyMode=command still resolves verify_fix', async () => {
+    const { support } = makeSupport();
+    const { runner } = makeRunner();
+    const spy = vi.spyOn(prompts, 'resolve');
+    const fixer = new VerifyFixRunner(support, runner, ctxHelperWith());
+
+    try {
+      await fixer.fix(fixArgs);
+
+      expect(spy.mock.calls[0]?.[0]).toBe('verify_fix');
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
