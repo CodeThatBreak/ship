@@ -122,6 +122,7 @@ enum NodeTemplateKind {
   http
   script
   decision
+  verify
 
   @@map("node_template_kind")
 }
@@ -193,6 +194,7 @@ model Flow {
   comments        Comment[]
   messages        Message[]
   events          Event[]
+  sandboxes       Sandbox[]
   planSteps       PlanStep[]
   branches        Branch[]
   runs            Run[]
@@ -619,5 +621,37 @@ model WorktreeRemoval {
   createdAt    DateTime @map("created_at") @db.Timestamptz
 
   @@map("worktree_removals")
+}
+
+// ── sandboxes ────────────────────────────────────────────────────────────────
+
+enum SandboxStatus {
+  provisioning
+  running
+  destroying
+  done
+  failed
+
+  @@map("sandbox_status")
+}
+
+model Sandbox {
+  id        String        @id
+  flowId    String        @map("flow_id")
+  nodeId    String?       @map("node_id")
+  provider  String        @default("docker")
+  handle    String // docker container name
+  status    SandboxStatus @default(provisioning)
+  baseUrl   String?       @map("base_url")
+  spec      Json? // resolved spec snapshot (image, port, commands, limits)
+  error     String?
+  createdAt DateTime      @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @map("updated_at") @db.Timestamptz
+
+  flow Flow @relation(fields: [flowId], references: [id])
+
+  @@index([flowId], map: "idx_sandboxes_flow")
+  @@index([status], map: "idx_sandboxes_status")
+  @@map("sandboxes")
 }
 
