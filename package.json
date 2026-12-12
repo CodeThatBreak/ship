@@ -17,6 +17,7 @@
     "format:check": "prettier --check .",
     "test": "vitest run",
     "check": "npm run typecheck && npm run lint && npm test",
+    "db:clone": "node scripts/db/clone-db.mjs",
     "db:init:prod": "node scripts/init-prod-db.mjs",
     "db:up": "docker compose up -d postgres",
     "db:migrate": "prisma migrate deploy --config prisma7.config.ts",
