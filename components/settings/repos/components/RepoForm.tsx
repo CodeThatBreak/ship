@@ -1,191 +1,164 @@
 'use client';
-import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
+import { ErrorMessage } from '@/components/shared/ErrorMessage';
+import { SoftPill } from '@/components/shared/pill/SoftPill';
+import { OverlayFormSection } from '@/components/shared/overlayForm/OverlayFormSection';
+import { NumberField } from '@/components/ui/formFields/NumberField';
+import { SwitchField } from '@/components/ui/formFields/SwitchField';
+import { TextAreaField } from '@/components/ui/formFields/TextAreaField';
+import { TextField } from '@/components/ui/formFields/TextField';
+import { InstallModeField } from './InstallModeField';
 import { SetupTestPanel } from './SetupTestPanel';
+import { REPO_FORM_SECTION_ID } from '../constants';
 import type { DetectedPolicy } from '../hooks/useDetectedPolicy';
 import type { RepoFormState } from '../types';
 
-const DEFAULT_INSTALL_PLACEHOLDER = 'pnpm install --filter web';
 const DEFAULT_SYNC_PLACEHOLDER = '.env*\n*.rc';
+const DEFAULT_SHARED_PLACEHOLDER = 'node_modules/.cache\n.turbo';
+const MONO_INPUT = 'font-mono text-[12px]';
+const NO_LOCAL_CHECKOUT = 'no local checkout';
 
 /**
- * The add/edit repo body: identity fields, then the worktree setup policy.
- * Auto-detected policy is shown as placeholders and help text only — never
- * copied into form state (see /api/repos/detect).
+ * The add/edit repo body: three overlay sections (Repository, Environment,
+ * Advanced) built from the shared `formFields` components. Auto-detected
+ * policy is shown as placeholders, help text and the detection badge only —
+ * never copied into form state (see /api/repos/detect).
  */
 export const RepoForm = ({
   form,
   setField,
   detected,
+  submissionError,
 }: {
   form: RepoFormState;
   setField: <K extends keyof RepoFormState>(key: K, value: RepoFormState[K]) => void;
   detected?: DetectedPolicy | null;
+  submissionError?: string | null;
 }) => {
-  const installPlaceholder = detected?.installCommand?.trim() || DEFAULT_INSTALL_PLACEHOLDER;
-  const syncPlaceholder = detected?.syncPaths?.trim() || DEFAULT_SYNC_PLACEHOLDER;
-  const sharedPlaceholder = detected?.sharedDirs?.trim() || 'node_modules/.cache\n.turbo';
+  const detectedSource =
+    detected?.source && detected.source !== NO_LOCAL_CHECKOUT ? detected.source : null;
 
   return (
     <>
-      <div className="grid gap-3.5 sm:grid-cols-2">
-        <Field>
-          <FieldLabel htmlFor="repo-name">Name</FieldLabel>
-          <FieldDescription>Shown wherever flows pick a repo.</FieldDescription>
-          <Input
+      {submissionError ? <ErrorMessage title="Couldn't save repo" message={submissionError} /> : null}
+      <OverlayFormSection
+        id={REPO_FORM_SECTION_ID.REPOSITORY}
+        title="Repository"
+        description="Shown wherever flows pick a repo."
+      >
+        <div className="grid gap-5 sm:grid-cols-2">
+          <TextField
             id="repo-name"
+            label="Name"
+            required
+            description="Shown wherever flows pick a repo."
             placeholder="payments-api"
             value={form.name}
-            onChange={e => setField('name', e.target.value)}
+            onChange={value => setField('name', value)}
           />
-        </Field>
-        <Field>
-          <FieldLabel htmlFor="repo-default-branch">Default branch</FieldLabel>
-          <FieldDescription>Branch worktrees start from.</FieldDescription>
-          <Input
+          <TextField
             id="repo-default-branch"
+            label="Default branch"
+            description="Branch worktrees start from."
             placeholder="main"
             value={form.defaultBranch}
-            onChange={e => setField('defaultBranch', e.target.value)}
+            onChange={value => setField('defaultBranch', value)}
           />
-        </Field>
-      </div>
-
-      <Field>
-        <FieldLabel htmlFor="repo-cloud-url">Cloud URL</FieldLabel>
-        <FieldDescription>Git clone URL used for cloud-mode runs.</FieldDescription>
-        <Input
+        </div>
+        <TextField
           id="repo-cloud-url"
+          label="Cloud URL"
+          required
+          description="Git clone URL used for cloud-mode runs."
           placeholder="https://gitlab.company.com/group/repo"
           value={form.cloudUrl}
-          onChange={e => setField('cloudUrl', e.target.value)}
+          onChange={value => setField('cloudUrl', value)}
         />
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="repo-local-path">Local path</FieldLabel>
-        <FieldDescription>Optional existing checkout for local runs. Must be a git repo.</FieldDescription>
-        <Input
+        <TextField
           id="repo-local-path"
+          label="Local path"
+          description="Optional existing checkout for local runs. Must be a git repo."
           placeholder="~/work/repo"
-          className="font-mono text-[12px]"
+          inputClassName={MONO_INPUT}
           value={form.localPath}
-          onChange={e => setField('localPath', e.target.value)}
+          onChange={value => setField('localPath', value)}
         />
-      </Field>
+      </OverlayFormSection>
 
-      <div className="border-t border-border pt-3">
-        <div className="text-[13px] font-medium">Worktree setup policy</div>
-        <p className="text-muted-foreground text-[11.5px] leading-snug mt-1 mb-0">
-          {detected?.source ? (
-            <>
-              Auto-detected: <span className="font-mono">{detected.source}</span> Leave a field empty to use
-              detection.
-            </>
-          ) : (
-            'Leave policy fields empty to use auto-detection when a local path is set.'
-          )}
-        </p>
+      <OverlayFormSection
+        id={REPO_FORM_SECTION_ID.ENVIRONMENT}
+        title="Environment"
+        description="How local runs set up a checkout."
+        headerSuffix={
+          detectedSource ? (
+            <SoftPill variant="outline" filled={false} className="text-muted-foreground">
+              {detectedSource} detected
+            </SoftPill>
+          ) : undefined
+        }
+      >
+        <SwitchField
+          id="repo-use-worktrees"
+          label="Use worktrees"
+          description="Run each local flow in its own worktree so flows can run in parallel."
+          value={form.useWorktrees}
+          onChange={value => setField('useWorktrees', value)}
+        />
+        <InstallModeField
+          skipInstall={form.skipInstall}
+          installCommand={form.installCommand}
+          detectedCommand={detected?.installCommand}
+          detectedSource={detectedSource}
+          onSkipInstallChange={value => setField('skipInstall', value)}
+          onInstallCommandChange={value => setField('installCommand', value)}
+        />
+        <TextAreaField
+          id="repo-setup-command"
+          label="Setup command"
+          description="Runs last in a new worktree, after install and sync."
+          placeholder="make bootstrap"
+          rows={1}
+          inputClassName={MONO_INPUT}
+          value={form.setupCommand}
+          onChange={value => setField('setupCommand', value)}
+        />
+        <SetupTestPanel form={form} />
+      </OverlayFormSection>
 
-        <div className="grid gap-3.5 mt-3">
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="repo-use-worktrees">Use worktrees</FieldLabel>
-              <FieldDescription>
-                Run each local-mode flow in its own worktree (parallel-safe). When off, runs happen directly in the
-                local path above, fine when you work one flow at a time.
-              </FieldDescription>
-            </FieldContent>
-            <Switch
-              id="repo-use-worktrees"
-              size="sm"
-              checked={form.useWorktrees}
-              onCheckedChange={checked => setField('useWorktrees', Boolean(checked))}
-            />
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="repo-install-command">Install command</FieldLabel>
-            <FieldDescription>Overrides the auto-detected package install in a new worktree.</FieldDescription>
-            <Textarea
-              id="repo-install-command"
-              placeholder={installPlaceholder}
-              className="font-mono text-[12px] min-h-9"
-              value={form.installCommand}
-              onChange={e => setField('installCommand', e.target.value)}
-            />
-          </Field>
-
-          <Field orientation="horizontal">
-            <FieldContent>
-              <FieldLabel htmlFor="repo-skip-install">Skip install</FieldLabel>
-              <FieldDescription>Don&apos;t run any install command in new worktrees.</FieldDescription>
-            </FieldContent>
-            <Switch
-              id="repo-skip-install"
-              size="sm"
-              checked={form.skipInstall}
-              onCheckedChange={checked => setField('skipInstall', Boolean(checked))}
-            />
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="repo-setup-command">Setup command</FieldLabel>
-            <FieldDescription>Runs last in a new worktree, after install and sync.</FieldDescription>
-            <Textarea
-              id="repo-setup-command"
-              placeholder="make bootstrap"
-              className="font-mono text-[12px] min-h-9"
-              value={form.setupCommand}
-              onChange={e => setField('setupCommand', e.target.value)}
-            />
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="repo-sync-paths">Sync paths</FieldLabel>
-            <FieldDescription>Globs copied from the checkout into each worktree, one per line. Leave unset for defaults; clear a set value to disable.</FieldDescription>
-            <Textarea
-              id="repo-sync-paths"
-              placeholder={syncPlaceholder}
-              className="font-mono text-[12px] min-h-16"
-              value={form.syncPaths}
-              onChange={e => setField('syncPaths', e.target.value)}
-            />
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="repo-shared-dirs">Symlinks</FieldLabel>
-            <FieldDescription>Directories symlinked into each worktree instead of copied, to cache them.</FieldDescription>
-            <Textarea
-              id="repo-shared-dirs"
-              placeholder={sharedPlaceholder}
-              className="font-mono text-[12px] min-h-16"
-              value={form.sharedDirs}
-              onChange={e => setField('sharedDirs', e.target.value)}
-            />
-          </Field>
-
-          <Field>
-            <FieldLabel htmlFor="repo-worktree-timeout">Worktree timeout (seconds)</FieldLabel>
-            <FieldDescription>
-              Time allowed to create the worktree checkout. Raise this for very large repos. The default is 120s and a
-              timeout fails the node.
-            </FieldDescription>
-            <Input
-              id="repo-worktree-timeout"
-              type="number"
-              min={1}
-              placeholder="120"
-              value={form.worktreeTimeoutS}
-              onChange={e => setField('worktreeTimeoutS', e.target.value)}
-            />
-          </Field>
-
-          <SetupTestPanel form={form} />
-        </div>
-      </div>
+      <OverlayFormSection
+        id={REPO_FORM_SECTION_ID.ADVANCED}
+        title="Advanced"
+        description="Worktree sync, links, and timeouts. Leave policy fields empty to use auto-detection."
+      >
+        <TextAreaField
+          id="repo-sync-paths"
+          label="Sync paths"
+          description="Globs copied from the checkout into each worktree, one per line. Leave unset for defaults; clear a set value to disable."
+          placeholder={detected?.syncPaths?.trim() || DEFAULT_SYNC_PLACEHOLDER}
+          rows={3}
+          inputClassName={MONO_INPUT}
+          value={form.syncPaths}
+          onChange={value => setField('syncPaths', value)}
+        />
+        <TextAreaField
+          id="repo-shared-dirs"
+          label="Symlinks"
+          description="Directories symlinked into each worktree instead of copied, to cache them."
+          placeholder={detected?.sharedDirs?.trim() || DEFAULT_SHARED_PLACEHOLDER}
+          rows={3}
+          inputClassName={MONO_INPUT}
+          value={form.sharedDirs}
+          onChange={value => setField('sharedDirs', value)}
+        />
+        <NumberField
+          id="repo-worktree-timeout"
+          label="Worktree timeout (seconds)"
+          description="Time allowed to create the worktree checkout. Raise this for very large repos. The default is 120s and a timeout fails the node."
+          placeholder="120"
+          min={1}
+          value={form.worktreeTimeoutS}
+          onChange={value => setField('worktreeTimeoutS', value)}
+        />
+      </OverlayFormSection>
     </>
   );
 };

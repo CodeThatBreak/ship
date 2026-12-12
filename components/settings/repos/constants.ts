@@ -15,8 +15,17 @@ export const REPOSITORIES_DIALOG_KIND = {
   DELETE: 'delete',
 } as const;
 
-/** Modal titles for the add / edit forms. */
-export const REPO_MODAL_TITLE = {
-  ADD: 'Add repo',
-  EDIT: 'Edit repo',
+/** Page titles for the add / edit overlay forms. */
+export const REPO_OVERLAY_TITLE = {
+  ADD: 'New repository',
+  EDIT: 'Repository settings',
 } as const;
+
+/** Section ids of the repo overlay page — nav targets and dirty tracking. */
+export const REPO_FORM_SECTION_ID = {
+  REPOSITORY: 'repository',
+  ENVIRONMENT: 'environment',
+  ADVANCED: 'advanced',
+} as const;
+
+export type RepoFormSectionId = (typeof REPO_FORM_SECTION_ID)[keyof typeof REPO_FORM_SECTION_ID];

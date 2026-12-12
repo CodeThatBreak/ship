@@ -1,8 +1,8 @@
 import type { Repo } from '@/components/settings/context';
-import { REPOSITORIES_DIALOG_KIND } from './constants';
+import { REPOSITORIES_DIALOG_KIND, type RepoFormSectionId } from './constants';
 import type { DetectedPolicy } from './hooks/useDetectedPolicy';
 
-/** Editable shape of the add/edit repo modal form. */
+/** Editable shape of the add/edit repo overlay-page form. */
 export type RepoFormState = {
   name: string;
   cloudUrl: string;
@@ -15,6 +15,12 @@ export type RepoFormState = {
   sharedDirs: string;
   setupCommand: string;
   worktreeTimeoutS: string;
+};
+
+/** Field-level validation failure for the repo form (see `useFormState`). */
+export type RepoFormValidationError = {
+  fieldKey: 'name' | 'cloudUrl';
+  message: string;
 };
 
 /** The end-to-end setup probe result (see /api/repos/test-setup). */
@@ -44,11 +50,17 @@ export type RepositoriesDialogState =
     }
   | null;
 
-/** The add/edit form's live state, owned by `useRepositoriesState` and rendered by the overlay's editor dialog. */
+/** The add/edit form's live state, owned by `useRepositoriesState` and rendered by the overlay page's editor. */
 export type RepositoriesEditorState = {
   form: RepoFormState;
   setField: <K extends keyof RepoFormState>(key: K, value: RepoFormState[K]) => void;
   detected: DetectedPolicy | null;
   submitting: boolean;
   canSubmit: boolean;
+  /** Any field differs from the loaded/reset baseline ("Unsaved changes"). */
+  isDirty: boolean;
+  /** Overlay sections containing a dirty field (nav dots), in page order. */
+  dirtySections: readonly RepoFormSectionId[];
+  /** Last save failure, shown in the overlay (the table error sits behind it). */
+  submissionError: string | null;
 };

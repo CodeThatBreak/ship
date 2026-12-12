@@ -7,8 +7,9 @@ import { useSettingsPageError } from '../../hooks/useSettingsPageError';
 import { REPOSITORIES_ACTION, REPOSITORY_ACTION_ID } from '../constants/action';
 import { REPOSITORIES_DIALOG_KIND } from '../constants';
 import type { RepositoriesAction } from '../types/action';
-import type { RepositoriesDialogState, RepositoriesEditorState } from '../types';
-import { buildRepoSavePayload } from '../utils/repoSavePayload';
+import type { RepoFormState, RepositoriesDialogState, RepositoriesEditorState } from '../types';
+import { dirtyRepoFormSections } from '../utils/repoFormDirty';
+import { buildRepoSavePayload, type RepoPolicyField } from '../utils/repoSavePayload';
 import { useDetectedPolicy } from './useDetectedPolicy';
 import { useRepoForm } from './useRepoForm';
 import { useDeleteRepo, useSaveRepo } from './useRepoMutations';
@@ -39,10 +40,34 @@ export function useRepositoriesState({ refreshAll }: RepositoriesStateInput) {
   const [search, setSearch] = useState('');
   const [editorDialog, setEditorDialog] = useState<OverlayDialog>(null);
   const [pendingDelete, setPendingDelete] = useState<Repo | null>(null);
-  const { state: formState, touchedPolicy, setField, loadRepo, reset } = useRepoForm();
-  const { mutate: saveRepo, isPending: savePending } = useSaveRepo();
+  const { mutateAsync: saveRepoAsync } = useSaveRepo();
   const { mutate: deleteRepo, isPending: deletePending } = useDeleteRepo();
   const { actionError, reportError, clearError } = useSettingsPageError();
+
+  const closeEditor = useCallback(() => {
+    setEditorDialog(null);
+    setPendingDelete(null);
+    clearError();
+  }, [clearError]);
+
+  const saveRepoForm = useCallback(
+    async (values: RepoFormState, touchedPolicy: ReadonlySet<RepoPolicyField>, editingId: string | null) => {
+      await saveRepoAsync(buildRepoSavePayload(values, touchedPolicy, editingId));
+    },
+    [saveRepoAsync]
+  );
+
+  const {
+    state: formState,
+    dirtyFields,
+    setField,
+    loadRepo,
+    reset,
+    submit: submitEditor,
+    submitting,
+    canSubmit,
+    submissionError,
+  } = useRepoForm({ onSave: saveRepoForm, onSaved: closeEditor });
 
   const deferredPath = useDeferredValue(formState.localPath);
   const detected = useDetectedPolicy(deferredPath, editorDialog !== null);
@@ -86,17 +111,12 @@ export function useRepositoriesState({ refreshAll }: RepositoriesStateInput) {
             onError: e => reportError(e.message),
           });
           return;
-        case REPOSITORIES_ACTION.SUBMIT_EDITOR: {
-          const payload = buildRepoSavePayload(formState, touchedPolicy, editorDialog?.repo?.id ?? null);
-          saveRepo(payload, {
-            onSuccess: () => {
-              closeDialogs();
-              clearError();
-            },
-            onError: e => reportError(e.message),
-          });
+        case REPOSITORIES_ACTION.SUBMIT_EDITOR:
+          // `useFormState` owns the lifecycle: validation gates the submit,
+          // a rejected save lands in `submissionError` (shown in the
+          // overlay), and success runs `onSaved` (`closeEditor`) above.
+          void submitEditor();
           return;
-        }
         case REPOSITORIES_ACTION.CLOSE_DIALOG:
           closeDialogs();
           return;
@@ -114,18 +134,7 @@ export function useRepositoriesState({ refreshAll }: RepositoriesStateInput) {
           return;
       }
     },
-    [
-      openEditor,
-      closeDialogs,
-      deleteRepo,
-      saveRepo,
-      formState,
-      touchedPolicy,
-      editorDialog,
-      clearError,
-      reportError,
-      refreshAll,
-    ]
+    [openEditor, closeDialogs, deleteRepo, submitEditor, clearError, reportError, refreshAll]
   );
 
   let dialog: RepositoriesDialogState = editorDialog;
@@ -141,8 +150,11 @@ export function useRepositoriesState({ refreshAll }: RepositoriesStateInput) {
     form: formState,
     setField,
     detected,
-    submitting: savePending,
-    canSubmit: Boolean(formState.name && formState.cloudUrl),
+    submitting,
+    canSubmit,
+    isDirty: dirtyFields.size > 0,
+    dirtySections: dirtyRepoFormSections(dirtyFields),
+    submissionError,
   };
 
   return {

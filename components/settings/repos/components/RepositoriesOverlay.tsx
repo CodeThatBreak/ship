@@ -1,17 +1,17 @@
 'use client';
 import { ConfirmDeleteDialog } from '@/components/shared/ConfirmDeleteDialog';
-import { REPOSITORIES_DIALOG_KIND, REPO_MODAL_TITLE } from '../constants';
+import { REPOSITORIES_DIALOG_KIND } from '../constants';
 import { REPOSITORIES_ACTION } from '../constants/action';
 import type { RepositoriesAction } from '../types/action';
 import type { RepositoriesDialogState, RepositoriesEditorState } from '../types';
-import { RepoForm } from './RepoForm';
-import { RepoModal } from './RepoModal';
+import { RepoOverlayPage } from './RepoOverlayPage';
 
 /**
  * The repositories screen's overlay: renders the single dialog named by
- * the `dialog` state from `useRepositoriesState` (add/edit form or the
- * remove confirm), or nothing when no dialog is open. Confirm/submit/
- * close intents go back through the shared `onAction` dispatch.
+ * the `dialog` state from `useRepositoriesState` — the add/edit form as a
+ * full-page overlay, or the remove confirm modal — or nothing when no
+ * dialog is open. Confirm/submit/close intents go back through the shared
+ * `onAction` dispatch.
  */
 export function RepositoriesOverlay({
   dialog,
@@ -26,17 +26,12 @@ export function RepositoriesOverlay({
 
   if (dialog.kind === REPOSITORIES_DIALOG_KIND.EDITOR) {
     return (
-      <RepoModal
-        open
+      <RepoOverlayPage
+        repoName={dialog.repo?.name ?? null}
+        editor={editor}
         onClose={() => onAction({ type: REPOSITORIES_ACTION.CLOSE_DIALOG })}
-        title={dialog.repo ? REPO_MODAL_TITLE.EDIT : REPO_MODAL_TITLE.ADD}
-        submitLabel={dialog.repo ? 'Save changes' : 'Add repo'}
-        canSubmit={editor.canSubmit}
-        submitting={editor.submitting}
         onSubmit={() => onAction({ type: REPOSITORIES_ACTION.SUBMIT_EDITOR })}
-      >
-        <RepoForm form={editor.form} setField={editor.setField} detected={editor.detected} />
-      </RepoModal>
+      />
     );
   }
 

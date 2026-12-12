@@ -1,8 +1,8 @@
 'use client';
-import { useRef, useState } from 'react';
-import { Check, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import { SoftPill } from '@/components/shared/pill/SoftPill';
 import { useTestSetup } from '../hooks/useTestSetup';
 import type { RepoFormState } from '../types';
 
@@ -11,15 +11,23 @@ import type { RepoFormState } from '../types';
  * a real throwaway worktree is created, the full setup pipeline (config sync,
  * warm caches, dep strategy, setup command) actually runs in it, and the
  * worktree is removed again. This can take minutes on the first run (deps are
- * really installed) — every step streams in live below the button as it
- * happens, timestamped from the probe's start. Disabled until a local path is
- * filled in; a failing probe keeps the step list visible — it is the evidence.
+ * really installed) — every step streams into the terminal panel below the
+ * button as it happens, timestamped from the probe's start. Disabled until a
+ * local path is filled in; a failing probe keeps the step list visible — it
+ * is the evidence.
  */
 export function SetupTestPanel({ form }: { form: RepoFormState }) {
   const { isPending, isError, error, data, mutate } = useTestSetup();
   // live progress: each streamed step line, stamped from the probe's start
   const [steps, setSteps] = useState<string[]>([]);
   const startedAt = useRef(0);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  // Keep the newest streamed step in view while the probe runs.
+  useEffect(() => {
+    const log = logRef.current;
+    if (log) log.scrollTop = log.scrollHeight;
+  }, [steps]);
 
   const start = () => {
     startedAt.current = Date.now();
@@ -35,45 +43,55 @@ export function SetupTestPanel({ form }: { form: RepoFormState }) {
 
   const disabled = !form.localPath.trim();
   const seconds = data ? (data.durationMs / 1000).toFixed(1) : null;
+  const showLog = steps.length > 0 || data !== undefined;
+
   return (
-    <div className="mt-3.5">
-      <div className="flex items-center gap-2">
+    <div className="rounded-lg border border-border bg-background/60">
+      <div className="flex flex-wrap items-center gap-2.5 px-4 py-3">
         <Button variant="outline" size="sm" disabled={disabled || isPending} onClick={start}>
           {isPending ? <Spinner /> : null} Test setup
         </Button>
-        <span className="text-muted-foreground text-[11.5px] leading-snug">
-          {disabled
-            ? 'Fill in a local path first.'
-            : 'Runs the real setup in a throwaway worktree, then deletes it. Can take minutes.'}
+        {isPending ? (
+          <SoftPill variant="outline" filled={false} className="text-muted-foreground">
+            Running…
+          </SoftPill>
+        ) : data ? (
+          data.ok ? (
+            <SoftPill variant="outline" filled={false} className="border-emerald-500/50 text-emerald-600 dark:text-emerald-400">
+              Passed in {seconds}s
+            </SoftPill>
+          ) : (
+            <SoftPill variant="outline" filled={false} className="border-destructive/50 text-destructive">
+              Failed in {seconds}s
+            </SoftPill>
+          )
+        ) : null}
+        <span className="ml-auto text-xs text-muted-foreground">
+          {disabled ? 'Fill in a local path first.' : 'Runs in a throwaway worktree'}
         </span>
       </div>
-      {isError ? <p className="text-destructive mt-2 text-[12px]">{error.message}</p> : null}
-      {data ? (
-        <div className="mt-2 flex items-start gap-1.5">
-          {data.ok ? (
-            <Check size={12} className="mt-[3px] shrink-0 text-emerald-600" />
-          ) : (
-            <X size={12} className="mt-[3px] shrink-0 text-destructive" />
-          )}
-          <div className="min-w-0">
-            <span className="text-[12px]">
-              {data.ok ? `Setup verified (${seconds}s). Throwaway worktree removed` : 'Setup failed'}
-            </span>
-            {data.error ? (
-              <span className="text-destructive ml-1.5 font-mono text-[11px] break-all">{data.error}</span>
+
+      {isError ? <p className="px-4 pb-3 text-[12px] text-destructive">{error.message}</p> : null}
+
+      {showLog ? (
+        <div ref={logRef} className="mx-4 mb-4 max-h-56 overflow-y-auto rounded-md bg-neutral-950 dark:bg-black">
+          <ul className="space-y-0.5 p-3 font-mono text-[12px] leading-relaxed break-all text-neutral-300">
+            {steps.map((step, i) => (
+              <li key={i} className={isPending && i === steps.length - 1 ? 'text-neutral-100' : undefined}>
+                {step}
+              </li>
+            ))}
+            {data ? (
+              <>
+                <li className={data.ok ? 'text-emerald-400' : 'text-red-400'}>
+                  {data.ok ? `Setup verified (${seconds}s). Throwaway worktree removed.` : 'Setup failed.'}
+                </li>
+                {data.error ? <li className="text-red-400">{data.error}</li> : null}
+                {data.cleanup ? <li className="text-neutral-400">{data.cleanup}</li> : null}
+              </>
             ) : null}
-            {data.cleanup ? <p className="text-muted-foreground mt-0.5 text-[11px]">{data.cleanup}</p> : null}
-          </div>
+          </ul>
         </div>
-      ) : null}
-      {steps.length ? (
-        <ul className="mt-1.5 ml-[18px] grid gap-0.5 font-mono text-[11px] break-all">
-          {steps.map((step, i) => (
-            <li key={i} className={isPending && i === steps.length - 1 ? 'text-foreground' : 'text-muted-foreground'}>
-              {step}
-            </li>
-          ))}
-        </ul>
       ) : null}
     </div>
   );
