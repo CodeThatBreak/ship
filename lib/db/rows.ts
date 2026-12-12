@@ -352,12 +352,30 @@ export const WorktreeRemovalRow = z.object({
 export type WorktreeRemovalRow = z.infer<typeof WorktreeRemovalRow>;
 export type WorktreeRemovalRecord = WorktreeRemovalRow;
 
+// ── sandboxes ─────────────────────────────────────────────────────────────────
+export const SandboxRow = z.object({
+  id: z.string(),
+  flowId: z.string(),
+  nodeId: z.string().nullable(),
+  provider: z.string(),
+  /** docker container name */
+  handle: z.string(),
+  status: z.enum(['provisioning', 'running', 'destroying', 'done', 'failed']),
+  baseUrl: z.string().nullable(),
+  /** resolved spec snapshot (image, port, commands, limits) */
+  spec: jsonCol(z.record(z.string(), z.unknown())),
+  error: z.string().nullable(),
+  createdAt: isoTs,
+  updatedAt: isoTs,
+});
+export type SandboxRow = z.infer<typeof SandboxRow>;
+
 // ── flow templates ───────────────────────────────────────────────────────────
 export const NodeTemplateRow = z.object({
   id: z.string(),
   key: z.string(),
   name: z.string(),
-  kind: z.enum(['builtin', 'agent', 'http', 'script', 'decision']),
+  kind: z.enum(['builtin', 'agent', 'http', 'script', 'decision', 'verify']),
   version: z.number(),
   description: z.string().nullable(),
   icon: z.string().nullable(),

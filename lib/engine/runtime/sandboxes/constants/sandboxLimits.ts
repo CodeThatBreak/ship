@@ -1,0 +1,22 @@
+import 'server-only';
+
+/** Max sandboxes in provisioning+running at once, per server. V1 hard cap; a setting can replace it later. */
+export const MAX_CONCURRENT_SANDBOXES = 3;
+/** How often the health probe retries while the app boots. */
+export const SANDBOX_HEALTH_POLL_MS = 2_000;
+/** Default overall deadline for one sandbox run (config overrides). */
+export const SANDBOX_TIMEOUT_MS_DEFAULT = 600_000;
+/** Default time the app may take to become healthy (config overrides). */
+export const SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT = 120_000;
+/** Caps on agent-tool payload sizes. */
+export const SANDBOX_EXEC_MAX_TIMEOUT_MS = 120_000;
+export const SANDBOX_EXEC_OUTPUT_CAP = 20_000;
+export const SANDBOX_LOGS_MAX_TAIL = 500;
+export const SANDBOX_LOGS_DEFAULT_TAIL = 100;
+export const SANDBOX_LOGS_CAP = 20_000;
+export const SANDBOX_HTTP_MAX_TIMEOUT_MS = 30_000;
+export const SANDBOX_HTTP_BODY_CAP = 50_000;
+/** Container resource limits — protect the dev machine. */
+export const SANDBOX_CPUS_DEFAULT = 2;
+export const SANDBOX_MEMORY_MB_DEFAULT = 2048;
+export const SANDBOX_PIDS_LIMIT = 512;

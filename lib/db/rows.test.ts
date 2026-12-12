@@ -5,7 +5,7 @@
  * ride is gone (orm-migration task 11).
  */
 import { describe, expect, it } from 'vitest';
-import { Task, TaskRow, NodeRow, EventRow, JiraInstanceRow } from './rows';
+import { Task, TaskRow, NodeRow, EventRow, JiraInstanceRow, SandboxRow } from './rows';
 
 const now = () => new Date().toISOString();
 
@@ -151,5 +151,60 @@ describe('row payload schemas', () => {
     });
     expect(node.input).toEqual({ ticket: 'x' });
     expect(node.output).toEqual({ ok: true });
+  });
+
+  it('parses a sandbox row; the spec JSONB payload passes through untouched', () => {
+    const row = {
+      id: 'sbx_1',
+      flowId: 'flw_sbx',
+      nodeId: 'node_verify',
+      provider: 'docker',
+      handle: 'devflow-sandbox-sbx_1',
+      status: 'running',
+      baseUrl: 'http://127.0.0.1:49153',
+      spec: { image: 'node:22', containerPort: 3000 },
+      error: null,
+      createdAt: now(),
+      updatedAt: now(),
+    };
+
+    const parsed = SandboxRow.parse(row);
+    expect(parsed.status).toBe('running');
+    expect(parsed.spec).toEqual({ image: 'node:22', containerPort: 3000 });
+  });
+
+  it('parses a sandbox row with null optionals and a null spec snapshot', () => {
+    const parsed = SandboxRow.parse({
+      id: 'sbx_2',
+      flowId: 'flw_sbx',
+      nodeId: null,
+      provider: 'docker',
+      handle: 'devflow-sandbox-sbx_2',
+      status: 'provisioning',
+      baseUrl: null,
+      spec: null,
+      error: null,
+      createdAt: now(),
+      updatedAt: now(),
+    });
+    expect(parsed.nodeId).toBeNull();
+    expect(parsed.spec).toBeNull();
+  });
+
+  it('rejects a sandbox row whose status is outside the vocabulary', () => {
+    const row = {
+      id: 'sbx_bad',
+      flowId: 'flw_sbx',
+      nodeId: null,
+      provider: 'docker',
+      handle: 'devflow-sandbox-sbx_bad',
+      status: 'paused', // not a SandboxStatus value
+      baseUrl: null,
+      spec: null,
+      error: null,
+      createdAt: now(),
+      updatedAt: now(),
+    };
+    expect(() => SandboxRow.parse(row)).toThrow();
   });
 });
