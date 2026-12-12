@@ -6,6 +6,8 @@ import path from 'path';
 import { randomUUID } from 'crypto';
 import { BaseRef } from '../baseRef';
 import { AuthedUrlResolutionError } from '../errors/authedUrlResolutionError';
+import { BaseRefNotFoundError } from '../errors/baseRefNotFoundError';
+import { PushBranchError } from '../errors/pushBranchError';
 import { GIT_FETCH_TIMEOUT_MS } from '../commandExecutor/constants/index';
 import { GitCommandExecutor, gitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
 import type { GitCommandExecutorOpts, GitCommandResult } from '../commandExecutor/types/index';
@@ -29,6 +31,7 @@ import type {
   ShaRangeDiff,
 } from './types/localGitTypes';
 import { parseDiff } from './utils/parseDiff';
+import { pathExists } from './utils/pathExists';
 
 /**
  * Local git operations: per-flow clones, branch diffs, pushes and worktrees.
@@ -84,6 +87,22 @@ export class LocalGit {
     await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', branch], opts);
   }
 
+  /**
+   * One `git diff` range as a stat+raw pair. The two reads are independent,
+   * so they run concurrently; the stat read inserts `--stat` after `diff`.
+   */
+  private async diffStatRaw(
+    prefixArgs: readonly string[],
+    diffArgs: readonly string[],
+    opts: GitCommandExecutorOpts = {}
+  ): Promise<ShaRangeDiff> {
+    const [rawResult, statResult] = await Promise.all([
+      this.git([...prefixArgs, 'diff', ...diffArgs], opts),
+      this.git([...prefixArgs, 'diff', '--stat', ...diffArgs], opts),
+    ]);
+    return { stat: statResult.stdout, raw: rawResult.stdout };
+  }
+
   private async resolveRemote(repoUrl: string, resolve?: GitRemoteContextResolver): Promise<GitRemoteContext> {
     if (!resolve) {
       return { cloneUrl: repoUrl, env: {}, redactSecrets: [] };
@@ -104,8 +123,8 @@ export class LocalGit {
   /** {@link ensureClone} with the remote already resolved (no second resolution). */
   private async ensureCloneWithRemote(flowId: string, remote: GitRemoteContext): Promise<string> {
     const dir = workspacePaths.cloneDir(flowId);
-    fs.mkdirSync(path.dirname(dir), { recursive: true });
-    if (!fs.existsSync(path.join(dir, '.git'))) {
+    await fs.promises.mkdir(path.dirname(dir), { recursive: true });
+    if (!(await pathExists(path.join(dir, '.git')))) {
       await this.git(['clone', '--no-checkout', remote.cloneUrl, dir], this.remoteOpts(remote, GIT_CLONE_TIMEOUT_MS));
     } else {
       await this.sanitizeOriginRemote(dir);
@@ -163,7 +182,7 @@ export class LocalGit {
     let dir: string;
     const ctx = await this.resolveRemote(repoUrl, resolveRemote);
     const opts = this.remoteOpts(ctx);
-    if (localPath && fs.existsSync(path.join(localPath, '.git'))) {
+    if (localPath && (await pathExists(path.join(localPath, '.git')))) {
       dir = localPath;
       await this.fetchPrune(dir, opts).catch(() => {});
       await this.fetchBranchRef(dir, branch, opts).catch(() => {});
@@ -171,14 +190,27 @@ export class LocalGit {
       dir = await this.fetchBranchWithRemote(flowId, branch, ctx);
     }
     const target = `origin/${branch}`;
-    // make sure base exists; fall back to master
-    let base = baseRef ?? DEFAULT_BASE_REF;
-    if (!(await this.refResolves(['-C', dir], base))) {
+    // An explicitly named base must resolve — never silently substitute another
+    // ref for the one the caller asked to diff against. With no base named,
+    // fall back from the default fetched ref to master, and fail typed when
+    // neither resolves instead of surfacing a raw diff error.
+    let base: string;
+    if (baseRef) {
+      if (!(await this.refResolves(['-C', dir], baseRef))) {
+        throw new BaseRefNotFoundError(baseRef, [baseRef]);
+      }
+      base = baseRef;
+    } else if (await this.refResolves(['-C', dir], DEFAULT_BASE_REF)) {
+      base = DEFAULT_BASE_REF;
+    } else if (await this.refResolves(['-C', dir], FALLBACK_BASE_REF)) {
       base = FALLBACK_BASE_REF;
+    } else {
+      throw new BaseRefNotFoundError(DEFAULT_BASE_BRANCH, [DEFAULT_BASE_REF, FALLBACK_BASE_REF]);
     }
-    const { stdout: raw } = await this.git(['-C', dir, 'diff', `${base}...${target}`]);
-    const { stdout: stat } = await this.git(['-C', dir, 'diff', '--stat', `${base}...${target}`]);
-    const headSha = await this.headShaOrEmpty(['-C', dir], target);
+    const [{ stat, raw }, headSha] = await Promise.all([
+      this.diffStatRaw(['-C', dir], [`${base}...${target}`]),
+      this.headShaOrEmpty(['-C', dir], target),
+    ]);
     return { files: parseDiff(raw), stat, raw, headSha };
   }
 
@@ -212,8 +244,8 @@ export class LocalGit {
       return 'origin';
     } catch (e: unknown) {
       if (!repoUrl) {
-        const msg = e instanceof Error ? e.message : String(e);
-        throw new Error(`git push failed: ${msg}`);
+        const detail = e instanceof Error ? e.message : String(e);
+        throw new PushBranchError(branch, detail, false);
       }
     }
     const remote = await this.resolveRemote(repoUrl, resolveRemote);
@@ -230,13 +262,11 @@ export class LocalGit {
         return 'https';
       } catch (e: unknown) {
         lastErr = e;
-        console.error(e);
       }
     }
-    const lastMsg = lastErr instanceof Error ? lastErr.message : lastErr != null ? String(lastErr) : 'unknown error';
-    throw new Error(
-      `could not push branch ${branch}. Check VPN/network access to the git host and your git credentials (${lastMsg.slice(0, PUSH_ERROR_DETAIL_MAX_LENGTH)})`
-    );
+    const lastDetail =
+      lastErr instanceof Error ? lastErr.message : lastErr != null ? String(lastErr) : 'unknown error';
+    throw new PushBranchError(branch, lastDetail.slice(0, PUSH_ERROR_DETAIL_MAX_LENGTH), true);
   }
 
   /**
@@ -267,19 +297,24 @@ export class LocalGit {
       return none;
     }
     // best available base ref: fetched origin/<base> first, then local <base>/master
-    let baseRef = `origin/${baseBranch}`;
-    for (const cand of BaseRef.diffCandidates(baseBranch)) {
+    const candidates = BaseRef.diffCandidates(baseBranch);
+    let baseRef: string | undefined;
+    for (const cand of candidates) {
       if (await this.refResolves(base, cand)) {
         baseRef = cand;
         break;
       }
     }
+    if (!baseRef) {
+      throw new BaseRefNotFoundError(baseBranch, candidates);
+    }
     const commitsAhead = await this.revListCount(base, `${baseRef}..${branch}`);
     const commitsBehind = await this.revListCount(base, `${branch}..${baseRef}`);
     const headSha = await this.headShaOrEmpty(base, branch);
-    const raw = opts.includeDiff === false ? '' : (await this.git([...base, 'diff', `${baseRef}...${branch}`])).stdout;
-    const stat =
-      opts.includeDiff === false ? '' : (await this.git([...base, 'diff', '--stat', `${baseRef}...${branch}`])).stdout;
+    const { stat, raw } =
+      opts.includeDiff === false
+        ? { stat: '', raw: '' }
+        : await this.diffStatRaw(base, [`${baseRef}...${branch}`]);
     const pushed = await this.refResolves(base, `origin/${branch}`);
     // How far the local branch is ahead of origin/<branch> — the push-state
     // signal ("local_only") for callers. `pushed` only says origin/<branch>
@@ -363,9 +398,7 @@ export class LocalGit {
   async diffShaRange(dir: string, fromSha: string, toSha: string): Promise<ShaRangeDiff> {
     BranchNameValidator.rejectInvalidShape(fromSha);
     BranchNameValidator.rejectInvalidShape(toSha);
-    const { stdout: raw } = await this.git(['-C', dir, 'diff', fromSha, toSha]);
-    const { stdout: stat } = await this.git(['-C', dir, 'diff', '--stat', fromSha, toSha]);
-    return { stat, raw };
+    return this.diffStatRaw(['-C', dir], [fromSha, toSha]);
   }
 
   /**
@@ -381,14 +414,11 @@ export class LocalGit {
     try {
       await this.git(['-C', dir, 'read-tree', 'HEAD'], { env });
       await this.git(['-C', dir, 'add', '-A', '--'], { env });
-      const { stdout: raw } = await this.git(['-C', dir, 'diff', '--cached', baseRef], { env });
-      const { stdout: stat } = await this.git(['-C', dir, 'diff', '--cached', '--stat', baseRef], { env });
-      return { stat, raw };
+      return await this.diffStatRaw(['-C', dir], ['--cached', baseRef], { env });
     } finally {
-      fs.rmSync(tmpIndex, { force: true });
+      await fs.promises.rm(tmpIndex, { force: true });
     }
   }
-
 }
 
 /** Shared local-git instance (stateless). */

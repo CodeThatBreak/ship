@@ -1,4 +1,11 @@
+import fs from 'fs';
+import os from 'os';
+import path from 'path';
+
 import { describe, expect, it, vi } from 'vitest';
+
+import { BaseRefNotFoundError } from '../errors/baseRefNotFoundError';
+import { PushBranchError } from '../errors/pushBranchError';
 import { LocalGit } from './localGit';
 import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
 
@@ -135,5 +142,91 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
     expect(state.raw).toBe('');
     expect(state.stat).toBe('');
     expect(git.run.mock.calls.some(([args]) => args.includes('diff'))).toBe(false);
+  });
+
+  it('branch exists but no base candidate resolves → typed BaseRefNotFoundError', async () => {
+    const git = failingFakeGit(['origin/main', 'main', 'origin/master', 'master'], {
+      [BRANCH]: () => '111222',
+    });
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
+
+    await expect(local.localBranchState('/repo', BRANCH, 'main')).rejects.toBeInstanceOf(BaseRefNotFoundError);
+    await expect(local.localBranchState('/repo', BRANCH, 'main')).rejects.toMatchObject({
+      configuredBranch: 'main',
+      tried: ['origin/main', 'main', 'origin/master', 'master'],
+    });
+  });
+});
+
+describe('LocalGit.pushBranch — typed PushBranchError', () => {
+  it('origin push fails with no repo URL → PushBranchError (no HTTPS fallback)', async () => {
+    const git = fakeGit({});
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
+
+    const promise = local.pushBranch('/repo', BRANCH);
+    await expect(promise).rejects.toBeInstanceOf(PushBranchError);
+    await expect(promise).rejects.toMatchObject({ branch: BRANCH, httpsFallbackAttempted: false });
+    await expect(promise).rejects.toThrowError(/git push failed/);
+  });
+
+  it('HTTPS fallback exhausted → PushBranchError via https, without console.error', async () => {
+    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const git = fakeGit({});
+    const local = new LocalGit(git as unknown as GitCommandExecutor);
+    const resolver = async () => ({
+      cloneUrl: 'https://oauth2:tok@gitlab.example.com/g/r.git',
+      env: {},
+      redactSecrets: ['tok'],
+    });
+
+    const promise = local.pushBranch('/repo', BRANCH, 'https://gitlab.example.com/g/r.git', resolver);
+    await expect(promise).rejects.toBeInstanceOf(PushBranchError);
+    await expect(promise).rejects.toMatchObject({ branch: BRANCH, httpsFallbackAttempted: true });
+    await expect(promise).rejects.toThrowError(/could not push branch/);
+    expect(errSpy).not.toHaveBeenCalled();
+    errSpy.mockRestore();
+  });
+});
+
+describe('LocalGit.diffBranch — base ref resolution', () => {
+  async function localCheckoutWithGitDir(): Promise<string> {
+    const root = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'devflow-localgit-test-'));
+    await fs.promises.mkdir(path.join(root, '.git'));
+    return root;
+  }
+
+  it('explicit base that does not resolve → BaseRefNotFoundError, no diff issued', async () => {
+    const root = await localCheckoutWithGitDir();
+    try {
+      const git = fakeGit({});
+      const local = new LocalGit(git as unknown as GitCommandExecutor);
+
+      await expect(
+        local.diffBranch('flow-1', 'https://example.com/g/r.git', BRANCH, 'release/missing', root)
+      ).rejects.toBeInstanceOf(BaseRefNotFoundError);
+      expect(git.run.mock.calls.some(([args]) => args.includes('diff'))).toBe(false);
+    } finally {
+      await fs.promises.rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it('no base named and default ref missing → falls back to origin/master', async () => {
+    const root = await localCheckoutWithGitDir();
+    try {
+      const git = failingFakeGit(['origin/main'], {
+        'origin/master': () => 'def456',
+        'origin/master...origin/feature/fix': () => '',
+        [`origin/${BRANCH}`]: () => 'abc123',
+      });
+      const local = new LocalGit(git as unknown as GitCommandExecutor);
+
+      const result = await local.diffBranch('flow-1', 'https://example.com/g/r.git', BRANCH, undefined, root);
+
+      expect(result.headSha).toBe('abc123');
+      expect(result.files).toEqual([]);
+      expect(git.run.mock.calls.some(([args]) => args.includes('origin/master...origin/feature/fix'))).toBe(true);
+    } finally {
+      await fs.promises.rm(root, { recursive: true, force: true });
+    }
   });
 });

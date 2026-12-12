@@ -25,18 +25,16 @@ export interface LocalBranchState {
   pushed: boolean;
 }
 
-/** Result of `LocalGit.diffBranch`: parsed per-file diff plus summary views. */
-export interface DiffBranchResult {
-  files: DiffFile[];
-  stat: string;
-  raw: string;
-  headSha: string;
-}
-
 /** Stat + raw patch pair returned by the SHA/worktree diff reads. */
 export interface ShaRangeDiff {
   stat: string;
   raw: string;
+}
+
+/** Result of `LocalGit.diffBranch`: parsed per-file diff plus summary views and the head anchor. */
+export interface DiffBranchResult extends ShaRangeDiff {
+  files: DiffFile[];
+  headSha: string;
 }
 
 /** Options for `LocalGit.localBranchState`. */

@@ -264,7 +264,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   /** The script's working directory: the repo checkout, or the flow workspace clone. */
   private async workingDir(ctx: FlowCtx, cfg: ScriptDef, nodeId: string | null = null): Promise<string> {
     if (cfg.cwd === 'workspace') {
-      const ws = workspaceForFlow(ctx.flow.id);
+      const ws = await workspaceForFlow(ctx.flow.id);
       if (ws && existsSync(ws)) return ws;
       // explicitly asked for the flow workspace but no agent step created it
       // yet — ensure it the same way an unpinned agent run does (script-only
