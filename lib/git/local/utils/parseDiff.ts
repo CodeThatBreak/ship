@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { DiffFile } from '../types/localGitTypes';
+import type { DiffFile } from '../types/index';
 
 /**
  * Parse a unified git diff (`git diff` output) into per-file entries.

@@ -39,7 +39,7 @@ const { GitHostApiError } = await import('../../../ports/gitHostErrors');
 const { prompts } = await import('../../../prompts/promptLibrary');
 const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 import type { AgentRunner } from '../../../harness/harnessExports';
-import type { LocalBranchState } from '../../../../git/local/types/localGitTypes';
+import type { LocalBranchState } from '../../../../git/local/types/index';
 import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { GitHostResolver } from '../../../ports/gitHost';

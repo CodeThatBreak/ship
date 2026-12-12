@@ -32,7 +32,7 @@ vi.mock('../../../db/app', () => ({
 
 // keep the real pure helpers (containsPath / samePath / guards); stub only
 // the git-removing entry point the remover calls
-vi.mock('../../../git/worktrees', async importOriginal => ({
+vi.mock('../../../git/worktrees/worktrees', async importOriginal => ({
   ...(await importOriginal<object>()),
   worktrees: { removeWorktree },
 }));

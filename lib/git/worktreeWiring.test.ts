@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 describe('worktree wiring tripwires', () => {
   it('keeps lib/git modules free of db/engine imports', () => {
     for (const file of [
-      'worktrees.ts',
+      'worktrees/worktrees.ts',
       'depPolicy/depPolicyResolver.ts',
       'depPolicy/ecosystem/ecosystemRule.ts',
       'depPolicy/ecosystem/nodeRule.ts',

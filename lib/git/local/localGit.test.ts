@@ -88,7 +88,7 @@ describe('LocalGit.localBranchState — unpushedAhead (§6A push state)', () => 
 
   it('tip equality (origin/<branch> current) ⇒ unpushedAhead = 0 even though pushed', async () => {
     // resolve D-R3 pin: after a correct origin-only tracked checkout
-    // (lib/git/worktrees.ts fallback), origin/<branch> exists at the local tip —
+    // (lib/git/worktrees/worktrees.ts fallback), origin/<branch> exists at the local tip —
     // no spurious pre-run flush fires on an adopted branch
     const git = fakeGit({
       ...defaultHandlers,

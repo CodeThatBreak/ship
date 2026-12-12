@@ -69,7 +69,7 @@ Clones and worktrees never share a directory — the sweep distinguishes them by
 
 ## Worktree mechanics (`Worktrees`)
 
-`Worktrees` (`lib/git/worktrees.ts`) is a pure, stateless-per-call class with two concurrency guards: one in-flight listing per repo (concurrent callers share the scan) and a per-directory promise chain serializing create/switch/remove.
+`Worktrees` (`lib/git/worktrees/worktrees.ts`) is a pure, stateless-per-call class with two concurrency guards: one in-flight listing per repo (concurrent callers share the scan) and a per-directory promise chain serializing create/switch/remove.
 
 - **Listing is strict.** `listWorktrees` parses `git worktree list --porcelain -z` and **throws on failure** — a failed scan must never surface as an empty list, or sweepers would prune live worktrees.
 - **Create** (`createWorktree`): validates the branch name, reuses an existing registered dir (switching branch when clean), clears only empty/orphaned leftover dirs, then `worktree add --no-track -b <branch> <dir> <base>` (or attaches the existing branch). It records provenance in `branch.<branch>.base`, enables `push.autoSetupRemote` (respecting existing config), and **verifies** the create with a fresh re-list plus a direct probe (HEAD, checked-out branch, shared `--git-common-dir`) — a zero exit code alone is not proof.
@@ -127,7 +127,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | Export                 | Location                                         | Purpose                                                |
 | ---------------------- | ------------------------------------------------ | ------------------------------------------------------ |
 | `gitCommandExecutor`            | `lib/git/commandExecutor/gitCommandExecutor.ts`                           | Bounded git exec                                       |
-| `worktrees`            | `lib/git/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
+| `worktrees`            | `lib/git/worktrees/worktrees.ts`                           | Worktree create/list/preflight/remove                  |
 | `worktreeSetup`        | `lib/git/worktreeSetup.ts`                       | Setup pipeline + probe                                 |
 | `depPolicies`          | `lib/git/depPolicy/depPolicyResolver.ts`                     | Dependency-policy resolution                           |
 | `localGit`             | `lib/git/local/localGit.ts`                               | Clones, branch diffs, `localBranchState`, `pushBranch` |
@@ -149,7 +149,7 @@ The route (`app/api/flows/worktree-status/route.ts`) is a thin Node-runtime, `fo
 | Concern                  | Location                                                                                                                          |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------- |
 | Bounded exec + timeouts  | `lib/git/commandExecutor/gitCommandExecutor.ts`                                                                                                          |
-| Worktree mechanics       | `lib/git/worktrees.ts`                                                                                                            |
+| Worktree mechanics       | `lib/git/worktrees/worktrees.ts`                                                                                                            |
 | Setup pipeline           | `lib/git/worktreeSetup.ts`, `lib/git/depPolicy/`                                                                                |
 | Clones / diffs / push    | `lib/git/local/localGit.ts`                                                                                                                |
 | Workspace layout         | `lib/git/workspacePaths.ts`, `lib/config.ts` (`WORKSPACE_DIR`)                                                                    |

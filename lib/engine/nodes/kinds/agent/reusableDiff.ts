@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { engineParts } from '@/lib/composition/container';
-import { worktrees } from '../../../../git/worktrees';
+import { worktrees } from '../../../../git/worktrees/worktrees';
 import { DIFF_FACT_META } from '../../../facts/constants/diffFactMeta';
 import { parseDiffFactMeta } from '../../../facts/schemas/diffFactMeta';
 import type { FlowCtx } from '../../shared/nodeSharedExports';

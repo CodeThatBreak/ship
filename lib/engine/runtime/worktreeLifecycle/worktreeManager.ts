@@ -3,7 +3,8 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { db, type Repo } from '../../../db/app';
-import { samePath, worktrees } from '../../../git/worktrees';
+import { worktrees } from '../../../git/worktrees/worktrees';
+import { samePath } from '../../../git/worktrees/utils/worktreePaths';
 import { workspacePaths } from '../../../git/workspacePaths';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { RemovalTarget } from './types/removalTarget';
@@ -16,7 +17,7 @@ import { WorktreeSweeper } from './worktreeSweeper';
 
 /**
  * WorktreeManager — the flow ↔ worktree binding facade (engine §1 runtime
- * services). Joins the pure worktree layer (lib/git/worktrees.ts) to
+ * services). Joins the pure worktree layer (lib/git/worktrees/worktrees.ts) to
  * db/config state: ensures the flow's worktree exists with the right branch
  * (`ensureFlowWorktree`), resolves the run cwd for agent runs with a
  * coalescing one-ensure-per-flow mutex (`ensureForRun`), and delegates

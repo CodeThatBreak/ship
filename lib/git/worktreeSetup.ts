@@ -6,13 +6,13 @@ import os from 'os';
 import path from 'path';
 import { promisify } from 'util';
 import { MAX_GIT_BUFFER } from './commandExecutor/constants/index';
-import { worktrees } from './worktrees';
+import { worktrees } from './worktrees/worktrees';
 import { buildAgentHostEnv } from '../integrations/localAgent/host/agentHostEnv';
 import { COMMON_CACHE_DIRS, DEFAULT_SETUP_TIMEOUT_MS, DEFAULT_SYNC_GLOBS } from './depPolicy/constants';
 import { depPolicies } from './depPolicy/depPolicyResolver';
 import { DepStrategy } from './depPolicy/constants/depStrategy';
 import type { DepPolicy, RepoDepOverrides } from './depPolicy/types';
-import { containsPath, samePath } from './worktrees';
+import { containsPath, samePath } from './worktrees/utils/worktreePaths';
 
 /** Path segments that must never be symlinked into a worktree. */
 export const DENIED_SHARED_DIR_SEGMENTS = new Set(['node_modules', '.git']);

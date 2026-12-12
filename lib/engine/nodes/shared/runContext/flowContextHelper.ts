@@ -3,7 +3,7 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { localGit } from '../../../../git/local/localGit';
-import { worktrees } from '../../../../git/worktrees';
+import { worktrees } from '../../../../git/worktrees/worktrees';
 import { gitRemoteContextFor } from '../../../ports/gitHost';
 import { taskRegistry } from '../../../tasks/registry';
 import { untrustedData } from '../../../prompts/untrustedData';
@@ -43,7 +43,7 @@ export class FlowContextHelper {
   /**
    * The cwd local agent runs should use: the flow's git worktree when one is
    * persisted and still on disk, else the registered checkout (the hub).
-   * Worktree mechanics stay in lib/git/worktrees.ts; this only reads the
+   * Worktree mechanics stay in lib/git/worktrees/worktrees.ts; this only reads the
    * flow row's pointer.
    */
   runCwd(ctx: FlowCtx): string | null {

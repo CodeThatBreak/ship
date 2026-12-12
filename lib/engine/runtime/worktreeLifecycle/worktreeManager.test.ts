@@ -16,9 +16,12 @@ vi.mock('../../../db/app', () => ({
   },
 }));
 
-vi.mock('../../../git/worktrees', () => ({
-  samePath: (left: string, right: string) => left === right,
+vi.mock('../../../git/worktrees/worktrees', () => ({
   worktrees: { createWorktree },
+}));
+
+vi.mock('../../../git/worktrees/utils/worktreePaths', () => ({
+  samePath: (left: string, right: string) => left === right,
 }));
 
 vi.mock('../../../git/workspacePaths', () => ({

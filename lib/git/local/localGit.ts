@@ -21,7 +21,7 @@ import {
   GIT_CLONE_TIMEOUT_MS,
   PUSH_ATTEMPT_LIMIT,
   PUSH_ERROR_DETAIL_MAX_LENGTH,
-} from './constants/localGitConstants';
+} from './constants/index';
 import type {
   DiffBranchResult,
   GitRemoteContext,
@@ -29,7 +29,7 @@ import type {
   LocalBranchState,
   LocalBranchStateOptions,
   ShaRangeDiff,
-} from './types/localGitTypes';
+} from './types/index';
 import { parseDiff } from './utils/parseDiff';
 import { pathExists } from './utils/pathExists';
 

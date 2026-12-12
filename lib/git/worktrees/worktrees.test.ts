@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import { Worktrees, parseWorktreeList, sanitizeWorktreeName, worktreeBranchName } from './worktrees';
-import type { GitCommandExecutor } from './commandExecutor/gitCommandExecutor';
+import { Worktrees } from './worktrees';
+import { parseWorktreeList, worktreeBranchName } from './utils/parseWorktreeList';
+import { sanitizeWorktreeName } from './utils/sanitizeWorktreeName';
+import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
 
 type GitArgs = readonly string[];
 

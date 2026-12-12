@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { Worktrees } from './worktrees';
-import type { GitCommandExecutor } from './commandExecutor/gitCommandExecutor';
+import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
 
 describe('Worktrees listWorktrees coalescing (CR-218)', () => {
   it('fresh: true bypasses an in-flight scan', async () => {

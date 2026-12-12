@@ -2,237 +2,28 @@ import 'server-only';
 
 import fs from 'fs';
 import path from 'path';
-import { pinnedProcessService } from '../composition/processServices';
-import { BaseRef } from './baseRef';
-import { GitCommandError } from './commandExecutor/errors/gitCommandError';
+import { pinnedProcessService } from '../../composition/processServices';
+import { BaseRef } from '../baseRef';
+import { BranchNameValidator } from '../branchNameValidator';
+import { GitCommandError } from '../commandExecutor/errors/gitCommandError';
 import {
   GIT_COMMAND_TIMEOUT_MS,
   GIT_FETCH_TIMEOUT_MS,
   GIT_WORKTREE_ADD_TIMEOUT_MS,
   MAX_GIT_BUFFER,
-} from './commandExecutor/constants/index';
-import { GitCommandExecutor, gitCommandExecutor } from './commandExecutor/gitCommandExecutor';
-import type { GitCommandResult } from './commandExecutor/types/index';
-import { BranchNameValidator } from './branchNameValidator';
-
-const GIT_TIMEOUT_MS = GIT_COMMAND_TIMEOUT_MS;
-const MAX_BUFFER = MAX_GIT_BUFFER;
-
-/**
- * Git worktree info as git reports it from `git worktree list --porcelain`.
- */
-export interface GitWorktreeInfo {
-  /** absolute path git reports for the worktree (main worktree first) */
-  path: string;
-  /** HEAD oid ("" when unknown) */
-  head: string;
-  /** checked-out ref, e.g. "refs/heads/main"; "" when detached / bare */
-  branch: string;
-  isBare: boolean;
-  isMainWorktree: boolean;
-  locked: boolean;
-  /** git ≥2.36: registration exists but the directory is gone */
-  prunable: boolean;
-}
-
-/** "refs/heads/bugfix/x" → "bugfix/x"; ""/detached → null. */
-export function worktreeBranchName(wt: Pick<GitWorktreeInfo, 'branch'>): string | null {
-  return wt.branch.startsWith('refs/heads/') ? wt.branch.slice('refs/heads/'.length) : null;
-}
-
-/** Path equality, tolerant of spelling/symlink differences and trailing slashes. */
-export function samePath(a: string, b: string): boolean {
-  const canon = (p: string): string => {
-    try {
-      return fs.realpathSync.native(p);
-    } catch {
-      return path.resolve(p);
-    }
-  };
-  return canon(a) === canon(b);
-}
-
-/** True when `inner` equals `outer` or lives inside it. */
-export function containsPath(outer: string, inner: string): boolean {
-  const rel = path.relative(path.resolve(outer), path.resolve(inner));
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
-}
-
-/**
- * Removal-target guard (Orca's rules): never remove an empty path, the repo
- * itself, the filesystem root, a path that CONTAINS the repo (the repo would
- * be nested inside the removal target), or the user's home.
- */
-export function isDangerousWorktreeRemovalPath(wtPath: string, repoPath: string, home?: string): boolean {
-  if (!wtPath.trim()) return true;
-  if (samePath(wtPath, repoPath)) return true;
-  const resolved = path.resolve(wtPath);
-  if (resolved === path.parse(resolved).root) return true;
-  if (containsPath(wtPath, repoPath)) return true; // repo nested inside the worktree
-  if (home && (samePath(wtPath, home) || containsPath(wtPath, home))) return true;
-  return false;
-}
-
-/**
- * Sanitize a free-text name into a path/ref-safe slug (Orca's rules):
- * unicode-folded, lowercase, separators → hyphen, no `..` (git ref-format
- * rejects it), no leading/trailing separators, capped at 48 chars.
- */
-export function sanitizeWorktreeName(input: string): string {
-  return (
-    input
-      .replace(/[\u2018\u2019]/g, "'")
-      // contractions and possessives must not become stray "t"/"s" tokens
-      .replace(/([\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, '$1')
-      .replace(/(^|[^\p{L}\p{N}])'(?=[\p{L}\p{N}])/gu, '$1')
-      .replace(/([\p{L}\p{N}])'(?=$|[^\p{L}\p{N}])/gu, '$1')
-      .normalize('NFKD')
-      .replace(/[\u0300-\u036f]/g, '') // fold accented letters to ASCII
-      .trim()
-      .toLowerCase()
-      .replace(/[\\/]+/g, '-')
-      .replace(/\s+/g, '-')
-      .replace(/[^a-z0-9._-]+/g, '-')
-      .replace(/-{2,}/g, '-')
-      .replace(/\.{2,}/g, '.')
-      .replace(/^[.-]+|[.-]+$/g, '')
-      .slice(0, 48)
-      .replace(/[-._]+$/g, '')
-  );
-}
-
-/**
- * Parse the output of `git worktree list --porcelain` (NUL-delimited when
- * `nulDelimited`, the format the `-z` flag produces — paths can contain \n).
- */
-export function parseWorktreeList(output: string, options: { nulDelimited?: boolean } = {}): GitWorktreeInfo[] {
-  const blocks = options.nulDelimited
-    ? splitNul(output)
-    : output
-        .trim()
-        .split(/\r?\n\r?\n/)
-        .map(b => b.trim().split(/\r?\n/));
-
-  const worktrees: GitWorktreeInfo[] = [];
-  for (const lines of blocks) {
-    if (lines.length === 0) continue;
-    let wt: GitWorktreeInfo | null = null;
-    for (const line of lines) {
-      if (line.startsWith('worktree ')) {
-        // `git worktree list` always emits the main working tree first
-        wt = {
-          path: line.slice('worktree '.length),
-          head: '',
-          branch: '',
-          isBare: false,
-          isMainWorktree: worktrees.length === 0,
-          locked: false,
-          prunable: false,
-        };
-      } else if (!wt) {
-        continue; // field before any "worktree" header — ignore
-      } else if (line.startsWith('HEAD ')) {
-        wt.head = line.slice('HEAD '.length);
-      } else if (line.startsWith('branch ')) {
-        wt.branch = line.slice('branch '.length);
-      } else if (line === 'bare') {
-        wt.isBare = true;
-      } else if (line === 'locked' || line.startsWith('locked ')) {
-        wt.locked = true;
-      } else if (line === 'prunable' || line.startsWith('prunable ')) {
-        wt.prunable = true;
-      }
-    }
-    if (wt?.path) worktrees.push(wt);
-  }
-  return worktrees;
-}
-
-function splitNul(output: string): string[][] {
-  if (!output.includes('\0')) {
-    // older git or a defensive fallback: line-delimited records
-    return output
-      .trim()
-      .split(/\r?\n\r?\n/)
-      .map(b => b.trim().split(/\r?\n/));
-  }
-  const blocks: string[][] = [];
-  let current: string[] = [];
-  for (const field of output.split('\0')) {
-    if (field) {
-      current.push(field);
-    } else if (current.length > 0) {
-      blocks.push(current);
-      current = [];
-    }
-  }
-  if (current.length > 0) blocks.push(current);
-  return blocks;
-}
-
-// ── input/result types ──────────────────────────────────────────────────────
-
-export interface CreateWorktreeInput {
-  /** the hub: the repo whose object database the worktree shares */
-  repoPath: string;
-  /** absolute dir for the new worktree (must live OUTSIDE the repo tree) */
-  dir: string;
-  branch: string;
-  /** default branch name (or ref) to base on; resolved through a fallback chain */
-  base?: string;
-  /**
-   * `git worktree add` timeout override (ms) for very large checkouts —
-   * absent = the default (GIT_WORKTREE_ADD_TIMEOUT_MS).
-   */
-  addTimeoutMs?: number;
-}
-
-export interface WorktreeCreateResult {
-  dir: string;
-  branch: string;
-  /** branch actually checked out after create/switch */
-  headBranch: string;
-  /**
-   * The base ref the branch was created from (null when reused). On the
-   * origin-only fallback this is `origin/<branch>` — the worktree tracks the
-   * remote branch (adopted external lineage), not a branch fabricated off a
-   * resolved base.
-   */
-  base: string | null;
-  /** true when the dir already held a registered worktree (reused, not created) */
-  reused: boolean;
-}
-
-export interface PreflightResult {
-  /** false = refuse removal; `reason` says why */
-  ok: boolean;
-  reason?: string;
-  /** the worktree has modified/untracked files (callers decide whether to force) */
-  dirty: boolean;
-  /** the registered worktree row (the checked-out branch is gone from git's listing after removal) */
-  worktree?: GitWorktreeInfo;
-}
-
-export interface RemoveWorktreeInput {
-  repoPath: string;
-  wtPath: string;
-  home?: string;
-  /** remove even when the worktree is dirty (terminal-state cleanup) */
-  force?: boolean;
-  /** attempt a branch delete after removal (merged-only unless forceBranchDelete) */
-  deleteBranch?: boolean;
-  forceBranchDelete?: boolean;
-}
-
-export interface WorktreeRemovalResult {
-  removed: boolean;
-  /** git's registration + directory are both gone */
-  dirGone: boolean;
-  dirty?: boolean;
-  /** outcome of the (optional) branch cleanup */
-  branchDeleted?: boolean;
-  branchKeptReason?: 'unmerged' | 'checked-out' | 'missing';
-}
+} from '../commandExecutor/constants/index';
+import { GitCommandExecutor, gitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
+import type { GitCommandResult } from '../commandExecutor/types/index';
+import type {
+  CreateWorktreeInput,
+  GitWorktreeInfo,
+  PreflightResult,
+  RemoveWorktreeInput,
+  WorktreeCreateResult,
+  WorktreeRemovalResult,
+} from './types/index';
+import { parseWorktreeList, worktreeBranchName } from './utils/parseWorktreeList';
+import { containsPath, isDangerousWorktreeRemovalPath, samePath } from './utils/worktreePaths';
 
 /**
  * Git worktree mechanics — a PURE layer: plain inputs (repo path, branch, dir),
@@ -285,8 +76,8 @@ export class Worktrees {
     }
     const scan = (async () => {
       const { stdout } = await this.git(['-C', repoPath, 'worktree', 'list', '--porcelain', '-z'], {
-        timeout: GIT_TIMEOUT_MS,
-        maxBuffer: MAX_BUFFER,
+        timeout: GIT_COMMAND_TIMEOUT_MS,
+        maxBuffer: MAX_GIT_BUFFER,
       });
       return parseWorktreeList(stdout, { nulDelimited: true });
     })().finally(() => this.inflight.delete(key));
@@ -296,7 +87,7 @@ export class Worktrees {
 
   /** Drop stale worktree registrations (directories deleted behind git's back). */
   async pruneWorktrees(repoPath: string): Promise<void> {
-    await this.git(['-C', repoPath, 'worktree', 'prune'], { timeout: GIT_TIMEOUT_MS });
+    await this.git(['-C', repoPath, 'worktree', 'prune'], { timeout: GIT_COMMAND_TIMEOUT_MS });
   }
 
   /**
@@ -432,8 +223,8 @@ export class Worktrees {
     let gitRemoved = false;
     try {
       await this.git(['-C', repoPath, 'worktree', 'remove', wtPath, '--force'], {
-        timeout: GIT_TIMEOUT_MS,
-        maxBuffer: MAX_BUFFER,
+        timeout: GIT_COMMAND_TIMEOUT_MS,
+        maxBuffer: MAX_GIT_BUFFER,
       });
       gitRemoved = true;
     } catch {
@@ -494,7 +285,7 @@ export class Worktrees {
     try {
       await this.git(['-C', repoPath, 'worktree', 'add', ...args], {
         timeout: timeoutMs,
-        maxBuffer: MAX_BUFFER,
+        maxBuffer: MAX_GIT_BUFFER,
       });
     } catch (e: unknown) {
       if (e instanceof GitCommandError && e.killed) {
@@ -558,7 +349,7 @@ export class Worktrees {
     }
     try {
       if (await this.refExists(dir, `refs/heads/${branch}`)) {
-        await this.git(['-C', dir, 'checkout', '--end-of-options', branch], { timeout: GIT_TIMEOUT_MS });
+        await this.git(['-C', dir, 'checkout', '--end-of-options', branch], { timeout: GIT_COMMAND_TIMEOUT_MS });
         return { headBranch: branch, switched: true };
       }
       // origin-only external branch (resolve D-R2): the same fallback as the
@@ -568,12 +359,12 @@ export class Worktrees {
       await this.fetchBranchBestEffort(dir, branch);
       if (await this.refExists(dir, `refs/remotes/origin/${branch}`)) {
         await this.git(['-C', dir, 'checkout', '--track', '-b', branch, '--end-of-options', `origin/${branch}`], {
-          timeout: GIT_TIMEOUT_MS,
+          timeout: GIT_COMMAND_TIMEOUT_MS,
         });
         return { headBranch: branch, switched: true };
       }
       const baseRef = await this.resolveBaseRef(dir, base);
-      await this.git(['-C', dir, 'checkout', '-b', branch, '--end-of-options', baseRef], { timeout: GIT_TIMEOUT_MS });
+      await this.git(['-C', dir, 'checkout', '-b', branch, '--end-of-options', baseRef], { timeout: GIT_COMMAND_TIMEOUT_MS });
       return { headBranch: branch, switched: true };
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -677,7 +468,7 @@ export class Worktrees {
     try {
       const { stdout } = await this.git(
         ['-C', wtPath, 'status', '--porcelain', '-z', '--untracked-files=normal', '--ignore-submodules=none'],
-        { timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_BUFFER }
+        { timeout: GIT_COMMAND_TIMEOUT_MS, maxBuffer: MAX_GIT_BUFFER }
       );
       return stdout.trim().length > 0;
     } catch {

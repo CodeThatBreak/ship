@@ -2,7 +2,7 @@ import 'server-only';
 
 import { GitHostRegistry } from './gitHost/gitHostRegistry';
 import { AuthedUrlResolutionError } from '../../git/errors/authedUrlResolutionError';
-import type { GitRemoteContext } from '../../git/local/types/localGitTypes';
+import type { GitRemoteContext } from '../../git/local/types/index';
 
 /**
  * The engine's git-host seam — the registry pin plus the repo-auth helpers
