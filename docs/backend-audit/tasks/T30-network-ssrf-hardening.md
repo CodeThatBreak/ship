@@ -23,9 +23,9 @@
 
 ## Acceptance criteria
 
-- [ ] Exceeding the redirect limit is an error, never a 3xx result.
-- [ ] No timer survives a successful lookup.
-- [ ] An oversized body is cancelled.
+- [x] Exceeding the redirect limit is an error, never a 3xx result.
+- [x] No timer survives a successful lookup.
+- [x] An oversized body is cancelled.
 
 ## Tests
 

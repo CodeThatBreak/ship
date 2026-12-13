@@ -145,3 +145,56 @@ describe('guardedRequest — overall deadline (T20)', () => {
     expect(elapsed).toBeLessThan(600);
   });
 });
+
+// ── T30: redirect limit must error, never return a 3xx as success ─────────
+
+describe('guardedRequest — redirect limit (T30)', () => {
+  let server: TestServer | undefined;
+  afterEach(async () => {
+    await server?.close();
+    server = undefined;
+  });
+
+  it('throws "too many redirects" when a redirect loop exceeds maxRedirects', async () => {
+    let hits = 0;
+    server = await startServer((_req, res) => {
+      hits += 1;
+      res.writeHead(302, { location: '/loop' });
+      res.end();
+    });
+    const pending = guardedRequest({
+      url: `${server.baseUrl}/loop`,
+      method: 'GET',
+      timeoutMs: 5_000,
+      allowlist: ['example.com'],
+      maxRedirects: 3,
+    });
+    await expect(pending).rejects.toBeInstanceOf(SsrfError);
+    await expect(pending).rejects.toThrow(/too many redirects/);
+    // The initial request plus 3 follows; the 4th response is a redirect at
+    // the limit and must error instead of being returned as a 3xx result.
+    expect(hits).toBe(4);
+  });
+
+  it('still follows redirects within the limit', async () => {
+    server = await startServer((req, res) => {
+      if (req.url === '/start') {
+        res.writeHead(302, { location: '/ok' });
+        res.end();
+        return;
+      }
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('hello');
+    });
+    const res = await guardedRequest({
+      url: `${server.baseUrl}/start`,
+      method: 'GET',
+      timeoutMs: 5_000,
+      allowlist: ['example.com'],
+      maxRedirects: 3,
+    });
+    expect(res.status).toBe(200);
+    expect(res.ok).toBe(true);
+    expect(res.body).toBe('hello');
+  });
+});

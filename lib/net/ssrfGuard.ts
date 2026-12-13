@@ -57,6 +57,8 @@ const BLOCKED = {
 
 const CROSS_ORIGIN_STRIPPED_HEADERS = new Set(['authorization', 'cookie', 'proxy-authorization']);
 
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
 function hostAllowed(hostname: string, allowlist: string[]): boolean {
   const host = hostname.toLowerCase();
   return allowlist.some(entry => {
@@ -130,7 +132,8 @@ export async function guardedRequest(req: GuardedRequest): Promise<GuardedRespon
     }
     const res = await performHop(url, method, hopHeaders, body, pinned, hopBudget);
 
-    if ([301, 302, 303, 307, 308].includes(res.status) && hop < maxRedirects && res.headers.location) {
+    if (REDIRECT_STATUSES.has(res.status) && res.headers.location) {
+      if (hop >= maxRedirects) throw new SsrfError('too many redirects');
       const next = new URL(res.headers.location, url);
       hopHeaders = stripCrossOriginSensitiveHeaders(url, next, hopHeaders);
       url = assertUrlPolicy(next.toString(), req.allowlist); // every hop re-validated
