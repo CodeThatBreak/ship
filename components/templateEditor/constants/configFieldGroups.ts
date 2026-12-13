@@ -96,6 +96,7 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigField
       id: CONFIG_FIELD_GROUP.REQUEST,
       keys: ['method', 'url', 'headers', 'body', 'timeout_ms'],
     },
+    { id: CONFIG_FIELD_GROUP.TOOLS, keys: ['secret_refs'] },
     { id: CONFIG_FIELD_GROUP.RESPONSE, keys: ['response_map'] },
     { id: CONFIG_FIELD_GROUP.EFFECTS, keys: ['effects'] },
   ],

@@ -11,6 +11,8 @@ import {
   AGENT_OUTPUT_FORMATS,
   DECISION_SOURCES,
   HTTP_METHODS,
+  HTTP_TIMEOUT_MS_DEFAULT,
+  HTTP_TIMEOUT_MS_MAX,
   SCRIPT_RUNTIMES,
   VERIFY_MODE,
   VERIFY_MODES,
@@ -30,6 +32,8 @@ export {
   AGENT_OUTPUT_FORMATS,
   DECISION_SOURCES,
   HTTP_METHODS,
+  HTTP_TIMEOUT_MS_DEFAULT,
+  HTTP_TIMEOUT_MS_MAX,
   SCRIPT_RUNTIMES,
   VERIFY_MODE,
   VERIFY_MODES,
@@ -163,7 +167,19 @@ export const HttpDefSchema = z.object({
   headers: z.record(z.string(), z.string()).default({}),
   /** request body as text ({{...}} interpolated); typed by the Content-Type header */
   body: z.string().nullable().default(null),
-  timeout_ms: z.number().nonnegative().default(30_000),
+  /**
+   * The flow secrets this node's templates may interpolate as
+   * `{{secrets.NAME}}` (T20, mirroring the agent kind's `secret_refs`):
+   * resolved through the SecretStore at run start, scoped to exactly this
+   * list. A `{{secrets.NAME}}` ref not declared here fails the run loudly
+   * (no silent empty render, no access to undeclared secrets); a declared
+   * ref with no configured value fails loudly too. Default `[]` = no
+   * secret may be referenced — existing templates that interpolate secrets
+   * without declaring them now fail until they declare the ref.
+   */
+  secret_refs: z.array(z.string()).default([]),
+  /** overall wall-clock budget across all redirect hops + body reads (T20) */
+  timeout_ms: z.number().nonnegative().max(HTTP_TIMEOUT_MS_MAX).default(HTTP_TIMEOUT_MS_DEFAULT),
   /** optional JSONata over the response {status, ok, body, headers} — must yield an object */
   response_map: z.string().nullable().default(null),
   /** the declarative effects map (task 10) — see DeclarativeEffectsSchema */

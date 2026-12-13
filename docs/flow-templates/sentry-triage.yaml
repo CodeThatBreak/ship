@@ -49,6 +49,7 @@ nodes:
     config:
       url: '{{secrets.SLACK_WEBHOOK}}'
       method: POST
+      secret_refs: ['SLACK_WEBHOOK']
       body: '{ "text": "Triaged {{task.key}}: {{nodes.triage.output.summary}}" }'
 edges:
   - [triage, worth_fixing]

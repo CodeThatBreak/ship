@@ -63,6 +63,7 @@ export const NODE_BOILERPLATE: Record<NodeKind, Record<string, unknown>> = {
     method: 'GET',
     headers: { Accept: 'application/json' },
     body: null,
+    secret_refs: [],
     timeout_ms: 30_000,
     response_map: null,
   },

@@ -351,6 +351,7 @@ export class TemplateSeeder {
         config: {
           url: '{{secrets.SLACK_WEBHOOK}}',
           method: 'POST',
+          secret_refs: ['SLACK_WEBHOOK'],
           body: 'Release notes:\n\n{{nodes.release_notes.output.markdown}}',
         },
       },
@@ -417,6 +418,7 @@ export class TemplateSeeder {
         config: {
           url: '{{secrets.SLACK_WEBHOOK}}',
           method: 'POST',
+          secret_refs: ['SLACK_WEBHOOK'],
           body: '{ "text": "Triaged {{task.key}}: {{nodes.triage.output.summary}}" }',
         },
       },

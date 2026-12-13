@@ -4,7 +4,7 @@ const { nodeRegistry } = await import('./registry');
 const { AgentTemplateNode } = await import('./kinds/agent/agentTemplateNode');
 const { DecisionTemplateNode } = await import('./kinds/decision/decisionNode');
 const { parseDeclarativeConfig } = await import('./declarativeConfigParser');
-const { DecisionDefSchema } = await import('./schemas/declarativeSchemas');
+const { DecisionDefSchema, HTTP_TIMEOUT_MS_MAX } = await import('./schemas/declarativeSchemas');
 import type { DecisionDef } from './schemas/declarativeSchemas';
 
 describe('parseRunConfig — built-in nodes', () => {
@@ -89,5 +89,19 @@ describe('declarative run config', () => {
 
   it('parseDeclarativeConfig surfaces the first invalid field', () => {
     expect(() => parseDeclarativeConfig('http', { timeout_ms: -1 }, 'Call')).toThrow(/timeout_ms/);
+  });
+
+  it("caps http timeout_ms at HTTP_TIMEOUT_MS_MAX (T20) and defaults secret_refs to []", () => {
+    expect(() => parseDeclarativeConfig('http', { timeout_ms: HTTP_TIMEOUT_MS_MAX + 1 }, 'Call')).toThrow(
+      /timeout_ms/
+    );
+    expect(parseDeclarativeConfig('http', { timeout_ms: HTTP_TIMEOUT_MS_MAX }, 'Call')).toMatchObject({
+      timeout_ms: HTTP_TIMEOUT_MS_MAX,
+      secret_refs: [],
+    });
+    expect(parseDeclarativeConfig('http', {}, 'Call')).toMatchObject({ secret_refs: [] });
+    expect(parseDeclarativeConfig('http', { secret_refs: ['SLACK_WEBHOOK'] }, 'Call')).toMatchObject({
+      secret_refs: ['SLACK_WEBHOOK'],
+    });
   });
 });

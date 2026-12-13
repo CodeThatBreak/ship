@@ -30,6 +30,13 @@ export interface GuardedRequest {
   method: string;
   headers?: Record<string, string>;
   body?: string | null;
+  /**
+   * Overall wall-clock deadline (ms) for the WHOLE request — every redirect
+   * hop plus each hop's body read share this one budget (T20). It is NOT a
+   * per-hop budget and NOT a socket idle timeout: a slow-drip response that
+   * keeps bytes arriving still terminates at the deadline. The sole caller
+   * is the http node, whose `timeout_ms` was always meant overall.
+   */
   timeoutMs: number;
   allowlist: string[];
   maxRedirects?: number;
@@ -104,15 +111,24 @@ export async function guardedRequest(req: GuardedRequest): Promise<GuardedRespon
   let body = req.body ?? null;
   let hopHeaders = req.headers;
   const deadline = Date.now() + req.timeoutMs;
+  // Raw remaining budget — may be <= 0 once the deadline has passed. The
+  // previous `Math.max(1, …)` clamp made the deadline check below dead code
+  // and handed every hop a fresh >=1ms (in practice near-full) budget.
+  const remainingMs = () => deadline - Date.now();
 
   for (let hop = 0; ; hop++) {
-    const remainingMs = () => Math.max(1, deadline - Date.now());
     if (remainingMs() <= 0) {
       throw new SsrfError(`request timed out after ${req.timeoutMs}ms`);
     }
 
     const pinned = await resolveAndCheck(url);
-    const res = await performHop(url, method, hopHeaders, body, pinned, remainingMs());
+    // Recompute AFTER resolution: DNS time spent above comes out of this
+    // hop's budget, and redirect hops share the one overall deadline.
+    const hopBudget = remainingMs();
+    if (hopBudget <= 0) {
+      throw new SsrfError(`request timed out after ${req.timeoutMs}ms`);
+    }
+    const res = await performHop(url, method, hopHeaders, body, pinned, hopBudget);
 
     if ([301, 302, 303, 307, 308].includes(res.status) && hop < maxRedirects && res.headers.location) {
       const next = new URL(res.headers.location, url);
@@ -174,11 +190,27 @@ function request(
   headers: Record<string, string> | undefined,
   body: string | null,
   pinned: Pinned,
+  // Remaining overall budget for this hop (ms), not a fresh per-hop timeout.
   timeoutMs: number
 ): Promise<{ status: number; headers: Record<string, string>; body: string }> {
   const lib = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     const LIMIT = 5 * 1024 * 1024;
+    // Wall-clock deadline for this hop: unlike the socket idle timeout
+    // below, this timer is NOT reset by arriving bytes, so a slow-drip
+    // (trickle) response still terminates at the overall deadline.
+    const signal = AbortSignal.timeout(timeoutMs);
+    let settled = false;
+    const fail = (e: unknown) => {
+      if (settled) return;
+      settled = true;
+      reject(signal.aborted ? new SsrfError(`request timed out after ${timeoutMs}ms`) : e);
+    };
+    const succeed = (v: { status: number; headers: Record<string, string>; body: string }) => {
+      if (settled) return;
+      settled = true;
+      resolve(v);
+    };
     const req = lib.request(
       {
         protocol: url.protocol,
@@ -186,6 +218,7 @@ function request(
         port: url.port || (url.protocol === 'https:' ? 443 : 80),
         path: `${url.pathname}${url.search}`,
         method,
+        signal,
         headers: {
           // the pinned address drives the TCP connection; Host + TLS SNI keep
           // the original hostname (no re-resolution between check and connect)
@@ -206,26 +239,28 @@ function request(
           size += c.length;
           if (size > LIMIT) {
             req.destroy();
-            reject(new SsrfError('response exceeds the 5 MB guard cap'));
+            fail(new SsrfError('response exceeds the 5 MB guard cap'));
             return;
           }
           chunks.push(c);
         });
-        res.on('error', e => reject(e));
+        res.on('error', fail);
         res.on('end', () => {
           const heads: Record<string, string> = {};
           for (const [k, v] of Object.entries(res.headers)) {
             const val = Array.isArray(v) ? v.join(', ') : v;
             if (val != null) heads[k.toLowerCase()] = val;
           }
-          resolve({ status: res.statusCode ?? 0, headers: heads, body: Buffer.concat(chunks).toString('utf8') });
+          succeed({ status: res.statusCode ?? 0, headers: heads, body: Buffer.concat(chunks).toString('utf8') });
         });
       }
     ) as import('node:http').ClientRequest;
+    // Socket idle timeout (inactivity) — kept as a second guard; the
+    // AbortSignal above is the wall-clock deadline that bytes cannot reset.
     req.setTimeout(timeoutMs, () => {
       req.destroy(new SsrfError(`request timed out after ${timeoutMs}ms`));
     });
-    req.on('error', e => reject(e));
+    req.on('error', fail);
     if (body != null && method !== 'GET' && method !== 'HEAD') req.write(body);
     req.end();
   });

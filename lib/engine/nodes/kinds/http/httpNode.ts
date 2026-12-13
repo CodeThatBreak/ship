@@ -11,6 +11,8 @@ import { evalJsonata } from '@/lib/jsonata/eval';
 import { HttpDefSchema, type HttpDef } from '../../schemas/declarativeSchemas';
 import { allowlistResponseHeaders, capSerializedPayload } from '../../shared/payloadDigest';
 import { secretStore } from '../../../secretStore';
+import { resolveSecretContext } from '../agent/secretRefs';
+import { HTTP_TIMEOUT_MS_DEFAULT } from '../../../constants/declarative';
 import { settingsService } from '@/lib/settings/settingsService';
 import { guardedRequest } from '../../../../net/ssrfGuard';
 import { EVENT_KIND } from '../../../constants/vocabulary';
@@ -24,7 +26,10 @@ import { safeDigest } from './utils/safeDigest';
  * `node_templates` row with kind='http'.
  *
  * `url` / `headers` / `body` render `{{vars}}` (flow context) and
- * `{{secrets.NAME}}` (settings store) at execution time — secret values never
+ * `{{secrets.NAME}}` (settings store) at execution time — scoped to the
+ * node's declared `secret_refs` (T20, the agent kind's resolver): an
+ * undeclared ref (or a declared-but-unconfigured one) fails the run loudly
+ * before any request is sent. Secret values never
  * persist into rows, inputs, or emitted events. Every hop goes through the
  * SSRF guard (scheme allowlist, hostname allowlist, pinned public IPs,
  * redirect re-validation). Output contract is fixed
@@ -56,6 +61,12 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       label: 'Body',
       type: 'text' as const,
       help: 'Sent as-is ({{...}} interpolated). Set the Content-Type header for JSON',
+    },
+    {
+      key: 'secret_refs',
+      label: 'Secret refs',
+      type: 'multi' as const,
+      help: "flow secrets this node's templates may interpolate as {{secrets.NAME}} in URL/headers/body; resolved at run start, never persisted (default: none — referencing an undeclared secret fails the run)",
     },
     { key: 'timeout_ms', label: 'Timeout (ms)', type: 'number' as const },
     {
@@ -125,10 +136,15 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
       delete inherited.prompt;
       delete inherited.model;
       const vars = { ...(await buildFlowContext(ctx)), input: inherited };
-      const secrets = await secretStore.all();
+      // T20: scope {{secrets.NAME}} to the declared secret_refs only (the
+      // agent kind's seam) — never the whole settings store. An undeclared
+      // ref throws here/at render; a declared-but-unconfigured ref throws
+      // at resolution. Both land in the catch below as a failed outcome,
+      // before any request is sent.
+      const secretResolution = await resolveSecretContext(cfg.secret_refs, this.label);
       const renderOpts = {
         label: this.label,
-        resolveSecret: (name: string) => secrets[name],
+        resolveSecret: secretResolution.resolver,
       };
       const url = TemplateRenderer.renderUrl(cfg.url, vars, renderOpts);
       const headers: Record<string, string> = {};
@@ -146,7 +162,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
         method: cfg.method,
         headers,
         body,
-        timeoutMs: cfg.timeout_ms > 0 ? cfg.timeout_ms : 30_000,
+        timeoutMs: cfg.timeout_ms > 0 ? cfg.timeout_ms : HTTP_TIMEOUT_MS_DEFAULT,
         allowlist: await settingsService.httpAllowlist(),
       });
 
