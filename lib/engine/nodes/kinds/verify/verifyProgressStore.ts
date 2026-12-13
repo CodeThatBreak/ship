@@ -41,12 +41,14 @@ export class VerifyProgressStore {
     );
   }
 
-  /** Terminal-done reset: writes the un-armed progress (null deadline, zero
-   *  fixes) so the NEXT run — a panel redeploy of the done node — arms a
-   *  fresh window instead of resuming the finished run's elapsed one. The
-   *  load-or-arm check treats a null deadline as fresh-start. Failed
-   *  terminals deliberately do NOT reset: a user retry resumes the same
-   *  window + spent budget, crash-resume likewise. */
+  /** Episode-end reset: writes the un-armed progress (null deadline, zero
+   *  fixes) so the NEXT run — a panel redeploy of the done node, or a retry
+   *  after a timeout terminal — arms a fresh window instead of resuming the
+   *  finished run's elapsed one. The load-or-arm check treats a null deadline
+   *  as fresh-start. Non-timeout failed terminals deliberately do NOT reset:
+   *  a user retry resumes the same window + spent budget, crash-resume
+   *  likewise. Timeout terminals DO reset (T15) — an elapsed deadline kept
+   *  across a failed terminal made every retry fail instantly, forever. */
   async reset(ctx: FlowCtx, nodeId: string): Promise<void> {
     await this.save(
       ctx,

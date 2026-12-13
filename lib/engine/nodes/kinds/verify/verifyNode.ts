@@ -58,7 +58,9 @@ import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelope
  *    lease alive across provisioning and the verify command (Invariant 2)
  *  - the deadline is durable: the `VERIFY_PROGRESS_ARTIFACT` meta carries the
  *    armed window — a resume keeps the original deadline (the GateWaitLoop
- *    precedent) and an already-elapsed one fails without provisioning
+ *    precedent) and an already-elapsed one fails without provisioning; but a
+ *    timeout TERMINAL resets the progress (T15, like passed/watch), so the
+ *    next retry arms a fresh window instead of failing instantly forever
  *  - the sandbox is node-scoped and ALWAYS destroyed at run terminal, success
  *    or failure, through `destroyNodeSandbox` (the row is the durable truth;
  *    the startup sweeper is the crash backstop)
@@ -78,7 +80,8 @@ import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelope
  *    advances (the gate's zero-budget stance)
  *
  * Must never: run the verify command outside the sandbox; re-arm the deadline
- * on a resume; leave a RUN's sandbox alive after the node terminal (the one
+ * mid-resume (only a timeout/passed/watch TERMINAL resets it — the next run
+ * arms fresh); leave a RUN's sandbox alive after the node terminal (the one
  * deliberate exception is the deploy-to-inspect PREVIEW — `previewSandbox`
  * brings a sandbox up beside a non-running node without claiming it: no
  * verdict changes, the startup sweeper reconciles it, a real run adopts and
@@ -388,7 +391,14 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       loaded = null;
     }
     if (loaded != null && loaded.deadlineAt != null && Date.now() > loaded.deadlineAt) {
-      const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed before this run). Retry the verify node`;
+      // T15: an elapsed deadline at load means a resume arrived after its
+      // window closed (crash downtime, or a retry long after a failed
+      // terminal) — the original deadline is HONORED for this resume (no
+      // provisioning, no silent re-arm mid-episode), but this timeout
+      // TERMINAL resets the progress, so the NEXT retry arms a fresh window
+      // and actually runs. The message says exactly that — retry works now.
+      const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed before this run). Retry the verify node to start a fresh ${cfg.timeout_ms}ms window`;
+      await resetProgress();
       return await finish({
         status: NODE_RUN_STATUS.FAILED,
         output: {},
@@ -436,7 +446,12 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // could never pass. An attempt that STARTS in-window is honored even
         // if it ends late (agent runs are not killed mid-flight).
         if (Date.now() > deadlineAt) {
-          const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed). Retry the verify node`;
+          // T15: a timeout TERMINAL ends the episode — reset the durable
+          // progress (like the passed/watch terminals) so the user's retry
+          // arms a fresh window instead of reloading this elapsed deadline
+          // and failing instantly without provisioning, forever.
+          const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed). Retry the verify node to start a fresh ${cfg.timeout_ms}ms window`;
+          await resetProgress();
           return await finish({
             status: NODE_RUN_STATUS.FAILED,
             output: {},
@@ -449,8 +464,10 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           // terminal-done resets the durable progress (fresh deadline + fix
           // budget next run) — a panel redeploy of a done node must not load
           // this run's elapsed window and fail as instantly timed out.
-          // Failed terminals keep the progress instead: a user retry resumes
-          // the same window + spent budget, crash-resume likewise.
+          // Non-timeout failed terminals keep the progress instead: a user
+          // retry resumes the same window + spent budget, crash-resume
+          // likewise. TIMEOUT failed terminals reset too (T15 — see the
+          // deadline checks): an elapsed deadline is a closed episode.
           await resetProgress();
           return await finish({
             status: NODE_RUN_STATUS.DONE,

@@ -317,6 +317,24 @@ describe('DockerSandboxHost', () => {
     expect(calls[0].args).toEqual(['restart', 'sbx']);
   });
 
+  it('T15: restart throws a typed restart_failed SandboxError when docker restart exits non-zero', async () => {
+    const { host, calls } = makeHost([() => fail('Error response from daemon: container is not running\nsecond line\n')]);
+
+    await expect(host.restart('sbx')).rejects.toMatchObject({
+      name: 'SandboxError',
+      code: 'restart_failed',
+      message: expect.stringContaining('container is not running'),
+    });
+
+    expect(calls[0].args).toEqual(['restart', 'sbx']);
+  });
+
+  it('T15: restart throws restart_failed when the docker restart call times out', async () => {
+    const { host } = makeHost([() => ({ exitCode: 1, stdout: '', stderr: '', timedOut: true, durationMs: 120_000 })]);
+
+    await expect(host.restart('sbx')).rejects.toMatchObject({ name: 'SandboxError', code: 'restart_failed' });
+  });
+
   it('destroy never throws even when both teardown calls reject', async () => {
     const boom = (): FakeDockerResult => {
       throw new Error('docker daemon down');

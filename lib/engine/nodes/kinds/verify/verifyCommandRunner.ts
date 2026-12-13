@@ -48,6 +48,17 @@ export class VerifyCommandRunner {
     deadlineAt: number;
   }): Promise<VerifyAttempt> {
     const { ctx, node, cfg, rawInput, deadlineAt } = args;
+    // T15: clear any stale report BEFORE the attempt starts — `$DEVFLOW_OUTPUT`
+    // is a fixed path inside a reused container (the fix loop restarts, never
+    // recreates), so without this a post-fix attempt that writes nothing would
+    // `cat` the PREVIOUS attempt's report and fabricate a pass. A failed clear
+    // throws (loud failed terminal) rather than risk reading stale output.
+    const cleared = await this.sandboxes.execInNode({ nodeId: node.id, command: ['rm', '-f', VERIFY_OUTPUT_PATH] });
+    if (cleared.exitCode !== 0 || cleared.timedOut) {
+      throw new Error(
+        `${this.label}: could not clear the stale verify report at ${VERIFY_OUTPUT_PATH} before this attempt (exit ${cleared.exitCode}${cleared.timedOut ? ', timed out' : ''}) — refusing to run against a possibly stale $DEVFLOW_OUTPUT`
+      );
+    }
     const result = await withHeartbeat(
       this.support,
       node.id,

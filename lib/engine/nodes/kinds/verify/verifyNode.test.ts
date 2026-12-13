@@ -174,6 +174,7 @@ describe('VerifyNode.run', () => {
       const { worktrees, ensureFlowWorktree } = makeWorktrees();
       const input = { branchName: 'feat/verify', summary: 'check it' };
       execInNode
+        .mockResolvedValueOnce(execResult()) // T15: the stale-report clear (rm -f)
         .mockResolvedValueOnce(execResult()) // the verify command
         .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' })); // the report cat
       const happyConfig = {
@@ -206,8 +207,10 @@ describe('VerifyNode.run', () => {
           memoryMb: 2048,
         },
       });
+      // T15: the stale report is cleared BEFORE the attempt runs
+      expect(execInNode).toHaveBeenNthCalledWith(1, { nodeId: 'node-1', command: ['rm', '-f', VERIFY_OUTPUT_PATH] });
       // the verify command ran with the input + output paths riding the exec env
-      expect(execInNode).toHaveBeenNthCalledWith(1, {
+      expect(execInNode).toHaveBeenNthCalledWith(2, {
         nodeId: 'node-1',
         command: ['sh', '-lc', 'npm run test:e2e'],
         opts: {
@@ -215,7 +218,7 @@ describe('VerifyNode.run', () => {
           timeoutMs: expect.any(Number),
         },
       });
-      expect(execInNode).toHaveBeenNthCalledWith(2, { nodeId: 'node-1', command: ['cat', VERIFY_OUTPUT_PATH] });
+      expect(execInNode).toHaveBeenNthCalledWith(3, { nodeId: 'node-1', command: ['cat', VERIFY_OUTPUT_PATH] });
 
       expect(outcome.status).toBe('done');
       expect(outcome.output).toEqual({
@@ -245,12 +248,14 @@ describe('VerifyNode.run', () => {
     const { fixRunner, fix } = makeFixRunner();
     const { sandboxes, execInNode, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode.mockResolvedValueOnce(
-      execResult({
-        exitCode: 1,
-        stderr: 'AssertionError: expected 5 to be 3\n    at Test.fn (test.js:2:3)\n',
-      })
-    );
+    execInNode
+      .mockResolvedValueOnce(execResult()) // T15: the stale-report clear (rm -f)
+      .mockResolvedValueOnce(
+        execResult({
+          exitCode: 1,
+          stderr: 'AssertionError: expected 5 to be 3\n    at Test.fn (test.js:2:3)\n',
+        })
+      );
     const node = makeNode(baseConfig, { support, sandboxes, worktrees, fixRunner });
 
     const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
@@ -284,7 +289,9 @@ describe('VerifyNode.run', () => {
     const { fixRunner, fix } = makeFixRunner();
     const { sandboxes, execInNode, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode.mockResolvedValueOnce(execResult({ exitCode: 137, timedOut: true, durationMs: 30_000 }));
+    execInNode
+      .mockResolvedValueOnce(execResult()) // T15: the stale-report clear (rm -f)
+      .mockResolvedValueOnce(execResult({ exitCode: 137, timedOut: true, durationMs: 30_000 }));
     const node = makeNode(baseConfig, { support, sandboxes, worktrees, fixRunner });
 
     const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
@@ -300,6 +307,7 @@ describe('VerifyNode.run', () => {
     const { sandboxes, execInNode, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
     execInNode
+      .mockResolvedValueOnce(execResult()) // T15: the stale-report clear (rm -f)
       .mockResolvedValueOnce(execResult())
       .mockResolvedValueOnce(execResult({ stdout: 'not-json{' }));
     const node = makeNode(baseConfig, { support, sandboxes, worktrees });
@@ -323,6 +331,7 @@ describe('VerifyNode.run', () => {
     const { sandboxes, execInNode, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
     execInNode
+      .mockResolvedValueOnce(execResult()) // T15: the stale-report clear (rm -f)
       .mockResolvedValueOnce(execResult())
       .mockResolvedValueOnce(execResult({ stdout: '{"ok":true}' }));
     const node = makeNode(baseConfig, { support, sandboxes, worktrees });
@@ -350,6 +359,7 @@ describe('VerifyNode.run', () => {
       output_schema: { type: 'object', properties: { failures: { type: 'number' } }, required: ['failures'] },
     };
     execInNode
+      .mockResolvedValueOnce(execResult()) // T15: the stale-report clear (rm -f)
       .mockResolvedValueOnce(execResult())
       .mockResolvedValueOnce(execResult({ stdout: '{"total":12}' }));
     const node = makeNode(config, { support, sandboxes, worktrees });
@@ -371,18 +381,39 @@ describe('VerifyNode.run', () => {
     expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verify command produced an invalid report' });
   });
 
-  it('fails with "timed out" WITHOUT provisioning when the durable deadline already elapsed on resume', async () => {
-    const { support } = makeSupport({ phase: 'verifying', deadlineAt: Date.now() - 5_000, lastEvent: null });
+  it('T15: an elapsed durable deadline on resume fails WITHOUT provisioning, resets the progress, and the retry arms fresh and actually runs', async () => {
+    const { support } = makeSupport({ phase: 'verifying', deadlineAt: Date.now() - 5_000, lastEvent: null, fixes: 1 });
     const { sandboxes, ensureNodeSandbox, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
     const node = makeNode(baseConfig, { support, sandboxes, worktrees });
 
     const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
 
+    // the in-episode resume honors the original deadline: no re-arm, no provisioning
     expect(outcome.status).toBe('failed');
     expect(outcome.reply).toContain('verify timed out');
+    expect(outcome.reply).toContain('Retry the verify node to start a fresh');
     expect(ensureNodeSandbox).not.toHaveBeenCalled();
     expect(destroyNodeSandbox).not.toHaveBeenCalled();
+    // the timeout TERMINAL reset the progress — un-armed deadline + zeroed budget on disk
+    const metas = progressMetasOf(support);
+    const lastMeta = metas[metas.length - 1];
+    expect(lastMeta).toMatchObject({ phase: 'provisioning', deadlineAt: null, fixes: 0 });
+
+    // the retry the message promises now actually runs: seeded with the reset
+    // progress it arms a fresh window, provisions, and verifies
+    const second = makeSupport(lastMeta as unknown as Record<string, unknown>);
+    const sandboxes2 = makeSandboxes();
+    sandboxes2.execInNode
+      .mockResolvedValueOnce(execResult()) // T15: rm -f
+      .mockResolvedValueOnce(execResult()) // the verify command
+      .mockResolvedValueOnce(execResult({ stdout: '' })); // the report cat (empty → {} report)
+    const node2 = makeNode(baseConfig, { support: second.support, sandboxes: sandboxes2.sandboxes, worktrees });
+
+    const rerun = await node2.run(ctx, { task: 'T-1' }, baseConfig);
+
+    expect(rerun.status).toBe('done');
+    expect(sandboxes2.ensureNodeSandbox).toHaveBeenCalled();
   });
 
   it('a passing terminal resets the progress — a redeploy of the done node arms a fresh window instead of loading the elapsed one', async () => {
@@ -390,6 +421,7 @@ describe('VerifyNode.run', () => {
     const { sandboxes, execInNode } = makeSandboxes();
     const { worktrees } = makeWorktrees();
     execInNode
+      .mockResolvedValueOnce(execResult()) // run 1: T15 rm -f
       .mockResolvedValueOnce(execResult()) // run 1: the verify command
       .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' })); // run 1: the report cat
     const config = {
@@ -411,6 +443,7 @@ describe('VerifyNode.run', () => {
     const second = makeSupport(lastMeta as unknown as Record<string, unknown>);
     const sandboxes2 = makeSandboxes();
     sandboxes2.execInNode
+      .mockResolvedValueOnce(execResult()) // T15: rm -f
       .mockResolvedValueOnce(execResult())
       .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' }));
     const node2 = makeNode(config, { support: second.support, sandboxes: sandboxes2.sandboxes, worktrees });
@@ -428,7 +461,9 @@ describe('VerifyNode.run', () => {
     const { worktrees } = makeWorktrees();
     // attempt 1 fails → fix → restart/health → attempt 2 passes
     execInNode
+      .mockResolvedValueOnce(execResult()) // attempt 1: T15 rm -f (stale clear)
       .mockResolvedValueOnce(execResult({ exitCode: 1, stderr: 'boom' })) // attempt 1's verify — fails
+      .mockResolvedValueOnce(execResult()) // attempt 2: T15 rm -f — attempt 1's report can never leak into attempt 2
       .mockResolvedValueOnce(execResult()) // attempt 2's verify — passes
       .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' })); // the report cat
     const config = {
@@ -456,8 +491,19 @@ describe('VerifyNode.run', () => {
     // the container restart + health wait sit between the two verify attempts
     expect(restartNode).toHaveBeenCalledTimes(1);
     expect(awaitNodeHealthy).toHaveBeenCalledWith('node-1', '/', 120_000);
-    // 3 execs: the failed verify, the passing re-verify, the report cat
-    expect(execInNode).toHaveBeenCalledTimes(3);
+    // 5 execs: rm+failed verify, rm+passing re-verify, the report cat — the
+    // stale clear immediately precedes EVERY attempt (T15)
+    expect(execInNode).toHaveBeenCalledTimes(5);
+    const execCommands = (execInNode as unknown as ReturnType<typeof vi.fn>).mock.calls.map(
+      ([args]) => (args as { command: string[] }).command
+    );
+    expect(execCommands).toEqual([
+      ['rm', '-f', VERIFY_OUTPUT_PATH],
+      ['sh', '-lc', 'npm run test:e2e'],
+      ['rm', '-f', VERIFY_OUTPUT_PATH],
+      ['sh', '-lc', 'npm run test:e2e'],
+      ['cat', VERIFY_OUTPUT_PATH],
+    ]);
     // the durable progress phase cycles through the fix loop's states — the
     // panel's tracker reads the phase directly instead of inferring it from
     // event ordering — and the passing terminal resets it to provisioning
@@ -481,7 +527,10 @@ describe('VerifyNode.run', () => {
     const { fixRunner, fix } = makeFixRunner();
     const { sandboxes, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } = makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'AssertionError: still broken' }));
+    // T15: the stale-report clear (rm) succeeds; every verify attempt fails
+    execInNode.mockImplementation(async ({ command }: { command: string[] }) =>
+      command[0] === 'rm' ? execResult() : execResult({ exitCode: 1, stderr: 'AssertionError: still broken' })
+    );
     const config = { ...baseConfig, max_fix_attempts: 2 };
     const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
 
@@ -496,7 +545,8 @@ describe('VerifyNode.run', () => {
     expect(fix).toHaveBeenCalledTimes(2);
     expect(restartNode).toHaveBeenCalledTimes(2);
     expect(awaitNodeHealthy).toHaveBeenCalledTimes(2);
-    expect(execInNode).toHaveBeenCalledTimes(3);
+    // 6 execs: (T15 rm + verify) × 3 attempts
+    expect(execInNode).toHaveBeenCalledTimes(6);
     expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verify command failed' });
     // the detail rides the persisted event (banner-visible), not only the reply
     expect(outcome.event).toContain('verification still failing after 2 fix run(s)');
@@ -547,7 +597,10 @@ describe('VerifyNode.run', () => {
     const { fixRunner, fix } = makeFixRunner();
     const { sandboxes, execInNode } = makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'boom' }));
+    // T15: the stale-report clear (rm) succeeds; every verify attempt fails
+    execInNode.mockImplementation(async ({ command }: { command: string[] }) =>
+      command[0] === 'rm' ? execResult() : execResult({ exitCode: 1, stderr: 'boom' })
+    );
     const config = { ...baseConfig, max_fix_attempts: 2 };
     const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
 
@@ -591,7 +644,10 @@ describe('VerifyNode.run', () => {
     const { sandboxes, ensureNodeSandbox, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } =
       makeSandboxes();
     const { worktrees } = makeWorktrees();
-    execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'boom' }));
+    // T15: the stale-report clear (rm) succeeds; the verify attempt fails
+    execInNode.mockImplementation(async ({ command }: { command: string[] }) =>
+      command[0] === 'rm' ? execResult() : execResult({ exitCode: 1, stderr: 'boom' })
+    );
     const config = { ...baseConfig, max_fix_attempts: 1 };
     const node = makeNode(config, { support, sandboxes, worktrees, fixRunner });
 
@@ -604,7 +660,8 @@ describe('VerifyNode.run', () => {
     // the loop stopped at the fix step: no restart, no re-verify
     expect(restartNode).not.toHaveBeenCalled();
     expect(awaitNodeHealthy).not.toHaveBeenCalled();
-    expect(execInNode).toHaveBeenCalledTimes(1);
+    // T15: rm + the one failed verify attempt, then the fix run superseded
+    expect(execInNode).toHaveBeenCalledTimes(2);
     // the sandbox was claimed under this run's attempt, and the terminal
     // destroy is fenced on that same attempt — it cannot destroy the
     // successor's sandbox/progress
@@ -881,6 +938,11 @@ describe('VerifyNode.run — agent mode', () => {
 
     expect(outcome.status).toBe('failed');
     expect(outcome.reply).toContain('verify timed out');
+    expect(outcome.reply).toContain('Retry the verify node to start a fresh');
+    // T15: the timeout TERMINAL reset the durable progress — the promised
+    // retry arms a fresh window instead of reloading this elapsed deadline
+    const metas = progressMetasOf(support);
+    expect(metas[metas.length - 1]).toMatchObject({ phase: 'provisioning', deadlineAt: null, fixes: 0 });
     expect(verify).toHaveBeenCalledTimes(1); // the second attempt never started
     // the in-window attempt was honored — its fix run legitimately happened;
     // the loop then failed fast BEFORE the second verification

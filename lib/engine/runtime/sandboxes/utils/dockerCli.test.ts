@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { SANDBOX_DOCKER_OUTPUT_MAX_BYTES } from '../constants/sandboxLimits';
+
 // The execa-mocking approach copied from scriptNode.env.test.ts: a hoisted
 // vi.fn() provided through vi.mock('execa'), with the module under test
 // imported dynamically afterwards so the mock is in place for runDocker's
@@ -56,7 +58,12 @@ describe('runDocker', () => {
     expect(execaMock).toHaveBeenCalledWith(
       'docker',
       ['run', '-d', 'node:22'],
-      expect.objectContaining({ timeout: 5_000, killSignal: 'SIGKILL', reject: false })
+      expect.objectContaining({
+        timeout: 5_000,
+        killSignal: 'SIGKILL',
+        reject: false,
+        maxBuffer: SANDBOX_DOCKER_OUTPUT_MAX_BYTES,
+      })
     );
   });
 
@@ -73,6 +80,35 @@ describe('runDocker', () => {
 
     expect(res.exitCode).toBe(125);
     expect(res.stderr).toBe('docker: bad flag');
+  });
+
+  it('T15: maps a thrown MaxBufferError to the distinct output_too_large typed error (never unavailable)', async () => {
+    execaMock.mockRejectedValueOnce(
+      Object.assign(new Error('stdout maxBuffer length exceeded'), { name: 'MaxBufferError' })
+    );
+
+    await expect(runDocker(['exec', 'sbx', 'npm', 'test'], { timeoutMs: 1_000 })).rejects.toMatchObject({
+      name: 'SandboxError',
+      code: 'output_too_large',
+      message: expect.stringContaining('maxBuffer'),
+    });
+  });
+
+  it('T15: maps a resolved isMaxBuffer result to the same output_too_large typed error', async () => {
+    execaMock.mockResolvedValueOnce({
+      exitCode: null,
+      stdout: '',
+      stderr: '',
+      timedOut: false,
+      failed: true,
+      isMaxBuffer: true,
+    });
+
+    await expect(runDocker(['pull', 'node:22'], { timeoutMs: 1_000 })).rejects.toMatchObject({
+      name: 'SandboxError',
+      code: 'output_too_large',
+      message: expect.stringContaining('maxBuffer'),
+    });
   });
 
   it('reports timedOut with a mapped exit code when the timeout kills the process', async () => {

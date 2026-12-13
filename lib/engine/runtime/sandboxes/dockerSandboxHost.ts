@@ -188,8 +188,17 @@ export class DockerSandboxHost implements SandboxHost {
     return res.stdout;
   }
 
+  /** Restart the container — a non-zero exit (incl. a CLI timeout, which the
+   *  docker layer maps to exitCode 1) throws loudly (T15): silently continuing
+   *  would let the fix loop's health wait pass against the un-restarted app. */
   async restart(containerName: string): Promise<void> {
-    await this.docker(['restart', containerName], { timeoutMs: SANDBOX_EXEC_MAX_TIMEOUT_MS });
+    const res = await this.docker(['restart', containerName], { timeoutMs: SANDBOX_EXEC_MAX_TIMEOUT_MS });
+    if (res.exitCode !== 0) {
+      throw new SandboxError(
+        'restart_failed',
+        headLines(res.stderr) || `docker restart ${containerName} exited ${res.exitCode}`
+      );
+    }
   }
 
   async destroy(containerName: string): Promise<void> {

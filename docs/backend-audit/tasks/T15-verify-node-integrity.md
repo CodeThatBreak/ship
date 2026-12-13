@@ -25,10 +25,10 @@
 
 ## Acceptance criteria
 
-- [ ] Retrying a timed-out verify re-arms the deadline and actually runs.
-- [ ] A stale `$DEVFLOW_OUTPUT` can never produce a pass.
-- [ ] A failed container restart fails the step loudly.
-- [ ] Oversized docker output yields a typed error, not "docker not installed".
+- [x] Retrying a timed-out verify re-arms the deadline and actually runs.
+- [x] A stale `$DEVFLOW_OUTPUT` can never produce a pass.
+- [x] A failed container restart fails the step loudly.
+- [x] Oversized docker output yields a typed error, not "docker not installed".
 
 ## Tests
 
@@ -38,4 +38,5 @@
 ## Notes
 
 - V2 (sandbox ownership) is T11; the heartbeat rejection is T01.
+- Required change 4 is PARTIAL on the timeout half: `docker exec` timeouts SIGKILL only the CLI (no process-group kill available); `timedOut` surfaces on the typed result and the verify lifecycle destroys/restarts the container at its terminals. No new throw on exec timeout (watch-mode/tool contracts consume `timedOut`). See `dockerCli.ts` header.
 - Fix budget/phase are already persisted before each fix run - keep that property.
