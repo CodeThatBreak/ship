@@ -23,7 +23,7 @@ Prisma migrations live in `prisma/migrations/` and are applied with `prisma migr
 
 - [ ] No migration can lose flow graph data silently.
 - [ ] A failure in a data migration leaves the DB unchanged.
-- [ ] The repair procedure is documented.
+- [x] The repair procedure is documented.
 
 ## Tests
 
