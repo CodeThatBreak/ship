@@ -9,9 +9,13 @@ export const runtime = 'nodejs';
 
 /** The node-type catalog (built-ins + declarative), for the builder palette. */
 export const GET = async (req: Request) => {
-  const templateId = new URL(req.url).searchParams.get('templateId') ?? undefined;
-  const payload = await templateStore.paletteCatalog(templateId);
-  return NextResponse.json(payload);
+  try {
+    const templateId = new URL(req.url).searchParams.get('templateId') ?? undefined;
+    const payload = await templateStore.paletteCatalog(templateId);
+    return NextResponse.json(payload);
+  } catch (e: unknown) {
+    return toErrorResponse(e);
+  }
 };
 
 /** Create a declarative node template (Phase 2: kind=agent). */

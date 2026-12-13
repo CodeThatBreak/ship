@@ -13,7 +13,11 @@ export const runtime = 'nodejs';
 const registeredHarnesses = (): string[] => [...new Set(agentPortRegistry.list().map(p => p.harness))];
 
 export const GET = async () => {
-  return NextResponse.json(await loadSettings());
+  try {
+    return NextResponse.json(await loadSettings());
+  } catch (e: unknown) {
+    return toErrorResponse(e);
+  }
 };
 
 export const PATCH = async (req: Request) => {

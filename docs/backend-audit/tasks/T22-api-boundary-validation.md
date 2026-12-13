@@ -27,9 +27,9 @@ AGENTS.md §3.4 requires every external input (body, query, params, env) to be v
 
 ## Acceptance criteria
 
-- [ ] Invalid bodies return 400 with `{error, code}`, never a 500 or a silently created default.
-- [ ] Previewing a deleted template returns 404.
-- [ ] Every route in the list returns JSON errors for typed failures.
+- [x] Invalid bodies return 400 with `{error, code}`, never a 500 or a silently created default.
+- [x] Previewing a deleted template returns 404.
+- [x] Every route in the list returns JSON errors for typed failures.
 
 ## Tests
 
