@@ -32,4 +32,20 @@ describe('StreamBuffer cap accounting', () => {
     buf.flushBeforeTool();
     expect(emitEvent).toHaveBeenCalledWith('flw_1', 'node_1', 'assistant', 'hello', { run_id: 'run_1' });
   });
+
+  it('keeps the text when an event write fails and retries it on the next flush', async () => {
+    emitEvent.mockRejectedValueOnce(new Error('db down')).mockResolvedValue(undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const buf = new StreamBuffer('flw_1', 'node_1', 'run_1');
+    buf.push('assistant', 'hello');
+    buf.flushAll();
+
+    // the failed write is contained (no rejection) and the text is restored
+    await vi.waitFor(() => expect(warn).toHaveBeenCalled());
+    buf.flushAll();
+
+    expect(emitEvent).toHaveBeenCalledTimes(2);
+    expect(emitEvent).toHaveBeenLastCalledWith('flw_1', 'node_1', 'assistant', 'hello', { run_id: 'run_1' });
+    warn.mockRestore();
+  });
 });

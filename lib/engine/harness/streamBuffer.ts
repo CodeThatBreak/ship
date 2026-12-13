@@ -25,6 +25,12 @@ export class StreamBuffer {
     assistant: { content: '', head: '', tail: '', omitted: 0, timer: null },
   };
 
+  /** One write per kind at a time; pushes keep buffering meanwhile. */
+  private readonly writing: Record<'thinking' | 'assistant', boolean> = {
+    thinking: false,
+    assistant: false,
+  };
+
   constructor(
     private readonly flowId: string,
     private readonly nodeId: string,
@@ -66,13 +72,68 @@ export class StreamBuffer {
       clearTimeout(b.timer);
       b.timer = null;
     }
+    // a write in flight owns the text it took; the rest stays buffered and is
+    // flushed by the write's completion (order preserved)
+    if (this.writing[kind]) return;
     const text = StreamBuffer.textOf(b);
+    if (!text) return;
+    const unwritten: Omit<TextBuf, 'timer'> = {
+      content: b.content,
+      head: b.head,
+      tail: b.tail,
+      omitted: b.omitted,
+    };
     b.content = '';
     b.head = '';
     b.tail = '';
     b.omitted = 0;
-    if (!text) return;
-    void db.emitEvent(this.flowId, this.nodeId, kind, text, { run_id: this.runId });
+    this.writing[kind] = true;
+    void this.write(kind, b, text, unwritten);
+  }
+
+  /**
+   * Write one flushed chunk. Never rejects: on failure the text is put back
+   * ahead of anything buffered since, and a retry is scheduled.
+   */
+  private async write(
+    kind: 'thinking' | 'assistant',
+    b: TextBuf,
+    text: string,
+    unwritten: Omit<TextBuf, 'timer'>
+  ): Promise<void> {
+    let failed = false;
+    try {
+      await db.emitEvent(this.flowId, this.nodeId, kind, text, { run_id: this.runId });
+    } catch (e: unknown) {
+      failed = true;
+      StreamBuffer.restore(b, unwritten);
+      if (!b.timer) b.timer = setTimeout(() => this.flush(kind), StreamBuffer.FLUSH_MS);
+      console.warn(
+        `[stream-buffer] ${kind} event write failed (flow ${this.flowId}, node ${this.nodeId}, run ${this.runId}): ${
+          e instanceof Error ? e.message : e
+        }`
+      );
+    } finally {
+      this.writing[kind] = false;
+      // text pushed while the write was in flight still needs a flush
+      if (!failed && StreamBuffer.textOf(b)) this.flush(kind);
+    }
+  }
+
+  /** Put an unwritten chunk back in front of the buffer, preserving order. */
+  private static restore(b: TextBuf, unwritten: Omit<TextBuf, 'timer'>): void {
+    const pending = StreamBuffer.textOf(b);
+    if (!pending) {
+      b.content = unwritten.content;
+      b.head = unwritten.head;
+      b.tail = unwritten.tail;
+      b.omitted = unwritten.omitted;
+      return;
+    }
+    b.content = StreamBuffer.textOf({ ...unwritten, timer: null }) + pending;
+    b.head = '';
+    b.tail = '';
+    b.omitted = 0;
   }
 
   push(kind: 'thinking' | 'assistant', delta: string): void {

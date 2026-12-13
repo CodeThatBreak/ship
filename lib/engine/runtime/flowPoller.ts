@@ -46,6 +46,7 @@ import type { JobHandlers } from './jobs/types/job';
  */
 export class FlowPoller {
   private started = false;
+  private stopped = false;
   private ticking = false;
   /** Logged the not-the-writer refusal at most once per process. */
   private loggedLockRefusal = false;
@@ -91,6 +92,7 @@ export class FlowPoller {
   start(intervalMs = 30_000): void {
     if (this.started) return;
     this.started = true;
+    this.stopped = false;
     // one-time worktree sweep (fire-and-forget): resume recorded removals,
     // prune, and reconcile workspaces/<flowId> dirs against the flows table
     void worktreeManager
@@ -104,20 +106,38 @@ export class FlowPoller {
       .catch((e: unknown) => console.warn(`sandbox sweep failed: ${e instanceof Error ? e.message : e}`));
     // NOTE (step 03): no wait re-arm pass — waits are durable
     // (`nodes.wait_until`); the first tick's sweep resumes them
+    this.scheduleTick(intervalMs);
+  }
+
+  /** Stop scheduling ticks (a tick already in flight finishes; the next is skipped). */
+  stop(): void {
+    this.stopped = true;
+  }
+
+  private scheduleTick(intervalMs: number): void {
+    if (this.stopped) return;
     setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
   }
 
+  /**
+   * One tick, serialized. NEVER rejects: a failing phase (or a failing read
+   * between phases) is logged and the next tick is still scheduled — a
+   * transient DB error must not take the worker down.
+   */
   private async runTick(intervalMs: number): Promise<void> {
+    if (this.stopped) return;
     if (this.ticking) {
-      setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
+      this.scheduleTick(intervalMs);
       return;
     }
     this.ticking = true;
     try {
       await this.tick();
+    } catch (e: unknown) {
+      this.logPhaseError('tick', e);
     } finally {
       this.ticking = false;
-      setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
+      this.scheduleTick(intervalMs);
     }
   }
 

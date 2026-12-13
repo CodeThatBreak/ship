@@ -36,6 +36,30 @@ const previousPipelineStatus = async (flowId: string, branchName?: string): Prom
   return typeof parsed.status === 'string' ? parsed.status : null;
 };
 
+describe('runTick containment', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('contains a rejecting tick, logs it, and still schedules the next tick', async () => {
+    vi.useFakeTimers();
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const poller = new FlowPoller({ held: true } as unknown as ProcessLock);
+    const tick = vi.fn().mockRejectedValue(new Error('db down'));
+    (poller as unknown as { tick: () => Promise<void> }).tick = tick;
+    const runTick = (poller as unknown as { runTick: (ms: number) => Promise<void> }).runTick.bind(poller);
+
+    await expect(runTick(60_000)).resolves.toBeUndefined();
+    expect(tick).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('db down'));
+
+    // the failure did not break the loop: the next tick is scheduled and runs
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tick).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('pipeline poll state per branch', () => {
   it('reads the latest pipeline event scoped to branchName', async () => {
     const flowId = 'flw_poll';

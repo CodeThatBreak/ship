@@ -48,6 +48,7 @@ const main = async (): Promise<void> => {
 
   const lock = new ProcessLock();
   let poller: InstanceType<typeof FlowPoller> | null = null;
+  let lockRetry: ReturnType<typeof setInterval> | null = null;
   let shuttingDown = false;
 
   const startPolling = (): void => {
@@ -73,15 +74,39 @@ const main = async (): Promise<void> => {
     }
   };
 
-  const shutdown = async (): Promise<void> => {
+  const shutdown = async (code = 0): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log('[devflow-worker] shutting down — releasing the writer lock');
-    // the poller's lock gate makes further ticks no-ops; release + disconnect
+    console.log(`[devflow-worker] shutting down (exit ${code}) — releasing the writer lock`);
+    // stop scheduling ticks before releasing the lock; an in-flight tick
+    // finishes against the lock it already holds
+    poller?.stop();
+    if (lockRetry) {
+      clearInterval(lockRetry);
+      lockRetry = null;
+    }
     await lock.release().catch(() => {});
     await prisma.$disconnect().catch(() => {});
-    process.exit(0);
+    process.exit(code);
   };
+
+  // Process-exit policy (explicit):
+  //  - unhandled rejection: LOG AND SURVIVE. A transient DB/agent error in a
+  //    fire-and-forget task must not take down every in-flight stage (Node 22
+  //    terminates on unhandled rejections by default).
+  //  - uncaught exception: the process state is undefined after one, so stop
+  //    the poller and exit non-zero instead of writing engine state broken.
+  process.on('unhandledRejection', (reason: unknown) => {
+    console.error('[devflow-worker] unhandled rejection (continuing):', reason);
+  });
+  process.on('uncaughtException', (error: Error) => {
+    console.error('[devflow-worker] uncaught exception (exiting):', error);
+    if (shuttingDown) {
+      process.exit(1);
+      return;
+    }
+    void shutdown(1);
+  });
 
   process.on('SIGINT', () => void shutdown());
   process.on('SIGTERM', () => void shutdown());
@@ -90,7 +115,10 @@ const main = async (): Promise<void> => {
   await tryAcquire();
   // an idled worker retries acquisition periodically — a dead holder is
   // replaced without operator action (and this interval keeps the process alive)
-  setInterval(() => void tryAcquire(), LOCK_RETRY_MS);
+  lockRetry = setInterval(() => void tryAcquire(), LOCK_RETRY_MS);
 };
 
-void main();
+main().catch((e: unknown) => {
+  console.error('[devflow-worker] fatal startup error:', e);
+  process.exit(1);
+});

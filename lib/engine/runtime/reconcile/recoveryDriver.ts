@@ -210,11 +210,11 @@ export class RecoveryDriver {
         const final = await port.stream(
           { agentId: runRow.agentRef, runId: runRow.runRef },
           {
-            onStatus: s => db.emitEvent(flowCtx.id, node.id, 'status', `run ${s}`),
-            onAssistant: t => db.emitEvent(flowCtx.id, node.id, 'assistant', t),
-            onThinking: t => db.emitEvent(flowCtx.id, node.id, 'thinking', t.slice(0, 500)),
+            onStatus: s => this.emitStreamEvent(flowCtx.id, node.id, 'status', `run ${s}`),
+            onAssistant: t => this.emitStreamEvent(flowCtx.id, node.id, 'assistant', t),
+            onThinking: t => this.emitStreamEvent(flowCtx.id, node.id, 'thinking', t.slice(0, 500)),
             onTool: (name, status, args) =>
-              db.emitEvent(flowCtx.id, node.id, 'tool', `${name}: ${status}`, {
+              this.emitStreamEvent(flowCtx.id, node.id, 'tool', `${name}: ${status}`, {
                 args: JSON.stringify(args ?? {}).slice(0, 300),
               }),
           }
@@ -230,7 +230,28 @@ export class RecoveryDriver {
       } finally {
         this.reattached.delete(runRow.runRef);
       }
-    })();
+    })().catch((e: unknown) => {
+      // the background task is fire-and-forget: a failure inside its own
+      // catch/finally (e.g. failOrphanedNode hitting a DB error) must be
+      // logged, never left as an unhandled rejection
+      const detail = e instanceof Error ? (e.stack ?? e.message) : String(e);
+      console.error(`[recovery-driver] re-attach task failed (flow ${flowCtx.id}, node ${node.nodeKey}): ${detail}`);
+    });
+  }
+
+  /** Fire-and-forget emit for stream callbacks (their contract is `void`):
+   *  a failed event write is logged, never an unhandled rejection. */
+  private emitStreamEvent(
+    flowId: string,
+    nodeId: string,
+    type: string,
+    message: string,
+    data?: Record<string, unknown>
+  ): void {
+    void db.emitEvent(flowId, nodeId, type, message, data).catch((e: unknown) => {
+      const detail = e instanceof Error ? e.message : String(e);
+      console.warn(`[recovery-driver] ${type} event emit failed (flow ${flowId}, node ${nodeId}): ${detail}`);
+    });
   }
 
   /**

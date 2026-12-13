@@ -240,7 +240,14 @@ export class LocalAgentService {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onTimeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        void this.cancelRun(runId);
+        // cancelRun can throw when the agent host IPC channel is already
+        // closed (the child exited) — contain it, the timeout rejection below
+        // is the outcome that matters
+        this.cancelRun(runId).catch((e: unknown) => {
+          console.warn(
+            `[local-agent] cancel after timeout failed (run ${runId}): ${e instanceof Error ? e.message : e}`
+          );
+        });
         reject(new AgentRunTimeoutError(runId, timeoutMs));
       }, timeoutMs);
     });

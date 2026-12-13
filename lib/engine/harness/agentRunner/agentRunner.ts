@@ -151,7 +151,9 @@ export class AgentRunner {
       // this stage as alive — the loop below can legitimately run for minutes
       // between callbacks, so liveness cannot hang off stream events
       const leaseHeartbeat = setInterval(() => {
-        void this.support.heartbeatLeases(nodeId, runId).catch(() => {});
+        void this.support.heartbeatLeases(nodeId, runId).catch((e: unknown) => {
+          this.logStreamEmitFailure('lease heartbeat', flow.id, nodeId, e);
+        });
       }, NODE_LEASE_HEARTBEAT_MS);
 
       const stream = new StreamBuffer(flow.id, nodeId, runId);
@@ -160,17 +162,21 @@ export class AgentRunner {
       // token-redacted entry; the payload rides the outcome side-channel and
       // persists inside the terminal batch (F2, the usage-capture pattern).
       const transcript = new TranscriptCapture(apiToken);
-      const emitTool: ToolEmitFn = async (name, status, callId, args, result, startedAtMs) => {
+      // the stream-callback contract is `void`, so the emit is explicitly
+      // supervised here: a failed write is logged, never an unhandled rejection
+      const emitTool: ToolEmitFn = (name, status, callId, args, result, startedAtMs) => {
         transcript.observe(name, status, args, startedAtMs);
-        await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.TOOL, `${name}: ${status}`, {
-          run_id: runId,
-          callId,
-          name,
-          status,
-          args: args != null ? JSON.stringify(args) : undefined,
-          result,
-          durationMs: startedAtMs != null ? Date.now() - startedAtMs : undefined,
-        });
+        void this.database
+          .emitEvent(flow.id, nodeId, EVENT_KIND.TOOL, `${name}: ${status}`, {
+            run_id: runId,
+            callId,
+            name,
+            status,
+            args: args != null ? JSON.stringify(args) : undefined,
+            result,
+            durationMs: startedAtMs != null ? Date.now() - startedAtMs : undefined,
+          })
+          .catch((e: unknown) => this.logStreamEmitFailure('tool event emit', flow.id, nodeId, e));
       };
       const pairTool = new ToolPairer(emitTool);
 
@@ -178,8 +184,11 @@ export class AgentRunner {
       let costSummary: RunCostSummary = {};
       let streamError: unknown;
       const callbacks = {
-        onStatus: async (s: string) =>
-          await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.STATUS, `run ${s}`, { run_id: runId }),
+        onStatus: (s: string) => {
+          void this.database
+            .emitEvent(flow.id, nodeId, EVENT_KIND.STATUS, `run ${s}`, { run_id: runId })
+            .catch((e: unknown) => this.logStreamEmitFailure('status event emit', flow.id, nodeId, e));
+        },
         onAssistant: (t: string) => stream.push('assistant', t),
         onThinking: (t: string) => stream.push('thinking', t),
         onTool: (
@@ -317,5 +326,11 @@ export class AgentRunner {
         port.releaseActiveRun(runId);
       }
     }
+  }
+
+  /** Log a failed fire-and-forget emit with the ids that make it diagnosable. */
+  private logStreamEmitFailure(what: string, flowId: string, nodeId: string, e: unknown): void {
+    const detail = e instanceof Error ? e.message : String(e);
+    console.warn(`[agent-runner] ${what} failed (flow ${flowId}, node ${nodeId}): ${detail}`);
   }
 }

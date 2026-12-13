@@ -49,6 +49,55 @@ describe('withHeartbeat', () => {
     expect(support.heartbeatLeases).toHaveBeenCalledTimes(1);
   });
 
+  it('logs a failed heartbeat and keeps beating', async () => {
+    vi.useFakeTimers();
+    const support = {
+      heartbeatLeases: vi.fn(async () => {
+        throw new Error('lease down');
+      }),
+    } as unknown as NodeSupport;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let resolveWork: (v: string) => void = () => undefined;
+    const work = new Promise<string>(resolve => {
+      resolveWork = resolve;
+    });
+    const pending = withHeartbeat(support, 'node_4', work, 5_000);
+
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(support.heartbeatLeases).toHaveBeenCalledTimes(2);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('lease down'));
+
+    resolveWork('done');
+    await expect(pending).resolves.toBe('done');
+    warn.mockRestore();
+  });
+
+  it('skips a beat while the previous heartbeat is still in flight', async () => {
+    vi.useFakeTimers();
+    let finishBeat: () => void = () => undefined;
+    const heartbeat = vi.fn(
+      () =>
+        new Promise<void>(resolve => {
+          finishBeat = resolve;
+        })
+    );
+    const support = { heartbeatLeases: heartbeat } as unknown as NodeSupport;
+    const work = new Promise<string>(() => undefined);
+    void withHeartbeat(support, 'node_5', work, 5_000);
+
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(heartbeat).toHaveBeenCalledTimes(1);
+
+    // the first beat has not settled: the next intervals are skipped
+    await vi.advanceTimersByTimeAsync(15_000);
+    expect(heartbeat).toHaveBeenCalledTimes(1);
+
+    finishBeat();
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(5_000);
+    expect(heartbeat).toHaveBeenCalledTimes(2);
+  });
+
   it('stops heartbeating after the work rejects and the rejection propagates', async () => {
     vi.useFakeTimers();
     const support = makeSupport();

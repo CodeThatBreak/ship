@@ -30,26 +30,41 @@ export class BgRunner {
         await fn();
       } catch (e: unknown) {
         if (e instanceof RunSupersededError) return;
-        const msg = e instanceof Error ? e.message : String(e);
-        await this.parts.events.error(flowId, nodeKey, msg, { nodeKey });
-        if (nodeKey) {
-          await this.parts.transitions.failFromRunning(flowId, nodeKey);
+        // the failure REPORT itself can fail (DB down, node already gone) —
+        // contain it so the background task never rejects
+        try {
+          const msg = e instanceof Error ? e.message : String(e);
+          await this.parts.events.error(flowId, nodeKey, msg, { nodeKey });
+          if (nodeKey) {
+            await this.parts.transitions.failFromRunning(flowId, nodeKey);
+          }
+        } catch (reportError: unknown) {
+          this.logBackgroundFailure('failed to record the run failure', flowId, nodeKey, reportError);
         }
       } finally {
-        if (nodeKey) {
-          const nodeId = await this.parts.nodeStore.idOf(flowId, nodeKey);
-          if (nodeId) {
-            const attemptId = (
-              await db.prisma.node.findUnique({
-                where: { id: nodeId },
-                select: { attemptId: true },
-              })
-            )?.attemptId;
-            this.parts.attemptRegistry.clear(nodeId, attemptId);
+        try {
+          if (nodeKey) {
+            const nodeId = await this.parts.nodeStore.idOf(flowId, nodeKey);
+            if (nodeId) {
+              const attemptId = (
+                await db.prisma.node.findUnique({
+                  where: { id: nodeId },
+                  select: { attemptId: true },
+                })
+              )?.attemptId;
+              this.parts.attemptRegistry.clear(nodeId, attemptId);
+            }
           }
+          await this.touch(flowId);
+        } catch (cleanupError: unknown) {
+          this.logBackgroundFailure('failed to clear the attempt / touch the flow', flowId, nodeKey, cleanupError);
         }
-        await this.touch(flowId);
       }
     })();
+  }
+
+  private logBackgroundFailure(what: string, flowId: string, nodeKey: string | null, e: unknown): void {
+    const detail = e instanceof Error ? (e.stack ?? e.message) : String(e);
+    console.error(`[bg-runner] ${what} (flow ${flowId}, node ${nodeKey ?? '-'}): ${detail}`);
   }
 }

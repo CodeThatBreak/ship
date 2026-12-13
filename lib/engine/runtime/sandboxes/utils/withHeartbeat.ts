@@ -11,7 +11,23 @@ export const withHeartbeat = async <T>(
   work: Promise<T>,
   intervalMs = 15_000
 ): Promise<T> => {
-  const timer = setInterval(() => void support.heartbeatLeases(nodeId, null), intervalMs);
+  let inFlight = false;
+  const timer = setInterval(() => {
+    // skip a beat while the previous one is still in flight (a slow DB lease
+    // write must not pile up overlapping heartbeats)
+    if (inFlight) return;
+    inFlight = true;
+    void support
+      .heartbeatLeases(nodeId, null)
+      .catch((e: unknown) => {
+        // a failed heartbeat is not fatal: the lease simply expires and the
+        // reconciler treats the node as a dead claim, which is recoverable
+        console.warn(`[heartbeat] lease heartbeat failed for node ${nodeId}: ${e instanceof Error ? e.message : e}`);
+      })
+      .finally(() => {
+        inFlight = false;
+      });
+  }, intervalMs);
   try {
     return await work;
   } finally {
