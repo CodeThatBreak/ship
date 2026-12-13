@@ -9,6 +9,7 @@ import {
   Rocket,
   ScanSearch,
   Send,
+  ShieldCheck,
   Sparkles,
   Split,
   Tag,
@@ -30,6 +31,7 @@ export const ICONS: Record<string, LucideIcon> = {
   http: Send,
   script: Terminal,
   decision: Split,
+  verify: ShieldCheck,
   // extra lucide names templates may reference in node_templates.icon
   Bot: Sparkles,
   BellRing: BellRing,

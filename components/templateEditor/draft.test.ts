@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { defaultNodeTrigger, uniqueKey } from './draft';
+import { defaultNodeTrigger, nextDraftName, uniqueKey, type Draft } from './draft';
 import type { EditorNode } from './types';
 
 const node = (key: string): EditorNode => ({
@@ -27,6 +27,35 @@ describe('uniqueKey', () => {
   it('avoids collisions after normalization', () => {
     const nodes = [node('n_plan')];
     expect(uniqueKey('plan', nodes)).toBe('n_plan_2');
+  });
+});
+
+describe('nextDraftName', () => {
+  const draft = (pendingDefs: Draft['pendingDefs']): Draft => ({
+    template: { id: 't1', name: 'T', description: null, version: 1, isBuiltin: false, trigger: {} },
+    nodes: [],
+    edges: [],
+    pendingDefs,
+  });
+
+  it('labels a verify node instead of falling back to Custom node', () => {
+    expect(nextDraftName('verify', draft(undefined))).toBe('Verify node');
+  });
+
+  it('suffixes a colliding verify name', () => {
+    const def = {
+      draftId: 'draft:0',
+      kind: 'verify',
+      name: 'Verify node',
+      icon: 'ShieldCheck',
+      description: null,
+      config: {},
+    };
+    expect(nextDraftName('verify', draft({ 'draft:0': def }))).toBe('Verify node 2');
+  });
+
+  it('falls back to Custom node for an unknown kind', () => {
+    expect(nextDraftName('bogus', draft(undefined))).toBe('Custom node');
   });
 });
 

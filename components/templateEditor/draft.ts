@@ -30,7 +30,7 @@ export interface Draft {
   pendingDefs?: Record<string, DraftNodeDef>;
 }
 
-import { BUILTIN_TEMPLATE_ID } from '@/constants/nodeKind';
+import { BUILTIN_TEMPLATE_ID, isNodeKind, type NodeKind } from '@/constants/nodeKind';
 
 /** The catalog id of the one Start node instance — the flow's entry. */
 export const START_NODE_TEMPLATE_ID = BUILTIN_TEMPLATE_ID.START;
@@ -55,19 +55,21 @@ export function defaultNodeTrigger(nodeTemplateId: string): EditorNode['trigger'
 }
 
 /** Display names for the palette's New-node tiles (also the saved row names). */
-export const KIND_LABELS: Record<string, string> = {
+export const KIND_LABELS: Record<NodeKind, string> = {
   agent: 'Agent node',
   decision: 'Decision node',
   http: 'HTTP node',
   script: 'Script node',
+  verify: 'Verify node',
 };
 
 /** Default node_templates icon per declarative kind (lucide names the graph resolves). */
-export const KIND_ICONS: Record<string, string> = {
+export const KIND_ICONS: Record<NodeKind, string> = {
   agent: 'bot',
   decision: 'Split',
   http: 'Send',
   script: 'Terminal',
+  verify: 'ShieldCheck',
 };
 
 /** The keys a new node instance may take: slug of the base, then _2, _3, … */
@@ -89,7 +91,7 @@ export const uniqueKey = (base: string, nodes: EditorNode[]): string => {
  *  avoiding collisions with this draft's other pending defs (the server
  *  versions the name further if a persisted row owns the key). */
 export function nextDraftName(kind: string, draft: Draft): string {
-  const base = KIND_LABELS[kind] ?? 'Custom node';
+  const base = isNodeKind(kind) ? KIND_LABELS[kind] : 'Custom node';
   const taken = new Set(Object.values(draft.pendingDefs ?? {}).map(d => d.name));
   if (!taken.has(base)) return base;
   for (let i = 2; ; i++) if (!taken.has(`${base} ${i}`)) return `${base} ${i}`;
