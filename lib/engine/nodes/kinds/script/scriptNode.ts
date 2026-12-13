@@ -99,8 +99,10 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   constructor(tmpl: { id: string; name: string; description: string | null; config: unknown }, instanceKey?: string) {
     super(tmpl, instanceKey, ScriptDefSchema.parse(tmpl.config ?? {}), 'script');
     this.inputSchema = ScriptRunInput;
-    // the REAL output contract (step 04): the declarative def cache holds
-    // instances, so the JSON-Schema → Zod conversion happens once per instance
+    // the DEF-level (catalog) contract — a def-addressed fallback only; runs
+    // compile their own from the effective merged config (T21, mirroring the
+    // agent kind): an instance-added/removed `output_schema` must govern the
+    // run's validation, not the catalog row's
     this.outputSchema = scriptOutputContract(this.def.output_schema, this.label);
   }
 
@@ -113,7 +115,12 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
 
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);
-    return this.runScript(ctx, rawInput, cfg);
+    // the RUN-scoped contract (T21): compiled per run from the effective
+    // merged config and threaded to every applyOutcome below, so the
+    // persistence parse and the authority's terminal check ride the same
+    // contract the publishing rule read `cfg.output_schema` from
+    const contract = scriptOutputContract(cfg.output_schema, this.label);
+    return this.runScript(ctx, rawInput, cfg, contract);
   }
 
   /** Restart recovery: a finished run's output file is not persisted — the
@@ -128,11 +135,16 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
 
   // ── internals ─────────────────────────────────────────────────────────────
 
-  private async runScript(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: ScriptDef): Promise<RunOutcome> {
+  private async runScript(
+    ctx: FlowCtx,
+    rawInput: Record<string, unknown>,
+    cfg: ScriptDef,
+    contract: z.ZodType<Record<string, unknown>>
+  ): Promise<RunOutcome> {
     const node = await this.node(ctx);
     if (!cfg.script?.trim()) {
       const msg = `${this.label}: no script configured. Set one in the template editor`;
-      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
+      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg }, { outputSchema: contract });
     }
 
     await this.markRunning(ctx, { ...rawInput, mapped: true });
@@ -142,7 +154,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       cwd = await this.workingDir(ctx, cfg, node.id);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
-      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
+      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg }, { outputSchema: contract });
     }
 
     const outPath = path.join(os.tmpdir(), `devflow-out-${node.id}-${Date.now()}.json`);
@@ -188,7 +200,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       const declaredSchema = cfg.output_schema != null && typeof cfg.output_schema === 'object';
       const raw = this.readOutputFile(outPath);
       if (raw == null) {
-        return await this.applyOutcome(ctx, await this.finish(ctx, {}, result.stdout));
+        return await this.applyOutcome(ctx, await this.finish(ctx, {}, result.stdout), { outputSchema: contract });
       }
       let parsed: unknown;
       try {
@@ -208,7 +220,9 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
           issues: ['the script produced output but declares no output_schema. Declare one to publish'],
         });
       }
-      return await this.applyOutcome(ctx, await this.finish(ctx, parsed as Record<string, unknown>, result.stdout));
+      return await this.applyOutcome(ctx, await this.finish(ctx, parsed as Record<string, unknown>, result.stdout), {
+        outputSchema: contract,
+      });
     } catch (e: unknown) {
       if (e instanceof OutputContractError) {
         // the typed event first (the trail explains the refusal), then the
@@ -219,20 +233,28 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
           nodeKey: this.key,
           issues,
         });
-        return await this.applyOutcome(ctx, {
-          status: 'failed',
-          output: {},
-          event: `${this.label} failed. Output contract violation`,
-          reply: message,
-        });
+        return await this.applyOutcome(
+          ctx,
+          {
+            status: 'failed',
+            output: {},
+            event: `${this.label} failed. Output contract violation`,
+            reply: message,
+          },
+          { outputSchema: contract }
+        );
       }
       const msg = `${this.label}: ${e instanceof Error ? e.message : String(e)}`;
-      return await this.applyOutcome(ctx, {
-        status: 'failed',
-        output: {},
-        event: `${this.label} failed`,
-        reply: msg,
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'failed',
+          output: {},
+          event: `${this.label} failed`,
+          reply: msg,
+        },
+        { outputSchema: contract }
+      );
     } finally {
       rmSync(outPath, { force: true });
     }

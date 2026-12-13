@@ -10,6 +10,7 @@ import {
   AGENT_OUTPUT_FORMAT,
   AGENT_OUTPUT_FORMATS,
   DECISION_SOURCES,
+  DECISION_RESERVED_OUTPUT_KEYS,
   HTTP_METHODS,
   HTTP_TIMEOUT_MS_DEFAULT,
   HTTP_TIMEOUT_MS_MAX,
@@ -157,7 +158,35 @@ export const DecisionDefSchema = z.object({
   effects: DeclarativeEffectsSchema,
   /** the declared fact needs (task 14) — see AgentDefSchema.needs */
   needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
-});
+})
+  .superRefine((val, ctx) => {
+    // T21: choice labels are edge labels — a duplicate would activate both
+    // outgoing edges for one pick, so reject it at save time.
+    const seen = new Set<string>();
+    val.choices.forEach((choice, i) => {
+      if (seen.has(choice.label)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['choices', i, 'label'],
+          message: `duplicate choice label "${choice.label}"`,
+        });
+      }
+      seen.add(choice.label);
+    });
+    // T21: `pass` fields merge beside the contract's own chosen/rationale —
+    // a colliding key (trimmed, the form evalPass publishes) would be
+    // silently overwritten, so reject reserved keys at save time.
+    for (const field of Object.keys(val.pass ?? {})) {
+      const key = field.trim();
+      if ((DECISION_RESERVED_OUTPUT_KEYS as readonly string[]).includes(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pass', field],
+          message: `"${key}" is reserved by the decision output contract and cannot be used as a pass key`,
+        });
+      }
+    }
+  });
 export type DecisionDef = z.infer<typeof DecisionDefSchema>;
 
 export const HttpDefSchema = z.object({

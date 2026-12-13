@@ -230,6 +230,33 @@ describe('FlowApprovalService', () => {
     await expect(service.chooseNode(flowId, 'agent', ['fix'])).rejects.toThrow(/not a decision node/);
   });
 
+  it('chooseNode does not release downstream when applyChoice loses the race (T21)', async () => {
+    const flowId = 'flw_ap_12';
+    await seedNode(flowId, 'decide', NODE_STATUS.AWAITING_APPROVAL);
+    let bgCalls = 0;
+    const service = new FlowApprovalService(
+      makeHost({
+        defOf: async () =>
+          ({
+            key: 'decide',
+            capabilities: {},
+            applyChoice: async () => {
+              throw new ConflictError('decide is not waiting for a branch choice');
+            },
+          }) as never,
+        ctx: async () => ({}) as never,
+        bg: () => {
+          bgCalls += 1;
+        },
+      })
+    );
+    // releaseDownstream runs only after applyChoice returns (chooseNode
+    // awaits it first) — a ConflictError from the lost CAS therefore
+    // prevents the release entirely
+    await expect(service.chooseNode(flowId, 'decide', ['fix'])).rejects.toThrow(ConflictError);
+    expect(bgCalls).toBe(0);
+  });
+
   it('chooseNode rejects a node that is not waiting for a branch choice', async () => {
     const flowId = 'flw_ap_7';
     await seedNode(flowId, 'agent', NODE_STATUS.DONE);

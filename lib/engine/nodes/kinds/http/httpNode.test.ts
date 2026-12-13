@@ -1,5 +1,26 @@
 import { testAll, testGet, testRun } from '@/tests/helpers/rawTestDb';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
+
+// The SSRF guard, faked at the seam the node imports: the allowlist check
+// itself is real behavior (same deny message the T20 tests assert), a
+// permitted request returns a canned JSON body — no network in tests.
+vi.mock('../../../../net/ssrfGuard', () => ({
+  guardedRequest: async (req: { url: string; allowlist: string[] }) => {
+    const host = new URL(req.url).hostname;
+    const allowed = req.allowlist.some(e => host === e || host.endsWith(`.${e}`));
+    if (!allowed) {
+      throw new Error(
+        `hostname "${host}" is not on the http allowlist. Add it under Settings, then HTTP allowlist (default: deny)`
+      );
+    }
+    return {
+      status: 200,
+      ok: true,
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ total: 7 }),
+    };
+  },
+}));
 
 import { assignTestDatabase, resetTestDatabase } from '../../../../../tests/helpers/testDatabase';
 
@@ -232,5 +253,29 @@ describe('HttpTemplateNode — secret_refs (T20)', () => {
     expect(outcome.eventData?.error).toContain('not on the http allowlist');
     expect(outcome.eventData?.error).not.toContain('secret');
     expect(JSON.stringify(outcome)).not.toContain('sk-http-secret-123');
+  });
+});
+
+// ── T21: the output contract compiles from the run config ──────────────────
+
+describe('HttpTemplateNode — run-scoped output contract (T21)', () => {
+  it('an instance-added response_map re-contracts the run (catalog def declares none)', async () => {
+    const { SETTINGS_KEYS } = await import('@/constants/settings');
+    await db.setSetting(SETTINGS_KEYS.HTTP_ALLOWLIST, ['mapped.example.com']);
+    const seeded = await seedHttpSecretNode(4);
+    const node = httpSecretNode(4);
+
+    const outcome = await node.run(
+      seeded.ctx,
+      {},
+      {
+        url: 'https://mapped.example.com/data',
+        method: 'GET',
+        response_map: '{"mapped_total": body.total}',
+      }
+    );
+
+    expect(outcome.status).toBe('done');
+    expect(outcome.output).toEqual({ mapped_total: 7 });
   });
 });

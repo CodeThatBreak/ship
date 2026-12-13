@@ -26,6 +26,16 @@ export const AGENT_OUTPUT_FORMATS = Object.values(AGENT_OUTPUT_FORMAT) as [Agent
 
 export const DECISION_SOURCES = ['expression', 'manual', 'agent'] as const;
 
+/**
+ * Keys the decision output contract always publishes itself
+ * (`decisionOutputContract` in decision/schema.ts): a `pass` mapping may
+ * never reuse one — evalPass merges pass fields beside these, so a colliding
+ * key would be silently overwritten (T21). Rejected at save time in
+ * `DecisionDefSchema`.
+ */
+export const DECISION_RESERVED_OUTPUT_KEYS = ['chosen', 'rationale'] as const;
+export type DecisionReservedOutputKey = (typeof DECISION_RESERVED_OUTPUT_KEYS)[number];
+
 export const HTTP_METHODS = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'] as const;
 
 /** Default overall wall-clock deadline for one http node run (all hops). */

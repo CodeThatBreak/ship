@@ -83,9 +83,20 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
   constructor(tmpl: { id: string; name: string; description: string | null; config: unknown }, instanceKey?: string) {
     super(tmpl, instanceKey, HttpDefSchema.parse(tmpl.config ?? {}), 'http');
     this.inputSchema = HttpRunInput;
-    // a `response_map` reshapes the fixed response contract — the mapped
-    // output must still be an object (mapResponse enforces it at run time)
-    this.outputSchema = this.def.response_map?.trim() ? HttpFreeOutput : HttpDefaultOutput;
+    // the DEF-level (catalog) contract — a def-addressed fallback only; runs
+    // compile their own from the effective merged config (T21, mirroring the
+    // agent kind): an instance-added `response_map` must re-contract the run
+    this.outputSchema = this.contractFor(this.def);
+  }
+
+  /**
+   * The output contract for one effective config: a `response_map` reshapes
+   * the fixed response contract — the mapped output must still be an object
+   * (mapResponse enforces it at run time). Compiled per run from
+   * `runConfig(config)`, never from the catalog def alone (T21).
+   */
+  private contractFor(cfg: HttpDef): z.ZodType<Record<string, unknown>> {
+    return cfg.response_map?.trim() ? HttpFreeOutput : HttpDefaultOutput;
   }
 
   /** The default http contract — response_map may reshape it at run time. */
@@ -104,9 +115,12 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
 
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);
+    // the RUN-scoped contract (T21): instance `response_map` overrides
+    // re-contract validation + the terminal check end to end
+    const contract = this.contractFor(cfg);
     await this.node(ctx);
     await this.markRunning(ctx, { ...rawInput, mapped: true });
-    return this.executeStep(ctx, rawInput, cfg);
+    return this.executeStep(ctx, rawInput, cfg, contract);
   }
 
   /** Restart recovery: a completed run's response cannot be re-materialized —
@@ -124,7 +138,12 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
 
   // ── internals ─────────────────────────────────────────────────────────────
 
-  private async executeStep(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: HttpDef): Promise<RunOutcome> {
+  private async executeStep(
+    ctx: FlowCtx,
+    rawInput: Record<string, unknown>,
+    cfg: HttpDef,
+    contract: z.ZodType<Record<string, unknown>>
+  ): Promise<RunOutcome> {
     const node = await this.node(ctx);
     try {
       if (!cfg.url?.trim()) {
@@ -204,16 +223,22 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
         { url: await secretStore.redact(url) }
       );
 
-      return await this.applyOutcome(ctx, await this.finish(ctx, rawInput, output, res, defaultOutput));
+      return await this.applyOutcome(ctx, await this.finish(ctx, rawInput, output, res, defaultOutput, contract), {
+        outputSchema: contract,
+      });
     } catch (e: unknown) {
       const msg = await this.renderErr(e instanceof Error ? e.message : String(e));
-      return await this.applyOutcome(ctx, {
-        status: 'failed',
-        output: {},
-        event: `${this.label} failed`,
-        eventData: { error: msg },
-        reply: msg,
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'failed',
+          output: {},
+          event: `${this.label} failed`,
+          eventData: { error: msg },
+          reply: msg,
+        },
+        { outputSchema: contract }
+      );
     }
   }
 
@@ -240,11 +265,12 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
     rawInput: Record<string, unknown>,
     output: Record<string, unknown>,
     res: { status: number; headers: Record<string, string> },
-    defaultOutput: Record<string, unknown>
+    defaultOutput: Record<string, unknown>,
+    contract: z.ZodType<Record<string, unknown>>
   ): Promise<RunOutcome> {
     void ctx;
     void rawInput;
-    const validated = this.outputSchema.parse(output);
+    const validated = contract.parse(output);
     const artifactBody = safeDigest(defaultOutput);
     // the central approval gate (NodeDefinition.applyOutcome) holds a
     // successful outcome when the flow's gate is on — the kind always returns
