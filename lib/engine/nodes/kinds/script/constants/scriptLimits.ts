@@ -13,6 +13,7 @@
  *    (the published `output` object stays authoritative): capped via the
  *    shared payload-digest cap with an explicit truncation marker.
  */
+import 'server-only';
 
 /** Fallback run timeout when `timeout_ms` is 0/unset (ScriptDefSchema's default). */
 export const SCRIPT_DEFAULT_TIMEOUT_MS = 120_000;
