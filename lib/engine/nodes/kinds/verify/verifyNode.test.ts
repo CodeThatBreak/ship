@@ -187,10 +187,12 @@ describe('VerifyNode.run', () => {
 
       // the worktree resolved from the input's branch
       expect(ensureFlowWorktree).toHaveBeenCalledWith(ctx, 'feat/verify', { nodeId: 'node-1' });
-      // the spec built from the config + worktree (defaults from VerifyDefSchema)
+      // the spec built from the config + worktree (defaults from VerifyDefSchema);
+      // T11: the run's attempt token rides the ensure so the row is stamped with it
       expect(ensureNodeSandbox).toHaveBeenCalledWith({
         ctx,
         nodeId: 'node-1',
+        attemptId: null,
         healthPath: '/',
         healthTimeoutMs: 120_000,
         spec: {
@@ -576,8 +578,18 @@ describe('VerifyNode.run', () => {
 
   it('a RunSupersededError from a fix run ends the loop quietly — the node terminals without throwing', async () => {
     const { support } = makeSupport();
-    const { fixRunner } = makeFixRunner(new RunSupersededError('node-1', 'cancelled', 'run-9'));
-    const { sandboxes, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } = makeSandboxes();
+    // T11: this run holds attempt att_old; its successor has since claimed
+    // the node (the fix run surfaces the supersede). The run's terminal
+    // destroy must be conditioned on att_old — the manager no-ops it
+    // against the successor's re-stamped row (manager suite proves the
+    // no-op), so the successor's sandbox SURVIVES this run's finally.
+    (support.nodeByKey as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      ...nodeRow,
+      attemptId: 'att_old',
+    });
+    const { fixRunner } = makeFixRunner(new RunSupersededError('node-1', 'cancelled', 'att_old'));
+    const { sandboxes, ensureNodeSandbox, execInNode, restartNode, awaitNodeHealthy, destroyNodeSandbox } =
+      makeSandboxes();
     const { worktrees } = makeWorktrees();
     execInNode.mockResolvedValue(execResult({ exitCode: 1, stderr: 'boom' }));
     const config = { ...baseConfig, max_fix_attempts: 1 };
@@ -593,7 +605,14 @@ describe('VerifyNode.run', () => {
     expect(restartNode).not.toHaveBeenCalled();
     expect(awaitNodeHealthy).not.toHaveBeenCalled();
     expect(execInNode).toHaveBeenCalledTimes(1);
-    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification superseded' });
+    // the sandbox was claimed under this run's attempt, and the terminal
+    // destroy is fenced on that same attempt — it cannot destroy the
+    // successor's sandbox/progress
+    expect(ensureNodeSandbox).toHaveBeenCalledWith(expect.objectContaining({ attemptId: 'att_old' }));
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', {
+      reason: 'verification superseded',
+      attemptId: 'att_old',
+    });
   });
 
   it('recover() is always manual with the retry reason', async () => {

@@ -251,6 +251,19 @@ export class FlowPoller {
     } catch (e: unknown) {
       this.logPhaseError('reconcileFlowLifecycle', e);
     }
+    // T11: the sandbox sweep runs EVERY tick (not just at startup) — a node
+    // that crashed mid-verify leaves a `running` row whose lease expired;
+    // the lease-aware sweep reclaims its container here, in-process,
+    // without waiting for the next worker restart. Idempotent: live rows
+    // (active flow + running node + live lease + live container) survive.
+    try {
+      // reapPreviews: false — a live preview sandbox (node not running by
+      // design) lives until user teardown / run adoption / the startup
+      // sweep; the tick only reclaims crashed-run rows (expired lease).
+      await sandboxSweeper.sweepSandboxes({ reapPreviews: false });
+    } catch (e: unknown) {
+      this.logPhaseError('sweepSandboxes', e);
+    }
 
     const activeFlowIds = new Set(
       (

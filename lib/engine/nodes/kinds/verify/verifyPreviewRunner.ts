@@ -76,6 +76,10 @@ export class VerifyPreviewRunner {
           spec: buildVerifySandboxSpec(cfg, worktreeDir),
           healthPath: cfg.health_path,
           healthTimeoutMs: cfg.health_timeout_ms,
+          // T11: preview rows carry the preview marker (no attempt) so a
+          // later Stop preview is conditional on it and can never destroy
+          // a sandbox a real run has since adopted + re-stamped
+          preview: true,
         })
       );
     } catch (e: unknown) {
@@ -92,8 +96,11 @@ export class VerifyPreviewRunner {
   }
 
   /** Tear the preview sandbox down. Idempotent — an absent row is a no-op
-   *  in the manager; the verification record is untouched either way. */
+   *  in the manager; the verification record is untouched either way.
+   *  `previewOnly` (T11) makes the destroy conditional on the preview
+   *  marker: a sandbox a run adopted is no longer preview-marked, so Stop
+   *  preview can never kill a running verification's sandbox. */
   async stop(nodeId: string): Promise<void> {
-    await this.sandboxes.destroyNodeSandbox(nodeId, { reason: 'preview torn down by user' });
+    await this.sandboxes.destroyNodeSandbox(nodeId, { reason: 'preview torn down by user', previewOnly: true });
   }
 }

@@ -19,6 +19,7 @@ import type {
   ExecResult,
   SandboxBinding,
   SandboxHandle,
+  SandboxOwner,
   SandboxPhaseTracker,
   SandboxSnapshot,
   SandboxSnapshotSpec,
@@ -45,7 +46,12 @@ import type {
  *   re-ensuring your own sandbox never trips `MAX_CONCURRENT_SANDBOXES`;
  * - every destroy path completes the row transition (`destroying` → host
  *   destroy → `done`, reason recorded as the row's error note) — `host.destroy`
- *   never throws, and destroying with no active row is a no-op.
+ *   never throws, and destroying with no active row is a no-op;
+ * - T11 ownership: rows are stamped (`spec` JSONB) with the owning attempt
+ *   token or the preview marker at create, and adoption re-stamps to the
+ *   adopter. Destroys may be conditional on `sandboxId`/`attemptId`/
+ *   `previewOnly` — a superseded run or a preview stop can never tear down
+ *   a successor's/run's row. Destroy stays best-effort and non-throwing.
  *
  * Must-never: never fall back to the developer's checkout or the host
  * machine — a sandbox failure is a loud `SandboxError`, never a degraded run;
@@ -95,19 +101,45 @@ export class SandboxManager {
     spec: SandboxSpec;
     healthPath: string;
     healthTimeoutMs: number;
+    /** T11: the claiming run's attempt token — stamped on the row so the
+     *  run's terminal destroy is conditional on it (a superseded run cannot
+     *  destroy the row its successor adopted and re-stamped). */
+    attemptId?: string | null;
+    /** T11: deploy-to-inspect preview — the row is stamped with the preview
+     *  marker instead of an attempt, and a preview never adopts or destroys
+     *  a run-owned row. */
+    preview?: boolean;
   }): Promise<SandboxBinding> {
     const { ctx, nodeId, spec, healthPath, healthTimeoutMs } = params;
     const flowId = ctx.flow.id;
+    const desiredOwner: SandboxOwner = params.preview
+      ? { attemptId: null, preview: true }
+      : { attemptId: params.attemptId ?? null, preview: false };
     const existing = await this.store.forNode(nodeId);
+
+    // T11 ownership fence: a preview must never adopt, claim or destroy a
+    // sandbox a run owns (the preview door's node-status check races a run
+    // adopting the row — this is the durable backstop). A run, conversely,
+    // adopts preview rows and re-claims rows of superseded attempts.
+    if (existing && this.isActive(existing) && desiredOwner.preview) {
+      const existingOwner = this.store.ownerOf(existing);
+      if (existingOwner.attemptId != null) {
+        throw new SandboxError(
+          'unavailable',
+          `sandbox for node ${nodeId} is owned by a running verification — preview cannot adopt it`
+        );
+      }
+    }
 
     if (existing?.status === SANDBOX_STATUS.RUNNING) {
       const baseUrl = existing.baseUrl;
       const live = (await this.host.status(existing.handle)) === 'running';
       // probe health ONCE even on a live container — the app may have crashed
       if (live && baseUrl !== null && (await this.probeHealthOnce(baseUrl, healthPath)).healthy) {
+        await this.claimOnAdopt(existing.id, desiredOwner);
         return { sandboxId: existing.id, containerName: existing.handle, baseUrl, reused: true };
       }
-      await this.destroyNodeSandbox(nodeId, { reason: 'unhealthy sandbox replaced' });
+      await this.destroyNodeSandbox(nodeId, { reason: 'unhealthy sandbox replaced', sandboxId: existing.id });
     } else if (existing?.status === SANDBOX_STATUS.PROVISIONING) {
       const baseUrl = existing.baseUrl;
       const live = (await this.host.status(existing.handle)) === 'running';
@@ -124,7 +156,9 @@ export class SandboxManager {
           healthPath,
           healthTimeoutMs,
           tracker,
+          sandboxId: existing.id,
         });
+        await this.claimOnAdopt(existing.id, desiredOwner);
         const readyAt = new Date();
         await this.store.markStatus(existing.id, SANDBOX_STATUS.RUNNING, { baseUrl, readyAt, phase: null });
         await this.emitLifecycle(
@@ -139,7 +173,7 @@ export class SandboxManager {
         );
         return { sandboxId: existing.id, containerName: existing.handle, baseUrl, reused: true };
       }
-      await this.destroyNodeSandbox(nodeId, { reason: 'stale provisioning row replaced' });
+      await this.destroyNodeSandbox(nodeId, { reason: 'stale provisioning row replaced', sandboxId: existing.id });
     }
 
     const activeCount = await this.store.activeCount();
@@ -151,7 +185,7 @@ export class SandboxManager {
     }
 
     const containerName = db.uid('devflow-sbx-');
-    const row = await this.store.create({ flowId, nodeId, handle: containerName, spec: { ...spec } });
+    const row = await this.store.create({ flowId, nodeId, handle: containerName, spec: { ...spec }, owner: desiredOwner });
     await this.emitLifecycle(
       flowId,
       nodeId,
@@ -178,7 +212,7 @@ export class SandboxManager {
     }
     if (handle.baseUrl === null) {
       await tracker.close();
-      await this.destroyNodeSandbox(nodeId, { reason: 'docker reported no host port' });
+      await this.destroyNodeSandbox(nodeId, { reason: 'docker reported no host port', sandboxId: row.id });
       throw new SandboxError('create_failed', `docker reported no host port for sandbox ${containerName}`);
     }
     // persist the host port BEFORE health polling — a crash mid-provisioning
@@ -195,6 +229,7 @@ export class SandboxManager {
       healthPath,
       healthTimeoutMs,
       tracker,
+      sandboxId: row.id,
     });
     const readyAt = new Date();
     await this.store.markStatus(row.id, SANDBOX_STATUS.RUNNING, { baseUrl: handle.baseUrl, readyAt, phase: null });
@@ -235,6 +270,7 @@ export class SandboxManager {
       baseUrl: row.baseUrl,
       healthPath,
       healthTimeoutMs,
+      sandboxId: row.id,
     });
   }
 
@@ -328,10 +364,43 @@ export class SandboxManager {
   // ── destroy ─────────────────────────────────────────────────────────────────
 
   /** Destroy the node's sandbox and terminal the row. Idempotent, never throws. */
-  async destroyNodeSandbox(nodeId: string, opts?: { reason?: string }): Promise<void> {
+  async destroyNodeSandbox(
+    nodeId: string,
+    opts?: { reason?: string; attemptId?: string | null; previewOnly?: boolean; sandboxId?: string }
+  ): Promise<void> {
     const row = await this.store.forNode(nodeId);
     if (!row || !this.isActive(row)) return;
+    if (opts?.sandboxId !== undefined && row.id !== opts.sandboxId) return;
+    if (opts?.attemptId !== undefined || opts?.previewOnly === true) {
+      const owner = this.store.ownerOf(row);
+      if (opts.attemptId !== undefined && owner.attemptId !== opts.attemptId) return;
+      if (opts.previewOnly === true && !(owner.preview && owner.attemptId === null)) return;
+    }
     await this.destroyRow(row, opts?.reason);
+  }
+
+  /**
+   * Adoption claim (T11): re-stamp an adopted row to the adopter — a run's
+   * attempt token replaces a preview marker or a superseded attempt's stamp;
+   * a preview re-stamps only the marker (its attempt is null by the fence
+   * above). A run without a token (legacy callers) claims nothing rather
+   * than erasing the current owner's stamp. Conditions documented on
+   * {@link destroyNodeSandbox}: `sandboxId` pins one exact row, `attemptId`
+   * only destroys rows stamped with the caller's token, `previewOnly` only
+   * preview-marked attempt-free rows.
+   */
+  private async claimOnAdopt(sandboxId: string, desired: SandboxOwner): Promise<void> {
+    const row = await this.store.byId(sandboxId);
+    if (!row) return;
+    const current = this.store.ownerOf(row);
+    if (desired.preview) {
+      if (!current.preview) await this.store.stampOwner(sandboxId, desired);
+      return;
+    }
+    if (desired.attemptId == null) return;
+    if (current.attemptId !== desired.attemptId || current.preview) {
+      await this.store.stampOwner(sandboxId, desired);
+    }
   }
 
   /** Flow terminal / flow deletion hook: terminal every active row of the flow. */
@@ -445,6 +514,8 @@ export class SandboxManager {
     tracker?: SandboxPhaseTracker;
     /** the caller's emission target — every awaitHealthy call has its flow ctx */
     flowId: string;
+    /** T11: pin failure destroys to this exact row (never a successor's newer row) */
+    sandboxId?: string;
   }): Promise<void> {
     const deadline = Date.now() + params.healthTimeoutMs;
     // the throttled probe-failure feed: one coded row per window carrying the
@@ -462,7 +533,7 @@ export class SandboxManager {
           { baseUrl: params.baseUrl, healthPath: params.healthPath, healthTimeoutMs: params.healthTimeoutMs },
           { code: EVENT_CODE.SANDBOX_HEALTH_TIMEOUT }
         );
-        await this.destroyNodeSandbox(params.nodeId, { reason: 'health check timed out' });
+        await this.destroyNodeSandbox(params.nodeId, { reason: 'health check timed out', sandboxId: params.sandboxId });
         throw new SandboxError(
           'health_timeout',
           `sandbox at ${params.baseUrl}${params.healthPath} did not become healthy within ${params.healthTimeoutMs}ms`
@@ -477,7 +548,7 @@ export class SandboxManager {
           { container: params.containerName },
           { code: EVENT_CODE.SANDBOX_BOOT_FAILED }
         );
-        await this.destroyNodeSandbox(params.nodeId, { reason: 'container exited during boot' });
+        await this.destroyNodeSandbox(params.nodeId, { reason: 'container exited during boot', sandboxId: params.sandboxId });
         throw new SandboxError(
           'create_failed',
           `sandbox container ${params.containerName} exited before becoming healthy`

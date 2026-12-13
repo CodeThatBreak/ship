@@ -269,6 +269,10 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   /** Tear down the preview sandbox (the panel's Stop preview). */
   override async stopPreviewSandbox(ctx: FlowCtx): Promise<boolean> {
     const node = await this.node(ctx);
+    // T11 guard: a running/waiting node owns its sandbox (it may have
+    // adopted the preview row) — Stop preview is a no-op there; the
+    // previewOnly condition in the runner/manager is the durable backstop
+    if (node.status === 'running' || node.status === 'waiting') return true;
     await this.previewRunner.stop(node.id);
     return true;
   }
@@ -297,16 +301,26 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         fenceSuperseded: node.attemptId != null,
         attemptId: node.attemptId ?? undefined,
       });
+    // T11/T05 fence: every progress write of this run is conditional on the
+    // node's CURRENT attempt token still being ours — a superseded run must
+    // never clobber its successor's verify_progress. No token (unclaimed
+    // legacy runs) = nothing to fence on, mirroring applyOutcome.
+    const assertCurrentAttempt = async (): Promise<void> => {
+      if (node.attemptId == null) return;
+      const current = await this.node(ctx);
+      if (current.attemptId !== node.attemptId) {
+        throw new RunSupersededError(node.id, current.status, node.attemptId);
+      }
+    };
+    const saveProgress = async (snapshot: VerifyProgress): Promise<void> => {
+      await assertCurrentAttempt();
+      await this.progressStore.save(ctx, node.id, snapshot);
+    };
     // a progress reset must never fail a passed verification, and must never
     // clobber a successor run's progress — best-effort, guarded, loud on skip
     const resetProgress = async (): Promise<void> => {
       try {
-        if (node.attemptId != null) {
-          const current = await this.node(ctx);
-          if (current.attemptId !== node.attemptId) {
-            throw new RunSupersededError(node.id, current.status, node.attemptId);
-          }
-        }
+        await assertCurrentAttempt();
         await this.progressStore.reset(ctx, node.id);
       } catch (e: unknown) {
         if (e instanceof RunSupersededError) throw e;
@@ -388,7 +402,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         ? VerifyProgressSchema.parse({ phase: 'provisioning', deadlineAt, lastEvent: null })
         : loaded;
     if (loaded == null || loaded.deadlineAt == null) {
-      await this.progressStore.save(ctx, node.id, progress);
+      await saveProgress(progress);
     }
 
     const spec = buildVerifySandboxSpec(cfg, worktreeDir);
@@ -403,10 +417,11 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           spec,
           healthPath: cfg.health_path,
           healthTimeoutMs: cfg.health_timeout_ms,
+          attemptId: node.attemptId ?? null,
         })
       );
       progress.phase = 'verifying';
-      await this.progressStore.save(ctx, node.id, progress);
+      await saveProgress(progress);
 
       // the bounded fix loop: run one verification attempt (command exec or
       // agent run); a failure with budget spends one fix run, restarts the
@@ -494,7 +509,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // never re-spends it, and the tracker reads the loop's phase from
         // durable state instead of inferring it from event ordering
         progress.phase = 'fixing';
-        await this.progressStore.save(ctx, node.id, progress);
+        await saveProgress(progress);
         await this.fixRunner.fix({
           ctx,
           node,
@@ -513,7 +528,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           attemptId: node.attemptId ?? undefined,
         });
         progress.phase = 'health';
-        await this.progressStore.save(ctx, node.id, progress);
+        await saveProgress(progress);
         await withHeartbeat(
           this.support,
           node.id,
@@ -524,7 +539,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           attemptId: node.attemptId ?? undefined,
         });
         progress.phase = 'verifying';
-        await this.progressStore.save(ctx, node.id, progress);
+        await saveProgress(progress);
       }
     } catch (e: unknown) {
       if (e instanceof RunSupersededError) {
@@ -614,7 +629,12 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       // teardown must never mask the run's outcome — a destroy failure is a
       // loud lifecycle row, not a replacement thrown error
       try {
-        await this.sandboxManager.destroyNodeSandbox(node.id, { reason: destroyReason });
+        // T11: conditional on this run's attempt stamp — if a successor
+        // adopted (and re-stamped) the row, this destroy is a no-op there
+        await this.sandboxManager.destroyNodeSandbox(node.id, {
+          reason: destroyReason,
+          attemptId: node.attemptId ?? undefined,
+        });
       } catch (e: unknown) {
         try {
           await this.support.emitLifecycle(

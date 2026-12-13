@@ -27,6 +27,21 @@ export const SANDBOX_PHASE = {
 export type SandboxPhaseValue = (typeof SANDBOX_PHASE)[keyof typeof SANDBOX_PHASE];
 export const SANDBOX_PHASES: readonly SandboxPhaseValue[] = Object.values(SANDBOX_PHASE);
 
+/**
+ * Ownership keys stamped into the `sandboxes.spec` JSONB (T11 — no
+ * `attempt_id` column exists; AGENTS.md requires asking before a schema
+ * change, so ownership rides the existing JSON column): `attemptId` is the
+ * claiming run's attempt token, `preview` marks a deploy-to-inspect row no
+ * run owns. A run adopting a preview row re-stamps both keys (the preview
+ * marker is deleted, the adopter's attempt written) — destroy paths are
+ * conditional on this stamp, so a superseded run can never tear down its
+ * successor's sandbox.
+ */
+export const SANDBOX_OWNER_KEY = {
+  ATTEMPT_ID: 'attemptId',
+  PREVIEW: 'preview',
+} as const;
+
 /** The provider discriminator (the `sandboxes.provider` column). */
 export const SANDBOX_PROVIDER = {
   DOCKER: 'docker',

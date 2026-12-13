@@ -130,6 +130,9 @@ describe('VerifyPreviewRunner.preview', () => {
 
     await runner.stop('node-1');
 
-    expect(sandboxes.destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'preview torn down by user' });
+    expect(sandboxes.destroyNodeSandbox).toHaveBeenCalledWith('node-1', {
+      reason: 'preview torn down by user',
+      previewOnly: true,
+    });
   });
 });

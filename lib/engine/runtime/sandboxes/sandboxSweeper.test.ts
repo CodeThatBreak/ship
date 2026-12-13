@@ -88,7 +88,7 @@ class FakeSandboxHost implements SandboxHost {
 beforeEach(() => {
   vi.clearAllMocks();
   nodeFindFirst.mockResolvedValue({ nodeKey: 'verify-1' });
-  nodeFindUnique.mockResolvedValue({ status: NODE_STATUS.RUNNING });
+  nodeFindUnique.mockResolvedValue({ status: NODE_STATUS.RUNNING, leaseUntil: new Date(Date.now() + 60_000) });
   flowFindUnique.mockResolvedValue({ status: FLOW_STATUS.ACTIVE });
   sandboxFindFirst.mockResolvedValue(null);
   sandboxUpdate.mockResolvedValue({});
@@ -194,9 +194,59 @@ describe('SandboxSweeper.sweepSandboxes', () => {
       where: { id: 'sbx_1' },
       data: expect.objectContaining({
         status: SANDBOX_STATUS.DONE,
-        error: 'swept: interrupted destroy resumed at startup',
+        error: 'swept: interrupted destroy resumed',
       }),
     });
+  });
+
+  it('destroys a row whose node still says running but whose lease expired — a crashed node reclaimed in-process, no restart (T11)', async () => {
+    const host = new FakeSandboxHost();
+    const row = prismaRow({ status: SANDBOX_STATUS.RUNNING });
+    sandboxFindMany.mockResolvedValue([row]);
+    sandboxFindFirst.mockResolvedValue(row); // destroyNodeSandbox's forNode lookup
+    nodeFindUnique.mockResolvedValue({ status: NODE_STATUS.RUNNING, leaseUntil: new Date(Date.now() - 1_000) });
+
+    await newSweeper(host).sweepSandboxes();
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.DONE, error: 'swept: node lease expired' }),
+    });
+  });
+
+  it('destroys a row whose running node carries no lease stamp at all (liveness is lease_until > now, never status)', async () => {
+    const host = new FakeSandboxHost();
+    const row = prismaRow({ status: SANDBOX_STATUS.RUNNING });
+    sandboxFindMany.mockResolvedValue([row]);
+    sandboxFindFirst.mockResolvedValue(row);
+    nodeFindUnique.mockResolvedValue({ status: NODE_STATUS.RUNNING, leaseUntil: null });
+
+    await newSweeper(host).sweepSandboxes();
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ status: SANDBOX_STATUS.DONE, error: 'swept: node lease expired' }),
+    });
+  });
+
+  it('periodic sweep (reapPreviews: false) keeps a live preview whose node is pending; the startup sweep reaps it', async () => {
+    const host = new FakeSandboxHost();
+    const row = prismaRow({ status: SANDBOX_STATUS.RUNNING, spec: { image: 'node:22', preview: true } });
+    sandboxFindMany.mockResolvedValue([row]);
+    sandboxFindFirst.mockResolvedValue(row); // destroyNodeSandbox's forNode lookup (startup sweep below)
+    nodeFindUnique.mockResolvedValue({ status: NODE_STATUS.PENDING, leaseUntil: null });
+
+    await newSweeper(host).sweepSandboxes({ reapPreviews: false });
+
+    expect(host.destroyCalls).toEqual([]);
+    expect(sandboxUpdate).not.toHaveBeenCalled();
+
+    // startup semantics (default): a preview never survives a restart
+    await newSweeper(host).sweepSandboxes();
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
   });
 
   it('destroys a stale row whose node is running but whose container is dead (the retry re-creates)', async () => {

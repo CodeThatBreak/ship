@@ -62,6 +62,16 @@ export interface ExecResult {
   durationMs: number | null;
 }
 
+/**
+ * The owner stamp persisted in the row's `spec` JSONB (T11): the attempt
+ * token of the run that owns the sandbox, or the preview marker for a
+ * deploy-to-inspect sandbox no run has adopted.
+ */
+export interface SandboxOwner {
+  attemptId: string | null;
+  preview: boolean;
+}
+
 /** What SandboxManager.ensureNodeSandbox returns. */
 export interface SandboxBinding {
   sandboxId: string;

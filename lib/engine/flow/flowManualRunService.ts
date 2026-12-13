@@ -133,11 +133,20 @@ export class FlowManualRunService {
   }
 
   /** Tear down the preview sandbox (the verify panel's Stop preview). Inline
-   *  — a destroy is one host call; an unsupported kind rejects loudly. */
+   *  — a destroy is one host call; an unsupported kind rejects loudly.
+   *  T11 guard (mirrors the Deploy door): a running/waiting node owns its
+   *  sandbox — a run may have adopted the preview row, so Stop preview
+   *  refuses loudly instead of destroying the verification's sandbox. */
   async teardownPreviewSandbox(flowId: string, nodeKey: string): Promise<void> {
     const def = await this.host.defOf(flowId, nodeKey);
     if (!defSupportsPreview(def)) {
       throw new ValidationError(`node ${nodeKey} does not support sandbox preview`);
+    }
+    const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
+    const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
+    if (!node) throw new NotFoundError('node', nodeKey);
+    if (node.status === 'running' || node.status === 'waiting') {
+      throw new ValidationError(`node ${nodeKey} is ${node.status} — its run owns the sandbox already; stop preview refused`);
     }
     const ctx = await this.host.ctx(flowId);
     await def.stopPreviewSandbox(ctx);

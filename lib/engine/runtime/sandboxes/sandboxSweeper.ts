@@ -14,12 +14,13 @@ const logger = moduleLogger('sandbox-sweeper');
 import { SandboxStore } from './sandboxStore';
 
 /**
- * SandboxSweeper — the one-time startup reconcile of stale `sandboxes` rows
- * (runs from the poller's lazy start, beside the worktree sweep; the
+ * SandboxSweeper — the reconcile of stale `sandboxes` rows (the
  * WorktreeSweeper analog for the sandbox runtime): every
  * provisioning/running/destroying row is checked against the node and flow
  * that own it, and the container is destroyed when nothing live can still
- * claim it — a crashed server must never leak containers.
+ * claim it — a crashed server must never leak containers. Runs at poller
+ * start AND on every poller tick (T11), so a crashed node's sandbox is
+ * reclaimed without a worker restart.
  *
  * Invariants:
  * - interrupted destroys are resumed FIRST: a row stuck `destroying` (crash
@@ -28,10 +29,14 @@ import { SandboxStore } from './sandboxStore';
  *   sweeper alone completes the transition (host destroy is idempotent and
  *   never throws, so the replay converges).
  * - a row survives the sweep only when its flow is ACTIVE, its node is
- *   `running`, AND its container answers `host.status === 'running'` — an
- *   in-flight verify across a server restart is adopted by the retry (the
- *   row is the durable truth). Everything else is destroyed through the
- *   manager (the owning destroy path + feed events) with a `swept:` reason.
+ *   `running` with a LIVE LEASE (`leaseUntil > now` — liveness is the lease,
+ *   never status alone: a crashed node's row sits `running` with an expired
+ *   lease and must be reclaimed in-process), AND its container answers
+ *   `host.status === 'running'` — an in-flight verify across a server
+ *   restart is adopted by the retry (the row is the durable truth).
+ *   Everything else is destroyed through the manager (the owning destroy
+ *   path + feed events) with a `swept:` reason, pinned to the exact row id
+ *   so a successor's newer row is never hit.
  *   Deploy-to-inspect PREVIEW sandboxes (node pending/done/failed by design)
  *   are deliberately ephemeral: this sweep is their backstop — a preview
  *   never survives a server restart.
@@ -55,13 +60,21 @@ export class SandboxSweeper {
     private readonly store: SandboxStore = new SandboxStore()
   ) {}
 
-  async sweepSandboxes(): Promise<void> {
+  /**
+   * `reapPreviews` (default true) preserves the startup-sweep contract: a
+   * preview never survives a restart. The poller's PERIODIC tick passes
+   * false — a live preview (node pending by design, container kept until
+   * the user tears it down or a verify run adopts it) must not be reaped
+   * just because its node is not `running`.
+   */
+  async sweepSandboxes(opts: { reapPreviews?: boolean } = {}): Promise<void> {
+    const reapPreviews = opts.reapPreviews ?? true;
     const rows = await this.store.listStale();
     /** Flow-scoped rows already destroyed through the flow path (once per flow). */
     const sweptFlows = new Set<string>();
     for (const row of rows) {
       try {
-        await this.sweepRow(row, sweptFlows);
+        await this.sweepRow(row, sweptFlows, reapPreviews);
       } catch (e: unknown) {
         logger.warn({ err: e, rowId: row.id }, 'sandbox sweep skipped row');
       }
@@ -70,14 +83,14 @@ export class SandboxSweeper {
 
   /** Reconcile one stale row: resume an interrupted destroy, else check the
    *  flow → node → container chain and destroy whatever nothing live claims. */
-  private async sweepRow(row: SandboxRow, sweptFlows: Set<string>): Promise<void> {
+  private async sweepRow(row: SandboxRow, sweptFlows: Set<string>, reapPreviews: boolean): Promise<void> {
     // 1. resume interrupted destroys FIRST (the WorktreeSweeper's
     //    removal-resume rule): the manager's destroy paths skip a
     //    `destroying` row, so the sweeper finishes it — host destroy is
     //    idempotent, and the row transition completes here
     if (row.status === SANDBOX_STATUS.DESTROYING) {
       await this.host.destroy(row.handle);
-      await this.store.markStatus(row.id, SANDBOX_STATUS.DONE, { error: 'swept: interrupted destroy resumed at startup' });
+      await this.store.markStatus(row.id, SANDBOX_STATUS.DONE, { error: 'swept: interrupted destroy resumed' });
       return;
     }
 
@@ -99,18 +112,31 @@ export class SandboxSweeper {
     // the flow is live, so the row is left alone
     if (row.nodeId === null) return;
 
+    // A live preview in an active flow is kept by the periodic sweep: its
+    // node is pending by design and the container lives until the user
+    // tears it down or a run adopts it. Only the startup sweep reaps it.
+    if (!reapPreviews && this.store.ownerOf(row).preview) return;
+
     // 3. the node: only a `running` node can still claim the sandbox (the
     //    retry re-runs a crashed verify and adopts the row)
     const node = await db.prisma.node.findUnique({
       where: { id: row.nodeId },
-      select: { status: true },
+      select: { status: true, leaseUntil: true },
     });
     if (!node) {
-      await this.manager.destroyNodeSandbox(row.nodeId, { reason: 'swept: node no longer exists' });
+      await this.manager.destroyNodeSandbox(row.nodeId, { reason: 'swept: node no longer exists', sandboxId: row.id });
       return;
     }
     if (node.status !== NODE_STATUS.RUNNING) {
-      await this.manager.destroyNodeSandbox(row.nodeId, { reason: `swept: node is ${node.status}` });
+      await this.manager.destroyNodeSandbox(row.nodeId, { reason: `swept: node is ${node.status}`, sandboxId: row.id });
+      return;
+    }
+    // T11 lease liveness: `running` alone is not liveness — a crashed node's
+    // lease expired (or was never stamped) while the row still says running.
+    // Liveness is `lease_until > now` (schema Invariant 2); the live node's
+    // heartbeat keeps extending it, so only a dead claim reads expired.
+    if (node.leaseUntil == null || node.leaseUntil.getTime() <= Date.now()) {
+      await this.manager.destroyNodeSandbox(row.nodeId, { reason: 'swept: node lease expired', sandboxId: row.id });
       return;
     }
 
@@ -118,7 +144,7 @@ export class SandboxSweeper {
     //    unrecoverable (the retry's ensure destroys and re-creates), a live
     //    one is adopted
     if ((await this.host.status(row.handle)) !== 'running') {
-      await this.manager.destroyNodeSandbox(row.nodeId, { reason: 'swept: container is not running' });
+      await this.manager.destroyNodeSandbox(row.nodeId, { reason: 'swept: container is not running', sandboxId: row.id });
       return;
     }
     // left alone: running node + live container + active flow — the row is
@@ -137,6 +163,6 @@ export class SandboxSweeper {
       await this.manager.destroyFlowSandboxes(row.flowId, { reason });
       return;
     }
-    await this.manager.destroyNodeSandbox(row.nodeId, { reason });
+    await this.manager.destroyNodeSandbox(row.nodeId, { reason, sandboxId: row.id });
   }
 }

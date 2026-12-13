@@ -25,9 +25,9 @@ Sandboxes are durable rows (container id, node id, phases) managed by `SandboxMa
 
 ## Acceptance criteria
 
-- [ ] A superseded run cannot destroy or mutate its successor's sandbox/progress.
-- [ ] Stop preview cannot kill a running verification.
-- [ ] Crashed-node sandboxes are reclaimed without a worker restart.
+- [x] A superseded run cannot destroy or mutate its successor's sandbox/progress.
+- [x] Stop preview cannot kill a running verification.
+- [x] Crashed-node sandboxes are reclaimed without a worker restart.
 
 ## Tests
 

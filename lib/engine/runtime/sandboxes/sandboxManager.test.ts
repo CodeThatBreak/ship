@@ -576,6 +576,141 @@ describe('SandboxManager.destroyNodeSandbox', () => {
   });
 });
 
+describe('SandboxManager attempt ownership (T11)', () => {
+  it('a destroy conditioned on a superseded attempt leaves the successor-stamped row untouched', async () => {
+    const host = new FakeSandboxHost();
+    // the successor adopted the row and re-stamped it with ITS attempt token
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+        spec: { image: 'node:22', attemptId: 'att_successor' },
+      })
+    );
+
+    await newManager(host).destroyNodeSandbox('node-1', { reason: 'verification superseded', attemptId: 'att_old' });
+
+    expect(host.destroyCalls).toEqual([]);
+    expect(sandboxUpdate).not.toHaveBeenCalled();
+  });
+
+  it('a destroy conditioned on the owning attempt destroys the row', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        spec: { image: 'node:22', attemptId: 'att_owner' },
+      })
+    );
+
+    await newManager(host).destroyNodeSandbox('node-1', { reason: 'verification finished', attemptId: 'att_owner' });
+
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+  });
+
+  it('a previewOnly destroy hits preview-marked rows only — a run-owned row survives Stop preview', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        spec: { image: 'node:22', attemptId: 'att_owner' },
+      })
+    );
+
+    await newManager(host).destroyNodeSandbox('node-1', { reason: 'preview torn down by user', previewOnly: true });
+
+    expect(host.destroyCalls).toEqual([]);
+    expect(sandboxUpdate).not.toHaveBeenCalled();
+
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        spec: { image: 'node:22', preview: true },
+      })
+    );
+    await newManager(host).destroyNodeSandbox('node-1', { reason: 'preview torn down by user', previewOnly: true });
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+  });
+
+  it('stamps the claiming attempt on the created row (spec JSONB) and keeps the host-facing spec clean', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(null);
+    sandboxCreate.mockResolvedValue(
+      prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+    );
+    healthy();
+
+    await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 1_000,
+      attemptId: 'att_1',
+    });
+
+    expect(sandboxCreate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({ spec: expect.objectContaining({ image: 'node:22', attemptId: 'att_1' }) }),
+      })
+    );
+    expect(host.createCalls[0]?.spec).not.toHaveProperty('attemptId');
+  });
+
+  it('a preview ensure refuses a run-owned row instead of adopting or destroying it', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+        spec: { image: 'node:22', attemptId: 'att_owner' },
+      })
+    );
+
+    await expect(
+      newManager(host).ensureNodeSandbox({
+        ctx,
+        nodeId: 'node-1',
+        spec,
+        healthPath: '/api/health',
+        healthTimeoutMs: 1_000,
+        preview: true,
+      })
+    ).rejects.toMatchObject({ code: 'unavailable' });
+
+    expect(host.destroyCalls).toEqual([]);
+    expect(host.createCalls).toEqual([]);
+    expect(sandboxCreate).not.toHaveBeenCalled();
+  });
+
+  it('a run adopting a preview row re-stamps ownership to its attempt (preview marker deleted)', async () => {
+    const host = new FakeSandboxHost();
+    const previewRow = prismaRow({
+      status: SANDBOX_STATUS.RUNNING,
+      baseUrl: 'http://127.0.0.1:32123',
+      spec: { image: 'node:22', preview: true },
+    });
+    sandboxFindFirst.mockResolvedValue(previewRow);
+    sandboxFindUnique.mockResolvedValue(previewRow); // claimOnAdopt + stampOwner reads
+    healthy();
+
+    const binding = await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 1_000,
+      attemptId: 'att_adopter',
+    });
+
+    expect(binding.reused).toBe(true);
+    expect(sandboxUpdate).toHaveBeenCalledWith({
+      where: { id: 'sbx_1' },
+      data: expect.objectContaining({ spec: { image: 'node:22', attemptId: 'att_adopter' } }),
+    });
+  });
+});
+
 describe('SandboxManager.exec/logs/restart', () => {
   it('throws not_found for a missing or non-running sandbox', async () => {
     const host = new FakeSandboxHost();

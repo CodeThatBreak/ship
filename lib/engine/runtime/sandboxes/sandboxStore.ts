@@ -5,8 +5,14 @@ import { Prisma } from '@prisma/client';
 import { db } from '../../../db/app';
 import { jsonInput, parseRow, parseRows } from '../../../db/ormRowHelpers';
 import { SandboxRow } from '../../../db/rows';
-import { SANDBOX_STATUS, SANDBOX_PROVIDER, type SandboxPhaseValue, type SandboxStatusValue } from './constants/sandboxVocabulary';
-import type { SandboxPhaseTiming, SandboxPhaseTimings } from './types/sandboxTypes';
+import {
+  SANDBOX_STATUS,
+  SANDBOX_PROVIDER,
+  SANDBOX_OWNER_KEY,
+  type SandboxPhaseValue,
+  type SandboxStatusValue,
+} from './constants/sandboxVocabulary';
+import type { SandboxOwner, SandboxPhaseTiming, SandboxPhaseTimings } from './types/sandboxTypes';
 
 /**
  * SandboxStore — durable `sandboxes` row CRUD for the sandbox runtime. The
@@ -37,6 +43,9 @@ export class SandboxStore {
     nodeId: string;
     handle: string;
     spec: Record<string, unknown>;
+    /** T11 ownership stamp merged into the persisted spec snapshot (the
+     *  host-facing spec object the caller passed stays clean) */
+    owner?: SandboxOwner;
   }): Promise<SandboxRow> {
     const now = new Date();
     const row = await db.prisma.sandbox.create({
@@ -48,7 +57,7 @@ export class SandboxStore {
         handle: params.handle,
         status: SANDBOX_STATUS.PROVISIONING,
         baseUrl: null,
-        spec: jsonInput(params.spec),
+        spec: jsonInput(this.stampSpec(params.spec, params.owner)),
         error: null,
         // provisioning starts at row creation — the row persists BEFORE any
         // container work, so this stamp predates every docker call
@@ -77,6 +86,51 @@ export class SandboxStore {
   async byId(id: string): Promise<SandboxRow | null> {
     const row = await db.prisma.sandbox.findUnique({ where: { id } });
     return row ? parseRow(SandboxRow, row, `sandbox ${id}`) : null;
+  }
+
+  /**
+   * The ownership stamp on a row (T11): the attempt token + preview marker
+   * in its `spec` JSONB. Legacy rows carry neither — unowned (`null`/`false`),
+   * which conditional destroys treat as "not mine" for any claimant.
+   */
+  ownerOf(row: SandboxRow): SandboxOwner {
+    const attemptId = row.spec?.[SANDBOX_OWNER_KEY.ATTEMPT_ID];
+    return {
+      attemptId: typeof attemptId === 'string' && attemptId.length > 0 ? attemptId : null,
+      preview: row.spec?.[SANDBOX_OWNER_KEY.PREVIEW] === true,
+    };
+  }
+
+  /**
+   * Re-stamp a row's ownership (adoption: a run claiming a preview row, or a
+   * successor attempt claiming its predecessor's row). The preview marker is
+   * deleted when a run claims the row, so a later preview-only destroy can
+   * never tear it down. A vanished row is silently skipped.
+   */
+  async stampOwner(id: string, owner: SandboxOwner): Promise<void> {
+    const row = await this.byId(id);
+    if (!row) return;
+    const spec = this.stampSpec(row.spec ?? {}, owner);
+    await db.prisma.sandbox.update({ where: { id }, data: { spec: jsonInput(spec), updatedAt: new Date() } });
+  }
+
+  /** Merge an ownership stamp into a spec snapshot (null attempt / cleared
+   *  preview delete their keys rather than writing nulls — absent keys are
+   *  the unowned/preview-free reads `ownerOf` already handles). */
+  private stampSpec(spec: Record<string, unknown>, owner?: SandboxOwner): Record<string, unknown> {
+    if (!owner) return spec;
+    const stamped: Record<string, unknown> = { ...spec };
+    if (owner.attemptId != null) {
+      stamped[SANDBOX_OWNER_KEY.ATTEMPT_ID] = owner.attemptId;
+    } else {
+      delete stamped[SANDBOX_OWNER_KEY.ATTEMPT_ID];
+    }
+    if (owner.preview) {
+      stamped[SANDBOX_OWNER_KEY.PREVIEW] = true;
+    } else {
+      delete stamped[SANDBOX_OWNER_KEY.PREVIEW];
+    }
+    return stamped;
   }
 
   /**
