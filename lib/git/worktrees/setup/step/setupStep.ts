@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { SetupContext } from '../types/index';
+import type { SetupContext, SetupStepKey } from '../types/index';
 
 /**
  * One ordered step of worktree setup. A step either completes (returns
@@ -11,5 +11,8 @@ export abstract class SetupStep {
   protected constructor(protected readonly ctx: SetupContext) {}
 
   abstract readonly label: string;
+  /** the step's stable machine key — the feed's `deps_step_*` events carry it
+   *  in `data.step`, and the UI maps it to its closed vocabulary */
+  abstract readonly key: SetupStepKey;
   abstract run(): Promise<string[]>;
 }

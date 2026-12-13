@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
@@ -102,7 +103,9 @@ describe('VerifyFixRunner fix runs (the GateFixRunner analog)', () => {
       'flow_1',
       'node_1',
       'verification failed. Fix run 1/2',
-      { attempt: 1 }
+      { attempt: 1 },
+      undefined,
+      { code: EVENT_CODE.VERIFY_FIX_STARTED }
     );
     expect(startAgent).toHaveBeenCalledWith(
       ctx,

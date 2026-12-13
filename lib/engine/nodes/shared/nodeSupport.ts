@@ -27,6 +27,7 @@ import { lastRunAgentId, persistRunRows, registerStartupRunRows, setRunAgentIdRo
 import type { NodeApprovalPolicy } from '../../runtime/triggers/nodeApprovalPolicy';
 import type { FlowCtx } from './runContext/types/flowContext';
 import { evalNodeInputMap } from './nodeSupport/utils/evalNodeInputMap';
+import type { EventMeta } from '@/lib/db/types/eventMeta';
 
 /**
  * Persistence helpers for node rows, artifacts, runs and flow-feed events —
@@ -430,9 +431,10 @@ export class NodeSupport {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
-    return db.emitEvent(flowId, nodeId, type, message, data, tx);
+    return db.emitEvent(flowId, nodeId, type, message, data, tx, meta);
   }
 
   /** The lifecycle event: run transitions and state changes the UI trail is built from. */
@@ -441,8 +443,9 @@ export class NodeSupport {
     nodeId: string | null,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
-    return db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data, tx);
+    return db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data, tx, meta);
   }
 }

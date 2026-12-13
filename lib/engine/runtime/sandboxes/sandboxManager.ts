@@ -2,11 +2,13 @@ import 'server-only';
 
 import { db } from '../../../db/app';
 import type { SandboxRow } from '../../../db/rows';
+import type { EventMeta } from '../../../db/types/eventMeta';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import { EVENT_KIND } from '../../constants/vocabulary';
 import { SandboxError } from '../../errors/sandboxError';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { SandboxHost } from '../../ports/sandboxHost';
-import { MAX_CONCURRENT_SANDBOXES, SANDBOX_HEALTH_POLL_MS } from './constants/sandboxLimits';
+import { MAX_CONCURRENT_SANDBOXES, SANDBOX_HEALTH_POLL_MS, SANDBOX_PROBE_EVENT_MIN_INTERVAL_MS } from './constants/sandboxLimits';
 import { SANDBOX_STATUS } from './constants/sandboxVocabulary';
 import { DockerSandboxHost } from './dockerSandboxHost';
 import { SandboxActivity } from './sandboxActivity';
@@ -101,7 +103,7 @@ export class SandboxManager {
       const baseUrl = existing.baseUrl;
       const live = (await this.host.status(existing.handle)) === 'running';
       // probe health ONCE even on a live container — the app may have crashed
-      if (live && baseUrl !== null && (await this.probeHealthOnce(baseUrl, healthPath))) {
+      if (live && baseUrl !== null && (await this.probeHealthOnce(baseUrl, healthPath)).healthy) {
         return { sandboxId: existing.id, containerName: existing.handle, baseUrl, reused: true };
       }
       await this.destroyNodeSandbox(nodeId, { reason: 'unhealthy sandbox replaced' });
@@ -115,6 +117,7 @@ export class SandboxManager {
         await tracker.begin(SANDBOX_PHASE.START, baseUrl);
         await this.awaitHealthy({
           nodeId,
+          flowId,
           containerName: existing.handle,
           baseUrl,
           healthPath,
@@ -123,10 +126,16 @@ export class SandboxManager {
         });
         const readyAt = new Date();
         await this.store.markStatus(existing.id, SANDBOX_STATUS.RUNNING, { baseUrl, readyAt, phase: null });
-        await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${baseUrl}`, {
-          baseUrl,
-          ...timingFields(existing.provisionStartedAt, readyAt),
-        });
+        await this.emitLifecycle(
+          flowId,
+          nodeId,
+          `sandbox ready at ${baseUrl}`,
+          {
+            baseUrl,
+            ...timingFields(existing.provisionStartedAt, readyAt),
+          },
+          { code: EVENT_CODE.SANDBOX_READY }
+        );
         return { sandboxId: existing.id, containerName: existing.handle, baseUrl, reused: true };
       }
       await this.destroyNodeSandbox(nodeId, { reason: 'stale provisioning row replaced' });
@@ -142,10 +151,16 @@ export class SandboxManager {
 
     const containerName = db.uid('devflow-sbx-');
     const row = await this.store.create({ flowId, nodeId, handle: containerName, spec: { ...spec } });
-    await this.emitLifecycle(flowId, nodeId, `sandbox provisioning (image ${spec.image})…`, {
-      image: spec.image,
-      container: containerName,
-    });
+    await this.emitLifecycle(
+      flowId,
+      nodeId,
+      `sandbox provisioning (image ${spec.image})…`,
+      {
+        image: spec.image,
+        container: containerName,
+      },
+      { code: EVENT_CODE.SANDBOX_PROVISIONING }
+    );
     const tracker = this.phaseTracker(flowId, nodeId, row.id, (phase) =>
       phase === SANDBOX_PHASE.PULL ? spec.image : undefined
     );
@@ -173,6 +188,7 @@ export class SandboxManager {
     await tracker.begin(SANDBOX_PHASE.START, handle.baseUrl);
     await this.awaitHealthy({
       nodeId,
+      flowId,
       containerName,
       baseUrl: handle.baseUrl,
       healthPath,
@@ -181,10 +197,16 @@ export class SandboxManager {
     });
     const readyAt = new Date();
     await this.store.markStatus(row.id, SANDBOX_STATUS.RUNNING, { baseUrl: handle.baseUrl, readyAt, phase: null });
-    await this.emitLifecycle(flowId, nodeId, `sandbox ready at ${handle.baseUrl}`, {
-      baseUrl: handle.baseUrl,
-      ...timingFields(row.provisionStartedAt, readyAt),
-    });
+    await this.emitLifecycle(
+      flowId,
+      nodeId,
+      `sandbox ready at ${handle.baseUrl}`,
+      {
+        baseUrl: handle.baseUrl,
+        ...timingFields(row.provisionStartedAt, readyAt),
+      },
+      { code: EVENT_CODE.SANDBOX_READY }
+    );
     return { sandboxId: row.id, containerName, baseUrl: handle.baseUrl, reused: false };
   }
 
@@ -207,6 +229,7 @@ export class SandboxManager {
     }
     await this.awaitHealthy({
       nodeId,
+      flowId: row.flowId,
       containerName: row.handle,
       baseUrl: row.baseUrl,
       healthPath,
@@ -337,7 +360,7 @@ export class SandboxManager {
       active = { phase, startedAt: new Date() };
       await this.emitLifecycle(flowId, nodeId, this.phaseStartMessage(phase, detail), {
         startedAt: active.startedAt.toISOString(),
-      });
+      }, { code: this.phaseStartCode(phase) });
     };
     return {
       begin,
@@ -356,6 +379,18 @@ export class SandboxManager {
     };
     const label = labels[phase];
     return detail ? `${label} ${detail}…` : `${label}…`;
+  }
+
+  /** The begin-event code per provisioning step (lookup table, §2.7) — the
+   *  timeline's bring-up sub-step rows classify by code, never by message. */
+  private phaseStartCode(phase: SandboxPhaseValue): string {
+    const codes: Record<SandboxPhaseValue, string> = {
+      pull: EVENT_CODE.SANDBOX_PULL_STARTED,
+      install: EVENT_CODE.SANDBOX_INSTALL_STARTED,
+      create: EVENT_CODE.SANDBOX_CREATE_STARTED,
+      start: EVENT_CODE.SANDBOX_START_STARTED,
+    };
+    return codes[phase];
   }
 
   /** An active row is one the manager may still owe a container: provisioning or running. */
@@ -386,12 +421,25 @@ export class SandboxManager {
     healthPath: string;
     healthTimeoutMs: number;
     tracker?: SandboxPhaseTracker;
+    /** the caller's emission target — every awaitHealthy call has its flow ctx */
+    flowId: string;
   }): Promise<void> {
     const deadline = Date.now() + params.healthTimeoutMs;
+    // the throttled probe-failure feed: one coded row per window carrying the
+    // last probe's result, so "why isn't the health step passing" (404, wrong
+    // path, app bound to localhost) is visible without flooding the feed
+    let lastProbeEventAt = 0;
     for (;;) {
       const remaining = deadline - Date.now();
       if (remaining <= 0) {
         await params.tracker?.close();
+        await this.emitLifecycle(
+          params.flowId,
+          params.nodeId,
+          `health check timed out: ${params.baseUrl}${params.healthPath} answered ${params.healthTimeoutMs}ms of probes with no 2xx/3xx`,
+          { baseUrl: params.baseUrl, healthPath: params.healthPath, healthTimeoutMs: params.healthTimeoutMs },
+          { code: EVENT_CODE.SANDBOX_HEALTH_TIMEOUT }
+        );
         await this.destroyNodeSandbox(params.nodeId, { reason: 'health check timed out' });
         throw new SandboxError(
           'health_timeout',
@@ -400,32 +448,62 @@ export class SandboxManager {
       }
       if ((await this.host.status(params.containerName)) !== 'running') {
         await params.tracker?.close();
+        await this.emitLifecycle(
+          params.flowId,
+          params.nodeId,
+          `sandbox container ${params.containerName} exited before becoming healthy`,
+          { container: params.containerName },
+          { code: EVENT_CODE.SANDBOX_BOOT_FAILED }
+        );
         await this.destroyNodeSandbox(params.nodeId, { reason: 'container exited during boot' });
         throw new SandboxError(
           'create_failed',
           `sandbox container ${params.containerName} exited before becoming healthy`
         );
       }
-      if (await this.probeHealthOnce(params.baseUrl, params.healthPath)) {
+      const probe = await this.probeHealthOnce(params.baseUrl, params.healthPath);
+      if (probe.healthy) {
         await params.tracker?.close();
         return;
+      }
+      const now = Date.now();
+      if (now - lastProbeEventAt >= SANDBOX_PROBE_EVENT_MIN_INTERVAL_MS) {
+        lastProbeEventAt = now;
+        await this.emitLifecycle(
+          params.flowId,
+          params.nodeId,
+          `health probe failed: ${probe.detail}`,
+          { baseUrl: params.baseUrl, healthPath: params.healthPath, detail: probe.detail },
+          { code: EVENT_CODE.SANDBOX_HEALTH_PROBE_FAILED }
+        );
       }
       await this.delay(Math.min(SANDBOX_HEALTH_POLL_MS, remaining));
     }
   }
 
-  /** One health probe: 2xx/3xx (status < 400) counts as healthy; any error does not. */
-  private async probeHealthOnce(baseUrl: string, healthPath: string): Promise<boolean> {
+  /** One health probe: 2xx/3xx (status < 400) counts as healthy; any error does
+   *  not. The `detail` is the probe's observable outcome (status line or error
+   *  message) — the probe-failure event's "why" field. */
+  private async probeHealthOnce(baseUrl: string, healthPath: string): Promise<{ healthy: boolean; detail: string }> {
     try {
       // 5s bounds ONE probe; the overall budget is `healthTimeoutMs` (caller)
       const res = await fetch(`${baseUrl}${healthPath}`, { signal: AbortSignal.timeout(5_000) });
-      return res.status >= 200 && res.status < 400;
-    } catch {
-      return false;
+      const healthy = res.status >= 200 && res.status < 400;
+      return { healthy, detail: healthy ? `HTTP ${res.status}` : `HTTP ${res.status} at ${healthPath}` };
+    } catch (e: unknown) {
+      return {
+        healthy: false,
+        detail: e instanceof Error ? `${e.message} at ${healthPath}` : `unknown probe error at ${healthPath}`,
+      };
     }
   }
 
-  /** The single destroy path: destroying → host destroy → done, reason as the error note. */
+  /** The single destroy path: destroying → host destroy → done, reason as the error note.
+   *  The destroyed lifecycle event is flow-scoped, and `events.flow_id` is an
+   *  FK to a flow that may already be gone (the startup sweeper's "flow no
+   *  longer exists" path, an in-flight run racing `deleteFlow`) — an emit into
+   *  a deleted flow is a P2003 the caller never caused, so the event is skipped
+   *  when the flow row no longer exists (the WorktreeRemover precedent). */
   private async destroyRow(row: SandboxRow, reason?: string): Promise<void> {
     const destroyedAt = new Date();
     await this.store.markStatus(row.id, SANDBOX_STATUS.DESTROYING, { destroyedAt });
@@ -434,6 +512,8 @@ export class SandboxManager {
     // the destroyed event measures the up phase: ready → destroyed, or, when
     // the container never became healthy, provision-start → destroyed
     const upStartIso = row.readyAt !== null ? row.readyAt : row.provisionStartedAt;
+    const flowExists = await db.prisma.flow.findUnique({ where: { id: row.flowId }, select: { id: true } });
+    if (!flowExists) return;
     await this.emitLifecycle(
       row.flowId,
       row.nodeId ?? null,
@@ -445,13 +525,24 @@ export class SandboxManager {
     );
   }
 
+  /**
+   * The sandbox lifecycle emit: the activity's data/meta (nodeKey routing;
+   * `activityGroup`/`attemptId` on the meta columns) merged with the caller's
+   * optional meta — the caller wins on conflicts (only `code` is ever
+   * caller-supplied).
+   */
   private async emitLifecycle(
     flowId: string,
     nodeId: string | null,
     message: string,
-    extra?: Record<string, unknown>
+    extra?: Record<string, unknown>,
+    meta?: EventMeta
   ): Promise<void> {
-    await db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, await this.activity.lifecycleData(flowId, nodeId, extra));
+    const emission = await this.activity.lifecycle(flowId, nodeId, extra);
+    await db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, emission.data, undefined, {
+      ...emission.meta,
+      ...meta,
+    });
   }
 
   private delay(ms: number): Promise<void> {

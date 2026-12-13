@@ -5,6 +5,7 @@ import type { Database, QueryExecutor } from '../../../db/database';
 import { EVENT_KIND, type EventKind } from '../../constants/vocabulary';
 import { TRANSITION_MESSAGES } from './constants/transitionMessages';
 import type { TransitionRecord } from './types/transitions';
+import type { EventMeta } from '@/lib/db/types/eventMeta';
 
 /**
  * TransitionEvents — the one place that speaks about node status changes
@@ -87,7 +88,8 @@ export class TransitionEvents {
     kind: EventKind,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
     const nodeId = nodeKey
       ? ((
@@ -97,6 +99,6 @@ export class TransitionEvents {
           })
         )?.id ?? null)
       : null;
-    await this.database.emitEvent(flowId, nodeId, kind, message, data, tx);
+    await this.database.emitEvent(flowId, nodeId, kind, message, data, tx, meta);
   }
 }

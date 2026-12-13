@@ -321,6 +321,13 @@ model Event {
   message   String?
   data      Json?
   createdAt DateTime @map("created_at") @db.Timestamptz
+  // Event codes + start/finish tracking (docs/plans/event-codes-plan.md).
+  // Nullable with no backfill: pre-migration rows keep null and ride the
+  // UI's regex fallback.
+  code           String?
+  correlationId  String?  @map("correlation_id")
+  attemptId      String?  @map("attempt_id")
+  activityGroup  String?  @map("activity_group")
 
   flow      Flow     @relation(fields: [flowId], references: [id])
 

@@ -11,11 +11,25 @@
  */
 import type { FeedEvent } from '@/components/chat/timeline';
 import { FLOW_EVENT_TYPE } from '@/constants/events';
-import { ACTIVITY_GROUP } from '@/constants/events';
 import { FLOW_STATUS, isTerminalFlowStatus } from '@/constants/flow';
 import type { Node } from '@/types/flow';
+import type {
+  LiveLogsState,
+  TimelineActivity,
+  TimelineBodySection,
+} from '@/components/flows/panels/components/activityRow/types/activityRow';
+import { worktreeFactsOf } from '@/components/flows/panels/worktree/utils/worktreeFacts';
+import { worktreeActivitiesOf, worktreeStatusOf } from '@/components/flows/panels/worktree/utils/worktreeStep';
 import { SANDBOX_HEALTH_POLL_SECONDS } from '../constants/sandbox';
-import { VERIFY_MODE, VERIFY_STEP, VERIFY_STEP_LABEL, type VerifyStepId } from '../constants/verify';
+import {
+  SANDBOX_PHASE,
+  SANDBOX_PHASE_LABEL,
+  VERIFY_MODE,
+  VERIFY_STEP,
+  VERIFY_STEP_LABEL,
+  type SandboxPhase,
+  type VerifyStepId,
+} from '../constants/verify';
 import type {
   RunStep,
   RunStepStatus,
@@ -23,31 +37,18 @@ import type {
   VerifyAttemptRow,
   VerifyProgressMeta,
 } from '../types/verifyRun';
-import type {
-  LiveLogsState,
-  TimelineActivity,
-  TimelineBodySection,
-  TimelineStep,
-} from '../types/verifyTimeline';
+import type { TimelineStep } from '../types/verifyTimeline';
 import {
-  WORKTREE_CHECKOUT,
-  WORKTREE_DEPS_FAILED,
-  WORKTREE_DEPS_READY,
-  WORKTREE_DEPS_STARTED,
-  WORKTREE_READY,
-  WORKTREE_SETUP_FAILED,
-  WORKTREE_SETUP_STARTED,
   agentActivityOf,
   fixRunMarkersOf,
+  inFlightAttemptOf,
   latestProgressOf,
   maxFixAttemptsOf,
   runStepsOf,
   sandboxFactsOf,
   verifyAttemptsOf,
   verifyModeOf,
-  worktreeFactsOf,
 } from './verifyRun';
-import type { WorktreeFacts } from '../types/verifyRun';
 
 export type TimelineArgs = {
   node: Node;
@@ -117,9 +118,24 @@ const bringUpActivitiesOf = (
       detail: cfg.installCommand ? `${cfg.installCommand} && ${cfg.runCommand}` : cfg.runCommand,
     },
   ];
+  // the bring-up's sub-phases as observed (the `sandbox.*_started` codes):
+  // one row per begun phase, oldest first — the last one is where the
+  // bring-up is right now, so "which step is running" is always on screen
+  const begun = SANDBOX_PHASE_ORDER.filter(phase => facts.phaseStarts[phase] != null);
+  for (const phase of begun) {
+    activities.push({
+      id: `phase-${phase}`,
+      kind: 'container',
+      label: SANDBOX_PHASE_LABEL[phase],
+      detail: clockTimeOf(facts.phaseStarts[phase] as string),
+    });
+  }
   // the container's output streams while it is alive (provisioning + running
-  // rows) — the bring-up's install/boot logs are the "what is it doing" answer
-  if (liveLogs != null) {
+  // rows) — the bring-up's install/boot logs are the "what is it doing" answer.
+  // Gated on the sandbox row existing: while the worktree ensure runs there is
+  // no container, and a "not being polled" terminal here would read as the
+  // sandbox having started.
+  if (liveLogs != null && liveLogs.status != null) {
     activities.push({
       id: 'container-output',
       kind: 'terminal',
@@ -131,8 +147,43 @@ const bringUpActivitiesOf = (
   return activities;
 };
 
+/** The sandbox bring-up's sub-phases in engine execution order. */
+const SANDBOX_PHASE_ORDER: readonly SandboxPhase[] = [
+  SANDBOX_PHASE.PULL,
+  SANDBOX_PHASE.INSTALL,
+  SANDBOX_PHASE.CREATE,
+  SANDBOX_PHASE.START,
+];
+
 const healthActivitiesOf = (facts: SandboxFacts, cfg: VerifyConfigFacts): TimelineActivity[] => {
   const budget = cfg.healthTimeoutMs != null ? `budget ${formatDurationOf(cfg.healthTimeoutMs)}` : null;
+  const outcomes: TimelineActivity[] = [
+    ...facts.probeFailures.map((f): TimelineActivity => ({
+      id: f.id,
+      kind: 'health',
+      label: 'Probe failed',
+      detail: f.detail,
+      meta: clockTimeOf(f.createdAt),
+    })),
+    ...(facts.bootFailedAt != null
+      ? [
+          {
+            id: 'boot-failed',
+            kind: 'error',
+            label: 'The container exited before the app became healthy',
+          } satisfies TimelineActivity,
+        ]
+      : []),
+    ...(facts.healthTimeoutAt != null
+      ? [
+          {
+            id: 'health-timeout',
+            kind: 'error',
+            label: `No 2xx/3xx within the ${budget ?? 'health budget'} — the sandbox was torn down`,
+          } satisfies TimelineActivity,
+        ]
+      : []),
+  ];
   return [
     {
       id: 'probe',
@@ -140,6 +191,7 @@ const healthActivitiesOf = (facts: SandboxFacts, cfg: VerifyConfigFacts): Timeli
       label: 'Waiting for the app to answer',
       detail: `${cfg.healthPath} · re-probed every ${SANDBOX_HEALTH_POLL_SECONDS}s${budget ? ` · ${budget}` : ''}`,
     },
+    ...outcomes,
     ...(facts.baseUrl
       ? [{ id: 'app-url', kind: 'url', label: 'App live at', detail: facts.baseUrl } satisfies TimelineActivity]
       : []),
@@ -179,12 +231,15 @@ const attemptActivityOf = (row: VerifyAttemptRow): TimelineActivity => {
   };
 };
 
-/** The verifying step's rows: the mode's driver, then every attempt and (agent
- *  mode) tool call interleaved chronologically. */
+/** The verifying step's rows: the mode's driver, the live attempt row (while
+ *  the step is active — "which attempt is running" is on screen even before
+ *  the first signal lands), then every attempt and (agent mode) tool call
+ *  interleaved chronologically. */
 const verifyingActivitiesOf = (
   node: Node,
   nodeEvents: FeedEvent[],
-  attempts: VerifyAttemptRow[]
+  attempts: VerifyAttemptRow[],
+  active: boolean
 ): TimelineActivity[] => {
   const cfg = configFactsOf(node);
   const agentMode = verifyModeOf(node) === VERIFY_MODE.AGENT;
@@ -198,6 +253,23 @@ const verifyingActivitiesOf = (
         }
       : { id: 'verify-driver', kind: 'command', label: 'Verify command', detail: cfg.verifyCommand },
   ];
+  if (active) {
+    rows.push(
+      agentMode
+        ? {
+            id: 'attempt-running',
+            kind: 'agent',
+            label: `Attempt ${inFlightAttemptOf(nodeEvents)} running`,
+            detail: 'exercising the live app',
+          }
+        : {
+            id: 'attempt-running',
+            kind: 'command',
+            label: `Attempt ${inFlightAttemptOf(nodeEvents)} running`,
+            detail: cfg.verifyCommand,
+          }
+    );
+  }
   const toolRows: TimelineActivity[] = agentMode
     ? agentActivityOf(nodeEvents)
         .filter(e => e.type === FLOW_EVENT_TYPE.TOOL)
@@ -236,74 +308,25 @@ const teardownActivitiesOf = (facts: SandboxFacts, status: RunStepStatus): Timel
 
 // ── the worktree step (the phase before the sandbox provisions) ──────────────
 
-const worktreeStatusOf = (facts: WorktreeFacts, running: boolean, terminal: boolean): RunStepStatus => {
-  const done = facts.readyAt != null;
-  if (facts.fatalFailure != null || (terminal && !done)) return 'failed';
-  if (done) return 'done';
-  return running ? 'active' : 'pending';
-};
-
-/** One row per worktree-group signal: the ensure markers, the dep-setup log
- *  stream, the deps outcome, and the failure rows. */
-const worktreeActivitiesOf = (nodeEvents: FeedEvent[]): TimelineActivity[] => {
-  const facts = worktreeFactsOf(nodeEvents);
-  const rows: TimelineActivity[] = [];
-  for (const e of nodeEvents) {
-    if (e.data?.activityGroup !== ACTIVITY_GROUP.WORKTREE) continue;
-    if (e.type === FLOW_EVENT_TYPE.LOG) {
-      rows.push({ id: e.id, kind: 'terminal', label: e.message ?? 'setup log', detail: clockTimeOf(e.createdAt) });
-      continue;
-    }
-    if (e.type !== FLOW_EVENT_TYPE.LIFECYCLE && e.type !== FLOW_EVENT_TYPE.ERROR) continue;
-    const message = e.message ?? '';
-    if (WORKTREE_SETUP_STARTED.test(message)) {
-      rows.push({ id: e.id, kind: 'worktree', label: 'Setting up worktree', detail: facts.branch ?? undefined });
-      continue;
-    }
-    const ready = WORKTREE_READY.exec(message);
-    if (ready) {
-      rows.push({
-        id: e.id,
-        kind: 'worktree',
-        label: ready[1] === 'reused' ? 'Worktree reused' : 'Worktree created',
-        detail: facts.dir ?? undefined,
-      });
-      continue;
-    }
-    if (WORKTREE_CHECKOUT.test(message)) {
-      rows.push({ id: e.id, kind: 'worktree', label: 'Running in the registered checkout', detail: facts.dir ?? undefined });
-      continue;
-    }
-    if (WORKTREE_DEPS_STARTED.test(message)) {
-      rows.push({ id: e.id, kind: 'deps', label: 'Deps setup', detail: facts.depsPolicy ?? undefined });
-      continue;
-    }
-    if (WORKTREE_DEPS_READY.test(message)) {
-      rows.push({ id: e.id, kind: 'deps', label: 'Deps ready', detail: facts.depsActions ?? undefined });
-      continue;
-    }
-    if (WORKTREE_DEPS_FAILED.test(message) || WORKTREE_SETUP_FAILED.test(message)) {
-      rows.push({ id: e.id, kind: 'error', label: message });
-    }
-  }
-  if (rows.length === 0) {
-    rows.push(hintRow('worktree-hint', 'The flow worktree is set up before the sandbox provisions.'));
-  }
-  return rows;
-};
-
 const worktreeStepOf = (node: Node, nodeEvents: FeedEvent[]): TimelineStep => {
   const facts = worktreeFactsOf(nodeEvents);
   const running = node.status === FLOW_STATUS.RUNNING;
   const terminal = node.status === FLOW_STATUS.FAILED || isTerminalFlowStatus(node.status);
-  const status = worktreeStatusOf(facts, running, terminal);
+  // the sandbox has begun provisioning ⇒ the worktree settled, whatever the
+  // 500-row ring kept of its own events (the engine ensures it strictly first)
+  const sandbox = sandboxFactsOf(nodeEvents);
+  const settled = sandbox.provisionedAt != null || Object.keys(sandbox.phaseStarts).length > 0;
+  const status = worktreeStatusOf(facts, running, terminal, settled);
+  // the ensure's measured span: the binding (created/reused) through the
+  // deps pass's outcome when one ran — "Worktree setup" done means deps too
+  const endIso = facts.depsOutcomeAt ?? facts.readyAt;
   return {
     id: VERIFY_STEP.WORKTREE,
     title: VERIFY_STEP_LABEL[VERIFY_STEP.WORKTREE],
     status,
     durationMs:
-      facts.startedAt != null && facts.readyAt != null
-        ? new Date(facts.readyAt).getTime() - new Date(facts.startedAt).getTime()
+      facts.startedAt != null && endIso != null
+        ? new Date(endIso).getTime() - new Date(facts.startedAt).getTime()
         : null,
     liveDurationSince: status === 'active' ? facts.startedAt : null,
     activities: worktreeActivitiesOf(nodeEvents),
@@ -346,18 +369,8 @@ export const timelineStepsOf = ({ node, nodeEvents, liveLogs }: TimelineArgs): T
     id: VERIFY_STEP.VERIFYING,
     title: VERIFY_STEP_LABEL[VERIFY_STEP.VERIFYING],
     status: verifyingStatus,
-    activities: verifyingActivitiesOf(node, nodeEvents, attempts),
+    activities: verifyingActivitiesOf(node, nodeEvents, attempts, verifyingStatus === 'active'),
   };
-  if (verifyingStatus === 'active' && verifying.activities.length === 1) {
-    verifying.activities.push(
-      hintRow(
-        'verifying-hint',
-        verifyModeOf(node) === VERIFY_MODE.AGENT
-          ? 'The verification agent has not logged activity yet.'
-          : 'The verify command has not completed yet.'
-      )
-    );
-  }
 
   const steps: TimelineStep[] = [
     worktreeStepOf(node, nodeEvents),

@@ -2,6 +2,7 @@ import 'server-only';
 
 import { DEFAULT_SETUP_TIMEOUT_MS } from '../../../../depPolicy/constants/index';
 import { SetupStep } from '../setupStep';
+import type { SetupStepKey } from '../../types/index';
 import type { SetupContext } from '../../types/index';
 import { runCommand } from '../../utils/runCommand';
 
@@ -11,6 +12,7 @@ import { runCommand } from '../../utils/runCommand';
  */
 export class SetupCommandStep extends SetupStep {
   readonly label = 'setup command';
+  readonly key: SetupStepKey = 'setup_command';
   constructor(
     ctx: SetupContext,
     private readonly command: string

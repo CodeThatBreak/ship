@@ -30,9 +30,9 @@ import { runDocker } from './utils/dockerCli';
  * dependency install runs as a ONE-SHOT container of its own (`docker run
  * --rm` — a real exit code, captured output and a precise duration, with no
  * signaling files or log parsing), and the app container then starts detached
- * with the run command as its main process (its output stays in `docker
- * logs` for the log drawer). Phase boundaries are reported through the
- * awaited `progress` hook.
+ * with the run command shell-wrapped (`sh -lc`) as its main process (its
+ * output stays in `docker logs` for the log drawer). Phase boundaries are
+ * reported through the awaited `progress` hook.
  */
 export class DockerSandboxHost implements SandboxHost {
   constructor(private readonly docker: typeof runDocker = runDocker) {}
@@ -116,7 +116,10 @@ export class DockerSandboxHost implements SandboxHost {
     return args;
   }
 
-  /** The detached app container's argv: the run command as the main process. */
+  /** The detached app container's argv: the run command as the main process,
+   *  shell-wrapped exactly like the install container — config authors write
+   *  shell strings (`cd app && yarn dev`), and raw argv would exec `cd` as an
+   *  executable, exiting the container before any port could be published. */
   private appRunArgs(spec: SandboxSpec, containerName: string, networkName: string): string[] {
     const args = [
       'run',
@@ -142,7 +145,11 @@ export class DockerSandboxHost implements SandboxHost {
     for (const [key, value] of Object.entries(spec.env)) {
       args.push('-e', `${key}=${value}`);
     }
-    args.push(spec.image, ...spec.runCommand);
+    // The config author owns these strings — the same trust level as the
+    // script node and the install container; nothing else is ever
+    // shell-interpolated into this string. `-w /workspace` keeps relative
+    // paths (e.g. `cd packages/docs`) meaningful inside the shell.
+    args.push(spec.image, 'sh', '-lc', spec.runCommand.join(' '));
     return args;
   }
 

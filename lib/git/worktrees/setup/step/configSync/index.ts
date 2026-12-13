@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { depPolicies } from '../../../../depPolicy/depPolicyResolver';
 import { SetupStep } from '../setupStep';
+import type { SetupStepKey } from '../../types/index';
 import type { SetupContext } from '../../types/index';
 
 /**
@@ -13,6 +14,7 @@ import type { SetupContext } from '../../types/index';
  */
 export class ConfigSyncStep extends SetupStep {
   readonly label = 'config sync';
+  readonly key: SetupStepKey = 'config_sync';
   constructor(
     ctx: SetupContext,
     private readonly globs: string[]

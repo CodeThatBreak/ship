@@ -9,6 +9,7 @@ import type { QueryExecutor } from '../../db/database';
 import type { Prisma } from '@prisma/client';
 import { hookStore } from './hookStore';
 import type { InsertNodeSnapshotsOptions } from './types/nodeStore';
+import type { EventMeta } from '@/lib/db/types/eventMeta';
 
 /**
  * Node table access for engine orchestrators (flow engine, fan-out, reconciler).
@@ -50,10 +51,11 @@ export class NodeStore {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
     const nodeId = nodeKey ? await this.idOf(flowId, nodeKey, tx) : null;
-    await db.emitEvent(flowId, nodeId, type, message, data, tx);
+    await db.emitEvent(flowId, nodeId, type, message, data, tx, meta);
   }
 
   /** Insert node rows from a template graph snapshot (flow / step / split create). */

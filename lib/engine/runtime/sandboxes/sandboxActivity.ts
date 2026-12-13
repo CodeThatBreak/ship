@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { db } from '../../../db/app';
+import type { EventMeta } from '../../../db/types/eventMeta';
 import { ACTIVITY_GROUP } from '@/constants/events';
 
 /**
@@ -12,8 +13,9 @@ import { ACTIVITY_GROUP } from '@/constants/events';
  * boot.
  *
  * Invariants: events routed to a node carry the node's `node_key`, never the
- * row id (the activity feed joins on nodeKey); every event data payload
- * carries `activityGroup: ACTIVITY_GROUP.SANDBOX`.
+ * row id (the activity feed joins on nodeKey); every lifecycle event stamps
+ * the sandbox activity group + the node's attempt id on the `meta` columns
+ * (`activityGroup` / `attemptId`) — never a dual-write into `data`.
  *
  * Must-never: never extend node leases from here — lease heartbeats are the
  * node's job (`withHeartbeat` in the verify node), so the sandbox runtime
@@ -22,28 +24,40 @@ import { ACTIVITY_GROUP } from '@/constants/events';
  */
 export class SandboxActivity {
   /**
-   * The `data` payload for a sandbox lifecycle event: the caller's extra
-   * fields, the attributed nodeKey (when one exists), and the sandbox
-   * activity group.
+   * The data + meta for a sandbox lifecycle event, resolved in ONE node
+   * lookup. `data` carries the caller's extra fields and the attributed
+   * nodeKey (when one exists) — feed routing, not grouping. The activity
+   * group and the node's attempt id ride the event's `meta` columns — no
+   * dual-write into `data`. `meta` is returned under the same gating as
+   * `data`: whenever a payload would have been emitted, `undefined` otherwise.
    */
-  async lifecycleData(
+  async lifecycle(
     flowId: string,
     nodeId: string | null | undefined,
     extra?: Record<string, unknown>
-  ): Promise<Record<string, unknown> | undefined> {
-    const nodeKey = await this.nodeKeyFor(flowId, nodeId);
-    if (!nodeKey && !extra) return undefined;
+  ): Promise<{ data: Record<string, unknown> | undefined; meta: EventMeta | undefined }> {
+    const row = await this.nodeRowFor(flowId, nodeId);
+    const nodeKey = row?.nodeKey;
+    if (!nodeKey && !extra) return { data: undefined, meta: undefined };
+    const attemptId = row?.attemptId;
     return {
-      ...(extra ?? {}),
-      ...(nodeKey ? { nodeKey } : {}),
-      activityGroup: ACTIVITY_GROUP.SANDBOX,
+      data: {
+        ...(extra ?? {}),
+        ...(nodeKey ? { nodeKey } : {}),
+      },
+      meta: { activityGroup: ACTIVITY_GROUP.SANDBOX, ...(attemptId ? { attemptId } : {}) },
     };
   }
 
-  /** Resolve feed routing key from a node row id (never use the row id as nodeKey). */
-  private async nodeKeyFor(flowId: string, nodeId: string | null | undefined): Promise<string | undefined> {
-    if (!nodeId) return undefined;
-    const row = await db.prisma.node.findFirst({ where: { id: nodeId, flowId }, select: { nodeKey: true } });
-    return row?.nodeKey;
+  /** The attributed node row's routing key + attempt id (the flow's own rows only). */
+  private async nodeRowFor(
+    flowId: string,
+    nodeId: string | null | undefined
+  ): Promise<{ nodeKey: string; attemptId: string | null } | null> {
+    if (!nodeId) return null;
+    return db.prisma.node.findFirst({
+      where: { id: nodeId, flowId },
+      select: { nodeKey: true, attemptId: true },
+    });
   }
 }

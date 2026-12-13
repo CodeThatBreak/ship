@@ -53,6 +53,24 @@ export const VERIFY_STEP_LABEL: Record<VerifyStepId, string> = {
   [VERIFY_STEP.TEARDOWN]: 'Teardown',
 };
 
+/** The sandbox bring-up's sub-phases (the engine's SandboxPhase — the
+ *  `sandbox.*_started` codes the phase tracker stamps). */
+export const SANDBOX_PHASE = {
+  PULL: 'pull',
+  INSTALL: 'install',
+  CREATE: 'create',
+  START: 'start',
+} as const;
+export type SandboxPhase = (typeof SANDBOX_PHASE)[keyof typeof SANDBOX_PHASE];
+
+/** The sub-phase rows' display copy (the tracker's own labels). */
+export const SANDBOX_PHASE_LABEL: Record<SandboxPhase, string> = {
+  [SANDBOX_PHASE.PULL]: 'Pulling image',
+  [SANDBOX_PHASE.INSTALL]: 'Installing dependencies',
+  [SANDBOX_PHASE.CREATE]: 'Creating container',
+  [SANDBOX_PHASE.START]: 'Starting app',
+};
+
 /** The agent verdict's finding severities (VerifyAgentVerdictSchema). */
 export const VERIFY_SEVERITY = {
   BLOCKER: 'blocker',

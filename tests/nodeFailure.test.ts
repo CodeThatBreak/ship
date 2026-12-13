@@ -62,4 +62,16 @@ describe('latestNodeFailureEvent', () => {
   it('returns null when no diagnostic event is available', () => {
     expect(latestNodeFailureEvent([], node)).toBeNull();
   });
+
+  it('an error event outranks a newer lifecycle marker (the destroy marker never shadows the cause)', () => {
+    const cause = event({ type: 'error', message: 'worktree setup failed (no space left on device)' });
+    const newerLifecycle = event({
+      id: 'event-destroy',
+      type: 'lifecycle',
+      message: 'sandbox destroyed (health check timed out)',
+      createdAt: '2026-11-29T10:02:00.000Z',
+    });
+
+    expect(latestNodeFailureEvent([cause, newerLifecycle], node)).toBe(cause);
+  });
 });

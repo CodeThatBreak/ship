@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { FLOW_ACTION, FLOW_STATUS } from '@/constants/flow';
 import { useNodePanel } from '../../context';
 import { PanelShell } from '../shell/PanelShell';
+import { WorktreeStepCard } from '../../worktree/components/WorktreeStepCard';
 import { GenericArtifact } from '../../artifacts/components/GenericArtifact';
 import { panelTitle } from '../../utils/panelTitle';
 import { rendererForKind } from '../../artifacts/artifactRenderers';
@@ -90,6 +91,8 @@ export const GenericDeclarativePanel = () => {
 
   return (
     <PanelShell node={node} flow={flow} runningLabel={`${panelTitle(node)} is running…`} footer={footer}>
+      {/* the ensure's phase card (self-gating — hidden without worktree events) */}
+      <WorktreeStepCard />
       {typeof cfg.prompt === 'string' && cfg.prompt && (
         <Card className="p-3.5 mb-3.5">
           <div className="flex items-center gap-1.5 mb-1.5 text-[11.5px] font-medium text-muted-foreground uppercase tracking-[0.8px]">

@@ -218,6 +218,13 @@ export const EventRow = z.object({
   message: z.string().nullable(),
   data: jsonColTolerant(z.record(z.string(), z.unknown())),
   createdAt: isoTs,
+  // Event codes + start/finish tracking — all null on pre-migration rows.
+  // `.nullish()` (not `.nullable()`) so a row missing the key entirely still
+  // parses; Prisma maps snake_case columns to these camelCase fields.
+  code: z.string().nullish(),
+  correlationId: z.string().nullish(),
+  attemptId: z.string().nullish(),
+  activityGroup: z.string().nullish(),
 });
 export type EventRow = z.infer<typeof EventRow>;
 

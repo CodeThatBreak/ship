@@ -1,6 +1,7 @@
 'use client';
 
 import { PanelShell } from '../../../components/shell/PanelShell';
+import { WorktreeStepCard } from '../../../worktree/components/WorktreeStepCard';
 import { useNodePanel } from '../../../context';
 import AgentFooter from './components/AgentFooter';
 import AgentTabs from './components/AgentTabs';
@@ -29,6 +30,8 @@ export default function AgentView() {
       runningLabel={`${node.label || node.templateName || node.nodeKey} is running…`}
       footer={<AgentFooter node={node} action={action} model={model} />}
     >
+      {/* the ensure's phase card (self-gating — hidden without worktree events) */}
+      <WorktreeStepCard />
       <AgentTabs node={node} action={action} model={model} />
     </PanelShell>
   );

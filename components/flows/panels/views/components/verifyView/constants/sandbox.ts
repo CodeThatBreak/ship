@@ -25,3 +25,8 @@ export const SANDBOX_STATUS_VARIANT: Record<SandboxStatusValue, string> = {
  *  — copy only, the engine module is server-only. The health-check activity
  *  row shows it so the wait reads as an active probe, not a hang. */
 export const SANDBOX_HEALTH_POLL_SECONDS = 2;
+
+/** Client-safe mirror of SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT — the
+ *  `health_timeout_ms` schema default. The countdown uses it when the node's
+ *  config snapshot omits the key (the engine resolves the same default). */
+export const SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT = 120_000;

@@ -20,7 +20,7 @@ import {
 } from 'lucide-react';
 import { cn } from 'cn';
 import { CodeBlock, CodeBlockContent, CodeBlockCopyButton } from '@/components/ui/code-block';
-import type { TimelineActivity, TimelineActivityKind, LiveLogsState } from '../types/verifyTimeline';
+import type { LiveLogsState, TimelineActivity, TimelineActivityKind } from './types/activityRow';
 
 const KIND_ICON: Record<TimelineActivityKind, LucideIcon> = {
   worktree: FolderGit2,
@@ -77,9 +77,10 @@ const StreamBody = ({ liveLogs }: { liveLogs: LiveLogsState | null }) => {
   );
 };
 
-/** One timeline activity row (the design's ActivityRow): kind icon, label,
- *  mono detail, right-aligned meta, optional expandable body sections. */
-export function VerifyTimelineActivity({ a, liveLogs }: { a: TimelineActivity; liveLogs: LiveLogsState | null }) {
+/** One activity row (the design's ActivityRow): kind icon, label, mono detail,
+ *  right-aligned meta, optional expandable body sections. Shared by every
+ *  panel that renders a run timeline (verify's stage list, the worktree card). */
+export function ActivityRow({ a, liveLogs }: { a: TimelineActivity; liveLogs: LiveLogsState | null }) {
   // the streaming container-output row defaults open — it is the "what is it
   // doing right now" answer while the sandbox comes up
   const [open, setOpen] = useState(a.stream === true);

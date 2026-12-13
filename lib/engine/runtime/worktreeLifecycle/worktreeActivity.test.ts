@@ -5,24 +5,38 @@ import { NODE_LEASE_SECONDS } from '../../constants/leases';
 import { WorktreeActivity } from './worktreeActivity';
 
 describe('WorktreeActivity lifecycle events (CR-073)', () => {
-  it('writes node_key (not the row id) into event data.nodeKey', async () => {
-    const findFirst = vi.spyOn(db.prisma.node, 'findFirst').mockResolvedValue({ nodeKey: 'build' } as never);
+  it('writes node_key (not the row id) into event data.nodeKey; the group + attempt ride the meta columns', async () => {
+    const findFirst = vi
+      .spyOn(db.prisma.node, 'findFirst')
+      .mockResolvedValue({ nodeKey: 'build', attemptId: 'att_1' } as never);
     const activity = new WorktreeActivity();
-    const data = await activity.lifecycleData('flow-1', 'node-row-id', { branch: 'main' });
+    const { data, meta } = await activity.lifecycle('flow-1', 'node-row-id', { branch: 'main' });
 
     expect(findFirst).toHaveBeenCalled();
     expect(data?.nodeKey).toBe('build');
     expect(data?.nodeKey).not.toBe('node-row-id');
-    expect(data?.activityGroup).toBe(ACTIVITY_GROUP.WORKTREE);
+    // the activity group is a column, never a data key (no dual-write)
+    expect(data).not.toHaveProperty('activityGroup');
+    expect(meta).toEqual({ activityGroup: ACTIVITY_GROUP.WORKTREE, attemptId: 'att_1' });
     findFirst.mockRestore();
   });
 
-  it('omits data entirely when there is no nodeKey and no extra payload', async () => {
+  it('omits the attemptId from the meta when the node row has none (nullable, no minting)', async () => {
+    const findFirst = vi.spyOn(db.prisma.node, 'findFirst').mockResolvedValue({ nodeKey: 'build', attemptId: null } as never);
+    const activity = new WorktreeActivity();
+    const { meta } = await activity.lifecycle('flow-1', 'node-row-id');
+
+    expect(meta).toEqual({ activityGroup: ACTIVITY_GROUP.WORKTREE });
+    findFirst.mockRestore();
+  });
+
+  it('omits data and meta entirely when there is no nodeKey and no extra payload', async () => {
     const findFirst = vi.spyOn(db.prisma.node, 'findFirst').mockResolvedValue(null);
     const activity = new WorktreeActivity();
-    const data = await activity.lifecycleData('flow-1', 'node-row-id');
+    const emission = await activity.lifecycle('flow-1', 'node-row-id');
 
-    expect(data).toBeUndefined();
+    expect(emission.data).toBeUndefined();
+    expect(emission.meta).toBeUndefined();
     findFirst.mockRestore();
   });
 });

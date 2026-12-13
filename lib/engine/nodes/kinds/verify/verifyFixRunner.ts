@@ -10,6 +10,7 @@ import { prompts } from '../../../prompts/promptLibrary';
 import { flowCtxHelper } from '../../shared/runContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import { nodeSupport } from '@/lib/composition/container';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import { ARTIFACT_KIND } from '../../../constants/vocabulary';
 import { hasRunUsage, runUsagePayload } from '../../../usage/runUsagePayload';
 import { VERIFY_FIX_PROMPT_KEY, VERIFY_FIX_AGENT_PROMPT_KEY } from './constants/verifyVocabulary';
@@ -71,7 +72,9 @@ export class VerifyFixRunner {
       ctx.flow.id,
       node.id,
       `verification failed. Fix run ${attempt}/${maxFixAttempts}`,
-      { attempt }
+      { attempt },
+      undefined,
+      { code: EVENT_CODE.VERIFY_FIX_STARTED, attemptId: node.attemptId ?? undefined }
     );
 
     let run: Awaited<ReturnType<typeof this.runner.executeRun>>;

@@ -26,6 +26,7 @@ import type { RunCostSummary } from '../types/runCostSummary';
 import { RunSupersededError } from '../../errors/runSupersededError';
 import { EVENT_KIND, RUN_STATUS, SETTING_KEY } from '../../constants/vocabulary';
 import { NODE_LEASE_HEARTBEAT_MS } from '../../constants/leases';
+import { EVENT_CODE } from '@/constants/eventCodes';
 
 /**
  * Starts and supervises agent runs on the flow's configured runtime (a vendor
@@ -126,12 +127,24 @@ export class AgentRunner {
         ?.id;
       if (!runRowId) throw new Error(`run row missing after persist for ${runId}`);
       const startedWhileRunning = attemptAtStart != null;
-      await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.LIFECYCLE, `${label} started (${mode})`, {
-        agentId,
-        runId,
-        run_id: runId,
-        mode,
-      });
+      await this.database.emitEvent(
+        flow.id,
+        nodeId,
+        EVENT_KIND.LIFECYCLE,
+        `${label} started (${mode})`,
+        {
+          agentId,
+          runId,
+          run_id: runId,
+          mode,
+        },
+        undefined,
+        {
+          code: EVENT_CODE.AGENT_RUN_STARTED,
+          correlationId: runId,
+          attemptId: attemptAtStart ?? undefined,
+        }
+      );
 
       // durable liveness (step 03): while the stream is pending, heartbeat the
       // node + run leases so a reconciler in another process (the worker) sees
@@ -236,9 +249,21 @@ export class AgentRunner {
       }
 
       if (result.status !== RUN_STATUS.FINISHED) {
-        await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.ERROR, `${label} ended with ${result.status}`, {
-          run_id: runId,
-        });
+        await this.database.emitEvent(
+          flow.id,
+          nodeId,
+          EVENT_KIND.ERROR,
+          `${label} ended with ${result.status}`,
+          {
+            run_id: runId,
+          },
+          undefined,
+          {
+            code: EVENT_CODE.AGENT_RUN_ERRORED,
+            correlationId: runId,
+            attemptId: attemptAtStart ?? undefined,
+          }
+        );
         throw new Error(`${label} ended with status ${result.status}`);
       }
 
@@ -260,15 +285,27 @@ export class AgentRunner {
         }
       }
 
-      await this.database.emitEvent(flow.id, nodeId, EVENT_KIND.LIFECYCLE, `${label} finished`, {
-        run_id: runId,
-        durationMs,
-        tokens: costSummary.tokens,
-        cost: costSummary.costCents != null ? Math.round(costSummary.costCents) / 100 : undefined,
-        costCents: costSummary.costCents != null ? Math.round(costSummary.costCents) : undefined,
-        estimated: costSummary.estimated || undefined,
-        model: costSummary.model,
-      });
+      await this.database.emitEvent(
+        flow.id,
+        nodeId,
+        EVENT_KIND.LIFECYCLE,
+        `${label} finished`,
+        {
+          run_id: runId,
+          durationMs,
+          tokens: costSummary.tokens,
+          cost: costSummary.costCents != null ? Math.round(costSummary.costCents) / 100 : undefined,
+          costCents: costSummary.costCents != null ? Math.round(costSummary.costCents) : undefined,
+          estimated: costSummary.estimated || undefined,
+          model: costSummary.model,
+        },
+        undefined,
+        {
+          code: EVENT_CODE.AGENT_RUN_FINISHED,
+          correlationId: runId,
+          attemptId: attemptAtStart ?? undefined,
+        }
+      );
       const transcriptPayload = transcript.payload();
       return {
         result,

@@ -4,6 +4,7 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 import { db } from '../../../db/app';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import { worktrees } from '../../../git/worktrees/worktrees';
 import { containsPath, isDangerousWorktreeRemovalPath, samePath } from '../../../git/worktrees/utils/worktreePaths';
 import { workspacePaths } from '../../../git/workspacePaths';
@@ -180,7 +181,10 @@ export class WorktreeRemover {
           target.flowId,
           null,
           'lifecycle',
-          `worktree removed: ${target.wtPath}${branchNote}${target.reason ? `${target.reason}` : ''}`
+          `worktree removed: ${target.wtPath}${branchNote}${target.reason ? `${target.reason}` : ''}`,
+          undefined,
+          undefined,
+          { code: EVENT_CODE.WORKTREE_REMOVED }
         );
       }
     }

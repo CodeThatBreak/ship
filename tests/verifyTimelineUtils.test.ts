@@ -1,14 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import type { FeedEvent } from '@/components/chat/timeline';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import type { Node } from '@/types/flow';
 import { VERIFY_STEP } from '@/components/flows/panels/views/components/verifyView/constants/verify';
 import {
   formatDurationOf,
   timelineStepsOf,
 } from '@/components/flows/panels/views/components/verifyView/utils/verifyTimeline';
-import type { LiveLogsState } from '@/components/flows/panels/views/components/verifyView/types/verifyTimeline';
+import type { LiveLogsState } from '@/components/flows/panels/components/activityRow/types/activityRow';
 
-const ev = (id: string, type: string, message: string, data: Record<string, unknown> | null, createdAt: string): FeedEvent => ({
+const ev = (
+  id: string,
+  type: string,
+  message: string,
+  data: Record<string, unknown> | null,
+  createdAt: string,
+  columns: { code?: string; activityGroup?: string } = {},
+): FeedEvent => ({
   id,
   flowId: 'flw_1',
   nodeId: 'node_1',
@@ -16,7 +24,19 @@ const ev = (id: string, type: string, message: string, data: Record<string, unkn
   message,
   data,
   createdAt,
+  ...(columns.code != null ? { code: columns.code } : null),
+  ...(columns.activityGroup != null ? { activityGroup: columns.activityGroup } : null),
 });
+
+/** A coded worktree row: `code` column + activity group on the column (the
+ *  post-migration shape — facts in named `data` keys, no data.activityGroup). */
+const wtCoded = (
+  id: string,
+  code: string,
+  message: string,
+  createdAt: string,
+  data: Record<string, unknown> = {},
+): FeedEvent => ev(id, 'lifecycle', message, data, createdAt, { code, activityGroup: 'worktree' });
 
 const node = (overrides: Partial<Node> = {}): Node => ({
   id: 'node_1',
@@ -30,7 +50,7 @@ const node = (overrides: Partial<Node> = {}): Node => ({
 const lifecycle = (id: string, message: string, createdAt: string, data: Record<string, unknown> = {}) =>
   ev(id, 'lifecycle', message, { ...data, activityGroup: 'sandbox' }, createdAt);
 
-const LIVE_LOGS: LiveLogsState = { content: 'installing…\nready.', failed: false };
+const LIVE_LOGS: LiveLogsState = { content: 'installing…\nready.', failed: false, status: 'provisioning' };
 
 describe('formatDurationOf', () => {
   it('shows sub-minute durations in seconds and longer ones as m:ss', () => {
@@ -121,6 +141,39 @@ describe('timelineStepsOf — the worktree stage (the phase before provisioning)
     expect(worktree?.activities[0]).toMatchObject({ label: 'Running in the registered checkout', detail: '/repo' });
   });
 
+  it('classifies coded worktree rows by code and reads reused from the row\u2019s own data.reused', () => {
+    const steps = timelineStepsOf({
+      node: node({ status: 'running' }),
+      nodeEvents: [
+        wtCoded('e1', EVENT_CODE.WORKTREE_SETUP_STARTED, 'anything at all', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
+        wtCoded('e2', EVENT_CODE.WORKTREE_READY, 'a completely different message', '2026-01-01T00:00:08.000Z', {
+          worktree: '/wt/flow',
+          reused: true,
+        }),
+      ],
+      liveLogs: null,
+    });
+    const worktree = steps.find(s => s.id === VERIFY_STEP.WORKTREE);
+    expect(worktree?.status).toBe('done');
+    expect(worktree?.activities[0]).toMatchObject({ kind: 'worktree', label: 'Setting up worktree', detail: 'feat/a' });
+    expect(worktree?.activities[1]).toMatchObject({ kind: 'worktree', label: 'Worktree reused', detail: '/wt/flow' });
+  });
+
+  it('labels a coded created worktree from data.reused = false', () => {
+    const steps = timelineStepsOf({
+      node: node({ status: 'running' }),
+      nodeEvents: [
+        wtCoded('e1', EVENT_CODE.WORKTREE_READY, 'unrelated words', 't1', { worktree: '/wt/flow', reused: false }),
+      ],
+      liveLogs: null,
+    });
+    expect(steps.find(s => s.id === VERIFY_STEP.WORKTREE)?.activities[0]).toMatchObject({
+      kind: 'worktree',
+      label: 'Worktree created',
+      detail: '/wt/flow',
+    });
+  });
+
   it('the worktree stage is the timeline\u2019s first step', () => {
     const steps = timelineStepsOf({ node: node({ status: 'running' }), nodeEvents: [], liveLogs: null });
     expect(steps[0]?.id).toBe(VERIFY_STEP.WORKTREE);
@@ -209,7 +262,10 @@ describe('timelineStepsOf — the verifying stage', () => {
     const verifying = steps.find(s => s.id === VERIFY_STEP.VERIFYING);
     expect(verifying?.status).toBe('active');
     expect(verifying?.activities[0]).toMatchObject({ kind: 'command', label: 'Verify command', detail: 'npm test' });
-    const attempt = verifying?.activities[1];
+    // the live attempt row rides the step while it runs (attempt 2 — the
+    // failed first attempt is already on record)
+    expect(verifying?.activities[1]).toMatchObject({ kind: 'command', label: 'Attempt 2 running' });
+    const attempt = verifying?.activities[2];
     expect(attempt).toMatchObject({
       kind: 'command',
       label: 'Verify command exited',
@@ -237,17 +293,18 @@ describe('timelineStepsOf — the verifying stage', () => {
     });
     const verifying = steps.find(s => s.id === VERIFY_STEP.VERIFYING);
     expect(verifying?.activities[0]).toMatchObject({ kind: 'agent', label: 'Verification agent', detail: 'glm-5' });
-    expect(verifying?.activities.slice(1).map(a => a.id)).toEqual(['e2', 'e3']);
+    expect(verifying?.activities[1]).toMatchObject({ kind: 'agent', label: 'Attempt 1 running' });
+    expect(verifying?.activities.slice(2).map(a => a.id)).toEqual(['e2', 'e3']);
   });
 
-  it('a live verifying run with no signals yet shows its honest empty hint', () => {
+  it('a live verifying run with no signals yet shows the live attempt row — never a bare step', () => {
     const steps = timelineStepsOf({
       node: node({ status: 'running', config: {} }),
       nodeEvents: [lifecycle('e1', 'Verify: sandbox ready at http://127.0.0.1:1', 't1', {})],
       liveLogs: null,
     });
     const verifying = steps.find(s => s.id === VERIFY_STEP.VERIFYING);
-    expect(verifying?.activities.at(-1)).toMatchObject({ kind: 'info', label: 'The verify command has not completed yet.' });
+    expect(verifying?.activities.at(-1)).toMatchObject({ kind: 'command', label: 'Attempt 1 running' });
   });
 });
 

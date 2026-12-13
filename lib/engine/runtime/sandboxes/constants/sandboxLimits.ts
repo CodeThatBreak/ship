@@ -4,6 +4,10 @@ import 'server-only';
 export const MAX_CONCURRENT_SANDBOXES = 3;
 /** How often the health probe retries while the app boots. */
 export const SANDBOX_HEALTH_POLL_MS = 2_000;
+/** Min spacing between throttled `sandbox.health_probe_failed` events — per-probe
+ *  rows at the 2s poll cadence would flood the feed's 500-row ring; one row per
+ *  window keeps the "why isn't it passing" signal without the noise. */
+export const SANDBOX_PROBE_EVENT_MIN_INTERVAL_MS = 15_000;
 /** Default overall deadline for one sandbox run (config overrides). */
 export const SANDBOX_TIMEOUT_MS_DEFAULT = 600_000;
 /** Default time the app may take to become healthy (config overrides). */

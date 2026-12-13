@@ -7,6 +7,7 @@ import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
 import { DeclarativeNode } from '../../shared/declarativeNode';
 import { VerifyDefSchema, type VerifyDef } from '../../schemas/declarativeSchemas';
 import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { NODE_RUN_STATUS, type NodeRunStatus } from '../../../../../constants/flow';
 import { OutputContractError } from '../../../errors/outputContractError';
@@ -400,8 +401,9 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           verifyMode: cfg.verify_mode,
         });
         await withHeartbeat(this.support, node.id, this.sandboxManager.restartNode(node.id));
-        await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox restarted for fix run ${fixes}`, {
-          attempt: fixes,
+        await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox restarted for fix run ${fixes}`, { attempt: fixes }, undefined, {
+          code: EVENT_CODE.SANDBOX_RESTARTED_FOR_FIX,
+          attemptId: node.attemptId ?? undefined,
         });
         progress.phase = 'health';
         await this.persistProgress(ctx, node.id, progress);
@@ -410,8 +412,9 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           node.id,
           this.sandboxManager.awaitNodeHealthy(node.id, cfg.health_path, cfg.health_timeout_ms)
         );
-        await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox healthy again after fix run ${fixes}`, {
-          attempt: fixes,
+        await this.support.emitLifecycle(ctx.flow.id, node.id, `sandbox healthy again after fix run ${fixes}`, { attempt: fixes }, undefined, {
+          code: EVENT_CODE.SANDBOX_HEALTHY_AFTER_FIX,
+          attemptId: node.attemptId ?? undefined,
         });
         progress.phase = 'verifying';
         await this.persistProgress(ctx, node.id, progress);
@@ -515,7 +518,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     if (cfg.verify_mode === VERIFY_MODE.AGENT) {
       return await this.runVerifyAgentAttempt(ctx, node, cfg, branch, sandbox);
     }
-    return await this.runVerifyCommand(ctx, node.id, cfg, rawInput, deadlineAt);
+    return await this.runVerifyCommand(ctx, node, cfg, rawInput, deadlineAt);
   }
 
   /**
@@ -585,16 +588,16 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
    */
   private async runVerifyCommand(
     ctx: FlowCtx,
-    nodeId: string,
+    node: NodeRow,
     cfg: VerifyDef,
     rawInput: Record<string, unknown>,
     deadlineAt: number
   ): Promise<VerifyAttempt> {
     const result = await withHeartbeat(
       this.support,
-      nodeId,
+      node.id,
       this.sandboxManager.execInNode({
-        nodeId,
+        nodeId: node.id,
         command: ['sh', '-lc', cfg.verify_command],
         opts: {
           env: { DEVFLOW_INPUT: JSON.stringify(rawInput ?? {}), DEVFLOW_OUTPUT: VERIFY_OUTPUT_PATH },
@@ -602,7 +605,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         },
       })
     );
-    await this.emitVerifyLog(ctx, nodeId, result);
+    await this.emitVerifyLog(ctx, node.id, result, node.attemptId);
     if (result.timedOut || result.exitCode !== 0) {
       return {
         passed: false,
@@ -614,7 +617,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         fixContext: {},
       };
     }
-    const report = this.resolveReport(cfg, await this.readReportFile(nodeId));
+    const report = this.resolveReport(cfg, await this.readReportFile(node.id));
     const reportJson = JSON.stringify(report, null, 2);
     return {
       passed: true,
@@ -627,8 +630,13 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     };
   }
 
-  /** The verify command's exit log — exit code + output tails (the script node's emit style). */
-  private async emitVerifyLog(ctx: FlowCtx, nodeId: string, result: ExecResult): Promise<void> {
+  /**
+   * The verify command's exit log — exit code, duration, timeout flag + output
+   * tails (the script node's emit style). The values the UI extracts
+   * (`durationMs`, `timedOut`) ride `data`; the code carries the
+   * classification, the attempt id the node's attempt scope.
+   */
+  private async emitVerifyLog(ctx: FlowCtx, nodeId: string, result: ExecResult, attemptId?: string | null): Promise<void> {
     await this.support.emit(
       ctx.flow.id,
       nodeId,
@@ -636,9 +644,13 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       `${this.label}: verify command exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? ' (killed after timeout)' : ''}`,
       {
         exitCode: result.exitCode,
+        durationMs: result.durationMs,
+        timedOut: result.timedOut,
         stdout_tail: result.stdout.trim().split('\n').slice(-20).join('\n'),
         stderr_tail: result.stderr.trim().split('\n').slice(-20).join('\n'),
-      }
+      },
+      undefined,
+      { code: EVENT_CODE.VERIFY_ATTEMPT_FINISHED, attemptId: attemptId ?? undefined }
     );
   }
 

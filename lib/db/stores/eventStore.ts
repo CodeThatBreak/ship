@@ -2,6 +2,7 @@ import 'server-only';
 
 import { EventRow } from '../rows';
 import type { Database, QueryExecutor } from '../database';
+import type { EventMeta } from '../types/eventMeta';
 
 /** Append-only event log (drives the live activity feed + polling). */
 export class EventStore {
@@ -43,7 +44,8 @@ export class EventStore {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
     await (tx ?? this.db.prisma).event.create({
       data: {
@@ -54,6 +56,10 @@ export class EventStore {
         message,
         data: (data ?? null) as never,
         createdAt: new Date(),
+        code: meta?.code,
+        correlationId: meta?.correlationId,
+        attemptId: meta?.attemptId,
+        activityGroup: meta?.activityGroup,
       },
     });
   }

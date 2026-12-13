@@ -52,6 +52,15 @@ export type SandboxFacts = {
   provisionedAt: string | null;
   /** when the ready event fired (iso) — the bring-up clock's end */
   readyAt: string | null;
+  /** the bring-up sub-phase starts (the `sandbox.*_started` codes), iso —
+   *  the newest one is the phase the bring-up is in right now */
+  phaseStarts: Partial<Record<'pull' | 'install' | 'create' | 'start', string>>;
+  /** the health wait's terminal failures — null while it has not failed */
+  healthTimeoutAt: string | null;
+  bootFailedAt: string | null;
+  /** the throttled probe-failure rows (oldest first) — the health step's
+   *  "why isn't it passing" answer */
+  probeFailures: Array<{ id: string; createdAt: string; detail: string }>;
 };
 
 /** The worktree ensure's observable facts (the phase before provisioning). */
@@ -70,6 +79,16 @@ export type WorktreeFacts = {
   fatalFailure: string | null;
   /** non-fatal deps failure — the run continues, the note rides the run prompt */
   depsFailure: string | null;
+};
+
+/** The health wait's live window — open while the app container is booting or
+ *  re-probing (the engine's `awaitHealthy`), closed by the ready/healthy/
+ *  timeout/boot-failure markers. */
+export type HealthWindow = {
+  /** the iso the window opened (app start / fix-restart marker) */
+  startedAt: string;
+  /** absolute epoch-ms the health budget expires at */
+  deadlineAt: number;
 };
 
 /** One observed problem in the agent verdict's findings. */

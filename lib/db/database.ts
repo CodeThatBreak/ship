@@ -12,6 +12,7 @@ import {
   RepoStore,
   SettingsStore,
 } from './stores/storeExports';
+import type { EventMeta } from './types/eventMeta';
 import { bindDatabase } from './dbAccess';
 import { wireGitHostBuiltins } from './wireGitHostBuiltins';
 
@@ -121,9 +122,10 @@ export class Database {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
-    return this.eventStore.emitEvent(flowId, nodeId, type, message, data, tx);
+    return this.eventStore.emitEvent(flowId, nodeId, type, message, data, tx, meta);
   }
 
   getSetting<S extends z.ZodTypeAny>(

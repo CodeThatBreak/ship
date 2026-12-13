@@ -119,6 +119,8 @@ describe('SandboxSweeper.sweepSandboxes', () => {
       'node-1',
       'lifecycle',
       'sandbox destroyed (swept: node no longer exists)',
+      expect.anything(),
+      undefined,
       expect.anything()
     );
   });

@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { TabsContent } from '@/components/ui/tabs';
 import { PanelShell } from '../../components/shell/PanelShell';
+import { WorktreeStepCard } from '../../worktree/components/WorktreeStepCard';
 import { GenericArtifact } from '../../artifacts/components/GenericArtifact';
 import { useNodePanel } from '../../context';
 import { BranchInputDialog } from '../../components/shared/BranchInputDialog';
@@ -76,6 +77,8 @@ export default function ResolveView() {
       runningLabel="Agent is fixing open comments…"
       footer={footer}
     >
+      {/* the ensure's phase card (self-gating — hidden without worktree events) */}
+      <WorktreeStepCard />
       <BranchInputDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}

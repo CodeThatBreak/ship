@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { Check, ChevronRight, Loader2, X } from 'lucide-react';
 import { cn } from 'cn';
 import type { RunStepStatus } from '../types/verifyRun';
-import type { LiveLogsState, TimelineStep } from '../types/verifyTimeline';
-import { useNowTick } from '../hooks/useNowTick';
+import type { TimelineStep } from '../types/verifyTimeline';
+import type { LiveLogsState } from '@/components/flows/panels/components/activityRow/types/activityRow';
+import { ActivityRow } from '@/components/flows/panels/components/activityRow/ActivityRow';
+import { useNowTick } from '../../../../hooks/useNowTick';
 import { formatDurationOf } from '../utils/verifyTimeline';
-import { VerifyTimelineActivity } from './VerifyTimelineActivity';
 
 /** The step's status node: filled = done, spinner = active, red = failed,
  *  dashed = pending/skipped (the ActivitySteps design's step circles). */
@@ -100,7 +101,7 @@ const StepItem = ({
       {open && (
         <div className="mt-1 divide-y divide-border/40">
           {step.activities.map(a => (
-            <VerifyTimelineActivity key={a.id} a={a} liveLogs={a.stream ? liveLogs : null} />
+            <ActivityRow key={a.id} a={a} liveLogs={a.stream ? liveLogs : null} />
           ))}
         </div>
       )}

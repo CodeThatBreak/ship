@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { db } from '../../../db/app';
+import type { EventMeta } from '../../../db/types/eventMeta';
 import { ACTIVITY_GROUP } from '@/constants/events';
 import { NODE_LEASE_SECONDS } from '../../constants/leases';
 
@@ -24,25 +25,46 @@ import { NODE_LEASE_SECONDS } from '../../constants/leases';
 export class WorktreeActivity {
   /** Resolve feed routing key from a node row id (never use the row id as nodeKey). */
   async nodeKeyFor(flowId: string, nodeId: string | null | undefined): Promise<string | undefined> {
-    if (!nodeId) return undefined;
-    const row = await db.prisma.node.findFirst({ where: { id: nodeId, flowId }, select: { nodeKey: true } });
-    return row?.nodeKey;
+    return (await this.nodeRowFor(flowId, nodeId))?.nodeKey;
   }
 
-  async lifecycleData(
+  /**
+   * The data + meta for a worktree lifecycle event, resolved in ONE node
+   * lookup. `data` carries the caller's extra fields and the attributed
+   * nodeKey (when one exists) — feed routing, not grouping. The activity
+   * group and the node's attempt id ride the event's `meta` columns
+   * (`activityGroup` / `attemptId`, docs/plans/event-codes-plan.md) — no
+   * dual-write into `data`. `meta` is returned under the same gating as
+   * `data`: whenever a payload would have been emitted, `undefined` otherwise.
+   */
+  async lifecycle(
     flowId: string,
     nodeId: string | null | undefined,
     extra?: Record<string, unknown>
-  ): Promise<Record<string, unknown> | undefined> {
-    const nodeKey = await this.nodeKeyFor(flowId, nodeId);
-    if (!nodeKey && !extra) return undefined;
-    // one feed section for the whole worktree lifecycle — setup and creation
-    // can be minutes apart, which the plain gap heuristic would split apart
+  ): Promise<{ data: Record<string, unknown> | undefined; meta: EventMeta | undefined }> {
+    const row = await this.nodeRowFor(flowId, nodeId);
+    const nodeKey = row?.nodeKey;
+    if (!nodeKey && !extra) return { data: undefined, meta: undefined };
+    const attemptId = row?.attemptId;
     return {
-      ...(extra ?? {}),
-      ...(nodeKey ? { nodeKey } : {}),
-      activityGroup: ACTIVITY_GROUP.WORKTREE,
+      data: {
+        ...(extra ?? {}),
+        ...(nodeKey ? { nodeKey } : {}),
+      },
+      meta: { activityGroup: ACTIVITY_GROUP.WORKTREE, ...(attemptId ? { attemptId } : {}) },
     };
+  }
+
+  /** The attributed node row's routing key + attempt id (the flow's own rows only). */
+  private async nodeRowFor(
+    flowId: string,
+    nodeId: string | null | undefined
+  ): Promise<{ nodeKey: string; attemptId: string | null } | null> {
+    if (!nodeId) return null;
+    return db.prisma.node.findFirst({
+      where: { id: nodeId, flowId },
+      select: { nodeKey: true, attemptId: true },
+    });
   }
 
   /**

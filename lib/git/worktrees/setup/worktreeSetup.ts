@@ -68,8 +68,11 @@ export class WorktreeSetup {
     }
 
     for (const step of steps) {
+      const stepStartedAt = Date.now();
+      input.onStep?.({ kind: 'started', step: step.key });
       try {
         actions.push(...(await step.run()));
+        input.onStep?.({ kind: 'finished', step: step.key, durationMs: Date.now() - stepStartedAt });
       } catch (e: unknown) {
         return WorktreeSetup.fail(actions, `${step.label} failed: ${message(e)}`);
       }

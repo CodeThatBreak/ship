@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EVENT_CODE } from '@/constants/eventCodes';
+import { ACTIVITY_GROUP } from '@/constants/events';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import { SandboxError } from '../../errors/sandboxError';
 import type { SandboxHost } from '../../ports/sandboxHost';
@@ -15,6 +17,7 @@ import { SandboxManager } from './sandboxManager';
 const emitEvent = vi.hoisted(() => vi.fn(async () => undefined));
 const uid = vi.hoisted(() => vi.fn());
 const nodeFindFirst = vi.hoisted(() => vi.fn());
+const flowFindUnique = vi.hoisted(() => vi.fn(async () => ({ id: 'flow-1' }) as { id: string } | null));
 const sandboxCreate = vi.hoisted(() => vi.fn());
 const sandboxFindFirst = vi.hoisted(() => vi.fn());
 const sandboxFindUnique = vi.hoisted(() => vi.fn());
@@ -26,6 +29,7 @@ vi.mock('../../../db/app', () => ({
   db: {
     prisma: {
       node: { findFirst: nodeFindFirst },
+      flow: { findUnique: flowFindUnique },
       sandbox: {
         create: sandboxCreate,
         findFirst: sandboxFindFirst,
@@ -205,7 +209,9 @@ describe('SandboxManager.ensureNodeSandbox', () => {
       'node-1',
       'lifecycle',
       'sandbox ready at http://127.0.0.1:32123',
-      expect.objectContaining({ nodeKey: 'verify-1', activityGroup: 'sandbox' })
+      expect.objectContaining({ nodeKey: 'verify-1' }),
+      undefined,
+      { code: EVENT_CODE.SANDBOX_READY, activityGroup: ACTIVITY_GROUP.SANDBOX }
     );
   });
 
@@ -237,7 +243,9 @@ describe('SandboxManager.ensureNodeSandbox', () => {
         startedAt: '2026-01-01T00:00:00.000Z',
         finishedAt: expect.any(String),
         durationMs: expect.any(Number),
-      })
+      }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
   });
 
@@ -286,14 +294,18 @@ describe('SandboxManager.ensureNodeSandbox', () => {
       'node-1',
       'lifecycle',
       'sandbox provisioning (image node:22)…',
-      expect.anything()
+      expect.anything(),
+      undefined,
+      expect.objectContaining({ code: EVENT_CODE.SANDBOX_PROVISIONING, activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
     expect(emitEvent).toHaveBeenCalledWith(
       'flow-1',
       'node-1',
       'lifecycle',
       'sandbox ready at http://127.0.0.1:32123',
-      expect.anything()
+      expect.anything(),
+      undefined,
+      expect.objectContaining({ code: EVENT_CODE.SANDBOX_READY, activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
   });
 
@@ -393,7 +405,9 @@ describe('SandboxManager provisioning phases', () => {
       'node-1',
       'lifecycle',
       'sandbox pulling image node:22…',
-      expect.objectContaining({ startedAt: expect.any(String) })
+      expect.objectContaining({ startedAt: expect.any(String) }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX, code: EVENT_CODE.SANDBOX_PULL_STARTED })
     );
     expect(emitEvent).toHaveBeenCalledWith(
       'flow-1',
@@ -404,20 +418,24 @@ describe('SandboxManager provisioning phases', () => {
         startedAt: expect.any(String),
         finishedAt: expect.any(String),
         durationMs: expect.any(Number),
-      })
+      }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
-    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox installing dependencies…', expect.anything());
-    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox install step ended', expect.anything());
-    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox creating container…', expect.anything());
-    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox create step ended', expect.anything());
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox installing dependencies…', expect.anything(), undefined, expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX, code: EVENT_CODE.SANDBOX_INSTALL_STARTED }));
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox install step ended', expect.anything(), undefined, expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX }));
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox creating container…', expect.anything(), undefined, expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX, code: EVENT_CODE.SANDBOX_CREATE_STARTED }));
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox create step ended', expect.anything(), undefined, expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX }));
     expect(emitEvent).toHaveBeenCalledWith(
       'flow-1',
       'node-1',
       'lifecycle',
       'sandbox starting app http://127.0.0.1:32123…',
-      expect.anything()
+      expect.anything(),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX, code: EVENT_CODE.SANDBOX_START_STARTED })
     );
-    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox start step ended', expect.anything());
+    expect(emitEvent).toHaveBeenCalledWith('flow-1', 'node-1', 'lifecycle', 'sandbox start step ended', expect.anything(), undefined, expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX }));
 
     // all four completed phases accumulated in the row's `phases` JSONB
     expect(Object.keys(storedPhases).sort()).toEqual(['create', 'install', 'pull', 'start']);
@@ -468,7 +486,20 @@ describe('SandboxManager provisioning phases', () => {
       'node-1',
       'lifecycle',
       'sandbox start step ended',
-      expect.objectContaining({ durationMs: expect.any(Number) })
+      expect.objectContaining({ durationMs: expect.any(Number) }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX })
+    );
+    // the boot failure is a coded event — the timeline's bring-up step
+    // classifies the terminal by code, never by message regex
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'sandbox container devflow-sbx-test exited before becoming healthy',
+      expect.objectContaining({ container: 'devflow-sbx-test' }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX, code: EVENT_CODE.SANDBOX_BOOT_FAILED })
     );
     expect(host.destroyCalls).toEqual(['devflow-sbx-test']);
   });
@@ -493,7 +524,9 @@ describe('SandboxManager.destroyNodeSandbox', () => {
       'node-1',
       'lifecycle',
       'sandbox destroyed (node terminal)',
-      expect.objectContaining({ reason: 'node terminal' })
+      expect.objectContaining({ reason: 'node terminal' }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
   });
 
@@ -524,8 +557,22 @@ describe('SandboxManager.destroyNodeSandbox', () => {
         startedAt: '2026-01-01T00:00:02.000Z',
         finishedAt: expect.any(String),
         durationMs: expect.any(Number),
-      })
+      }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
+  });
+
+  it('skips the destroyed event when the flow row is gone (the deleted-flow sweep — no P2003)', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.RUNNING }));
+    flowFindUnique.mockResolvedValueOnce(null); // deleteFlow raced this destroy
+
+    await expect(newManager(host).destroyNodeSandbox('node-1', { reason: 'swept: flow no longer exists' })).resolves.toBeUndefined();
+
+    // the container + row transitions still ran — only the flow-scoped emit is skipped
+    expect(host.destroyCalls).toEqual(['devflow-sbx-node-1']);
+    expect(emitEvent).not.toHaveBeenCalled();
   });
 });
 
@@ -695,6 +742,38 @@ describe('SandboxManager.awaitNodeHealthy', () => {
       where: { id: 'sbx_1' },
       data: expect.objectContaining({ status: SANDBOX_STATUS.DONE, error: 'health check timed out' }),
     });
+    // the timeout is a coded event — the health step's terminal marker
+    expect(emitEvent).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      'lifecycle',
+      'health check timed out: http://127.0.0.1:32123/api/health answered 80ms of probes with no 2xx/3xx',
+      expect.objectContaining({ baseUrl: 'http://127.0.0.1:32123', healthPath: '/api/health' }),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX, code: EVENT_CODE.SANDBOX_HEALTH_TIMEOUT })
+    );
+  });
+
+  it('emits a throttled probe-failure event carrying the probe outcome (404 stays visible without flooding the feed)', async () => {
+    const host = new FakeSandboxHost();
+    const running = prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' });
+    sandboxFindFirst
+      .mockResolvedValueOnce(running) // awaitNodeHealthy's resolve
+      .mockResolvedValueOnce(running); // destroyNodeSandbox's lookup after the deadline
+    fetchMock.mockResolvedValue(new Response(null, { status: 404 })); // live app, wrong path
+
+    // 2.5s budget at the 2s poll cadence → three probes, all 404
+    await expect(newManager(host).awaitNodeHealthy('node-1', '/api/health', 2_500)).rejects.toMatchObject({
+      code: 'health_timeout',
+    });
+
+    // one probe-failure row (the 15s throttle), carrying the last outcome
+    const calls = emitEvent.mock.calls as unknown as Array<
+      [string, string, string, string, Record<string, unknown> | undefined, unknown, Record<string, unknown>]
+    >;
+    const probeRows = calls.filter(call => call[6]?.code === EVENT_CODE.SANDBOX_HEALTH_PROBE_FAILED);
+    expect(probeRows).toHaveLength(1);
+    expect(probeRows[0][4]).toMatchObject({ detail: 'HTTP 404 at /api/health' });
   });
 });
 
@@ -738,7 +817,54 @@ describe('SandboxManager.destroyFlowSandboxes', () => {
       'node-1',
       'lifecycle',
       'sandbox destroyed (flow finished)',
-      expect.anything()
+      expect.anything(),
+      undefined,
+      expect.objectContaining({ activityGroup: ACTIVITY_GROUP.SANDBOX })
     );
+  });
+});
+
+describe('SandboxManager event codes (Phase 2: docs/plans/event-codes-plan.md)', () => {
+  it('provisioning + ready emits carry their codes; the activity group + attempt ride the META column, never data', async () => {
+    const host = new FakeSandboxHost();
+    sandboxFindFirst.mockResolvedValue(null); // nothing to reuse or adopt — fresh provisioning
+    sandboxCreate.mockResolvedValue(
+      prismaRow({ id: 'sbx_2', handle: 'devflow-sbx-test', status: SANDBOX_STATUS.PROVISIONING })
+    );
+    nodeFindFirst.mockResolvedValue({ nodeKey: 'verify-1', attemptId: 'att_1' });
+    unhealthy(); // the app is still booting
+    healthy(); // the app is up
+
+    await newManager(host).ensureNodeSandbox({
+      ctx,
+      nodeId: 'node-1',
+      spec,
+      healthPath: '/api/health',
+      healthTimeoutMs: 5_000,
+    });
+
+    const calls = emitEvent.mock.calls as unknown as Array<
+      [string, string, string, string, Record<string, unknown> | undefined, unknown, Record<string, unknown>]
+    >;
+    const provisioning = calls.find(call => call[3].startsWith('sandbox provisioning'));
+    const ready = calls.find(call => call[3].startsWith('sandbox ready at'));
+
+    // codes on the meta column, merged over the activity meta (activity wins nothing here — caller only supplies code)
+    expect(provisioning?.[6]).toEqual({
+      code: EVENT_CODE.SANDBOX_PROVISIONING,
+      activityGroup: ACTIVITY_GROUP.SANDBOX,
+      attemptId: 'att_1',
+    });
+    expect(ready?.[6]).toEqual({
+      code: EVENT_CODE.SANDBOX_READY,
+      activityGroup: ACTIVITY_GROUP.SANDBOX,
+      attemptId: 'att_1',
+    });
+
+    // data keeps the routing key + payload values; the group is NOT dual-written
+    expect(provisioning?.[4]).toMatchObject({ image: 'node:22', container: 'devflow-sbx-test', nodeKey: 'verify-1' });
+    expect(provisioning?.[4]).not.toHaveProperty('activityGroup');
+    expect(ready?.[4]).toHaveProperty('nodeKey', 'verify-1');
+    expect(ready?.[4]).not.toHaveProperty('activityGroup');
   });
 });

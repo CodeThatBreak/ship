@@ -84,9 +84,9 @@ describe('DockerSandboxHost', () => {
         '-p',
         '127.0.0.1::3000',
         'node:22',
-        'npm',
-        'run',
-        'dev',
+        'sh',
+        '-lc',
+        'npm run dev',
       ]);
       expect(calls[3].args).toEqual(['port', 'sbx', '3000/tcp']);
     });
@@ -129,7 +129,8 @@ describe('DockerSandboxHost', () => {
         'npm ci',
       ]);
       // the app container starts detached with the run command as its main
-      // process (its output stays in docker logs for the drawer)
+      // process, shell-wrapped exactly like the install container (its output
+      // stays in docker logs for the drawer)
       expect(calls[3].args).toEqual([
         'run',
         '-d',
@@ -151,9 +152,9 @@ describe('DockerSandboxHost', () => {
         '-p',
         '127.0.0.1::3000',
         'node:22',
-        'npm',
-        'run',
-        'dev',
+        'sh',
+        '-lc',
+        'npm run dev',
       ]);
     });
 

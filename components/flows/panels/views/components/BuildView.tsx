@@ -5,6 +5,7 @@ import { FileDiff, Gauge, GitMerge, ListChecks, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TabsContent } from '@/components/ui/tabs';
 import { PanelShell } from '../../components/shell/PanelShell';
+import { WorktreeStepCard } from '../../worktree/components/WorktreeStepCard';
 import { useNodePanel } from '../../context';
 import { BUILD_TAB, type BuildTab } from '../constants/tabs';
 import { useBuildView } from './build/hooks/useBuildView';
@@ -80,6 +81,8 @@ export default function BuildView() {
         runningLabel="Agent is implementing the plan…"
         footer={footer}
       >
+        {/* the ensure's phase card (self-gating — hidden without worktree events) */}
+        <WorktreeStepCard />
         <ControlledTabs
           items={BUILD_TABS}
           value={activeTab}
