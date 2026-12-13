@@ -11,7 +11,7 @@ import { prompts } from '../../../prompts/promptLibrary';
 import { flowCtxHelper } from '../../shared/runContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import { nodeSupport } from '@/lib/composition/container';
-import { EVENT_KIND, ARTIFACT_KIND } from '../../../constants/vocabulary';
+import { EVENT_KIND, ARTIFACT_KIND, PIPELINE_STATUS } from '../../../constants/vocabulary';
 import { hasRunUsage, runUsagePayload } from '../../../usage/runUsagePayload';
 import { FIX_PROMPT_KEY } from './constants/waiting';
 import { fixCheckoutInstruction } from './utils/fixInstructions';
@@ -54,7 +54,7 @@ export class GateFixRunner {
     const repoUrl = ctx.flow.repoUrl ?? '';
     const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
     const jobs = await host.listPipelineJobs(repoUrl, pipelineId);
-    const failed = jobs.filter((j: HostJob) => j.status === 'failed');
+    const failed = jobs.filter((j: HostJob) => j.status === PIPELINE_STATUS.FAILED);
     // loud caps (step 05): every cap that bites is announced in-prompt AND
     // folded into ONE log event naming the caps — silent truncation is banned
     const { logs, truncations } = await assembleFixLogs(failed, job =>

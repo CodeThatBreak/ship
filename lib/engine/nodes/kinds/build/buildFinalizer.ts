@@ -5,7 +5,7 @@ import type { AgentRunResult } from '../../../ports/agentPort';
 import type { FlowCtx, RunOutcome } from '../../shared/nodeSharedExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { nodeSupport } from '@/lib/composition/container';
-import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EVENT_KIND, PLAN_STEP_STATUS } from '../../../constants/vocabulary';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { ValidationError } from '../../../../errors';
 import { planSteps } from '../../../runtime/planStepStore';
@@ -62,7 +62,7 @@ export class BuildFinalizer {
     // (typed event), never a silent empty list that fakes checklist progress
     const report = parseBuildProgressReport(result.result ?? '');
     const allSteps = await planSteps.list(ctx.flow.id);
-    const pending = allSteps.filter(s => s.status !== 'done');
+    const pending = allSteps.filter(s => s.status !== PLAN_STEP_STATUS.DONE);
     if (report == null && pending.length > 0) {
       const message = `the build agent's response carries no parseable "build-progress" report and ${pending.length} plan step(s) ${pending.length === 1 ? 'is' : 'are'} still open. The checklist was not updated`;
       await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {

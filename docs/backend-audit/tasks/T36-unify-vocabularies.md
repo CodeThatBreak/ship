@@ -26,9 +26,37 @@ Status values are domain constants (AGENTS.md 2.7) and PG enums are sticky. Toda
 
 ## Acceptance criteria
 
-- [ ] One declaration per status family.
-- [ ] No raw status/event literal in the files listed.
-- [ ] The lint rule catches a new literal.
+- [x] One declaration per status family.
+- [x] No raw status/event literal in the files listed.
+- [x] The lint rule catches a new literal.
+
+## Implementation note (T36)
+
+- Source of truth: `lib/db/constants/rowStatuses.ts` arrays (mirror the PG
+  enums; no schema change — PG values unchanged). Engine const objects
+  (`RUN_STATUS`, `ARTIFACT_STATUS`, `COMMENT_STATUS` — now incl.
+  `RESOLVING`/`WONTFIX` — `PLAN_STEP_STATUS`, `BRANCH_STATUS`, `NODE_STATUS`,
+  `JOB_KIND`, `JOB_STATUS`, `SANDBOX_STATUS`) are derived via
+  `upperKeyedStatus`. Client mirrors (`FLOW_STATUS`, `FLOW_EVENT_TYPE` —
+  now incl. `THINKING`, `AGENT_REPLIED`, `AGENT_REPORTED_FAILURE`,
+  `LOOP_CAP_EXCEEDED`) cannot import `lib/` (server-only), so
+  `tests/architecture/vocabularyCoverage.test.ts` enforces equality
+  (parses `prisma/schema.prisma` enums; remaining PG enums are
+  Prisma-typed and asserted exact).
+- `EVENT_KIND.THINKING` added; `groupEvents` feed union derived from the
+  `FLOW_EVENT_TYPE` mirror. `PIPELINE_STATUS` declares the full observed
+  GitLab set (created/waiting_for_resource/preparing/pending/running/
+  success/failed/canceled/skipped/manual/blocked) and is used in
+  gateWaitLoop/flowPoller/commentIngestor/gitHost (+ gateFixRunner jobs).
+- ESLint: `no-restricted-syntax` blocks raw status literals vs `.status`
+  and raw event kinds vs `.type` in `lib/engine` (tests exempt; raw-SQL
+  containment preserved via a status-only block for containment files).
+  Demonstrated in `tests/eslintConfig.test.ts` (real temp probe files)
+  and manually via `npx eslint` on a probe file.
+- Remaining same-spelling literals in the listed files are different
+  unions, not status/event vocab: `RecoveryResult.kind: 'manual'`,
+  `waitNodeKey(..., 'pipeline')` wait-role, `FeedItem.kind: 'tool'`
+  discriminator, head-lookup/webhook `kind` discriminators.
 
 ## Tests
 

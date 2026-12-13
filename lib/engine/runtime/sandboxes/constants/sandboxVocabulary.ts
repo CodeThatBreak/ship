@@ -1,13 +1,10 @@
 import 'server-only';
 
-/** The sandbox row status vocabulary — mirrors the Prisma SandboxStatus enum. */
-export const SANDBOX_STATUS = {
-  PROVISIONING: 'provisioning',
-  RUNNING: 'running',
-  DESTROYING: 'destroying',
-  DONE: 'done',
-  FAILED: 'failed',
-} as const;
+import { SANDBOX_STATUSES, upperKeyedStatus } from '../../../../db/constants/rowStatuses';
+
+/** Sandbox row status — derived from `SANDBOX_STATUSES` (rowStatuses — PG
+ *  `sandbox_status` enum; T36). */
+export const SANDBOX_STATUS = upperKeyedStatus(SANDBOX_STATUSES);
 export type SandboxStatusValue = (typeof SANDBOX_STATUS)[keyof typeof SANDBOX_STATUS];
 
 /**

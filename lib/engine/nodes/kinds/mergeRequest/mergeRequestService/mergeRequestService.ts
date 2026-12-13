@@ -10,6 +10,8 @@ import { nodeSupport } from '@/lib/composition/container';
 import { branchStore } from '../../build/branchStore';
 import { CommitError } from '../errors';
 import { PUSH_FAILURE_CLASSES, classifyPushFailure } from '../utils/classifyPushFailure';
+import { NODE_STATUS } from '../../../../constants/nodeStatus';
+import { BRANCH_STATUS, EVENT_KIND } from '../../../../constants/vocabulary';
 import { isCommitError } from '../utils/isCommitError';
 
 /**
@@ -28,7 +30,7 @@ export class MergeRequestService {
     for (const key of [gateKey, reviewKey]) {
       if (!key) continue;
       const n = await nodeSupport.optionalNodeByKey(flowId, key);
-      if (!n || n.status === 'running' || n.status === 'pending') continue;
+      if (!n || n.status === NODE_STATUS.RUNNING || n.status === NODE_STATUS.PENDING) continue;
       await nodeSupport.applyTransition(flowId, key, 'gateReset');
     }
   }
@@ -62,7 +64,7 @@ export class MergeRequestService {
     if (flowCtxHelper.execMode(ctx) === 'local') {
       const lp = flowCtxHelper.localPath(ctx);
       if (lp) {
-        await db.emitEvent(flow.id, null, 'lifecycle', `pushing branch ${gitBranch} to origin…`, {
+        await db.emitEvent(flow.id, null, EVENT_KIND.LIFECYCLE, `pushing branch ${gitBranch} to origin…`, {
           nodeKey: opts.emitNodeKey,
         });
         try {
@@ -70,7 +72,7 @@ export class MergeRequestService {
           await db.emitEvent(
             flow.id,
             null,
-            'lifecycle',
+            EVENT_KIND.LIFECYCLE,
             `branch ${gitBranch} pushed (via ${how === 'https' ? 'token-authed HTTPS' : 'origin remote'})`,
             { nodeKey: opts.emitNodeKey }
           );
@@ -127,7 +129,7 @@ export class MergeRequestService {
           {
             mrUrl: cr.webUrl,
             mrIid: cr.number,
-            status: 'approved',
+            status: BRANCH_STATUS.APPROVED,
           },
           tx
         );
@@ -150,7 +152,7 @@ export class MergeRequestService {
     await db.emitEvent(
       flow.id,
       null,
-      'lifecycle',
+      EVENT_KIND.LIFECYCLE,
       `Change request created: ${cr.webUrl}${branchName ? ` (${branchName})` : ''}`,
       { mrUrl: cr.webUrl, iid: cr.number, branchName: branchName ?? undefined, nodeKey: opts.emitNodeKey }
     );

@@ -7,6 +7,7 @@ import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
 import { DeclarativeNode } from '../../shared/declarativeNode';
 import { VerifyDefSchema, type VerifyDef } from '../../schemas/declarativeSchemas';
 import { EVENT_KIND } from '../../../constants/vocabulary';
+import { NODE_STATUS } from '../../../constants/nodeStatus';
 import { EVENT_CODE } from '@/constants/eventCodes';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { NODE_RUN_STATUS, type NodeRunStatus } from '../../../../../constants/flow';
@@ -275,7 +276,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     // T11 guard: a running/waiting node owns its sandbox (it may have
     // adopted the preview row) — Stop preview is a no-op there; the
     // previewOnly condition in the runner/manager is the durable backstop
-    if (node.status === 'running' || node.status === 'waiting') return true;
+    if (node.status === NODE_STATUS.RUNNING || node.status === NODE_STATUS.WAITING) return true;
     await this.previewRunner.stop(node.id);
     return true;
   }

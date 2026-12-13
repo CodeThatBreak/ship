@@ -6,6 +6,7 @@ import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import type { FlowContextHelper, NodeSupport } from '../../shared/nodeSharedExports';
 import {
   type FlowCtx,
@@ -321,7 +322,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
    * recorded result is `manual` with the violation as the reason (never a
    * throw — the fixed recovery ABI). */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the agent run ended with ${result.status}` };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.

@@ -9,6 +9,8 @@ import type { TransitionAuthority } from '../transitions/nodeTransitions';
 import type { TransitionEvents } from '../transitions/transitionEvents';
 import type { WaitStore } from '../waits/waitStore';
 import { FLOW_STATUS } from '@/constants/flow';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import type { FlowLifecycleAuthority } from '../flowLifecycle/flowLifecycleAuthority';
 import {
   FLOW_COMPLETED_EVENT,
@@ -152,7 +154,7 @@ export class Reconciler {
           await this.events.lifecycle(f.id, null, FLOW_COMPLETED_EVENT);
         }
       } catch (e: unknown) {
-        await db.emitEvent(f.id, null, 'error', `lifecycle: ${e instanceof Error ? e.message : e}`);
+        await db.emitEvent(f.id, null, EVENT_KIND.ERROR, `lifecycle: ${e instanceof Error ? e.message : e}`);
       }
     }
 
@@ -173,7 +175,7 @@ export class Reconciler {
           await this.events.lifecycle(f.id, null, FLOW_REOPENED_EVENT);
         }
       } catch (e: unknown) {
-        await db.emitEvent(f.id, null, 'error', `lifecycle: ${e instanceof Error ? e.message : e}`);
+        await db.emitEvent(f.id, null, EVENT_KIND.ERROR, `lifecycle: ${e instanceof Error ? e.message : e}`);
       }
     }
   }
@@ -191,39 +193,45 @@ export class Reconciler {
           (wait_until IS NOT NULL AND wait_until <= now()) AS "waitDue",
           (updated_at > now() - make_interval(secs => $2)) AS "recentlySettled"
        FROM nodes
-       WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved','done','pending')`,
+       WHERE flow_id=$1 AND status IN ($3,$4,$5,$6,$7,$8)`,
       flow.id,
-      RECENTLY_SETTLED_SECONDS
+      RECENTLY_SETTLED_SECONDS,
+      NODE_STATUS.RUNNING,
+      NODE_STATUS.WAITING,
+      NODE_STATUS.AWAITING_APPROVAL,
+      NODE_STATUS.APPROVED,
+      NODE_STATUS.DONE,
+      NODE_STATUS.PENDING
     );
     for (const node of nodes) {
       try {
-        if (node.status === 'running') {
+        if (node.status === NODE_STATUS.RUNNING) {
           // the walker only surfaces running nodes whose lease lapsed —
           // lease-current ones never reach a handler
           if (node.leaseExpired) await this.running.handle(flow, node);
           continue;
         }
-        if (node.status === 'waiting') {
+        if (node.status === NODE_STATUS.WAITING) {
           await this.waiting.handle(flow, node);
           continue;
         }
-        if (node.status === 'awaiting_approval') {
+        if (node.status === NODE_STATUS.AWAITING_APPROVAL) {
           await this.awaitingApproval.handle(flow, node);
           continue;
         }
-        if (node.status === 'approved') {
+        if (node.status === NODE_STATUS.APPROVED) {
           await this.approved.handle(flow, node);
           continue;
         }
-        if (node.status === 'done') {
+        if (node.status === NODE_STATUS.DONE) {
           await this.done.handle(flow, node);
           continue;
         }
-        if (node.status === 'pending') {
+        if (node.status === NODE_STATUS.PENDING) {
           await this.pending.handle(flow, node);
         }
       } catch (e: unknown) {
-        await db.emitEvent(flow.id, node.id, 'error', `reconcile: ${e instanceof Error ? e.message : e}`);
+        await db.emitEvent(flow.id, node.id, EVENT_KIND.ERROR, `reconcile: ${e instanceof Error ? e.message : e}`);
       }
     }
   }

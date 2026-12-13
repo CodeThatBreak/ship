@@ -19,7 +19,8 @@ import {
 } from '../../shared/nodeSharedExports';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
-import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EVENT_KIND, RUN_STATUS } from '../../../constants/vocabulary';
+import { NODE_STATUS } from '../../../constants/nodeStatus';
 import type { ConfigField } from '../../../templates/nodeConfig';
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { configString, mcpSourcesOf, mcpSourceConfigFields } from '../../../templates/nodeConfig';
@@ -406,7 +407,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    * `manual` (the fixed recovery ABI — never a bare false).
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return {
         kind: 'manual',
         reason: `the build run ended with ${result.status}. The branch state is re-derived on retry`,
@@ -451,13 +452,13 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
 
   /** Recover an orphaned build from a known branch (reconcile calls this too). */
   async recoverBranch(ctx: FlowCtx, node: NodeRow, branch: string, note: string): Promise<void> {
-    if (node.status !== 'running') return;
+    if (node.status !== NODE_STATUS.RUNNING) return;
     // T05: a superseded recovery must not even start its side effects (flow
     // branch pointer, diff artifact) — the snapshot's attempt must still be
     // the node's current token before anything lands.
     if (node.attemptId != null) {
       const current = await this.node(ctx);
-      if (current.attemptId !== node.attemptId || current.status !== 'running') return;
+      if (current.attemptId !== node.attemptId || current.status !== NODE_STATUS.RUNNING) return;
     }
     await this.support.setFlowBranch(ctx.flow.id, branch);
     ctx.flow.mrBranch = branch;

@@ -5,6 +5,13 @@
  * the wire — this is the UI's closed vocabulary for it, grouped by the field
  * each value belongs to.
  *
+ * Client-safe MIRROR (T36): the server source of truth is
+ * `lib/db/constants/rowStatuses.ts` (mirroring the PG enums), but this
+ * frontend module must not import `lib/` (server-only). The subsets below
+ * must therefore equal the row sets — `FLOW_STATUSES` (flow), `NODE_STATUSES`
+ * (node), `BRANCH_STATUSES` (branch `building`) — enforced by
+ * `tests/architecture/vocabularyCoverage.test.ts`.
+ *
  * - Flow-level: `active` — a flow that is not finished/archived.
  * - Node / branch build statuses: the run-state machine shared by nodes
  *   (`Node.status`, `PlanStepRow.subFlow.nodeStatus`) and MR branches

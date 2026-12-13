@@ -26,6 +26,8 @@ import { ProcessLock } from './locks/processLock';
 import { JOB_KIND } from './jobs/constants/jobVocabulary';
 import { scheduleFireDedupKey } from './jobs/utils/jobDedupKeys';
 import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
+import { COMMENT_STATUS, EVENT_KIND, PIPELINE_STATUS } from '../constants/vocabulary';
+import { NODE_STATUS } from '../constants/nodeStatus';
 import { isRealMrFlow } from '../utils/runMode';
 import { bounceQueuedCopy } from './waits/constants/bounceCopy';
 import type { JobHandlers } from './jobs/types/job';
@@ -327,7 +329,7 @@ export class FlowPoller {
         }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
-        await db.emitEvent(f.id, null, 'error', `poll: ${msg}`);
+        await db.emitEvent(f.id, null, EVENT_KIND.ERROR, `poll: ${msg}`);
       }
     }
     this.pruneCommentCounts(activeFlowIds);
@@ -394,14 +396,14 @@ export class FlowPoller {
     if (!pipe) return;
     const prev = branchName
       ? await db.prisma.event.findFirst({
-          where: { flowId: f.id, type: 'pipeline', data: { path: ['branchName'], equals: branchName } },
+          where: { flowId: f.id, type: EVENT_KIND.PIPELINE, data: { path: ['branchName'], equals: branchName } },
           orderBy: { createdAt: 'desc' },
           select: { data: true },
         })
       : await db.prisma.event.findFirst({
           where: {
             flowId: f.id,
-            type: 'pipeline',
+            type: EVENT_KIND.PIPELINE,
             OR: [
               { data: { path: ['branchName'], equals: Prisma.DbNull } },
               { data: { path: ['branchName'], equals: '' } },
@@ -428,9 +430,9 @@ export class FlowPoller {
           })
         )?.status
       : undefined;
-    if (gateStatus !== 'running') {
+    if (gateStatus !== NODE_STATUS.RUNNING) {
       // stamped with the owning gate node so the feed routes it (§3.3)
-      await db.emitEvent(f.id, null, 'pipeline', `pipeline ${pipe.status}${branchName ? ` (${branchName})` : ''}`, {
+      await db.emitEvent(f.id, null, EVENT_KIND.PIPELINE, `pipeline ${pipe.status}${branchName ? ` (${branchName})` : ''}`, {
         status: pipe.status,
         id: pipe.id,
         branchName: branchName ?? undefined,
@@ -438,7 +440,7 @@ export class FlowPoller {
       });
     }
 
-    if (pipe.status === 'failed' && gateKey) {
+    if (pipe.status === PIPELINE_STATUS.FAILED && gateKey) {
       // the pipeline gate owns fixes — trigger it; the gateway claim (step 06)
       // is the duplicate fence against the webhook path's identical trigger.
       // E-R1: a gateless flow keeps the useful status event above but gets NO
@@ -453,7 +455,7 @@ export class FlowPoller {
     if (!comments) return;
     const newOpen = await flowEngine.ingest.ingestComments(f.id, comments, mrIid);
     const openCount = await db.prisma.comment.count({
-      where: { flowId: f.id, status: 'open', mrIid },
+      where: { flowId: f.id, status: COMMENT_STATUS.OPEN, mrIid },
     });
     if (newOpen > 0 && openCount > 0) {
       // debounce: each new open comment restarts the quiet period on the
@@ -472,7 +474,7 @@ export class FlowPoller {
         await db.emitEvent(
           f.id,
           null,
-          'lifecycle',
+          EVENT_KIND.LIFECYCLE,
           `${openCount} open comment(s)${branchName ? ` (${branchName})` : ''}.` +
             bounceQueuedCopy(
               waitingKey,

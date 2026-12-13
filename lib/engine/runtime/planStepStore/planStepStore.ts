@@ -4,6 +4,7 @@ import { db } from '../../../db/app';
 import type { Prisma } from '@prisma/client';
 import type { QueryExecutor } from '../../../db/database';
 import { NODE_KEYS } from '../../constants/nodeKeys';
+import { PLAN_STEP_STATUS } from '../../constants/vocabulary';
 import { ValidationError } from '../../../errors';
 import type { PlanStepDelegate, PlanStepInput, PlanStepRow } from './types/planStep';
 import { planStepMatchesRefs, unknownPlanStepRefs } from './utils/planStepRefs';
@@ -21,7 +22,7 @@ export class PlanStepStore {
 
   /** Pending steps as a Markdown checklist — injected into the build prompt. */
   async markdown(flowId: string): Promise<string> {
-    const rows = (await this.list(flowId)).filter(s => s.status === 'pending');
+    const rows = (await this.list(flowId)).filter(s => s.status === PLAN_STEP_STATUS.PENDING);
     if (!rows.length) return '';
     return rows.map(s => `- [${s.metaId ?? s.id}] ${s.title}${s.detail ? `: ${s.detail}` : ''}`).join('\n');
   }
@@ -64,7 +65,7 @@ export class PlanStepStore {
         const prev = metaId ? byMetaId.get(metaId) : undefined;
         if (prev) {
           seen.add(prev.id);
-          if (prev.status !== 'done') {
+          if (prev.status !== PLAN_STEP_STATUS.DONE) {
             await tx.planStep.update({
               where: { id: prev.id },
               data: {
@@ -187,7 +188,7 @@ export class PlanStepStore {
       where: { id: stepId, flowId },
       data: {
         status,
-        completedBy: status === 'done' ? (completedBy ?? 'manual') : null,
+        completedBy: status === PLAN_STEP_STATUS.DONE ? (completedBy ?? 'manual') : null,
         updatedAt: new Date(),
       },
     });
@@ -213,7 +214,7 @@ export class PlanStepStore {
     }
     const want = new Set(refs);
     const done: string[] = [];
-    for (const s of rows.filter(row => row.status !== 'done')) {
+    for (const s of rows.filter(row => row.status !== PLAN_STEP_STATUS.DONE)) {
       if (planStepMatchesRefs(s, want)) {
         await this.setStatus(flowId, s.id, 'done', NODE_KEYS.BUILD);
         done.push(s.title);

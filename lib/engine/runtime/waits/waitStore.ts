@@ -4,6 +4,7 @@ import { TRIGGER_SOURCE } from '../triggers/constants/triggerSources';
 import { db } from '../../../db/app';
 import { NotFoundError, ValidationError } from '../../../errors';
 import { NODE_KEYS } from '../../constants/nodeKeys';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import { nodeRegistry } from '../../nodes/registry';
 import { appLayerConfig, configNumber, mergeConfigLayers } from '../../templates/nodeConfig';
 import { templateStore } from '../../templates/templateStore';
@@ -107,7 +108,7 @@ export class WaitStore {
     minutes: number | null
   ): Promise<void> {
     const nodeStatus = await this.host.nodeStatus(flowId, nodeKey);
-    if (nodeStatus !== 'pending') return;
+    if (nodeStatus !== NODE_STATUS.PENDING) return;
     const hook = wait === 'webhook' ? await hookStore.ensureForNode(flowId, nodeKey) : undefined;
     const patch: Record<string, unknown> = {};
     if (wait === 'timer' || wait === 'comments') {
@@ -141,7 +142,7 @@ export class WaitStore {
     for (const spec of g.nodes) {
       if (spec.trigger.type !== 'debounced' || spec.trigger.waitFor !== 'comments') continue;
       if (g.edges.some(e => e.kind === 'next' && e.to === spec.key)) continue;
-      if ((await this.host.nodeStatus(flowId, spec.key)) !== 'pending') continue;
+      if ((await this.host.nodeStatus(flowId, spec.key)) !== NODE_STATUS.PENDING) continue;
       await this.armNodeWait(flowId, spec.key, 'comments', await this.debounceMinutesForNode(flowId, spec.key, spec));
     }
   }
@@ -225,7 +226,7 @@ export class WaitStore {
     if (spec?.trigger.waitFor !== 'webhook') {
       throw new ValidationError(`${nodeKey} is not waiting on a webhook`);
     }
-    if (node.status !== 'waiting') {
+    if (node.status !== NODE_STATUS.WAITING) {
       // a concurrent delivery already resumed it — the delivery is done
       return;
     }

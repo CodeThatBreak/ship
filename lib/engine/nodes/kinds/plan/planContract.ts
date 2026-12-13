@@ -11,6 +11,7 @@ import type { AgentRunner } from '../../../harness/harnessExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { NodeRow } from '../../../../db/rows';
 import { FLOW_STATUS } from '../../../../../constants/flow';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import { PlanApplyRefusedError } from './planApplyRefusedError';
 import { planBodyDiverged } from './utils/planBodyDiverged';
 import { planOutcome, readRunModel } from './utils/planOutcome';
@@ -270,7 +271,7 @@ export class PlanOutputContract {
     result: AgentRunResult,
     input: PlanInput
   ): Promise<RunOutcome | null> {
-    if (result.status !== 'finished') return null;
+    if (result.status !== RUN_STATUS.FINISHED) return null;
     const turnKind = input.planTurnKind;
     if (!turnKind) return null;
 

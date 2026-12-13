@@ -2,6 +2,7 @@ import 'server-only';
 
 import { db } from '../../../../db/app';
 import { templateStore } from '../../../templates/templateStore';
+import { NODE_STATUS } from '../../../constants/nodeStatus';
 
 /**
  * The failed upstream of a node, if any (step 03, target-architecture §9:
@@ -19,6 +20,6 @@ export const deadUpstreamKey = async (flowId: string, nodeKey: string): Promise<
     where: { flowId, nodeKey: { in: sources } },
     select: { nodeKey: true, status: true },
   });
-  const dead = rows.find(r => r.status === 'failed');
+  const dead = rows.find(r => r.status === NODE_STATUS.FAILED);
   return dead?.nodeKey ?? null;
 };

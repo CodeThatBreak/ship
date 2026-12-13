@@ -16,6 +16,7 @@ import {
 } from '../../shared/nodeSharedExports';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { configString, mcpSourcesOf } from '../../../templates/nodeConfig';
@@ -439,7 +440,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
   }
 
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the plan run ended with ${result.status}` };
     }
 

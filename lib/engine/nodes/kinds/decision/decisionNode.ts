@@ -11,6 +11,7 @@ import { buildFlowContext } from '../../../context/flowVariables';
 import { evalJsonata, jsonataTruthy } from '@/lib/jsonata/eval';
 import { mcpSourceConfigFields } from '../../../templates/nodeConfig';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import { DecisionDefSchema, type DecisionDef } from '../../schemas/declarativeSchemas';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
 import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
@@ -332,7 +333,7 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
    * the parse failure as the reason (never a throw — the fixed recovery
    * ABI). */
   override async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the decision run ended with ${result.status}. Decision runs are re-runnable` };
     }
     const cfg = this.runConfig(await this.nodeConfig(ctx));

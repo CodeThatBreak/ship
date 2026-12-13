@@ -2,6 +2,7 @@ import 'server-only';
 
 import { db } from '../../../db/app';
 import { NODE_STATUS } from '../../constants/nodeStatus';
+import { PLAN_STEP_STATUS } from '../../constants/vocabulary';
 import { NODE_KEYS } from '../../constants/nodeKeys';
 import { GATE_PROGRESS_ARTIFACT } from '../../nodes/kinds/pipeline/constants/waiting';
 import { GateProgressSchema } from '../../nodes/kinds/pipeline/schema';
@@ -62,7 +63,7 @@ export class ReadFlowStateTool implements AgentToolExecutor {
   /** Open checklist steps — the same "not done" filter `finalizeBuild` gates on. */
   private async openSteps(flowId: string) {
     return (await this.planSteps.list(flowId))
-      .filter(s => s.status !== 'done')
+      .filter(s => s.status !== PLAN_STEP_STATUS.DONE)
       .map(s => ({ id: s.metaId ?? s.id, rowId: s.id, title: s.title, detail: s.detail, status: s.status }));
   }
 

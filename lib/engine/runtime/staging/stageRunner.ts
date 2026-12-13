@@ -235,7 +235,7 @@ export class StageRunner {
     opts: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource } = {}
   ): Promise<void> {
     const status = await this.host.nodeStatus(flowId, nodeKey);
-    if (opts.resumeWaiting ? status !== 'waiting' : status !== 'pending') return;
+    if (opts.resumeWaiting ? status !== NODE_STATUS.WAITING : status !== NODE_STATUS.PENDING) return;
     const spec = (await this.graph(flowId))?.byKey.get(nodeKey);
     const tt = spec?.trigger.type ?? 'auto';
     const wait = spec?.trigger.waitFor;

@@ -12,6 +12,7 @@ import type { NodeCapabilities } from './capabilities';
 import type { ConfigField } from '../../templates/nodeConfig';
 import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../../templates/nodeConfig';
 import { NODE_RUN_STATUS } from '../../../../constants/flow';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import { NODE_DEFINITION_BRAND } from './nodeDefinitionGuard';
 import { RunSupersededError } from '../../errors/runSupersededError';
 import type { RecoveryResult } from './types/recovery';
@@ -378,7 +379,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     const fence = opts?.unfenced !== true && attemptId != null;
     if (fence && node.attemptId !== attemptId) {
       throw new RunSupersededError(node.id, node.status, attemptId);
-    } else if (opts?.fenceSuperseded && !fence && node.status !== 'running') {
+    } else if (opts?.fenceSuperseded && !fence && node.status !== NODE_STATUS.RUNNING) {
       throw new RunSupersededError(node.id, node.status, 'applyOutcome');
     }
     // the durable input hold (agent-converse-input-wait §3.3, Invariants 7/F2):

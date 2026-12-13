@@ -1,6 +1,9 @@
 /**
- * Flow feed event types the UI compares against (§2.7). Mirrors the engine's
- * `EVENT_KIND` vocabulary without importing server-only modules.
+ * Flow feed event types the UI compares against (§2.7). Client-safe mirror
+ * of the engine's `EVENT_KIND` vocabulary (`lib/engine/constants/vocabulary.ts`)
+ * — this module cannot import `lib/` (server-only), so
+ * `tests/architecture/vocabularyCoverage.test.ts` enforces value-set
+ * equality with `EVENT_KIND` (T36).
  */
 export const FLOW_EVENT_TYPE = {
   LIFECYCLE: 'lifecycle',
@@ -10,6 +13,8 @@ export const FLOW_EVENT_TYPE = {
   LOG: 'log',
   ASSISTANT: 'assistant',
   TOOL: 'tool',
+  /** the agent's thinking stream — grouped with assistant/status in the feed */
+  THINKING: 'thinking',
   STATUS: 'status',
   /** the node's materialized input missed its declared upstream needs (step 04) */
   INPUT_CONTRACT_VIOLATION: 'input_contract_violation',
@@ -23,6 +28,12 @@ export const FLOW_EVENT_TYPE = {
   AGENT_REPORTED: 'agent_reported',
   /** a trigger lost the atomic claim — the node was already running (step 06) */
   SKIPPED_DUPLICATE_TRIGGER: 'skipped_duplicate_trigger',
+  /** the agent answered with the standard reply envelope (agent-converse-input-wait §3.2) */
+  AGENT_REPLIED: 'agent_replied',
+  /** the running agent failed its own node via `report_failure` (step 08) */
+  AGENT_REPORTED_FAILURE: 'agent_reported_failure',
+  /** a loop edge spent its whole iteration budget (T08) */
+  LOOP_CAP_EXCEEDED: 'loop_cap_exceeded',
   /** a not-yet-started node's config snapshot was edited in-flow (task 05) —
    *  `data.changedKeys` names what the edit touched */
   CONFIG_UPDATED: 'config_updated',

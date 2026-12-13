@@ -32,6 +32,7 @@ import {
 import { buildDiscussionPosition } from './diffCommentPosition';
 
 import { maskToken } from '../../maskToken';
+import { PIPELINE_STATUS } from '../../engine/constants/vocabulary';
 
 const normalizeCloneUrl = (repoUrl: string): string => {
   const trimmed = repoUrl.trim();
@@ -123,7 +124,7 @@ function mapJobs(jobs: { id: number; name: string; status: string; when?: string
     name: j.name,
     status: j.status,
     // playable = waiting for a human to press "play" (status manual, not when:never)
-    manual: j.status === 'manual' && j.when !== 'never',
+    manual: j.status === PIPELINE_STATUS.MANUAL && j.when !== 'never',
   }));
 }
 

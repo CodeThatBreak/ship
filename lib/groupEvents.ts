@@ -17,7 +17,7 @@
  */
 
 import { EVENT_CODE } from '@/constants/eventCodes';
-import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, type ActivityGroup } from '@/constants/events';
+import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, FLOW_EVENT_TYPE, type ActivityGroup } from '@/constants/events';
 
 export interface FeedEvent {
   id: string;
@@ -67,7 +67,9 @@ export interface ToolCall {
 
 export interface FeedGroup {
   key: string;
-  kind: 'thinking' | 'assistant' | 'status';
+  // Derived from the FLOW_EVENT_TYPE mirror of EVENT_KIND (T36) — the feed
+  // coalesces exactly these three stream kinds.
+  kind: typeof FLOW_EVENT_TYPE.THINKING | typeof FLOW_EVENT_TYPE.ASSISTANT | typeof FLOW_EVENT_TYPE.STATUS;
   text: string; // joined
   events: FeedEvent[];
   lastAt: string;
@@ -112,7 +114,7 @@ export class EventGrouper {
   }
 
   private isStreamType(t: string): boolean {
-    return t === 'thinking' || t === 'assistant' || t === 'status';
+    return t === FLOW_EVENT_TYPE.THINKING || t === FLOW_EVENT_TYPE.ASSISTANT || t === FLOW_EVENT_TYPE.STATUS;
   }
 
   /** Best-effort run identity for an event row. */
@@ -182,7 +184,7 @@ export class EventGrouper {
       const startMatch =
         e.code === EVENT_CODE.AGENT_RUN_STARTED ||
         // legacy: pre-code rows only
-        (e.code == null && e.type === 'lifecycle' && /started/.test(e.message ?? ''));
+        (e.code == null && e.type === FLOW_EVENT_TYPE.LIFECYCLE && /started/.test(e.message ?? ''));
       if (startMatch && runId) {
         closeCurrent();
         const section: RunSection = {
@@ -209,7 +211,7 @@ export class EventGrouper {
         // close through the separate error branch below.
         const finishMatch =
           e.code === EVENT_CODE.AGENT_RUN_FINISHED ||
-          (e.code == null && e.type === 'lifecycle' && /finished/.test(e.message ?? ''));
+          (e.code == null && e.type === FLOW_EVENT_TYPE.LIFECYCLE && /finished/.test(e.message ?? ''));
         if (finishMatch) {
           current.active = false;
           current.finished = {
@@ -221,7 +223,7 @@ export class EventGrouper {
           };
           closeCurrent();
           current = null;
-        } else if (e.type === 'error') {
+        } else if (e.type === FLOW_EVENT_TYPE.ERROR) {
           current.active = false;
           closeCurrent();
           current = null;
@@ -297,7 +299,7 @@ export class EventGrouper {
         last.group.kind === e.type &&
         ts - Date.parse(last.group.lastAt) < EventGrouper.GAP_MS
       ) {
-        last.group.text += e.type === 'status' ? `\n${e.message}` : (e.message ?? '');
+        last.group.text += e.type === FLOW_EVENT_TYPE.STATUS ? `\n${e.message}` : (e.message ?? '');
         last.group.events.push(e);
         last.group.lastAt = e.createdAt;
       } else {
@@ -314,7 +316,7 @@ export class EventGrouper {
       }
       return;
     }
-    if (e.type === 'tool') {
+    if (e.type === FLOW_EVENT_TYPE.TOOL) {
       const callIdRaw = d.callId ?? d.call_id;
       const callId = eventString(callIdRaw);
       if (callId) {

@@ -1,5 +1,14 @@
 import 'server-only';
 
+import {
+  ARTIFACT_STATUSES,
+  BRANCH_STATUSES,
+  COMMENT_STATUSES,
+  PLAN_STEP_STATUSES,
+  RUN_STATUSES,
+  upperKeyedStatus,
+} from '../../db/constants/rowStatuses';
+
 /** Feed event `type` column and `db.emitEvent` first-class kinds. */
 export const EVENT_KIND = {
   LIFECYCLE: 'lifecycle',
@@ -9,6 +18,9 @@ export const EVENT_KIND = {
   LOG: 'log',
   ASSISTANT: 'assistant',
   TOOL: 'tool',
+  /** the agent's thinking stream (recovery re-attach + stream buffers emit
+   *  it; the feed groups it with assistant/status — T36) */
+  THINKING: 'thinking',
   STATUS: 'status',
   /** stage start refused: the materialized input missed the node's `consumes`
    *  / `input_map` targets (step 04, Invariant 5) */
@@ -53,13 +65,12 @@ export const EVENT_KIND = {
 
 export type EventKind = (typeof EVENT_KIND)[keyof typeof EVENT_KIND];
 
-/** Agent port / `runs.status` terminal vocabulary. */
-export const RUN_STATUS = {
-  RUNNING: 'running',
-  FINISHED: 'finished',
-  ERROR: 'error',
-  CANCELLED: 'cancelled',
-} as const;
+/**
+ * Agent port / `runs.status` terminal vocabulary — DERIVED from
+ * `RUN_STATUSES` (`lib/db/constants/rowStatuses.ts`, the single source of
+ * truth mirroring the PG `run_status` enum; T36). Do not re-declare values.
+ */
+export const RUN_STATUS = upperKeyedStatus(RUN_STATUSES);
 
 export type RunStatus = (typeof RUN_STATUS)[keyof typeof RUN_STATUS];
 
@@ -68,10 +79,30 @@ export const RUN_AGENT_REF = {
   PENDING: 'pending',
 } as const;
 
-/** GitLab (or host) pipeline states referenced by the pipeline node. */
+/**
+ * GitLab (or host) pipeline/job states — an EXTERNAL vocabulary (no PG
+ * enum), declared once here (T36). The full set actually observed by the
+ * gate loop / poller / comment ingestor / git-host adapter: the in-flight
+ * states the gate keeps waiting on (`created` … `running`), the terminal
+ * states it acts on (`success`/`failed`/`canceled`/`skipped`), and the
+ * drive-forward states (`manual`/`blocked` — also the HostJob `manual`
+ * play state in the git-host adapter).
+ */
 export const PIPELINE_STATUS = {
+  CREATED: 'created',
+  WAITING_FOR_RESOURCE: 'waiting_for_resource',
+  PREPARING: 'preparing',
+  PENDING: 'pending',
+  RUNNING: 'running',
+  SUCCESS: 'success',
+  FAILED: 'failed',
   CANCELED: 'canceled',
+  SKIPPED: 'skipped',
+  MANUAL: 'manual',
+  BLOCKED: 'blocked',
 } as const;
+
+export type PipelineStatus = (typeof PIPELINE_STATUS)[keyof typeof PIPELINE_STATUS];
 
 /** Artifact row `kind` values the engine writes. */
 export const ARTIFACT_KIND = {
@@ -109,17 +140,19 @@ export const ARTIFACT_KIND = {
   LOOP_ITERATIONS: 'loop_iterations',
 } as const;
 
-export const ARTIFACT_STATUS = {
-  DRAFT: 'draft',
-  APPROVED: 'approved',
-  SUPERSEDED: 'superseded',
-} as const;
+/** Derived from `ARTIFACT_STATUSES` (rowStatuses — PG `artifact_status`). */
+export const ARTIFACT_STATUS = upperKeyedStatus(ARTIFACT_STATUSES);
 
-/** MR comment row status. */
-export const COMMENT_STATUS = {
-  OPEN: 'open',
-  RESOLVED: 'resolved',
-} as const;
+/** MR comment row status — derived from `COMMENT_STATUSES` (rowStatuses —
+ *  PG `comment_status`); includes `RESOLVING`/`WONTFIX`, which the previous
+ *  hand-declared set omitted (T36). */
+export const COMMENT_STATUS = upperKeyedStatus(COMMENT_STATUSES);
+
+/** Plan-step row status — derived from `PLAN_STEP_STATUSES`. */
+export const PLAN_STEP_STATUS = upperKeyedStatus(PLAN_STEP_STATUSES);
+
+/** Branch row status — derived from `BRANCH_STATUSES` (PG `branch_status`). */
+export const BRANCH_STATUS = upperKeyedStatus(BRANCH_STATUSES);
 
 /** The `comments.resolved_by` value the engine's own comment effects stamp —
  *  the `commentStore.ingest` guard keys off it to never re-open agent-closed

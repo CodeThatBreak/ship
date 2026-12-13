@@ -6,6 +6,7 @@ import { NODE_KEYS } from '../constants/nodeKeys';
 import { NotFoundError, ValidationError } from '../../errors';
 import { parseRow } from '@/lib/db/ormRowHelpers';
 import { TRIGGER_SOURCE } from '../runtime/triggers/constants/triggerSources';
+import { NODE_STATUS } from '../constants/nodeStatus';
 import type { TransitionKey } from '../runtime/transitions/types/transitions';
 import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
 import { NodeDefinition } from '../nodes/shared/nodeDefinition';
@@ -59,7 +60,7 @@ export class FlowManualRunService {
     // skipping typed — the API-level done re-run (the verify panel itself
     // uses the preview door below, which never re-runs).
     const claimKey: TransitionKey =
-      node.status === 'failed' && def.isEntry ? 'retry' : node.status === 'done' ? 'manualStage' : 'runFromPending';
+      node.status === NODE_STATUS.FAILED && def.isEntry ? 'retry' : node.status === NODE_STATUS.DONE ? 'manualStage' : 'runFromPending';
     const result = await this.host.claimTrigger({
       flowId,
       nodeKey,
@@ -117,7 +118,7 @@ export class FlowManualRunService {
     const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
     if (!node) throw new NotFoundError('node', nodeKey);
-    if (node.status === 'running' || node.status === 'waiting') {
+    if (node.status === NODE_STATUS.RUNNING || node.status === NODE_STATUS.WAITING) {
       throw new ValidationError(`node ${nodeKey} is ${node.status} — its run owns the sandbox already`);
     }
     const graph = await this.host.graph(flowId);
@@ -145,7 +146,7 @@ export class FlowManualRunService {
     const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
     if (!node) throw new NotFoundError('node', nodeKey);
-    if (node.status === 'running' || node.status === 'waiting') {
+    if (node.status === NODE_STATUS.RUNNING || node.status === NODE_STATUS.WAITING) {
       throw new ValidationError(`node ${nodeKey} is ${node.status} — its run owns the sandbox already; stop preview refused`);
     }
     const ctx = await this.host.ctx(flowId);

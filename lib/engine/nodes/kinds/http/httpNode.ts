@@ -15,7 +15,7 @@ import { resolveSecretContext } from '../agent/secretRefs';
 import { HTTP_TIMEOUT_MS_DEFAULT } from '../../../constants/declarative';
 import { settingsService } from '@/lib/settings/settingsService';
 import { guardedRequest } from '../../../../net/ssrfGuard';
-import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EVENT_KIND, RUN_STATUS } from '../../../constants/vocabulary';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { HttpDefaultOutput, HttpFreeOutput, HttpRunInput } from './schema';
 import { redactResponseBody } from './utils/redactResponseBody';
@@ -127,7 +127,7 @@ export class HttpTemplateNode extends DeclarativeNode<HttpDef> {
    *  manual (the fixed recovery ABI), the retry re-runs the call. */
   async recover(_ctx: FlowCtx, _node: NodeRow, result: AgentRunResult, _note: string): Promise<RecoveryResult> {
     void _note;
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the http run ended with ${result.status}` };
     }
     return {

@@ -1,5 +1,7 @@
 import 'server-only';
 
+import { JOB_KINDS, JOB_STATUSES, upperKeyedStatus } from '../../../../db/constants/rowStatuses';
+
 /**
  * The `jobs` table vocabulary (engine overhaul step 03, Invariant 7 —
  * target-architecture §3). Every kind here must have a dispatcher registered
@@ -27,15 +29,8 @@ import 'server-only';
  *    start is retried (and finally surfaced as a failed job) instead of
  *    leaving entry nodes `pending` forever
  */
-export const JOB_KIND = {
-  WEBHOOK_DELIVERY: 'webhook_delivery',
-  SCHEDULE_FIRE: 'schedule_fire',
-  WAIT_FIRE: 'wait_fire',
-  CANCEL: 'cancel',
-  MR_CREATE: 'mr_create',
-  EDGE_ADVANCE: 'edge_advance',
-  FLOW_START: 'flow_start',
-} as const;
+/** Derived from `JOB_KINDS` (rowStatuses — PG `job_kind`; T36). */
+export const JOB_KIND = upperKeyedStatus(JOB_KINDS);
 
 /**
  * What an `edge_advance` job re-drives (T06): the raw follow-on each journal
@@ -54,12 +49,8 @@ export type EdgeAdvanceMode = (typeof EDGE_ADVANCE_MODE)[keyof typeof EDGE_ADVAN
 
 export type JobKind = (typeof JOB_KIND)[keyof typeof JOB_KIND];
 
-export const JOB_STATUS = {
-  QUEUED: 'queued',
-  CLAIMED: 'claimed',
-  DONE: 'done',
-  FAILED: 'failed',
-} as const;
+/** Derived from `JOB_STATUSES` (rowStatuses — PG `job_status`; T36). */
+export const JOB_STATUS = upperKeyedStatus(JOB_STATUSES);
 
 export type JobStatus = (typeof JOB_STATUS)[keyof typeof JOB_STATUS];
 

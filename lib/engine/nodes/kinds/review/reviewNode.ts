@@ -11,6 +11,7 @@ import {
   type GitHostService,
 } from '../../../ports/gitHost';
 import { prompts } from '../../../prompts/promptLibrary';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import { untrustedData } from '../../../prompts/untrustedData';
 import { REVIEW_DIFF_CAP } from '../../../prompts/caps';
 import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from './reviewPromptContext';
@@ -525,7 +526,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
    * plain note on recovery — a documented residual, not exactly-once.
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the review run ended with ${result.status}` };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.

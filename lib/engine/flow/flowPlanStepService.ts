@@ -3,6 +3,8 @@ import 'server-only';
 import { db } from '../../db/app';
 import { NODE_KEYS } from '../constants/nodeKeys';
 import { NODE_STATUS } from '../constants/nodeStatus';
+import { PLAN_STEP_STATUS } from '../constants/vocabulary';
+import type { PlanStepStatus } from '../../db/constants/rowStatuses';
 import { planSteps } from '../runtime/planStepStore';
 import type { PlanStepInput } from '../runtime/planStepStore/types/planStep';
 import type { FlowPlanStepHost } from './types/flowPlanStepHost';
@@ -66,8 +68,8 @@ export class FlowPlanStepService {
   }
 
   /** Toggle one step done/pending. */
-  async setPlanStepStatus(flowId: string, stepId: string, status: 'pending' | 'done'): Promise<void> {
-    if (status !== 'pending' && status !== 'done') throw new Error('status must be pending|done');
+  async setPlanStepStatus(flowId: string, stepId: string, status: PlanStepStatus): Promise<void> {
+    if (status !== PLAN_STEP_STATUS.PENDING && status !== PLAN_STEP_STATUS.DONE) throw new Error('status must be pending|done');
     if (!(await planSteps.setStatus(flowId, stepId, status, 'manual'))) throw new Error('step not found');
     await this.touch(flowId);
   }

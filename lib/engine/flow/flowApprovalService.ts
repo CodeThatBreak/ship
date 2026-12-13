@@ -96,7 +96,7 @@ export class FlowApprovalService {
    */
   async chooseNode(flowId: string, nodeKey: string, chosen: string[], rationale?: string): Promise<void> {
     const node = await this.nodeOf(flowId, nodeKey);
-    if (node.status !== 'awaiting_approval') {
+    if (node.status !== NODE_STATUS.AWAITING_APPROVAL) {
       throw new ConflictError(`${nodeKey} is not waiting for a branch choice`);
     }
     const def = await this.host.defOf(flowId, nodeKey);

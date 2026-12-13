@@ -2,6 +2,9 @@ import 'server-only';
 
 import type { NodeRow } from '../../../../db/rows';
 import { PIPELINE_WATCH_MODE_LABEL } from '@/modules/pipelineConfig/constants/pipelineConfig';
+import { NODE_RUN_STATUS } from '@/constants/flow';
+import { EVENT_KIND, PIPELINE_STATUS } from '../../../constants/vocabulary';
+import { NODE_STATUS } from '../../../constants/nodeStatus';
 import { gitHostRegistry, type GitHostResolver, type HostJob, type Pipeline } from '../../../ports/gitHost';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { FlowCtx, RunOutcome } from '../../shared/nodeSharedExports';
@@ -135,7 +138,7 @@ export class GateWaitLoop {
       // typed supersede (T16): BgRunner/StageRunner swallow
       // RunSupersededError quietly — a plain Error would emit a red error
       // and failFromRunning a node someone else already cancelled/retried
-      if (statusNow !== 'running') {
+      if (statusNow !== NODE_STATUS.RUNNING) {
         throw new RunSupersededError(node.id, statusNow ?? 'unknown', node.attemptId ?? node.id);
       }
       if (node.attemptId != null && (await this.support.nodeAttemptId(node.id)) !== node.attemptId) {
@@ -233,7 +236,7 @@ export class GateWaitLoop {
         if (
           inFixGrace ||
           headLookup.kind === 'stale' ||
-          (pipe.status === 'failed' && progress.fixes < maxFixAttempts)
+          (pipe.status === PIPELINE_STATUS.FAILED && progress.fixes < maxFixAttempts)
         ) {
           pipe = null;
           progress.watchedId = null;
@@ -247,7 +250,7 @@ export class GateWaitLoop {
         const seen = `${pipe.id}:${pipe.status}`;
         if (seen !== progress.lastSeen) {
           progress.lastSeen = seen;
-          await this.support.emit(ctx.flow.id, node.id, 'pipeline', `pipeline #${pipe.id}: ${pipe.status}`, {
+          await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.PIPELINE, `pipeline #${pipe.id}: ${pipe.status}`, {
             status: pipe.status,
             id: pipe.id,
             branchName: input.branchName ?? undefined,
@@ -255,9 +258,9 @@ export class GateWaitLoop {
           await this.persist(ctx, node, progress);
         }
 
-        if (pipe.status === 'success') {
+        if (pipe.status === PIPELINE_STATUS.SUCCESS) {
           return await finishTerminal({
-            status: 'done',
+            status: NODE_RUN_STATUS.DONE,
             output: {
               pipelineId: pipe.id,
               status: pipe.status,
@@ -270,7 +273,7 @@ export class GateWaitLoop {
           });
         }
 
-        if (pipe.status === 'failed') {
+        if (pipe.status === PIPELINE_STATUS.FAILED) {
           if (watchMode) {
             // E2: a red head is recorded, never fixed — the chain continues (§E)
             const msg = `pipeline #${pipe.id} failed. ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
@@ -285,7 +288,7 @@ export class GateWaitLoop {
           if (progress.fixes >= maxFixAttempts) {
             const msg = `pipeline #${pipe.id} still failing after ${maxFixAttempts} fix run(s). Fix manually or retry`;
             return await finishTerminal({
-              status: 'failed',
+              status: NODE_RUN_STATUS.FAILED,
               output: {
                 pipelineId: pipe.id,
                 status: pipe.status,
@@ -321,7 +324,7 @@ export class GateWaitLoop {
           }
         }
 
-        if (pipe.status === 'canceled' || pipe.status === 'skipped') {
+        if (pipe.status === PIPELINE_STATUS.CANCELED || pipe.status === PIPELINE_STATUS.SKIPPED) {
           if (watchMode) {
             // E3: canceled/skipped is recorded the same way — done, watchOnly (§E)
             const msg = `pipeline #${pipe.id} was ${pipe.status}. ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
@@ -329,7 +332,7 @@ export class GateWaitLoop {
           }
           const msg = `pipeline #${pipe.id} was ${pipe.status}. Retry the pipeline node after starting a new pipeline`;
           return await finishTerminal({
-            status: 'failed',
+            status: NODE_RUN_STATUS.FAILED,
             output: {
               pipelineId: pipe.id,
               status: pipe.status,
@@ -344,7 +347,7 @@ export class GateWaitLoop {
 
         // created | waiting_for_resource | preparing | pending | running → keep waiting
         // manual | blocked → drive it forward by playing manual jobs (bounded)
-        if (pipe.status === 'manual' || pipe.status === 'blocked') {
+        if (pipe.status === PIPELINE_STATUS.MANUAL || pipe.status === PIPELINE_STATUS.BLOCKED) {
           const key = String(pipe.id);
           const state = progress.manualPlays[key] ?? { plays: 0, warned: false };
           if (configBool(config, 'play_manual_jobs', true) && state.plays < MAX_MANUAL_PLAYS) {
@@ -414,7 +417,7 @@ export class GateWaitLoop {
     }
     const msg = `timed out waiting for the pipeline on ${mrBranch ?? 'the MR'}. Retry the pipeline node`;
     return {
-      status: 'failed',
+      status: NODE_RUN_STATUS.FAILED,
       output: {
         pipelineId: watched,
         status: seenStatus,
@@ -484,7 +487,7 @@ export class GateWaitLoop {
         await this.support.emit(
           ctx.flow.id,
           nodeId,
-          'error',
+          EVENT_KIND.ERROR,
           `could not trigger a pipeline: ${errMsg(e1)}. Start it manually from the git host`
         );
         return null;
@@ -497,7 +500,7 @@ export class GateWaitLoop {
         await this.support.emit(
           ctx.flow.id,
           nodeId,
-          'error',
+          EVENT_KIND.ERROR,
           `could not trigger a pipeline via the git host API: ${errMsg(e2)}. Start it manually from the git host or check the project's CI rules`
         );
         return null;

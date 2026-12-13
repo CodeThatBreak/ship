@@ -10,7 +10,7 @@ import type { RecoveryResult } from '../../shared/types/recovery';
 import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
 import { DeclarativeNode } from '../../shared/declarativeNode';
 import { ScriptDefSchema, type ScriptDef } from '../../schemas/declarativeSchemas';
-import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EVENT_KIND, RUN_STATUS } from '../../../constants/vocabulary';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { OutputContractError } from '../../../errors/outputContractError';
 import { worktreeManager } from '../../../runtime/worktreeLifecycle';
@@ -132,7 +132,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
    * script must re-run (manual, with the reason the trail shows). */
   async recover(_ctx: FlowCtx, _node: NodeRow, result: AgentRunResult, _note: string): Promise<RecoveryResult> {
     void _note;
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the script run ended with ${result.status}` };
     }
     return { kind: 'manual', reason: "a finished script run's output is not persisted. Retry re-runs the script" };

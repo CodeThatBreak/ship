@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { EVENT_KIND } from '../../constants/vocabulary';
+import { EVENT_KIND, PLAN_STEP_STATUS } from '../../constants/vocabulary';
 import { AGENT_API_COMPLETED_BY, AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../constants/agentTools';
 import type { AgentToolAuth, AgentToolCall, AgentToolExecutor } from '../types/tools';
 import type { PlanStepStore } from '../../runtime/planStepStore/planStepStore';
@@ -39,7 +39,7 @@ export class ClaimChecklistProgressTool implements AgentToolExecutor {
     const want = new Set(refs);
     const matches = (s: { id: string; metaId: string | null }): boolean => planStepMatchesRefs(s, want);
     const claimed: string[] = [];
-    for (const step of rows.filter(s => s.status !== 'done' && matches(s))) {
+    for (const step of rows.filter(s => s.status !== PLAN_STEP_STATUS.DONE && matches(s))) {
       const applied = await this.planSteps.setStatus(auth.flowId, step.id, 'done', AGENT_API_COMPLETED_BY);
       if (applied) claimed.push(step.metaId ?? step.id);
     }

@@ -7,7 +7,8 @@ import { flowEngine } from '../../flowEngine';
 import { agentPortRegistry } from '../../ports/agentPort';
 import { flowCtxHelper, type FlowCtx } from '../../nodes/shared/nodeSharedExports';
 import type { NodeSupport } from '../../nodes/shared/nodeSupport';
-import { RUN_STATUS } from '../../constants/vocabulary';
+import { EVENT_KIND, RUN_STATUS } from '../../constants/vocabulary';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import { RUN_MODE } from '../../../../constants/execution';
 import { RunSupersededError } from '../../errors/runSupersededError';
 import type { RecoveryResult } from '../../nodes/shared/types/recovery';
@@ -50,7 +51,7 @@ export class RecoveryDriver {
   async recover(flow: FlowRow, node: { id: string; nodeKey: string }): Promise<void> {
     try {
       const full = await this.support.nodeByKey(flow.id, node.nodeKey);
-      if (full.status !== 'running') return; // a concurrent pass already moved it
+      if (full.status !== NODE_STATUS.RUNNING) return; // a concurrent pass already moved it
       await this.recoverNode(flow, full);
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -98,8 +99,9 @@ export class RecoveryDriver {
     return (
       await db.prisma.$queryRawUnsafe<{ agentRef: string; runRef: string; leaseLive: boolean }[]>(
         `SELECT agent_ref AS "agentRef", run_ref AS "runRef", (lease_until > now()) AS "leaseLive"
-       FROM runs WHERE node_id=$1 AND status='running' ORDER BY created_at DESC LIMIT 1`,
-        nodeId
+       FROM runs WHERE node_id=$1 AND status=$2 ORDER BY created_at DESC LIMIT 1`,
+        nodeId,
+        RUN_STATUS.RUNNING
       )
     )[0];
   }
@@ -162,13 +164,13 @@ export class RecoveryDriver {
     await db.emitEvent(
       flowCtx.id,
       node.id,
-      'lifecycle',
+      EVENT_KIND.LIFECYCLE,
       `server restarted. Re-attached to the agent session; the ${node.nodeKey} turn had finished, recovering`
     );
     await this.completeNodeFromResult(
       ctx,
       node,
-      { id: runRow.runRef, status: 'finished', result: probe.text },
+      { id: runRow.runRef, status: RUN_STATUS.FINISHED, result: probe.text },
       'recovered from the persisted agent session after server restart'
     );
   }
@@ -197,7 +199,7 @@ export class RecoveryDriver {
       await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, query.error.message, node.attemptId);
       return;
     }
-    const TERMINAL = ['finished', 'error', 'cancelled'];
+    const TERMINAL: readonly string[] = [RUN_STATUS.FINISHED, RUN_STATUS.ERROR, RUN_STATUS.CANCELLED];
     if (query.state === 'terminal' && TERMINAL.includes(query.result.status)) {
       await this.completeNodeFromResult(ctx, node, query.result, 'reconciled from the git/agent API');
       return;
@@ -209,7 +211,7 @@ export class RecoveryDriver {
     await db.emitEvent(
       flowCtx.id,
       node.id,
-      'lifecycle',
+      EVENT_KIND.LIFECYCLE,
       `re-attached to ${node.nodeKey} run on the agent runtime (server restarted)`
     );
     void (async () => {
@@ -217,11 +219,11 @@ export class RecoveryDriver {
         const final = await port.stream(
           { agentId: runRow.agentRef, runId: runRow.runRef },
           {
-            onStatus: s => this.emitStreamEvent(flowCtx.id, node.id, 'status', `run ${s}`),
-            onAssistant: t => this.emitStreamEvent(flowCtx.id, node.id, 'assistant', t),
-            onThinking: t => this.emitStreamEvent(flowCtx.id, node.id, 'thinking', t.slice(0, 500)),
+            onStatus: s => this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.STATUS, `run ${s}`),
+            onAssistant: t => this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.ASSISTANT, t),
+            onThinking: t => this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.THINKING, t.slice(0, 500)),
             onTool: (name, status, args) =>
-              this.emitStreamEvent(flowCtx.id, node.id, 'tool', `${name}: ${status}`, {
+              this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.TOOL, `${name}: ${status}`, {
                 args: JSON.stringify(args ?? {}).slice(0, 300),
               }),
           }
@@ -275,12 +277,12 @@ export class RecoveryDriver {
         ...(node.attemptId ? { attemptId: node.attemptId } : {}),
       },
       data: {
-        status: result.status === 'finished' ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR,
+        status: result.status === RUN_STATUS.FINISHED ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR,
         leaseUntil: null,
         updatedAt: db.now(),
       },
     });
-    if (node.status !== 'running') return true; // already reconciled by a concurrent pass
+    if (node.status !== NODE_STATUS.RUNNING) return true; // already reconciled by a concurrent pass
 
     const def = await this.host.defOf(c.flow.id, node.nodeKey);
     // The fixed recover() ABI (Invariant 4, step 05): a throw out of a def's

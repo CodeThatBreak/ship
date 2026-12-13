@@ -4,6 +4,7 @@ import type { NodeRow } from '../../../../db/rows';
 import { z } from 'zod';
 import { localGit } from '../../../../git/local/localGit';
 import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import { prompts } from '../../../prompts/promptLibrary';
@@ -338,7 +339,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
    * seam emits — never an empty-ledger re-apply of already-applied effects).
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the resolve run ended with ${result.status}` };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
