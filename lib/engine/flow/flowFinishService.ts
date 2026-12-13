@@ -116,11 +116,10 @@ export class FlowFinishService {
     if (deduplicated) return; // a live intent owns the finalize
     const job = await jobs.claimById(jobId);
     if (!job) return; // the sweep (or a concurrent cancel) owns the finalize
-    await jobs.runWithLeaseHeartbeat(job, () => new CancelHandler(jobs).handle(job)); // a throw surfaces here; the claim's lease expiry re-claims the job
+    await jobs.runWithLeaseHeartbeat(job, () => new CancelHandler().handle(job)); // a throw surfaces here; the claim's lease expiry re-claims the job
+    // `complete` frees the dedup key in the same statement — including the
+    // handler's no-op path (an `approved` node — outside the `cancel`
+    // from-set), so a later cancel of the node stays enqueueable (T04)
     await jobs.complete(jobId, job.attempts);
-    // the handler's no-op path (an `approved` node — outside the `cancel`
-    // from-set) returns before freeing the key; free it here so a later
-    // cancel of the node stays enqueueable (the completion frees the key)
-    await jobs.clearDedupKey(jobId, undefined, job.attempts);
   };
 }

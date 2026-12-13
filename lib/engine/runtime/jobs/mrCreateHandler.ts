@@ -70,10 +70,11 @@ export class MrCreateHandler {
         runFix: (attempt, error) => this.runFix(target, attempt, error),
         onPersist: async tx => {
           // the flows-row update + the job's completion land in the SAME
-          // transaction (the step's explicit requirement) — the dedup key
-          // frees with them so a re-approve can enqueue a fresh intent
+          // transaction (the step's explicit requirement) — `complete`
+          // frees the dedup key in that same statement, so a crash cannot
+          // split completion from the free and a re-approve can enqueue a
+          // fresh intent (T04)
           await this.jobs.complete(job.id, job.attempts, tx);
-          await this.jobs.clearDedupKey(job.id, tx, job.attempts);
         },
       });
     } catch (e: unknown) {
@@ -91,7 +92,6 @@ export class MrCreateHandler {
       });
       await this.engine.setNodeStatus(p.flowId, p.emitNodeKey, approvalRequired ? 'mrHandback' : 'mrFail');
       await this.jobs.complete(job.id, job.attempts);
-      await this.jobs.clearDedupKey(job.id, undefined, job.attempts);
       return null;
     }
   }

@@ -65,7 +65,7 @@ export class FlowPoller {
   private readonly webhookDeliveries = new WebhookDeliveryHandler();
   private readonly scheduleFires = new ScheduleFireHandler(this.jobs);
   /** step 06 task 4: the sweep's re-claim finalizes an orphaned cancel intent. */
-  private readonly cancels = new CancelHandler(this.jobs);
+  private readonly cancels = new CancelHandler();
   /** step 06 task 5: the re-claim path's commit-fix run goes through the
    *  engine's delegate (the SDLC chain's loop — the adopt path picks up the
    *  existing MR on a crashed creation). */

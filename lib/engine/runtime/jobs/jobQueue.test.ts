@@ -39,6 +39,73 @@ describe('JobQueue enqueue dedup', () => {
   });
 });
 
+describe('JobQueue complete frees the dedup key (T04)', () => {
+  it('completion frees the key atomically, so the same target can enqueue again', async () => {
+    const q = queue();
+    const { id } = await q.enqueue({
+      kind: JOB_KIND.CANCEL,
+      dedupKey: 'cancel:flw_t04_complete:build',
+      payload: {},
+    });
+    const job = await q.claimById(id);
+    if (!job) throw new Error('expected the enqueued job to be claimable');
+    // while the intent is live the key still dedups
+    const liveRetry = await q.enqueue({
+      kind: JOB_KIND.CANCEL,
+      dedupKey: 'cancel:flw_t04_complete:build',
+      payload: {},
+    });
+    expect(liveRetry.deduplicated).toBe(true);
+
+    expect(await q.complete(id, job.attempts)).toBe(true);
+    const row = await testGet<{ status: string; dedupKey: string | null }>(
+      `SELECT status, dedup_key AS "dedupKey" FROM jobs WHERE id=$1`,
+      id
+    );
+    expect(row?.status).toBe(JOB_STATUS.DONE);
+    expect(row?.dedupKey).toBeNull();
+
+    // a later intent for the same target enqueues a FRESH job — no manual free
+    const again = await q.enqueue({
+      kind: JOB_KIND.CANCEL,
+      dedupKey: 'cancel:flw_t04_complete:build',
+      payload: {},
+    });
+    expect(again.deduplicated).toBe(false);
+    expect(again.id).not.toBe(id);
+  });
+
+  it("a stale holder's complete frees nothing — the newer claim keeps its key", async () => {
+    const q = queue();
+    const { id } = await q.enqueue({
+      kind: JOB_KIND.MR_CREATE,
+      dedupKey: 'mr_create:flw_t04_stale:_',
+      payload: {},
+    });
+    const first = await q.claimById(id);
+    if (!first) throw new Error('expected the enqueued job to be claimable');
+    await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, id);
+    const second = await q.reclaimExpired([JOB_KIND.MR_CREATE]);
+    if (!second || second.id !== id) throw new Error('expected the expired claim to be reclaimable');
+
+    expect(await q.complete(id, first.attempts)).toBe(false);
+    const owned = await testGet<{ status: string; dedupKey: string | null }>(
+      `SELECT status, dedup_key AS "dedupKey" FROM jobs WHERE id=$1`,
+      id
+    );
+    expect(owned?.status).toBe(JOB_STATUS.CLAIMED);
+    expect(owned?.dedupKey).toBe('mr_create:flw_t04_stale:_');
+
+    expect(await q.complete(id, second.attempts)).toBe(true);
+    const done = await testGet<{ status: string; dedupKey: string | null }>(
+      `SELECT status, dedup_key AS "dedupKey" FROM jobs WHERE id=$1`,
+      id
+    );
+    expect(done?.status).toBe(JOB_STATUS.DONE);
+    expect(done?.dedupKey).toBeNull();
+  });
+});
+
 describe('JobQueue claim exclusivity', () => {
   it('two concurrent claimers never get the same job', async () => {
     const q = queue();

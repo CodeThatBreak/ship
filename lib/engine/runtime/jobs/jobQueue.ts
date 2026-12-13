@@ -204,37 +204,26 @@ export class JobQueue {
     );
   }
 
-  /**
-   * Free a job's dedup key: a COMPLETED intent frees its key (inside the
-   * completion transaction when one exists) so a later intent for the same
-   * target can enqueue — cancel-after-retry, re-approve after a failed MR
-   * creation. The side effect's dedup is the adopt/resume path's job, not
-   * the key's. A crash before the free is healed by the owning handler's
-   * re-claim (no-op + free).
-   */
-  async clearDedupKey(jobId: string, tx?: QueryExecutor, claimAttempt?: number): Promise<void> {
-    const client: QueryExecutor = tx ?? this.database.prisma;
-    // `updateMany`, not `update`: a vanished row must stay a silent no-op
-    // (the raw-era `UPDATE` semantics) — a late free must never fail the
-    // completion path with a P2025. When the caller holds a claim token the
-    // free is fenced on it: a stale holder must not free a newer claim's key.
-    await client.job.updateMany({
-      where: claimAttempt === undefined ? { id: jobId } : { id: jobId, attempts: claimAttempt },
-      data: { dedupKey: null },
-    });
-  }
-
   /** Mark a dispatched job done, fenced on the claim's attempt token
    *  (`claimAttempt` = the `attempts` value the claim returned). A stale
    *  holder whose lease was reclaimed gets `false` and changes nothing.
    *  Pass `tx` to join the completion into a caller transaction (the
    *  schedule fire advances its template in the same tx — a crash can no
-   *  longer drop a fire). */
+   *  longer drop a fire).
+   *
+   *  Completion frees the dedup key in the SAME statement (T04): a later
+   *  intent for the same target can enqueue — cancel-after-retry,
+   *  re-approve after a failed MR creation — and no crash window exists
+   *  between "done" and "key freed" for a terminal row to hold its key
+   *  forever (the sweep only re-claims queued/claimed rows). The fence
+   *  keeps a stale holder's `complete` from freeing a newer claim's key:
+   *  it changes nothing. Dedup for genuinely LIVE intents is untouched —
+   *  the key lives until this terminal write lands. */
   async complete(jobId: string, claimAttempt: number, tx?: QueryExecutor): Promise<boolean> {
     const client: QueryExecutor = tx ?? this.database.prisma;
     const result = await client.job.updateMany({
       where: { id: jobId, status: JOB_STATUS.CLAIMED, attempts: claimAttempt },
-      data: { status: JOB_STATUS.DONE, leaseUntil: null },
+      data: { status: JOB_STATUS.DONE, leaseUntil: null, dedupKey: null },
     });
     return result.count > 0;
   }

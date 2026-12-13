@@ -44,7 +44,7 @@ export class FlowCancelService {
     if (deduplicated) return; // a live intent owns the finalize
     const job = await jobs.claimById(jobId);
     if (!job) return; // the sweep (or a concurrent cancel) owns the finalize
-    await jobs.runWithLeaseHeartbeat(job, () => new CancelHandler(jobs).handle(job)); // a throw surfaces here; the claim's lease expiry re-claims the job
+    await jobs.runWithLeaseHeartbeat(job, () => new CancelHandler().handle(job)); // a throw surfaces here; the claim's lease expiry re-claims the job
     await jobs.complete(jobId, job.attempts);
   }
 }

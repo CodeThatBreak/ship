@@ -7,7 +7,6 @@ import { agentPortRegistry } from '../../ports/agentPort';
 import { NODE_STATUS } from '../../constants/nodeStatus';
 import { RUN_STATUS } from '../../constants/vocabulary';
 import { resolveRunMode } from '../../utils/runMode';
-import { JobQueue } from './jobQueue';
 import { cancelPayloadSchema } from './schemas/jobPayloads';
 import type { JobRecord } from './types/job';
 
@@ -32,17 +31,16 @@ const CANCELABLE_STATUSES: readonly string[] = [
  *
  * Idempotent: a node already out of the cancel from-set (terminal — the
  * cancel landed before the crash, or a concurrent writer raced it) is a
- * no-op; the job still completes and the dedup key frees. Ownership note
- * (step 06 risk): the job sweep is the ONLY second writer to the runs rows
- * here — only a re-claimed cancel job finalizes orphaned intents.
+ * no-op; the caller still completes the job, and `JobQueue.complete`
+ * frees the dedup key in that same statement — including on this early
+ * return, so a later cancel-after-retry enqueues fresh (T04). Ownership
+ * note (step 06 risk): the job sweep is the ONLY second writer to the
+ * runs rows here — only a re-claimed cancel job finalizes orphaned intents.
  *
  * Must never: finalize a node in a status the `cancel` transition's from-set
- * does not declare, accept an unvalidated payload, or leave the dedup key
- * claimed after completion (a later cancel-after-retry must enqueue fresh).
+ * does not declare, or accept an unvalidated payload.
  */
 export class CancelHandler {
-  constructor(private readonly jobs: JobQueue = new JobQueue()) {}
-
   async handle(job: JobRecord): Promise<void> {
     const parsed = cancelPayloadSchema.safeParse(job.payload);
     if (!parsed.success) {
@@ -74,7 +72,5 @@ export class CancelHandler {
     });
     await engineParts.transitions.applyOrThrow(flowId, nodeKey, 'cancel');
     await db.prisma.flow.update({ where: { id: flowId }, data: { updatedAt: db.now() } });
-    // free the dedup key so the node can be cancelled again after a retry
-    await this.jobs.clearDedupKey(job.id, undefined, job.attempts);
   }
 }

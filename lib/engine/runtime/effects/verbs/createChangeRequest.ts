@@ -107,7 +107,6 @@ export class CreateChangeRequest {
           // the established change_request fact from a still-claimed job
           onPersist: async (tx: Prisma.TransactionClient) => {
             await jobs.complete(dispatchId, job.attempts, tx);
-            await jobs.clearDedupKey(dispatchId, tx, job.attempts);
           },
         })
       );

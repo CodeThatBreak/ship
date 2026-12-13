@@ -18,17 +18,18 @@ export const scheduleFireDedupKey = (templateId: string, fireAtMs: number): stri
   `template:${templateId}:${fireAtMs}`;
 
 /**
- * A cancel intent: one live finalize per node. The handler FREES the key on
- * completion (the same node can be cancelled again after a retry) — a crash
- * before the free is healed by the sweep's re-claim (no-op + free).
+ * A cancel intent: one live finalize per node. `JobQueue.complete` frees
+ * the key when the job lands done — including the handler's no-op early
+ * return — so the same node can be cancelled again after a retry (T04).
  */
 export const cancelDedupKey = (flowId: string, nodeKey: string): string => `cancel:${flowId}:${nodeKey}`;
 
 /**
  * An MR creation: one job per BRANCH target (`_` = the flow-level MR) — a
  * flow-level key would collapse separate named branch-fact creations, so
- * the key carries the branch. Freed on completion (a re-approve after a
- * failed creation must be able to enqueue a fresh intent; the adopt path
- * dedups the side effect, not the key).
+ * the key carries the branch. Freed by `JobQueue.complete` in the same
+ * statement that lands the job done (a re-approve after a failed creation
+ * must be able to enqueue a fresh intent; the adopt path dedups the side
+ * effect, not the key).
  */
 export const mrCreateDedupKey = (flowId: string, branch?: string): string => `mr_create:${flowId}:${branch ?? '_'}`;
