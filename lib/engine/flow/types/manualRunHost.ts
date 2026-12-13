@@ -17,6 +17,8 @@ export interface ManualRunHost {
   joinSatisfied(flowId: string, g: TemplateGraph, key: string): Promise<boolean>;
   /** the merged upstream outputs a declarative run inherits (the auto-start mirror) */
   inheritedInput(flowId: string, nodeKey: string, ctx: FlowCtx): Promise<Record<string, unknown>>;
+  /** the node's merged effective config (the preview door's def config) */
+  nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>>;
   ctx(flowId: string): Promise<FlowCtx>;
   claimTrigger(params: {
     flowId: string;

@@ -93,12 +93,14 @@ const makeFixRunner = (rejectWith?: Error) => {
 };
 
 /** The persisted verify_progress metas in write order — the fix loop's phase trail. */
-const progressMetasOf = (support: NodeSupport): Array<{ phase?: string; fixes?: number | null }> =>
+const progressMetasOf = (
+  support: NodeSupport
+): Array<{ phase?: string; fixes?: number | null; deadlineAt?: number | null }> =>
   ((support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
     NodeSupport['saveArtifact']
   >[])
     .filter(([, , kind]) => kind === 'verify_progress')
-    .map(([, , , , meta]) => meta as { phase?: string; fixes?: number | null });
+    .map(([, , , , meta]) => meta as { phase?: string; fixes?: number | null; deadlineAt?: number | null });
 
 /** A fake VerifyAgentRunner — records the verify calls and returns a
  *  configurable verdict per call, or throws (the typed catch-path cases). */
@@ -381,6 +383,42 @@ describe('VerifyNode.run', () => {
     expect(destroyNodeSandbox).not.toHaveBeenCalled();
   });
 
+  it('a passing terminal resets the progress — a redeploy of the done node arms a fresh window instead of loading the elapsed one', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, execInNode } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    execInNode
+      .mockResolvedValueOnce(execResult()) // run 1: the verify command
+      .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' })); // run 1: the report cat
+    const config = {
+      ...baseConfig,
+      output_schema: { type: 'object', properties: { failures: { type: 'number' }, total: { type: 'number' } } },
+    };
+    const node = makeNode(config, { support, sandboxes, worktrees });
+
+    const first = await node.run(ctx, { task: 'T-1' }, config);
+
+    expect(first.status).toBe('done');
+    const metas = progressMetasOf(support);
+    const lastMeta = metas[metas.length - 1];
+    // the terminal reset: un-armed deadline + zeroed fix budget on disk
+    expect(lastMeta).toMatchObject({ phase: 'provisioning', deadlineAt: null, fixes: 0 });
+
+    // run 2 (the panel Redeploy of the done node): seeded with the reset
+    // progress, it arms a fresh window and verifies again — no instant timeout
+    const second = makeSupport(lastMeta as unknown as Record<string, unknown>);
+    const sandboxes2 = makeSandboxes();
+    sandboxes2.execInNode
+      .mockResolvedValueOnce(execResult())
+      .mockResolvedValueOnce(execResult({ stdout: '{"failures":0,"total":12}\n' }));
+    const node2 = makeNode(config, { support: second.support, sandboxes: sandboxes2.sandboxes, worktrees });
+
+    const rerun = await node2.run(ctx, { task: 'T-1' }, config);
+
+    expect(rerun.status).toBe('done');
+    expect(sandboxes2.ensureNodeSandbox).toHaveBeenCalled();
+  });
+
   it('a fix cycle restarts the container and re-runs health + verify between attempts', async () => {
     const { support } = makeSupport();
     const { fixRunner, fix } = makeFixRunner();
@@ -419,13 +457,15 @@ describe('VerifyNode.run', () => {
     expect(execInNode).toHaveBeenCalledTimes(3);
     // the durable progress phase cycles through the fix loop's states — the
     // panel's tracker reads the phase directly instead of inferring it from
-    // event ordering
+    // event ordering — and the passing terminal resets it to provisioning
+    // (un-armed) so a redeploy of the done node arms a fresh window
     expect(progressMetasOf(support).map(m => m.phase)).toEqual([
       'provisioning',
       'verifying',
       'fixing',
       'health',
       'verifying',
+      'provisioning',
     ]);
     expect(outcome.status).toBe('done');
     expect((outcome.output as { passed?: boolean }).passed).toBe(true);

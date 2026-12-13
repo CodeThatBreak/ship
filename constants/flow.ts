@@ -72,6 +72,12 @@ export const FLOW_ACTION = {
   RETRY: 'retry',
   CANCEL: 'cancel',
   RUN_NODE: 'run_node',
+  /** Panel "Deploy" (preview): bring the node's sandbox up WITHOUT running
+   *  it — status/verdict untouched (verify panel; the engine rejects
+   *  unsupported kinds). */
+  PREVIEW_SANDBOX: 'preview_sandbox',
+  /** Panel "Stop preview": tear the preview sandbox down. */
+  TEARDOWN_SANDBOX: 'teardown_sandbox',
   APPROVE_NODE: 'approve_node',
   SET_NODE_CONFIG: 'set_node_config',
   CHOOSE_NODE: 'choose_node',

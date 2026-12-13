@@ -54,6 +54,14 @@ export const flowActionBodySchema = z.discriminatedUnion('action', [
     input: z.record(z.string(), z.unknown()).optional(),
   }),
   z.object({
+    action: z.literal(FLOW_ACTION.PREVIEW_SANDBOX),
+    nodeKey: z.string().min(1),
+  }),
+  z.object({
+    action: z.literal(FLOW_ACTION.TEARDOWN_SANDBOX),
+    nodeKey: z.string().min(1),
+  }),
+  z.object({
     action: z.literal(FLOW_ACTION.APPROVE_NODE),
     nodeKey: z.string().min(1),
   }),

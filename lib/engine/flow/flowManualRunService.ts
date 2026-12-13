@@ -8,6 +8,7 @@ import { parseRow } from '@/lib/db/ormRowHelpers';
 import { TRIGGER_SOURCE } from '../runtime/triggers/constants/triggerSources';
 import type { TransitionKey } from '../runtime/transitions/types/transitions';
 import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
+import { NodeDefinition } from '../nodes/shared/nodeDefinition';
 import type { ManualRunHost } from './types/manualRunHost';
 
 /**
@@ -53,7 +54,12 @@ export class FlowManualRunService {
     // the status read only SELECTS the claim key — the claim's from-set still
     // decides (a racer that claimed first loses atomically and emits the
     // typed skip event; the old status pre-read throw is gone, step 06).
-    const claimKey: TransitionKey = node.status === 'failed' && def.isEntry ? 'retry' : 'runFromPending';
+    // A done node re-runs through `manualStage` (PENDING/FAILED/DONE → RUNNING,
+    // the pipeline/review panel re-run door) instead of `runFromPending`
+    // skipping typed — the API-level done re-run (the verify panel itself
+    // uses the preview door below, which never re-runs).
+    const claimKey: TransitionKey =
+      node.status === 'failed' && def.isEntry ? 'retry' : node.status === 'done' ? 'manualStage' : 'runFromPending';
     const result = await this.host.claimTrigger({
       flowId,
       nodeKey,
@@ -89,4 +95,57 @@ export class FlowManualRunService {
     });
     return result;
   }
+
+  /**
+   * The deploy-to-inspect preview door (the verify panel's Deploy): brings
+   * the node's sandbox up WITHOUT running the node — no claim, so the node
+   * status, output and verdict are untouched (pending stays pending, a done
+   * node's recorded verification stands). Detached (`bg` with NO nodeKey —
+   * a provision failure must never failFromRunning a node that never
+   * claimed; the def emits its own lifecycle failure instead). The joins
+   * pre-check mirrors runNodeManual's: before upstream finishes there is no
+   * meaningful app to inspect, and the skip is typed + non-destructive.
+   * A running/waiting node owns its sandbox already — rejected loudly.
+   * Unsupported kinds reject before any work (`defSupportsPreview`).
+   */
+  async previewNodeSandbox(flowId: string, nodeKey: string): Promise<TriggerResult> {
+    const def = await this.host.defOf(flowId, nodeKey);
+    if (!defSupportsPreview(def)) {
+      throw new ValidationError(`node ${nodeKey} does not support sandbox preview`);
+    }
+    const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
+    const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
+    if (!node) throw new NotFoundError('node', nodeKey);
+    if (node.status === 'running' || node.status === 'waiting') {
+      throw new ValidationError(`node ${nodeKey} is ${node.status} — its run owns the sandbox already`);
+    }
+    const graph = await this.host.graph(flowId);
+    if (graph && !(await this.host.joinSatisfied(flowId, graph, nodeKey))) {
+      return { started: false, skipped: true, reason: 'joins_unsatisfied' };
+    }
+    this.host.bg(flowId, null, async () => {
+      const ctx = await this.host.ctx(flowId);
+      const cfg = await this.host.nodeConfigFor(flowId, nodeKey);
+      await def.previewSandbox(ctx, cfg);
+    });
+    return { started: true };
+  }
+
+  /** Tear down the preview sandbox (the verify panel's Stop preview). Inline
+   *  — a destroy is one host call; an unsupported kind rejects loudly. */
+  async teardownPreviewSandbox(flowId: string, nodeKey: string): Promise<void> {
+    const def = await this.host.defOf(flowId, nodeKey);
+    if (!defSupportsPreview(def)) {
+      throw new ValidationError(`node ${nodeKey} does not support sandbox preview`);
+    }
+    const ctx = await this.host.ctx(flowId);
+    await def.stopPreviewSandbox(ctx);
+  }
 }
+
+/** Whether this def overrides the preview hooks (the base defaults return
+ *  false; comparing against the base prototype identifies an override
+ *  without probing side effects). */
+const defSupportsPreview = (def: {
+  previewSandbox: NodeDefinition['previewSandbox'];
+}): boolean => def.previewSandbox !== NodeDefinition.prototype.previewSandbox;

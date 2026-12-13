@@ -44,6 +44,11 @@ const dispatchAction = async (flowId: string, body: FlowActionBody): Promise<Tri
         model: body.model,
         input: body.input,
       });
+    case FLOW_ACTION.PREVIEW_SANDBOX:
+      return flowEngine.previewNodeSandbox(flowId, body.nodeKey);
+    case FLOW_ACTION.TEARDOWN_SANDBOX:
+      await flowEngine.teardownPreviewSandbox(flowId, body.nodeKey);
+      return undefined;
     case FLOW_ACTION.APPROVE_NODE:
       return flowEngine.approvals.approveNode(flowId, body.nodeKey);
     case FLOW_ACTION.SET_NODE_CONFIG:

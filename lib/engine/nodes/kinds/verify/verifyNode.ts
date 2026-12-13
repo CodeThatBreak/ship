@@ -17,8 +17,7 @@ import type { WorktreeManager } from '../../../runtime/worktreeLifecycle/worktre
 import type { WorktreeBinding } from '../../../runtime/worktreeLifecycle/types/worktreeBinding';
 import { sandboxManager as pinnedSandboxManager } from '../../../runtime/sandboxes/sandboxRuntime';
 import type { SandboxManager } from '../../../runtime/sandboxes/sandboxManager';
-import type { ExecResult, SandboxBinding, SandboxSpec } from '../../../runtime/sandboxes/types/sandboxTypes';
-import { SANDBOX_CPUS_DEFAULT, SANDBOX_MEMORY_MB_DEFAULT } from '../../../runtime/sandboxes/constants/sandboxLimits';
+import type { ExecResult, SandboxBinding } from '../../../runtime/sandboxes/types/sandboxTypes';
 import { withHeartbeat } from '../../../runtime/sandboxes/utils/withHeartbeat';
 import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../../../agentTools/constants/agentTools';
 import type { ToolDescriptor } from '../../../agentTools/types/tools';
@@ -27,12 +26,14 @@ import type { FlowContextHelper } from '../../shared/runContext/flowContextHelpe
 import { headLines, firstLines } from '../script/utils/exec';
 import { VerifyRunInput, VerifyProgressSchema, VerifyOutputSchema, verifyReportContract, type VerifyProgress } from './schema';
 import {
-  VERIFY_PROGRESS_ARTIFACT,
   VERIFY_REPORT_ARTIFACT,
   VERIFY_OUTPUT_PATH,
   VERIFY_AGENT_PROMPT_KEY,
 } from './constants/verifyVocabulary';
 import { VerifyFixRunner } from './verifyFixRunner';
+import { VerifyProgressStore } from './verifyProgressStore';
+import { buildVerifySandboxSpec } from './verifySandboxSpec';
+import { VerifyPreviewRunner } from './verifyPreviewRunner';
 import { VerifyAgentRunner } from './verifyAgentRunner';
 import type { VerifyAttempt } from './types/verifyAttempt';
 import { VERIFY_MODE } from '../../../constants/declarative';
@@ -81,9 +82,13 @@ import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelope
  *    advances (the gate's zero-budget stance)
  *
  * Must never: run the verify command outside the sandbox; re-arm the deadline
- * on a resume; leave a sandbox alive after the node terminal; publish over a
- * superseded run (a RunSupersededError ends the loop quietly — the
- * superseding claim owns the terminal).
+ * on a resume; leave a RUN's sandbox alive after the node terminal (the one
+ * deliberate exception is the deploy-to-inspect PREVIEW — `previewSandbox`
+ * brings a sandbox up beside a non-running node without claiming it: no
+ * verdict changes, the startup sweeper reconciles it, a real run adopts and
+ * destroys it at its own terminal); publish over a superseded run (a
+ * RunSupersededError ends the loop quietly — the superseding claim owns the
+ * terminal).
  */
 export class VerifyNode extends DeclarativeNode<VerifyDef> {
   readonly promptKeys = [VERIFY_AGENT_PROMPT_KEY] as const; // agent-mode verification body (fix keys resolve internally)
@@ -181,6 +186,10 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   private readonly agentVerifier: VerifyAgentRunner;
   /** the verify node rows' `type` value — scopes the progress artifact lookups */
   private readonly templateRowId: string;
+  /** the durable run progress (deadline + fix budget) — HOW it persists */
+  private readonly progressStore: VerifyProgressStore;
+  /** deploy-to-inspect preview bring-up/teardown — HOW a preview happens */
+  private readonly previewRunner: VerifyPreviewRunner;
 
   constructor(
     tmpl: { id: string; name: string; description: string | null; config: unknown },
@@ -203,6 +212,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     this.fixRunner = services.verifyFixRunner ?? new VerifyFixRunner(services.support, undefined, services.ctxHelper);
     this.agentVerifier =
       services.verifyAgentRunner ?? new VerifyAgentRunner(services.support, undefined, services.ctxHelper);
+    this.progressStore = new VerifyProgressStore(services.support, tmpl.id);
+    this.previewRunner = new VerifyPreviewRunner(services.support, services.ctxHelper, this.worktrees, this.sandboxManager);
   }
 
   /**
@@ -227,6 +238,20 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);
     return this.runVerify(ctx, rawInput, cfg);
+  }
+
+  /** Deploy-to-inspect preview (the panel's Deploy) — delegates to the
+   *  preview runner (HOW); this class owns WHEN (the door, never a claim). */
+  override async previewSandbox(ctx: FlowCtx, config: Record<string, unknown>): Promise<boolean> {
+    const node = await this.node(ctx);
+    return this.previewRunner.preview({ ctx, node, cfg: this.runConfig(config), label: this.label });
+  }
+
+  /** Tear down the preview sandbox (the panel's Stop preview). */
+  override async stopPreviewSandbox(ctx: FlowCtx): Promise<boolean> {
+    const node = await this.node(ctx);
+    await this.previewRunner.stop(node.id);
+    return true;
   }
 
   /** Restart recovery (the fixed recovery ABI): a verify run is never provably
@@ -282,7 +307,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     // load-or-arm the durable deadline (the GateWaitLoop precedent): a fresh
     // run arms the window once; a resume keeps the original window — and an
     // already-elapsed one fails without provisioning anything
-    const loaded = await this.loadProgress(ctx);
+    const loaded = await this.progressStore.load(ctx);
     if (loaded != null && loaded.deadlineAt != null && Date.now() > loaded.deadlineAt) {
       const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed before this run). Retry the verify node`;
       return await this.applyOutcome(ctx, {
@@ -298,10 +323,10 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         ? VerifyProgressSchema.parse({ phase: 'provisioning', deadlineAt, lastEvent: null })
         : loaded;
     if (loaded == null || loaded.deadlineAt == null) {
-      await this.persistProgress(ctx, node.id, progress);
+      await this.progressStore.save(ctx, node.id, progress);
     }
 
-    const spec = this.buildSpec(cfg, worktreeDir);
+    const spec = buildVerifySandboxSpec(cfg, worktreeDir);
     let destroyReason = 'verification finished';
     try {
       const sandbox = await withHeartbeat(
@@ -316,7 +341,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         })
       );
       progress.phase = 'verifying';
-      await this.persistProgress(ctx, node.id, progress);
+      await this.progressStore.save(ctx, node.id, progress);
 
       // the bounded fix loop: run one verification attempt (command exec or
       // agent run); a failure with budget spends one fix run, restarts the
@@ -341,6 +366,12 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         }
         const attempt = await this.runVerifyAttempt(ctx, node, cfg, rawInput, branch, sandbox, deadlineAt);
         if (attempt.passed) {
+          // terminal-done resets the durable progress (fresh deadline + fix
+          // budget next run) — a panel redeploy of a done node must not load
+          // this run's elapsed window and fail as instantly timed out.
+          // Failed terminals keep the progress instead: a user retry resumes
+          // the same window + spent budget, crash-resume likewise.
+          await this.progressStore.reset(ctx, node.id);
           return await this.applyOutcome(ctx, {
             status: NODE_RUN_STATUS.DONE,
             output: { passed: true, sandboxId: sandbox.sandboxId, baseUrl: sandbox.baseUrl, report: attempt.report },
@@ -357,6 +388,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           // watch mode: the honest verdict rides a done outcome and the chain
           // advances — no fix run ever starts
           const msg = `${this.label}: verification failed. Watch mode recorded the verdict and advanced the chain`;
+          await this.progressStore.reset(ctx, node.id);
           return await this.applyOutcome(ctx, {
             status: NODE_RUN_STATUS.DONE,
             output: { passed: false, sandboxId: sandbox.sandboxId, baseUrl: sandbox.baseUrl, report: attempt.report },
@@ -387,7 +419,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // never re-spends it, and the tracker reads the loop's phase from
         // durable state instead of inferring it from event ordering
         progress.phase = 'fixing';
-        await this.persistProgress(ctx, node.id, progress);
+        await this.progressStore.save(ctx, node.id, progress);
         await this.fixRunner.fix({
           ctx,
           node,
@@ -406,7 +438,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           attemptId: node.attemptId ?? undefined,
         });
         progress.phase = 'health';
-        await this.persistProgress(ctx, node.id, progress);
+        await this.progressStore.save(ctx, node.id, progress);
         await withHeartbeat(
           this.support,
           node.id,
@@ -417,7 +449,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           attemptId: node.attemptId ?? undefined,
         });
         progress.phase = 'verifying';
-        await this.persistProgress(ctx, node.id, progress);
+        await this.progressStore.save(ctx, node.id, progress);
       }
     } catch (e: unknown) {
       if (e instanceof RunSupersededError) {
@@ -705,69 +737,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     return parsed.data;
   }
 
-  /** The sandbox spec from the merged config + the flow worktree (the
-   *  declared env names allowlisted out of the server env — the script node's
-   *  `child_env` rule; `DEVFLOW_INPUT`/`DEVFLOW_OUTPUT` ride the exec call
-   *  only, never the container env). */
-  private buildSpec(cfg: VerifyDef, worktreeDir: string): SandboxSpec {
-    return {
-      image: cfg.image,
-      worktreeDir,
-      containerPort: cfg.app_port,
-      runCommand: this.shellArgv(cfg.run_command),
-      installCommand: cfg.install_command.trim() === '' ? null : this.shellArgv(cfg.install_command),
-      env: this.sandboxEnv(cfg),
-      cpus: SANDBOX_CPUS_DEFAULT,
-      memoryMb: SANDBOX_MEMORY_MB_DEFAULT,
-    };
-  }
 
-  /** Split an authored command string into argv (whitespace tokens — the
-   *  config author owns the string, the script node's trust level; quoting
-   *  magic is out of scope in v1). */
-  private shellArgv(command: string): string[] {
-    return command.trim().split(/\s+/).filter(Boolean);
-  }
-
-  /** Allowlisted container env: PATH + HOME always, then the declared names. */
-  private sandboxEnv(cfg: VerifyDef): Record<string, string> {
-    const declared = (cfg.env ?? []).map(s => String(s).trim()).filter(Boolean);
-    const env: Record<string, string> = {
-      PATH: process.env.PATH ?? '',
-      HOME: process.env.HOME ?? '',
-    };
-    for (const name of declared) {
-      if (!(name in env)) {
-        const v = process.env[name];
-        if (v !== undefined) env[name] = v;
-      }
-    }
-    return env;
-  }
-
-  /**
-   * The durable run progress (the GateProgressStore precedent, private here —
-   * one class per file): persisted as the `VERIFY_PROGRESS_ARTIFACT` meta,
-   * Zod-validated on both write and read, so a resume keeps the armed
-   * deadline instead of re-arming it.
-   */
-  private async loadProgress(ctx: FlowCtx): Promise<VerifyProgress | null> {
-    const art = await this.support.latestArtifact(ctx.flow.id, VERIFY_PROGRESS_ARTIFACT, {
-      nodeType: this.templateRowId,
-    });
-    if (!art?.meta) return null;
-    return VerifyProgressSchema.parse(art.meta);
-  }
-
-  private async persistProgress(ctx: FlowCtx, nodeId: string, progress: VerifyProgress): Promise<void> {
-    await this.support.saveArtifact(
-      nodeId,
-      ctx.flow.id,
-      VERIFY_PROGRESS_ARTIFACT,
-      JSON.stringify(progress),
-      VerifyProgressSchema.parse(progress)
-    );
-  }
 }
 
 import { declarativeKindRegistry } from '../../declarativeRegistry';

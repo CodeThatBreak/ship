@@ -120,4 +120,17 @@ describe('duplicate triggers collapse to one run + one skip event', () => {
     expect(await harness.nodeStatus(flowId, 'pipeline')).toBe('pending');
     expect(await harness.nodeStatus(flowId, 'build')).toBe('pending');
   });
+
+  // The verify panel's Redeploy fires run_node on a DONE node (the container
+  // was torn down at terminal; redeploy = fresh run). The claim rides
+  // `manualStage` (DONE ∈ from-set) instead of `runFromPending` skipping.
+  test('manual run_node on a done node claims through manualStage and starts', async () => {
+    const flowId = await harness.seedInlineFlow([{ key: 'build', def: 'nt_build', trigger: { type: 'manual' } }], []);
+    await testRun(`UPDATE nodes SET status='done' WHERE flow_id=$1 AND node_key='build'`, flowId);
+    expect(await harness.nodeStatus(flowId, 'build')).toBe('done');
+
+    const result = await flowEngine.runNodeManual(flowId, 'build', {});
+
+    expect(result.started).toBe(true);
+  });
 });

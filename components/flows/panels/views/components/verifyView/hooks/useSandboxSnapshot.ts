@@ -29,16 +29,19 @@ export type SandboxSnapshot = {
 const SANDBOX_LOGS_TAIL = 500;
 const LIVE_POLL_MS = 3000;
 
-/** The sandbox snapshot's read — fetched only while `enabled` (the log drawer
- *  open, or the timeline streaming while the node runs); polled live while
- *  the node runs. `keepPreviousData` keeps the last tail on screen across
- *  refetches (no skeleton flash). */
-export const useSandboxSnapshot = (flowId: string, nodeKey: string, enabled: boolean, live: boolean) =>
+/** The sandbox snapshot's read — polled every {@link LIVE_POLL_MS} while
+ *  `enabled` (the verify panel is mounted): sandbox transitions driven from
+ *  the panel itself (preview deploy/teardown) change no node status, so
+ *  there is no flow poll to piggyback on — an idle poll that waited for a
+ *  row to already exist never saw the first bring-up land. One row read per
+ *  tick, scoped to the open panel. `keepPreviousData` keeps the last tail
+ *  on screen across refetches (no skeleton flash). */
+export const useSandboxSnapshot = (flowId: string, nodeKey: string, enabled: boolean) =>
   useQuery({
     queryKey: queryKeys.flows.sandbox(flowId, nodeKey),
     queryFn: () =>
       apiGet<{ sandbox: SandboxSnapshot }>(`/api/flows/${flowId}/nodes/${nodeKey}/sandbox?tail=${SANDBOX_LOGS_TAIL}`),
     enabled,
-    refetchInterval: live ? LIVE_POLL_MS : false,
+    refetchInterval: LIVE_POLL_MS,
     placeholderData: keepPreviousData,
   });

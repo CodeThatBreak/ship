@@ -44,7 +44,9 @@ export const TRANSITION_TABLE = {
     to: [NODE_STATUS.RUNNING],
     actor: 'effect',
   },
-  /** Manual panel re-run of a post-MR chain stage (pipeline gate / review). */
+  /** Manual panel re-run of a post-MR chain stage (pipeline gate / review),
+   *  and the generic done-node panel re-run door (`runNodeManual` claims a
+   *  done node through here — e.g. the verify panel's Redeploy). */
   manualStage: {
     from: [NODE_STATUS.PENDING, NODE_STATUS.FAILED, NODE_STATUS.DONE],
     to: [NODE_STATUS.RUNNING],

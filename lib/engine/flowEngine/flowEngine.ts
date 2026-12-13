@@ -351,6 +351,16 @@ export class FlowEngine {
     return this.manualRuns.runNodeManual(flowId, nodeKey, opts);
   }
 
+  /** Deploy-to-inspect preview (FlowManualRunService): sandbox up, node untouched. */
+  async previewNodeSandbox(flowId: string, nodeKey: string): Promise<TriggerResult> {
+    return this.manualRuns.previewNodeSandbox(flowId, nodeKey);
+  }
+
+  /** Tear down a preview sandbox (FlowManualRunService). */
+  async teardownPreviewSandbox(flowId: string, nodeKey: string): Promise<void> {
+    return this.manualRuns.teardownPreviewSandbox(flowId, nodeKey);
+  }
+
   /** Update a node instance's config layer (nodes.config), merging per key.
    *  The snapshot configures the next supported run: `pending` (before the
    *  first run), `failed` (before retry), and `done` (before a supported

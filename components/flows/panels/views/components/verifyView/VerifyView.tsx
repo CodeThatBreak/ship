@@ -1,9 +1,11 @@
 'use client';
 import { useState } from 'react';
-import { CheckCheck, GitMerge, Rocket, Settings2, Square } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import { CheckCheck, GitMerge, Play, Settings2, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FLOW_ACTION, FLOW_STATUS, isTerminalFlowStatus } from '@/constants/flow';
+import { queryKeys } from '@/constants/queryKeys';
 import { useNodePanel } from '../../../context';
 import { PanelShell } from '../../../components/shell/PanelShell';
 import { ConfigureNodeDialog } from '../../../components/node/ConfigureNodeDialog';
@@ -22,12 +24,12 @@ import {
 import { timelineStepsOf } from './utils/verifyTimeline';
 import { useSandboxSnapshot } from './hooks/useSandboxSnapshot';
 import { VerifyCountdown } from './components/VerifyCountdown';
-import { VerifyDeployment } from './components/VerifyDeployment';
+import { VerifyDeployment, type DeployAction } from './components/VerifyDeployment';
 import { VerifyLogsSection } from './components/VerifyLogsSection';
 import { VerifyTimeline } from './components/VerifyTimeline';
 import { VerifyVerdict } from './components/VerifyVerdict';
 import { VERIFY_MODE } from './constants/verify';
-import { SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT } from './constants/sandbox';
+import { SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT, SANDBOX_STATUS } from './constants/sandbox';
 
 /**
  * The verify kind's panel (§ registry over switch — one entry in the panel
@@ -41,13 +43,16 @@ import { SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT } from './constants/sandbox';
  * entirely from the node snapshot, the flow's event feed (the same stream
  * the chat rail polls) and the sandbox-snapshot poll; the chat stays off
  * for verify in both modes (the engine has no chat role for the kind — the
- * panel is the surface, not a second one). Any pending node can deploy on
- * demand (the shared `run_node` door — manual-start nodes need it, auto
- * nodes run when upstream steps finish; a pre-join start is typed-skipped
- * by the engine, node untouched).
+ * panel is the surface, not a second one). Deploy is preview-only (the
+ * `preview_sandbox` door): the sandbox comes up beside the node for the
+ * user to inspect the app themselves — status, output and verdict are
+ * untouched in every state; a real verification run (auto on upstream
+ * finish, or `run_node` for manual-start nodes) adopts the preview sandbox
+ * and owns its lifecycle from there.
  */
 export function VerifyView() {
-  const { flow, node, action, actionPending, events } = useNodePanel();
+  const { flow, node, action, actionAsync, actionPending, events } = useNodePanel();
+  const queryClient = useQueryClient();
   const [configuring, setConfiguring] = useState(false);
 
   const mode = verifyModeOf(node);
@@ -70,12 +75,13 @@ export function VerifyView() {
   const healthTimeoutMs =
     typeof cfg.health_timeout_ms === 'number' ? cfg.health_timeout_ms : SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT;
 
-  // the sandbox-snapshot poll: on once the node has started, live-polled
-  // while the container can be alive (provisioning or running rows), off
-  // once the node is terminal — shared by the deployment card (live URL,
-  // allocated limits) and the inline logs section
+  // the sandbox-snapshot poll: always-on while the panel is mounted (a
+  // deploy-to-inspect preview can exist beside a pending/done node, and its
+  // bring-up/teardown transitions change no node status to piggyback on) —
+  // shared by the deployment card (live URL, allocated limits) and the
+  // inline logs section
   const live = running || waiting;
-  const snapshot = useSandboxSnapshot(flow.id, node.nodeKey, !pending, live);
+  const snapshot = useSandboxSnapshot(flow.id, node.nodeKey, true);
   const sandbox = snapshot.data?.sandbox ?? null;
 
   const nodeEvents = nodeEventsOf(events, node.id);
@@ -83,11 +89,47 @@ export function VerifyView() {
   const steps = timelineStepsOf({ node, nodeEvents });
   const deployment = deploymentFactsOf({ node, facts: sandboxFactsOf(nodeEvents), sandbox });
   const manualStart = isManualStart(node);
-  // every pending node gets the manual Deploy affordance (manual-start nodes
-  // need it; auto nodes gain start-now) — the engine typed-skips a start
-  // whose upstream joins have not finished, leaving the node intact
-  const deployable = pending;
-  const onDeploy = () => action(FLOW_ACTION.RUN_NODE, { nodeKey: node.nodeKey });
+  // Deploy is a PREVIEW (sandbox up to inspect, node status/verdict
+  // untouched) — available whenever no run owns the sandbox; the engine
+  // typed-skips a pre-join preview. `previewLive` = a preview (or run)
+  // sandbox is provisioning/running beside a non-running node: the card's
+  // Stop-preview affordance owns it then. Run verification stays the real
+  // run (`run_node`, manual-start nodes — footer).
+  const previewLive =
+    !running &&
+    !waiting &&
+    (sandbox?.status === SANDBOX_STATUS.PROVISIONING || sandbox?.status === SANDBOX_STATUS.RUNNING);
+  const deployAction: DeployAction | null =
+    previewLive || running || waiting || node.status === FLOW_STATUS.SKIPPED
+      ? null
+      : {
+          label: 'Deploy',
+          hint: pending
+            ? 'Preview only — brings the app up to inspect; verification still runs separately.'
+            : 'Preview only — the recorded verdict stays as-is.',
+        };
+  // preview actions invalidate the sandbox snapshot on success so the card
+  // reflects provisioning/teardown immediately (the 3s poll is the backstop);
+  // failures surface on the panel's actionError — nothing to do here
+  const refreshSandbox = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.flows.sandbox(flow.id, node.nodeKey) });
+  const onDeploy = async () => {
+    try {
+      await actionAsync(FLOW_ACTION.PREVIEW_SANDBOX, { nodeKey: node.nodeKey });
+      await refreshSandbox();
+    } catch {
+      // surfaced on actionError by the panel mutation
+    }
+  };
+  const onStopPreview = async () => {
+    try {
+      await actionAsync(FLOW_ACTION.TEARDOWN_SANDBOX, { nodeKey: node.nodeKey });
+      await refreshSandbox();
+    } catch {
+      // surfaced on actionError by the panel mutation
+    }
+  };
+  const onRunVerification = () => action(FLOW_ACTION.RUN_NODE, { nodeKey: node.nodeKey });
   // the shell-level "which step is running" answer: the timeline's one active
   // step names itself in the footer while the node runs (the engine sequences
   // worktree → sandbox → verify, so at most one step is active)
@@ -105,16 +147,16 @@ export function VerifyView() {
             ? 'Verification is ready. Approve it to activate the next steps.'
             : pending
               ? manualStart
-                ? 'Starts manually — Deploy brings the Docker sandbox up so you can verify the app yourself.'
-                : 'Runs automatically when upstream steps finish — or Deploy now.'
+                ? 'Starts manually — Run verification when ready, or Deploy to inspect the app first.'
+                : 'Runs automatically when upstream steps finish — or Deploy to inspect the app now.'
               : finished
-                ? 'Verification completed.'
+                ? 'Verification completed. Deploy previews the app without changing the verdict.'
                 : ''}
       </span>
       <div className="flex-1" />
-      {deployable && (
-        <Button disabled={actionPending} onClick={onDeploy}>
-          <Rocket size={13} /> Deploy
+      {manualStart && (
+        <Button disabled={actionPending} onClick={onRunVerification}>
+          <Play size={13} /> Run verification
         </Button>
       )}
       {reconfigurable && (
@@ -163,9 +205,11 @@ export function VerifyView() {
       <VerifyDeployment
         facts={deployment}
         status={sandbox?.status ?? null}
-        deployable={deployable}
+        deployAction={deployAction}
+        previewLive={previewLive}
         deployPending={actionPending}
         onDeploy={onDeploy}
+        onStopPreview={onStopPreview}
       />
 
       {!pending && (
@@ -196,9 +240,10 @@ export function VerifyView() {
         </Card>
       )}
 
-      {/* inline logs once a sandbox row exists; keyed by status so the
+      {/* inline logs once a sandbox row exists (a preview sandbox counts —
+          its logs are the inspection surface); keyed by status so the
           default-open rule re-decides when the container comes up / goes away */}
-      {!pending && sandbox?.status != null && (
+      {sandbox?.status != null && (
         <VerifyLogsSection
           key={sandbox.status}
           sandbox={sandbox}
@@ -208,7 +253,7 @@ export function VerifyView() {
           onRetry={() => void snapshot.refetch()}
           retryDisabled={snapshot.isFetching}
           dataUpdatedAt={snapshot.dataUpdatedAt}
-          live={live}
+          live={live || previewLive}
         />
       )}
 

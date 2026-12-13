@@ -1,5 +1,5 @@
 'use client';
-import { Container, Rocket } from 'lucide-react';
+import { Container, Rocket, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { CodeBlockCopyButton } from '@/components/ui/code-block';
@@ -28,30 +28,35 @@ const clockOf = (iso: string): string => {
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleTimeString();
 };
 
+/** The card's manual-deploy affordance: a preview Deploy whenever no run
+ *  owns the sandbox (the engine typed-skips a pre-join preview, node
+ *  intact). Null hides the deploy row (a live preview shows Stop instead). */
+export type DeployAction = { label: string; hint: string };
+
 /** The deployment card: what deploying will run — and, once running, the
  *  live app URL (open it to verify the app yourself), the container, and the
  *  allocated CPU/memory limits. Before deploy the facts are the node's
  *  configured image/port/command plus the engine's default limits; after
  *  deploy the sandbox row's persisted spec snapshot replaces them; after
- *  teardown the URL reads as history. The Deploy action shows while the
- *  node is pending and undeployed (any trigger — manual nodes need it, auto
- *  nodes gain an explicit start-now affordance; the engine typed-skips a
- *  start whose upstream joins have not finished, leaving the node intact). */
+ *  teardown the URL reads as history. */
 export function VerifyDeployment({
   facts,
   status,
-  deployable,
+  deployAction,
+  previewLive,
   deployPending,
   onDeploy,
+  onStopPreview,
 }: {
   facts: DeploymentFacts;
   /** the sandbox row's live status (null = no row yet) */
   status: string | null;
-  /** the node is pending and not yet deployed — manual start is available
-   *  (the engine rejects a pre-join start with a typed skip, node untouched) */
-  deployable: boolean;
+  deployAction: DeployAction | null;
+  /** a preview sandbox is provisioning/running beside a non-running node */
+  previewLive: boolean;
   deployPending: boolean;
   onDeploy: () => void;
+  onStopPreview: () => void;
 }) {
   const phaseLabel =
     facts.phase != null && facts.phase in SANDBOX_PHASE_LABEL ? SANDBOX_PHASE_LABEL[facts.phase as SandboxPhase] : null;
@@ -99,15 +104,25 @@ export function VerifyDeployment({
 
       {phaseLabel != null && <p className="mt-2.5 mb-0 text-[11.5px] text-info m-0">Deploying · {phaseLabel}…</p>}
 
-      {deployable && !facts.deployed && (
+      {previewLive ? (
         <div className="mt-3 pt-3 border-t border-border/60 flex items-center gap-2">
-          <Button size="sm" disabled={deployPending} onClick={onDeploy}>
-            <Rocket size={13} /> Deploy
+          <Button size="sm" variant="outline" disabled={deployPending} onClick={onStopPreview}>
+            <Square size={12} /> Stop preview
           </Button>
           <span className="text-[11.5px] text-muted-foreground">
-            Starts the Docker sandbox now; the app URL appears here while it runs.
+            Preview sandbox — the verification record is unchanged. Stop it when done inspecting.
           </span>
         </div>
+      ) : (
+        deployAction != null &&
+        !facts.urlLive && (
+          <div className="mt-3 pt-3 border-t border-border/60 flex items-center gap-2">
+            <Button size="sm" disabled={deployPending} onClick={onDeploy}>
+              <Rocket size={13} /> {deployAction.label}
+            </Button>
+            <span className="text-[11.5px] text-muted-foreground">{deployAction.hint}</span>
+          </div>
+        )
       )}
     </Card>
   );

@@ -29,6 +29,9 @@ import { SandboxStore } from './sandboxStore';
  *   in-flight verify across a server restart is adopted by the retry (the
  *   row is the durable truth). Everything else is destroyed through the
  *   manager (the owning destroy path + feed events) with a `swept:` reason.
+ *   Deploy-to-inspect PREVIEW sandboxes (node pending/done/failed by design)
+ *   are deliberately ephemeral: this sweep is their backstop — a preview
+ *   never survives a server restart.
  * - a flow-scoped row (nodeId null) is decided per flow and destroyed via
  *   the manager's flow destroy, called once per flow (it terminals every
  *   active row of the flow itself).

@@ -229,6 +229,27 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   }
 
   /**
+   * Deploy-to-inspect preview support: bring the node's sandbox up WITHOUT
+   * running the node (no claim, no outcome — the recorded state/verdict is
+   * untouched) so the user can check the result themselves. Default false =
+   * unsupported (the manual-preview door rejects it). The verify kind is the
+   * only override; it never throws (failures are lifecycle events — the door
+   * runs detached).
+   */
+  async previewSandbox(_ctx: FlowCtx, _config: Record<string, unknown>): Promise<boolean> {
+    void _ctx;
+    void _config;
+    return false;
+  }
+
+  /** Tear down a preview sandbox brought up by {@link previewSandbox}.
+   *  Default false = unsupported. */
+  async stopPreviewSandbox(_ctx: FlowCtx): Promise<boolean> {
+    void _ctx;
+    return false;
+  }
+
+  /**
    * Effective config knobs for this node's handlers that don't receive a
    * config from the engine (chat follow-ups). Merges class defaults ←
    * app-settings layer ← the config snapshot from the flow's node row.
