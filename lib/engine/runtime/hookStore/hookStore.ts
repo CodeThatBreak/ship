@@ -66,7 +66,8 @@ export class HookStore {
    * No-op for unknown templates.
    */
   async syncTemplate(templateId: string, tx?: Prisma.TransactionClient): Promise<void> {
-    const tpl = await (tx ?? db.prisma).flowTemplate.findUnique({
+    const client = tx ?? db.prisma;
+    const tpl = await client.flowTemplate.findUnique({
       where: { id: templateId },
       select: { trigger: true, hidden: true },
     });
@@ -74,9 +75,14 @@ export class HookStore {
     if (tpl.hidden) return;
     const trigger = parseJsonObject(tpl.trigger);
     const filter = typeof trigger.filter === 'string' && trigger.filter.trim() ? trigger.filter.trim() : null;
-    const existing = await this.hookForTemplate(templateId);
+    const existing = await this.hookForTemplate(templateId, tx);
     if (!existing) {
-      await (tx ?? db.prisma).hook.create({
+      // T25: `hooks_template_id_key` is a PARTIAL unique index, which Prisma
+      // cannot upsert on (42P10 — it omits the predicate from ON CONFLICT).
+      // `skipDuplicates` is ON CONFLICT DO NOTHING: a concurrent sync's row
+      // wins silently. Both writers derive the same `filter` from the same
+      // template row, so either row is correct.
+      await client.hook.createMany({
         data: {
           id: db.uid('hk_'),
           templateId,
@@ -84,26 +90,41 @@ export class HookStore {
           filter,
           createdAt: new Date(),
         },
+        skipDuplicates: true,
       });
     } else if (existing.filter !== filter) {
-      await (tx ?? db.prisma).hook.update({
+      await client.hook.update({
         where: { id: existing.id },
         data: { filter },
       });
     }
   }
 
-  /** Remove a template's flow-trigger hook (template deleted). */
+  /** Remove a template's flow-trigger hook (template deleted). Legacy
+   *  `hook_deliveries` go first: they are FK RESTRICT to hooks, so leaving any
+   *  behind rolls the caller's delete transaction back (same order as the
+   *  flow-deletion path in flowChildDeletes). */
   async removeTemplate(templateId: string, tx?: Prisma.TransactionClient): Promise<void> {
-    await (tx ?? db.prisma).hook.deleteMany({ where: { templateId, flowId: null } });
+    const client = tx ?? db.prisma;
+    const hookIds = (await client.hook.findMany({ where: { templateId, flowId: null }, select: { id: true } })).map(
+      h => h.id
+    );
+    if (hookIds.length > 0) {
+      await client.hookDelivery.deleteMany({ where: { hookId: { in: hookIds } } });
+    }
+    await client.hook.deleteMany({ where: { templateId, flowId: null } });
   }
 
   /** The hook that feeds a waiting node (wait_for webhook) — find-or-create. */
   async ensureForNode(flowId: string, nodeKey: string, tx?: Prisma.TransactionClient): Promise<HookRow> {
     const client = tx ?? db.prisma;
-    const existing = await this.hookForNode(flowId, nodeKey);
+    const existing = await this.hookForNode(flowId, nodeKey, tx);
     if (existing) return existing;
-    await client.hook.create({
+    // T25: `hooks_flow_node_key_key` partial unique — createMany's
+    // ON CONFLICT DO NOTHING (skipDuplicates) makes concurrent ensures
+    // converge on one row instead of racing read-then-create; the refetch
+    // below returns the winner's row.
+    await client.hook.createMany({
       data: {
         id: db.uid('hk_'),
         flowId,
@@ -111,6 +132,7 @@ export class HookStore {
         secret: newSecret(),
         createdAt: new Date(),
       },
+      skipDuplicates: true,
     });
     const hook = await client.hook.findFirst({ where: { flowId, nodeKey } });
     if (!hook) throw new Error(`hook insert failed for flow ${flowId} node ${nodeKey}`);

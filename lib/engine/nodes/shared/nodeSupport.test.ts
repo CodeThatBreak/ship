@@ -166,6 +166,39 @@ describe('NodeSupport — startup run rows', () => {
     expect(runRowId).toBeTruthy();
     expect(await support.lastAgentId(nodeId)).toBe('agt_real');
   });
+
+  it('concurrent register+persist of one attempt leave exactly one running row (T25)', async () => {
+    const flowId = 'flw_startup_concurrent';
+    const nodeId = await seedPlanNode(flowId);
+    await testRun(`UPDATE nodes SET status='running', attempt_id='att_conc' WHERE id=$1`, nodeId);
+
+    await Promise.all([
+      support.registerStartupRun(flowId, nodeId, 'att_conc', 'tok_conc'),
+      support.registerStartupRun(flowId, nodeId, 'att_conc', 'tok_conc'),
+      support.registerStartupRun(flowId, nodeId, 'att_conc', 'tok_conc'),
+    ]);
+    const placeholders = await testAll<{ run_ref: string }>(
+      `SELECT run_ref FROM runs WHERE node_id=$1 AND status='running'`,
+      nodeId
+    );
+    expect(placeholders).toEqual([{ run_ref: 'att_conc' }]);
+
+    const ids = await Promise.all([
+      support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc'),
+      support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc'),
+      support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc'),
+    ]);
+    expect(new Set(ids).size).toBe(1);
+
+    const rows = await testAll<{ run_ref: string; status: string }>(
+      `SELECT run_ref, status FROM runs WHERE node_id=$1 AND status='running'`,
+      nodeId
+    );
+    expect(rows).toEqual([{ run_ref: 'run_conc', status: 'running' }]);
+
+    // an idempotent re-persist of the same run returns the same row
+    expect(await support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc')).toBe(ids[0]);
+  });
 });
 
 describe('NodeSupport.claim (Task 17)', () => {

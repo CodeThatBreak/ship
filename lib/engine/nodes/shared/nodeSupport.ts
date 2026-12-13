@@ -146,14 +146,15 @@ export class NodeSupport {
   /**
    * Heartbeat a running stage's durable leases (step 03, Invariant 2):
    * extend `nodes.lease_until` (and `runs.lease_until` while a run row
-   * exists — `runRef` null when it does not yet). Every loop that owns a
+   * exists — `runRowId` null when it does not yet; T25: the run ROW id from
+   * `persistRun`, never the run_ref). Every loop that owns a
    * running node calls this at least every NODE_LEASE_HEARTBEAT_MS; the
    * reconciler's liveness test is `lease_until > now()`.
    */
-  async heartbeatLeases(nodeId: string, runRef: string | null): Promise<void> {
+  async heartbeatLeases(nodeId: string, runRowId: string | null): Promise<void> {
     await stampNodeLease(nodeId);
-    if (runRef) {
-      await stampRunLease(runRef);
+    if (runRowId) {
+      await stampRunLease(runRowId);
     }
   }
 

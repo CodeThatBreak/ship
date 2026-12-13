@@ -157,7 +157,7 @@ export class AgentRunner {
       // this stage as alive — the loop below can legitimately run for minutes
       // between callbacks, so liveness cannot hang off stream events
       const leaseHeartbeat = setInterval(() => {
-        void this.support.heartbeatLeases(nodeId, runId).catch((e: unknown) => {
+        void this.support.heartbeatLeases(nodeId, runRowId).catch((e: unknown) => {
           this.logStreamEmitFailure('lease heartbeat', flow.id, nodeId, e);
         });
       }, NODE_LEASE_HEARTBEAT_MS);

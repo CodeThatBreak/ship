@@ -23,9 +23,9 @@ Several rows are treated as identities without a unique constraint, and flow del
 
 ## Acceptance criteria
 
-- [ ] Two concurrent runs can never share a runRef; one run row per run.
-- [ ] Concurrent hook syncs produce exactly one hook per node/template.
-- [ ] Deleting a flow with jobs and legacy deliveries succeeds and leaves no orphan work.
+- [x] Two concurrent runs can never share a runRef; one run row per run.
+- [x] Concurrent hook syncs produce exactly one hook per node/template.
+- [x] Deleting a flow with jobs and legacy deliveries succeeds and leaves no orphan work.
 
 ## Tests
 

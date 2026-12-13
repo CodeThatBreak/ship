@@ -47,7 +47,8 @@ class StubRunner extends AgentRunner {
   }
 
   override async startAgent(): Promise<Started> {
-    return { agentId: 'agt_policy', runId: 'run_policy' };
+    // T25: run_ref is unique per run — mint like a real port, not a constant.
+    return { agentId: 'agt_policy', runId: db.uid('run_') };
   }
 
   override async executeRun(

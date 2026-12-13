@@ -427,7 +427,10 @@ model Run {
 
   @@index([nodeId], map: "idx_runs_node")
   @@index([flowId], map: "idx_runs_flow")
-  @@index([runRef], map: "idx_runs_run_ref")
+  // T25: run_ref is the row identity every reader/writer keys by (placeholder
+  // attempt token, then the agent run id; lease/active-run lookups) — one row
+  // per run_ref, enforced here instead of by convention.
+  @@unique([runRef], map: "runs_run_ref_key")
   @@index([status], map: "idx_runs_status")
   @@map("runs")
 }
@@ -594,6 +597,11 @@ model Hook {
   flow       Flow?         @relation(fields: [flowId], references: [id])
   deliveries HookDelivery[]
 
+  // T25: identities the stores treat as keys (hookForNode/hookForTemplate are
+  // findFirst) — one hook per (flow, node) and per template. Partial because
+  // both columns are nullable and NULLs must stay unconstrained in PG.
+  @@unique([flowId, nodeKey], map: "hooks_flow_node_key_key", where: raw("flow_id IS NOT NULL"))
+  @@unique([templateId], map: "hooks_template_id_key", where: raw("template_id IS NOT NULL"))
   @@map("hooks")
 }
 

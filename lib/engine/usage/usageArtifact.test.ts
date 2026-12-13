@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest';
 
 import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/testDatabase';
 import { testAll, testGet, testRun } from '../../../tests/helpers/rawTestDb';
-import type { Started, AgentStartInput, ExecuteRunResult } from '../harness/types/agentRunTypes';
+import type { Started, ExecuteRunResult } from '../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../ports/agentPort';
 import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
 import type { RunCostSummary } from '../harness/types/runCostSummary';
@@ -99,8 +99,9 @@ class UsageTestRunner extends AgentRunner {
     this.queue = [...runs];
   }
 
-  override async startAgent(_ctx: FlowCtx, input: AgentStartInput): Promise<Started> {
-    return { agentId: 'agt_usage', runId: `run_usage_${input.name.length}` };
+  override async startAgent(): Promise<Started> {
+    // T25: run_ref is unique per run — mint like a real port, not name-derived.
+    return { agentId: 'agt_usage', runId: db.uid('run_') };
   }
 
   override async executeRun(

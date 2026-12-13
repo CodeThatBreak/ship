@@ -58,7 +58,8 @@ class StubRunner extends AgentRunner {
 
   override async startAgent(_ctx: FlowCtx, input: AgentStartInput): Promise<Started> {
     this.starts.push(input);
-    return { agentId: 'agt_test', runId: `run_${this.starts.length}` };
+    // T25: run_ref is unique per run — mint like a real port, not a per-instance counter.
+    return { agentId: 'agt_test', runId: db.uid('run_') };
   }
 
   override async executeRun(
@@ -386,7 +387,7 @@ describe('AgentTemplateNode — one persistence path (T2)', () => {
     const b = await seedAgentNode(2);
     const nodeB = agentNode(2, new StubRunner(result));
     const nodeRow = must(await testGet<NodeRow>(`SELECT * FROM nodes WHERE id=$1`, b.nodeId), `node ${b.nodeId}`);
-    await nodeSupport.persistRun(b.flowId, b.nodeId, 'agt_test', 'run_orphan'); // the run row left by the dead process
+    await nodeSupport.persistRun(b.flowId, b.nodeId, 'agt_test', db.uid('run_orphan_')); // the run row left by the dead process
     const recovered = await nodeB.recover(b.ctx, nodeRow, result, NOTE);
     expect(recovered).toEqual({ kind: 'recovered' });
     const recoveredRows = await appliedRows(b.flowId, 'agent_2');
@@ -430,7 +431,7 @@ describe('AgentTemplateNode — one persistence path (T2)', () => {
       await testGet<NodeRow>(`SELECT * FROM nodes WHERE id=$1`, seeded.nodeId),
       `node ${seeded.nodeId}`
     );
-    await nodeSupport.persistRun(seeded.flowId, seeded.nodeId, 'agt_test', 'run_orphan');
+    await nodeSupport.persistRun(seeded.flowId, seeded.nodeId, 'agt_test', db.uid('run_orphan_'));
 
     const recovered = await node.recover(seeded.ctx, nodeRow, { status: 'finished', result: REPLY }, 'server restarted');
 

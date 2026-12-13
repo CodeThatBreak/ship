@@ -348,7 +348,8 @@ class FactTestRunner extends AgentRunner {
 
   override async startAgent(_ctx: FlowCtx, input: AgentStartInput): Promise<Started> {
     this.starts.push(input);
-    return { agentId: 'agt_facts', runId: `run_facts_${this.starts.length}` };
+    // T25: run_ref is unique per run — mint like a real port, not a per-instance counter.
+    return { agentId: 'agt_facts', runId: db.uid('run_') };
   }
 
   override async executeRun(

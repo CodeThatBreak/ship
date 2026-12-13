@@ -48,7 +48,10 @@ const placeRunningWithRun = async (flowId: string, nodeKey: string): Promise<str
   await harness.setNodeForFixture(flowId, nodeKey, 'running');
   const node = await testGet<{ id: string }>(`SELECT id FROM nodes WHERE flow_id=$1 AND node_key=$2`, flowId, nodeKey);
   if (!node) throw new Error(`fixture: no node row for ${nodeKey}`);
-  const runRef = `run_cancel_${node.id.slice(-6)}`;
+  // T25: run_ref is unique (one row per run) — each placement is a NEW agent
+  // run (a retry leg mints a fresh run id in production), so the ref must be
+  // fresh per call, not derived from the node alone.
+  const runRef = `run_cancel_${node.id.slice(-6)}_${db.uid('')}`;
   await testRun(
     `INSERT INTO runs (id, flow_id, node_id, agent_ref, run_ref, status, created_at, updated_at)
      VALUES ($1,$2,$3,$4,$5,'running',$6,$7)`,
