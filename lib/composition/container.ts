@@ -112,8 +112,16 @@ export const createEngineParts = (): EngineParts => {
   const events = new TransitionEvents();
   const contracts = new ContractPipeline();
   // the flow-status authority (flow-lifecycle plan §1.1) is built BEFORE the
-  // transition authority — the choke point re-opens through it (INV-F3)
-  const lifecycle = new FlowLifecycleAuthority();
+  // transition authority — the choke point re-opens through it (INV-F3).
+  // T07: its conditional pending fence reads join satisfaction through the
+  // engine — a call-time import, same anti-cycle reason as the approval
+  // policy below (the flowEngine singleton is built over these parts).
+  const lifecycle = new FlowLifecycleAuthority(db, {
+    hasStartablePendingNode: async flowId => {
+      const { flowEngine } = await import('../engine/flowEngine');
+      return flowEngine.hasStartablePendingNode(flowId);
+    },
+  });
   const transitions = new TransitionAuthority(attemptRegistry, events, contracts, lifecycle);
   // the central approval gate (node-trigger-approval-split-plan §3.1): every
   // node outcome consults it. Both dependencies are call-time imports — the

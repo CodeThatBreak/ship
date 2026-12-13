@@ -222,6 +222,17 @@ export class FlowEngine {
     return this.stages.joinSatisfied(flowId, g, key);
   }
 
+  /** Re-drive a `pending` node whose advance/start was lost (T07) — the
+   *  reconciler's `pending` row; manual nodes are excluded inside. */
+  startReadyPendingNode = (flowId: string, nodeKey: string): Promise<void> =>
+    this.stages.startReadyPending(flowId, nodeKey);
+
+  /** Any startable `pending` node with a satisfied join (T07) — the flow
+   *  lifecycle authority's conditional pending fence. */
+  hasStartablePendingNode(flowId: string): Promise<boolean> {
+    return this.stages.hasStartablePendingNode(flowId);
+  }
+
   /** The merged upstream outputs a declarative run inherits (see InputMaterializer). */
   inheritedInput(flowId: string, nodeKey: string, ctx: FlowCtx): Promise<Record<string, unknown>> {
     return this.stages.inheritedInput(flowId, nodeKey, ctx);

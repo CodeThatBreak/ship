@@ -6,7 +6,10 @@
  *  - INV-F1/F2 truth table: `completeIfQuiescent` completes only a flow with
  *    zero blocking nodes (`running`/`waiting`/`awaiting_approval`/`approved`/
  *    `failed` — a resting `failed` blocks, decision 2) and zero live jobs;
- *    `pending`/`done`/`skipped` nodes and terminal jobs do not block.
+ *    `pending`/`done`/`skipped` nodes and terminal jobs do not block by
+ *    status alone. (T07: a startable `pending` node with a satisfied join
+ *    additionally blocks when the authority's pending check is wired —
+ *    see pendingReconcile.test.ts; this file's bare authority has none.)
  *  - INV-F2 CAS race: a node claim landing between the candidate read and the
  *    CAS is refused at write time (the `NOT EXISTS` fence rides the UPDATE).
  *  - INV-F3 re-open: transitions landing a blocking status re-open a terminal

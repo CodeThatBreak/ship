@@ -25,7 +25,8 @@ import { RECENTLY_SETTLED_SECONDS } from './constants/recencyWindow';
 import { DoneHandler } from './doneHandler';
 import { RecoveryDriver } from './recoveryDriver';
 import { RunningHandler } from './runningHandler';
-import type { NodeStateView, RecoveryHost } from './types/reconcile';
+import { PendingHandler } from './pendingHandler';
+import type { NodeStateView, PendingHost, RecoveryHost } from './types/reconcile';
 import { WaitingHandler } from './waitingHandler';
 
 /**
@@ -35,7 +36,9 @@ import { WaitingHandler } from './waitingHandler';
  * `waiting`/`awaiting_approval` with a dead upstream → failed + event;
  * `approved` build without an MR → revert to `awaiting_approval`; a gate-off
  * build resting `done` without an MR and without a live `mr_create` job →
- * revert to `failed` (node-trigger-approval-split plan §4.3).
+ * revert to `failed` (node-trigger-approval-split plan §4.3); a `pending`
+ * auto node whose join is satisfied → re-started (the lost-advance /
+ * lost-start backstop behind the T06 journals, T07; manual nodes excluded).
  *
  * The pass is idempotent and cheap (lease/wait comparisons in SQL on
  * DB-server time), so it runs every worker tick and on flow open — the old
@@ -62,6 +65,7 @@ export class Reconciler {
   private readonly awaitingApproval: AwaitingApprovalHandler;
   private readonly approved: ApprovedHandler;
   private readonly done: DoneHandler;
+  private readonly pending: PendingHandler;
   private readonly events: TransitionEvents;
   private readonly lifecycle: FlowLifecycleAuthority;
 
@@ -71,6 +75,7 @@ export class Reconciler {
       events?: TransitionEvents;
       waits?: WaitStore;
       host?: RecoveryHost;
+      pendingHost?: PendingHost;
       lifecycle?: FlowLifecycleAuthority;
     } = {}
   ) {
@@ -82,6 +87,7 @@ export class Reconciler {
     this.awaitingApproval = new AwaitingApprovalHandler(transitions, events);
     this.approved = new ApprovedHandler(transitions, events);
     this.done = new DoneHandler(transitions, events, engineParts.nodeSupport);
+    this.pending = new PendingHandler(opts.pendingHost ?? flowEngine);
     this.events = events;
     this.lifecycle = opts.lifecycle ?? engineParts.lifecycle;
   }
@@ -185,7 +191,7 @@ export class Reconciler {
           (wait_until IS NOT NULL AND wait_until <= now()) AS "waitDue",
           (updated_at > now() - make_interval(secs => $2)) AS "recentlySettled"
        FROM nodes
-       WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved','done')`,
+       WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved','done','pending')`,
       flow.id,
       RECENTLY_SETTLED_SECONDS
     );
@@ -211,6 +217,10 @@ export class Reconciler {
         }
         if (node.status === 'done') {
           await this.done.handle(flow, node);
+          continue;
+        }
+        if (node.status === 'pending') {
+          await this.pending.handle(flow, node);
         }
       } catch (e: unknown) {
         await db.emitEvent(flow.id, node.id, 'error', `reconcile: ${e instanceof Error ? e.message : e}`);

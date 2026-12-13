@@ -7,6 +7,18 @@ import { sqlMarks } from '../transitions/utils/transitionLookup';
 import { LIVE_JOB_STATUSES, QUIESCENCE_BLOCKING_NODE_STATUSES } from './constants/flowLifecycle';
 
 /**
+ * The conditional pending fence's read (T07): true when the flow holds a
+ * startable `pending` node (trigger auto, or debounced-comments) whose join
+ * is already satisfied — work the engine can start right now, stranded by a
+ * lost advance/start. Injected from composition (the engine's staging
+ * cluster owns join evaluation); absent ⇒ the status fence alone decides
+ * (bare-authority unit constructions keep the pre-T07 behavior).
+ */
+export interface StartablePendingCheck {
+  hasStartablePendingNode(flowId: string): Promise<boolean>;
+}
+
+/**
  * FlowLifecycleAuthority — the flow-row status writer (flow-lifecycle plan
  * §1.1): two CAS methods, each a SINGLE conditional UPDATE over `flows.status`
  * with DB-clock stamps (`updated_at=now()` — never app time). The statements
@@ -34,17 +46,32 @@ import { LIVE_JOB_STATUSES, QUIESCENCE_BLOCKING_NODE_STATUSES } from './constant
  * `TransitionAuthority` and (Stage 1.3) the reconciler.
  */
 export class FlowLifecycleAuthority {
-  constructor(private readonly database: Database = db) {}
+  constructor(
+    private readonly database: Database = db,
+    private readonly pendingCheck?: StartablePendingCheck
+  ) {}
+
+  /** The T07 fence read: a startable `pending` node with a satisfied join
+   *  keeps the flow active (false when no checker is wired). */
+  async hasStartablePendingNode(flowId: string): Promise<boolean> {
+    if (!this.pendingCheck) return false;
+    return this.pendingCheck.hasStartablePendingNode(flowId);
+  }
 
   /**
    * Complete an active flow whose work has settled: zero nodes in
    * {@link QUIESCENCE_BLOCKING_NODE_STATUSES}, zero jobs in
-   * {@link LIVE_JOB_STATUSES}. Returns true only when THIS call's fenced
-   * write landed the `done` — false when the flow was already terminal or
-   * grew work between the caller's candidate read and here (INV-F2). `tx`
-   * joins a caller's open transaction.
+   * {@link LIVE_JOB_STATUSES}, and — T07 — no startable `pending` node with a
+   * satisfied join (a lost advance must re-drive, never complete around the
+   * node it stranded; a dormant manual `pending` still does not block).
+   * Returns true only when THIS call's fenced write landed the `done` —
+   * false when the flow was already terminal or grew work between the
+   * caller's candidate read and here (INV-F2). `tx` joins a caller's open
+   * transaction; the pending check reads committed state, so it is skipped
+   * inside a caller transaction (the SQL fences still ride the UPDATE).
    */
   async completeIfQuiescent(flowId: string, tx?: QueryExecutor): Promise<boolean> {
+    if (!tx && (await this.hasStartablePendingNode(flowId))) return false;
     const client = tx ?? this.database.prisma;
     const nodeMarkStart = 4;
     const jobMarkStart = nodeMarkStart + QUIESCENCE_BLOCKING_NODE_STATUSES.length;

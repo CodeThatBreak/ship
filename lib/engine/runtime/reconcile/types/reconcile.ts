@@ -28,3 +28,12 @@ export type RecoveryHost = {
   ctx(flowId: string): Promise<FlowCtx>;
   defOf(flowId: string, nodeKey: string): Promise<NodeDefinition>;
 };
+
+/**
+ * The engine surface the pending handler needs (FlowEngine satisfies it):
+ * re-drive one `pending` node whose join is satisfied — or skip it when
+ * every incoming edge resolved inactive (T07).
+ */
+export type PendingHost = {
+  startReadyPendingNode(flowId: string, nodeKey: string): Promise<void>;
+};

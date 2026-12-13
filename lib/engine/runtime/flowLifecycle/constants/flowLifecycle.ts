@@ -11,9 +11,17 @@ import { RECENTLY_SETTLED_SECONDS } from '../../reconcile/constants/recencyWindo
  * `waiting` holds an armed wait (timer/webhook/comment debounce), and
  * `awaiting_approval`/`approved` hold for the developer or the MR chain.
  *
- * `pending` does NOT block — a dormant node is runnable later via RUN_NODE,
- * and the run's claim re-opens the flow through the transition authority's
- * choke point (§1.2). `done`/`skipped` are settled terminals.
+ * `pending` does NOT block by status alone — a dormant node is runnable
+ * later via RUN_NODE, and the run's claim re-opens the flow through the
+ * transition authority's choke point (§1.2). T07 makes one slice honest
+ * conditionally: a STARTABLE `pending` node (auto / debounced-comments)
+ * whose join is already satisfied blocks completion through the authority's
+ * injected pending check, because that node is work the engine can start
+ * right now (its advance was lost) — completing around it would mark the
+ * flow `done` with a node that never ran, indistinguishable from a real
+ * completion. A manual `pending` (incl. manual-entry templates) and a
+ * join-unsatisfied `pending` stay dormant and non-blocking.
+ * `done`/`skipped` are settled terminals.
  *
  * A resting `failed` node blocks on purpose (decision 2): a failed node is
  * actionable — Retry re-runs the agent on the flow's worktree, and the startup

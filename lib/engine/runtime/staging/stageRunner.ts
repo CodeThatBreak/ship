@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { NODE_STATUS } from '../../constants/nodeStatus';
+import { NODE_TRIGGER_TYPE, WAIT_FOR } from '../../constants/triggers';
 import { EVENT_KIND } from '../../constants/vocabulary';
 import { isNodeTerminalSuccess } from '../transitions/constants/statusSets';
 import { InputContractError } from '../../errors/inputContractError';
@@ -126,6 +127,55 @@ export class StageRunner {
    */
   joinSatisfied(flowId: string, g: TemplateGraph, key: string): Promise<boolean> {
     return this.conditions.joinSatisfied(flowId, g, key);
+  }
+
+  /**
+   * Whether a pending spec can be started with no further upstream event
+   * (T07): an `auto` node, or a comments-debounced node (its start arms the
+   * quiet window). Manual nodes wait for the user by design; a debounced
+   * node on any other source no-ops in {@link startNodeStage}, so counting
+   * it startable would wedge quiescence on a node nothing can start.
+   */
+  private triggerStartable(spec: { trigger: { type: string; waitFor?: string } }): boolean {
+    if (spec.trigger.type === NODE_TRIGGER_TYPE.AUTO) return true;
+    return spec.trigger.type === NODE_TRIGGER_TYPE.DEBOUNCED && spec.trigger.waitFor === WAIT_FOR.COMMENTS;
+  }
+
+  /**
+   * Re-drive a `pending` node whose advance was lost (T07 — the reconciler's
+   * backstop behind the T06 journals): when the join is satisfied the stage
+   * starts (entry nodes included — a lost `flow_start`); when every incoming
+   * edge resolved inactive the node (and, on later passes, its downstream)
+   * is skipped. Manual nodes are never started here.
+   */
+  async startReadyPending(flowId: string, nodeKey: string): Promise<void> {
+    const g = await this.graph(flowId);
+    if (!g) return;
+    const spec = g.byKey.get(nodeKey);
+    if (!spec || spec.trigger.type === NODE_TRIGGER_TYPE.MANUAL) return;
+    if (await this.conditions.joinSatisfied(flowId, g, nodeKey)) {
+      await this.startNodeStage(flowId, nodeKey);
+      return;
+    }
+    await this.conditions.resolveInactiveTarget(flowId, g, nodeKey);
+  }
+
+  /**
+   * True when the flow holds a startable `pending` node whose join is
+   * already satisfied (T07) — work the engine can start right now, so the
+   * flow must not complete around it. The lifecycle authority's conditional
+   * pending fence reads this; the status-only quiescence set cannot express
+   * it (a dormant manual `pending` must stay completable).
+   */
+  async hasStartablePendingNode(flowId: string): Promise<boolean> {
+    const g = await this.graph(flowId);
+    if (!g) return false;
+    for (const spec of g.nodes) {
+      if (!this.triggerStartable(spec)) continue;
+      if ((await this.host.nodeStatus(flowId, spec.key)) !== NODE_STATUS.PENDING) continue;
+      if (await this.conditions.joinSatisfied(flowId, g, spec.key)) return true;
+    }
+    return false;
   }
 
   /**
