@@ -13,13 +13,20 @@ export class AgentRunLookupError extends UpstreamError {
   }
 }
 
-/** The local agent run exceeded its deadline — the run may still be alive remotely; the caller treats it as failed and lets reconcile/retry decide. */
+/**
+ * An agent run exceeded its deadline — a stalled cloud stream (idle or
+ * wall-clock), a stalled run probe, a local agent host that never posted
+ * `started`, or a local run over its configured timeout. The run may still
+ * be alive remotely; the caller treats it as failed and lets
+ * reconcile/retry decide. `runId` is empty only when the local start
+ * handshake timed out before any run id existed.
+ */
 export class AgentRunTimeoutError extends UpstreamError {
   constructor(
     readonly runId: string,
     readonly timeoutMs: number
   ) {
-    super(`Local agent run ${runId} timed out after ${timeoutMs}ms`);
+    super(`Agent run ${runId ? `${runId} ` : ''}timed out after ${timeoutMs}ms`);
   }
 }
 

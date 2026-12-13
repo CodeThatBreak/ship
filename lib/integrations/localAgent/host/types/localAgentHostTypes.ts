@@ -36,4 +36,11 @@ export interface LocalAgentHostOptions {
   tsconfigPath: string;
   /** how long cancelRun waits for a graceful child exit before SIGTERM */
   killGraceMs: number;
+  /**
+   * Deadline for the `started` handshake (T27): fork + sdk.create + first
+   * send must post `started` within this or the child is killed and
+   * `createRun` rejects typed. Unset = env-configured default
+   * (`AGENT_LOCAL_START_TIMEOUT_MS`, see `lib/config.ts`).
+   */
+  startTimeoutMs?: number;
 }

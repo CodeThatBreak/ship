@@ -23,9 +23,9 @@ Agent runs are the longest operations in the system. The node lease is heartbeat
 
 ## Acceptance criteria
 
-- [ ] A stalled cloud stream fails the node after the deadline.
-- [ ] A hung local agent start is killed and fails typed.
-- [ ] A normal long run is unaffected.
+- [x] A stalled cloud stream fails the node after the deadline.
+- [x] A hung local agent start is killed and fails typed.
+- [x] A normal long run is unaffected.
 
 ## Tests
 

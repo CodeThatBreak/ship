@@ -2,7 +2,8 @@ import 'server-only';
 
 import { fork, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
-import { AgentHostExitError, AgentRunLookupError } from '../../../engine/ports/agentErrors';
+import { config } from '../../../config';
+import { AgentHostExitError, AgentRunLookupError, AgentRunTimeoutError } from '../../../engine/ports/agentErrors';
 import { UpstreamError } from '../../../errors';
 import type { AgentRunResult, ModelSelection } from '../../cursorSdk';
 import type { StreamCallbacks } from '../../utils/sdkMessageDispatch';
@@ -36,6 +37,8 @@ interface HostedRun {
   resolveStart: ((started: { agentId: string; runId: string }) => void) | null;
   rejectStart: ((error: unknown) => void) | null;
   killTimer: ReturnType<typeof setTimeout> | null;
+  /** `started`-handshake deadline timer (T27); null once started/settled */
+  startTimer: ReturnType<typeof setTimeout> | null;
 }
 
 /**
@@ -96,6 +99,7 @@ export class LocalAgentHost {
       resolveStart: null,
       rejectStart: null,
       killTimer: null,
+      startTimer: null,
     };
     const started = new Promise<{ agentId: string; runId: string }>((resolveStart, rejectStart) => {
       run.resolveStart = resolveStart;
@@ -105,6 +109,20 @@ export class LocalAgentHost {
     child.on('exit', (code, signal) => this.handleChildExit(run, code, signal));
     child.on('error', (err: Error) => this.handleChildExit(run, null, null, err.message));
     child.send(LocalAgentHost.startMessage(input));
+    // T27: the `started` handshake gets its own deadline — a child wedged
+    // inside sdk.create/agent.send never posts `started` and never exits,
+    // and the stream timeout in LocalAgentService only covers streamRun.
+    // On expiry: SIGTERM now, SIGKILL after the kill grace, reject typed.
+    // Cleared the moment `started` (or any start settlement) arrives.
+    const startTimeoutMs = this.options.startTimeoutMs ?? config.agentRuns.localStartTimeoutMs();
+    run.startTimer = setTimeout(() => {
+      run.startTimer = null;
+      logger.warn({ startTimeoutMs }, 'agent host child did not post started within the deadline; killing it');
+      run.child.kill('SIGTERM');
+      this.clearKillTimer(run);
+      run.killTimer = setTimeout(() => run.child.kill('SIGKILL'), this.options.killGraceMs);
+      run.rejectStart?.(new AgentRunTimeoutError(run.runId, startTimeoutMs));
+    }, startTimeoutMs);
     return started;
   }
 
@@ -153,6 +171,7 @@ export class LocalAgentHost {
     if (!run) return;
     this.runs.delete(runId);
     this.clearKillTimer(run);
+    this.clearStartTimer(run);
     // a settled run's child is exiting on its own — SIGTERM only live runs
     if (!run.settledStream) run.child.kill('SIGTERM');
   }
@@ -187,6 +206,7 @@ export class LocalAgentHost {
     }
     switch (msg.kind) {
       case AGENT_HOST_MESSAGE_KINDS.STARTED:
+        this.clearStartTimer(run);
         run.agentId = msg.agentId;
         run.runId = msg.runId;
         this.runs.set(msg.runId, run);
@@ -207,6 +227,8 @@ export class LocalAgentHost {
   }
 
   private handleChildExit(run: HostedRun, code: number | null, signal: string | null, reason?: string): void {
+    this.clearStartTimer(run);
+    this.clearKillTimer(run);
     if (reason) logger.error({ reason }, 'child process error');
     if (run.runId && this.runs.get(run.runId) === run) {
       if (run.pendingOutcome || run.settledStream) return; // stream not attached yet / already settled
@@ -221,6 +243,7 @@ export class LocalAgentHost {
 
   private failRun(run: HostedRun, error: unknown): void {
     if (!run.runId) {
+      this.clearStartTimer(run);
       run.rejectStart?.(error);
       return;
     }
@@ -272,6 +295,13 @@ export class LocalAgentHost {
     if (run.killTimer) {
       clearTimeout(run.killTimer);
       run.killTimer = null;
+    }
+  }
+
+  private clearStartTimer(run: HostedRun): void {
+    if (run.startTimer) {
+      clearTimeout(run.startTimer);
+      run.startTimer = null;
     }
   }
 }

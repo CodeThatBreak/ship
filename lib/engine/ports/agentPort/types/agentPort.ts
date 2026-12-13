@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { AgentRunLookupError } from '../../agentErrors';
+import type { AgentRunLookupError, AgentRunTimeoutError } from '../../agentErrors';
 import type { CatalogModel } from '../../../../modelSpec';
 import type { SettingSource } from '../../../templates/schemas/mcpSources';
 import type { RunMode } from '../../../../../constants/execution';
@@ -109,11 +109,13 @@ export interface AgentStreamOutcome {
   sessionId?: string | null;
 }
 
-/** Outcome of probing a durable run (cloud reconcile / stream fallback). */
+/** Outcome of probing a durable run (cloud reconcile / stream fallback).
+ *  `unavailable` carries the typed probe failure — a lookup error, or an
+ *  `AgentRunTimeoutError` when the probe itself stalled past its deadline. */
 export type AgentRunQuery =
   | { state: 'running' }
   | { state: 'terminal'; result: AgentRunResult }
-  | { state: 'unavailable'; error: AgentRunLookupError };
+  | { state: 'unavailable'; error: AgentRunLookupError | AgentRunTimeoutError };
 
 /** A single rate-card entry: USD per million tokens (token-cost estimates). */
 export interface PricingEntry {

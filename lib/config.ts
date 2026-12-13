@@ -4,6 +4,12 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { moduleLogger } from './logging/logger';
+import {
+  DEFAULT_AGENT_CLOUD_PROBE_TIMEOUT_MS,
+  DEFAULT_AGENT_CLOUD_RUN_TIMEOUT_MS,
+  DEFAULT_AGENT_CLOUD_STREAM_IDLE_TIMEOUT_MS,
+  DEFAULT_AGENT_LOCAL_START_TIMEOUT_MS,
+} from './integrations/constants/agentRunDeadlines';
 
 /** Repository root (parent of `lib/`), stable regardless of `process.cwd()`. */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -47,6 +53,43 @@ class SecretsConfig {
 
 class CursorConfig {
   readonly baseUrl = 'https://api.cursor.com';
+}
+
+/**
+ * Agent-run deadlines (T27): env knobs over the defaults in
+ * `lib/integrations/constants/agentRunDeadlines.ts`. Invalid values fall
+ * back to the default rather than disabling the deadline.
+ */
+class AgentRunConfig {
+  /** Cloud stream idle timeout — no SDK message for this long = stalled. */
+  cloudStreamIdleTimeoutMs(): number {
+    return AgentRunConfig.positiveMs(
+      'AGENT_CLOUD_STREAM_IDLE_TIMEOUT_MS',
+      DEFAULT_AGENT_CLOUD_STREAM_IDLE_TIMEOUT_MS
+    );
+  }
+
+  /** Cloud stream absolute wall-clock cap (trickle backstop). */
+  cloudRunTimeoutMs(): number {
+    return AgentRunConfig.positiveMs('AGENT_CLOUD_RUN_TIMEOUT_MS', DEFAULT_AGENT_CLOUD_RUN_TIMEOUT_MS);
+  }
+
+  /** Run-probe timeout (`getRun`/`inspectLocalRun`/re-attach fetch + wait). */
+  cloudProbeTimeoutMs(): number {
+    return AgentRunConfig.positiveMs('AGENT_CLOUD_PROBE_TIMEOUT_MS', DEFAULT_AGENT_CLOUD_PROBE_TIMEOUT_MS);
+  }
+
+  /** Local agent-host `started` handshake deadline. */
+  localStartTimeoutMs(): number {
+    return AgentRunConfig.positiveMs('AGENT_LOCAL_START_TIMEOUT_MS', DEFAULT_AGENT_LOCAL_START_TIMEOUT_MS);
+  }
+
+  private static positiveMs(name: string, fallback: number): number {
+    const raw = AppConfig.env(name);
+    if (!raw) return fallback;
+    const parsed = Number(raw);
+    return Number.isFinite(parsed) && parsed > 0 ? Math.floor(parsed) : fallback;
+  }
 }
 
 let gitLabWebhookStartupWarned = false;
@@ -138,6 +181,7 @@ export class AppConfig {
   }
 
   readonly cursor = new CursorConfig();
+  readonly agentRuns = new AgentRunConfig();
   readonly gitlab = new GitLabConfig();
   readonly db = new DatabaseConfig();
   readonly workspace = new WorkspaceConfig();
