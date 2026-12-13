@@ -4,7 +4,9 @@ import { db } from '../../../db/app';
 import type { Prisma } from '@prisma/client';
 import type { QueryExecutor } from '../../../db/database';
 import { NODE_KEYS } from '../../constants/nodeKeys';
+import { ValidationError } from '../../../errors';
 import type { PlanStepDelegate, PlanStepInput, PlanStepRow } from './types/planStep';
+import { planStepMatchesRefs, unknownPlanStepRefs } from './utils/planStepRefs';
 import { toRow } from './utils/toPlanStepRow';
 
 /** SQL store for plan steps (§12 `runtime/stores/`): the plan node's checklist — rows, ordering, and the Markdown projection injected into the build prompt. Owns plan-step reads/writes only; never node status or flow rows. */
@@ -187,19 +189,26 @@ export class PlanStepStore {
   }
 
   /**
-   * Mark steps done from the build agent's progress report — by step id
-   * (meta_id) ONLY (step 05: the case-insensitive title salvage is deleted;
-   * a report naming titles instead of ids matches nothing, which the build
-   * def's missing-report gate surfaces). Emits one lifecycle event
-   * summarising what was checked off.
+   * Mark steps done from the build agent's progress report — by the ONE
+   * step-id matcher (`planStepRefs`: meta id OR row id, so manual steps
+   * addressed by row id check off too; step 05's case-insensitive title
+   * salvage stays deleted). Unknown ids are rejected typed BEFORE any
+   * mark lands — the same `ValidationError` the
+   * `claim_checklist_progress` tool throws — so a hallucinated id never
+   * silently vanishes. Emits one lifecycle event summarising what was
+   * checked off.
    */
   async markDone(flowId: string, nodeId: string | null, refs: string[]): Promise<number> {
     if (!refs.length) return 0;
-    const rows = (await this.list(flowId)).filter(s => s.status !== 'done');
+    const rows = await this.list(flowId);
+    const unknown = unknownPlanStepRefs(rows, refs);
+    if (unknown.length > 0) {
+      throw new ValidationError(`unknown plan step id(s): ${unknown.join(', ')}`);
+    }
     const want = new Set(refs);
     const done: string[] = [];
-    for (const s of rows) {
-      if (s.metaId && want.has(s.metaId)) {
+    for (const s of rows.filter(row => row.status !== 'done')) {
+      if (planStepMatchesRefs(s, want)) {
         await this.setStatus(flowId, s.id, 'done', NODE_KEYS.BUILD);
         done.push(s.title);
       }

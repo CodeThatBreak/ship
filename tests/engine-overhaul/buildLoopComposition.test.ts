@@ -48,7 +48,8 @@ const harness = new FlowHarness({ db, flowEngine, templateStore });
 
 beforeAll(resetTestDatabase);
 
-const BUILD_FENCE = 'built and pushed\n\n```json build-progress\n{"completed":["s1","s2"]}\n```';
+// T14: this fixture seeds no plan_steps rows — the truthful report is empty
+const BUILD_FENCE = 'built and pushed\n\n```json build-progress\n{"completed":[]}\n```';
 /** The review's "no findings" answer — a valid `[]` completes with 0 comments. */
 const REVIEW_CLEAN = '[]';
 const MAPPED_PLAN = 'Plan fed by the template input_map';

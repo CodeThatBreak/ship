@@ -7,7 +7,12 @@ import type { NodeSupport } from '../../shared/nodeSupport';
 import { nodeSupport } from '@/lib/composition/container';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { ValidationError } from '../../../../errors';
 import { planSteps } from '../../../runtime/planStepStore';
+import {
+  planStepMatchesRefs,
+  unknownPlanStepRefs,
+} from '../../../runtime/planStepStore/utils/planStepRefs';
 import { BuildRunSupport } from './buildRunSupport';
 import { parseBuildProgressReport } from './utils/buildProgress';
 import { BuildOutput } from './schema';
@@ -28,7 +33,10 @@ import { BuildOutput } from './schema';
  * Invariants: a missing/unparseable `build-progress` report with plan steps
  * still pending is a typed `output_contract_violation` event + a FAILED
  * outcome (step 05) — never a silent empty list that fakes checklist
- * progress.
+ * progress. The same gate covers a parseable report (T14): unknown step
+ * ids (by either id form — the shared `planStepRefs` matcher) or pending
+ * steps the report neither completed nor explicitly blocked fail typed,
+ * before any checklist, branch or artifact side effect lands.
  *
  * Must never: write node status (it only RETURNS the outcome — the caller
  * applies it through `applyOutcome`, the ONE persistence path), or mark a
@@ -53,7 +61,8 @@ export class BuildFinalizer {
     // missing/unparseable report with steps still pending is a FAILED node
     // (typed event), never a silent empty list that fakes checklist progress
     const report = parseBuildProgressReport(result.result ?? '');
-    const pending = (await planSteps.list(ctx.flow.id)).filter(s => s.status !== 'done');
+    const allSteps = await planSteps.list(ctx.flow.id);
+    const pending = allSteps.filter(s => s.status !== 'done');
     if (report == null && pending.length > 0) {
       const message = `the build agent's response carries no parseable "build-progress" report and ${pending.length} plan step(s) ${pending.length === 1 ? 'is' : 'are'} still open. The checklist was not updated`;
       await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
@@ -67,6 +76,52 @@ export class BuildFinalizer {
         eventData: { error: message, pending: pending.length },
         reply: message,
       };
+    }
+
+    // T14: a well-formed report must account for every pending step and
+    // name only ids the checklist carries (either id form — the ONE
+    // `planStepRefs` matcher the tool and the fence share). An explicit
+    // `{completed: []}` — or any partial report — that leaves pending
+    // steps neither completed nor explicitly `blocked` fails typed here,
+    // before checklist/branch/artifact side effects, never a silent
+    // success.
+    if (report != null) {
+      const unknown = unknownPlanStepRefs(allSteps, [...report.completed, ...report.blocked]);
+      if (unknown.length > 0) {
+        const message = `the build agent's "build-progress" report names unknown plan step id(s): ${unknown.join(', ')}. The checklist was not updated`;
+        await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
+          nodeKey: this.nodeKey,
+          unknown,
+        });
+        return {
+          status: 'failed' as const,
+          output: {},
+          event: `build failed. Build-progress report names unknown plan step id(s): ${unknown.join(', ')}`,
+          eventData: { error: message, unknown },
+          reply: message,
+        };
+      }
+      const completedRefs = new Set(report.completed);
+      const blockedRefs = new Set(report.blocked);
+      const unaccounted = pending.filter(
+        s => !planStepMatchesRefs(s, completedRefs) && !planStepMatchesRefs(s, blockedRefs)
+      );
+      if (unaccounted.length > 0) {
+        const ids = unaccounted.map(s => s.metaId ?? s.id).join(', ');
+        const message = `the build agent's "build-progress" report leaves ${unaccounted.length} plan step(s) unaccounted for (${ids}): neither completed nor explicitly blocked. The checklist was not updated`;
+        await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
+          nodeKey: this.nodeKey,
+          pending: unaccounted.length,
+          blocked: report.blocked.length,
+        });
+        return {
+          status: 'failed' as const,
+          output: {},
+          event: `build failed. Build-progress report leaves ${unaccounted.length} step(s) pending`,
+          eventData: { error: message, pending: unaccounted.length, blocked: report.blocked.length },
+          reply: message,
+        };
+      }
     }
 
     // apply the build agent's structured progress report to the plan checklist
@@ -83,7 +138,24 @@ export class BuildFinalizer {
         `build-progress accepted via the prose fence. The claim_checklist_progress API was bypassed`,
         { nodeKey: this.nodeKey, fenceCompleted: report.completed.length }
       );
-    await planSteps.markDone(ctx.flow.id, nodeId, report?.completed ?? []);
+    try {
+      await planSteps.markDone(ctx.flow.id, nodeId, report?.completed ?? []);
+    } catch (e: unknown) {
+      // the fence's own typed rejection (unknown ids — the race the
+      // pre-check above cannot see): same typed failure, no further
+      // side effects
+      if (!(e instanceof ValidationError)) throw e;
+      await this.support.emit(ctx.flow.id, nodeId, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, e.message, {
+        nodeKey: this.nodeKey,
+      });
+      return {
+        status: 'failed' as const,
+        output: {},
+        event: `build failed. ${e.message}`,
+        eventData: { error: e.message },
+        reply: e.message,
+      };
+    }
 
     // C1 (build-standalone-flows.md): a named-branch build records the branch
     // fact's git ref outright — the refine precedent (`input.branchName ?

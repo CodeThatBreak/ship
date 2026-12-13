@@ -139,6 +139,9 @@ const pushedResult = (resultText: string): AgentRunResult =>
 const fence = (ids: string[]): string =>
   `some work done\n\`\`\`json build-progress\n${JSON.stringify({ completed: ids })}\n\`\`\`\n`;
 
+const fenceBlocked = (completed: string[], blocked: string[]): string =>
+  `some work done\n\`\`\`json build-progress\n${JSON.stringify({ completed, blocked })}\n\`\`\`\n`;
+
 describe('BuildFinalizer — the build-progress gate (step 05)', () => {
   it('no parseable report with pending steps: FAILED outcome + typed violation event, checklist untouched', async () => {
     const s = await seed(61);
@@ -165,20 +168,25 @@ describe('BuildFinalizer — the build-progress gate (step 05)', () => {
   it('the accepted prose fence marks claimed steps done and logs the API bypass (step 08)', async () => {
     const s = await seed(62);
     const diff = { files: [], stat: '1 file changed', raw: 'diff --git a/x b/x' };
-    const outcome = await finisherWith(diff).finalize(s.ctx, pushedResult(fence(['s1'])), 'bugfix/assigned', s.nodeId);
+    const outcome = await finisherWith(diff).finalize(
+      s.ctx,
+      pushedResult(fence(['s1', 's2'])),
+      'bugfix/assigned',
+      s.nodeId
+    );
     // the finalizer returns `done` — the central approval policy holds it
     // (node-trigger-approval-split plan §4.2), never this class
     expect(outcome.status).toBe('done');
     expect(outcome.output).toMatchObject({ branch: 'bugfix/pushed-branch' });
     const steps = await planSteps.list(s.flowId);
     expect(steps.find(st => st.metaId === 's1')?.status).toBe('done');
-    expect(steps.find(st => st.metaId === 's2')?.status).toBe('pending');
+    expect(steps.find(st => st.metaId === 's2')?.status).toBe('done');
     const logEvents = await testAll<{ message: string; data: { fenceCompleted?: number } | null }>(
       `SELECT message, data FROM events WHERE node_id=$1 AND type='log' AND message LIKE '%bypassed%'`,
       s.nodeId
     );
     expect(logEvents).toHaveLength(1);
-    expect(logEvents[0]?.data?.fenceCompleted).toBe(1);
+    expect(logEvents[0]?.data?.fenceCompleted).toBe(2);
     // the built-in build does not create plan-branch fact rows
     expect(await branchStore.list(s.flowId)).toEqual([]);
     // the flow points at the pushed branch
@@ -186,6 +194,84 @@ describe('BuildFinalizer — the build-progress gate (step 05)', () => {
       (await testGet<{ mrBranch: string | null }>(`SELECT mr_branch AS "mrBranch" FROM flows WHERE id=$1`, s.flowId))
         ?.mrBranch
     ).toBe('bugfix/pushed-branch');
+  });
+
+  it('an explicit empty completed list with pending steps: FAILED + typed violation, no side effects (T14)', async () => {
+    const s = await seed(64);
+    const diff = { files: [], stat: '1 file changed', raw: 'diff --git a/x b/x' };
+    const outcome = await finisherWith(diff).finalize(s.ctx, pushedResult(fence([])), 'bugfix/assigned', s.nodeId);
+    expect(outcome.status).toBe('failed');
+    expect(outcome.eventData).toMatchObject({ pending: 2 });
+    expect(outcome.reply).toContain('unaccounted for');
+    const events = await testAll<{ type: string }>(
+      `SELECT type FROM events WHERE node_id=$1 AND type='output_contract_violation'`,
+      s.nodeId
+    );
+    expect(events).toHaveLength(1);
+    const steps = await planSteps.list(s.flowId);
+    expect(steps.every(st => st.status === 'pending')).toBe(true);
+    expect(await branchStore.list(s.flowId)).toEqual([]);
+    expect(
+      (await testGet<{ mrBranch: string | null }>(`SELECT mr_branch AS "mrBranch" FROM flows WHERE id=$1`, s.flowId))
+        ?.mrBranch
+    ).toBeNull();
+    const diffs = await testAll<{ id: string }>(
+      `SELECT id FROM artifacts WHERE node_id=$1 AND kind='diff'`,
+      s.nodeId
+    );
+    expect(diffs).toEqual([]);
+  });
+
+  it('a partial completed list with pending steps remaining: FAILED + typed violation (T14)', async () => {
+    const s = await seed(65);
+    const outcome = await finisherWith(null).finalize(s.ctx, pushedResult(fence(['s1'])), 'bugfix/assigned', s.nodeId);
+    expect(outcome.status).toBe('failed');
+    expect(outcome.eventData).toMatchObject({ pending: 1 });
+    const steps = await planSteps.list(s.flowId);
+    expect(steps.every(st => st.status === 'pending')).toBe(true);
+    expect(await branchStore.list(s.flowId)).toEqual([]);
+  });
+
+  it('an unknown step id in the fence: FAILED + typed violation, checklist untouched (T14)', async () => {
+    const s = await seed(66);
+    const outcome = await finisherWith(null).finalize(
+      s.ctx,
+      pushedResult(fence(['s1', 's2', 'nope'])),
+      'bugfix/assigned',
+      s.nodeId
+    );
+    expect(outcome.status).toBe('failed');
+    expect(outcome.reply).toContain('unknown plan step id(s): nope');
+    const steps = await planSteps.list(s.flowId);
+    expect(steps.every(st => st.status === 'pending')).toBe(true);
+  });
+
+  it('steps addressed by ROW id (not meta id) check off through the fence (T14 one matcher)', async () => {
+    const s = await seed(67);
+    const rows = await planSteps.list(s.flowId);
+    const outcome = await finisherWith(null).finalize(
+      s.ctx,
+      pushedResult(fence(rows.map(r => r.id))),
+      'bugfix/assigned',
+      s.nodeId
+    );
+    expect(outcome.status).toBe('done');
+    const steps = await planSteps.list(s.flowId);
+    expect(steps.every(st => st.status === 'done')).toBe(true);
+  });
+
+  it('pending steps explicitly reported blocked do not fail the build (T14)', async () => {
+    const s = await seed(68);
+    const outcome = await finisherWith(null).finalize(
+      s.ctx,
+      pushedResult(fenceBlocked(['s1'], ['s2'])),
+      'bugfix/assigned',
+      s.nodeId
+    );
+    expect(outcome.status).toBe('done');
+    const steps = await planSteps.list(s.flowId);
+    expect(steps.find(st => st.metaId === 's1')?.status).toBe('done');
+    expect(steps.find(st => st.metaId === 's2')?.status).toBe('pending');
   });
 
   it('no report with NOTHING pending: no bypass log, straight to done', async () => {

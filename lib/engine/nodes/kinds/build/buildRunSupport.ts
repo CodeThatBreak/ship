@@ -113,7 +113,17 @@ export class BuildRunSupport {
    * The per-branch review diff artifact — the "finish" artifact every build
    * terminal shares (fresh build, step build, refine follow-up): the raw diff
    * as content, branch + stat (+ caller extras) as meta. `noDiffContent`
-   * overrides the no-diff placeholder (refiners echo the agent's reply).
+   * overrides the no-diff placeholder.
+   *
+   * T14 (item 6, honest partial): the diff cannot ride `RunOutcome.artifact`
+   * into the terminal batch — `BuildOutput.latestArtifact` must carry the
+   * artifact's id, and the batch's `saveArtifact` generates that id inside
+   * the transaction (`nodeDefinition.applyOutcome`) without returning it to
+   * the outcome. So the save stays pre-terminal, made duplicate-safe
+   * instead: when the node's latest diff artifact already carries this
+   * branch and identical content (a crash between this save and the
+   * terminal write, then a recovery re-entry), the existing row is reused
+   * rather than duplicated. A genuinely new diff still saves a new version.
    */
   async diffArtifact(
     ctx: FlowCtx,
@@ -122,13 +132,21 @@ export class BuildRunSupport {
     opts: { noDiffContent?: string; extraMeta?: Record<string, unknown> } = {}
   ): Promise<{ id: string; stat: string | undefined }> {
     const diff = await this.ctxHelper.makeDiff(ctx, branch);
-    const art = await this.support.saveArtifact(
-      nodeId,
-      ctx.flow.id,
-      'diff',
-      diff ? diff.raw : (opts.noDiffContent ?? '(diff unavailable)'),
-      { branch, stat: diff?.stat ?? '', ...opts.extraMeta }
-    );
+    const content = diff ? diff.raw : (opts.noDiffContent ?? '(diff unavailable)');
+    const metaString = (meta: unknown, key: string): string | null => {
+      if (meta == null || typeof meta !== 'object' || Array.isArray(meta)) return null;
+      const value: unknown = Reflect.get(meta, key);
+      return typeof value === 'string' ? value : null;
+    };
+    const existing = await this.support.latestArtifact(ctx.flow.id, 'diff', { nodeId });
+    if (existing && existing.content === content && metaString(existing.meta, 'branch') === branch) {
+      return { id: existing.id, stat: metaString(existing.meta, 'stat') ?? diff?.stat };
+    }
+    const art = await this.support.saveArtifact(nodeId, ctx.flow.id, 'diff', content, {
+      branch,
+      stat: diff?.stat ?? '',
+      ...opts.extraMeta,
+    });
     return { id: art.id, stat: diff?.stat };
   }
 }

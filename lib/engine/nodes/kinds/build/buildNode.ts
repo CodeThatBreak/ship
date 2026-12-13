@@ -19,6 +19,7 @@ import {
 } from '../../shared/nodeSharedExports';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { EVENT_KIND } from '../../../constants/vocabulary';
 import type { ConfigField } from '../../../templates/nodeConfig';
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { configString, mcpSourcesOf, mcpSourceConfigFields } from '../../../templates/nodeConfig';
@@ -249,10 +250,17 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
           'build refine has no build agent to follow up on and no approved plan to build from. Start a build first'
         );
       }
+      // T14: the fallback rebuild carries the caller's branch/prompt
+      // fields through — dropping `branchName` re-bound a commit-fix run
+      // (reachable with no build agent yet) to a freshly computed branch
+      // instead of the MR branch it was asked to fix
       return this.run(
         ctx,
         this.inputSchema.parse({
           plan: plan.content + `\n\nDeveloper note: ${feedback}`,
+          branchName: input.branchName ?? null,
+          prompt: input.prompt ?? null,
+          promptIsBody: input.promptIsBody,
           model: input.model ?? null,
         }),
         await this.nodeConfig(ctx)
@@ -289,14 +297,42 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       },
       label: 'build refine',
       finalize: async result => {
-        const branch = input.branchName ? gitBranch : await this.buildRun.refineBranch(ctx, result);
-        const art = await this.buildRun.diffArtifact(ctx, node.id, branch ?? '', {
-          noDiffContent: result.result ?? '',
+        // T14: never clobber a good branch with ''. Resolution order:
+        // what this run pushed → the previous output's branch (a refine
+        // never loses the branch it ran on) → the branch the refine
+        // bound at start. Only when nothing resolves does the refine
+        // fail typed — and the agent's reply is never recorded as a
+        // placeholder "diff" artifact either way.
+        const detected = input.branchName ? gitBranch : await this.buildRun.refineBranch(ctx, result);
+        const previousBranch =
+          node.output != null && typeof node.output.branch === 'string' && node.output.branch.length > 0
+            ? node.output.branch
+            : null;
+        const branch =
+          (detected != null && detected.length > 0 ? detected : null) ??
+          previousBranch ??
+          (gitBranch.length > 0 ? gitBranch : null);
+        if (!branch) {
+          const message =
+            'the build refine resolved no branch (the run reported none and the node carries no previous branch). The previous build output was left untouched';
+          await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
+            nodeKey: this.key,
+          });
+          return {
+            status: 'failed' as const,
+            output: {},
+            event: 'build refine failed. No branch resolved',
+            eventData: { error: message },
+            reply: message,
+          };
+        }
+        const art = await this.buildRun.diffArtifact(ctx, node.id, branch, {
+          noDiffContent: '(diff unavailable. Fetch from GitLab)',
           extraMeta: { feedback },
         });
         return {
           status: 'done' as const,
-          output: this.outputSchema.parse({ branch: branch ?? '', latestArtifact: art.id }),
+          output: this.outputSchema.parse({ branch, latestArtifact: art.id }),
           event: `build updated per feedback; new diff ready`,
           reply: result.result ?? 'Done.',
         };

@@ -41,7 +41,8 @@ const harness = new FlowHarness({ db, flowEngine, templateStore });
 
 beforeAll(resetTestDatabase);
 
-const BUILD_FENCE = 'built and pushed\n\n```json build-progress\n{"completed":["s1","s2"]}\n```';
+// T14: this fixture seeds no plan_steps rows — the truthful report is empty
+const BUILD_FENCE = 'built and pushed\n\n```json build-progress\n{"completed":[]}\n```';
 
 const FIX_RESULT = {
   status: 'finished' as const,

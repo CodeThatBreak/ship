@@ -237,18 +237,34 @@ export class SdlcChain {
           `(type check, lint, or test gate). Fix the code so the checks pass, commit, and push again to the same branch.\n\n` +
           `${error.detail}`,
       });
-    } finally {
-      // declared hand-back so the bounded loop can re-claim. The restored
-      // terminal follows the enqueue-time gate snapshot: approved (the gate-on
-      // hold) or done (the gate-off success the automatic creation came from).
-      // From-set fenced (running / awaiting_approval): a genuinely failed
-      // fix run — or any terminal the run published outside those — is left
-      // untouched; the old unconditional "back to approved" hid real
-      // outcomes (step-02 risk item, covered by the characterization tests).
-      await this.host.setNodeStatus(flowId, buildKey, 'commitFixHandback', {
-        toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
-      });
+    } catch (e: unknown) {
+      // T14: a thrown fix run is never a successful handback. Fail the
+      // node through the declared `stageError` transition (running →
+      // failed; a no-op when the run already published a terminal) and
+      // rethrow so the journal owns the retry — the old `finally`
+      // handback restored approved/done from `running` and recorded the
+      // failure as success.
+      await this.host.setNodeStatus(flowId, buildKey, 'stageError');
+      throw e;
     }
+    // Hand back only after a published terminal: a resolved run that
+    // left the node `running` published nothing, so it fails typed
+    // (declared `stageError`) instead of being restored to success.
+    const status = await this.host.nodeStatus(flowId, buildKey);
+    if (status === NODE_STATUS.RUNNING) {
+      await this.host.setNodeStatus(flowId, buildKey, 'stageError');
+      throw new Error('the commit-fix run returned without publishing a terminal for the build node');
+    }
+    // declared hand-back so the bounded loop can re-claim. The restored
+    // terminal follows the enqueue-time gate snapshot: approved (the gate-on
+    // hold) or done (the gate-off success the automatic creation came from).
+    // From-set fenced (running / awaiting_approval): a genuinely failed
+    // fix run — or any terminal the run published outside those — is left
+    // untouched; the old unconditional "back to approved" hid real
+    // outcomes (step-02 risk item, covered by the characterization tests).
+    await this.host.setNodeStatus(flowId, buildKey, 'commitFixHandback', {
+      toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
+    });
   }
 
   /**

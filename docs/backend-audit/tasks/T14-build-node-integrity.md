@@ -29,11 +29,11 @@
 
 ## Acceptance criteria
 
-- [ ] A commit-fix run pushes to the MR branch, not a recomputed one.
-- [ ] Refine never clobbers a good branch with `''`.
-- [ ] Every advertised step id can be checked off; unknown ids are rejected.
-- [ ] `{ "completed": [] }` with pending steps does not yield a silent success.
-- [ ] A thrown fix run is never recorded as a successful handback.
+- [x] A commit-fix run pushes to the MR branch, not a recomputed one.
+- [x] Refine never clobbers a good branch with `''`.
+- [x] Every advertised step id can be checked off; unknown ids are rejected.
+- [x] `{ "completed": [] }` with pending steps does not yield a silent success.
+- [x] A thrown fix run is never recorded as a successful handback.
 
 ## Tests
 
@@ -44,3 +44,4 @@
 ## Notes
 
 - BUILD-1/BUILD-2 (first turn) are handled in T12; BUILD-8 in T05; BUILD-9 in T10.
+- Required change 6 is PARTIAL: full terminal-batch attach of the diff artifact is blocked by the outcome API (`BuildOutput.latestArtifact` needs the artifact id minted inside the batch). `diffArtifact` is duplicate-safe instead (same-branch/same-content reuse on recovery re-entry); see the method comment in `buildRunSupport.ts`.

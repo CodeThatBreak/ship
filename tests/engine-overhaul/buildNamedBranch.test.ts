@@ -46,7 +46,9 @@ const harness = new FlowHarness({ db, flowEngine, templateStore });
 beforeAll(resetTestDatabase);
 
 const PLAN_TEXT = '# Named-branch plan\n\n1. Only';
-const BUILD_FENCE = 'built and pushed\n\n```json build-progress\n{"completed":["s1"]}\n```';
+// T14: this fixture seeds no plan_steps rows, so the truthful report is
+// empty — a non-empty id would now (correctly) be rejected as unknown
+const BUILD_FENCE = 'built and pushed\n\n```json build-progress\n{"completed":[]}\n```';
 
 /**
  * plan (manual, never run) → build (auto): the plan upstream keeps the build

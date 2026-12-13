@@ -47,9 +47,9 @@ const checklistBlock = async (flowId: string): Promise<string> => {
         `Work through these steps (ids in brackets):`,
         checklistRows,
         ``,
-        `When you finish, report the ids of the steps you fully completed. Prefer the claim_checklist_progress API (see Tools available); the prose fence is also accepted as a fallback:`,
+        `When you finish, report the ids of the steps you fully completed, and any step you could not complete under "blocked" — every step above must appear in one of the two lists. Prefer the claim_checklist_progress API (see Tools available); the prose fence is also accepted as a fallback:`,
         `\`\`\`json build-progress`,
-        `{"completed":["s1","s2"]}`,
+        `{"completed":["s1","s2"],"blocked":[]}`,
         `\`\`\``,
       ].join('\n')
     : '';
