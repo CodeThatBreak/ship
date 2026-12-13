@@ -68,6 +68,44 @@ describe('runTick containment', () => {
     await vi.advanceTimersByTimeAsync(60_000);
     expect(tick).toHaveBeenCalledTimes(2);
   });
+
+  it('stop() prevents new ticks and awaits the in-flight tick (T02 shutdown ordering)', async () => {
+    vi.useFakeTimers();
+    const poller = new FlowPoller({
+      held: true,
+      verifyHeld: async () => true,
+    } as unknown as ProcessLock);
+    let releaseTick: () => void = () => {};
+    const tickGate = new Promise<void>(resolve => {
+      releaseTick = resolve;
+    });
+    const tick = vi.fn().mockImplementation(async () => {
+      await tickGate;
+    });
+    (poller as unknown as { tick: () => Promise<void> }).tick = tick;
+    const runTick = (poller as unknown as { runTick: (ms: number) => Promise<void> }).runTick.bind(poller);
+
+    const runPromise = runTick(60_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    let stopped = false;
+    const stopPromise = poller.stop().then(() => {
+      stopped = true;
+    });
+    // stop() must not resolve while the tick is still in flight — the
+    // worker releases the writer lock only after this drains
+    await Promise.resolve();
+    expect(stopped).toBe(false);
+
+    releaseTick();
+    await stopPromise;
+    await runPromise;
+    expect(stopped).toBe(true);
+
+    // drained + stopped: no further tick is scheduled
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('pipeline poll state per branch', () => {

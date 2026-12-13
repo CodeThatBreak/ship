@@ -51,14 +51,22 @@ const main = async (): Promise<void> => {
   ]);
   const logger = moduleLogger('devflow-worker');
 
-  const lock = new ProcessLock();
   let poller: InstanceType<typeof FlowPoller> | null = null;
+  // onLost (T02): the lock connection died / the lock is gone — stop the
+  // poller so no further ticks run blindly. The retry interval below
+  // re-acquires (startPolling restarts the stopped poller) once the lock
+  // is free again. Fire-and-forget: stop() sets its flags synchronously,
+  // so no new tick can start after this returns.
+  const lock = new ProcessLock({
+    onLost: () => {
+      void poller?.stop();
+    },
+  });
   let lockRetry: ReturnType<typeof setInterval> | null = null;
   let shuttingDown = false;
 
   const startPolling = (): void => {
-    if (poller) return;
-    poller = new FlowPoller(lock);
+    if (!poller) poller = new FlowPoller(lock);
     poller.start(TICK_MS);
   };
 
@@ -83,13 +91,14 @@ const main = async (): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
     logger.info(`shutting down (exit ${code}) — releasing the writer lock`);
-    // stop scheduling ticks before releasing the lock; an in-flight tick
-    // finishes against the lock it already holds
-    poller?.stop();
+    // Stop the poller and DRAIN the in-flight tick before releasing the
+    // lock (T02): the lock must not pass to a successor worker while this
+    // process is still mid-tick writing engine state.
     if (lockRetry) {
       clearInterval(lockRetry);
       lockRetry = null;
     }
+    await poller?.stop();
     await lock.release().catch(() => {});
     await prisma.$disconnect().catch(() => {});
     process.exit(code);
