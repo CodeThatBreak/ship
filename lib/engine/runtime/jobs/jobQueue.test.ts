@@ -106,6 +106,127 @@ describe('JobQueue complete frees the dedup key (T04)', () => {
   });
 });
 
+describe('JobQueue dispatchInline envelope (T35)', () => {
+  it('dispatches under the claim, returns the handler result, and completes (freeing the dedup key)', async () => {
+    const q = queue();
+    const seen: string[] = [];
+    const verdict = await q.dispatchInline({
+      kind: JOB_KIND.WEBHOOK_DELIVERY,
+      dedupKey: 'hook:hk_inline_ok:msg_1',
+      payload: { source: 'gitlab', body: {} },
+      handler: async job => {
+        seen.push(job.id);
+        return { resumedNodeKey: 'gate' };
+      },
+    });
+    expect(verdict.outcome).toBe('dispatched');
+    if (verdict.outcome !== 'dispatched') throw new Error('expected dispatched');
+    expect(verdict.result).toEqual({ resumedNodeKey: 'gate' });
+    expect(seen).toEqual([verdict.jobId]);
+    const row = await testGet<{ status: string; dedupKey: string | null }>(
+      `SELECT status, dedup_key AS "dedupKey" FROM jobs WHERE id=$1`,
+      verdict.jobId
+    );
+    expect(row?.status).toBe(JOB_STATUS.DONE);
+    expect(row?.dedupKey).toBeNull();
+  });
+
+  it('a live dedup key deduplicates without running the handler', async () => {
+    const q = queue();
+    await q.enqueue({
+      kind: JOB_KIND.WEBHOOK_DELIVERY,
+      dedupKey: 'hook:hk_inline_dedup:msg_1',
+      payload: {},
+    });
+    let handled = 0;
+    const verdict = await q.dispatchInline({
+      kind: JOB_KIND.WEBHOOK_DELIVERY,
+      dedupKey: 'hook:hk_inline_dedup:msg_1',
+      payload: {},
+      handler: async () => {
+        handled++;
+      },
+    });
+    expect(verdict.outcome).toBe('deduplicated');
+    expect(handled).toBe(0);
+  });
+
+  it('a handler failure requeues with backoff, then terminal-fails at the cap when revived per attempt', async () => {
+    const q = queue();
+    let handled = 0;
+    const failing = {
+      kind: JOB_KIND.SCHEDULE_FIRE,
+      dedupKey: 'template:tpl_inline_fail:1',
+      payload: {},
+      reviveDeduped: true,
+      handler: async () => {
+        handled++;
+        throw new Error('inline boom');
+      },
+    };
+    const deliveries: string[] = [];
+    let failedJobId: string | null = null;
+    for (let i = 0; i < 6; i++) {
+      const verdict = await q.dispatchInline(failing);
+      if (verdict.outcome !== 'failed') throw new Error(`expected failed, got ${verdict.outcome}`);
+      deliveries.push(verdict.delivery);
+      failedJobId = verdict.jobId;
+      if (i === 0) expect(verdict.error).toBeInstanceOf(Error);
+      if (verdict.delivery === 'failed') break;
+    }
+    expect(deliveries).toEqual(['requeued', 'requeued', 'requeued', 'requeued', 'failed']);
+    expect(handled).toBe(5);
+    if (!failedJobId) throw new Error('expected a failed job id');
+    const row = await testGet<{ status: string; dedupKey: string | null }>(
+      `SELECT status, dedup_key AS "dedupKey" FROM jobs WHERE id=$1`,
+      failedJobId
+    );
+    expect(row?.status).toBe(JOB_STATUS.FAILED);
+    expect(row?.dedupKey).toBeNull();
+  });
+
+  it("onFailure 'leaveClaimed' rethrows and leaves the claim for lease-expiry reclaim (cancel shape)", async () => {
+    const q = queue();
+    await expect(
+      q.dispatchInline({
+        kind: JOB_KIND.CANCEL,
+        dedupKey: 'cancel:flw_inline_leave:build',
+        payload: {},
+        onFailure: 'leaveClaimed',
+        handler: async () => {
+          throw new Error('cancel boom');
+        },
+      })
+    ).rejects.toThrow('cancel boom');
+    const row = await testGet<{ status: string; dedupKey: string | null; attempts: number }>(
+      `SELECT status, dedup_key AS "dedupKey", attempts FROM jobs WHERE dedup_key='cancel:flw_inline_leave:build'`
+    );
+    expect(row?.status).toBe(JOB_STATUS.CLAIMED);
+    expect(row?.attempts).toBe(1);
+  });
+
+  it("completion 'handler' leaves completion to the handler (the MR-create persist shape)", async () => {
+    const q = queue();
+    const verdict = await q.dispatchInline({
+      kind: JOB_KIND.MR_CREATE,
+      dedupKey: 'mr_create:flw_inline_handler:_',
+      payload: {},
+      completion: 'handler',
+      handler: async job => {
+        await q.complete(job.id, job.attempts);
+        return 'created';
+      },
+    });
+    expect(verdict.outcome).toBe('dispatched');
+    if (verdict.outcome !== 'dispatched') throw new Error('expected dispatched');
+    const row = await testGet<{ status: string }>(
+      `SELECT status FROM jobs WHERE id=$1`,
+      verdict.jobId
+    );
+    expect(row?.status).toBe(JOB_STATUS.DONE);
+  });
+});
+
 describe('JobQueue claim exclusivity', () => {
   it('two concurrent claimers never get the same job', async () => {
     const q = queue();

@@ -151,7 +151,12 @@ export class SdlcChain {
     // SDLC chain always records `branchName: null`, so the payload simply
     // omits the field there — byte-identical.
     const branchName = await this.recordedNamedBranch(flowId, buildKey);
-    const { id: jobId, deduplicated } = await jobs.enqueue({
+    // `completion: 'handler'` — MrCreateHandler completes the job inside
+    // `create`'s persist transaction (and on its CommitError terminal);
+    // a path that never persists leaves the claim for lease-expiry reclaim,
+    // exactly as the inline copy behaved. The envelope still heartbeats
+    // while the (potentially minutes-long) commit-fix dispatch runs inline.
+    const verdict = await jobs.dispatchInline({
       kind: JOB_KIND.MR_CREATE,
       flowId,
       dedupKey: mrCreateDedupKey(flowId),
@@ -167,22 +172,14 @@ export class SdlcChain {
         ...(branchName ? { branchName } : {}),
         ...(mrLabels.length ? { labels: mrLabels } : {}),
       },
-    });
-    if (deduplicated) return null;
-    const job = await jobs.claimById(jobId);
-    if (!job) return null;
-    try {
-      // heartbeat while the (potentially minutes-long) commit-fix dispatch
-      // runs inline — the claim lease must not lapse under a live handler
-      return await jobs.runWithLeaseHeartbeat(job, () =>
+      completion: 'handler',
+      handler: job =>
         new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
           this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
-        ).handle(job)
-      );
-    } catch (e: unknown) {
-      await jobs.fail(jobId, e instanceof Error ? e.message : String(e), job.attempts);
-      return null;
-    }
+        ).handle(job),
+    });
+    if (verdict.outcome !== 'dispatched') return null;
+    return verdict.result;
   }
 
   /**

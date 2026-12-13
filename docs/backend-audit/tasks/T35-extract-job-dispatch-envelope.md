@@ -23,9 +23,9 @@ Dispatching an inline job means: enqueue with a dedup key -> claim -> run the ha
 
 ## Acceptance criteria
 
-- [ ] One implementation of the envelope.
-- [ ] No route contains job orchestration beyond calling the service.
-- [ ] Behavior is identical (same dedup, retry and terminal semantics).
+- [x] One implementation of the envelope.
+- [x] No route contains job orchestration beyond calling the service.
+- [x] Behavior is identical (same dedup, retry and terminal semantics).
 
 ## Tests
 

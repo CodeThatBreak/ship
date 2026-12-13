@@ -6,9 +6,6 @@ import { engineParts } from '../../composition/container';
 import { ConflictError, NotFoundError } from '../../errors';
 import { NODE_STATUS } from '../constants/nodeStatus';
 import { CancelHandler } from '../runtime/jobs/cancelHandler';
-import { JOB_KIND } from '../runtime/jobs/constants/jobVocabulary';
-import { cancelDedupKey } from '../runtime/jobs/utils/jobDedupKeys';
-import { JobQueue } from '../runtime/jobs/jobQueue';
 import { FINISH_HELD_NODE_STATUS_SET, FLOW_FINISHED_EVENT } from './constants/flowFinish';
 import type { FinishHost } from './types/finishHost';
 
@@ -119,21 +116,10 @@ export class FlowFinishService {
       return;
     }
     // write the intent first; whoever wins the claim finalizes — a crash
-    // between claim and finalize leaves the job for the sweep's re-claim
-    const jobs = new JobQueue();
-    const { id: jobId, deduplicated } = await jobs.enqueue({
-      kind: JOB_KIND.CANCEL,
-      flowId,
-      dedupKey: cancelDedupKey(flowId, nodeKey),
-      payload: { flowId, nodeKey },
-    });
-    if (deduplicated) return; // a live intent owns the finalize
-    const job = await jobs.claimById(jobId);
-    if (!job) return; // the sweep (or a concurrent cancel) owns the finalize
-    await jobs.runWithLeaseHeartbeat(job, () => new CancelHandler().handle(job)); // a throw surfaces here; the claim's lease expiry re-claims the job
-    // `complete` frees the dedup key in the same statement — including the
-    // handler's no-op path (a node that raced out of the cancel from-set),
-    // so a later cancel of the node stays enqueueable (T04)
-    await jobs.complete(jobId, job.attempts);
+    // between claim and finalize leaves the job for the sweep's re-claim.
+    // The envelope's completion frees the dedup key in the same statement —
+    // including the handler's no-op path (a node that raced out of the
+    // cancel from-set) — so a later cancel stays enqueueable (T04)
+    await new CancelHandler().journalAndRun(flowId, nodeKey);
   };
 }

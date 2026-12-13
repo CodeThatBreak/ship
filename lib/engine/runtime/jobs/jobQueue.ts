@@ -5,7 +5,14 @@ import type { Database, QueryExecutor } from '../../../db/database';
 import { db } from '../../../db/app';
 import { EVENT_KIND } from '../../constants/vocabulary';
 import { JOB_LIMITS, JOB_STATUS, type JobKind } from './constants/jobVocabulary';
-import type { JobHandlers, JobRecord, LeaseHeartbeatOptions, SweepOptions } from './types/job';
+import type {
+  DispatchInlineInput,
+  DispatchInlineVerdict,
+  JobHandlers,
+  JobRecord,
+  LeaseHeartbeatOptions,
+  SweepOptions,
+} from './types/job';
 import { JobHandlerTimeoutError } from './jobHandlerTimeoutError';
 import { moduleLogger } from '../../../logging/logger';
 
@@ -125,6 +132,53 @@ export class JobQueue {
     }
     await this.complete(jobId, job.attempts);
     return true;
+  }
+
+  /**
+   * The inline dispatch envelope (T35): enqueue write-ahead with a dedup key
+   * → claim the row → run `handler` under a lease heartbeat → complete,
+   * or fail through the fenced path (requeue with backoff until the attempt
+   * cap terminal-fails it loudly). This is the ONE implementation of the
+   * sequence the webhook routes, the cancel/finish journals, and the two
+   * MR-create doors used to copy inline; callers keep only their own
+   * pre/post semantics (payloads, verdict mapping, follow-ons).
+   *
+   * Verdicts: `dispatched` (the handler ran under this claim; `result` is
+   * its return), `deduplicated` (a live intent owns the side effect — the
+   * enqueue deduped, no revive target exists, or the claim was lost to the
+   * sweep/a concurrent dispatch), and `failed` (the handler threw; `fail()`
+   * already recorded the outcome, and `error` is the original throw for
+   * callers that rethrow). With `onFailure: 'leaveClaimed'` a handler throw
+   * rethrows instead of returning `failed` and the job stays claimed for
+   * lease-expiry reclaim (see {@link DispatchInlineInput}).
+   */
+  async dispatchInline<T>(input: DispatchInlineInput<T>): Promise<DispatchInlineVerdict<T>> {
+    const { id: jobId, deduplicated } = await this.enqueue({
+      kind: input.kind,
+      flowId: input.flowId ?? null,
+      payload: input.payload,
+      dedupKey: input.dedupKey ?? null,
+    });
+    let dispatchId = jobId;
+    if (deduplicated) {
+      if (!input.reviveDeduped || !input.dedupKey) return { outcome: 'deduplicated', jobId: null };
+      const revived = await this.reviveForRetry(input.dedupKey, input.kind);
+      if (!revived) return { outcome: 'deduplicated', jobId: null };
+      dispatchId = revived;
+    }
+    const job = await this.claimById(dispatchId);
+    if (!job) return { outcome: 'deduplicated', jobId: dispatchId };
+    try {
+      const result = await this.runWithLeaseHeartbeat(job, () => input.handler(job));
+      if ((input.completion ?? 'envelope') === 'envelope') {
+        await this.complete(dispatchId, job.attempts);
+      }
+      return { outcome: 'dispatched', jobId: dispatchId, result };
+    } catch (e: unknown) {
+      if ((input.onFailure ?? 'fail') === 'leaveClaimed') throw e;
+      const delivery = await this.fail(dispatchId, e instanceof Error ? e.message : String(e), job.attempts);
+      return { outcome: 'failed', jobId: dispatchId, delivery, error: e };
+    }
   }
 
   /**

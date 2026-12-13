@@ -73,10 +73,19 @@ export class CreateChangeRequest {
     // I/O, deduped per branch target — a retried approve re-enqueues into
     // the SAME job row instead of a second creation
     const dedupKey = mrCreateDedupKey(ctx.flowId, branch);
-    const { id: jobId, deduplicated } = await jobs.enqueue({
+    // A prior attempt may have failed the push (or host create) and left its
+    // job queued with backoff, dedup key still held. An explicit re-trigger —
+    // the "Open PR" click — re-arms that SAME job for an immediate in-request
+    // retry (`reviveDeduped`) instead of being deduplicated into a no-op. A
+    // worker with a live claim owns the dispatch in that case; defer to it.
+    // `completion: 'handler'` — the job completes inside `create`'s persist
+    // transaction, never by the envelope after the fact.
+    const verdict = await jobs.dispatchInline({
       kind: JOB_KIND.MR_CREATE,
       flowId: ctx.flowId,
       dedupKey,
+      reviveDeduped: true,
+      completion: 'handler',
       payload: {
         flowId: ctx.flowId,
         branchName: branch,
@@ -86,19 +95,8 @@ export class CreateChangeRequest {
         skipGateReviewReset: true,
         ...(labels.length ? { labels } : {}),
       },
-    });
-    // A prior attempt may have failed the push (or host create) and left its
-    // job queued with backoff, dedup key still held. An explicit re-trigger —
-    // the "Open PR" click — re-arms that SAME job for an immediate in-request
-    // retry instead of being deduplicated into a no-op. A worker with a live
-    // claim owns the dispatch in that case; defer to it.
-    const dispatchId = deduplicated ? await jobs.reviveForRetry(dedupKey, JOB_KIND.MR_CREATE) : jobId;
-    if (!dispatchId) return false; // a live intent owns this branch's MR
-    const job = await jobs.claimById(dispatchId);
-    if (!job) return false; // the worker sweep owns the dispatch
-    try {
-      await jobs.runWithLeaseHeartbeat(job, async () =>
-        this.mr.create(await this.ctxOf(ctx.flowId), branch, {
+      handler: async job => {
+        await this.mr.create(await this.ctxOf(ctx.flowId), branch, {
           emitNodeKey: ctx.nodeKey,
           ...(labels.length ? { labels } : {}),
           skipGateReviewReset: true,
@@ -106,17 +104,19 @@ export class CreateChangeRequest {
           // transaction (the service's own contract) — a crash cannot split
           // the established change_request fact from a still-claimed job
           onPersist: async (tx: Prisma.TransactionClient) => {
-            await jobs.complete(dispatchId, job.attempts, tx);
+            await jobs.complete(job.id, job.attempts, tx);
           },
-        })
-      );
-    } catch (e: unknown) {
-      // host/infra failure — requeue with backoff (the sweep's re-claim owns
-      // the retry and its adopt path), then rethrow so the effect dispatch
-      // surfaces the failure instead of advancing past a missing MR. The dedup
-      // key stays held; a manual re-trigger revives this row via reviveForRetry.
-      await jobs.fail(dispatchId, e instanceof Error ? e.message : String(e), job.attempts);
-      throw e;
+        });
+      },
+    });
+    if (verdict.outcome === 'deduplicated') return false; // a live intent owns this branch's MR
+    if (verdict.outcome === 'failed') {
+      // host/infra failure — the envelope already requeued with backoff (the
+      // sweep's re-claim owns the retry and its adopt path; the dedup key
+      // stays held and a manual re-trigger revives this row). Rethrow so the
+      // effect dispatch surfaces the failure instead of advancing past a
+      // missing MR.
+      throw verdict.error;
     }
     return true;
   }

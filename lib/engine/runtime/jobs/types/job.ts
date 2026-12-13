@@ -42,6 +42,49 @@ export type ClaimedJob<P> = {
  */
 export type JobHandlers = Partial<Record<JobKind, (job: JobRecord) => Promise<unknown>>>;
 
+/**
+ * The inline dispatch envelope's input (`JobQueue.dispatchInline`, T35): the
+ * write-ahead job the envelope enqueues, plus the handler it runs under the
+ * claim. `handler` receives the claimed job row (its `attempts` is the lease
+ * token handlers that complete inside a persist transaction need).
+ *
+ * The two failure/completion knobs exist only to preserve the semantics the
+ * six pre-envelope copies already had — they are NOT new policy:
+ *  - `reviveDeduped` (default false): a deduplicated enqueue re-arms the live
+ *    queued row (`reviveForRetry`) for an immediate in-request retry instead
+ *    of deferring (the `create_change_request` verb's "Open PR" click).
+ *  - `completion` (default `'envelope'`): `'handler'` leaves completion to
+ *    the handler — the MR-create paths complete inside `create`'s persist
+ *    transaction (`onPersist`), and the job must stay claimed on any path
+ *    that never persists.
+ *  - `onFailure` (default `'fail'`): `'leaveClaimed'` skips the fenced
+ *    `fail()` — the error rethrows and the claim's lease expiry re-claims
+ *    the job (the cancel journal's crash-window shape).
+ */
+export type DispatchInlineInput<T> = {
+  kind: JobKind;
+  flowId?: string | null;
+  dedupKey?: string | null;
+  payload?: unknown;
+  handler: (job: JobRecord) => Promise<T>;
+  reviveDeduped?: boolean;
+  completion?: 'envelope' | 'handler';
+  onFailure?: 'fail' | 'leaveClaimed';
+};
+
+/**
+ * What an inline dispatch did. `failed` carries the queue's ownership verdict
+ * from `fail()` (`requeued` with backoff / `failed` at the attempt cap /
+ * `lost` to a newer claim) and the handler's original error — callers decide
+ * whether to surface it (the verb rethrows) or answer with it (the webhook
+ * routes' always-200 poison-delivery shape). `onFailure: 'leaveClaimed'`
+ * never returns `failed`: it rethrows instead.
+ */
+export type DispatchInlineVerdict<T> =
+  | { outcome: 'dispatched'; jobId: string; result: T }
+  | { outcome: 'deduplicated'; jobId: string | null }
+  | { outcome: 'failed'; jobId: string; delivery: 'requeued' | 'failed' | 'lost'; error: unknown };
+
 /** Supervision knobs for a heartbeat-wrapped dispatch (tests shrink both). */
 export type LeaseHeartbeatOptions = {
   heartbeatMs?: number;

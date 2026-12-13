@@ -8,6 +8,9 @@ import { NODE_STATUS } from '../../constants/nodeStatus';
 import { RUN_STATUS } from '../../constants/vocabulary';
 import { resolveRunMode } from '../../utils/runMode';
 import { cancelPayloadSchema } from './schemas/jobPayloads';
+import { JOB_KIND } from './constants/jobVocabulary';
+import { JobQueue } from './jobQueue';
+import { cancelDedupKey } from './utils/jobDedupKeys';
 import type { JobRecord } from './types/job';
 
 /** The statuses a cancel may finalize (the `cancel` transition's from-set). */
@@ -41,6 +44,32 @@ const CANCELABLE_STATUSES: readonly string[] = [
  * does not declare, or accept an unvalidated payload.
  */
 export class CancelHandler {
+  /**
+   * Journal-then-finalize one node's cancel (T35): write the `cancel`
+   * intent ahead (`cancelDedupKey`), then run {@link handle} under the
+   * claim via the inline dispatch envelope. The ONE journal path shared
+   * by `FlowCancelService.cancel` and `FlowFinishService`'s held-node
+   * cascade — a deduplicated intent or a claim lost to the sweep defers
+   * silently to the live finalize, and a handler throw surfaces with the
+   * claim left in place (`onFailure: 'leaveClaimed'`) so lease expiry
+   * re-claims it, exactly as the two copies behaved.
+   */
+  async journalAndRun(
+    flowId: string,
+    nodeKey: string,
+    opts?: { jobs?: JobQueue }
+  ): Promise<void> {
+    const jobs = opts?.jobs ?? new JobQueue();
+    await jobs.dispatchInline({
+      kind: JOB_KIND.CANCEL,
+      flowId,
+      dedupKey: cancelDedupKey(flowId, nodeKey),
+      payload: { flowId, nodeKey },
+      onFailure: 'leaveClaimed',
+      handler: job => this.handle(job),
+    });
+  }
+
   async handle(job: JobRecord): Promise<void> {
     const parsed = cancelPayloadSchema.safeParse(job.payload);
     if (!parsed.success) {

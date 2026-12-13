@@ -27,8 +27,10 @@ const webhookState = vi.hoisted(() => {
       return { id, deduplicated: false };
     }),
     claimById: vi.fn(async (id: string) => ({ id, attempts: 1 })),
-    complete: vi.fn(async () => true),
-    fail: vi.fn(async () => ({ status: 'queued' })),
+    complete: vi.fn<(id: string, attempts: number) => Promise<boolean>>(async () => true),
+    fail: vi.fn<(id: string, msg: string, attempts: number) => Promise<{ status: string }>>(async () => ({
+      status: 'queued',
+    })),
     runWithLeaseHeartbeat: vi.fn(async (_job: unknown, fn: () => Promise<unknown>) => fn()),
     handle: vi.fn(async () => ({})),
     reset: () => {
@@ -79,6 +81,27 @@ vi.mock('@/lib/engine/runtime/jobs/jobQueue', () => ({
     complete = webhookState.complete;
     fail = webhookState.fail;
     runWithLeaseHeartbeat = webhookState.runWithLeaseHeartbeat;
+    // T35 mock update: the routes now call the one dispatchInline envelope;
+    // the fake composes the same hoisted primitives so the route-level
+    // expectations (synthetic key, dedup answer, 200 + delivery verdict)
+    // stay unchanged.
+    dispatchInline = async (input: {
+      dedupKey?: string | null;
+      handler: (job: { id: string; attempts: number }) => Promise<unknown>;
+    }) => {
+      const { id, deduplicated } = await webhookState.enqueue({ dedupKey: input.dedupKey ?? '' });
+      if (deduplicated) return { outcome: 'deduplicated', jobId: id };
+      const job = await webhookState.claimById(id);
+      if (!job) return { outcome: 'deduplicated', jobId: id };
+      try {
+        const result = await webhookState.runWithLeaseHeartbeat(job, () => input.handler(job));
+        await webhookState.complete(id, job.attempts);
+        return { outcome: 'dispatched', jobId: id, result };
+      } catch (e: unknown) {
+        const delivery = await webhookState.fail(id, e instanceof Error ? e.message : String(e), job.attempts);
+        return { outcome: 'failed', jobId: id, delivery, error: e };
+      }
+    };
   },
 }));
 

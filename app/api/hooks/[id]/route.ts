@@ -75,11 +75,12 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     }
   }
 
-  // write-ahead journal: enqueue, then claim — whoever wins the claim
-  // dispatches exactly once (a retried delivery re-enqueues into the same row)
+  // write-ahead journal via the inline dispatch envelope — whoever wins
+  // the claim dispatches exactly once (a retried delivery re-enqueues into
+  // the same row)
   const jobs = new JobQueue();
   const webhookId = req.headers.get('webhook-id') ?? '';
-  const { id: jobId, deduplicated } = await jobs.enqueue({
+  const verdict = await jobs.dispatchInline({
     kind: JOB_KIND.WEBHOOK_DELIVERY,
     flowId: hook.flowId,
     dedupKey: webhookId ? hookDeliveryDedupKey(hook.id, webhookId) : null,
@@ -91,30 +92,24 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
       nodeKey: hook.nodeKey,
       body: payload,
     },
+    handler: job => new WebhookDeliveryHandler().handle(job),
   });
-  if (deduplicated) return NextResponse.json({ ok: true, dedup: true });
-  const job = await jobs.claimById(jobId);
-  if (!job) return NextResponse.json({ ok: true, dedup: true });
-
-  try {
-    const result = await jobs.runWithLeaseHeartbeat(job, () => new WebhookDeliveryHandler().handle(job));
-    await jobs.complete(jobId, job.attempts);
-    if (result.startedFlowId) {
-      return NextResponse.json({ ok: true, flow_id: result.startedFlowId });
-    }
-    if (result.resumedNodeKey) {
-      return NextResponse.json({ ok: true, resumed: result.resumedNodeKey });
-    }
-    return NextResponse.json({ ok: true });
-  } catch (e: unknown) {
-    const msg = e instanceof Error ? e.message : String(e);
-    const delivery = await jobs.fail(jobId, msg, job.attempts);
+  if (verdict.outcome === 'deduplicated') return NextResponse.json({ ok: true, dedup: true });
+  if (verdict.outcome === 'failed') {
     // Poison delivery → ALWAYS answer 200 with the queue's ownership verdict.
     // GitLab-style senders retry 4xx/5xx forever, which would double-drive our
     // own requeue (attempts/backoff live in the job queue). The trade BY DESIGN:
     // the failure is hidden from the sender's retry UI but loud in OUR event
-    // feed — `jobs.fail` terminal-fails at JOB_LIMITS.MAX_ATTEMPTS and emits a
-    // typed `error` event on the flow (kind + error in the message).
-    return NextResponse.json({ ok: true, delivery });
+    // feed — the envelope's `fail` terminal-fails at JOB_LIMITS.MAX_ATTEMPTS
+    // and emits a typed `error` event on the flow (kind + error in the message).
+    return NextResponse.json({ ok: true, delivery: verdict.delivery });
   }
+  const result = verdict.result;
+  if (result.startedFlowId) {
+    return NextResponse.json({ ok: true, flow_id: result.startedFlowId });
+  }
+  if (result.resumedNodeKey) {
+    return NextResponse.json({ ok: true, resumed: result.resumedNodeKey });
+  }
+  return NextResponse.json({ ok: true });
 }
