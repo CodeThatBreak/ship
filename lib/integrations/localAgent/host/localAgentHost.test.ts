@@ -175,7 +175,10 @@ describe('LocalAgentHost (fixture child)', () => {
     'T27: a hung `started` handshake is killed and rejects typed',
     async () => {
       const marker = path.join(os.tmpdir(), `agent-host-sigterm-${Date.now()}-${Math.random().toString(36).slice(2)}`);
-      const host = makeHost({ startTimeoutMs: 150 });
+      // Generous vs the production-scale 120s default: under full-suite load the
+      // tsx-booted fixture needs well over 150ms just to boot and install its
+      // SIGTERM handler, after which the (tiny) deadline races the handler.
+      const host = makeHost({ startTimeoutMs: 5_000 });
       const error: AgentRunTimeoutError = await host
         .createRun(makeInput({ name: 'hang-before-started', env: { FIXTURE_SIGTERM_MARKER: marker } }))
         .then(() => {
@@ -183,7 +186,7 @@ describe('LocalAgentHost (fixture child)', () => {
         })
         .catch((e: unknown) => e as AgentRunTimeoutError);
       expect(error).toBeInstanceOf(AgentRunTimeoutError);
-      expect(error.timeoutMs).toBe(150);
+      expect(error.timeoutMs).toBe(5_000);
       // no run id exists yet — the handshake never posted `started`
       expect(error.runId).toBe('');
       // the child was actually killed: its SIGTERM handler left the marker
