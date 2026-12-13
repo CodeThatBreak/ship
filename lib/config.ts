@@ -3,9 +3,12 @@ import 'server-only';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { moduleLogger } from './logging/logger';
 
 /** Repository root (parent of `lib/`), stable regardless of `process.cwd()`. */
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+
+const logger = moduleLogger('devflow');
 
 /**
  * Application configuration, sourced from environment variables.
@@ -66,13 +69,13 @@ class GitLabConfig {
     const secret = this.webhookSecret();
     const allowUnsigned = this.webhookAllowUnsigned();
     if (!secret && !allowUnsigned) {
-      console.warn(
-        '[devflow] GITLAB_WEBHOOK_SECRET is unset — POST /api/webhooks/gitlab is rejected. ' +
+      logger.warn(
+        'GITLAB_WEBHOOK_SECRET is unset — POST /api/webhooks/gitlab is rejected. ' +
           'Set GITLAB_WEBHOOK_SECRET or GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 for unsigned local dev.'
       );
     }
     if (allowUnsigned) {
-      console.warn('[devflow] GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 — accepting unsigned GitLab webhook deliveries.');
+      logger.warn('GITLAB_WEBHOOK_ALLOW_UNSIGNED=1 — accepting unsigned GitLab webhook deliveries.');
     }
   }
 }

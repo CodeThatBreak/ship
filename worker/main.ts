@@ -39,12 +39,17 @@ const LOCK_RETRY_MS = 60_000;
 const TICK_MS = 30_000;
 
 const main = async (): Promise<void> => {
-  const [{ config }, { prisma }, { ProcessLock }, { FlowPoller }] = await Promise.all([
+  const [{ config }, { prisma }, { ProcessLock }, { FlowPoller }, { moduleLogger }] = await Promise.all([
     import('@/lib/config'),
     import('@/lib/db/prismaClient'),
     import('@/lib/engine/runtime/locks/processLock'),
     import('@/lib/engine/runtime/flowPoller'),
+    // dynamic like every `@/lib/*` import (see the ENTRY ORDER note above): the
+    // logger reads LOG_LEVEL from the environment at construction, so it must
+    // be built after `loadEnvConfig` has run
+    import('@/lib/logging/logger'),
   ]);
+  const logger = moduleLogger('devflow-worker');
 
   const lock = new ProcessLock();
   let poller: InstanceType<typeof FlowPoller> | null = null;
@@ -61,23 +66,23 @@ const main = async (): Promise<void> => {
     if (lock.held) return;
     try {
       if (await lock.acquire()) {
-        console.log('[devflow-worker] writer lock acquired — poller/reconciler/job sweeps running');
+        logger.info('writer lock acquired — poller/reconciler/job sweeps running');
         startPolling();
       } else {
-        console.warn(
-          '[devflow-worker] another process holds the writer lock — idling ' +
+        logger.warn(
+          'another process holds the writer lock — idling ' +
             `(retrying in ${LOCK_RETRY_MS / 1000}s; see /api/health)`
         );
       }
     } catch (e: unknown) {
-      console.error(`[devflow-worker] lock acquisition failed: ${e instanceof Error ? e.message : e}`);
+      logger.error({ err: e }, 'lock acquisition failed');
     }
   };
 
   const shutdown = async (code = 0): Promise<void> => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[devflow-worker] shutting down (exit ${code}) — releasing the writer lock`);
+    logger.info(`shutting down (exit ${code}) — releasing the writer lock`);
     // stop scheduling ticks before releasing the lock; an in-flight tick
     // finishes against the lock it already holds
     poller?.stop();
@@ -97,10 +102,10 @@ const main = async (): Promise<void> => {
   //  - uncaught exception: the process state is undefined after one, so stop
   //    the poller and exit non-zero instead of writing engine state broken.
   process.on('unhandledRejection', (reason: unknown) => {
-    console.error('[devflow-worker] unhandled rejection (continuing):', reason);
+    logger.error({ err: reason }, 'unhandled rejection (continuing)');
   });
   process.on('uncaughtException', (error: Error) => {
-    console.error('[devflow-worker] uncaught exception (exiting):', error);
+    logger.error({ err: error }, 'uncaught exception (exiting)');
     if (shuttingDown) {
       process.exit(1);
       return;
@@ -118,7 +123,10 @@ const main = async (): Promise<void> => {
   lockRetry = setInterval(() => void tryAcquire(), LOCK_RETRY_MS);
 };
 
-main().catch((e: unknown) => {
-  console.error('[devflow-worker] fatal startup error:', e);
+main().catch(async (e: unknown) => {
+  // the env is loaded at module top (before `main` is invoked), so importing
+  // the logger here is safe even on the failure path
+  const { logger } = await import('@/lib/logging/logger');
+  logger.error({ err: e }, 'fatal startup error');
   process.exit(1);
 });

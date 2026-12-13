@@ -2,6 +2,9 @@ import 'server-only';
 
 import { MessageRow } from '../rows';
 import type { Database } from '../database';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('rows');
 
 /** Chat thread between the developer and the node agents. */
 export class MessageStore {
@@ -36,7 +39,7 @@ export class MessageStore {
     for (const raw of rows) {
       const result = MessageRow.safeParse(raw);
       if (result.success) decoded.push(result.data);
-      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
+      else logger.error({ rowId: raw.id, issues: result.error.issues }, 'skipping undecodable row');
     }
     return decoded;
   }

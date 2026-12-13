@@ -1,6 +1,9 @@
 import 'server-only';
 
 import type { NodeSupport } from '../../../nodes/shared/nodeSupport';
+import { moduleLogger } from '../../../../logging/logger';
+
+const logger = moduleLogger('heartbeat');
 
 /** Keep a node's lease alive across a long await: the reconciler treats an
  *  expired lease as a dead claim (Invariant 2), so provisioning/verify waits
@@ -22,7 +25,7 @@ export const withHeartbeat = async <T>(
       .catch((e: unknown) => {
         // a failed heartbeat is not fatal: the lease simply expires and the
         // reconciler treats the node as a dead claim, which is recoverable
-        console.warn(`[heartbeat] lease heartbeat failed for node ${nodeId}: ${e instanceof Error ? e.message : e}`);
+        logger.warn({ err: e, nodeId }, 'lease heartbeat failed');
       })
       .finally(() => {
         inFlight = false;

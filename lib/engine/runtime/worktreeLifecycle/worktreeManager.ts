@@ -10,6 +10,9 @@ import { workspacePaths } from '../../../git/workspacePaths';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { RemovalTarget } from './types/removalTarget';
 import type { WorktreeBinding } from './types/worktreeBinding';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('worktree-lifecycle');
 import { realpathOrResolve } from './utils/realpathOrResolve';
 import { WorktreeActivity } from './worktreeActivity';
 import { WorktreeDepSetup } from './worktreeDepSetup';
@@ -339,9 +342,7 @@ export class WorktreeManager {
   runJournaledRemovals(targets: readonly RemovalTarget[]): void {
     for (const target of targets) {
       void this.remover.removeWorktreeDir(target).catch((e: unknown) => {
-        console.warn(
-          `worktree-lifecycle: deferred removal of ${target.wtPath} failed: ` + `${e instanceof Error ? e.message : e}`
-        );
+        logger.warn({ err: e, wtPath: target.wtPath }, 'deferred removal failed');
       });
     }
   }

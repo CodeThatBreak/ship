@@ -2,7 +2,10 @@ import 'server-only';
 
 import type { Prisma } from '@prisma/client';
 import type { z } from 'zod';
+import { moduleLogger } from '../logging/logger';
 import { RowDecodeError, rowIdFromRaw } from './rowDecodeError';
+
+const logger = moduleLogger('rows');
 
 /**
  * Shared ORM-row decode helpers — the row semantics the raw era got from the
@@ -44,11 +47,7 @@ export const parseRows = <S extends z.ZodTypeAny>(
   for (const row of rowList) {
     const result = schema.safeParse(row);
     if (!result.success) {
-      console.error('[rows] skipping undecodable row', {
-        source,
-        rowId: rowIdFromRaw(row),
-        issues: result.error.issues,
-      });
+      logger.error({ source, rowId: rowIdFromRaw(row), issues: result.error.issues }, 'skipping undecodable row');
       continue;
     }
     decoded.push(result.data);

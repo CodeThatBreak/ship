@@ -9,7 +9,10 @@ import {
 } from '../cursorSdk';
 import type { StreamCallbacks } from '../utils/sdkMessageDispatch';
 import { parseModelSpec } from '../../modelSpec';
+import { moduleLogger } from '../../logging/logger';
 import { db, type Database } from '../../db/app';
+
+const logger = moduleLogger('local-agent');
 import { pinnedProcessService } from '../../composition/processServices';
 import { SETTINGS_KEYS } from '@/constants/settings';
 import { settingBoolean, settingNumber } from '../../schemas/settingValues';
@@ -244,9 +247,7 @@ export class LocalAgentService {
         // closed (the child exited) — contain it, the timeout rejection below
         // is the outcome that matters
         this.cancelRun(runId).catch((e: unknown) => {
-          console.warn(
-            `[local-agent] cancel after timeout failed (run ${runId}): ${e instanceof Error ? e.message : e}`
-          );
+          logger.warn({ err: e, runId }, 'cancel after timeout failed');
         });
         reject(new AgentRunTimeoutError(runId, timeoutMs));
       }, timeoutMs);

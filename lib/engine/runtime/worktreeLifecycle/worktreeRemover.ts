@@ -10,6 +10,9 @@ import { containsPath, isDangerousWorktreeRemovalPath, samePath } from '../../..
 import { workspacePaths } from '../../../git/workspacePaths';
 import type { RemovalTarget } from './types/removalTarget';
 import { realpathOrResolve } from './utils/realpathOrResolve';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('worktree-lifecycle');
 
 /**
  * WorktreeRemover — crash-safe removal of a flow's worktree dir.
@@ -139,9 +142,7 @@ export class WorktreeRemover {
           done = true;
         } else {
           // record survives — the next sweep resumes the interrupted removal
-          console.warn(
-            `worktree-lifecycle: removal of ${target.wtPath} deferred: ${e instanceof Error ? e.message : e}`
-          );
+          logger.warn({ err: e, wtPath: target.wtPath }, 'removal deferred');
         }
       }
     } else {
@@ -152,9 +153,7 @@ export class WorktreeRemover {
         await fs.promises.rm(target.wtPath, { recursive: true, force: true });
         done = true;
       } catch (e: unknown) {
-        console.warn(
-          `worktree-lifecycle: could not delete orphaned dir ${target.wtPath}: ${e instanceof Error ? e.message : e}`
-        );
+        logger.warn({ err: e, wtPath: target.wtPath }, 'could not delete orphaned dir');
       }
     }
 
@@ -199,11 +198,11 @@ export class WorktreeRemover {
   private gateAllows(target: RemovalTarget): boolean {
     const wsDir = realpathOrResolve(workspacePaths.worktreesRoot());
     if (!containsPath(wsDir, target.wtPath) || samePath(wsDir, target.wtPath)) {
-      console.warn(`worktree-lifecycle: refusing removal outside the workspace dir: ${target.wtPath}`);
+      logger.warn({ wtPath: target.wtPath }, 'refusing removal outside the workspace dir');
       return false;
     }
     if (target.repoPath && isDangerousWorktreeRemovalPath(target.wtPath, target.repoPath, os.homedir())) {
-      console.warn(`worktree-lifecycle: refusing dangerous removal path: ${target.wtPath}`);
+      logger.warn({ wtPath: target.wtPath }, 'refusing dangerous removal path');
       return false;
     }
     return true;

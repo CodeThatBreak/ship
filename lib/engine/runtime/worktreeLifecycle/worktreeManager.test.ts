@@ -1,4 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
+
 import { EVENT_CODE } from '@/constants/eventCodes';
 import { ACTIVITY_GROUP } from '@/constants/events';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
@@ -66,6 +73,7 @@ describe('WorktreeManager.ensureForRun (Option B contract)', () => {
 describe('WorktreeManager worktree branch persistence', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetLoggerSpies();
     createWorktree.mockResolvedValue({
       dir: '/worktrees/flow-1',
       branch: 'bugfix/requested',
@@ -378,19 +386,18 @@ describe('WorktreeManager journaling + detached removal (flow deletion)', () => 
   });
 
   it('runJournaledRemovals swallows a rejected removal (the record stays for the sweep)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    resetLoggerSpies();
     const removeWorktreeDir = vi.fn(async () => {
       throw new Error('boom');
     });
     const mgr = new WorktreeManager(activity, depSetup, { removeWorktreeDir } as unknown as WorktreeRemover, sweeper);
-    try {
-      mgr.runJournaledRemovals([
-        { flowId: 'flow-1', repoPath: null, wtPath: '/worktrees/flow-1', branch: null, recordId: 'wtrem_1' },
-      ]);
-      await new Promise(resolve => setImmediate(resolve));
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('deferred removal of /worktrees/flow-1 failed: boom'));
-    } finally {
-      warn.mockRestore();
-    }
+    mgr.runJournaledRemovals([
+      { flowId: 'flow-1', repoPath: null, wtPath: '/worktrees/flow-1', branch: null, recordId: 'wtrem_1' },
+    ]);
+    await new Promise(resolve => setImmediate(resolve));
+    expect(loggerSpies.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ wtPath: '/worktrees/flow-1', err: expect.objectContaining({ message: 'boom' }) }),
+      'deferred removal failed'
+    );
   });
 });

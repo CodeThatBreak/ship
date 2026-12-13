@@ -8,6 +8,7 @@ import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../nodes/shared/nodeSupport';
 import { engineParts } from '@/lib/composition/container';
 import { StreamBuffer } from '../streamBuffer';
+import { moduleLogger } from '../../../logging/logger';
 import { ToolPairer } from '../toolPairer';
 import { TranscriptCapture } from '../../transcript/transcriptCapture';
 import type { ToolEmitFn } from '../types/toolEmitFn';
@@ -27,6 +28,8 @@ import { RunSupersededError } from '../../errors/runSupersededError';
 import { EVENT_KIND, RUN_STATUS, SETTING_KEY } from '../../constants/vocabulary';
 import { NODE_LEASE_HEARTBEAT_MS } from '../../constants/leases';
 import { EVENT_CODE } from '@/constants/eventCodes';
+
+const logger = moduleLogger('agent-runner');
 
 /**
  * Starts and supervises agent runs on the flow's configured runtime (a vendor
@@ -228,7 +231,7 @@ export class AgentRunner {
               cloudAgentId: port.execMode === 'cloud' ? agentId : undefined,
             });
           } catch (usageErr) {
-            console.error('[agent-runner] usage capture failed', usageErr);
+            logger.error({ err: usageErr }, 'usage capture failed');
           }
         } catch (e) {
           streamError = e;
@@ -330,7 +333,6 @@ export class AgentRunner {
 
   /** Log a failed fire-and-forget emit with the ids that make it diagnosable. */
   private logStreamEmitFailure(what: string, flowId: string, nodeId: string, e: unknown): void {
-    const detail = e instanceof Error ? e.message : String(e);
-    console.warn(`[agent-runner] ${what} failed (flow ${flowId}, node ${nodeId}): ${detail}`);
+    logger.warn({ err: e, flowId, nodeId }, `${what} failed`);
   }
 }

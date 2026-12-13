@@ -6,6 +6,9 @@ import { CONTEXT_BLOCKS, CONTEXT_BLOCK_ORDER } from './constants/contextBlocks';
 import type { PlanInput } from './schema';
 import type { PlanStore } from './planStore';
 import type { ContextBlockId, ContextBlockInfo } from './types/contextBlocks';
+import { moduleLogger } from '../../../../logging/logger';
+
+const logger = moduleLogger('plan');
 
 /**
  * The plan prompt's {{plan.context}} subsystem — context block registry (§4): the
@@ -63,7 +66,7 @@ export class PlanContextBlocks {
 
     const unknown = [...selected].filter(id => !byId.has(id));
     if (unknown.length) {
-      console.debug(`[plan] dropped unknown context block ids: ${unknown.join(', ')}`);
+      logger.debug({ unknown }, 'dropped unknown context block ids');
     }
 
     const include = new Set<string>();

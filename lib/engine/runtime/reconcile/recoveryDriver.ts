@@ -10,6 +10,9 @@ import type { NodeSupport } from '../../nodes/shared/nodeSupport';
 import { RUN_STATUS } from '../../constants/vocabulary';
 import { RUN_MODE } from '../../../../constants/execution';
 import type { RecoveryResult } from '../../nodes/shared/types/recovery';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('recovery-driver');
 import type { AgentRunResult } from '../../ports/agentPort';
 import type { RecoveryHost } from './types/reconcile';
 
@@ -234,8 +237,7 @@ export class RecoveryDriver {
       // the background task is fire-and-forget: a failure inside its own
       // catch/finally (e.g. failOrphanedNode hitting a DB error) must be
       // logged, never left as an unhandled rejection
-      const detail = e instanceof Error ? (e.stack ?? e.message) : String(e);
-      console.error(`[recovery-driver] re-attach task failed (flow ${flowCtx.id}, node ${node.nodeKey}): ${detail}`);
+      logger.error({ err: e, flowId: flowCtx.id, nodeKey: node.nodeKey }, 're-attach task failed');
     });
   }
 
@@ -249,8 +251,7 @@ export class RecoveryDriver {
     data?: Record<string, unknown>
   ): void {
     void db.emitEvent(flowId, nodeId, type, message, data).catch((e: unknown) => {
-      const detail = e instanceof Error ? e.message : String(e);
-      console.warn(`[recovery-driver] ${type} event emit failed (flow ${flowId}, node ${nodeId}): ${detail}`);
+      logger.warn({ err: e, flowId, nodeId, type }, 'event emit failed');
     });
   }
 

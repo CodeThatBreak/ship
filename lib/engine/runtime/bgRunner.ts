@@ -3,6 +3,9 @@ import 'server-only';
 import { db } from '../../db/app';
 import { RunSupersededError } from '../errors/runSupersededError';
 import type { EngineParts } from '../../composition/container';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('bg-runner');
 
 /**
  * BgRunner — the engine's fire-and-forget runner for stage/step background
@@ -64,7 +67,6 @@ export class BgRunner {
   }
 
   private logBackgroundFailure(what: string, flowId: string, nodeKey: string | null, e: unknown): void {
-    const detail = e instanceof Error ? (e.stack ?? e.message) : String(e);
-    console.error(`[bg-runner] ${what} (flow ${flowId}, node ${nodeKey ?? '-'}): ${detail}`);
+    logger.error({ err: e, flowId, nodeKey: nodeKey ?? '-' }, what);
   }
 }

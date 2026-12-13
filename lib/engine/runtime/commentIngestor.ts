@@ -10,6 +10,9 @@ import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
 import { bounceQueuedCopy } from './waits/constants/bounceCopy';
 import type { WaitStore } from './waits/waitStore';
 import type { CommentIngestorHost } from './types/commentIngestor';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('gitlab-webhook');
 
 /** Git-host MR lookup and comment ingestion. */
 export class CommentIngestor {
@@ -141,9 +144,9 @@ export class CommentIngestor {
       }
     } catch (e: unknown) {
       if (e instanceof DomainError) {
-        console.error('[gitlab-webhook] domain error', e);
+        logger.error({ err: e }, 'domain error');
       } else {
-        console.error('[gitlab-webhook] handler error', e);
+        logger.error({ err: e }, 'handler error');
       }
     }
   }

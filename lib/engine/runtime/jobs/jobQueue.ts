@@ -6,6 +6,9 @@ import { db } from '../../../db/app';
 import { EVENT_KIND } from '../../constants/vocabulary';
 import { JOB_LIMITS, JOB_STATUS, type JobKind } from './constants/jobVocabulary';
 import type { JobHandlers, JobRecord } from './types/job';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('job-queue');
 
 /**
  * JobQueue — durable, claimable background work (Invariant 7,
@@ -328,7 +331,7 @@ export class JobQueue {
       await this.database.emitEvent(flowId, null, EVENT_KIND.ERROR, message);
       return;
     }
-    console.error(`[job-queue] ${message}`);
+    logger.error(message);
   }
 }
 

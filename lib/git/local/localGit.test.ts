@@ -8,6 +8,12 @@ import { BaseRefNotFoundError } from '../errors/baseRefNotFoundError';
 import { PushBranchError } from '../errors/pushBranchError';
 import { LocalGit } from './localGit';
 import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
 
 type GitArgs = readonly string[];
 
@@ -169,8 +175,8 @@ describe('LocalGit.pushBranch — typed PushBranchError', () => {
     await expect(promise).rejects.toThrowError(/git push failed/);
   });
 
-  it('HTTPS fallback exhausted → PushBranchError via https, without console.error', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it('HTTPS fallback exhausted → PushBranchError via https, without an error log', async () => {
+    resetLoggerSpies();
     const git = fakeGit({});
     const local = new LocalGit(git as unknown as GitCommandExecutor);
     const resolver = async () => ({
@@ -183,8 +189,7 @@ describe('LocalGit.pushBranch — typed PushBranchError', () => {
     await expect(promise).rejects.toBeInstanceOf(PushBranchError);
     await expect(promise).rejects.toMatchObject({ branch: BRANCH, httpsFallbackAttempted: true });
     await expect(promise).rejects.toThrowError(/could not push branch/);
-    expect(errSpy).not.toHaveBeenCalled();
-    errSpy.mockRestore();
+    expect(loggerSpies.error).not.toHaveBeenCalled();
   });
 });
 

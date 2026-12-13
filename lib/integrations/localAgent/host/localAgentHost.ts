@@ -9,7 +9,10 @@ import type { StreamCallbacks } from '../../utils/sdkMessageDispatch';
 import { buildAgentHostEnv } from './agentHostEnv';
 import { parseAgentHostChildMessage } from './agentHostMessages';
 import { AGENT_HOST_MESSAGE_KINDS } from './constants/agentHostMessageKinds';
+import { moduleLogger } from '../../../logging/logger';
 import type { LocalAgentHostOptions, LocalAgentHostRunInput } from './types/localAgentHostTypes';
+
+const logger = moduleLogger('local-agent-host');
 import type { AgentHostChildMessage, AgentHostEvent, AgentHostParentMessage } from './types/agentHostProtocol';
 
 /** How the stream of one hosted run settles. */
@@ -204,7 +207,7 @@ export class LocalAgentHost {
   }
 
   private handleChildExit(run: HostedRun, code: number | null, signal: string | null, reason?: string): void {
-    if (reason) console.error(`[local-agent-host] child process error: ${reason}`);
+    if (reason) logger.error({ reason }, 'child process error');
     if (run.runId && this.runs.get(run.runId) === run) {
       if (run.pendingOutcome || run.settledStream) return; // stream not attached yet / already settled
       this.settleStream(run, {

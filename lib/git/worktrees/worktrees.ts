@@ -3,6 +3,7 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { pinnedProcessService } from '../../composition/processServices';
+import { moduleLogger } from '../../logging/logger';
 import { BaseRef } from '../baseRef';
 import { BranchNameValidator } from '../branchNameValidator';
 import { GitCommandError } from '../commandExecutor/errors/gitCommandError';
@@ -24,6 +25,8 @@ import type {
 } from './types/index';
 import { parseWorktreeList, worktreeBranchName } from './utils/parseWorktreeList';
 import { containsPath, isDangerousWorktreeRemovalPath, samePath } from './utils/worktreePaths';
+
+const logger = moduleLogger('worktrees');
 
 /**
  * Git worktree mechanics — a PURE layer: plain inputs (repo path, branch, dir),
@@ -393,7 +396,7 @@ export class Worktrees {
     try {
       await this.git(['-C', repoPath, 'config', '--local', '--replace-all', key, base]);
     } catch (e: unknown) {
-      console.warn(`worktrees: failed to set ${key}. ${e instanceof Error ? e.message : e}`);
+      logger.warn({ err: e, key }, 'failed to set branch base config');
       // stale lineage must never be trusted: unset it when the write failed
       await this.git(['-C', repoPath, 'config', '--local', '--unset-all', key]).catch(() => {});
     }
@@ -416,7 +419,7 @@ export class Worktrees {
       }
       await this.git(['-C', repoPath, 'config', '--local', 'push.autoSetupRemote', 'true']);
     } catch (e: unknown) {
-      console.warn(`worktrees: failed to set push.autoSetupRemote. ${e instanceof Error ? e.message : e}`);
+      logger.warn({ err: e }, 'failed to set push.autoSetupRemote');
     }
   }
 
@@ -529,7 +532,7 @@ export class Worktrees {
       await this.git(['-C', repoPath, 'branch', force ? '-D' : '-d', branch]);
       return { deleted: true };
     } catch (e: unknown) {
-      console.warn(`worktrees: branch cleanup for ${branch} failed. ${e instanceof Error ? e.message : e}`);
+      logger.warn({ err: e, branch }, 'branch cleanup failed');
       return { deleted: false };
     }
   }

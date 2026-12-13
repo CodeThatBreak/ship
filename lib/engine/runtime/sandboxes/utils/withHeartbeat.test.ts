@@ -3,6 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { NodeSupport } from '../../../nodes/shared/nodeSupport';
 
 import { withHeartbeat } from './withHeartbeat';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
 
 /** Stub NodeSupport — withHeartbeat touches only `heartbeatLeases`. */
 const makeSupport = (): NodeSupport =>
@@ -51,12 +57,12 @@ describe('withHeartbeat', () => {
 
   it('logs a failed heartbeat and keeps beating', async () => {
     vi.useFakeTimers();
+    resetLoggerSpies();
     const support = {
       heartbeatLeases: vi.fn(async () => {
         throw new Error('lease down');
       }),
     } as unknown as NodeSupport;
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     let resolveWork: (v: string) => void = () => undefined;
     const work = new Promise<string>(resolve => {
       resolveWork = resolve;
@@ -65,11 +71,13 @@ describe('withHeartbeat', () => {
 
     await vi.advanceTimersByTimeAsync(10_000);
     expect(support.heartbeatLeases).toHaveBeenCalledTimes(2);
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('lease down'));
+    expect(loggerSpies.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ nodeId: 'node_4', err: expect.objectContaining({ message: 'lease down' }) }),
+      'lease heartbeat failed'
+    );
 
     resolveWork('done');
     await expect(pending).resolves.toBe('done');
-    warn.mockRestore();
   });
 
   it('skips a beat while the previous heartbeat is still in flight', async () => {

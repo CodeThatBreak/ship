@@ -1,5 +1,15 @@
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ConflictError, ERROR_CODE, NotFoundError, toErrorResponse, ValidationError } from './errors';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
+
+beforeEach(() => {
+  resetLoggerSpies();
+});
 
 describe('toErrorResponse', () => {
   it('maps NotFoundError to 404 with code', async () => {
@@ -29,12 +39,10 @@ describe('toErrorResponse', () => {
     });
   });
 
-  it('maps unknown errors to a generic 500', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+  it('maps unknown errors to a generic 500 and logs the error', async () => {
     const res = toErrorResponse(new Error('boom'));
     expect(res.status).toBe(500);
     await expect(res.json()).resolves.toEqual({ error: 'Internal error' });
-    expect(errSpy).toHaveBeenCalled();
-    errSpy.mockRestore();
+    expect(loggerSpies.error).toHaveBeenCalledWith({ err: expect.any(Error) }, 'unhandled error');
   });
 });

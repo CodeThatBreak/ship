@@ -1,6 +1,9 @@
 import 'server-only';
 
 import { db } from '../../db/app';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('stream-buffer');
 
 type TextBuf = {
   /** Uncapped accumulation before the first cap breach */
@@ -108,11 +111,7 @@ export class StreamBuffer {
       failed = true;
       StreamBuffer.restore(b, unwritten);
       if (!b.timer) b.timer = setTimeout(() => this.flush(kind), StreamBuffer.FLUSH_MS);
-      console.warn(
-        `[stream-buffer] ${kind} event write failed (flow ${this.flowId}, node ${this.nodeId}, run ${this.runId}): ${
-          e instanceof Error ? e.message : e
-        }`
-      );
+      logger.warn({ err: e, flowId: this.flowId, nodeId: this.nodeId, runId: this.runId, kind }, 'event write failed');
     } finally {
       this.writing[kind] = false;
       // text pushed while the write was in flight still needs a flush

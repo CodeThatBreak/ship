@@ -8,6 +8,9 @@ import type { SandboxHost } from '../../ports/sandboxHost';
 import { SANDBOX_STATUS } from './constants/sandboxVocabulary';
 import { DockerSandboxHost } from './dockerSandboxHost';
 import { SandboxManager } from './sandboxManager';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('sandbox-sweeper');
 import { SandboxStore } from './sandboxStore';
 
 /**
@@ -60,7 +63,7 @@ export class SandboxSweeper {
       try {
         await this.sweepRow(row, sweptFlows);
       } catch (e: unknown) {
-        console.warn(`sandbox sweep skipped row ${row.id}: ${e instanceof Error ? e.message : e}`);
+        logger.warn({ err: e, rowId: row.id }, 'sandbox sweep skipped row');
       }
     }
   }

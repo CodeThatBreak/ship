@@ -4,6 +4,12 @@ import path from 'path';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { workspacePaths } from '../../../git/workspacePaths';
 import { WorktreeRemover } from './worktreeRemover';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
 
 // ── db + git mocks (hoisted above the static imports) ────────────────────────
 // The safety-gate tests below never reach the db (the gate refuses first);
@@ -56,44 +62,41 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  resetLoggerSpies();
 });
 
 describe('WorktreeRemover safety gate', () => {
   it('refuses a removal target outside the workspace dir without touching the db', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
-    try {
-      const remover = new WorktreeRemover();
-      const done = await remover.removeWorktreeDir({
-        flowId: null,
-        repoPath: null,
-        wtPath: '/definitely-not-the-devflow-workspace/some-wt',
-        branch: null,
-      });
-      expect(done).toBe(false);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refusing removal outside the workspace dir'));
-      expect(removalCreateMany).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
+    const remover = new WorktreeRemover();
+    const done = await remover.removeWorktreeDir({
+      flowId: null,
+      repoPath: null,
+      wtPath: '/definitely-not-the-devflow-workspace/some-wt',
+      branch: null,
+    });
+    expect(done).toBe(false);
+    expect(loggerSpies.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ wtPath: '/definitely-not-the-devflow-workspace/some-wt' }),
+      'refusing removal outside the workspace dir'
+    );
+    expect(removalCreateMany).not.toHaveBeenCalled();
   });
 
   it('refuses a dangerous removal path inside the workspace (the hub itself)', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const hub = path.join(testRoot, 'hub');
-    try {
-      const remover = new WorktreeRemover();
-      const done = await remover.removeWorktreeDir({
-        flowId: 'flow-1',
-        repoPath: hub,
-        wtPath: hub,
-        branch: 'mr/x',
-      });
-      expect(done).toBe(false);
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refusing dangerous removal path'));
-      expect(removalCreateMany).not.toHaveBeenCalled();
-    } finally {
-      warn.mockRestore();
-    }
+    const remover = new WorktreeRemover();
+    const done = await remover.removeWorktreeDir({
+      flowId: 'flow-1',
+      repoPath: hub,
+      wtPath: hub,
+      branch: 'mr/x',
+    });
+    expect(done).toBe(false);
+    expect(loggerSpies.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ wtPath: hub }),
+      'refusing dangerous removal path'
+    );
+    expect(removalCreateMany).not.toHaveBeenCalled();
   });
 });
 
@@ -154,22 +157,20 @@ describe('WorktreeRemover journalFlowWorktreeRemoval', () => {
   });
 
   it('records nothing when the target fails the safety gate', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     flowFindUnique.mockResolvedValue({
       worktreeDir: '/elsewhere-not-the-workspace/flow-1',
       worktreeBranch: 'mr/x',
       mrBranch: null,
       repoId: null,
     });
-    try {
-      const remover = new WorktreeRemover();
-      const target = await remover.journalFlowWorktreeRemoval('flow-1');
-      expect(target).toBeNull();
-      expect(removalCreateMany).not.toHaveBeenCalled();
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('refusing removal outside the workspace dir'));
-    } finally {
-      warn.mockRestore();
-    }
+    const remover = new WorktreeRemover();
+    const target = await remover.journalFlowWorktreeRemoval('flow-1');
+    expect(target).toBeNull();
+    expect(removalCreateMany).not.toHaveBeenCalled();
+    expect(loggerSpies.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ wtPath: '/elsewhere-not-the-workspace/flow-1' }),
+      'refusing removal outside the workspace dir'
+    );
   });
 });
 
@@ -201,7 +202,6 @@ describe('WorktreeRemover removal convergence', () => {
   });
 
   it('defers (record survives) when git removal fails and the dir remains', async () => {
-    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
     const hub = path.join(testRoot, 'hub-b');
     const wtPath = path.join(testRoot, 'still-here-wt');
     fs.mkdirSync(path.join(hub, '.git'), { recursive: true });
@@ -221,9 +221,11 @@ describe('WorktreeRemover removal convergence', () => {
 
       expect(done).toBe(false);
       expect(removalDeleteMany).not.toHaveBeenCalled(); // the record survives for the sweep
-      expect(warn).toHaveBeenCalledWith(expect.stringContaining('removal of'));
+      expect(loggerSpies.warn).toHaveBeenCalledWith(
+        expect.objectContaining({ wtPath, err: expect.objectContaining({ message: 'lock held' }) }),
+        'removal deferred'
+      );
     } finally {
-      warn.mockRestore();
       fs.rmSync(hub, { recursive: true, force: true });
       fs.rmSync(wtPath, { recursive: true, force: true });
     }

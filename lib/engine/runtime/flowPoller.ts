@@ -10,6 +10,9 @@ import { templateStore } from '../templates/templateStore';
 import { worktreeManager } from './worktreeLifecycle';
 import { sandboxSweeper } from './sandboxes/sandboxRuntime';
 import { Reconciler } from './reconcile/reconciler';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('flow-poller');
 import { WaitStore } from './waits/waitStore';
 import { JobQueue } from './jobs/jobQueue';
 import { WebhookDeliveryHandler } from './jobs/webhookDeliveryHandler';
@@ -97,13 +100,13 @@ export class FlowPoller {
     // prune, and reconcile workspaces/<flowId> dirs against the flows table
     void worktreeManager
       .sweepWorktrees()
-      .catch((e: unknown) => console.warn(`worktree sweep failed: ${e instanceof Error ? e.message : e}`));
+      .catch((e: unknown) => logger.warn({ err: e }, 'worktree sweep failed'));
     // one-time sandbox sweep (fire-and-forget): reconcile stale `sandboxes`
     // rows against the nodes/flows that own them — a failed sweep never
     // blocks boot (the next start retries it)
     void sandboxSweeper
       .sweepSandboxes()
-      .catch((e: unknown) => console.warn(`sandbox sweep failed: ${e instanceof Error ? e.message : e}`));
+      .catch((e: unknown) => logger.warn({ err: e }, 'sandbox sweep failed'));
     // NOTE (step 03): no wait re-arm pass — waits are durable
     // (`nodes.wait_until`); the first tick's sweep resumes them
     this.scheduleTick(intervalMs);
@@ -142,7 +145,7 @@ export class FlowPoller {
   }
 
   private logPhaseError(phase: string, e: unknown): void {
-    console.warn(`${phase}: ${e instanceof Error ? e.message : e}`);
+    logger.warn({ err: e, phase }, 'tick phase failed');
   }
 
   private async tick(): Promise<void> {
@@ -151,8 +154,8 @@ export class FlowPoller {
     if (!this.lock.held) {
       if (!this.loggedLockRefusal) {
         this.loggedLockRefusal = true;
-        console.warn(
-          '[flow-poller] this process does not hold the writer lock. Ticks idle ' +
+        logger.warn(
+          'this process does not hold the writer lock. Ticks idle ' +
             '(another worker owns the poller/reconciler; see /api/health)'
         );
       }
