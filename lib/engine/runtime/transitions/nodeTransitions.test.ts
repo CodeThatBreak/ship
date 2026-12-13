@@ -210,6 +210,105 @@ describe('TransitionAuthority', () => {
     await authority.failFromRunning(flowId, 'gate');
   });
 
+  it('apply with a stale attempt token throws RunSupersededError and never moves the successor', async () => {
+    const flowId = 'flw_ta_apply_fence';
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, 'gate', NODE_STATUS.PENDING);
+    const first = await authority.claim(flowId, 'gate', 'runFromPending');
+    // cancel + retry: the successor attempt owns the node now
+    await authority.apply(flowId, 'gate', 'cancel');
+    const second = await authority.claim(flowId, 'gate', 'retry');
+    await expect(
+      authority.apply(flowId, 'gate', 'stageError', { attemptId: first.attemptId })
+    ).rejects.toThrow(RunSupersededError);
+    // successor untouched: still running on ITS token
+    expect(
+      await testGet<{ status: string; attemptId: string | null }>(
+        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`,
+        nodeId
+      )
+    ).toMatchObject({ status: NODE_STATUS.RUNNING, attemptId: second.attemptId });
+    // the current token applies cleanly
+    expect(await authority.apply(flowId, 'gate', 'stageError', { attemptId: second.attemptId })).toBe(true);
+    expect(
+      await testGet<{ status: string; attemptId: string | null }>(
+        `SELECT status, attempt_id AS "attemptId" FROM nodes WHERE id=$1`,
+        nodeId
+      )
+    ).toMatchObject({ status: NODE_STATUS.FAILED, attemptId: null });
+  });
+
+  it('applyOrThrow forwards the attempt fence (superseded, not conflict)', async () => {
+    const flowId = 'flw_ta_applyorthrow_fence';
+    await seedFlow(flowId);
+    await seedNode(flowId, 'gate', NODE_STATUS.PENDING);
+    const first = await authority.claim(flowId, 'gate', 'runFromPending');
+    await authority.apply(flowId, 'gate', 'cancel');
+    await authority.claim(flowId, 'gate', 'retry');
+    await expect(
+      authority.applyOrThrow(flowId, 'gate', 'stageError', { attemptId: first.attemptId })
+    ).rejects.toThrow(RunSupersededError);
+    expect(
+      await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key='gate'`, flowId)
+    ).toMatchObject({ status: NODE_STATUS.RUNNING });
+  });
+
+  it('failFromRunning with a stale attempt throws RunSupersededError; the successor keeps status, output and token', async () => {
+    const flowId = 'flw_ta_fail_fence';
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, 'agent', NODE_STATUS.PENDING);
+    const first = await authority.claim(flowId, 'agent', 'runFromPending');
+    // cancel + retry supersede the first attempt (the BgRunner race)
+    await authority.apply(flowId, 'agent', 'chatRevert', { toStatus: NODE_STATUS.FAILED });
+    const second = await authority.claim(flowId, 'agent', 'retry');
+    // the cancelled run's late rejection tries to fail the node…
+    await expect(authority.failFromRunning(flowId, 'agent', first.attemptId)).rejects.toThrow(RunSupersededError);
+    // …and the successor is exactly as it was: running, its token, no output
+    const row = await testGet<{ status: string; attemptId: string | null; output: unknown }>(
+      `SELECT status, attempt_id AS "attemptId", output FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    expect(row?.status).toBe(NODE_STATUS.RUNNING);
+    expect(row?.attemptId).toBe(second.attemptId);
+    expect(row?.output ?? null).toBeNull();
+    // a fenced fail on the CURRENT attempt still lands
+    await authority.failFromRunning(flowId, 'agent', second.attemptId);
+    expect(
+      await testGet<{ status: string }>(`SELECT status FROM nodes WHERE id=$1`, nodeId)
+    ).toMatchObject({ status: NODE_STATUS.FAILED });
+    // replaying it: the token is cleared, so the fence reads as superseded
+    // (BgRunner swallows this quietly) — never a generic failure
+    await expect(authority.failFromRunning(flowId, 'agent', second.attemptId)).rejects.toThrow(
+      RunSupersededError
+    );
+  });
+
+  it('publishOutcome from a superseded pipeline-style finish leaves the successor untouched', async () => {
+    const flowId = 'flw_ta_pipeline_supersede';
+    await seedFlow(flowId);
+    const nodeId = await seedNode(flowId, 'pipeline', NODE_STATUS.PENDING);
+    const first = await authority.claim(flowId, 'pipeline', 'runFromPending');
+    await authority.apply(flowId, 'pipeline', 'cancel');
+    const second = await authority.claim(flowId, 'pipeline', 'retry');
+    // the old gate loop finishes late (its status check saw the successor running)
+    await expect(
+      authority.publishOutcome({
+        flowId,
+        nodeKey: 'pipeline',
+        nodeId,
+        attemptId: first.attemptId,
+        outcome: { status: NODE_STATUS.DONE, output: { pipelineId: 77 } },
+      })
+    ).rejects.toThrow(RunSupersededError);
+    const row = await testGet<{ status: string; attemptId: string | null; output: unknown }>(
+      `SELECT status, attempt_id AS "attemptId", output FROM nodes WHERE id=$1`,
+      nodeId
+    );
+    expect(row?.status).toBe(NODE_STATUS.RUNNING);
+    expect(row?.attemptId).toBe(second.attemptId);
+    expect(row?.output ?? null).toBeNull();
+  });
+
   it('agentInputWait holds a running agent at waiting and clears attempt + wait_until', async () => {
     const flowId = 'flw_ta_inputwait';
     await seedFlow(flowId);

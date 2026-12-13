@@ -249,7 +249,7 @@ export class FlowEngine {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string; attemptId?: string | null } = {}
   ): Promise<boolean> {
     return this.parts.transitions.apply(flowId, nodeKey, key, opts);
   }
@@ -270,9 +270,10 @@ export class FlowEngine {
     return this.parts.transitions.applyOrThrow(flowId, nodeKey, key, opts);
   }
 
-  /** Fire-and-forget stage/step work (see BgRunner). */
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void {
-    this.bgr.run(flowId, nodeKey, fn);
+  /** Fire-and-forget stage/step work (see BgRunner). `attemptId` is the
+   *  claim's held token when the caller has it (T05 fence for stageError). */
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void {
+    this.bgr.run(flowId, nodeKey, fn, attemptId);
   }
 
   // ── deletion ──────────────────────────────────────────────────────────────

@@ -103,6 +103,15 @@ export class NodeSupport {
     return row?.status ?? null;
   }
 
+  /** A node's current attempt token (null when the row is gone or no run
+   *  holds it) — polling callers compare it against the token they captured
+   *  at run start to detect a cancel+retry supersede a status check alone
+   *  cannot see (a successor is also `running`) — T05. */
+  async nodeAttemptId(nodeId: string): Promise<string | null> {
+    const row = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { attemptId: true } });
+    return row?.attemptId ?? null;
+  }
+
   /**
    * Patch non-status node columns (input, output, agent_id, config …).
    * `status`/`attempt_id` are REFUSED — every status write goes through the
@@ -275,15 +284,18 @@ export class NodeSupport {
     return agentRef === RUN_AGENT_REF.PENDING;
   }
 
-  /** Upgrade the placeholder run row (or close stale rows and insert fresh) — see `runRows`. */
+  /** Upgrade the placeholder run row (or close stale rows and insert fresh) — see `runRows`.
+   *  `attemptId` is the run's held attempt token (T05); omitted, the node
+   *  row's current token is used. */
   async persistRun(
     flowId: string,
     nodeId: string,
     agentId: string,
     runId: string,
-    apiToken?: string | null
+    apiToken?: string | null,
+    attemptId?: string | null
   ): Promise<string> {
-    return persistRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, agentId, runId, apiToken);
+    return persistRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, agentId, runId, apiToken, attemptId);
   }
 
   async lastAgentId(nodeId: string, tx?: QueryExecutor): Promise<string | null> {

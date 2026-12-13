@@ -28,7 +28,7 @@ export interface ApprovalHost {
     source: TriggerSource;
     key: TransitionKey;
   }): Promise<TriggerResult>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   advanceFrom(flowId: string, fromKey: string): Promise<void>;
   /** the effect registry's dispatch door (step 07, Invariant 8) — the
    *  generic approval path consults the registered effects on a won approve;

@@ -21,6 +21,7 @@ import { emitFixHeadNotMoved } from './utils/fixPushVisibility';
 import { watchTerminal } from './utils/watchTerminal';
 import type { GateProgress } from './types/gateProgress';
 import type { GateWaitArgs, GateWaitTiming } from './types/gateWait';
+import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { GateFixRunner } from './gateFixRunner';
 import type { GateProgressStore } from './gateProgressStore';
 
@@ -87,9 +88,16 @@ export class GateWaitLoop {
     let headLookupWarned = false;
 
     for (;;) {
-      // user cancelled / retry started while we were waiting — stop quietly
+      // user cancelled / retry started while we were waiting — stop quietly.
+      // T05: a status check alone cannot see a cancel+retry (the successor
+      // is ALSO `running`), so compare the attempt token captured at run
+      // start (the node snapshot this loop was handed) — a mismatch is a
+      // superseded run and throws the typed error BgRunner swallows.
       const statusNow = await this.support.nodeStatus(node.id);
       if (statusNow !== 'running') throw new Error('pipeline wait cancelled');
+      if (node.attemptId != null && (await this.support.nodeAttemptId(node.id)) !== node.attemptId) {
+        throw new RunSupersededError(node.id, statusNow, node.attemptId);
+      }
 
       // Always re-read the MR head: a push, retry, or UI-started pipeline
       // supersedes the watched id — the head is the only status worth

@@ -30,7 +30,7 @@ export interface RetryHost {
     key: TransitionKey;
     toStatus?: EngineNodeStatus;
   }): Promise<TriggerResult>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   ctx(flowId: string): Promise<FlowCtx>;
   advanceFrom(flowId: string, fromKey: string): Promise<void>;
   /** the post-terminal dispatch (step 07): child-terminal notifications +

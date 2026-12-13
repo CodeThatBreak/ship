@@ -168,12 +168,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     if (!open.length && !input.instructions) {
       // no effects run — every count is zero and `pushed` stays false: nothing
       // was verified on the remote MR head
-      return await this.applyOutcome(ctx, {
-        status: 'done',
-        output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
-        event: 'no open comments',
-        reply: 'No open comments.',
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'done',
+          output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
+          event: 'no open comments',
+          reply: 'No open comments.',
+        },
+        { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
+      );
     }
 
     // capture the MR head + local branch fingerprint before anything moves —
@@ -184,12 +188,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     // explicit skip event; NO worktree, NO flush, NO agent turn (the CR is
     // already read at capture, so the gate is free)
     if (isMrClosed(before.mrState)) {
-      return await this.applyOutcome(ctx, {
-        status: 'done',
-        output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
-        event: MR_MERGED_BEFORE_EVENT,
-        reply: MR_MERGED_BEFORE_REPLY,
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'done',
+          output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
+          event: MR_MERGED_BEFORE_EVENT,
+          reply: MR_MERGED_BEFORE_REPLY,
+        },
+        { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
+      );
     }
 
     let worktree: string | null = null;
@@ -350,7 +358,11 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
         repoUrl,
         mcpSourcesOf(await this.nodeConfig(ctx))
       );
-      await this.applyOutcome(ctx, outcome, { note: `recovered: ${note}` });
+      await this.applyOutcome(ctx, outcome, {
+        note: `recovered: ${note}`,
+        fenceSuperseded: node.attemptId != null,
+        attemptId: node.attemptId,
+      });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return {

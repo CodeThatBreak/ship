@@ -9,6 +9,7 @@ import { flowCtxHelper, type FlowCtx } from '../../nodes/shared/nodeSharedExport
 import type { NodeSupport } from '../../nodes/shared/nodeSupport';
 import { RUN_STATUS } from '../../constants/vocabulary';
 import { RUN_MODE } from '../../../../constants/execution';
+import { RunSupersededError } from '../../errors/runSupersededError';
 import type { RecoveryResult } from '../../nodes/shared/types/recovery';
 import { moduleLogger } from '../../../logging/logger';
 
@@ -71,7 +72,8 @@ export class RecoveryDriver {
         flow.id,
         node.id,
         node.nodeKey,
-        'the dry-run harness keeps its runs in memory. A restart cannot re-attach; delete the trace or start a fresh dry run'
+        'the dry-run harness keeps its runs in memory. A restart cannot re-attach; delete the trace or start a fresh dry run',
+        node.attemptId
       );
       return;
     }
@@ -116,12 +118,12 @@ export class RecoveryDriver {
     if (runRow && port.hasActiveRun(runRow.runRef)) return;
 
     if (!runRow) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run', node.attemptId);
       return;
     }
 
     if (this.support.isStartupRun(runRow.agentRef)) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted', node.attemptId);
       return;
     }
 
@@ -139,7 +141,8 @@ export class RecoveryDriver {
         flowCtx.id,
         node.id,
         node.nodeKey,
-        'server restarted mid-run and the agent session could not be re-attached'
+        'server restarted mid-run and the agent session could not be re-attached',
+        node.attemptId
       );
       return;
     }
@@ -149,7 +152,8 @@ export class RecoveryDriver {
         flowCtx.id,
         node.id,
         node.nodeKey,
-        'server restarted mid-run. The agent session shows an unfinished turn'
+        'server restarted mid-run. The agent session shows an unfinished turn',
+        node.attemptId
       );
       return;
     }
@@ -179,18 +183,18 @@ export class RecoveryDriver {
     const { flow: flowCtx } = ctx;
     const port = await agentPortRegistry.forMode('cloud');
     if (!runRow) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run', node.attemptId);
       return;
     }
 
     if (this.support.isStartupRun(runRow.agentRef)) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted', node.attemptId);
       return;
     }
 
     const query = await port.getRun({ agentId: runRow.agentRef, runId: runRow.runRef });
     if (query.state === 'unavailable') {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, query.error.message);
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, query.error.message, node.attemptId);
       return;
     }
     const TERMINAL = ['finished', 'error', 'cancelled'];
@@ -228,7 +232,8 @@ export class RecoveryDriver {
           flowCtx.id,
           node.id,
           node.nodeKey,
-          `lost run stream: ${e instanceof Error ? e.message : e}`
+          `lost run stream: ${e instanceof Error ? e.message : e}`,
+          node.attemptId
         );
       } finally {
         this.reattached.delete(runRow.runRef);
@@ -262,7 +267,13 @@ export class RecoveryDriver {
    */
   async completeNodeFromResult(c: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<boolean> {
     await db.prisma.run.updateMany({
-      where: { nodeId: node.id, status: RUN_STATUS.RUNNING },
+      // T05: close only the snapshot attempt's run rows — a successor's live
+      // run row (cancel + retry mid-recovery) must survive.
+      where: {
+        nodeId: node.id,
+        status: RUN_STATUS.RUNNING,
+        ...(node.attemptId ? { attemptId: node.attemptId } : {}),
+      },
       data: {
         status: result.status === 'finished' ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR,
         leaseUntil: null,
@@ -290,8 +301,18 @@ export class RecoveryDriver {
     }
     if (recovery.kind === 'recovered') return true;
 
-    // recovery is manual → fail the node so the user can retry
-    await engineParts.transitions.apply(c.flow.id, node.nodeKey, 'recoverDeclined');
+    // recovery is manual → fail the node so the user can retry — fenced on
+    // the snapshot attempt (T05): a superseded recovery (incl. one whose
+    // fenced applyOutcome threw above and was mapped to manual) must never
+    // fail the successor.
+    try {
+      await engineParts.transitions.apply(c.flow.id, node.nodeKey, 'recoverDeclined', {
+        attemptId: node.attemptId ?? undefined,
+      });
+    } catch (e: unknown) {
+      if (e instanceof RunSupersededError) return true;
+      throw e;
+    }
     await engineParts.events.error(
       c.flow.id,
       node.nodeKey,
@@ -304,11 +325,27 @@ export class RecoveryDriver {
    * Reconciler surface: mark an orphaned run's node failed (nothing
    * recoverable) through the declared `orphanFail` transition.
    */
-  async failOrphanedNode(flowId: string, nodeId: string, nodeKey: string, reason: string): Promise<void> {
-    const applied = await engineParts.transitions.apply(flowId, nodeKey, 'orphanFail');
+  async failOrphanedNode(
+    flowId: string,
+    nodeId: string,
+    nodeKey: string,
+    reason: string,
+    /** Snapshot attempt to fence on (T05); omitted = reconciler-only
+     *  unfenced write (the driver catch path, which holds no snapshot). */
+    attemptId?: string | null
+  ): Promise<void> {
+    let applied: boolean;
+    try {
+      applied = await engineParts.transitions.apply(flowId, nodeKey, 'orphanFail', {
+        attemptId: attemptId ?? undefined,
+      });
+    } catch (e: unknown) {
+      if (e instanceof RunSupersededError) return; // successor owns the node
+      throw e;
+    }
     if (!applied) return; // already reconciled by a concurrent pass
     await db.prisma.run.updateMany({
-      where: { nodeId, status: RUN_STATUS.RUNNING },
+      where: { nodeId, status: RUN_STATUS.RUNNING, ...(attemptId ? { attemptId } : {}) },
       data: { status: RUN_STATUS.ERROR, leaseUntil: null, updatedAt: db.now() },
     });
     await engineParts.events.error(flowId, nodeKey, `${nodeKey}: ${reason}. Retry the node to continue`);

@@ -10,7 +10,7 @@ import type { TriggerResult, TriggerSource } from '../../../runtime/triggers/typ
 /** The engine surface the chain drives — the generic orchestration primitives. */
 export interface ChainHost {
   ctx(flowId: string): Promise<FlowCtx>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   runNode(flowId: string, nodeKey: string, rawInput: unknown, deliveryPayload?: unknown): Promise<string>;
   /** keyed delegate to the transition authority (declared from→to set) */
   setNodeStatus(

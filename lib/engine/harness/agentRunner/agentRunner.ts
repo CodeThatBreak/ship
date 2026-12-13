@@ -125,7 +125,10 @@ export class AgentRunner {
     const startedAt = Date.now();
     const { agentId, runId } = await start();
     try {
-      await this.support.persistRun(flow.id, nodeId, agentId, runId, apiToken);
+      // T05: the attempt captured at executeRun start fences the run-row
+      // upgrade — a superseded run's persist throws RunSupersededError and
+      // closes none of the successor's rows.
+      await this.support.persistRun(flow.id, nodeId, agentId, runId, apiToken, attemptAtStart ?? undefined);
       const runRowId = (await this.database.prisma.run.findFirst({ where: { runRef: runId }, select: { id: true } }))
         ?.id;
       if (!runRowId) throw new Error(`run row missing after persist for ${runId}`);

@@ -10,6 +10,9 @@ export type KeyedTransitionOpts = {
   toStatus?: EngineNodeStatus;
   patch?: Record<string, unknown>;
   detail?: string;
+  /** Held attempt token (T05): fences the CAS; a mismatch throws
+   *  `RunSupersededError` from the authority. */
+  attemptId?: string | null;
 };
 
 /** The TriggerGateway claim door's parameter shape, shared by the hosts that
@@ -28,7 +31,7 @@ export type WaitStoreHost = {
   /** keyed delegate to the transition authority (declared from→to set) */
   setNodeStatus(flowId: string, nodeKey: string, key: TransitionKey, opts?: KeyedTransitionOpts): Promise<boolean>;
   claimNode(flowId: string, nodeKey: string, key: TransitionKey): Promise<string>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   nodeConfigFor(flowId: string, nodeKey: string): Promise<Record<string, unknown>>;
   chainBusy(flowId: string): Promise<boolean>;
   startNodeStage(

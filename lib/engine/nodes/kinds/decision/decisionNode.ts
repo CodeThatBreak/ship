@@ -322,14 +322,14 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
           parsed.rationale,
           await this.evalPass(cfg, await buildFlowContext(ctx))
         );
-        await this.applyOutcome(ctx, outcome, { note });
+        await this.applyOutcome(ctx, outcome, { note, fenceSuperseded: node.attemptId != null, attemptId: node.attemptId });
       } else if (cfg.source === 'manual') {
         const outcome = this.awaiting(
           'pick a branch in the decision card',
           await this.evalPass(cfg, await buildFlowContext(ctx)),
           cfg
         );
-        await this.applyOutcome(ctx, outcome, { note });
+        await this.applyOutcome(ctx, outcome, { note, fenceSuperseded: node.attemptId != null, attemptId: node.attemptId });
       } else {
         return { kind: 'manual', reason: 'expression decisions run inline. Nothing to recover from' };
       }

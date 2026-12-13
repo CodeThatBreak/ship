@@ -81,7 +81,8 @@ export class FlowRetryService {
       // lifecycle effects react; when nothing claims, the template edges
       // advance exactly like the engine's auto-start path
       await this.host.postTerminal(flowId, nodeKey);
-    });
+      // T05: the retry claim's token fences this run's stageError on failure
+    }, result.attemptId);
     return result;
   }
 
@@ -124,7 +125,8 @@ export class FlowRetryService {
         model: recorded.model ?? undefined,
       });
       await db.addMessage(flowId, nodeKey, 'assistant', chatResponse || 'Done.', null);
-    });
+      // T05: the retry claim's token fences this run's stageError on failure
+    }, result.attemptId);
     return result;
   }
 

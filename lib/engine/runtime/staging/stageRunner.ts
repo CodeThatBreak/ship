@@ -4,6 +4,7 @@ import { NODE_STATUS } from '../../constants/nodeStatus';
 import { EVENT_KIND } from '../../constants/vocabulary';
 import { isNodeTerminalSuccess } from '../transitions/constants/statusSets';
 import { InputContractError } from '../../errors/inputContractError';
+import { RunSupersededError } from '../../errors/runSupersededError';
 import { buildFlowContext, type FlowContextMap } from '../../context/flowVariables';
 import { evalInputMapOver } from './utils/evalInputMap';
 import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
@@ -187,17 +188,30 @@ export class StageRunner {
         await this.host.runNode(flowId, nodeKey, run.input, opts.rawPayload);
       }
     } catch (e: unknown) {
+      // T05: a superseded run (cancel + retry while it ran) is swallowed
+      // quietly — the successor owns the node; NEVER stageError it.
+      if (e instanceof RunSupersededError) return;
       const msg = e instanceof Error ? e.message : String(e);
+      // declared stageError: running → failed, attempt cleared — fired
+      // attempt-fenced on THIS stage's claim token (T05) and BEFORE the
+      // error event (the BgRunner order): a supersede landing between the
+      // throw and this write loses the fence and is swallowed quietly —
+      // no error event for a node the successor now owns — and the fail
+      // itself lands in the same beat as the throw rather than after an
+      // event write. Silently skipped when the node already moved on
+      // under the same attempt.
+      try {
+        await this.host.setNodeStatus(flowId, nodeKey, 'stageError', { attemptId: claim.attemptId });
+      } catch (stageError: unknown) {
+        if (stageError instanceof RunSupersededError) return;
+        throw stageError;
+      }
       // a typed contract violation already emitted its own
       // input_contract_violation event (step 04) — the generic error line
       // would only duplicate it in the feed
       if (!(e instanceof InputContractError)) {
         await this.events.error(flowId, nodeKey, msg, { nodeKey });
       }
-      // declared stageError: running → failed, attempt cleared — silently
-      // skipped when the node already moved on (the error event carries the
-      // failure detail)
-      await this.host.setNodeStatus(flowId, nodeKey, 'stageError');
       return;
     }
     await this.postTerminal(flowId, nodeKey, opts.source);

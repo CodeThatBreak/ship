@@ -26,7 +26,7 @@ export interface ManualRunHost {
     source: TriggerSource;
     key: TransitionKey;
   }): Promise<TriggerResult>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   runNode(flowId: string, nodeKey: string, rawInput: unknown, deliveryPayload?: unknown): Promise<string>;
   /** the post-terminal dispatch (step 07) */
   postTerminal(flowId: string, nodeKey: string): Promise<void>;

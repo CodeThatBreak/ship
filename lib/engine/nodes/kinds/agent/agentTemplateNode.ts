@@ -338,7 +338,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
       const cfg = this.runConfig(await this.nodeConfig(ctx));
       const contract = agentOutputContract(cfg, this.label);
       const outcome = await this.applyOutput(ctx, result.result ?? '', cfg, contract);
-      await this.applyOutcome(ctx, outcome, { note, outputSchema: contract });
+      await this.applyOutcome(ctx, outcome, { note, outputSchema: contract, fenceSuperseded: node.attemptId != null, attemptId: node.attemptId });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return {

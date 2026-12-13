@@ -15,6 +15,7 @@ beforeAll(resetTestDatabase);
 const { NodeSupport } = await import('./nodeSupport');
 const { engineParts } = await import('@/lib/composition/container');
 const { ConflictError, ValidationError } = await import('../../../errors');
+const { RunSupersededError } = await import('../../errors/runSupersededError');
 
 const now = () => new Date().toISOString();
 
@@ -100,6 +101,38 @@ describe('NodeSupport — startup run rows', () => {
       runRowId
     );
     expect(upgraded).toMatchObject({ agent_ref: 'agt_real', run_ref: 'run_real' });
+    expect(await support.lastAgentId(nodeId)).toBe('agt_real');
+  });
+
+  it('a superseded run’s persistRun/registerStartupRun never closes the successor’s rows (T05)', async () => {
+    const flowId = 'flw_startup_supersede';
+    const nodeId = await seedPlanNode(flowId);
+    await testRun(`UPDATE nodes SET status='pending', attempt_id=NULL WHERE id=$1`, nodeId);
+    const first = await engineParts.transitions.claim(flowId, 'plan', 'runFromPending');
+    await support.registerStartupRun(flowId, nodeId, first.attemptId, 'tok_first');
+    // cancel + retry: the successor attempt registers its own placeholder
+    await engineParts.transitions.apply(flowId, 'plan', 'cancel');
+    const second = await engineParts.transitions.claim(flowId, 'plan', 'retry');
+    await support.registerStartupRun(flowId, nodeId, second.attemptId, 'tok_second');
+
+    // the superseded run finishes starting late…
+    await expect(support.registerStartupRun(flowId, nodeId, first.attemptId)).rejects.toThrow(RunSupersededError);
+    // …and its run-row upgrade is refused the same way
+    await expect(
+      support.persistRun(flowId, nodeId, 'agt_stale', 'run_stale', 'tok_first', first.attemptId)
+    ).rejects.toThrow(RunSupersededError);
+
+    // the successor's placeholder survived both late writes, still running
+    const rows = await testAll<{ run_ref: string; status: string; api_token: string | null }>(
+      `SELECT run_ref, status, api_token FROM runs WHERE node_id=$1 AND status='running'`,
+      nodeId
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ run_ref: second.attemptId, status: 'running', api_token: 'tok_second' });
+
+    // the successor's own upgrade still lands
+    const runRowId = await support.persistRun(flowId, nodeId, 'agt_real', 'run_real2', 'tok_second', second.attemptId);
+    expect(runRowId).toBeTruthy();
     expect(await support.lastAgentId(nodeId)).toBe('agt_real');
   });
 });

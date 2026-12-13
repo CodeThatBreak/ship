@@ -21,7 +21,7 @@ export interface ChatHost {
     key: TransitionKey;
     chainKeys?: readonly string[];
   }): Promise<TriggerResult>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   ctx(flowId: string): Promise<FlowCtx>;
   /** the post-terminal dispatch (step 07, Invariant 8): the registered
    *  lifecycle effects, falling through to the edge walk when nothing claims */

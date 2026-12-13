@@ -5,6 +5,7 @@ import { db } from '../../../../../db/app';
 import type { QueryExecutor } from '../../../../../db/database';
 import { RUN_AGENT_REF, RUN_STATUS } from '../../../../constants/vocabulary';
 import { RUN_LEASE_SECONDS } from '../../../../constants/leases';
+import { RunSupersededError } from '../../../../errors/runSupersededError';
 
 /**
  * Run-row bookkeeping for node support: the placeholder-run claim, the
@@ -29,6 +30,17 @@ export const registerStartupRunRows = async (
   attemptId: string,
   apiToken?: string | null
 ): Promise<void> => {
+  // T05: a superseded attempt registering late must never close its
+  // successor's placeholder — the node's current token decides. (Closing
+  // PRIOR attempts' stale rows when the CURRENT attempt registers is the
+  // intended cleanup below.)
+  const current = await db.prisma.node.findUnique({
+    where: { id: nodeId },
+    select: { attemptId: true, status: true },
+  });
+  if (current && current.attemptId !== attemptId) {
+    throw new RunSupersededError(nodeId, current.status, attemptId);
+  }
   const existing = await db.prisma.run.findFirst({
     where: { nodeId, status: RUN_STATUS.RUNNING },
     orderBy: { createdAt: 'desc' },
@@ -76,11 +88,23 @@ export const persistRunRows = async (
   nodeId: string,
   agentId: string,
   runId: string,
-  apiToken?: string | null
+  apiToken?: string | null,
+  /** The run's held attempt token (T05), captured at executeRun start.
+   *  Omitted: resolved from the node row (legacy callers/tests with no
+   *  supersede window). */
+  heldAttemptId?: string | null
 ): Promise<string> => {
-  const node = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { attemptId: true } });
-  const attemptId = node?.attemptId;
+  const node = await db.prisma.node.findUnique({
+    where: { id: nodeId },
+    select: { attemptId: true, status: true },
+  });
+  const attemptId = heldAttemptId ?? node?.attemptId ?? null;
   if (attemptId) {
+    // T05: the held token no longer matches the node ⇒ this run was
+    // superseded. Close NOTHING (the successor's rows are live) and say so.
+    if (node?.attemptId !== attemptId) {
+      throw new RunSupersededError(nodeId, node?.status ?? 'unknown', attemptId);
+    }
     const changes = await db.prisma.run.updateMany({
       where: {
         nodeId,
@@ -102,20 +126,23 @@ export const persistRunRows = async (
     if (changes.count === 1) {
       const upgraded = await db.prisma.run.findFirst({ where: { runRef: runId }, select: { id: true } });
       if (upgraded) {
+        // close only THIS attempt's other rows — never a successor's (T05)
         await db.prisma.run.updateMany({
-          where: { nodeId, status: RUN_STATUS.RUNNING, runRef: { not: runId } },
+          where: { nodeId, status: RUN_STATUS.RUNNING, runRef: { not: runId }, attemptId },
           data: { status: RUN_STATUS.ERROR, updatedAt: new Date() },
         });
         return upgraded.id;
       }
     }
   }
-  // close out any prior `running` rows for this node — they're stale (their
-  // process died with a previous server/run) and would otherwise be picked up
-  // as the "latest running run" by reconcile; close + insert in ONE tx (step 06, Invariant 7)
+  // Placeholder gone but the attempt is still current (or no attempt is held
+  // at all — converse/test rows): close out prior `running` rows FOR THIS
+  // ATTEMPT ONLY (T05 — the unscoped close could kill a successor's live
+  // row) and insert fresh in ONE tx (step 06, Invariant 7). With no attempt
+  // held there is no successor to protect and the legacy close-all stands.
   return transaction(async t => {
     await t.run.updateMany({
-      where: { nodeId, status: RUN_STATUS.RUNNING },
+      where: { nodeId, status: RUN_STATUS.RUNNING, ...(attemptId ? { attemptId } : {}) },
       data: { status: RUN_STATUS.ERROR, updatedAt: new Date() },
     });
     const id = db.uid('run_');

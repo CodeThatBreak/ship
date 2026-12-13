@@ -21,7 +21,7 @@ export const failOutputContract = async (
   ctx: FlowCtx,
   node: NodeRow,
   issues: string[],
-  opts?: { attemptId?: string | null; fenceSuperseded?: boolean }
+  opts?: { attemptId?: string | null; fenceSuperseded?: boolean; unfenced?: boolean }
 ): Promise<RunOutcome> => {
   const message = `${node.nodeKey}: output contract violation. ${
     issues.length > 0 ? issues.join('; ') : 'the output did not satisfy its schema'
@@ -47,7 +47,10 @@ export const failOutputContract = async (
       flowId: ctx.flow.id,
       nodeKey: node.nodeKey,
       nodeId: node.id,
-      attemptId: opts?.fenceSuperseded ? (opts.attemptId ?? undefined) : undefined,
+      // T05: fence by default whenever the run holds a token; `unfenced` is
+      // the explicit reconciler opt-out `applyOutcome` forwards.
+      attemptId:
+        opts?.unfenced === true ? undefined : opts?.attemptId ? opts.attemptId : undefined,
       outcome: { status: failed.status, output: failed.output, agentId: await support.lastAgentId(node.id, tx) },
       tx,
     });

@@ -18,6 +18,13 @@ const logger = moduleLogger('bg-runner');
  * already owns the node); the attempt token is cleared against the node's
  * CURRENT attempt_id (a retry that re-claimed mid-flight keeps its token).
  *
+ * T05: the attempt token is captured when the background work is SCHEDULED
+ * (bg is called immediately after the claim that stamped it), and the
+ * `stageError` fail is fenced on that captured token — a cancelled run's
+ * late rejection maps to `RunSupersededError` and is swallowed quietly,
+ * never failing the retried attempt. A lost fence also suppresses the
+ * error event (the successor owns the node's story now).
+ *
  * Must never: run work inline (always fire-and-forget), or swallow a
  * non-superseded error without the event + terminal fail.
  */
@@ -27,8 +34,36 @@ export class BgRunner {
     private readonly touch: (flowId: string) => Promise<void>
   ) {}
 
-  run(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void {
+  run(
+    flowId: string,
+    nodeKey: string | null,
+    fn: () => Promise<void>,
+    /** The run's held attempt token when the caller captured one at claim
+     *  time; omitted, the token is read from the node row as the work starts
+     *  (bg is scheduled synchronously after its claim). */
+    attemptId?: string | null
+  ): void {
     void (async () => {
+      // T05: capture the attempt token BEFORE the work runs — this is the
+      // fence the eventual `stageError` is fired against. A read failure
+      // degrades to the unfenced form (the node may not exist yet).
+      let capturedAttemptId: string | null = attemptId ?? null;
+      if (capturedAttemptId == null && nodeKey) {
+        try {
+          const nodeIdAtStart = await this.parts.nodeStore.idOf(flowId, nodeKey);
+          if (nodeIdAtStart) {
+            capturedAttemptId =
+              (
+                await db.prisma.node.findUnique({
+                  where: { id: nodeIdAtStart },
+                  select: { attemptId: true },
+                })
+              )?.attemptId ?? null;
+          }
+        } catch {
+          capturedAttemptId = null;
+        }
+      }
       try {
         await fn();
       } catch (e: unknown) {
@@ -37,11 +72,19 @@ export class BgRunner {
         // contain it so the background task never rejects
         try {
           const msg = e instanceof Error ? e.message : String(e);
-          await this.parts.events.error(flowId, nodeKey, msg, { nodeKey });
-          if (nodeKey) {
-            await this.parts.transitions.failFromRunning(flowId, nodeKey);
+          if (nodeKey && capturedAttemptId) {
+            // fenced fail FIRST: a lost fence (superseded mid-run) throws
+            // RunSupersededError here and the whole report is swallowed
+            await this.parts.transitions.failFromRunning(flowId, nodeKey, capturedAttemptId);
+            await this.parts.events.error(flowId, nodeKey, msg, { nodeKey });
+          } else {
+            await this.parts.events.error(flowId, nodeKey, msg, { nodeKey });
+            if (nodeKey) {
+              await this.parts.transitions.failFromRunning(flowId, nodeKey);
+            }
           }
         } catch (reportError: unknown) {
+          if (reportError instanceof RunSupersededError) return;
           this.logBackgroundFailure('failed to record the run failure', flowId, nodeKey, reportError);
         }
       } finally {

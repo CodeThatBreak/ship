@@ -24,7 +24,7 @@ export class PlanFinalizer {
   constructor(
     private readonly support: NodeSupport = nodeSupport,
     private readonly host: {
-      bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+      bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
       advanceFrom(flowId: string, planKey: string): Promise<void>;
     }
   ) {}

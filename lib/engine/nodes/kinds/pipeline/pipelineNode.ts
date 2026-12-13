@@ -160,7 +160,11 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
       config,
       label,
       progress: GateWaitLoop.fresh(),
-      finish: outcome => this.applyOutcome(ctx, outcome),
+      // T05: fence every gate terminal on the attempt captured at run start
+      // (the node row read above) — a superseded gate's late finish can
+      // never publish over its successor.
+      finish: outcome =>
+        this.applyOutcome(ctx, outcome, { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }),
     });
   }
 
@@ -260,7 +264,12 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
       config,
       label,
       progress,
-      finish: o => this.applyOutcome(ctx, o, { note: `recovered: ${note}` }),
+      finish: o =>
+        this.applyOutcome(ctx, o, {
+          note: `recovered: ${note}`,
+          fenceSuperseded: node.attemptId != null,
+          attemptId: node.attemptId,
+        }),
     });
     return { kind: 'recovered' };
   }

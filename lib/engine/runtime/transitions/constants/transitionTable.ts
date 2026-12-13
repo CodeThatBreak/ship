@@ -119,7 +119,10 @@ export const TRANSITION_TABLE = {
     actor: 'effect',
   },
   // ── failures ─────────────────────────────────────────────────────────────
-  /** A stage's fire-and-forget run errored (bg catch / stage catch). */
+  /** A stage's fire-and-forget run errored (bg catch / stage catch). T05:
+   *  stays declared, but node-code callers (BgRunner, StageRunner) always
+   *  fire it attempt-fenced with the run's held token — a superseded run's
+   *  late failure maps to `RunSupersededError`, never a successor fail. */
   stageError: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'system' },
   /** Step 08 (Invariant 10): the running agent reported its own failure
    *  (`report_failure` through the agent-tools endpoint, capability-gated by

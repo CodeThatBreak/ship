@@ -158,9 +158,11 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     // `done` with ZERO agent spend (resolve F-R13); shaping: mrStateGateOutcome.
     const changeRequest = await host.getChangeRequest(repoUrl, mrIid);
     if (isMrClosed(changeRequest.state)) {
+      // T05: fence the MR-state terminal on this run's captured attempt
       return await this.applyOutcome(
         ctx,
-        mrStateGateOutcome(mrIid, input.branchName, o => this.outputSchema.parse(o))
+        mrStateGateOutcome(mrIid, input.branchName, o => this.outputSchema.parse(o)),
+        { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
       );
     }
 
@@ -435,7 +437,11 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         changes,
         changeRequest,
       });
-      await this.applyOutcome(ctx, outcome, { note: `recovered: ${note}` });
+      await this.applyOutcome(ctx, outcome, {
+        note: `recovered: ${note}`,
+        fenceSuperseded: node.attemptId != null,
+        attemptId: node.attemptId,
+      });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return {

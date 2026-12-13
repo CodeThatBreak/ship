@@ -496,8 +496,15 @@ describe('replayReplyEnvelope — the recover() replay branch (agent-converse-in
 
   it('a recorded reply envelope applies the waiting hold through the injected applyOutcome and recovers', async () => {
     const node = nodeRow({ status: 'running', attemptId: 'att-1' });
-    const applied: { outcome: RunOutcome; opts?: { note?: string } }[] = [];
-    const applyOutcome = async (_ctx: FlowCtx, outcome: RunOutcome, opts?: { note?: string }) => {
+    const applied: {
+      outcome: RunOutcome;
+      opts?: { note?: string; attemptId?: string | null; fenceSuperseded?: boolean };
+    }[] = [];
+    const applyOutcome = async (
+      _ctx: FlowCtx,
+      outcome: RunOutcome,
+      opts?: { note?: string; attemptId?: string | null; fenceSuperseded?: boolean }
+    ) => {
       void _ctx;
       applied.push({ outcome, opts });
       return outcome;
@@ -523,7 +530,8 @@ describe('replayReplyEnvelope — the recover() replay branch (agent-converse-in
           event: 'Recipe asked the developer',
           reply: 'Which invoice should I validate?',
         },
-        opts: { note: 'recovered: agent finished during the restart' },
+        // T05: the snapshot attempt token rides the replay (fenced hold)
+        opts: { note: 'recovered: agent finished during the restart', attemptId: 'att-1', fenceSuperseded: true },
       },
     ]);
   });

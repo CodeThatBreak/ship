@@ -92,7 +92,8 @@ export class FlowManualRunService {
       // the post-terminal dispatch (step 07): child-terminal notifications +
       // the registered lifecycle effects, falling through to the edge walk
       await this.host.postTerminal(flowId, nodeKey);
-    });
+      // T05: the claim's token fences this run's stageError on failure
+    }, result.attemptId);
     return result;
   }
 

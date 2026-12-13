@@ -412,6 +412,13 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
   /** Recover an orphaned build from a known branch (reconcile calls this too). */
   async recoverBranch(ctx: FlowCtx, node: NodeRow, branch: string, note: string): Promise<void> {
     if (node.status !== 'running') return;
+    // T05: a superseded recovery must not even start its side effects (flow
+    // branch pointer, diff artifact) — the snapshot's attempt must still be
+    // the node's current token before anything lands.
+    if (node.attemptId != null) {
+      const current = await this.node(ctx);
+      if (current.attemptId !== node.attemptId || current.status !== 'running') return;
+    }
     await this.support.setFlowBranch(ctx.flow.id, branch);
     ctx.flow.mrBranch = branch;
     const art = await this.buildRun.diffArtifact(ctx, node.id, branch, {
@@ -427,7 +434,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
         eventData: { stat: art.stat, recovered: true },
         reply: '',
       },
-      { note }
+      { note, fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
     );
   }
 }

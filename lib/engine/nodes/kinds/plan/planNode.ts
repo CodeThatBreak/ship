@@ -408,7 +408,11 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         result.result ?? ''
       );
       if (applied.outcome) {
-        await this.applyOutcome(ctx, applied.outcome, { note: `recovered: ${note}` });
+        await this.applyOutcome(ctx, applied.outcome, {
+          note: `recovered: ${note}`,
+          fenceSuperseded: node.attemptId != null,
+          attemptId: node.attemptId,
+        });
       } else {
         // reply-only recovered turn: revert through the declared chatRevert
         const previousStatus = recorded.previousStatus ?? 'awaiting_approval';
@@ -416,7 +420,8 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         await this.revertChat(
           ctx,
           node,
-          null,
+          // T05: fence the recovered revert on the snapshot attempt, never null
+          node.attemptId,
           toStatusOf('chatRevert', previousStatus),
           agentId ? { agent_id: agentId } : {}
         );
