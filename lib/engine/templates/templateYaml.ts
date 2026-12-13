@@ -3,6 +3,7 @@ import 'server-only';
 import YAML from 'yaml';
 import type { Prisma } from '@prisma/client';
 import { db } from '../../db/app';
+import { LARGE_TRANSACTION_BUDGET } from '../../db/constants/dbTimeouts';
 import { NODE_KEYS } from '../constants/nodeKeys';
 import { pipelineConfigFromYaml, pipelineConfigToYaml } from '@/modules/pipelineConfig/pipelineYaml';
 import { YamlTemplateError } from './yamlTemplateError';
@@ -307,7 +308,11 @@ export async function importTemplateYaml(
   text: string,
   opts: { namePrefix?: string } = {}
 ): Promise<ImportedTemplate> {
-  return await db.transaction(async tx => importTemplateYamlInner(store, text, opts, tx));
+  return await db.transaction(
+    async tx => importTemplateYamlInner(store, text, opts, tx),
+    undefined,
+    LARGE_TRANSACTION_BUDGET
+  );
 }
 
 async function importTemplateYamlInner(

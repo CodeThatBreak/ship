@@ -35,75 +35,81 @@ export class PlanStepStore {
    * Returns the number of steps the new version contributed.
    */
   async syncFromPlan(flowId: string, artifactId: string, steps: PlanStepInput[]): Promise<number> {
-    const existingAgent = (
-      await db.prisma.planStep.findMany({
-        where: { flowId, origin: 'agent' },
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-      })
-    ).map(toRow);
-    const byMetaId = new Map(
-      existingAgent.filter((s): s is PlanStepRow & { metaId: string } => s.metaId != null).map(s => [s.metaId, s])
-    );
-    const seen = new Set<string>();
-    const ts = new Date();
-    let maxPos =
-      (
-        await db.prisma.planStep.aggregate({
-          where: { flowId },
-          _max: { position: true },
+    // One transaction (T26/DF-09): the read snapshot, the per-step
+    // update/create loop and the supersede deletes land atomically — a
+    // crash or a failed write mid-sync leaves the checklist untouched
+    // instead of half-merged.
+    return db.transaction(async tx => {
+      const existingAgent = (
+        await tx.planStep.findMany({
+          where: { flowId, origin: 'agent' },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
         })
-      )._max.position ?? -1;
+      ).map(toRow);
+      const byMetaId = new Map(
+        existingAgent.filter((s): s is PlanStepRow & { metaId: string } => s.metaId != null).map(s => [s.metaId, s])
+      );
+      const seen = new Set<string>();
+      const ts = new Date();
+      let maxPos =
+        (
+          await tx.planStep.aggregate({
+            where: { flowId },
+            _max: { position: true },
+          })
+        )._max.position ?? -1;
 
-    for (const step of steps) {
-      const metaId = step.id ?? null;
-      const prev = metaId ? byMetaId.get(metaId) : undefined;
-      if (prev) {
-        seen.add(prev.id);
-        if (prev.status !== 'done') {
-          await db.prisma.planStep.update({
-            where: { id: prev.id },
+      for (const step of steps) {
+        const metaId = step.id ?? null;
+        const prev = metaId ? byMetaId.get(metaId) : undefined;
+        if (prev) {
+          seen.add(prev.id);
+          if (prev.status !== 'done') {
+            await tx.planStep.update({
+              where: { id: prev.id },
+              data: {
+                artifactId,
+                title: step.title,
+                detail: step.detail ?? null,
+                files: step.files ?? [],
+                updatedAt: ts,
+              },
+            });
+          } else {
+            // keep the record current with the latest plan version, but never reopen done work
+            await tx.planStep.update({
+              where: { id: prev.id },
+              data: { artifactId, updatedAt: ts },
+            });
+          }
+        } else {
+          await tx.planStep.create({
             data: {
+              id: db.uid('step_'),
+              flowId,
               artifactId,
+              metaId,
+              position: ++maxPos,
               title: step.title,
               detail: step.detail ?? null,
               files: step.files ?? [],
+              status: 'pending',
+              origin: 'agent',
+              createdAt: ts,
               updatedAt: ts,
             },
           });
-        } else {
-          // keep the record current with the latest plan version, but never reopen done work
-          await db.prisma.planStep.update({
-            where: { id: prev.id },
-            data: { artifactId, updatedAt: ts },
-          });
         }
-      } else {
-        await db.prisma.planStep.create({
-          data: {
-            id: db.uid('step_'),
-            flowId,
-            artifactId,
-            metaId,
-            position: ++maxPos,
-            title: step.title,
-            detail: step.detail ?? null,
-            files: step.files ?? [],
-            status: 'pending',
-            origin: 'agent',
-            createdAt: ts,
-            updatedAt: ts,
-          },
-        });
       }
-    }
 
-    // supersede agent steps that vanished from the new plan version
-    for (const prev of existingAgent) {
-      if (!seen.has(prev.id) && prev.artifactId !== artifactId) {
-        await db.prisma.planStep.delete({ where: { id: prev.id } });
+      // supersede agent steps that vanished from the new plan version
+      for (const prev of existingAgent) {
+        if (!seen.has(prev.id) && prev.artifactId !== artifactId) {
+          await tx.planStep.delete({ where: { id: prev.id } });
+        }
       }
-    }
-    return steps.length;
+      return steps.length;
+    });
   }
 
   /** Replace the full step list from the Plan view's editor (bulk save).

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LARGE_TRANSACTION_BUDGET } from '../../db/constants/dbTimeouts';
 import { NotFoundError } from '../../errors';
 import type { FlowFactoryHost } from './flowEngineHost';
 import type { NodeStore } from './nodeStore';
@@ -97,6 +98,8 @@ describe('FlowFactory.deleteFlow (deferred worktree removal)', () => {
 
     expect(order).toEqual(['journal', 'delete-children', 'delete-flow', 'run']);
     expect(journalFlowWorktreeRemoval).toHaveBeenCalledWith('flow_1', { reason: 'flow deleted' });
+    // T26/DF-13: the child-row delete runs under the large-transaction budget
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), undefined, LARGE_TRANSACTION_BUDGET);
     expect(runJournaledRemovals).toHaveBeenCalledWith([target]);
     expect(destroyFlowSandboxes).toHaveBeenCalledWith('flow_1', { reason: 'flow deleted' });
   });

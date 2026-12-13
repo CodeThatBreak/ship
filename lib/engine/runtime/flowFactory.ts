@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { db } from '../../db/app';
+import { LARGE_TRANSACTION_BUDGET } from '../../db/constants/dbTimeouts';
 import { Prisma } from '@prisma/client';
 import { Task } from '../../db/rows';
 import { NotFoundError, ValidationError } from '../../errors';
@@ -67,12 +68,16 @@ export class FlowFactory {
     // durable waits die with the rows: cancelNode moved every running/waiting
     // node out of `waiting` (clearing wait_until), and the child-table delete
     // below removes the node rows entirely
-    await db.transaction(async tx => {
-      for (const fid of ids) {
-        await deleteFlowChildRows(tx, fid);
-      }
-      await tx.flow.deleteMany({ where: { id: { in: ids } } });
-    });
+    await db.transaction(
+      async tx => {
+        for (const fid of ids) {
+          await deleteFlowChildRows(tx, fid);
+        }
+        await tx.flow.deleteMany({ where: { id: { in: ids } } });
+      },
+      undefined,
+      LARGE_TRANSACTION_BUDGET
+    );
     // post-commit, detached: git deleting a full checkout can take minutes —
     // the response does not wait for it; the journaled records keep it
     // crash-safe (the startup sweep resumes any survivor)
@@ -139,7 +144,7 @@ export class FlowFactory {
       });
       await this.nodeStore.insertSnapshots(id, graph, { provisionWebhookHooks: true, ts }, exec);
       await templateStore.persistFlowGraphSnapshot(id, graph, exec);
-    }, tx);
+    }, tx, LARGE_TRANSACTION_BUDGET);
     if (opts.autoStart) {
       this.dispatchStart(id);
     } else if (hasAutoEntryPosition(graph)) {

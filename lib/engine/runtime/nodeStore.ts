@@ -75,8 +75,10 @@ export class NodeStore {
     const client = tx ?? db.prisma;
     const ts = opts.ts ? new Date(opts.ts) : new Date();
     for (const spec of graph.nodes) {
-      const def = await nodeRegistry.resolve(spec.defKey, spec.key);
-      const config = mergeConfigLayers(def.defaultConfig(), await appLayerConfig(def.key), spec.config);
+      // Both reads join the caller's tx when one is open (T26/DF-02): a pool
+      // read here would hold one pooled connection while waiting for another.
+      const def = await nodeRegistry.resolve(spec.defKey, spec.key, tx);
+      const config = mergeConfigLayers(def.defaultConfig(), await appLayerConfig(def.key, tx), spec.config);
       await client.node.create({
         data: {
           id: db.uid('node_'),

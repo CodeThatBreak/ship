@@ -25,10 +25,10 @@
 
 ## Acceptance criteria
 
-- [ ] No pool query is issued on the global client inside an interactive transaction (grep + review).
-- [ ] `syncFromPlan` is atomic.
-- [ ] Large transactions have explicit budgets.
-- [ ] A stuck DB call fails after a bounded time instead of hanging.
+- [x] No pool query is issued on the global client inside an interactive transaction (grep + review).
+- [x] `syncFromPlan` is atomic.
+- [x] Large transactions have explicit budgets.
+- [x] A stuck DB call fails after a bounded time instead of hanging.
 
 ## Tests
 

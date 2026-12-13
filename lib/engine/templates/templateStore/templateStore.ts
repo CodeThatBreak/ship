@@ -2,6 +2,7 @@ import 'server-only';
 
 import { FLOW_STATUS } from '@/constants/flow';
 import { db } from '../../../db/app';
+import { LARGE_TRANSACTION_BUDGET } from '../../../db/constants/dbTimeouts';
 import type { Prisma } from '@prisma/client';
 import { FlowTemplateRow, NodeTemplateRow, type TemplateNodeTrigger } from '../../../db/rows';
 import { jsonPayload, templateEdgeSpecFromRow, templateNodeSpecFromRow } from './utils/ormRows';
@@ -424,7 +425,7 @@ export class TemplateStore {
       });
       await this.writeNodesAndEdges(id, nodes, edges, {}, exec);
       await TemplateStore.syncTriggers(id, trigger, exec);
-    }, tx);
+    }, tx, LARGE_TRANSACTION_BUDGET);
     return id;
   }
 
@@ -495,7 +496,7 @@ export class TemplateStore {
         remapped.nodes = await this.remapDraftNodeTemplates(templateId, remapped.nodes, drafts, exec);
       }
       await this.update(templateId, remapped, exec);
-    });
+    }, undefined, LARGE_TRANSACTION_BUDGET);
   }
 
   private async remapDraftNodeTemplates(
@@ -544,7 +545,6 @@ export class TemplateStore {
     if (used > 0) {
       throw new ConflictError(`this template is used by ${used} flow${used > 1 ? 's' : ''}. Delete the flows first`);
     }
-    await hookStore.removeTemplate(templateId);
     await db.transaction(async exec => {
       await exec.flowTemplateNode.deleteMany({ where: { templateId } });
       await exec.flowTemplateEdge.deleteMany({ where: { templateId } });
@@ -566,8 +566,13 @@ export class TemplateStore {
         if (usedElsewhere === 0) await exec.nodeTemplate.deleteMany({ where: { id: l.id } });
         else await exec.nodeTemplate.updateMany({ where: { id: l.id }, data: { templateId: null } });
       }
+      // the flow-trigger hook goes with the template, inside the same
+      // transaction: a failed delete must not leave a live template whose
+      // webhook was silently removed. removeTemplate also clears the hook's
+      // legacy hook_deliveries (FK RESTRICT — same as the flow-deletion path).
+      await hookStore.removeTemplate(templateId, exec);
       await exec.flowTemplate.deleteMany({ where: { id: templateId } });
-    });
+    }, undefined, LARGE_TRANSACTION_BUDGET);
   }
 
   /** Built-in seeded templates (the SDLC loop) can be duplicated, not edited. */
@@ -712,7 +717,7 @@ export class TemplateStore {
     // table-wide and global rows hold keys too; a global create keeps the
     // strict single-owner rule.
     const slug = TemplateStore.slugify(input.key?.trim() || name);
-    const key = opts.templateId !== undefined ? await TemplateStore.freeKeyVariant(slug) : slug;
+    const key = opts.templateId !== undefined ? await TemplateStore.freeKeyVariant(slug, tx) : slug;
     if (await this.nodeTemplateByKey(key, tx)) {
       throw new Error(`node template key "${key}" already exists`);
     }
@@ -1102,7 +1107,7 @@ export class TemplateStore {
       }
       await exec.flowTemplate.update({ where: { id: templateId }, data: { updatedAt: ts } });
     };
-    await db.transaction(write, tx);
+    await db.transaction(write, tx, LARGE_TRANSACTION_BUDGET);
   }
 
   /**
@@ -1236,11 +1241,12 @@ export class TemplateStore {
    * table-wide). Exhausted variants fall back to the slug — the caller's
    * uniqueness check then reports the collision.
    */
-  private static async freeKeyVariant(slug: string): Promise<string> {
-    if (!(await db.prisma.nodeTemplate.findFirst({ where: { key: slug }, select: { key: true } }))) return slug;
-    for (let n = 1; n < 500; n++) {
-      const variant = n === 1 ? `${slug}_local` : `${slug}_local${n}`;
-      if (!(await db.prisma.nodeTemplate.findFirst({ where: { key: variant }, select: { key: true } }))) return variant;
+  private static async freeKeyVariant(slug: string, tx: Prisma.TransactionClient = db.prisma): Promise<string> {
+    // `tx` joins the caller's transaction (T26/DF-02): createNodeTemplate runs
+    // inside the template-save tx, where a pool read would stall the pool.
+    for (let n = 0; n < 500; n++) {
+      const key = n === 0 ? slug : n === 1 ? `${slug}_local` : `${slug}_local${n}`;
+      if (!(await tx.nodeTemplate.findFirst({ where: { key }, select: { key: true } }))) return key;
     }
     return slug;
   }

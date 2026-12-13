@@ -2,14 +2,8 @@ import 'server-only';
 
 import type { PrismaClient } from '@prisma/client';
 import { db } from '../db/app';
-import {
-  EventStore,
-  GitLabInstanceStore,
-  JiraInstanceStore,
-  MessageStore,
-  RepoStore,
-  SettingsStore,
-} from '../db/stores/storeExports';
+import { Database } from '../db/database';
+import { EventStore, MessageStore, RepoStore, SettingsStore } from '../db/stores/storeExports';
 import { NodeSupport } from '../engine/nodes/shared/nodeSupport';
 import { NodeStore } from '../engine/runtime/nodeStore';
 import { NodeAttemptRegistry } from '../engine/runtime/nodeAttemptRegistry';
@@ -44,16 +38,22 @@ import { planSteps } from '../engine/runtime/planStepStore';
  * The DB client is the ONLY singleton (`lib/db/prismaClient.ts`).
  */
 export const createContainer = (prisma: PrismaClient) => {
+  // One `Database` facade per container: it owns the stores that need
+  // constructor-injected collaborators beyond the client itself
+  // (GitLab/Jira instance stores take the sealed-secret store). The
+  // remaining stores are stateless over the facade and constructed here.
+  const database = new Database(prisma);
   return {
     stores: {
-      events: EventStore,
-      gitlabInstances: GitLabInstanceStore,
-      jiraInstances: JiraInstanceStore,
-      messages: MessageStore,
-      repos: RepoStore,
-      settings: SettingsStore,
+      events: new EventStore(database),
+      gitlabInstances: database.gitlabInstances,
+      jiraInstances: database.jiraInstances,
+      messages: new MessageStore(database),
+      repos: new RepoStore(database),
+      settings: new SettingsStore(database),
     },
     prisma,
+    database,
     engine: engineParts,
   };
 };

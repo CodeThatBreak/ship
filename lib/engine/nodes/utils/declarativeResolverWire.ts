@@ -1,11 +1,13 @@
 import 'server-only';
 
+import type { Prisma } from '@prisma/client';
 import type { NodeDefinition } from '../shared/nodeDefinition';
 
 /** Declarative template resolver: hydrate a def from its `node_templates` row. */
 type DeclarativeResolver = (
   key: string,
-  inst?: string
+  inst?: string,
+  tx?: Prisma.TransactionClient
 ) => Promise<NodeDefinition<unknown, Record<string, unknown>> | undefined>;
 
 let resolver: DeclarativeResolver | null = null;
