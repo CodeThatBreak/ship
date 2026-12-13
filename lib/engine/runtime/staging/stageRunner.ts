@@ -22,6 +22,8 @@ import { ConditionEvaluator } from './conditionEvaluator';
 import { InputMaterializer } from './inputMaterializer';
 import { LoopJoin } from './loopJoin';
 import { DEFAULT_LOOP_JOIN_DESCRIPTOR } from './constants/loopJoin';
+import { EdgeAdvanceJournal } from '../jobs/edgeAdvanceJournal';
+import { EDGE_ADVANCE_MODE } from '../jobs/constants/jobVocabulary';
 
 /**
  * StageRunner — the engine's stage orchestrator (today's EdgeActivator,
@@ -50,7 +52,9 @@ export class StageRunner {
     private readonly waits: WaitStore,
     private readonly events: TransitionEvents,
     private readonly effects: EffectRegistry,
-    private readonly contracts: ContractPipeline
+    private readonly contracts: ContractPipeline,
+    /** the post-terminal follow-on journal (T06) — write-ahead, sweep re-driven */
+    private readonly advances: EdgeAdvanceJournal = new EdgeAdvanceJournal()
   ) {
     this.conditions = new ConditionEvaluator(host, events);
     this.inputs = new InputMaterializer(host, events);
@@ -66,7 +70,25 @@ export class StageRunner {
     return this.inputs.inheritedInput(flowId, nodeKey, ctx);
   }
 
+  /**
+   * The journaled edge walk (T06): the advance intent is persisted as an
+   * `edge_advance` job BEFORE the walk runs, and the walk runs under that
+   * job's claim — a crash or transient failure between the upstream
+   * terminal and a completed walk leaves the intent queued for the worker
+   * sweep's idempotent re-drive instead of stranding the chain. A failure
+   * requeues the job (backoff, typed terminal event past the cap) and
+   * rethrows to the caller, preserving the pre-journal visibility.
+   */
   async advanceFrom(flowId: string, fromKey: string): Promise<void> {
+    await this.advances.run(flowId, fromKey, EDGE_ADVANCE_MODE.ADVANCE, undefined, () =>
+      this.advanceEdges(flowId, fromKey)
+    );
+  }
+
+  /** The raw template edge walk — no journaling (the sweep handler's door,
+   *  and the post-terminal fallback's: it already runs under its own
+   *  journal claim). */
+  async advanceEdges(flowId: string, fromKey: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) return;
     const outgoing = g.edges.filter(e => e.kind !== 'loop' || e.condition?.trim()).filter(e => e.from === fromKey);
@@ -229,15 +251,37 @@ export class StageRunner {
    * Shared by every path that runs a stage inline outside startNodeStage
    * (the chain's manual entries, the manual run, retry) so the registry —
    * not call ordering — is the only post-terminal mechanism.
+   *
+   * Journaled on a success terminal (T06): the follow-on intent is written
+   * ahead as an `edge_advance` job and the dispatch runs under its claim,
+   * so a crash between the terminal commit and a completed dispatch is
+   * re-driven by the sweep. A non-success outcome dispatches its
+   * afterFailure effects inline, unjournaled — a failure advances no
+   * edges, so there is no chain to strand.
    */
   async postTerminal(flowId: string, nodeKey: string, source?: TriggerSource): Promise<void> {
+    const peeked = await this.host.nodeStatus(flowId, nodeKey);
+    if (!isNodeTerminalSuccess(peeked ?? '')) {
+      await this.runPostTerminal(flowId, nodeKey, source);
+      return;
+    }
+    await this.advances.run(flowId, nodeKey, EDGE_ADVANCE_MODE.POST_TERMINAL, source, () =>
+      this.runPostTerminal(flowId, nodeKey, source)
+    );
+  }
+
+  /** The raw post-terminal dispatch — no journaling (the sweep handler's
+   *  door). The edge-walk fallback walks raw edges: this dispatch already
+   *  runs under the post-terminal journal claim when reached via
+   *  {@link postTerminal}. */
+  async runPostTerminal(flowId: string, nodeKey: string, source?: TriggerSource): Promise<void> {
     const status = await this.host.nodeStatus(flowId, nodeKey);
     const defKey = (await this.host.defOf(flowId, nodeKey)).key;
     if (isNodeTerminalSuccess(status ?? '')) {
       const ctx = this.effectCtx(flowId, nodeKey, defKey, status, source);
       if (await this.effects.run(EFFECT_LIFECYCLE.AFTER_SUCCESS, ctx)) return;
       if (await this.effects.run(EFFECT_LIFECYCLE.LOOP_REENTRY, ctx)) return;
-      await this.advanceFrom(flowId, nodeKey);
+      await this.advanceEdges(flowId, nodeKey);
       return;
     }
     if (status === NODE_STATUS.FAILED) {

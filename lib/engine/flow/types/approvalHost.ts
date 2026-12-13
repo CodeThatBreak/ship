@@ -30,6 +30,9 @@ export interface ApprovalHost {
   }): Promise<TriggerResult>;
   bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   advanceFrom(flowId: string, fromKey: string): Promise<void>;
+  /** the raw (unjournaled) edge walk — the approval release's journaled
+   *  dispatch runs it under the advance intent's claim (T06) */
+  advanceEdges(flowId: string, fromKey: string): Promise<void>;
   /** the effect registry's dispatch door (step 07, Invariant 8) — the
    *  generic approval path consults the registered effects on a won approve;
    *  `true` = an effect claimed the follow-on (it advances the edges itself) */

@@ -96,6 +96,8 @@ enum JobKind {
   wait_fire
   cancel
   mr_create
+  edge_advance
+  flow_start
 
   @@map("job_kind")
 }

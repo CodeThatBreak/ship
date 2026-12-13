@@ -17,6 +17,15 @@ import 'server-only';
  *  - `mr_create` — the MR-creation journal (step 06 task 5): one job per
  *    branch target; a crash between the build approval and the persisted MR
  *    is healed by the re-claim's adopt path
+ *  - `edge_advance` — the post-terminal follow-on journal (T06): the intent
+ *    to run the afterSuccess/afterApproval effects and/or walk the template
+ *    edges is written ahead of the dispatch, so a crash or transient error
+ *    between a node's success terminal and its edge advance is re-driven by
+ *    the sweep instead of stranding the chain
+ *  - `flow_start` — the flow-start intent journal (T06): persisted at flow
+ *    creation before the start walk is dispatched, so a crashed/rejected
+ *    start is retried (and finally surfaced as a failed job) instead of
+ *    leaving entry nodes `pending` forever
  */
 export const JOB_KIND = {
   WEBHOOK_DELIVERY: 'webhook_delivery',
@@ -24,7 +33,24 @@ export const JOB_KIND = {
   WAIT_FIRE: 'wait_fire',
   CANCEL: 'cancel',
   MR_CREATE: 'mr_create',
+  EDGE_ADVANCE: 'edge_advance',
+  FLOW_START: 'flow_start',
 } as const;
+
+/**
+ * What an `edge_advance` job re-drives (T06): the raw follow-on each journal
+ * entry point owns — the full post-terminal dispatch, the plain edge walk,
+ * or the after-approval dispatch. The sweep handler maps the mode back to
+ * the engine's raw (unjournaled) method, so a re-drive never re-enqueues
+ * the intent it is itself fulfilling.
+ */
+export const EDGE_ADVANCE_MODE = {
+  POST_TERMINAL: 'post_terminal',
+  ADVANCE: 'advance',
+  AFTER_APPROVAL: 'after_approval',
+} as const;
+
+export type EdgeAdvanceMode = (typeof EDGE_ADVANCE_MODE)[keyof typeof EDGE_ADVANCE_MODE];
 
 export type JobKind = (typeof JOB_KIND)[keyof typeof JOB_KIND];
 
@@ -72,4 +98,6 @@ export const DISPATCHABLE_JOB_KINDS: readonly JobKind[] = [
   JOB_KIND.SCHEDULE_FIRE,
   JOB_KIND.CANCEL,
   JOB_KIND.MR_CREATE,
+  JOB_KIND.EDGE_ADVANCE,
+  JOB_KIND.FLOW_START,
 ];

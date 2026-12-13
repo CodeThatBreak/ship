@@ -19,6 +19,9 @@ import { WebhookDeliveryHandler } from './jobs/webhookDeliveryHandler';
 import { ScheduleFireHandler } from './jobs/scheduleFireHandler';
 import { CancelHandler } from './jobs/cancelHandler';
 import { MrCreateHandler } from './jobs/mrCreateHandler';
+import { EdgeAdvanceHandler } from './jobs/edgeAdvanceHandler';
+import { FlowStartHandler } from './jobs/flowStartHandler';
+import { mrCreatePayloadSchema } from './jobs/schemas/jobPayloads';
 import { ProcessLock } from './locks/processLock';
 import { JOB_KIND } from './jobs/constants/jobVocabulary';
 import { scheduleFireDedupKey } from './jobs/utils/jobDedupKeys';
@@ -81,11 +84,35 @@ export class FlowPoller {
     )
   );
 
+  /** T06: re-drive journaled post-terminal follow-ons (the terminal landed;
+   *  the advance did not) and journaled flow starts. */
+  private readonly edgeAdvances = new EdgeAdvanceHandler(flowEngine);
+  private readonly flowStarts = new FlowStartHandler(flowEngine);
+
   private readonly handlers: JobHandlers = {
     [JOB_KIND.WEBHOOK_DELIVERY]: async job => this.webhookDeliveries.handle(job),
     [JOB_KIND.SCHEDULE_FIRE]: async job => this.scheduleFires.handle(job),
     [JOB_KIND.CANCEL]: async job => this.cancels.handle(job),
-    [JOB_KIND.MR_CREATE]: async job => this.mrCreates.handle(job),
+    [JOB_KIND.MR_CREATE]: async job => {
+      const cr = await this.mrCreates.handle(job);
+      // T06: a requeued creation that now succeeds resumes the build's
+      // edge advance + gate settle — the inline path does the same after
+      // its dispatch; completing the job alone stranded the downstream.
+      // `null` = recorded failure (the handler already handed the build
+      // back) — no advance. The advance is journaled, so a failure here
+      // requeues its own intent even though this job already completed
+      // inside the persist transaction.
+      if (!cr) return;
+      const parsed = mrCreatePayloadSchema.safeParse(job.payload);
+      if (!parsed.success || !parsed.data.emitNodeKey) return;
+      await flowEngine.chain.advanceAfterMrCreate(
+        parsed.data.flowId,
+        parsed.data.emitNodeKey,
+        parsed.data.gateKey ?? null
+      );
+    },
+    [JOB_KIND.EDGE_ADVANCE]: async job => this.edgeAdvances.handle(job),
+    [JOB_KIND.FLOW_START]: async job => this.flowStarts.handle(job),
   };
 
   constructor(

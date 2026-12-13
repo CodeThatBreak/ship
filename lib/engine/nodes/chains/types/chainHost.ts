@@ -40,6 +40,9 @@ export interface ChainHost {
   gateKey(flowId: string): Promise<string | null>;
   /** resolve a node's outgoing edges and start what becomes eligible */
   advanceFrom(flowId: string, fromKey: string): Promise<void>;
+  /** the raw (unjournaled) edge walk — the journaled dispatches run it
+   *  under their intent's claim (T06) */
+  advanceEdges(flowId: string, fromKey: string): Promise<void>;
   /** the post-terminal dispatch (step 07): child-terminal notifications +
    *  the registered afterSuccess / loopReentry effects, falling through to
    *  the edge walk when nothing claims the follow-on */

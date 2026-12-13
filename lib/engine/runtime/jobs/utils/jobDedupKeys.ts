@@ -33,3 +33,20 @@ export const cancelDedupKey = (flowId: string, nodeKey: string): string => `canc
  * effect, not the key).
  */
 export const mrCreateDedupKey = (flowId: string, branch?: string): string => `mr_create:${flowId}:${branch ?? '_'}`;
+
+/**
+ * A post-terminal follow-on (T06): one live advance intent per (flow, node,
+ * mode) — the modes are distinct follow-ons (the full post-terminal
+ * dispatch, the plain edge walk, the after-approval dispatch), so they
+ * dedup independently. Freed by `JobQueue.complete` when the follow-on
+ * lands, so a loop re-entry enqueues a fresh intent.
+ */
+export const edgeAdvanceDedupKey = (flowId: string, nodeKey: string, mode: string): string =>
+  `edge_advance:${flowId}:${nodeKey}:${mode}`;
+
+/**
+ * A flow start (T06): one live start intent per flow, freed when the start
+ * walk lands — a manual re-start after completion enqueues a fresh intent
+ * (the walk itself re-skips non-pending nodes, so a replay is a no-op).
+ */
+export const flowStartDedupKey = (flowId: string): string => `flow_start:${flowId}`;

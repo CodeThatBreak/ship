@@ -19,6 +19,9 @@ import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from '../templates/temp
 import type { FlowFactoryHost } from './flowEngineHost';
 import { resolveRunMode } from '../utils/runMode';
 import type { CreateFlowOptions } from './types/flowFactory';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('flow-factory');
 
 /** Flow creation and template-triggered starts. */
 export class FlowFactory {
@@ -134,16 +137,34 @@ export class FlowFactory {
       await templateStore.persistFlowGraphSnapshot(id, graph, exec);
     }, tx);
     if (opts.autoStart) {
-      void this.host.start(id);
+      this.dispatchStart(id);
     } else if (hasAutoEntryPosition(graph)) {
       // entry-position auto-start (pipeline-external-watch.md J1; the
       // resolve listener's UI-create half, resolve-external-branch.md B1):
       // a template whose entry nodes are auto or debounced-comments starts
       // the walk at creation — webhook/schedule deliveries keep the
       // explicit `autoStart` short-circuit above
-      void this.host.start(id);
+      this.dispatchStart(id);
     }
     return id;
+  }
+
+  /**
+   * Kick the journaled flow start (T06) without leaving a bare `void`
+   * rejection: the walk itself now runs under its `flow_start` job claim
+   * (failures requeue for the sweep, then surface as a failed job), so
+   * the only rejection left here is the intent enqueue failing — surface
+   * that on the flow instead of stranding its entry nodes `pending`
+   * with no trace.
+   */
+  private dispatchStart(id: string): void {
+    void this.host.start(id).catch(async (e: unknown) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      logger.error({ err: e, flowId: id }, 'flow start intent failed to journal');
+      await db
+        .emitEvent(id, null, 'error', `flow start failed to journal: ${msg}. Entry nodes were not started`)
+        .catch(() => {});
+    });
   }
 
   async startFromTemplate(templateId: string, payload: unknown, opts: { taskId?: string } = {}): Promise<string> {

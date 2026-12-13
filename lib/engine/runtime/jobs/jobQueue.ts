@@ -56,15 +56,23 @@ export class JobQueue {
    * (returns `deduplicated: true`) — the existing row keeps ownership of the
    * side effect; retried deliveries and re-swept schedule fires land here.
    */
-  async enqueue(input: {
-    kind: JobKind;
-    flowId?: string | null;
-    payload?: unknown;
-    dedupKey?: string | null;
-    runAt?: Date;
-  }): Promise<{ id: string; deduplicated: boolean }> {
+  async enqueue(
+    input: {
+      kind: JobKind;
+      flowId?: string | null;
+      payload?: unknown;
+      dedupKey?: string | null;
+      runAt?: Date;
+    },
+    /** Join the insert into a caller transaction (T06: the MR persist
+     *  transaction enqueues the build's edge-advance intent in the same
+     *  commit, so a crash cannot split "MR persisted" from "advance
+     *  journaled"). */
+    tx?: QueryExecutor
+  ): Promise<{ id: string; deduplicated: boolean }> {
+    const client: QueryExecutor = tx ?? this.database.prisma;
     const id = this.database.uid('job_');
-    const created = await this.database.prisma.job.createMany({
+    const created = await client.job.createMany({
       data: [
         {
           id,
@@ -79,6 +87,44 @@ export class JobQueue {
       skipDuplicates: true,
     });
     return { id, deduplicated: created.count === 0 };
+  }
+
+  /**
+   * The live job row holding a dedup key (T06): `enqueue` reports only
+   * `deduplicated: true` on a collision — its generated id names no row —
+   * so a caller joining an existing intent (the edge-advance journal)
+   * resolves the owner row here and claims THAT. Null when no live intent
+   * holds the key (completed/failed rows freed it).
+   */
+  async findIdByDedupKey(dedupKey: string): Promise<string | null> {
+    const row = await this.database.prisma.job.findFirst({
+      where: { dedupKey },
+      select: { id: true },
+    });
+    return row?.id ?? null;
+  }
+
+  /**
+   * Claim one journaled intent and run its dispatch under the claim (T06):
+   * the inline half of the write-ahead pattern (`enqueue` → this). Returns
+   * `false` when another holder owns the intent (the worker sweep claimed
+   * it first — the caller defers to that dispatch). On success the job is
+   * completed (fencing + dedup-key free in the same statement); on failure
+   * the job is failed through the fenced path (requeue with backoff until
+   * the attempt cap terminal-fails it loudly) and the error rethrows so
+   * the caller's own failure handling still sees it.
+   */
+  async runClaimed(jobId: string, work: () => Promise<void>): Promise<boolean> {
+    const job = await this.claimById(jobId);
+    if (!job) return false;
+    try {
+      await work();
+    } catch (e: unknown) {
+      await this.fail(jobId, e instanceof Error ? e.message : String(e), job.attempts);
+      throw e;
+    }
+    await this.complete(jobId, job.attempts);
+    return true;
   }
 
   /**

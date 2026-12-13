@@ -86,33 +86,47 @@ export class SdlcChain {
         jobs
       );
       if (outcome == null) return;
-      await this.host.advanceFrom(flowId, buildKey);
-      // Settle a gate the racing start-walk stageError just failed (T05
-      // fallout): the walk may claim the gate before this MR persisted, its
-      // run dies on the missing MR, and its stageError lands after
-      // create()'s resetGateReview already read the gate as running and
-      // skipped it — leaving the gate failed with nobody to re-claim it.
-      // The MR exists now, so a failed gate resets to pending and the
-      // advance claims it for real. The stageError lands within a beat of
-      // the doomed throw, so poll briefly: a healthy gate (claimed by the
-      // advance above, polling its pipeline) simply burns the bound as a
-      // no-op tail on this background sequence; a non-running gate exits
-      // at once. From-set fenced throughout.
-      if (gate) {
-        const SETTLE_POLLS = 50;
-        const SETTLE_POLL_MS = 10;
-        for (let poll = 0; poll < SETTLE_POLLS; poll++) {
-          const gateStatus = await this.host.nodeStatus(flowId, gate);
-          if (gateStatus === NODE_STATUS.FAILED) {
-            await this.host.setNodeStatus(flowId, gate, 'gateReset');
-            await this.host.advanceFrom(flowId, buildKey);
-            break;
-          }
-          if (gateStatus !== NODE_STATUS.RUNNING) break;
-          await new Promise(resolve => setTimeout(resolve, SETTLE_POLL_MS));
-        }
-      }
+      await this.advanceAfterMrCreate(flowId, buildKey, gate);
     });
+  }
+
+  /**
+   * The post-MR-create follow-on (T06): advance the build's edges, then
+   * settle a gate the racing start-walk stageError just failed. Shared by
+   * the inline dispatch above and the worker sweep's re-claim path
+   * (`flowPoller`'s `mr_create` handler): a requeued MR creation that
+   * later succeeds resumes the same edge walk + settle instead of
+   * completing the job into a stranded downstream. The advance itself is
+   * journaled (the `edge_advance` intent the MR persist transaction
+   * enqueued, T06) — this call joins that live intent.
+   */
+  async advanceAfterMrCreate(flowId: string, buildKey: string, gate: string | null): Promise<void> {
+    await this.host.advanceFrom(flowId, buildKey);
+    // Settle a gate the racing start-walk stageError just failed (T05
+    // fallout): the walk may claim the gate before this MR persisted, its
+    // run dies on the missing MR, and its stageError lands after
+    // create()'s resetGateReview already read the gate as running and
+    // skipped it — leaving the gate failed with nobody to re-claim it.
+    // The MR exists now, so a failed gate resets to pending and the
+    // advance claims it for real. The stageError lands within a beat of
+    // the doomed throw, so poll briefly: a healthy gate (claimed by the
+    // advance above, polling its pipeline) simply burns the bound as a
+    // no-op tail on this background sequence; a non-running gate exits
+    // at once. From-set fenced throughout.
+    if (gate) {
+      const SETTLE_POLLS = 50;
+      const SETTLE_POLL_MS = 10;
+      for (let poll = 0; poll < SETTLE_POLLS; poll++) {
+        const gateStatus = await this.host.nodeStatus(flowId, gate);
+        if (gateStatus === NODE_STATUS.FAILED) {
+          await this.host.setNodeStatus(flowId, gate, 'gateReset');
+          await this.host.advanceFrom(flowId, buildKey);
+          break;
+        }
+        if (gateStatus !== NODE_STATUS.RUNNING) break;
+        await new Promise(resolve => setTimeout(resolve, SETTLE_POLL_MS));
+      }
+    }
   }
 
   /**

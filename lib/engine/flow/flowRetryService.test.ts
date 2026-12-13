@@ -234,6 +234,81 @@ describe('FlowRetryService', () => {
     expect(bgCalls).toBe(0);
   });
 
+  it('a plan retry replay that lands a success terminal dispatches postTerminal (T06)', async () => {
+    const flowId = 'flw_retry_7';
+    await seedNode(flowId, NODE_KEYS.PLAN, 'plan', 'failed', {
+      turnUserMessage: 'fix the plan',
+      model: null,
+      previousStatus: 'failed',
+    });
+    let captured: (() => Promise<void>) | null = null;
+    const postTerminals: string[] = [];
+    const statuses = ['done'];
+    const service = new FlowRetryService(
+      makeHost({
+        defOf: async () =>
+          ({
+            key: 'plan',
+            retryable: true,
+            capabilities: { chatMode: 'plan', refinable: true },
+            parseInput: (x: unknown) => x,
+            chat: async () => '',
+            turn: async () => 'refined plan',
+          }) as never,
+        nodeStatus: async () => statuses.shift() ?? 'done',
+        bg: (_flowId, _nodeKey, fn) => {
+          captured = fn;
+        },
+        postTerminal: async (_flowId, nodeKey) => {
+          postTerminals.push(nodeKey);
+        },
+      })
+    );
+    await service.retryNode(flowId, NODE_KEYS.PLAN);
+    const replay = captured as (() => Promise<void>) | null;
+    if (!replay) throw new Error('expected the replay bg dispatch to be captured');
+    await replay();
+    // the replay landed failed → done: the post-terminal dispatch finalizes
+    // the artifact and advances (mirrors sendChat's new-terminal guard)
+    expect(postTerminals).toEqual([NODE_KEYS.PLAN]);
+  });
+
+  it('a plan retry replay with no new success terminal does not re-dispatch postTerminal (T06)', async () => {
+    const flowId = 'flw_retry_8';
+    await seedNode(flowId, NODE_KEYS.PLAN, 'plan', 'failed', {
+      turnUserMessage: 'fix the plan',
+      model: null,
+      previousStatus: 'failed',
+    });
+    let captured: (() => Promise<void>) | null = null;
+    const postTerminals: string[] = [];
+    const service = new FlowRetryService(
+      makeHost({
+        defOf: async () =>
+          ({
+            key: 'plan',
+            retryable: true,
+            capabilities: { chatMode: 'plan', refinable: true },
+            parseInput: (x: unknown) => x,
+            chat: async () => '',
+            turn: async () => 'still no plan',
+          }) as never,
+        nodeStatus: async () => 'failed',
+        bg: (_flowId, _nodeKey, fn) => {
+          captured = fn;
+        },
+        postTerminal: async (_flowId, nodeKey) => {
+          postTerminals.push(nodeKey);
+        },
+      })
+    );
+    await service.retryNode(flowId, NODE_KEYS.PLAN);
+    const replay = captured as (() => Promise<void>) | null;
+    if (!replay) throw new Error('expected the replay bg dispatch to be captured');
+    await replay();
+    expect(postTerminals).toEqual([]);
+  });
+
   it('strips the recorded prompt keys for the prompt-rebuilding kinds (step 05 coherence)', () => {
     const service = new FlowRetryService(makeHost());
     const recorded = {

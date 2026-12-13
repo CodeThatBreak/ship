@@ -4,6 +4,7 @@ import type { JobKind, JobStatus } from '../constants/jobVocabulary';
 import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
 import type { EngineNodeStatus } from '../../../constants/nodeStatus';
 import type { TransitionKey } from '../../transitions/types/transitions';
+import type { TriggerSource } from '../../triggers/types/triggerGateway';
 
 /** What a webhook dispatch did — the routes echo it, the worker sweep ignores it. */
 export type WebhookDispatchResult = {
@@ -78,6 +79,26 @@ export type MrCreateEngine = {
  * run. `approvalRequired` is the enqueue-time gate snapshot: the commit-fix
  * handback restores `approved` when on, `done` when off.
  */
+/**
+ * The engine surface the edge-advance sweep handler drives (T06) — the RAW
+ * (unjournaled) follow-ons: re-driving through the journaled doors would
+ * re-enqueue the very intent being fulfilled. FlowEngine satisfies it.
+ */
+export type EdgeAdvanceEngine = {
+  /** the raw post-terminal dispatch (effects, else the edge walk) */
+  runPostTerminal(flowId: string, nodeKey: string, source?: TriggerSource): Promise<void>;
+  /** the raw template edge walk from a node */
+  advanceEdges(flowId: string, nodeKey: string): Promise<void>;
+  /** the raw after-approval dispatch (effects, else the release downstream) */
+  dispatchAfterApproval(flowId: string, nodeKey: string): Promise<void>;
+};
+
+/** The engine surface the flow-start sweep handler drives (T06): the raw
+ *  entry walk (no journaling — the claimed job IS the journal). */
+export type FlowStartEngine = {
+  startNow(flowId: string): Promise<void>;
+};
+
 export type MrCreateFixTarget = {
   flowId: string;
   buildKey: string;

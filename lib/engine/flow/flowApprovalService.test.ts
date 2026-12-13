@@ -59,6 +59,7 @@ const makeHost = (over: Partial<ApprovalHost> = {}): ApprovalHost => ({
   transitionTrigger: async () => ({ started: true }) as TriggerResult,
   bg: () => {},
   advanceFrom: async () => {},
+  advanceEdges: async () => {},
   runEffect: async () => false,
   ...over,
 });
@@ -97,7 +98,7 @@ describe('FlowApprovalService', () => {
         bg: () => {
           bgCalls += 1;
         },
-        advanceFrom: async () => {
+        advanceEdges: async () => {
           advanced += 1;
         },
       })
@@ -122,7 +123,7 @@ describe('FlowApprovalService', () => {
           consulted.push({ lifecycle, defKey: ctx.defKey, status: ctx.status ?? '', nodeKey: ctx.nodeKey });
           return true;
         },
-        advanceFrom: async () => {
+        advanceEdges: async () => {
           advanced += 1;
         },
       })
@@ -155,7 +156,7 @@ describe('FlowApprovalService', () => {
           expect(nodeKey).toBe('agent');
           captured.fn = fn;
         },
-        advanceFrom: async (_flowId, fromKey) => {
+        advanceEdges: async (_flowId, fromKey) => {
           released.push(fromKey);
         },
       })
