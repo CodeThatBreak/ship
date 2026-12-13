@@ -72,10 +72,15 @@ const walk = (dir: string, out: string[] = []): string[] => {
  * exception — `templateStore/templateStore.ts`, the template persistence
  * decomposition is deferred (tracked as follow-up work); it may shrink but
  * never grow.
+ *
+ * T33 close-out: the deferred decomposition landed — `TemplateStore` is now
+ * a thin facade over TemplateGraphReader / TemplateGraphWriter /
+ * TemplateLintService / CatalogProjector / NodeTemplateStore /
+ * TriggerNormalizer / SlugAllocator, and the facade itself is under the
+ * ceiling. The frozen list is therefore EMPTY: no `lib/engine/**` file may
+ * exceed the ceiling.
  */
-const FROZEN_GIANTS: readonly string[] = [
-  'lib/engine/templates/templateStore/templateStore.ts', // the one documented step-09 exception (store decomposition deferred; the class moved here from `templateStore.ts`, now the instance pin)
-];
+const FROZEN_GIANTS: readonly string[] = [];
 
 const giantsOver = (): string[] => {
   const found: string[] = [];
@@ -99,7 +104,7 @@ describe('engineClassSize', () => {
     // Counts code lines only (comments and blank lines excluded), so the ceiling
     // tracks real code size and comment edits never trip it. Re-pin only when the
     // count genuinely shrinks.
-    const frozen = new Map<string, number>([['lib/engine/templates/templateStore/templateStore.ts', 971]]);
+    const frozen = new Map<string, number>([]);
     const over: string[] = [];
     for (const [rel, ceiling] of frozen) {
       const lines = codeLineCount(path.join(repoRoot, rel));

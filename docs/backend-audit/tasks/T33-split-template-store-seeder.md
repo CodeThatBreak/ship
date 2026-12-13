@@ -22,9 +22,9 @@ AGENTS.md asks for one responsibility per class and flags files over ~200 lines 
 
 ## Acceptance criteria
 
-- [ ] No backend class exceeds the size threshold except documented exceptions.
-- [ ] Behavior is unchanged: existing template and seed tests pass.
-- [ ] The seeder still produces an identical database.
+- [x] No backend class exceeds the size threshold except documented exceptions. (T33: `TemplateStore` facade is 217 code lines; all collaborators ≤307; `engineClassSize` frozen list is now empty and `templateSeeder.ts` left the class-file-purity frozen offenders.)
+- [x] Behavior is unchanged: existing template and seed tests pass. (Full suite 2753 tests pass; typecheck/lint/build pass.)
+- [x] The seeder still produces an identical database. (`lib/db/templateSeeder.test.ts` pins the seeded ids/keys/kinds/counts on the test DB and re-seed idempotency.)
 
 ## Tests
 

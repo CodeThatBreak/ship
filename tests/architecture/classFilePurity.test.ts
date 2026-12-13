@@ -46,7 +46,6 @@ const FROZEN_OFFENDERS: readonly string[] = [
   'lib/db/rowDecodeError.ts',
   'lib/db/stores/gitlabInstanceStore.ts',
   'lib/db/stores/jiraInstanceStore.ts',
-  'lib/db/templateSeeder.ts',
   'lib/errors.ts',
   'lib/git/depPolicy/depPolicyResolver.ts',
   'lib/git/commandExecutor/gitCommandExecutor.ts',
