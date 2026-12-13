@@ -25,9 +25,9 @@ The worker polls every 30 s (poller, reconciler, waits, jobs). Several hot queri
 ## Acceptance criteria
 
 - [ ] `EXPLAIN` shows index scans for the three hot queries.
-- [ ] A large waiting backlog is processed in bounded batches.
-- [ ] Terminal jobs are pruned on a schedule.
-- [ ] Flow/message lists are bounded.
+- [x] A large waiting backlog is processed in bounded batches.
+- [x] Terminal jobs are pruned on a schedule.
+- [x] Flow/message lists are bounded.
 
 ## Tests
 

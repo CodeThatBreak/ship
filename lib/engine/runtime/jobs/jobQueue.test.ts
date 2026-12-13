@@ -194,6 +194,38 @@ describe('JobQueue attempts budget', () => {
   });
 });
 
+describe('JobQueue retention (T24)', () => {
+  const seedJob = async (id: string, status: string, ageDays: number): Promise<void> => {
+    await testRun(
+      `INSERT INTO jobs (id, kind, status, dedup_key, run_at, created_at, updated_at)
+       VALUES ($1,'webhook_delivery',$2,NULL,now(), now() - ($3 || ' days')::interval, now() - ($3 || ' days')::interval)`,
+      id,
+      status,
+      String(ageDays)
+    );
+  };
+
+  it('prunes only terminal jobs older than the retention window', async () => {
+    const q = queue();
+    await seedJob('job_ret_old_done', 'done', 31);
+    await seedJob('job_ret_old_failed', 'failed', 90);
+    await seedJob('job_ret_recent_done', 'done', 1);
+    await seedJob('job_ret_old_queued', 'queued', 90);
+    await seedJob('job_ret_old_claimed', 'claimed', 90);
+
+    const deleted = await q.pruneTerminalJobs();
+    expect(deleted).toBe(2);
+
+    for (const gone of ['job_ret_old_done', 'job_ret_old_failed']) {
+      expect(await testGet<{ id: string }>(`SELECT id FROM jobs WHERE id=$1`, gone)).toBeUndefined();
+    }
+    for (const kept of ['job_ret_recent_done', 'job_ret_old_queued', 'job_ret_old_claimed']) {
+      const row = await testGet<{ id: string }>(`SELECT id FROM jobs WHERE id=$1`, kept);
+      expect(row?.id).toBe(kept);
+    }
+  });
+});
+
 describe('JobQueue sweepDue', () => {
   it('dispatches a claimed job through the handler and marks it done', async () => {
     const q = queue();

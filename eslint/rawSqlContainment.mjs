@@ -52,7 +52,8 @@ export const RAW_SQL_CONTAINMENT = [
   // guarded by flow_id so a stale node id cannot stamp a foreign flow's row).
   'lib/engine/runtime/worktreeLifecycle/worktreeActivity.ts',
   // `dueWaitingNodes` (`wait_until <= now()` on the DB clock — due-ness is a
-  // DB-clock decision) and `deferDebounceWait` (`make_interval`).
+  // DB-clock decision; T24 adds the bounded `LIMIT` + `FOR UPDATE OF n
+  // SKIP LOCKED` batch claim) and `deferDebounceWait` (`make_interval`).
   'lib/engine/runtime/waits/waitStore.ts',
   // `persistUsage`: column-wise COALESCE partial update — one UPDATE that
   // overwrites only the provided columns; no Prisma query-API equivalent.

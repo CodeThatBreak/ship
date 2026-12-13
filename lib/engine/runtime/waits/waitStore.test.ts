@@ -12,6 +12,7 @@ assignTestDatabase();
 
 const { db } = await import('../../../db/app');
 const { WaitStore } = await import('./waitStore');
+const { WAIT_SWEEP_LIMITS } = await import('./constants/waitSweep');
 const { engineParts } = await import('../../../composition/container');
 import type { WaitStoreHost } from '../flowEngineHost';
 
@@ -153,6 +154,40 @@ describe('WaitStore durable waits', () => {
       (await testGet<{ status: string }>(`SELECT status FROM nodes WHERE flow_id=$1 AND node_key='gate'`, flowId))
         ?.status
     ).toBe('running');
+  });
+
+  it('the sweep fires at most one bounded batch per call (T24)', async () => {
+    const flowId = 'flw_ws_batch';
+    await seedFlow(flowId);
+    const total = WAIT_SWEEP_LIMITS.BATCH_SIZE + 2;
+    for (let i = 0; i < total; i++) {
+      await seedNode(flowId, `gate_${i}`, 'waiting');
+    }
+    await testRun(`UPDATE nodes SET wait_until = now() - interval '1 minute' WHERE flow_id=$1`, flowId);
+    let started = 0;
+    const store = new WaitStore(
+      makeHost(() => {
+        started++;
+      }),
+      engineParts.events
+    );
+
+    await store.sweepDueWaits(flowId);
+    await until('one bounded batch to fire', () => started === WAIT_SWEEP_LIMITS.BATCH_SIZE);
+    const stillWaiting = await testGet<{ count: string }>(
+      `SELECT COUNT(*) AS count FROM nodes WHERE flow_id=$1 AND status='waiting'`,
+      flowId
+    );
+    expect(Number(stillWaiting?.count)).toBe(2);
+
+    // the next sweep (next tick) drains the remainder
+    await store.sweepDueWaits(flowId);
+    await until('the remainder to fire', () => started === total);
+    const afterDrain = await testGet<{ count: string }>(
+      `SELECT COUNT(*) AS count FROM nodes WHERE flow_id=$1 AND status='waiting'`,
+      flowId
+    );
+    expect(Number(afterDrain?.count)).toBe(0);
   });
 
   it('a fresh instance (a restarted process) sweeps the same durable deadline', async () => {

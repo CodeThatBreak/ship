@@ -7,6 +7,9 @@
 
 generator client {
   provider = "prisma-client-js"
+  // T24: partial indexes (nodes due-wait sweep) — schema-nativized via
+  // `@@index(..., where: raw(...))` so schema and migration cannot drift.
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -203,6 +206,7 @@ model Flow {
   hooks           Hook[]
 
   @@index([gitlabProjectId], map: "idx_flows_gitlab_project")
+  @@index([updatedAt], map: "idx_flows_updated_at")
   @@index([status], map: "idx_flows_status")
   @@index([templateId], map: "idx_flows_template")
   @@index([repoId], map: "idx_flows_repo")
@@ -247,6 +251,9 @@ model Node {
   runs           Run[]
 
   @@unique([flowId, nodeKey])
+  // T24: due-wait sweep partial index — only `waiting` rows (a small set)
+  // enter the index; the sweep filters status='waiting' AND wait_until<=now().
+  @@index([status, waitUntil], map: "idx_nodes_waiting_due", where: raw("status = 'waiting'"))
   @@map("nodes")
 }
 
@@ -620,6 +627,8 @@ model Job {
   updatedAt  DateTime  @map("updated_at") @db.Timestamptz @updatedAt
 
   @@unique([dedupKey], map: "jobs_dedup_key_key")
+  @@index([flowId], map: "idx_jobs_flow")
+  @@index([status, leaseUntil], map: "idx_jobs_status_lease_until")
   @@index([status, runAt], map: "idx_jobs_status_run_at")
   @@map("jobs")
 }

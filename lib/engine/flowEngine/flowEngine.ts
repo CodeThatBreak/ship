@@ -28,6 +28,7 @@ import { BgRunner } from '../runtime/bgRunner';
 import { FlowFactory } from '../runtime/flowFactory';
 import type { CreateFlowOptions } from '../runtime/types/flowFactory';
 import { FlowReadModel } from '../runtime/flowReadModel';
+import type { FlowListOptions } from '../runtime/flowReadModel/constants/flowListLimits';
 import { WaitStore } from '../runtime/waits/waitStore';
 import { FlowApprovalService } from '../flow/flowApprovalService';
 import { FlowChatService } from '../flow/flowChatService';
@@ -119,8 +120,8 @@ export class FlowEngine {
     return this.readModel.get(id);
   }
 
-  async list() {
-    return this.readModel.list();
+  async list(opts?: FlowListOptions) {
+    return this.readModel.list(opts);
   }
 
   async graph(flowId: string): Promise<TemplateGraph | null> {

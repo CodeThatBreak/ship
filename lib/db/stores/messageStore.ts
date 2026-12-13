@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { clampMessageLimit } from '../constants/messageLimits';
 import { MessageRow } from '../rows';
 import type { Database } from '../database';
 import { moduleLogger } from '../../logging/logger';
@@ -30,11 +31,19 @@ export class MessageStore {
     });
   }
 
-  async listMessages(flowId: string) {
+  /**
+   * Bounded thread read (T24): the most recent `limit` messages (default
+   * `MESSAGE_LIST_LIMITS.DEFAULT_LIMIT`, clamped) in chronological order —
+   * fetched newest-first so the cap keeps the tail of the thread, then
+   * reversed back to ascending.
+   */
+  async listMessages(flowId: string, limit?: number) {
     const rows = await this.db.prisma.message.findMany({
       where: { flowId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: clampMessageLimit(limit),
     });
+    rows.reverse();
     const decoded: MessageRow[] = [];
     for (const raw of rows) {
       const result = MessageRow.safeParse(raw);

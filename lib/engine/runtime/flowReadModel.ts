@@ -18,6 +18,7 @@ import { templateStore, type TemplateGraph } from '../templates/templateStore';
 import { NotFoundError } from '../../errors';
 import { accumulateRunRow, emptyRunTokenBucket } from '../utils/runTokenRollup';
 import { ARTIFACT_KIND } from '../constants/vocabulary';
+import { clampFlowListOptions, type FlowListOptions } from './flowReadModel/constants/flowListLimits';
 import type { WaitStore } from './waits/waitStore';
 
 /** Flow list/detail read model — batched ORM reads, artifact bodies lazy-loaded via GET /api/artifacts/:id. */
@@ -183,9 +184,16 @@ export class FlowReadModel {
     };
   }
 
-  async list() {
+  /** Bounded, paginable flow list (T24): most-recently-updated first
+   *  (`idx_flows_updated_at`); `take` defaults/clamps per FLOW_LIST_LIMITS.
+   *  Existing callers (loaders, GET /api/flows) pass no options and get
+   *  the default first page. */
+  async list(opts?: FlowListOptions) {
+    const { take, skip } = clampFlowListOptions(opts);
     const flows = await db.prisma.flow.findMany({
-      orderBy: { updatedAt: 'desc' },
+      take,
+      skip,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
         taskId: true,

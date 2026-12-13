@@ -83,6 +83,17 @@ export const JOB_LIMITS = {
   HANDLER_TIMEOUT_MS: 30 * 60_000,
   /** Requeue backoff base: `run_at = now() + BASE * 2^(attempts - 1)` seconds. */
   BACKOFF_BASE_SECONDS: 30,
+  /** T24 retention: terminal (`done`/`failed`) jobs older than this many
+   *  days are pruned by the poller tick. Safe because terminal writes free
+   *  the dedup key in the same statement (T04 — `complete`/`finishFailed`/
+   *  `failExhausted` all null `dedup_key`), so a terminal row owns no live
+   *  intent; and 30 days is orders of magnitude beyond any webhook
+   *  redelivery window, so deleting the row cannot resurrect a side effect
+   *  a late redelivery would re-dispatch as a fresh enqueue. */
+  TERMINAL_RETENTION_DAYS: 30,
+  /** T24 retention batch bound: one prune deletes at most this many rows
+   *  (one bounded DELETE per tick — never a long transaction). */
+  RETENTION_BATCH_SIZE: 500,
 } as const;
 
 /** The commit-fix budget a hand-authored `mr_create` payload falls back to

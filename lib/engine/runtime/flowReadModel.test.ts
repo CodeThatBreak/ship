@@ -98,6 +98,59 @@ describe('FlowReadModel.get', () => {
     artifactFindMany.mockRestore();
   });
 
+  it('list() is bounded and paginable, newest-updated first (T24)', async () => {
+    const host = {
+      nodeStatus: async () => '',
+      setNodeStatus: async () => false,
+      claimNode: async () => 'attempt',
+      bg: () => {},
+      nodeConfigFor: async () => ({}),
+      chainBusy: async () => false,
+      startNodeStage: async () => {},
+    };
+    const readModel = new FlowReadModel(new WaitStore(host, engineParts.events));
+
+    await testRun(
+      `INSERT INTO tasks (id, type, key, summary, status, issue_type, priority) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      'task_rm_list',
+      'generic',
+      'RM-LIST',
+      'read model list',
+      'open',
+      'task',
+      'P2'
+    );
+    // far-future updated_at values so the seeded rows sort deterministically
+    // ahead of the rows earlier tests in this file inserted with real now()
+    const seeded: Array<[string, string]> = [
+      ['flw_rm_list_new', '2099-01-03T00:00:00Z'],
+      ['flw_rm_list_mid', '2099-01-02T00:00:00Z'],
+      ['flw_rm_list_old', '2099-01-01T00:00:00Z'],
+    ];
+    for (const [flowId, updatedAt] of seeded) {
+      await testRun(
+        `INSERT INTO flows (id, task_id, name, status, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6)`,
+        flowId,
+        'task_rm_list',
+        flowId,
+        'active',
+        updatedAt,
+        updatedAt
+      );
+    }
+
+    const firstPage = await readModel.list({ take: 2 });
+    expect(firstPage.map(f => f.id)).toEqual(['flw_rm_list_new', 'flw_rm_list_mid']);
+
+    const secondPage = await readModel.list({ take: 2, skip: 2 });
+    expect(secondPage.map(f => f.id)).not.toContain('flw_rm_list_new');
+    expect(secondPage.map(f => f.id)).not.toContain('flw_rm_list_mid');
+    expect(secondPage.length).toBeGreaterThan(0);
+
+    const defaultPage = await readModel.list();
+    expect(defaultPage[0]?.id).toBe('flw_rm_list_new');
+  });
+
   it("exposes the node trigger's approval gate (waitForApproval) from the graph snapshot", async () => {
     const taskId = 'task_rm_gate';
     const flowId = 'flw_rm_gate';

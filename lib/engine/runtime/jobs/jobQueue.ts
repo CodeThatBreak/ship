@@ -378,6 +378,35 @@ export class JobQueue {
   }
 
   /**
+   * T24 retention: delete terminal (`done`/`failed`) jobs whose last write
+   * (`updated_at`, stamped by the terminal transition) is older than
+   * `JOB_LIMITS.TERMINAL_RETENTION_DAYS`, at most
+   * `JOB_LIMITS.RETENTION_BATCH_SIZE` rows per call. Safe to delete:
+   * terminal writes free the dedup key in the same statement (T04 —
+   * `complete`/`finishFailed`/`failExhausted` all null `dedup_key`), so a
+   * terminal row owns no live intent and nothing references it (the
+   * `jobs` table has no inbound FKs); the retention window is far beyond
+   * any webhook redelivery window. Live rows (`queued`/`claimed`) are
+   * never touched. Returns the rows deleted.
+   */
+  async pruneTerminalJobs(): Promise<number> {
+    const cutoff = new Date(Date.now() - JOB_LIMITS.TERMINAL_RETENTION_DAYS * 24 * 60 * 60 * 1000);
+    const stale = await this.database.prisma.job.findMany({
+      where: {
+        status: { in: [JOB_STATUS.DONE, JOB_STATUS.FAILED] },
+        updatedAt: { lt: cutoff },
+      },
+      select: { id: true },
+      take: JOB_LIMITS.RETENTION_BATCH_SIZE,
+    });
+    if (stale.length === 0) return 0;
+    const deleted = await this.database.prisma.job.deleteMany({
+      where: { id: { in: stale.map(r => r.id) } },
+    });
+    return deleted.count;
+  }
+
+  /**
    * One sweep: reclaim expired claims (crash recovery), fail jobs whose
    * budget a crash exhausted, then claim-and-dispatch due queued jobs of the
    * kinds that have a handler registered here. Returns the jobs processed.

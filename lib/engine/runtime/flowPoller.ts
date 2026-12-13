@@ -241,6 +241,13 @@ export class FlowPoller {
     } catch (e: unknown) {
       this.logPhaseError('jobSweep', e);
     }
+    // T24 retention: prune terminal jobs past the retention window
+    // (bounded batch per tick — see JobQueue.pruneTerminalJobs).
+    try {
+      await this.jobs.pruneTerminalJobs();
+    } catch (e: unknown) {
+      this.logPhaseError('pruneTerminalJobs', e);
+    }
     try {
       await this.reconcileActiveFlows();
     } catch (e: unknown) {
