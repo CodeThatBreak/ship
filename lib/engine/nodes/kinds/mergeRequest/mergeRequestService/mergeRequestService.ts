@@ -9,8 +9,8 @@ import type { FlowCtx } from '../../../shared/runContext/types/flowContext';
 import { nodeSupport } from '@/lib/composition/container';
 import { branchStore } from '../../build/branchStore';
 import { CommitError } from '../errors';
+import { PUSH_FAILURE_CLASSES, classifyPushFailure } from '../utils/classifyPushFailure';
 import { isCommitError } from '../utils/isCommitError';
-import { isHookRejection } from '../utils/isHookRejection';
 
 /**
  * Create (or reuse) the git-host change request (MR/PR) for a built branch,
@@ -76,10 +76,20 @@ export class MergeRequestService {
           );
         } catch (e: unknown) {
           const msg = e instanceof Error ? e.message : String(e);
-          if (isHookRejection(msg)) {
+          // classifyPushFailure's fixed order (denied → rebase → hook → infra,
+          // T19): only hook/rebase rejections are repairable code state and
+          // become CommitError (the bounded commit-fix loop in createWithFixes).
+          const failureClass = classifyPushFailure(msg);
+          if (failureClass === PUSH_FAILURE_CLASSES.HOOK || failureClass === PUSH_FAILURE_CLASSES.REBASE) {
             throw new CommitError(`push rejected for branch ${gitBranch}`, msg.slice(0, 2000));
           }
-          throw e instanceof Error ? e : new Error(msg); // network / auth / VPN — manual retry
+          // denied / infra (permission, network, auth, or the bare
+          // `failed to push some refs` line): never a CommitError, so
+          // no commit-fix turn runs and the build node is not handed back/failed
+          // here. The plain error propagates — MrCreateHandler rethrows
+          // non-CommitErrors and JobQueue.fail requeues the mr_create job with
+          // backoff (terminal only past the job attempt cap).
+          throw e instanceof Error ? e : new Error(msg);
         }
       }
     }
@@ -149,11 +159,14 @@ export class MergeRequestService {
 
   /**
    * The service's own bounded retry (pristine plan §2.2): create the CR, and
-   * when the push was rejected (pre-push/pre-receive hooks — code rejections)
-   * hand the error to the provided fix callback and retry, up to `maxAttempts`
-   * fix callbacks. Infra failures (network/auth/API) throw immediately for
-   * manual retry. The caller owns what "fix" means (the SDLC chain runs a
-   * commit-fix agent on the build step); the service owns the bounded loop.
+   * when the push was rejected classified hook/rebase (pre-push/pre-receive
+   * hooks, remote-ahead — repairable code state) hand the `CommitError` to
+   * the provided fix callback and retry, up to `maxAttempts` fix callbacks.
+   * Denied/infra failures throw as plain errors immediately — no fix callback
+   * runs, so the journaled caller (MrCreateHandler/JobQueue) requeues the
+   * `mr_create` job with backoff instead of failing the build. The caller
+   * owns what "fix" means (the SDLC chain runs a commit-fix agent on the
+   * build step); the service owns the bounded loop.
    */
   async createWithFixes(
     ctx: FlowCtx,

@@ -56,6 +56,12 @@ describe('classifyPushFailure', () => {
     expect(classifyPushFailure(HOOK)).toBe(PUSH_FAILURE_CLASSES.HOOK);
   });
 
+  it('the bare `failed to push some refs` line alone is infra — never hook (T19)', () => {
+    expect(classifyPushFailure("error: failed to push some refs to 'https://gitlab.example/g/p.git'")).toBe(
+      PUSH_FAILURE_CLASSES.INFRA
+    );
+  });
+
   it('degrades network failures and unrecognized text to infra (the safe bucket)', () => {
     expect(classifyPushFailure(INFRA_NETWORK)).toBe(PUSH_FAILURE_CLASSES.INFRA);
     expect(classifyPushFailure('gibberish server said something unexpected')).toBe(PUSH_FAILURE_CLASSES.INFRA);
