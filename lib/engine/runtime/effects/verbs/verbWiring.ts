@@ -84,7 +84,8 @@ const RETRIGGER_PIPELINE: VerbDescriptor = {
 
 /** The wired `publish_review_comments` verb (task 19): posts the review
  *  run's parsed comments to the established change request over the git host
- *  port, the `postedHashes` ledger riding the review artifact's meta. The
+ *  port, the per-comment `review_ledger` delta ledger (T17) beside the
+ *  review artifact's projection meta. The
  *  collaborators follow the `retrigger_pipeline` precedent — the shared
  *  module pin for the host registry and node support, a CALL-time
  *  dereference of the engine facade's read model. */

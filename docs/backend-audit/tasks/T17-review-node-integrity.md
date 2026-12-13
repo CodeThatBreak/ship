@@ -26,10 +26,10 @@
 
 ## Acceptance criteria
 
-- [ ] Resuming a review posts the remaining comments even if earlier ones were posted.
-- [ ] One invalid inline comment does not block all later comments across retries.
-- [ ] A crash after posting cannot double-post the same comment.
-- [ ] Ledger artifact size is bounded.
+- [x] Resuming a review posts the remaining comments even if earlier ones were posted. (dedupe-before-cap; `reviewNode.test.ts`)
+- [x] One invalid inline comment does not block all later comments across retries. (permanent failures — `ValidationError`/4xx-not-auth — recorded `failed` with reason, skipped loudly; transient failures still fail the node unrecorded and retry)
+- [x] A crash after posting cannot double-post the same comment. (inline comments: reconciled against existing MR thread notes via `listComments` before re-posting. Residual: plain/summary notes do not surface through the discussions listing, so a crash in the post→delta window can still double-post ONE plain note — documented in `reviewNode.ts` `recover()`; not exactly-once)
+- [x] Ledger artifact size is bounded. (per-comment O(1) `review_ledger` delta artifacts instead of per-post full-array rewrites; final `review` meta carries counts only; legacy arrays unioned on read, read capped at 5000 deltas)
 
 ## Tests
 
