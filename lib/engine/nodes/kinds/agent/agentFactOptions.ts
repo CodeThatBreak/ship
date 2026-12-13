@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { AgentFactIntentOptions } from './agentFactIntents';
 import { localFactIntentOptions } from './localFactIntentOptions';

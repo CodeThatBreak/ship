@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TASK_PROMPT_VAR_NAMES } from '../../../prompts/vars/promptVars';
 import { DEFAULT_PROMPT_TEMPLATES } from '../../../prompts/promptDefaults';
 import { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from './reviewPromptContext';
 
 const ctx = {

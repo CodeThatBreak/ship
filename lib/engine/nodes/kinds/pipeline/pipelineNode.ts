@@ -4,15 +4,12 @@ import { z } from 'zod';
 import type { NodeRow } from '../../../../db/rows';
 import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
 import { prompts } from '../../../prompts/promptLibrary';
-import {
-  AgentRunNode,
-  nodeRoles,
-  nodeSupport,
-  type FlowCtx,
-  type NodePromptPreview,
-  type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { nodeSupport } from '../../../../composition/container';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import { flowCtxHelper } from '../../shared/runContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import { mrTargetResolver } from '../../shared/mrTargetResolver';

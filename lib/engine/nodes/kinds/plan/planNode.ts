@@ -5,15 +5,15 @@ import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RunCostSummary } from '../../../harness/types/runCostSummary';
 import type { NodeRow } from '../../../../db/rows';
 import { prompts } from '../../../prompts/promptLibrary';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { nodeRoles } from '../../shared/nodeRoles';
 import {
-  AgentRunNode,
-  nodeRoles,
   type ChatTurnOpts,
-  type FlowCtx,
   type NodePromptPreview,
   type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+} from '../../shared/nodeRoles/types/nodeRoles';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { RUN_STATUS } from '../../../constants/vocabulary';
@@ -22,12 +22,10 @@ import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schema
 import { configString, mcpSourcesOf } from '../../../templates/nodeConfig';
 import { PLAN_DATA_BLOCK_IDS } from './constants/dataBlocks';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
-import {
-  flowCtxHelper,
-  type FlowContextHelper,
-  type NodeSupport,
-  type NodeTriggerRun,
-} from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type NodeSupport } from '../../shared/nodeSupport';
+import { type NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
 import { nodeSupport } from '@/lib/composition/container';
 import { PlanInput, PlanOutput } from './schema';
 import { AgentOutputError, AGENT_OUTPUT_ERROR } from '../../shared/agent/outputError/outputErrorExports';

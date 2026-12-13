@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { JobKind, JobStatus } from '../constants/jobVocabulary';
-import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../../nodes/shared/runContext/types/flowContext';
 import type { EngineNodeStatus } from '../../../constants/nodeStatus';
 import type { TransitionKey } from '../../transitions/types/transitions';
 import type { TriggerSource } from '../../triggers/types/triggerGateway';

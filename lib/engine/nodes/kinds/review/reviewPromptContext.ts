@@ -3,7 +3,7 @@ import 'server-only';
 import { prompts } from '../../../prompts/promptLibrary';
 import type { PromptVars } from '../../../prompts/vars/promptVars';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 
 /**

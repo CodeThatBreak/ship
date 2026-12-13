@@ -1,7 +1,8 @@
 import 'server-only';
 
 import type { NodeRow } from '../../../../../db/rows';
-import type { FlowCtx, RunOutcome } from '../../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../../shared/runContext/types/flowContext';
+import type { RunOutcome } from '../../../shared/types/runOutcome';
 import type { PipelineInput } from '../schema';
 import type { GateProgress } from './gateProgress';
 

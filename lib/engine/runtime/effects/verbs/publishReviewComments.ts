@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../../nodes/shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../../nodes/shared/nodeSupport';
 import type { GitHostResolver, GitHostService } from '../../../ports/gitHost';
 import type { FactStore } from '../../../facts/factStore';

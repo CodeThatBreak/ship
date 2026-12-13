@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { GATE_PROGRESS_ARTIFACT } from './constants/waiting';
 import { GateProgressSchema } from './schema';

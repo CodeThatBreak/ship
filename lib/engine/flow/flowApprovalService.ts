@@ -10,7 +10,7 @@ import { parseRow } from '@/lib/db/ormRowHelpers';
 import { triggerAutoStarts } from '../runtime/flowFactory/utils/entryPositionStart';
 import { EdgeAdvanceJournal } from '../runtime/jobs/edgeAdvanceJournal';
 import { EDGE_ADVANCE_MODE } from '../runtime/jobs/constants/jobVocabulary';
-import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 import type { ApprovalHost } from './types/approvalHost';
 import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
 

@@ -2,7 +2,9 @@ import 'server-only';
 
 import { z } from 'zod';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import { TemplateRenderer, type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
+import { TemplateComposer } from '../../shared/templateComposer';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
 import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
@@ -176,7 +178,7 @@ export class PlanOutputContract {
   turnRetryPrompt(failure: AgentOutputError): string {
     const extra =
       'Whole/pre-publish turns: a single JSON object with "reply" and optionally "plan" when changing the plan document.';
-    return TemplateRenderer.compose(retryFeedbackBody(failure, { extraInstruction: extra }))
+    return TemplateComposer.compose(retryFeedbackBody(failure, { extraInstruction: extra }))
       .addBlankLine()
       .addBlankLine()
       .addLine(AgentOutputError.directive(PLAN_TURN_OUTPUT_JSON_SCHEMA))

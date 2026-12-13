@@ -2,7 +2,8 @@ import 'server-only';
 
 import type { z } from 'zod';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { FlowCtx, RunOutcome } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { nodeSupport } from '@/lib/composition/container';
 import { EVENT_KIND, PLAN_STEP_STATUS } from '../../../constants/vocabulary';

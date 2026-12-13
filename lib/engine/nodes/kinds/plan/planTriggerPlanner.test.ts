@@ -25,7 +25,9 @@ const { EVENT_KIND } = await import('../../../constants/vocabulary');
 const { NODE_STATUS } = await import('../../../constants/nodeStatus');
 import type { PlanContextBlocks } from './planContext';
 import type { NodeRow } from '../../../../db/rows';
-import type { FlowCtx, FlowContextHelper, NodeSupport } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
 
 const node = { id: 'node-1', nodeKey: 'plan' } as unknown as NodeRow;
 

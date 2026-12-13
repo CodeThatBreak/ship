@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 
 /**
  * The host surface FlowDiffRefreshService needs (Task 08) — the same

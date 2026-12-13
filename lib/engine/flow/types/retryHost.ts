@@ -1,6 +1,8 @@
 import 'server-only';
 
-import type { ChainRole, FlowCtx, NodeDefinition } from '../../nodes/shared/nodeSharedExports';
+import type { ChainRole } from '../../nodes/shared/types/chainRole';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import type { NodeDefinition } from '../../nodes/shared/nodeDefinition';
 import type { EngineNodeStatus } from '../../constants/nodeStatus';
 import type { TransitionKey } from '../../runtime/transitions/types/transitions';
 import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';

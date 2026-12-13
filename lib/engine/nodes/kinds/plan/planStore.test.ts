@@ -16,7 +16,8 @@ beforeAll(resetTestDatabase);
 await import('../../registry');
 const { PlanStore } = await import('./planStore');
 import type { PlanMeta, PlanStep } from './schema';
-import type { FlowCtx, NodeSupport } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { NodeSupport } from '../../shared/nodeSupport';
 import type { NodeRow } from '../../../../db/rows';
 
 const step = (id: string, title: string): PlanStep => ({

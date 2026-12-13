@@ -9,7 +9,7 @@ await import('../../registry');
 const { PlanTurnOutput } = await import('./schema');
 const { PlanOutputContract } = await import('./planContract');
 import type { AgentRunner } from '../../../harness/harnessExports';
-import type { NodeSupport } from '../../shared/nodeSharedExports';
+import type { NodeSupport } from '../../shared/nodeSupport';
 import type { PlanStore } from './planStore';
 
 const goodPlan = {

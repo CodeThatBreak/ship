@@ -8,7 +8,8 @@ import { describe, expect, it } from 'vitest';
 
 await import('../../registry');
 const { VerifyProgressStore } = await import('./verifyProgressStore');
-import type { FlowCtx, NodeSupport } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { NodeSupport } from '../../shared/nodeSupport';
 import type { VerifyProgress } from './schema';
 
 const ctx = { flow: { id: 'flow-1' } } as unknown as FlowCtx;

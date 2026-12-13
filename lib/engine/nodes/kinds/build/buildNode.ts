@@ -7,16 +7,14 @@ import type { RecoveryResult } from '../../shared/types/recovery';
 import { prompts } from '../../../prompts/promptLibrary';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
 import { appendRunBlock } from '../../shared/promptBlocks';
-import {
-  AgentRunNode,
-  flowCtxHelper,
-  nodeRoles,
-  type FlowContextHelper,
-  type FlowCtx,
-  type NodePromptPreview,
-  type NodeTriggerRun,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { flowCtxHelper } from '../../shared/runContext';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview } from '../../shared/nodeRoles/types/nodeRoles';
+import { type NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { EVENT_KIND, RUN_STATUS } from '../../../constants/vocabulary';

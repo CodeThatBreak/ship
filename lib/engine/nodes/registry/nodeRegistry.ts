@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { Prisma } from '@prisma/client';
-import type { NodeDefinition } from '../shared/nodeSharedExports';
+import type { NodeDefinition } from '../shared/nodeDefinition';
 import { PlanNode } from '../kinds/plan/planExports';
 import { BuildNode } from '../kinds/build/buildExports';
 import { PipelineNode } from '../kinds/pipeline/pipelineExports';

@@ -7,7 +7,7 @@ assignTestDatabase();
 
 beforeAll(resetTestDatabase);
 const { ScriptTemplateNode } = await import('./scriptNode');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 
 const now = () => new Date().toISOString();
 

@@ -25,7 +25,7 @@ const { BuildPromptAssembler } = await import('./buildPromptAssembler');
 const { BuildRunSupport } = await import('./buildRunSupport');
 const { planSteps } = await import('../../../runtime/planStepStore');
 const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import { flowCtxHelper } from '../../shared/runContext';
 
 const now = () => new Date().toISOString();

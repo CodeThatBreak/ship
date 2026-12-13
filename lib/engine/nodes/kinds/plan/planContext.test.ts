@@ -14,7 +14,9 @@ process.env.DATABASE_PATH = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'dev
 await import('../../registry');
 const { PlanContextBlocks } = await import('./planContext');
 import type { PlanStepRow } from '../../../runtime/planStepStore/types/planStep';
-import type { FlowCtx, FlowContextHelper, NodeSupport } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
 import type { PlanStore } from './planStore';
 
 /** A minimal live plan_steps row (the mapped shape PlanStore.liveRows returns). */

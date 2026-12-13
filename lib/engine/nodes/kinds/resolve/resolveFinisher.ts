@@ -31,13 +31,11 @@ import 'server-only';
 import { localGit } from '../../../../git/local/localGit';
 import { gitRemoteContextFor, type GitHostResolver } from '../../../ports/gitHost';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import {
-  flowCtxHelper,
-  nodeSupport,
-  type FlowContextHelper,
-  type FlowCtx,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import { nodeSupport } from '../../../../composition/container';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';

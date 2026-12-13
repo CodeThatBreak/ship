@@ -8,17 +8,14 @@ import { RUN_STATUS } from '../../../constants/vocabulary';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import { prompts } from '../../../prompts/promptLibrary';
-import {
-  AgentRunNode,
-  flowCtxHelper,
-  nodeSupport,
-  nodeRoles,
-  type FlowContextHelper,
-  type FlowCtx,
-  type NodePromptPreview,
-  type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { flowCtxHelper } from '../../shared/runContext';
+import { nodeSupport } from '../../../../composition/container';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { agentRunner } from '../../../harness/harnessExports';

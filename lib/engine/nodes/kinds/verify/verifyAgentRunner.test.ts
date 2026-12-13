@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../shared/nodeSupport';
 
 await import('../../registry');

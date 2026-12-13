@@ -7,13 +7,11 @@ import type { RecoveryResult } from '../../shared/types/recovery';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
 import { RUN_STATUS } from '../../../constants/vocabulary';
-import type { FlowContextHelper, NodeSupport } from '../../shared/nodeSharedExports';
-import {
-  type FlowCtx,
-  type NodeCapabilities,
-  type RunOutcome,
-  type RunOutcomeFacts,
-} from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodeCapabilities } from '../../shared/capabilities';
+import { type RunOutcome, type RunOutcomeFacts } from '../../shared/types/runOutcome';
 import { DeclarativeAgentNode } from '../../shared/declarativeNode';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
 import { failedOutputOutcome } from '../../shared/agentOutput/failedOutputOutcome';
@@ -22,7 +20,8 @@ import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExpo
 import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
 import { AgentDefSchema, type AgentDef } from '../../schemas/declarativeSchemas';
 import type { RenderedBlock } from '../../../prompts/promptLibrary/types/promptLibrary';
-import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeSharedExports';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
 import { resolveStartingRef } from './baseRefResolver';
 import { retryBudgetOf } from './retryBudget';
 import { AGENT_CONFIG_FIELDS } from './constants/agentConstantsExports';

@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { ChainRole, FlowCtx } from '../../shared/nodeSharedExports';
+import type { ChainRole } from '../../shared/types/chainRole';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { EngineNodeStatus } from '../../../constants/nodeStatus';
 import type { EffectCtx } from '../../../runtime/effects/types/nodeEffects';
 import type { EffectLifecycle } from '../../../runtime/effects/constants/effectLifecycles';

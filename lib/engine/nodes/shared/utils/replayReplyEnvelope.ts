@@ -5,7 +5,7 @@ import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import { AgentReplySignal } from '../agent/replyEnvelope/replyEnvelopeExports';
 import { extractJson } from '../extractJson';
-import type { FlowCtx } from '../nodeSharedExports';
+import type { FlowCtx } from '../runContext/types/flowContext';
 import type { RecoveryResult } from '../types/recovery';
 import type { RunOutcome } from '../types/runOutcome';
 import { inputWaitEvent } from './applyInputWait';

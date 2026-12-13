@@ -8,7 +8,7 @@ assignTestDatabase();
 beforeAll(resetTestDatabase);
 const { DecisionTemplateNode } = await import('./decisionNode');
 const { ConflictError } = await import('../../../../errors');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 
 const now = () => new Date().toISOString();
 

@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { PromptSections } from '../../promptLibrary/types/promptLibrary';
-import type { PromptSource } from '../../../nodes/shared/nodeSharedExports';
+import type { PromptSource } from '../../../nodes/shared/constants/promptSource';
 
 /**
  * The prompt modal's truth layer (Phase 1): the live prompt resolution —

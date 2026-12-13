@@ -15,15 +15,12 @@ import { RUN_STATUS } from '../../../constants/vocabulary';
 import { untrustedData } from '../../../prompts/untrustedData';
 import { REVIEW_DIFF_CAP } from '../../../prompts/caps';
 import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from './reviewPromptContext';
-import {
-  AgentRunNode,
-  nodeRoles,
-  nodeSupport,
-  type FlowCtx,
-  type NodePromptPreview,
-  type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { nodeSupport } from '../../../../composition/container';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { flowCtxHelper } from '../../shared/runContext';

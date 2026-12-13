@@ -3,7 +3,8 @@ import 'server-only';
 import { untrustedData } from '../../../prompts/untrustedData';
 import type { PromptVars } from '../../../prompts/vars/promptVars';
 import { planSteps } from '../../../runtime/planStepStore';
-import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { BuildRunSupport } from './buildRunSupport';
 
 /**

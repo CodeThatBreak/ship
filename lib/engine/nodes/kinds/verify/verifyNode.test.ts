@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { SandboxManager } from '../../../runtime/sandboxes/sandboxManager';

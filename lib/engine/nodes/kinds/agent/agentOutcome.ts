@@ -3,7 +3,7 @@ import 'server-only';
 import { z } from 'zod';
 import { NODE_RUN_STATUS } from '../../../../../constants/flow';
 import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
-import type { RunOutcome } from '../../shared/nodeSharedExports';
+import type { RunOutcome } from '../../shared/types/runOutcome';
 import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
 import { AGENT_OUTPUT_ERROR, AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
 import type { AgentDef } from '../../schemas/declarativeSchemas';

@@ -5,7 +5,7 @@ import { EVENT_KIND } from '../../../constants/vocabulary';
 import type { BranchRow } from '../../../../db/rows';
 import { FACT_KIND } from '../../../facts/types/facts';
 import type { FactStore } from '../../../facts/factStore';
-import type { FlowCtx } from '../../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../../nodes/shared/runContext/types/flowContext';
 import type { MergeRequestService } from '../../../nodes/kinds/mergeRequest/mergeRequestExports';
 import type { TransitionEvents } from '../../transitions/transitionEvents';
 import { JOB_KIND } from '../../jobs/constants/jobVocabulary';

@@ -2,7 +2,7 @@ import 'server-only';
 
 import { localGit } from '../../../../git/local/localGit';
 import { RUN_MODE } from '@/constants/execution';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { AgentFactIntentOptions } from './agentFactIntents';
 

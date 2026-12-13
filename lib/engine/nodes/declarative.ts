@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { Prisma } from '@prisma/client';
 import { db } from '../../db/app';
-import { NodeDefinition } from './shared/nodeSharedExports';
+import { NodeDefinition } from './shared/nodeDefinition';
 import { declarativeDefCache, declarativeKindRegistry, type DeclarativeRow } from './declarativeRegistry';
 import { DeclarativeRowSchema } from './schemas/declarativeRow';
 

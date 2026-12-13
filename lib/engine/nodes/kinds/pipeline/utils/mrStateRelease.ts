@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { RunOutcome } from '../../../shared/nodeSharedExports';
+import type { RunOutcome } from '../../../shared/types/runOutcome';
 import { MERGED_MR_STATES } from '../../resolve/constants/mrStates';
 import type { PipelineOutput } from '../schema';
 import { watchTerminal } from './watchTerminal';

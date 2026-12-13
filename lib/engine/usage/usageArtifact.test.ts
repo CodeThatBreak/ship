@@ -4,7 +4,7 @@ import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/te
 import { testAll, testGet, testRun } from '../../../tests/helpers/rawTestDb';
 import type { Started, ExecuteRunResult } from '../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../ports/agentPort';
-import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 import type { RunCostSummary } from '../harness/types/runCostSummary';
 
 // Must run before any `../../db` import touches the connection — dynamic

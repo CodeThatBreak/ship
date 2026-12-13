@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { CONTEXT_BLOCKS, CONTEXT_BLOCK_ORDER } from './constants/contextBlocks';
 import type { PlanInput } from './schema';

@@ -2,8 +2,8 @@ import 'server-only';
 
 import { buildFlowContext } from '../../../context/flowVariables';
 import type { AgentDef } from '../../schemas/declarativeSchemas';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
-import { TemplateRenderer } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import { TemplateRenderer } from '../../shared/templateRenderer';
 
 /**
  * The ONE starting-ref resolver for the agent kind (Task 03, finding E2):

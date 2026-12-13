@@ -7,7 +7,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { NodeRow } from '../../../../db/rows';
 import type { GitHostResolver, Pipeline } from '../../../ports/gitHost';
-import type { FlowCtx, RunOutcome } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { PipelineInput, type PipelineOutput } from './schema';
 import type { GateProgress } from './types/gateProgress';

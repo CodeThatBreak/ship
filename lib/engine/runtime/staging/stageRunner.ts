@@ -8,7 +8,7 @@ import { InputContractError } from '../../errors/inputContractError';
 import { RunSupersededError } from '../../errors/runSupersededError';
 import { buildFlowContext, type FlowContextMap } from '../../context/flowVariables';
 import { evalInputMapOver } from './utils/evalInputMap';
-import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import { templateStore, type TemplateGraph } from '../../templates/templateStore';
 import { EffectRegistry } from '../effects/effectRegistry';
 import { EFFECT_LIFECYCLE } from '../effects/constants/effectLifecycles';

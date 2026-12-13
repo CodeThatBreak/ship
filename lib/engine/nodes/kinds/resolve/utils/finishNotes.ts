@@ -5,7 +5,7 @@ import 'server-only';
  * the run's push-state story for the lifecycle event, and the composed
  * lifecycle event line. No I/O — the finisher owns when they are emitted.
  */
-import { TemplateRenderer } from '../../../shared/templateRenderer';
+import { TemplateComposer } from '../../../shared/templateComposer';
 import { PUSH_STATE, type PushState } from '../constants/pushState';
 import { PUSH_FAILURE_CLASSES, type PushFailureClass } from '../../mergeRequest/utils/classifyPushFailure';
 import type { ResolveAgentResponse, ResolveCommentDecision, ResolveInput } from '../schema';
@@ -14,7 +14,7 @@ import type { ResolveAgentResponse, ResolveCommentDecision, ResolveInput } from 
 export const artifactContent = (response: ResolveAgentResponse): string => {
   const decisionLine = (d: ResolveCommentDecision): string =>
     `- [${d.id}] ${d.action}${d.reply ? `Replied: ${d.reply}` : ''}${d.note ? ` (${d.note})` : ''}`;
-  return TemplateRenderer.compose(response.summary)
+  return TemplateComposer.compose(response.summary)
     .addBlankLine()
     .addLines(response.decisions.map(decisionLine))
     .build();

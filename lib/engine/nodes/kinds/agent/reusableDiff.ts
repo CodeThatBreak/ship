@@ -4,7 +4,7 @@ import { engineParts } from '@/lib/composition/container';
 import { worktrees } from '../../../../git/worktrees/worktrees';
 import { DIFF_FACT_META } from '../../../facts/constants/diffFactMeta';
 import { parseDiffFactMeta } from '../../../facts/schemas/diffFactMeta';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 
 /**

@@ -2,8 +2,8 @@ import 'server-only';
 
 import { z } from 'zod';
 import { FACT_KIND } from '../../../facts/types/facts';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
-import type { FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { AgentDef } from '../../schemas/declarativeSchemas';
 import { composeAgentPrompt, renderAgentPrompt, resolveAgentModel } from './agentPrompt';
 import { resolveStartingRef } from './baseRefResolver';

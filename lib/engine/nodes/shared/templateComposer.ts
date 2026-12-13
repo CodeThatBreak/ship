@@ -9,7 +9,7 @@ import { TemplateRenderer } from './templateRenderer';
  * semantics keep call sites free of `if (x)` guards around optional parts.
  *
  * ```ts
- * const prompt = TemplateRenderer
+ * const prompt = TemplateComposer
  *   .compose('You are deciding the next branch.')
  *   .addBlankLine()
  *   .section('Question', question)
@@ -18,6 +18,15 @@ import { TemplateRenderer } from './templateRenderer';
  * ```
  */
 export class TemplateComposer {
+  /**
+   * Start a fluent multi-part template: accumulate lines/sections, then
+   * `.render(vars)` to interpolate. Moved here from `TemplateRenderer`
+   * (T34) so this module depends on the renderer one-directionally.
+   */
+  static compose(initial = ''): TemplateComposer {
+    return new TemplateComposer(initial);
+  }
+
   private readonly parts: string[];
 
   constructor(initial = '') {

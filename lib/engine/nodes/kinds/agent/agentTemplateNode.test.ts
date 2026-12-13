@@ -36,7 +36,7 @@ const { AgentTemplateNode } = await import('./agentTemplateNode');
 const { AGENT_TOKEN_ENV } = await import('../../../agentTools/constants/agentTools');
 import type { Started, AgentStartInput, ExecuteRunResult } from '../../../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { NodeRow } from '../../../../db/rows';
 
 const LABEL = 'Test Agent';

@@ -1,7 +1,10 @@
 import 'server-only';
 
 // ── the flow entry node ──────────────────────────────────────────────────────
-import { NodeDefinition, type FlowCtx, type NodeTriggerRun, type RunOutcome } from '../../shared/nodeSharedExports';
+import { NodeDefinition } from '../../shared/nodeDefinition';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';

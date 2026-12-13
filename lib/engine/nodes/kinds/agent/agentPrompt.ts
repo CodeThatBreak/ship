@@ -2,7 +2,10 @@ import 'server-only';
 
 import { z } from 'zod';
 import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
-import { PROMPT_SOURCE, TemplateRenderer, type FlowCtx, type PromptSource } from '../../shared/nodeSharedExports';
+import { PROMPT_SOURCE, type PromptSource } from '../../shared/constants/promptSource';
+import { TemplateRenderer } from '../../shared/templateRenderer';
+import { TemplateComposer } from '../../shared/templateComposer';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
 import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
 import { buildFlowContext } from '../../../context/flowVariables';
 import { untrustedData } from '../../../prompts/untrustedData';
@@ -40,7 +43,7 @@ export const composeAgentPrompt = (
   outputSchema: z.ZodType<Record<string, unknown>>
 ): string => {
   if (cfg.output !== AGENT_OUTPUT_FORMAT.JSON) return body;
-  return TemplateRenderer.compose(body)
+  return TemplateComposer.compose(body)
     .addBlankLine()
     .addBlankLine()
     .addLine(agentContractDirective(cfg, outputSchema))

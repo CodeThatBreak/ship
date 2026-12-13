@@ -16,7 +16,8 @@ import type { BranchPushParams } from './types/branchPush';
 import { PUSH_FAILURE_CLASSES } from '../mergeRequest/utils/classifyPushFailure';
 import { remoteBranchGoneNote } from './utils/finishNotes';
 
-import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
 

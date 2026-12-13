@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { FlowCtx, NodeDefinition } from '../../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../../nodes/shared/runContext/types/flowContext';
+import type { NodeDefinition } from '../../../nodes/shared/nodeDefinition';
 
 /**
  * A node the reconciler walker selected from durable state — the raw

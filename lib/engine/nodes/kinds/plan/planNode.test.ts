@@ -30,7 +30,8 @@ const { db } = await import('../../../../db/app');
 
 beforeAll(resetTestDatabase);
 import type { PlanStep } from './schema';
-import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { NodeRow } from '../../../../db/rows';

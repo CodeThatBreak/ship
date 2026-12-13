@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { InvalidStartContractError } from '@/modules/startContract/utils';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import { StartNode } from './startNode';
 
 const ctx = {} as unknown as FlowCtx;

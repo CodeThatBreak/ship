@@ -18,7 +18,8 @@ const { AGENT_OUTPUT_ERROR, AgentOutputError } = await import('../../shared/agen
 import type { AgentOutputError as AgentOutputErrorT } from '../../shared/agent/outputError/outputErrorExports';
 import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunner } from '../../../harness/harnessExports';
-import type { FlowCtx, NodeSupport } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { NodeSupport } from '../../shared/nodeSupport';
 import type { PlanStore } from './planStore';
 import { PlanTurnKind } from './constants/planTurn';
 

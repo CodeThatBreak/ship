@@ -13,7 +13,7 @@ import { TRIGGER_SOURCE } from '../runtime/triggers/constants/triggerSources';
 import { templateStore } from '../templates/templateStore';
 import { PROMPT_REBUILD_RETRY_KEYS, RECORDED_PROMPT_KEYS } from './constants/retryPromptRebuild';
 import type { RetryHost } from './types/retryHost';
-import type { NodeDefinition } from '../nodes/shared/nodeSharedExports';
+import type { NodeDefinition } from '../nodes/shared/nodeDefinition';
 import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
 
 /**

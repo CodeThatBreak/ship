@@ -4,7 +4,7 @@ import { EVENT_KIND } from '../../../constants/vocabulary';
 import { NODE_RUN_STATUS } from '../../../../../constants/flow';
 import type { NodeRow } from '../../../../db/rows';
 import type { NodeSupport } from '../nodeSupport';
-import type { FlowCtx } from '../nodeSharedExports';
+import type { FlowCtx } from '../runContext/types/flowContext';
 import type { RunOutcome } from '../types/runOutcome';
 
 /**

@@ -1,10 +1,10 @@
 import 'server-only';
 
 /** The bounded hook-fix turn's prompt: the hook output, the worktree, one fix. */
-import { TemplateRenderer } from '../../../shared/templateRenderer';
+import { TemplateComposer } from '../../../shared/templateComposer';
 
 export const hookFixPrompt = (hookDetail: string, branch: string): string =>
-  TemplateRenderer.compose(
+  TemplateComposer.compose(
     `The engine's push of branch ${branch} was rejected by a repository hook (pre-push/pre-receive).`
   )
     .addBlankLine()

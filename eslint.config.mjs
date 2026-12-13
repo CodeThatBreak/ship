@@ -432,6 +432,25 @@ const eslintConfig = [
     },
   },
 
+  // T34 barrel ratchet (AGENTS.md §2.3): the `nodeSharedExports` facade is
+  // deleted — no file may import it (static, dynamic, or `import()` type),
+  // and no file directly under `lib/engine/nodes/shared/` may be a re-export
+  // barrel. Implemented as a devflow rule (not `import/no-restricted-paths`,
+  // which this repo does not load) alongside the `require-nodejs-runtime`
+  // rule; the mirror arch scan is
+  // tests/architecture/noNodeSharedBarrel.test.ts. Subdomain facades in
+  // shared subfolders (agent/replyEnvelope, agent/outputError) are unaffected.
+  {
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['lib/eslintPolicyProbe.ts'],
+    plugins: {
+      devflow: devflowPlugin,
+    },
+    rules: {
+      'devflow/no-node-shared-barrel': 'error',
+    },
+  },
+
   // Naming convention (AGENTS.md §2.9, target-architecture §12, decision Q11).
   {
     files: ['**/*.{ts,tsx}'],

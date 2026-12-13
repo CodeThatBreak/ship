@@ -26,7 +26,7 @@ const { planSteps } = await import('../../../runtime/planStepStore');
 const { BuildOutput } = await import('./schema');
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { DiffFile } from '../../../../git/local/types/index';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 
 const now = () => new Date().toISOString();
 

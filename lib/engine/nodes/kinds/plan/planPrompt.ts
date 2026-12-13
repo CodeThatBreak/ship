@@ -2,7 +2,8 @@ import 'server-only';
 
 import { prompts } from '../../../prompts/promptLibrary';
 import type { PromptVars } from '../../../prompts/vars/promptVars';
-import { type FlowCtx, type FlowContextHelper } from '../../shared/nodeSharedExports';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeRow } from '../../../../db/rows';
 import { PlanInput } from './schema';
 import type { PlanContextBlocks } from './planContext';

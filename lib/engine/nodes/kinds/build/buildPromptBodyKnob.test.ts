@@ -18,8 +18,8 @@ beforeAll(resetTestDatabase);
 
 const { BuildNode } = await import('./buildNode');
 const { worktreeManager } = await import('../../../runtime/worktreeLifecycle');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
-import type { FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunner } from '../../../harness/harnessExports';

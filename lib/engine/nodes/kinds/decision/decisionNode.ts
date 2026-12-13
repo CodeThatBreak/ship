@@ -5,7 +5,8 @@ import type { NodeRow } from '../../../../db/rows';
 import { ConflictError } from '../../../../errors';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
-import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import { DeclarativeAgentNode } from '../../shared/declarativeNode';
 import { buildFlowContext } from '../../../context/flowVariables';
 import { evalJsonata, jsonataTruthy } from '@/lib/jsonata/eval';
@@ -17,7 +18,8 @@ import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipelin
 import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
 import { DecisionRunInput, decisionModelOverride, decisionOutputContract, DecisionAgentChoice } from './schema';
 import { buildDecisionAgentPrompt, decisionRetryPrompt } from './utils/decisionPrompt';
-import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeSharedExports';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 

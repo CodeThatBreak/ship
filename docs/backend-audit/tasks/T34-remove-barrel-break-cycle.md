@@ -23,9 +23,9 @@ AGENTS.md forbids barrel imports and `index.ts` aggregators. `lib/engine/nodes/s
 
 ## Acceptance criteria
 
-- [ ] No file imports `nodeSharedExports`.
-- [ ] No runtime import cycle remains in `lib` (run the import-graph check).
-- [ ] Lint fails if a new barrel under `nodes/shared` is created.
+- [x] No file imports `nodeSharedExports`.
+- [x] No runtime import cycle remains in `lib` (run the import-graph check).
+- [x] Lint fails if a new barrel under `nodes/shared` is created.
 
 ## Tests
 

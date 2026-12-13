@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { TemplateRenderer } from '../../templateRenderer';
+import { TemplateComposer } from '../../templateComposer';
 import { AGENT_OUTPUT_ERROR, type AgentOutputError } from '../../agent/outputError/outputErrorExports';
 
 /** The kind-specific tail line appended after the shared re-emit instruction
@@ -20,16 +20,16 @@ export const retryFeedbackBody = (failure: AgentOutputError, opts: RetryFeedback
   const reemit = 'Re-emit your ENTIRE response as a single JSON object.';
   const body =
     failure.code === AGENT_OUTPUT_ERROR.NO_JSON
-      ? TemplateRenderer.compose('Your previous response could not be used: no JSON object could be parsed from it.')
+      ? TemplateComposer.compose('Your previous response could not be used: no JSON object could be parsed from it.')
           .addBlankLine()
           .addLine(reemit)
           .build()
-      : TemplateRenderer.compose('Your previous response was valid JSON but violated the output contract:')
+      : TemplateComposer.compose('Your previous response was valid JSON but violated the output contract:')
           .addBlankLine()
           .addLines(failure.detail.issues.map(i => `  - ${i.path ? `${i.path}: ` : ''}${i.message}`))
           .addBlankLine()
           .addLine(reemit)
           .build();
   if (!opts.extraInstruction) return body;
-  return TemplateRenderer.compose(body).addBlankLine().addLine(opts.extraInstruction).build();
+  return TemplateComposer.compose(body).addBlankLine().addLine(opts.extraInstruction).build();
 };

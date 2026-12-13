@@ -8,7 +8,7 @@ import { localGit } from '../../../../git/local/localGit';
 import { assignTestDatabase, resetTestDatabase } from '../../../../../tests/helpers/testDatabase';
 import { CommitError } from './errors';
 import { isCommitError } from './utils/isCommitError';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 
 assignTestDatabase();
 

@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 import { branchStore } from '../nodes/kinds/build/branchStore';
 import { db } from '../../db/app';
 import type { BranchStatus } from '../../db/constants/rowStatuses';

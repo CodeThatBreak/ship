@@ -2,7 +2,8 @@ import 'server-only';
 
 import { prompts } from '../../../prompts/promptLibrary';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
-import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import { BuildRunSupport } from './buildRunSupport';
 import { buildBuildPromptContext } from './buildPromptContext';
 

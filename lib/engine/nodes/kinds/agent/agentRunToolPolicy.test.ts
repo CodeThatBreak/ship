@@ -34,7 +34,7 @@ const { recordedRunToolPolicy } = await import('../../shared/runToolPolicy');
 const { CLOUD_AMBIENT_SETTING_SOURCES, TOOL_POLICY_INPUT_KEY } = await import('../../../constants/agentRunPolicy');
 import type { Started, ExecuteRunResult } from '../../../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { RecordedToolPolicy } from '../../../constants/agentRunPolicy';
 
 const LABEL = 'Policy Agent';

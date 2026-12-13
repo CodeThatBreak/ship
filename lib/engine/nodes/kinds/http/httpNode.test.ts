@@ -30,7 +30,7 @@ beforeAll(resetTestDatabase);
 const { db } = await import('../../../../db/app');
 const { HttpTemplateNode } = await import('./httpNode');
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { NodeRow } from '../../../../db/rows';
 
 const now = () => new Date().toISOString();

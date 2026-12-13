@@ -26,7 +26,7 @@ vi.mock('execa', () => ({ execa: execaMock }));
 
 beforeAll(resetTestDatabase);
 const { ScriptTemplateNode } = await import('./scriptNode');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import { existsSync } from 'node:fs';
 
 const now = () => new Date().toISOString();

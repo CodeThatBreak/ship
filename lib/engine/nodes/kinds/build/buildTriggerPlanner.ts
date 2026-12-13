@@ -1,7 +1,7 @@
 import 'server-only';
 
-import type { NodeTriggerRun } from '../../shared/nodeSharedExports';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { nodeSupport } from '@/lib/composition/container';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
