@@ -2,6 +2,7 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
 import { apiGet } from '@/hooks/api/utils/apiClient';
+import { SANDBOX_LOGS_TAIL, SANDBOX_SNAPSHOT_POLL_MS } from '../constants/sandbox';
 
 /** Client mirror of the snapshot's allocated-limits subset (the persisted
  *  spec snapshot) — each field null when the row's spec omits it. */
@@ -26,10 +27,7 @@ export type SandboxSnapshot = {
   phase: string | null;
 };
 
-const SANDBOX_LOGS_TAIL = 500;
-const LIVE_POLL_MS = 3000;
-
-/** The sandbox snapshot's read — polled every {@link LIVE_POLL_MS} while
+/** The sandbox snapshot's read — polled every {@link SANDBOX_SNAPSHOT_POLL_MS} while
  *  `enabled` (the verify panel is mounted): sandbox transitions driven from
  *  the panel itself (preview deploy/teardown) change no node status, so
  *  there is no flow poll to piggyback on — an idle poll that waited for a
@@ -42,6 +40,6 @@ export const useSandboxSnapshot = (flowId: string, nodeKey: string, enabled: boo
     queryFn: () =>
       apiGet<{ sandbox: SandboxSnapshot }>(`/api/flows/${flowId}/nodes/${nodeKey}/sandbox?tail=${SANDBOX_LOGS_TAIL}`),
     enabled,
-    refetchInterval: LIVE_POLL_MS,
+    refetchInterval: SANDBOX_SNAPSHOT_POLL_MS,
     placeholderData: keepPreviousData,
   });

@@ -3,10 +3,8 @@ import type { FeedEvent } from '@/components/chat/timeline';
 import { EVENT_CODE } from '@/constants/eventCodes';
 import type { Node } from '@/types/flow';
 import { VERIFY_STEP } from '@/components/flows/panels/views/components/verifyView/constants/verify';
-import {
-  formatDurationOf,
-  timelineStepsOf,
-} from '@/components/flows/panels/views/components/verifyView/utils/verifyTimeline';
+import { formatDurationOf } from '@/components/flows/panels/views/components/verifyView/utils/formatVerify';
+import { timelineStepsOf } from '@/components/flows/panels/views/components/verifyView/utils/verifyTimeline';
 
 const ev = (
   id: string,

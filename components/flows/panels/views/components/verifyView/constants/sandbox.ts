@@ -37,3 +37,9 @@ export const SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT = 120_000;
  *  the row's spec snapshot is the truth). */
 export const SANDBOX_CPUS_DEFAULT = 2;
 export const SANDBOX_MEMORY_MB_DEFAULT = 2048;
+
+/** `docker logs` tail lines the snapshot poll requests. */
+export const SANDBOX_LOGS_TAIL = 500;
+
+/** Snapshot poll interval while the panel is mounted (see useSandboxSnapshot). */
+export const SANDBOX_SNAPSHOT_POLL_MS = 3000;

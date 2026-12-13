@@ -4,8 +4,7 @@
  * shows about a run in one place. Derived in `utils/verifyTimeline.ts`; the
  * row/section shapes are the shared activity-row vocabulary (§2.4).
  */
-import type { RunStepStatus } from './verifyRun';
-import type { VerifyStepId } from '../constants/verify';
+import type { RunStepStatus, VerifyStepId } from '../constants/verify';
 import type { TimelineActivity } from '@/components/flows/panels/components/activityRow/types/activityRow';
 
 /** One timeline step — a stage of the verify run with its activities. */

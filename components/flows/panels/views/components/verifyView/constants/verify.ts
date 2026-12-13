@@ -80,6 +80,42 @@ export const VERIFY_SEVERITY = {
 } as const;
 export type VerifySeverity = (typeof VERIFY_SEVERITY)[keyof typeof VERIFY_SEVERITY];
 
+/** The sandbox bring-up's sub-phases in engine execution order. */
+export const SANDBOX_PHASE_ORDER: readonly SandboxPhase[] = [
+  SANDBOX_PHASE.PULL,
+  SANDBOX_PHASE.INSTALL,
+  SANDBOX_PHASE.CREATE,
+  SANDBOX_PHASE.START,
+];
+
+/** The step tracker's status vocabulary (the timeline circles key off it). */
+export const RUN_STEP_STATUS = {
+  DONE: 'done',
+  ACTIVE: 'active',
+  PENDING: 'pending',
+  FAILED: 'failed',
+  SKIPPED: 'skipped',
+} as const;
+export type RunStepStatus = (typeof RUN_STEP_STATUS)[keyof typeof RUN_STEP_STATUS];
+
+/** How many fix attempts the schema allows (VerifyDefSchema: 0–5). */
+export const MAX_FIX_ATTEMPTS_CAP = 5;
+
+/** The verify attempt kinds the timeline renders. */
+export const VERIFY_ATTEMPT_KIND = {
+  COMMAND: 'command',
+  AGENT: 'agent',
+  CONTRACT: 'contract',
+} as const;
+export type VerifyAttemptKind = (typeof VERIFY_ATTEMPT_KIND)[keyof typeof VERIFY_ATTEMPT_KIND];
+
+/** Fallback start command when the node's config omits `run_command`
+ *  (mirrors the engine/schema default). */
+export const DEFAULT_RUN_COMMAND = 'npm run dev';
+
+/** Fallback health path when the node's config omits `health_path`. */
+export const DEFAULT_HEALTH_PATH = '/';
+
 /** Badge tone per severity — unlisted severities render muted. */
 export const VERIFY_SEVERITY_VARIANT: Record<VerifySeverity, string> = {
   [VERIFY_SEVERITY.BLOCKER]: 'bg-destructive/10 text-destructive',
