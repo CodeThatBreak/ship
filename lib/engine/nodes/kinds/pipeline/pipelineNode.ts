@@ -174,18 +174,20 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
    * guidance refine.
    * C5: the first turn probes the resolver BEFORE running — an unresolvable
    * MR target answers with the levers hint instead of the resolver's throw
-   * (no claim, no run; the unnamed fallback is DB-only, so the probe never
-   * contacts the host). Later turns probe nothing — the run resolves through
+   * (the `sendChat` claim reverts through `chatRevert`, no run; the unnamed
+   * fallback is DB-only, so the probe never contacts the host). Later turns
+   * probe nothing — the run resolves through
    * the previous input's branchName or the fallback, and an unresolvable
    * target surfaces the resolver's typed error like resolve's does.
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     const node = await this.node(ctx);
     const config = this.parseRunConfig(await this.nodeConfig(ctx));
-    if (this.isFirstTurn(node)) {
+    if (this.isFirstTurn(node, ctx.turnClaim?.previousStatus)) {
       try {
         await mrTargetResolver.resolve(ctx, null);
       } catch {
+        await this.revertClaimedTurn(ctx);
         return PIPELINE_CHAT_HINT;
       }
       const outcome = await this.run(

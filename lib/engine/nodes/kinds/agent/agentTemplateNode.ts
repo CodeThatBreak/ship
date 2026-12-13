@@ -270,7 +270,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
    * stay scoped to the declared set, and the recorded feedback is the raw
    * chat text (never a rendered value). */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       const outcome = await this.run(ctx, { prompt: content, model: model ?? null }, await this.nodeConfig(ctx));
       return outcome.reply;
     }

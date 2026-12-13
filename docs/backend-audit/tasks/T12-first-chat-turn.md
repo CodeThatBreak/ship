@@ -25,9 +25,9 @@
 
 ## Acceptance criteria
 
-- [ ] The first chat message on a fresh node runs the configured prompt (not a refine).
-- [ ] Build with no plan answers the hint and leaves the node in its pre-claim status.
-- [ ] Unit tests exercise `chat()` through a claimed context, not by calling `turn()` directly.
+- [x] The first chat message on a fresh node runs the configured prompt (not a refine).
+- [x] Build with no plan answers the hint and leaves the node in its pre-claim status.
+- [x] Unit tests exercise `chat()` through a claimed context, not by calling `turn()` directly.
 
 ## Tests
 

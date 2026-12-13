@@ -306,14 +306,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
    * the prompt body (the shape the retired prompt modal produced); turns
    * after a run are the `instructions` refine. C-R2: the first turn probes
    * the resolver BEFORE running — an unresolvable MR target answers with the
-   * levers hint instead of the resolver's throw (no claim, no run; the
-   * unnamed fallback is DB-only, so the probe never contacts the host).
+   * levers hint instead of the resolver's throw (the `sendChat` claim reverts
+   * through `chatRevert`, no run; the unnamed fallback is DB-only, so the
+   * probe never contacts the host).
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       try {
         await mrTargetResolver.resolve(ctx, null);
       } catch {
+        await this.revertClaimedTurn(ctx);
         return RESOLVE_CHAT_HINT;
       }
       const outcome = await this.run(

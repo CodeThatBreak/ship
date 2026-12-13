@@ -312,15 +312,19 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    * is prefilled with build's prompt body, which already renders the plan).
    * B2 (build-standalone-flows.md): when nothing is materializable (no plan
    * artifact AND no `input_map.plan`), the turn answers the
-   * {@link BUILD_CHAT_HINT} — no claim, no run, no 500 (the C5 pattern).
+   * {@link BUILD_CHAT_HINT} — the `sendChat` claim reverts through
+   * `chatRevert`, no run, no 500 (the C5 pattern).
    * Turns after a run are the `feedback` refine.
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       // probe plan materializability (artifact OR mapped — the same read the
-      // trigger's fallback uses) BEFORE claiming anything
+      // trigger's fallback uses) BEFORE running anything
       const plan = await this.triggerPlanner.materializablePlan(ctx);
-      if (!plan) return BUILD_CHAT_HINT;
+      if (!plan) {
+        await this.revertClaimedTurn(ctx);
+        return BUILD_CHAT_HINT;
+      }
       const outcome = await this.run(
         ctx,
         this.inputSchema.parse({
