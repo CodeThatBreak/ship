@@ -4,7 +4,6 @@ import { Check, ChevronRight, Loader2, X } from 'lucide-react';
 import { cn } from 'cn';
 import type { RunStepStatus } from '../types/verifyRun';
 import type { TimelineStep } from '../types/verifyTimeline';
-import type { LiveLogsState } from '@/components/flows/panels/components/activityRow/types/activityRow';
 import { ActivityRow } from '@/components/flows/panels/components/activityRow/ActivityRow';
 import { useNowTick } from '../../../../hooks/useNowTick';
 import { formatDurationOf } from '../utils/verifyTimeline';
@@ -45,15 +44,7 @@ const Chevron = ({ open }: { open: boolean }) => (
   />
 );
 
-const StepItem = ({
-  step,
-  last,
-  liveLogs,
-}: {
-  step: TimelineStep;
-  last: boolean;
-  liveLogs: LiveLogsState | null;
-}) => {
+const StepItem = ({ step, last }: { step: TimelineStep; last: boolean }) => {
   // running and failed stages start expanded (the design's default-open rule)
   const [open, setOpen] = useState(step.status === 'active' || step.status === 'failed');
   const ticking = step.status === 'active' && step.liveDurationSince != null;
@@ -101,7 +92,7 @@ const StepItem = ({
       {open && (
         <div className="mt-1 divide-y divide-border/40">
           {step.activities.map(a => (
-            <ActivityRow key={a.id} a={a} liveLogs={a.stream ? liveLogs : null} />
+            <ActivityRow key={a.id} a={a} liveLogs={null} />
           ))}
         </div>
       )}
@@ -114,11 +105,11 @@ const StepItem = ({
  *  stage collapsible with the concrete activities behind it. A stage's
  *  open-state resets when its status changes (the `key` reset rule, §2.6) so
  *  a newly-active or newly-failed stage opens on its own. */
-export function VerifyTimeline({ steps, liveLogs }: { steps: TimelineStep[]; liveLogs: LiveLogsState | null }) {
+export function VerifyTimeline({ steps }: { steps: TimelineStep[] }) {
   return (
     <ol className="relative w-full" aria-label="Verify run timeline">
       {steps.map((step, i) => (
-        <StepItem key={`${step.id}:${step.status}`} step={step} last={i === steps.length - 1} liveLogs={liveLogs} />
+        <StepItem key={`${step.id}:${step.status}`} step={step} last={i === steps.length - 1} />
       ))}
     </ol>
   );

@@ -1,7 +1,7 @@
 /**
  * Client-safe mirror of the sandbox runtime's status vocabulary
- * (`SandboxStatus` enum + SANDBOX_STATUS) — the log drawer's status chip and
- * empty-state copy key off this, never off raw strings.
+ * (`SandboxStatus` enum + SANDBOX_STATUS) — the deployment card's and logs
+ * section's status chips key off this, never off raw strings.
  */
 export const SANDBOX_STATUS = {
   PROVISIONING: 'provisioning',
@@ -30,3 +30,10 @@ export const SANDBOX_HEALTH_POLL_SECONDS = 2;
  *  `health_timeout_ms` schema default. The countdown uses it when the node's
  *  config snapshot omits the key (the engine resolves the same default). */
 export const SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT = 120_000;
+
+/** Client-safe mirrors of the container resource limits the engine allocates
+ *  (`SANDBOX_CPUS_DEFAULT` / `SANDBOX_MEMORY_MB_DEFAULT` in sandboxLimits) —
+ *  shown on the deployment card before a sandbox row exists (after deploy
+ *  the row's spec snapshot is the truth). */
+export const SANDBOX_CPUS_DEFAULT = 2;
+export const SANDBOX_MEMORY_MB_DEFAULT = 2048;

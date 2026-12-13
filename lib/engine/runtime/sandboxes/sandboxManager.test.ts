@@ -621,7 +621,11 @@ describe('SandboxManager.describeNode', () => {
   it('returns the row summary + log tail for a running sandbox', async () => {
     const host = new FakeSandboxHost();
     sandboxFindFirst.mockResolvedValue(
-      prismaRow({ status: SANDBOX_STATUS.RUNNING, baseUrl: 'http://127.0.0.1:32123' })
+      prismaRow({
+        status: SANDBOX_STATUS.RUNNING,
+        baseUrl: 'http://127.0.0.1:32123',
+        spec: { image: 'node:22', containerPort: 3000, cpus: 2, memoryMb: 2048, worktreeDir: '/not/surfaced' },
+      })
     );
 
     const snapshot = await newManager(host).describeNode('node-1', 100);
@@ -635,6 +639,8 @@ describe('SandboxManager.describeNode', () => {
       destroyedAt: null,
       phase: null,
       phases: null,
+      containerName: 'devflow-sbx-node-1',
+      spec: { image: 'node:22', containerPort: 3000, cpus: 2, memoryMb: 2048 },
     });
   });
 
@@ -661,6 +667,8 @@ describe('SandboxManager.describeNode', () => {
       destroyedAt: null,
       phase: null,
       phases: null,
+      containerName: 'devflow-sbx-node-1',
+      spec: { image: 'node:22', containerPort: null, cpus: null, memoryMb: null },
     });
 
     sandboxFindFirst.mockResolvedValue(null);
@@ -673,6 +681,8 @@ describe('SandboxManager.describeNode', () => {
       destroyedAt: null,
       phase: null,
       phases: null,
+      containerName: null,
+      spec: null,
     });
   });
 
@@ -694,6 +704,8 @@ describe('SandboxManager.describeNode', () => {
       destroyedAt: null,
       phase: null,
       phases: null,
+      containerName: 'devflow-sbx-node-1',
+      spec: { image: 'node:22', containerPort: null, cpus: null, memoryMb: null },
     });
   });
 });

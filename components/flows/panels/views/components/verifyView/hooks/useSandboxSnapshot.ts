@@ -3,6 +3,15 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { queryKeys } from '@/constants/queryKeys';
 import { apiGet } from '@/hooks/api/utils/apiClient';
 
+/** Client mirror of the snapshot's allocated-limits subset (the persisted
+ *  spec snapshot) — each field null when the row's spec omits it. */
+export type SandboxSnapshotSpec = {
+  image: string | null;
+  containerPort: number | null;
+  cpus: number | null;
+  memoryMb: number | null;
+};
+
 /** Client mirror of the sandbox snapshot the sandbox route returns
  *  (`SandboxManager.describeNode` through GET …/sandbox). Null status = the
  *  node has no sandbox row; null logs with a live status = the container
@@ -11,6 +20,10 @@ export type SandboxSnapshot = {
   status: string | null;
   baseUrl: string | null;
   logs: string | null;
+  containerName: string | null;
+  spec: SandboxSnapshotSpec | null;
+  provisionStartedAt: string | null;
+  phase: string | null;
 };
 
 const SANDBOX_LOGS_TAIL = 500;

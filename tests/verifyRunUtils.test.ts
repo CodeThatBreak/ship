@@ -6,6 +6,7 @@ import { VERIFY_STEP } from '@/components/flows/panels/views/components/verifyVi
 import { worktreeFactsOf } from '@/components/flows/panels/worktree/utils/worktreeFacts';
 import {
   agentActivityOf,
+  deploymentFactsOf,
   fixRunMarkersOf,
   healthWindowOf,
   latestProgressOf,
@@ -763,5 +764,69 @@ describe('pairDurations', () => {
     expect(rows).toEqual([
       { code: EVENT_CODE.AGENT_RUN_FINISHED, startedAt: '2026-01-01T00:00:00.000Z', durationMs: 5000, status: 'finished' },
     ]);
+  });
+});
+
+describe('deploymentFactsOf', () => {
+  const emptyFacts = sandboxFactsOf([]);
+  const source = (overrides: Partial<Parameters<typeof deploymentFactsOf>[0]['sandbox'] & object> = {}) => ({
+    status: 'running',
+    baseUrl: 'http://127.0.0.1:32123',
+    containerName: 'devflow-sbx-node_1',
+    provisionStartedAt: '2026-01-01T00:00:00.000Z',
+    phase: null,
+    spec: { image: 'node:22', containerPort: 3000, cpus: 4, memoryMb: 4096 },
+    ...overrides,
+  });
+
+  it('shows the configured facts + engine default limits before deploy', () => {
+    const facts = deploymentFactsOf({
+      node: node({ status: 'pending', config: { image: 'node:20', app_port: 5173, run_command: 'npm run dev -- --host' } }),
+      facts: emptyFacts,
+      sandbox: null,
+    });
+    expect(facts).toMatchObject({
+      deployed: false,
+      urlLive: false,
+      url: null,
+      image: 'node:20',
+      container: null,
+      containerPort: 5173,
+      cpus: 2,
+      memoryMb: 2048,
+      runCommand: 'npm run dev -- --host',
+      startedAt: null,
+    });
+  });
+
+  it('prefers the snapshot spec + live URL while running', () => {
+    const facts = deploymentFactsOf({
+      node: node({ config: { image: 'node:20', app_port: 5173 } }),
+      facts: emptyFacts,
+      sandbox: source(),
+    });
+    expect(facts).toMatchObject({
+      deployed: true,
+      urlLive: true,
+      url: 'http://127.0.0.1:32123',
+      image: 'node:22',
+      container: 'devflow-sbx-node_1',
+      containerPort: 3000,
+      cpus: 4,
+      memoryMb: 4096,
+      runCommand: 'npm run dev',
+      startedAt: '2026-01-01T00:00:00.000Z',
+    });
+  });
+
+  it('reads the URL as history after teardown (output fallback, never live)', () => {
+    const facts = deploymentFactsOf({
+      node: node({ status: 'done', output: { passed: true, baseUrl: 'http://127.0.0.1:31999' } }),
+      facts: emptyFacts,
+      sandbox: source({ status: 'done', baseUrl: null }),
+    });
+    expect(facts.url).toBe('http://127.0.0.1:31999');
+    expect(facts.urlLive).toBe(false);
+    expect(facts.deployed).toBe(true);
   });
 });

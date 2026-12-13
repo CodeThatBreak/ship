@@ -30,10 +30,13 @@ import {
   type SandboxPhase,
   type VerifyMode,
 } from '../constants/verify';
+import { SANDBOX_CPUS_DEFAULT, SANDBOX_MEMORY_MB_DEFAULT, SANDBOX_STATUS } from '../constants/sandbox';
 import type {
   AgentFinding,
+  DeploymentFacts,
   HealthWindow,
   RunStep,
+  SandboxDeploymentSource,
   SandboxFacts,
   VerifyAttemptRow,
   VerifyProgressMeta,
@@ -591,6 +594,43 @@ export const parseAgentVerdictContent = (content: string): { summary: string; fi
     ? p.findings.map(findingOf).filter((f): f is AgentFinding => f != null)
     : [];
   return { summary, findings };
+};
+
+/** The deployment card's facts: the allocated sandbox resolved snapshot-first
+ *  (the row's persisted spec + live status — the truth once a row exists),
+ *  then the run's lifecycle facts (which survive the snapshot poll being off
+ *  and outlive teardown), then the node's configured facts + the engine's
+ *  default limits (the pre-deploy "will deploy as" values). `sandbox` is
+ *  null while the panel is not polling (pending nodes). */
+export const deploymentFactsOf = (args: {
+  node: Node;
+  facts: SandboxFacts;
+  sandbox: SandboxDeploymentSource | null;
+}): DeploymentFacts => {
+  const { node, facts, sandbox } = args;
+  const cfg = (node.config ?? {}) as Record<string, unknown>;
+  const outputBaseUrl =
+    node.output != null && typeof node.output.baseUrl === 'string' ? node.output.baseUrl : null;
+  const url = sandbox?.baseUrl ?? facts.baseUrl ?? outputBaseUrl;
+  const deployed =
+    sandbox != null && sandbox.status != null
+      ? true
+      : facts.provisionedAt != null || facts.baseUrl != null;
+  return {
+    deployed,
+    // reachable only while the row says the app answered healthy — after
+    // teardown the URL is history (the output's `baseUrl` at verify time)
+    urlLive: sandbox?.status === SANDBOX_STATUS.RUNNING && sandbox.baseUrl != null,
+    url,
+    image: sandbox?.spec?.image ?? facts.image ?? stringOf(cfg.image),
+    container: sandbox?.containerName ?? facts.container,
+    containerPort: sandbox?.spec?.containerPort ?? numberOrNull(cfg.app_port),
+    cpus: sandbox?.spec?.cpus ?? SANDBOX_CPUS_DEFAULT,
+    memoryMb: sandbox?.spec?.memoryMb ?? SANDBOX_MEMORY_MB_DEFAULT,
+    runCommand: stringOf(cfg.run_command) ?? 'npm run dev',
+    phase: sandbox?.phase ?? null,
+    startedAt: sandbox?.provisionStartedAt ?? facts.provisionedAt,
+  };
 };
 
 /** The newest `verify_report` artifact id — null until one exists. */

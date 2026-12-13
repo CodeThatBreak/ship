@@ -22,7 +22,11 @@ import type { ManualRunHost } from './types/manualRunHost';
  * Must never: run the plan node manually (its input paths are the chat rail
  * and the trigger-materialized auto start — `PlanTriggerPlanner`), start a
  * node whose joins are unsatisfied, or bypass the post-terminal dispatch —
- * the manual path must mirror the engine's auto start exactly.
+ * the manual path must mirror the engine's auto start exactly. The joins
+ * check runs BEFORE the claim (a typed `joins_unsatisfied` skip leaves the
+ * node pending/untouched — claiming first and failing in the background
+ * would fail a node whose only fault was an early click); the in-task
+ * re-check stays as the race-window invariant.
  */
 export class FlowManualRunService {
   constructor(private readonly host: ManualRunHost) {}
@@ -39,6 +43,13 @@ export class FlowManualRunService {
     const row = await db.prisma.node.findFirst({ where: { flowId, nodeKey } });
     const node = row ? parseRow(NodeRow, row, `node ${nodeKey} for flow ${flowId}`) : null;
     if (!node) throw new NotFoundError('node', nodeKey);
+    // joins pre-claim: an early manual start (e.g. a panel Deploy button on a
+    // still-blocked node) skips typed and leaves the node untouched — the
+    // claim must not win first and strand the node failed behind it
+    const graphSoFar = await this.host.graph(flowId);
+    if (graphSoFar && !(await this.host.joinSatisfied(flowId, graphSoFar, nodeKey))) {
+      return { started: false, skipped: true, reason: 'joins_unsatisfied' };
+    }
     // the status read only SELECTS the claim key — the claim's from-set still
     // decides (a racer that claimed first loses atomically and emits the
     // typed skip event; the old status pre-read throw is gone, step 06).

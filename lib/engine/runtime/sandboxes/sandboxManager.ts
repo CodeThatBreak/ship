@@ -21,6 +21,7 @@ import type {
   SandboxHandle,
   SandboxPhaseTracker,
   SandboxSnapshot,
+  SandboxSnapshotSpec,
   SandboxSpec,
 } from './types/sandboxTypes';
 
@@ -273,6 +274,8 @@ export class SandboxManager {
         destroyedAt: null,
         phase: null,
         phases: null,
+        containerName: null,
+        spec: null,
       };
     }
     const logs = this.isActive(row) ? await this.tryLogs(row.handle, tail) : null;
@@ -285,6 +288,21 @@ export class SandboxManager {
       destroyedAt: row.destroyedAt,
       phase: row.phase,
       phases: row.phases,
+      containerName: row.handle,
+      spec: this.snapshotSpec(row.spec),
+    };
+  }
+
+  /** The deployment card's allocated-limits subset of the persisted spec
+   *  snapshot — each field narrowed defensively (legacy rows may omit keys);
+   *  a field the snapshot never carried reads null, never a guessed default. */
+  private snapshotSpec(spec: Record<string, unknown> | null): SandboxSnapshotSpec {
+    if (spec == null) return { image: null, containerPort: null, cpus: null, memoryMb: null };
+    return {
+      image: typeof spec.image === 'string' && spec.image.length > 0 ? spec.image : null,
+      containerPort: typeof spec.containerPort === 'number' ? spec.containerPort : null,
+      cpus: typeof spec.cpus === 'number' ? spec.cpus : null,
+      memoryMb: typeof spec.memoryMb === 'number' ? spec.memoryMb : null,
     };
   }
 

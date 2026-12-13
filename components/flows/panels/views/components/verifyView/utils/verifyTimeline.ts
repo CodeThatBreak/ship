@@ -14,7 +14,6 @@ import { FLOW_EVENT_TYPE } from '@/constants/events';
 import { FLOW_STATUS, isTerminalFlowStatus } from '@/constants/flow';
 import type { Node } from '@/types/flow';
 import type {
-  LiveLogsState,
   TimelineActivity,
   TimelineBodySection,
 } from '@/components/flows/panels/components/activityRow/types/activityRow';
@@ -53,8 +52,6 @@ import {
 export type TimelineArgs = {
   node: Node;
   nodeEvents: FeedEvent[];
-  /** the live container-output poll — null when the panel is not polling */
-  liveLogs: LiveLogsState | null;
 };
 
 // ── small helpers ────────────────────────────────────────────────────────────
@@ -102,11 +99,7 @@ const configFactsOf = (node: Node): VerifyConfigFacts => {
 
 // ── per-step activity builders ───────────────────────────────────────────────
 
-const bringUpActivitiesOf = (
-  facts: SandboxFacts,
-  cfg: VerifyConfigFacts,
-  liveLogs: LiveLogsState | null
-): TimelineActivity[] => {
+const bringUpActivitiesOf = (facts: SandboxFacts, cfg: VerifyConfigFacts): TimelineActivity[] => {
   const activities: TimelineActivity[] = [
     { id: 'image', kind: 'image', label: 'Image', detail: facts.image },
     { id: 'container', kind: 'container', label: 'Container', detail: facts.container },
@@ -130,20 +123,8 @@ const bringUpActivitiesOf = (
       detail: clockTimeOf(facts.phaseStarts[phase] as string),
     });
   }
-  // the container's output streams while it is alive (provisioning + running
-  // rows) — the bring-up's install/boot logs are the "what is it doing" answer.
-  // Gated on the sandbox row existing: while the worktree ensure runs there is
-  // no container, and a "not being polled" terminal here would read as the
-  // sandbox having started.
-  if (liveLogs != null && liveLogs.status != null) {
-    activities.push({
-      id: 'container-output',
-      kind: 'terminal',
-      label: 'Container output',
-      detail: 'docker logs · live',
-      stream: true,
-    });
-  }
+  // the container's live output streams in the panel's inline Container logs
+  // section (VerifyLogsSection) — one log surface, not two
   return activities;
 };
 
@@ -338,10 +319,8 @@ const worktreeStepOf = (node: Node, nodeEvents: FeedEvent[]): TimelineStep => {
 const statusesOf = (steps: RunStep[]): Map<VerifyStepId, RunStepStatus> =>
   new Map(steps.map(s => [s.id, s.status]));
 
-/** The run's full timeline model. `liveLogs` non-null means the panel is
- *  polling the sandbox snapshot — the bring-up step then carries the live
- *  container-output row. */
-export const timelineStepsOf = ({ node, nodeEvents, liveLogs }: TimelineArgs): TimelineStep[] => {
+/** The run's full timeline model. */
+export const timelineStepsOf = ({ node, nodeEvents }: TimelineArgs): TimelineStep[] => {
   const statuses = statusesOf(runStepsOf({ node, nodeEvents }));
   const facts = sandboxFactsOf(nodeEvents);
   const attempts = verifyAttemptsOf(nodeEvents);
@@ -361,7 +340,7 @@ export const timelineStepsOf = ({ node, nodeEvents, liveLogs }: TimelineArgs): T
         ? new Date(facts.readyAt).getTime() - new Date(facts.provisionedAt).getTime()
         : null,
     liveDurationSince: provisioningStatus === 'active' ? facts.provisionedAt : null,
-    activities: bringUpActivitiesOf(facts, cfg, liveLogs),
+    activities: bringUpActivitiesOf(facts, cfg),
   };
 
   const verifyingStatus = statuses.get(VERIFY_STEP.VERIFYING) ?? 'pending';

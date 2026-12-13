@@ -19,7 +19,10 @@ export type TriggerResult =
   | {
       readonly started: false;
       readonly skipped: true;
-      readonly reason: 'skipped_duplicate_trigger';
+      /** `skipped_duplicate_trigger` = the atomic claim was lost;
+       *  `joins_unsatisfied` = a manual start arrived before the node's
+       *  upstream joins finished (rejected pre-claim, node untouched) */
+      readonly reason: 'skipped_duplicate_trigger' | 'joins_unsatisfied';
     };
 
 /** The parameters the claim door takes: the trigger kind's declared

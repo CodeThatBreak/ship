@@ -71,14 +71,27 @@ export interface SandboxBinding {
   reused: boolean;
 }
 
-/** What the UI's sandbox log-drawer read returns (SandboxManager.describeNode):
- *  the row's status + base URL and, while the container exists, its log tail.
+/** The allocated-limits subset of the row's persisted spec snapshot the UI's
+ *  deployment card renders — parsed defensively from the JSONB `spec` column
+ *  (`SandboxRow.spec`): each field null when the snapshot omits it (legacy
+ *  rows), so the card can fall back to the node's configured facts. */
+export interface SandboxSnapshotSpec {
+  image: string | null;
+  containerPort: number | null;
+  cpus: number | null;
+  memoryMb: number | null;
+}
+
+/** What the UI's sandbox reads return (SandboxManager.describeNode): the
+ *  row's status + base URL and, while the container exists, its log tail.
  *  Null status = the node has no sandbox row at all; null logs for an active
  *  row = the container could not be read (e.g. a destroy won the race).
  *  `provisionStartedAt`/`readyAt`/`destroyedAt` are the row's lifecycle
  *  timing stamps (ISO 8601) — null on legacy rows or an absent row.
  *  `phase` is the provisioning step RUNNING RIGHT NOW (null once running /
- *  terminal); `phases` maps completed steps to their EventTiming. */
+ *  terminal); `phases` maps completed steps to their EventTiming.
+ *  `containerName` is the row's docker handle; `spec` is the allocated
+ *  limits snapshot (null with no row). */
 export interface SandboxSnapshot {
   status: string | null;
   baseUrl: string | null;
@@ -88,4 +101,6 @@ export interface SandboxSnapshot {
   destroyedAt: string | null;
   phase: string | null;
   phases: Record<string, { startedAt: string; finishedAt: string; durationMs: number | null }> | null;
+  containerName: string | null;
+  spec: SandboxSnapshotSpec | null;
 }
