@@ -21,9 +21,9 @@ The Jira task provider fetches issues for the live task feed; the Jira integrati
 
 ## Acceptance criteria
 
-- [ ] More than 50 matching issues are either all fetched or visibly marked truncated.
-- [ ] A rate-limited Jira is retried with backoff.
-- [ ] A deleted instance id returns 404, not 500.
+- [x] More than 50 matching issues are either all fetched or visibly marked truncated.
+- [x] A rate-limited Jira is retried with backoff.
+- [x] A deleted instance id returns 404, not 500.
 
 ## Tests
 

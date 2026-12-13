@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { NotFoundError, toErrorResponse } from '../../errors';
 import type { JiraInstanceMeta } from '../../db/stores/jiraInstanceStore';
 import type { JiraInstanceStore } from '../../db/stores/storeExports';
 
@@ -64,5 +65,13 @@ describe('JiraService', () => {
 
     await svc.updateInstance('jri_1', {});
     expect(store.update).toHaveBeenLastCalledWith('jri_1', {}, existing);
+  });
+
+  it('throws NotFoundError (mapped to 404) when updating a deleted instance', async () => {
+    const store = makeStore([]);
+    const svc = new JiraService(store as unknown as JiraInstanceStore);
+    const err = await svc.updateInstance('missing', {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NotFoundError);
+    expect(toErrorResponse(err).status).toBe(404);
   });
 });

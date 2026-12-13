@@ -1,7 +1,13 @@
 import 'server-only';
 
 import type { Task } from '../../db/rows';
-import type { LiveTask, LiveTaskFilters, TaskField, TaskInstanceStore } from './types/taskProvider';
+import type {
+  LiveTask,
+  LiveTaskFetchResult,
+  LiveTaskFilters,
+  TaskField,
+  TaskInstanceStore,
+} from './types/taskProvider';
 
 /**
  * A task type — the integration that acquires tasks (Jira, Linear, …).
@@ -30,7 +36,7 @@ export abstract class TaskProvider {
    * from the provider's API (never the DB, never stored). Results are cached
    * by the /api/tasks/live route.
    */
-  abstract liveFetch(filters?: LiveTaskFilters): Promise<LiveTask[]>;
+  abstract liveFetch(filters?: LiveTaskFilters): Promise<LiveTaskFetchResult>;
 
   /**
    * Write one live task into the `tasks` table (idempotent on `key`). Only

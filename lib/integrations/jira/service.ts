@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { ConflictError, ValidationError } from '../../errors';
+import { ConflictError, NotFoundError, ValidationError } from '../../errors';
 import { baseUrlOverrideRequiresToken } from '../instanceCredentialPolicy';
 import { truncateUpstreamBody } from '../../engine/ports/utils/upstreamErrorText';
 import type { JiraInstanceStore, JiraInstanceMeta } from '../../db/stores/jiraInstanceStore';
@@ -8,6 +8,7 @@ import { type JiraInstance } from '../../db/rows';
 import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
 import { jiraAuthHeaders, jiraAuthModeForInstance, jiraMyselfPath, type JiraAuthMode } from './apiProfile';
 import { JIRA_HTTP_TIMEOUT_MS } from './constants';
+import { fetchJiraWithRetry } from './fetchWithRetry';
 
 export type { JiraInstance } from '../../db/rows';
 
@@ -18,7 +19,7 @@ const tryMyself = async (
   mode: JiraAuthMode,
   headers: HeadersInit
 ): Promise<{ ok: boolean; detail: string; mode?: JiraAuthMode }> => {
-  const res = await fetch(`${baseUrl.replace(/\/+$/, '')}${jiraMyselfPath(mode)}`, {
+  const res = await fetchJiraWithRetry(`${baseUrl.replace(/\/+$/, '')}${jiraMyselfPath(mode)}`, {
     headers,
     signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
   });
@@ -83,7 +84,7 @@ export class JiraService {
     }
   ): Promise<void> {
     const existing = await this.getInstance(id);
-    if (!existing) throw new Error(`jira instance not found: ${id}`);
+    if (!existing) throw new NotFoundError('task instance', id);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
       throw new ValidationError('token is required when overriding baseUrl');
     }
