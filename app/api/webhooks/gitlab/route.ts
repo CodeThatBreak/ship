@@ -4,7 +4,10 @@ import { gitHostRegistry } from '../../../../lib/engine/ports/gitHost';
 import { JobQueue } from '@/lib/engine/runtime/jobs/jobQueue';
 import { WebhookDeliveryHandler } from '@/lib/engine/runtime/jobs/webhookDeliveryHandler';
 import { JOB_KIND } from '@/lib/engine/runtime/jobs/constants/jobVocabulary';
-import { gitlabDeliveryDedupKey } from '@/lib/engine/runtime/jobs/utils/jobDedupKeys';
+import {
+  gitlabDeliveryDedupKey,
+  gitlabSyntheticDeliveryDedupKey,
+} from '@/lib/engine/runtime/jobs/utils/jobDedupKeys';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
@@ -22,7 +25,10 @@ export const runtime = 'nodejs';
  * queue (step 03): a delivery carrying `X-Gitlab-Event-UUID` is enqueued
  * write-ahead (dedup key `gitlab:<uuid>`), claimed, dispatched, and marked
  * done; a retry with the same UUID answers `{ok, dedup: true}` instead of
- * re-ingesting.
+ * re-ingesting. Deliveries WITHOUT the UUID header (older GitLab / custom
+ * proxies) take the same journaled path with a synthetic content-hash key
+ * (`gitlab:synthetic-<sha256(body)>`) — never an un-journaled dispatch whose
+ * 500 would invite a duplicate-ingesting redelivery.
  */
 export const POST = async (req: Request) => {
   // first-use startup warning (the old instrumentation bootstrap's duty)
@@ -40,16 +46,12 @@ export const POST = async (req: Request) => {
   if (!event) return NextResponse.json({ ok: true });
 
   const eventUuid = req.headers.get('x-gitlab-event-uuid')?.trim();
-  if (!eventUuid) {
-    // no UUID header (older GitLab / custom proxies) — dispatch directly
-    await dispatchDirect(payload);
-    return NextResponse.json({ ok: true });
-  }
+  const dedupKey = eventUuid ? gitlabDeliveryDedupKey(eventUuid) : gitlabSyntheticDeliveryDedupKey(payload);
 
   const jobs = new JobQueue();
   const { id: jobId, deduplicated } = await jobs.enqueue({
     kind: JOB_KIND.WEBHOOK_DELIVERY,
-    dedupKey: gitlabDeliveryDedupKey(eventUuid),
+    dedupKey,
     payload: { source: 'gitlab', body: payload },
   });
   if (deduplicated) return NextResponse.json({ ok: true, dedup: true });
@@ -70,16 +72,5 @@ export const POST = async (req: Request) => {
     // feed — `jobs.fail` terminal-fails at JOB_LIMITS.MAX_ATTEMPTS and emits a
     // typed `error` event on the flow (kind + error in the message).
     return NextResponse.json({ ok: true, delivery });
-  }
-};
-
-/** Direct (un-journaled) dispatch for deliveries without an event UUID. */
-const dispatchDirect = async (payload: unknown): Promise<void> => {
-  const host = gitHostRegistry.maybe('gitlab');
-  if (!host) throw new Error('no gitlab host registered');
-  const event = host.parseWebhook(payload);
-  if (event) {
-    const { flowEngine } = await import('@/lib/engine/flowEngine');
-    await flowEngine.handleHostEvent(event);
   }
 };

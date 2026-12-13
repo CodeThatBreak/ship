@@ -101,6 +101,9 @@ export class WorktreeSetup {
     if (!fs.existsSync(path.join(hub, '.git'))) {
       return done({ ok: false, error: `${hub} is not a git checkout (no .git)`, actions: [] });
     }
+    if (input.signal?.aborted) {
+      return done({ ok: false, error: 'probe cancelled before worktree creation', actions: [] });
+    }
     const baseDir = input.baseDir ? path.resolve(input.baseDir) : null;
     if (!baseDir) return done({ ok: false, error: 'probe workspace dir is not configured', actions: [] });
     // the workspace root may not exist yet on a fresh install — create it (the
@@ -137,6 +140,7 @@ export class WorktreeSetup {
         sharedDirs: depPolicies.parsePathList(overrides.sharedDirs),
         setupCommand: overrides.setupCommand ?? null,
         onEvent: emit,
+        signal: input.signal,
       });
       actions.push(...setup.actions);
       if (!setup.ok) {

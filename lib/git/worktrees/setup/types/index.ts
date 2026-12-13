@@ -70,6 +70,11 @@ export interface WorktreeSetupProbeInput {
   addTimeoutMs?: number;
   /** live progress (each setup step, worktree create and cleanup) — streamed to the form */
   onEvent?: (message: string) => void;
+  /** when aborted, the setup pipeline's steps are stopped (commands killed,
+   *  copies abandoned) and no further steps run; the throwaway worktree is
+   *  still removed. `createWorktree` itself takes no signal — its own
+   *  timeout bounds it. */
+  signal?: AbortSignal;
 }
 
 /** Ambient facts every step needs (resolved once by WorktreeSetup.run). */

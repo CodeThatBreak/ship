@@ -29,10 +29,10 @@ Route handlers own request-scoped resources (streams, stores, hooks). Services o
 
 ## Acceptance criteria
 
-- [ ] Client disconnect does not produce an unhandled rejection and stops the probe.
-- [ ] Corrupt comment JSON is reported, not silently rendered.
-- [ ] A failed template delete cannot break its webhook.
-- [ ] A redelivered GitLab event without a UUID is not processed twice.
+- [x] Client disconnect does not produce an unhandled rejection and stops the probe.
+- [x] Corrupt comment JSON is reported, not silently rendered.
+- [x] A failed template delete cannot break its webhook.
+- [x] A redelivered GitLab event without a UUID is not processed twice.
 
 ## Tests
 

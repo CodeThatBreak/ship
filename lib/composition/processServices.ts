@@ -42,3 +42,18 @@ export const pinnedProcessService = <T>(key: string, create: () => T): T => {
   if (globalSlots[sym] == null) globalSlots[sym] = create();
   return globalSlots[sym] as T;
 };
+
+/**
+ * The writer-lock first-seen tracker behind `GET /api/health`'s `since`
+ * diagnostic: when this process first observed the worker's advisory lock
+ * held. Genuinely process-bound (pg_locks records no acquisition time), so
+ * it lives here rather than as route module state that resets per HMR /
+ * module graph. Diagnostic only — never correctness state.
+ */
+export interface WriterLockTracker {
+  firstSeenHeld: number | null;
+}
+
+export const writerLockTracker: WriterLockTracker = pinnedProcessService<WriterLockTracker>('writerLockTracker', () => ({
+  firstSeenHeld: null,
+}));

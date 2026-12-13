@@ -197,6 +197,32 @@ export const CommentRow = z.object({
 });
 export type CommentRow = z.infer<typeof CommentRow>;
 
+/**
+ * The persisted `comments.raw` payload: the full normalized `HostComment`
+ * the ingestor serialized at write time (`commentStore.ingest`). Rows
+ * written by `recordAgentReply` carry `raw = null` instead — those decode
+ * from the row's own columns. A non-null `raw` that does not match this
+ * schema is corruption and fails loudly (`RowDecodeError`), never a
+ * swallowed `{}`.
+ */
+export const CommentRawPayload = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  body: z.string(),
+  author: z.string(),
+  resolvable: z.boolean(),
+  // GitLab returns `resolved: null` for notes on non-resolvable threads; the
+  // host payload is written straight from the API response, so null is a
+  // legitimate value meaning "not resolved" — not corruption. Anything else
+  // non-boolean still fails loudly.
+  resolved: z.boolean().nullish(),
+  system: z.boolean(),
+  path: z.string().nullish(),
+  line: z.number().nullish(),
+  createdAt: z.string(),
+});
+export type CommentRawPayload = z.infer<typeof CommentRawPayload>;
+
 // ── messages ─────────────────────────────────────────────────────────────────
 export const MessageRow = z.object({
   id: z.string(),

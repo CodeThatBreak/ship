@@ -1,5 +1,7 @@
 import 'server-only';
 
+import crypto from 'node:crypto';
+
 /**
  * Dedup keys for the `jobs` table's write-ahead idempotency (Invariant 7).
  * A retried delivery or a re-swept schedule fire re-enqueues into the SAME
@@ -12,6 +14,15 @@ export const hookDeliveryDedupKey = (hookId: string, webhookId: string): string 
 
 /** A GitLab webhook delivery: one dispatch per `X-Gitlab-Event-UUID`. */
 export const gitlabDeliveryDedupKey = (eventUuid: string): string => `gitlab:${eventUuid}`;
+
+/**
+ * A GitLab delivery WITHOUT an `X-Gitlab-Event-UUID` header (older GitLab /
+ * custom proxies): one dispatch per exact parsed body. A redelivery carries
+ * byte-identical JSON, so its content hash collides with the live job row
+ * and dedups instead of dispatching twice.
+ */
+export const gitlabSyntheticDeliveryDedupKey = (payload: unknown): string =>
+  `gitlab:synthetic-${crypto.createHash('sha256').update(JSON.stringify(payload) ?? 'null').digest('hex')}`;
 
 /** A template schedule fire: one job per (template, due instant). */
 export const scheduleFireDedupKey = (templateId: string, fireAtMs: number): string =>
