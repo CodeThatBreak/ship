@@ -10,7 +10,7 @@ This directory breaks the audit into small, independently actionable tasks. Ever
 2. Read only that task file plus the files it names.
 3. Implement, then run `npm run typecheck`, `npm run lint`, and the tests listed in the task.
 4. Before opening a PR run `npm run check` (and `npm run build` where the task touches routes).
-5. Tick the acceptance criteria in the task file and update the status table below.
+5. Tick the acceptance criteria in the task file once they are verified against the code (not just the commit message).
 
 Partly runtime-dependent findings are marked *needs confirmation* in the task; confirm with a repro before changing behavior.
 

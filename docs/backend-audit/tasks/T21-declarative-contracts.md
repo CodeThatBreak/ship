@@ -25,9 +25,9 @@ Declarative kinds (`decision`, `http`, `script`) compile their output contract f
 
 ## Acceptance criteria
 
-- [ ] Instance-added `pass`/`response_map`/`output_schema` are honored by validation.
-- [ ] A lost decision race does not claim a branch was chosen or release the wrong edges.
-- [ ] Duplicate labels and reserved pass keys fail validation at save time.
+- [x] Instance-added `pass`/`response_map`/`output_schema` are honored by validation.
+- [x] A lost decision race does not claim a branch was chosen or release the wrong edges.
+- [x] Duplicate labels and reserved pass keys fail validation at save time.
 
 ## Tests
 

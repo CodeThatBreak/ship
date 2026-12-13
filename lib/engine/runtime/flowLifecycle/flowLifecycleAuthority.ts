@@ -5,18 +5,7 @@ import { db } from '../../../db/app';
 import type { Database, QueryExecutor } from '../../../db/database';
 import { sqlMarks } from '../transitions/utils/transitionLookup';
 import { LIVE_JOB_STATUSES, QUIESCENCE_BLOCKING_NODE_STATUSES } from './constants/flowLifecycle';
-
-/**
- * The conditional pending fence's read (T07): true when the flow holds a
- * startable `pending` node (trigger auto, or debounced-comments) whose join
- * is already satisfied — work the engine can start right now, stranded by a
- * lost advance/start. Injected from composition (the engine's staging
- * cluster owns join evaluation); absent ⇒ the status fence alone decides
- * (bare-authority unit constructions keep the pre-T07 behavior).
- */
-export interface StartablePendingCheck {
-  hasStartablePendingNode(flowId: string): Promise<boolean>;
-}
+import type { StartablePendingCheck } from './types/startablePendingCheck';
 
 /**
  * FlowLifecycleAuthority — the flow-row status writer (flow-lifecycle plan

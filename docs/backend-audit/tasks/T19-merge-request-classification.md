@@ -22,9 +22,9 @@ When creating an MR, `MergeRequestService.create` pushes the branch and classifi
 
 ## Acceptance criteria
 
-- [ ] `failed to push some refs` alone never selects the commit-fix path.
-- [ ] Permission denied and non-fast-forward are classified distinctly.
-- [ ] Infra failures requeue instead of failing the build.
+- [x] `failed to push some refs` alone never selects the commit-fix path.
+- [x] Permission denied and non-fast-forward are classified distinctly.
+- [x] Infra failures requeue instead of failing the build.
 
 ## Tests
 
