@@ -2,6 +2,7 @@ import 'server-only';
 
 import { FLOW_STATUS } from '@/constants/flow';
 import { db } from '../../db/app';
+import { engineParts } from '../../composition/container';
 import { ConflictError, NotFoundError } from '../../errors';
 import { NODE_STATUS } from '../constants/nodeStatus';
 import { CancelHandler } from '../runtime/jobs/cancelHandler';
@@ -24,14 +25,20 @@ import type { FinishHost } from './types/finishHost';
  *     the window between the check and the stamp lands on a terminal flow —
  *     the Stage 1.3 heal pass re-opens it within one tick (INV-F4 backstop).
  *  2. Refuse a terminal flow — a second finish is a typed conflict.
- *  3. Cascade-cancel the held nodes (`waiting`/`awaiting_approval`/`approved`)
- *     through the EXISTING cancel journal — `JOB_KIND.CANCEL` +
- *     `cancelDedupKey` + claim-by-id + `CancelHandler` + complete, exactly as
- *     FlowCancelService runs it per node. Best-effort over a settling flow: a
- *     node that vanished or left the held set since the read is skipped
- *     silently, and the handler no-ops for `approved` (outside the `cancel`
- *     transition's from-set) — the journal stays uniform so the crash window
- *     is still closed by the claim.
+ *  3. Cascade-cancel the held nodes (`waiting`/`awaiting_approval`/`approved`).
+ *     `waiting`/`awaiting_approval` go through the EXISTING cancel journal —
+ *     `JOB_KIND.CANCEL` + `cancelDedupKey` + claim-by-id + `CancelHandler` +
+ *     complete, exactly as FlowCancelService runs it per node; the journal
+ *     closes the crash window via the claim. An `approved` node is outside
+ *     the `cancel` transition's from-set (the handler no-ops for it), so it
+ *     instead takes the declared `finishApproved` forced terminal
+ *     (`approved -> done`, T09) through the transition authority in the same
+ *     best-effort pass — a single CAS, so no journal is needed to close its
+ *     crash window. Best-effort over a settling flow: a node that vanished
+ *     or left the held set since the read is skipped silently. Without the
+ *     forced terminal the verdict below would stamp the flow terminal over
+ *     a blocking `approved` node and the heal pass would re-open it within
+ *     one tick, making Finish a no-op exactly where it is needed.
  *  4. Forced completion CAS — the ONE place the `CASE WHEN` verdict stamp may
  *     live (decision 3: the reconciler only ever auto-writes `done`; decision
  *     4: `failed` at flow level is exclusively the manual verdict). Safe
@@ -98,12 +105,19 @@ export class FlowFinishService {
     await this.host.emitLifecycle(flowId, null, FLOW_FINISHED_EVENT, { verdict });
   }
 
-  /** One held node's cancel, journaled exactly as FlowCancelService runs it — minus the upfront status guard (the pass is best-effort over a settling flow: a node that left the held set is skipped, the handler no-ops for `approved`). */
+  /** One held node's settle, journaled exactly as FlowCancelService runs its cancel — minus the upfront status guard (the pass is best-effort over a settling flow: a node that left the held set is skipped). An `approved` node takes the finish-only forced terminal instead of the cancel journal (T09, step 3 above) — keep that branch here, outside the journal envelope, so the shared cancel path stays finish-agnostic. */
   private readonly cancelHeldNode = async (flowId: string, nodeKey: string): Promise<void> => {
     // re-check at journal time — skip silently when the node vanished or
     // already settled past the held set
     const node = await db.prisma.node.findFirst({ where: { flowId, nodeKey }, select: { status: true } });
     if (!node || !FINISH_HELD_NODE_STATUS_SET.has(node.status)) return;
+    if (node.status === NODE_STATUS.APPROVED) {
+      // declared forced terminal (approved -> done with the finished
+      // reason via the transition feed) — best-effort like the journal
+      // path: a node that raced out of `approved` simply misses the CAS
+      await engineParts.transitions.apply(flowId, nodeKey, 'finishApproved');
+      return;
+    }
     // write the intent first; whoever wins the claim finalizes — a crash
     // between claim and finalize leaves the job for the sweep's re-claim
     const jobs = new JobQueue();
@@ -118,8 +132,8 @@ export class FlowFinishService {
     if (!job) return; // the sweep (or a concurrent cancel) owns the finalize
     await jobs.runWithLeaseHeartbeat(job, () => new CancelHandler().handle(job)); // a throw surfaces here; the claim's lease expiry re-claims the job
     // `complete` frees the dedup key in the same statement — including the
-    // handler's no-op path (an `approved` node — outside the `cancel`
-    // from-set), so a later cancel of the node stays enqueueable (T04)
+    // handler's no-op path (a node that raced out of the cancel from-set),
+    // so a later cancel of the node stays enqueueable (T04)
     await jobs.complete(jobId, job.attempts);
   };
 }

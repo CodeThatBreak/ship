@@ -5,9 +5,12 @@
  *  - Refusals: any `running` node is a typed ConflictError ("stop the run
  *    first", flow row untouched) and a terminal flow refuses a second finish
  *    (a typed conflict, not a silent no-op).
- *  - Cascade: held nodes (`waiting`/`awaiting_approval`/`approved`) are
- *    cancelled through the existing cancel journal — the abandoned listener
- *    lands `failed`, a `pending` node stays untouched.
+ *  - Cascade: held nodes (`waiting`/`awaiting_approval`) are cancelled
+ *    through the existing cancel journal — the abandoned listener lands
+ *    `failed`, a `pending` node stays untouched. An `approved` node takes
+ *    the declared `finishApproved` forced terminal (`approved -> done`,
+ *    T09) so the flow stays terminal instead of being re-opened by the
+ *    heal pass over the blocking `approved` status.
  *  - Verdict (locked decision 4): `failed` when failed nodes exist at close
  *    time — a cancelled listener IS a failed node — else `done`.
  *  - The action route accepts `{ action: 'finish' }`.
@@ -28,6 +31,8 @@ const { FLOW_ACTION, FLOW_STATUS } = await import('@/constants/flow');
 const { ConflictError } = await import('@/lib/errors');
 const { testGet } = await import('@/tests/helpers/rawTestDb');
 const { FLOW_FINISHED_EVENT } = await import('@/lib/engine/flow/constants/flowFinish');
+const { FLOW_REOPENED_EVENT } = await import('@/lib/engine/runtime/flowLifecycle/constants/flowLifecycle');
+const { Reconciler } = await import('@/lib/engine/runtime/reconcile/reconciler');
 const { POST } = await import('@/app/api/flows/[id]/action/route');
 
 const harness = new FlowHarness({ db, flowEngine, templateStore });
@@ -97,6 +102,36 @@ describe('FlowFinishService cascade', () => {
       flowId
     );
     expect(job?.status).toBe('done');
+  });
+
+  test('an approved plan node is force-finished to done and the next reconcile does not re-open the flow (T09)', async () => {
+    const flowId = await harness.seedInlineFlow(
+      [
+        { key: 'plan', def: 'nt_plan', trigger: { type: 'manual' } },
+        { key: 'build', def: 'nt_build', trigger: { type: 'manual' } },
+      ],
+      []
+    );
+    await harness.setNodeForFixture(flowId, 'plan', 'approved');
+
+    await flowEngine.finish(flowId);
+
+    // the declared forced terminal landed the approved node on the success
+    // terminal, consistent with the done verdict (no failed nodes at close)
+    expect(await harness.nodeStatus(flowId, 'plan')).toBe('done');
+    expect(await harness.nodeStatus(flowId, 'build')).toBe('pending');
+    expect(await flowStatusOf(flowId)).toBe('done');
+    // the forced terminal announced its finished reason on the feed
+    const nodeEvents = await harness.events(flowId, { type: 'lifecycle' });
+    expect(nodeEvents.some(e => e.message === 'plan finished. Flow marked finished by a developer')).toBe(true);
+
+    // the heal pass must NOT re-open the finished flow over the (now done)
+    // node — `approved` would have been blocking, `done` is not
+    await new Reconciler().reconcileFlowLifecycle();
+    expect(await flowStatusOf(flowId)).toBe('done');
+    expect(await harness.nodeStatus(flowId, 'plan')).toBe('done');
+    const afterReconcile = await harness.events(flowId, { type: 'lifecycle' });
+    expect(afterReconcile.some(e => e.message === FLOW_REOPENED_EVENT)).toBe(false);
   });
 });
 

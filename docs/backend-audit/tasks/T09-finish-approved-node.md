@@ -26,9 +26,9 @@ Option 2 is preferred: it makes Finish do what it claims.
 
 ## Acceptance criteria
 
-- [ ] Finish on a flow holding an `approved` node leaves the flow terminal (no re-open on the next reconcile).
-- [ ] The node status is consistent with the flow verdict.
-- [ ] The behavior is documented in the service/API error message.
+- [x] Finish on a flow holding an `approved` node leaves the flow terminal (no re-open on the next reconcile).
+- [x] The node status is consistent with the flow verdict.
+- [x] The behavior is documented in the service/API error message.
 
 ## Tests
 

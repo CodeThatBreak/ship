@@ -7,8 +7,11 @@ import { NODE_STATUS, type EngineNodeStatus } from '../../constants/nodeStatus';
  * (flow-lifecycle plan §1.4): `waiting` holds an armed wait (the common
  * stale case — an abandoned event listener with a null-deadline wait),
  * `awaiting_approval`/`approved` hold for the developer or the MR chain.
- * The cancel handler no-ops for `approved` (outside the `cancel` transition's
- * from-set); the journal stays uniform anyway.
+ * `waiting`/`awaiting_approval` settle through the cancel journal; an
+ * `approved` node instead takes the declared `finishApproved` forced
+ * terminal (`approved -> done`, T09) — it is outside the `cancel` from-set,
+ * and leaving it `approved` would strand a blocking node on the terminal
+ * flow for the reconciler's heal pass to re-open.
  */
 export const FINISH_HELD_NODE_STATUSES: readonly EngineNodeStatus[] = [
   NODE_STATUS.WAITING,

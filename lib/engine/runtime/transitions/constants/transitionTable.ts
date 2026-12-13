@@ -135,6 +135,12 @@ export const TRANSITION_TABLE = {
     to: [NODE_STATUS.FAILED],
     actor: 'user',
   },
+  /** Manual Mark-finished forced terminal for an approved node (T09): an
+   *  `approved` node already passed its gate, so closing the flow lands it
+   *  on the success terminal `done` instead of stranding it in a blocking
+   *  status the heal pass would re-open the flow over. Finish-only — the
+   *  generic `cancel` transition deliberately does NOT span `approved`. */
+  finishApproved: { from: [NODE_STATUS.APPROVED], to: [NODE_STATUS.DONE], actor: 'user' },
   /** Reconciler: an orphaned run with nothing recoverable. */
   orphanFail: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'reconcile' },
   /** Reconciler: recovery declined — fail so the user can retry. */
