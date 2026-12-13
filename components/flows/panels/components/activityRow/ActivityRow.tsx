@@ -10,6 +10,7 @@ import {
   Hammer,
   HeartPulse,
   Info,
+  Loader2,
   Package,
   ShieldAlert,
   Sparkles,
@@ -135,7 +136,11 @@ const RowContent = ({
   open: boolean;
 }) => (
   <>
-    <Icon className={cn('w-3.5 h-3.5 shrink-0', a.kind === 'error' ? 'text-destructive' : 'text-muted-foreground')} aria-hidden />
+    {a.spinning ? (
+      <Loader2 className="w-3.5 h-3.5 shrink-0 animate-spin text-muted-foreground" aria-hidden />
+    ) : (
+      <Icon className={cn('w-3.5 h-3.5 shrink-0', a.kind === 'error' ? 'text-destructive' : 'text-muted-foreground')} aria-hidden />
+    )}
     <span className="shrink-0">{a.label}</span>
     {a.detail && <span className="min-w-0 truncate font-mono text-[11px] text-muted-foreground">{a.detail}</span>}
     <span className="flex-1" />

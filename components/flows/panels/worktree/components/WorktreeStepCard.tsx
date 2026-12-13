@@ -63,7 +63,7 @@ export function WorktreeStepCard({ liveLogs = null }: { liveLogs?: LiveLogsState
   const running = node.status === FLOW_STATUS.RUNNING;
   const terminal = node.status === FLOW_STATUS.FAILED || isTerminalFlowStatus(node.status);
   const status = worktreeStatusOf(facts, running, terminal, facts.readyAt != null);
-  const rows = worktreeActivitiesOf(nodeEvents);
+  const rows = worktreeActivitiesOf(nodeEvents, { terminal });
   // running and failed stages start expanded (the design's default-open rule),
   // as does a card carrying the non-fatal deps failure — the user asked to
   // see where things went wrong without hunting for a collapsed row

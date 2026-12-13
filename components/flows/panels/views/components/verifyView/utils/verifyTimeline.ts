@@ -329,7 +329,7 @@ const worktreeStepOf = (node: Node, nodeEvents: FeedEvent[]): TimelineStep => {
         ? new Date(endIso).getTime() - new Date(facts.startedAt).getTime()
         : null,
     liveDurationSince: status === 'active' ? facts.startedAt : null,
-    activities: worktreeActivitiesOf(nodeEvents),
+    activities: worktreeActivitiesOf(nodeEvents, { terminal }),
   };
 };
 

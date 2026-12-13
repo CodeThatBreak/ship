@@ -1,7 +1,7 @@
 import 'server-only';
 
 import { db, type Repo } from '../../../db/app';
-import { EVENT_CODE } from '@/constants/eventCodes';
+import { EVENT_CODE, WORKTREE_DEPS_STEP_CODES } from '@/constants/eventCodes';
 import { depPolicies } from '../../../git/depPolicy/depPolicyResolver';
 import type { RepoDepOverrides } from '../../../git/depPolicy/types';
 import { worktreeSetup } from '../../../git/worktrees/setup/worktreeSetup';
@@ -66,17 +66,18 @@ export class WorktreeDepSetup {
         onEvent: async message => {
           const log = await this.activity.lifecycle(ctx.flow.id, target.nodeId);
           // free-form setup logs — no code (the steps' state rides the
-          // `deps_step_*` codes below, never parsed out of these)
+          // per-step codes below, never parsed out of these)
           await db.emitEvent(ctx.flow.id, target.nodeId, 'log', message, log.data, undefined, log.meta);
           await this.activity.touchNode(ctx.flow.id, target.nodeId);
         },
-        // the pipeline's step lifecycle → coded events (`data.step` carries
-        // the closed SetupStepKey; the UI tracks "which step is running")
+        // the pipeline's step lifecycle → per-step coded events (the code
+        // carries the step identity; the UI tracks "which step is running")
         onStep: async event => {
-          const step = await this.activity.lifecycle(ctx.flow.id, target.nodeId, {
-            step: event.step,
-            ...(event.kind === 'finished' ? { durationMs: event.durationMs } : {}),
-          });
+          const step = await this.activity.lifecycle(
+            ctx.flow.id,
+            target.nodeId,
+            event.kind === 'finished' ? { durationMs: event.durationMs } : {}
+          );
           await db.emitEvent(
             ctx.flow.id,
             target.nodeId,
@@ -85,7 +86,7 @@ export class WorktreeDepSetup {
             step.data,
             undefined,
             {
-              code: event.kind === 'started' ? EVENT_CODE.WORKTREE_DEPS_STEP_STARTED : EVENT_CODE.WORKTREE_DEPS_STEP_FINISHED,
+              code: WORKTREE_DEPS_STEP_CODES[event.step][event.kind],
               ...step.meta,
             }
           );

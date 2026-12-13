@@ -22,11 +22,19 @@ export const EVENT_CODE = {
   WORKTREE_DEPS_STARTED: 'worktree.deps_started',
   WORKTREE_DEPS_READY: 'worktree.deps_ready',
   WORKTREE_DEPS_FAILED: 'worktree.deps_failed',
-  // the dep-setup pipeline's per-step lifecycle (`data.step` = the closed
-  // SetupStepKey — shared_dirs | config_sync | cache_copy | install |
-  // setup_command): the tracker renders "which step of the setup is running"
-  WORKTREE_DEPS_STEP_STARTED: 'worktree.deps_step_started',
-  WORKTREE_DEPS_STEP_FINISHED: 'worktree.deps_step_finished',
+  // the dep-setup pipeline's per-step lifecycle (one started/finished pair
+  // per SetupStepKey — see WORKTREE_DEPS_STEP_CODES below): the tracker
+  // renders "which step of the setup is running"
+  WORKTREE_DEPS_SHARED_DIRS_STARTED: 'worktree.deps_shared_dirs_started',
+  WORKTREE_DEPS_SHARED_DIRS_FINISHED: 'worktree.deps_shared_dirs_finished',
+  WORKTREE_DEPS_CONFIG_SYNC_STARTED: 'worktree.deps_config_sync_started',
+  WORKTREE_DEPS_CONFIG_SYNC_FINISHED: 'worktree.deps_config_sync_finished',
+  WORKTREE_DEPS_CACHE_COPY_STARTED: 'worktree.deps_cache_copy_started',
+  WORKTREE_DEPS_CACHE_COPY_FINISHED: 'worktree.deps_cache_copy_finished',
+  WORKTREE_DEPS_INSTALL_STARTED: 'worktree.deps_install_started',
+  WORKTREE_DEPS_INSTALL_FINISHED: 'worktree.deps_install_finished',
+  WORKTREE_DEPS_SETUP_COMMAND_STARTED: 'worktree.deps_setup_command_started',
+  WORKTREE_DEPS_SETUP_COMMAND_FINISHED: 'worktree.deps_setup_command_finished',
   WORKTREE_REMOVED: 'worktree.removed',
   SANDBOX_PROVISIONING: 'sandbox.provisioning',
   // the provisioning sub-phases (the phase tracker's begin markers) — the
@@ -48,3 +56,35 @@ export const EVENT_CODE = {
 } as const;
 
 export type EventCode = (typeof EVENT_CODE)[keyof typeof EVENT_CODE];
+
+/**
+ * The dep-setup pipeline's step → lifecycle-code pair (keys are the pure
+ * layer's `SetupStepKey` literals): the engine emitter indexes it by the
+ * step event, and the UI derives the step from the code — the step identity
+ * lives in the code, never in `data`. Adding a pipeline step requires an
+ * entry here, which the emitter's exhaustive indexing enforces.
+ */
+export const WORKTREE_DEPS_STEP_CODES = {
+  shared_dirs: {
+    started: EVENT_CODE.WORKTREE_DEPS_SHARED_DIRS_STARTED,
+    finished: EVENT_CODE.WORKTREE_DEPS_SHARED_DIRS_FINISHED,
+  },
+  config_sync: {
+    started: EVENT_CODE.WORKTREE_DEPS_CONFIG_SYNC_STARTED,
+    finished: EVENT_CODE.WORKTREE_DEPS_CONFIG_SYNC_FINISHED,
+  },
+  cache_copy: {
+    started: EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_STARTED,
+    finished: EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_FINISHED,
+  },
+  install: {
+    started: EVENT_CODE.WORKTREE_DEPS_INSTALL_STARTED,
+    finished: EVENT_CODE.WORKTREE_DEPS_INSTALL_FINISHED,
+  },
+  setup_command: {
+    started: EVENT_CODE.WORKTREE_DEPS_SETUP_COMMAND_STARTED,
+    finished: EVENT_CODE.WORKTREE_DEPS_SETUP_COMMAND_FINISHED,
+  },
+} as const;
+
+export type WorktreeDepsStepKey = keyof typeof WORKTREE_DEPS_STEP_CODES;

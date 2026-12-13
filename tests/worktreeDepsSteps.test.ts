@@ -4,7 +4,9 @@
  * done" must NOT key on the ready marker while `yarn install` / the setup
  * command are still running. A deps pass that began after this run's ready
  * marker keeps the step active until its outcome lands, and the pipeline's
- * per-step rows (`worktree.deps_step_*`) show which step is running.
+ * per-step rows (the per-step `worktree.deps_<step>_*` codes) show which step
+ * is running. Uncoded (legacy) rows are ignored entirely — classification is
+ * by code only, never by message text.
  */
 import { describe, expect, it } from 'vitest';
 import type { FeedEvent } from '@/components/chat/timeline';
@@ -32,9 +34,9 @@ describe('worktreeFactsOf — the deps pass', () => {
       ev('e1', 'lifecycle', 'setting up worktree (branch dev/x)…', '2026-01-01T00:00:00.000Z', {}, EVENT_CODE.WORKTREE_SETUP_STARTED),
       readyRow(),
       ev('e3', 'lifecycle', 'setting up worktree deps (yarn)…', '2026-01-01T00:00:03.000Z', {}, EVENT_CODE.WORKTREE_DEPS_STARTED),
-      ev('e4', 'lifecycle', 'worktree deps step started', '2026-01-01T00:00:04.000Z', { step: 'cache_copy' }, EVENT_CODE.WORKTREE_DEPS_STEP_STARTED),
-      ev('e5', 'lifecycle', 'worktree deps step finished', '2026-01-01T00:00:06.000Z', { step: 'cache_copy', durationMs: 2000 }, EVENT_CODE.WORKTREE_DEPS_STEP_FINISHED),
-      ev('e6', 'lifecycle', 'worktree deps step started', '2026-01-01T00:00:07.000Z', { step: 'install' }, EVENT_CODE.WORKTREE_DEPS_STEP_STARTED),
+      ev('e4', 'lifecycle', 'worktree deps step started: cache_copy', '2026-01-01T00:00:04.000Z', {}, EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_STARTED),
+      ev('e5', 'lifecycle', 'worktree deps step finished: cache_copy', '2026-01-01T00:00:06.000Z', { durationMs: 2000 }, EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_FINISHED),
+      ev('e6', 'lifecycle', 'worktree deps step started: install', '2026-01-01T00:00:07.000Z', {}, EVENT_CODE.WORKTREE_DEPS_INSTALL_STARTED),
       ev('e7', 'lifecycle', 'worktree deps ready: yarn install', '2026-01-01T00:01:30.000Z', { actions: ['yarn install'] }, EVENT_CODE.WORKTREE_DEPS_READY),
     ]);
 
@@ -96,24 +98,80 @@ describe('worktreeActivitiesOf — the per-step rows', () => {
       ev('e1', 'lifecycle', 'setting up worktree (branch dev/x)…', '2026-01-01T00:00:00.000Z', {}, EVENT_CODE.WORKTREE_SETUP_STARTED),
       readyRow(),
       ev('e3', 'lifecycle', 'setting up worktree deps (yarn)…', '2026-01-01T00:00:03.000Z', {}, EVENT_CODE.WORKTREE_DEPS_STARTED),
-      ev('e4', 'lifecycle', 'worktree deps step started', '2026-01-01T00:00:04.000Z', { step: 'cache_copy' }, EVENT_CODE.WORKTREE_DEPS_STEP_STARTED),
-      ev('e5', 'lifecycle', 'worktree deps step finished', '2026-01-01T00:00:06.000Z', { step: 'cache_copy', durationMs: 2000 }, EVENT_CODE.WORKTREE_DEPS_STEP_FINISHED),
+      ev('e4', 'lifecycle', 'worktree deps step started: cache_copy', '2026-01-01T00:00:04.000Z', {}, EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_STARTED),
+      ev('e5', 'lifecycle', 'worktree deps step finished: cache_copy', '2026-01-01T00:00:06.000Z', { durationMs: 2000 }, EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_FINISHED),
       ev('e6', 'log', 'yarn install copied cache .turbo from the hub', '2026-01-01T00:00:07.000Z'),
-      ev('e7', 'lifecycle', 'worktree deps step started', '2026-01-01T00:00:08.000Z', { step: 'setup_command' }, EVENT_CODE.WORKTREE_DEPS_STEP_STARTED),
+      ev('e7', 'lifecycle', 'worktree deps step started: setup_command', '2026-01-01T00:00:08.000Z', {}, EVENT_CODE.WORKTREE_DEPS_SETUP_COMMAND_STARTED),
     ]);
 
     const stepRows = rows.filter(r => r.kind === 'deps');
     expect(stepRows.map(r => r.label)).toEqual([
       'Deps setup',
       'Cache copy',
-      'Cache copy done',
       'Setup command',
     ]);
-    const cacheDone = stepRows.find(r => r.label === 'Cache copy done');
-    expect(cacheDone?.meta).toBe('2.0s');
-    expect(cacheDone?.metaTone).toBe('success');
-    // the free-form log rows still stream as the detail (terminal rows)
-    expect(rows.some(r => r.kind === 'terminal' && r.label.includes('copied cache .turbo'))).toBe(true);
+    // the finished marker closed the started row in place — one row per step,
+    // its duration in the meta (no "…done" twin)
+    const cacheRow = stepRows.find(r => r.label === 'Cache copy');
+    expect(cacheRow?.meta).toBe('2.0s');
+    expect(cacheRow?.metaTone).toBe('success');
+    // the finished step stopped spinning; the still-open one spins
+    expect(cacheRow?.spinning).toBe(false);
+    expect(stepRows.find(r => r.label === 'Setup command')?.spinning).toBe(true);
+    // the free-form dep-setup log rows are uncoded — filtered out entirely
+    expect(rows.some(r => r.label.includes('copied cache .turbo'))).toBe(false);
+  });
+});
+
+describe('step pairing — one row per step execution', () => {
+  it('pairs a finished marker that precedes its started marker in the array (sorted into emission order)', () => {
+    const events = [
+      ev('e5', 'lifecycle', 'worktree deps step finished: cache_copy', '2026-01-01T00:00:06.000Z', { durationMs: 2000 }, EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_FINISHED),
+      ev('e4', 'lifecycle', 'worktree deps step started: cache_copy', '2026-01-01T00:00:04.000Z', {}, EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_STARTED),
+    ];
+    const rows = worktreeActivitiesOf(events).filter(r => r.label.includes('Cache copy'));
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ label: 'Cache copy', meta: '2.0s', metaTone: 'success', spinning: false });
+    expect(worktreeFactsOf(events).depsSteps).toEqual([
+      { id: 'e4', step: 'cache_copy', startedAt: '2026-01-01T00:00:04.000Z', finishedAt: '2026-01-01T00:00:06.000Z', durationMs: 2000 },
+    ]);
+  });
+
+  it('an open step row does not spin once the run is terminal (died mid-step)', () => {
+    const events = [
+      ev('e4', 'lifecycle', 'worktree deps step started: install', '2026-01-01T00:00:04.000Z', {}, EVENT_CODE.WORKTREE_DEPS_INSTALL_STARTED),
+    ];
+    expect(worktreeActivitiesOf(events)[0]?.spinning).toBe(true);
+    expect(worktreeActivitiesOf(events, { terminal: true })[0]?.spinning).toBe(false);
+  });
+
+  it('drops a finished marker whose started row fell out of the ring — no "…done" twin', () => {
+    const events = [
+      ev('e5', 'lifecycle', 'worktree deps step finished: config_sync', '2026-01-01T00:00:06.000Z', { durationMs: 100 }, EVENT_CODE.WORKTREE_DEPS_CONFIG_SYNC_FINISHED),
+    ];
+    expect(worktreeActivitiesOf(events).some(r => r.label.includes('Config sync'))).toBe(false);
+    expect(worktreeFactsOf(events).depsSteps).toEqual([]);
+  });
+});
+
+describe('uncoded (legacy) rows', () => {
+  it('are ignored — matching message text without a code yields no facts and no rows', () => {
+    const legacy = [
+      ev('e1', 'lifecycle', 'setting up worktree (branch dev/x)…', '2026-01-01T00:00:00.000Z'),
+      ev('e2', 'lifecycle', 'worktree created at /wt (branch dev/x)', '2026-01-01T00:00:02.000Z', { reused: false }),
+      ev('e3', 'lifecycle', 'setting up worktree deps (yarn)…', '2026-01-01T00:00:03.000Z'),
+      ev('e4', 'lifecycle', 'worktree deps ready: yarn install', '2026-01-01T00:01:30.000Z', { actions: ['yarn install'] }),
+    ];
+    const facts = worktreeFactsOf(legacy);
+    expect(facts.startedAt).toBeNull();
+    expect(facts.readyAt).toBeNull();
+    expect(facts.depsStartedAt).toBeNull();
+    expect(facts.depsOutcomeAt).toBeNull();
+    expect(facts.depsSteps).toEqual([]);
+    // only the empty-state hint renders
+    expect(worktreeActivitiesOf(legacy).map(r => r.label)).toEqual([
+      'The flow worktree is set up before the run proceeds.',
+    ]);
   });
 });
 
@@ -122,8 +180,11 @@ describe('hasWorktreeActivity', () => {
     const plainLog = { ...ev('e1', 'log', 'yarn install', 't1') };
     delete (plainLog as Record<string, unknown>).activityGroup;
     expect(hasWorktreeActivity([plainLog])).toBe(false);
+    // uncoded rows are filtered out even in the worktree group (the helper
+    // stamps activityGroup: 'worktree' on every row it builds)
+    expect(hasWorktreeActivity([ev('e2', 'lifecycle', 'setting up worktree (branch dev/x)…', 't1')])).toBe(false);
     expect(
-      hasWorktreeActivity([ev('e1', 'lifecycle', 'step started', 't1', { step: 'install' }, EVENT_CODE.WORKTREE_DEPS_STEP_STARTED)])
+      hasWorktreeActivity([ev('e1', 'lifecycle', 'step started: install', 't1', {}, EVENT_CODE.WORKTREE_DEPS_INSTALL_STARTED)])
     ).toBe(true);
   });
 });

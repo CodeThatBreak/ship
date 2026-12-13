@@ -7,7 +7,7 @@
  */
 import type { DepsStepKey } from '../constants/depsSteps';
 
-/** One dep-setup pipeline step, as observed (`worktree.deps_step_*` codes). */
+/** One dep-setup pipeline step, as observed (the per-step `worktree.deps_<step>_*` codes). */
 export type WorktreeDepsStepRow = {
   id: string;
   step: DepsStepKey;

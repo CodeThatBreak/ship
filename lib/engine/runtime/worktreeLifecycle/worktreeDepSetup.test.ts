@@ -127,7 +127,7 @@ describe('WorktreeDepSetup — the pipeline\u2019s step lifecycle becomes coded 
     eventFindFirst.mockResolvedValue(null);
   });
 
-  it('each onStep started/finished pair emits worktree.deps_step_* with data.step (and the duration)', async () => {
+  it('each onStep started/finished pair emits its per-step code (and the duration)', async () => {
     setupRun.mockImplementation(async (input: { onStep?: (e: { kind: string; step: string; durationMs?: number }) => void }) => {
       input.onStep?.({ kind: 'started', step: 'cache_copy' });
       input.onStep?.({ kind: 'finished', step: 'cache_copy', durationMs: 1200 });
@@ -145,11 +145,20 @@ describe('WorktreeDepSetup — the pipeline\u2019s step lifecycle becomes coded 
     const calls = emitEvent.mock.calls as unknown as Array<
       [string, string | null, string, string, Record<string, unknown> | undefined, unknown, Record<string, unknown>]
     >;
-    const stepStarts = calls.filter(call => call[6]?.code === EVENT_CODE.WORKTREE_DEPS_STEP_STARTED);
-    const stepEnds = calls.filter(call => call[6]?.code === EVENT_CODE.WORKTREE_DEPS_STEP_FINISHED);
-    expect(stepStarts).toHaveLength(2);
-    expect(stepStarts[0][4]).toMatchObject({ step: 'cache_copy' });
-    expect(stepEnds[0][4]).toMatchObject({ step: 'cache_copy', durationMs: 1200 });
+    const stepStarts = calls.filter(
+      call =>
+        call[6]?.code === EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_STARTED ||
+        call[6]?.code === EVENT_CODE.WORKTREE_DEPS_INSTALL_STARTED
+    );
+    const stepEnds = calls.filter(call => call[6]?.code === EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_FINISHED);
+    expect(stepStarts.map(call => call[6]?.code)).toEqual([
+      EVENT_CODE.WORKTREE_DEPS_CACHE_COPY_STARTED,
+      EVENT_CODE.WORKTREE_DEPS_INSTALL_STARTED,
+    ]);
+    // the step identity rides the code — no `step` key in data; the finished
+    // row carries the measured duration
+    expect(stepStarts[0][4]).not.toHaveProperty('step');
+    expect(stepEnds[0][4]).toMatchObject({ durationMs: 1200 });
     // the still-running install step has no finished row — the tracker's
     // "which step is running" answer
     expect(stepEnds).toHaveLength(1);

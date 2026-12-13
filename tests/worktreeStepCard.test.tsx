@@ -94,7 +94,7 @@ describe('WorktreeStepCard', () => {
       )
     );
     expect(html).toContain('aria-expanded="false"');
-    expect(html).toContain('3 items');
+    expect(html).toContain('2 items'); // the ready marker closed the setup row in place
     expect(html).not.toContain('Worktree created');
   });
 

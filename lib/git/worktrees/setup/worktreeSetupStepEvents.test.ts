@@ -11,7 +11,7 @@ import { WorktreeSetup } from './worktreeSetup';
  * The executor's structured step lifecycle (the `onStep` callback): one
  * started/finished pair per pipeline step, in execution order, carrying the
  * step's stable machine key and the measured duration. The engine maps these
- * onto the coded `worktree.deps_step_*` feed events; the pure layer only
+ * onto the per-step coded feed events; the pure layer only
  * reports.
  */
 describe('WorktreeSetup step lifecycle (onStep)', () => {

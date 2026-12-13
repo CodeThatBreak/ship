@@ -5,8 +5,8 @@ import type { DepPolicy, RepoDepOverrides } from '../../../depPolicy/types/index
 /** The setup pipeline's steps, in execution order (worktreeSetup.run). */
 export type SetupStepKey = 'shared_dirs' | 'config_sync' | 'cache_copy' | 'install' | 'setup_command';
 
-/** A structured step-lifecycle callback event (the engine maps it to coded
- *  feed events — `worktree.deps_step_started` / `.._finished`). */
+/** A structured step-lifecycle callback event (the engine maps it to the
+ *  per-step coded feed events — `worktree.deps_<step>_started` / `.._finished`). */
 export type SetupStepEvent =
   | { kind: 'started'; step: SetupStepKey }
   | { kind: 'finished'; step: SetupStepKey; durationMs: number };
@@ -28,8 +28,8 @@ export interface WorktreeSetupInput {
   setupCommand?: string | null;
   /** progress callback (the engine maps it to lifecycle events) */
   onEvent?: (message: string) => void;
-  /** structured step lifecycle (the engine maps it to coded
-   *  `worktree.deps_step_*` events); absent = no step events */
+  /** structured step lifecycle (the engine maps it to the per-step coded
+   *  `worktree.deps_<step>_*` events); absent = no step events */
   onStep?: (event: SetupStepEvent) => void;
   /** when aborted, setup commands are killed as a process group */
   signal?: AbortSignal;

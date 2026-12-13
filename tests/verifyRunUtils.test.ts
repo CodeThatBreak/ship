@@ -586,18 +586,16 @@ describe('healthWindowOf (the health wait\u2019s live budget clock)', () => {
 });
 
 describe('worktreeFactsOf', () => {
-  const wtEvent = (id: string, type: string, message: string, createdAt: string, data: Record<string, unknown> = {}) =>
-    ev(id, type, message, { ...data, activityGroup: 'worktree' }, createdAt);
-
   it('parses branch, dir and created/reused from the ensure events', () => {
     const facts = worktreeFactsOf([
-      wtEvent('e1', 'lifecycle', 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
-      wtEvent(
+      worktreeCoded('e1', EVENT_CODE.WORKTREE_SETUP_STARTED, 'lifecycle', 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
+      worktreeCoded(
         'e2',
+        EVENT_CODE.WORKTREE_READY,
         'lifecycle',
         'Verify: worktree created at /wt/flow (branch feat/a off main)',
         '2026-01-01T00:00:08.000Z',
-        { worktree: '/wt/flow', branch: 'feat/a', base: 'main' }
+        { worktree: '/wt/flow', branch: 'feat/a', base: 'main', reused: false }
       ),
     ]);
     expect(facts).toMatchObject({
@@ -613,9 +611,9 @@ describe('worktreeFactsOf', () => {
 
   it('parses the deps policy, actions and the non-fatal failure', () => {
     const facts = worktreeFactsOf([
-      wtEvent('e1', 'lifecycle', 'Verify: setting up worktree deps (lockfile pnpm-lock.yaml)…', 't1', { policy: 'lockfile pnpm-lock.yaml' }),
-      wtEvent('e2', 'log', 'Packages: +412', 't2', {}),
-      wtEvent('e3', 'error', 'Verify: worktree deps setup failed: pnpm install exited 1', 't3', {}),
+      worktreeCoded('e1', EVENT_CODE.WORKTREE_DEPS_STARTED, 'lifecycle', 'Verify: setting up worktree deps (lockfile pnpm-lock.yaml)…', 't1', { policy: 'lockfile pnpm-lock.yaml' }),
+      ev('e2', 'log', 'Packages: +412', {}, 't2', { activityGroup: 'worktree' }),
+      worktreeCoded('e3', EVENT_CODE.WORKTREE_DEPS_FAILED, 'error', 'Verify: worktree deps setup failed: pnpm install exited 1', 't3', {}),
     ]);
     expect(facts).toMatchObject({
       depsPolicy: 'lockfile pnpm-lock.yaml',
@@ -627,14 +625,14 @@ describe('worktreeFactsOf', () => {
 
   it('recognizes the registered-checkout binding when worktrees are disabled', () => {
     const facts = worktreeFactsOf([
-      wtEvent('e1', 'lifecycle', 'Verify: running in the registered checkout (/repo). Worktrees disabled', 't1', { branch: 'main' }),
+      worktreeCoded('e1', EVENT_CODE.WORKTREE_CHECKOUT, 'lifecycle', 'Verify: running in the registered checkout (/repo). Worktrees disabled', 't1', { branch: 'main', dir: '/repo' }),
     ]);
     expect(facts).toMatchObject({ registeredCheckout: true, dir: '/repo', branch: 'main', reused: null });
   });
 
   it('captures the fatal setup failure', () => {
     const facts = worktreeFactsOf([
-      wtEvent('e1', 'error', 'Verify: worktree setup failed (git worktree add timed out)', 't1', {}),
+      worktreeCoded('e1', EVENT_CODE.WORKTREE_SETUP_FAILED, 'error', 'Verify: worktree setup failed (git worktree add timed out)', 't1', {}),
     ]);
     expect(facts.fatalFailure).toContain('git worktree add timed out');
   });

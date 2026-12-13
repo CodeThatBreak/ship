@@ -41,6 +41,8 @@ export type TimelineActivity = {
   /** right-aligned meta (an exit code) */
   meta?: string | null;
   metaTone?: 'success' | 'destructive' | 'warning';
+  /** the row's step is still in flight — render a spinning loader instead of the kind icon */
+  spinning?: boolean;
   /** expandable body sections; null/empty = not expandable */
   body?: TimelineBodySection[];
   /** the row streams the live container output (body rendered by the panel) */

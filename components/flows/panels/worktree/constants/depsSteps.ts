@@ -1,35 +1,35 @@
+import { WORKTREE_DEPS_STEP_CODES, type WorktreeDepsStepKey } from '@/constants/eventCodes';
+
 /**
- * Client-safe mirror of the dep-setup pipeline's step keys (the pure layer's
- * `SetupStepKey` — `lib/git/worktrees/setup/`): the `worktree.deps_step_*`
- * events carry the key in `data.step`, and the tracker maps it to its label.
+ * The dep-setup pipeline's steps as the tracker renders them: the step
+ * identity rides the per-step event code (`worktree.deps_<step>_*` — see
+ * `WORKTREE_DEPS_STEP_CODES` in `constants/eventCodes.ts`), and this module
+ * maps a code back to its step + lifecycle phase and its display label.
  */
-export const DEPS_STEP = {
-  SHARED_DIRS: 'shared_dirs',
-  CONFIG_SYNC: 'config_sync',
-  CACHE_COPY: 'cache_copy',
-  INSTALL: 'install',
-  SETUP_COMMAND: 'setup_command',
-} as const;
-export type DepsStepKey = (typeof DEPS_STEP)[keyof typeof DEPS_STEP];
+export type DepsStepKey = WorktreeDepsStepKey;
 
 export const DEPS_STEP_LABEL: Record<DepsStepKey, string> = {
-  [DEPS_STEP.SHARED_DIRS]: 'Shared dirs',
-  [DEPS_STEP.CONFIG_SYNC]: 'Config sync',
-  [DEPS_STEP.CACHE_COPY]: 'Cache copy',
-  [DEPS_STEP.INSTALL]: 'Dependency install',
-  [DEPS_STEP.SETUP_COMMAND]: 'Setup command',
+  shared_dirs: 'Shared dirs',
+  config_sync: 'Config sync',
+  cache_copy: 'Cache copy',
+  install: 'Dependency install',
+  setup_command: 'Setup command',
 };
 
-/** The pipeline's steps in execution order (the executor's fixed sequence). */
-export const DEPS_STEP_ORDER: readonly DepsStepKey[] = [
-  DEPS_STEP.SHARED_DIRS,
-  DEPS_STEP.CONFIG_SYNC,
-  DEPS_STEP.CACHE_COPY,
-  DEPS_STEP.INSTALL,
-  DEPS_STEP.SETUP_COMMAND,
-];
+export type DepsStepLifecycle = { step: DepsStepKey; phase: 'started' | 'finished' };
 
-/** Narrowing guard: the wire value is untyped JSONB (`data.step`), so only
- *  real members count — anything else renders nothing rather than guessing. */
-const DEPS_STEP_VALUES: ReadonlySet<string> = new Set(Object.values(DEPS_STEP));
-export const isDepsStepKey = (value: string): value is DepsStepKey => DEPS_STEP_VALUES.has(value);
+const LIFECYCLE_BY_CODE: ReadonlyMap<string, DepsStepLifecycle> = (() => {
+  const byCode = new Map<string, DepsStepLifecycle>();
+  const entries = Object.entries(WORKTREE_DEPS_STEP_CODES) as Array<
+    [DepsStepKey, (typeof WORKTREE_DEPS_STEP_CODES)[DepsStepKey]]
+  >;
+  for (const [step, codes] of entries) {
+    byCode.set(codes.started, { step, phase: 'started' });
+    byCode.set(codes.finished, { step, phase: 'finished' });
+  }
+  return byCode;
+})();
+
+/** The step lifecycle a coded feed row belongs to; undefined for any other code. */
+export const depsStepLifecycleOf = (code: string | null | undefined): DepsStepLifecycle | undefined =>
+  code == null ? undefined : LIFECYCLE_BY_CODE.get(code);

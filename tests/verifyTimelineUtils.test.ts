@@ -61,14 +61,20 @@ describe('formatDurationOf', () => {
 });
 
 describe('timelineStepsOf — the worktree stage (the phase before provisioning)', () => {
-  const wtEvent = (id: string, type: string, message: string, createdAt: string, data: Record<string, unknown> = {}) =>
-    ev(id, type, message, { ...data, activityGroup: 'worktree' }, createdAt);
+  const wtEvent = (
+    id: string,
+    type: string,
+    code: string,
+    message: string,
+    createdAt: string,
+    data: Record<string, unknown> = {}
+  ) => ev(id, type, message, data, createdAt, { code, activityGroup: 'worktree' });
 
   it('a fresh running run shows the worktree ensure active with its live clock', () => {
     const steps = timelineStepsOf({
       node: node({ status: 'running' }),
       nodeEvents: [
-        wtEvent('e1', 'lifecycle', 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
+        wtEvent('e1', 'lifecycle', EVENT_CODE.WORKTREE_SETUP_STARTED, 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
       ],
       liveLogs: null,
     });
@@ -82,32 +88,34 @@ describe('timelineStepsOf — the worktree stage (the phase before provisioning)
     const steps = timelineStepsOf({
       node: node({ status: 'running' }),
       nodeEvents: [
-        wtEvent('e1', 'lifecycle', 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
-        wtEvent('e2', 'lifecycle', 'Verify: worktree created at /wt/flow (branch feat/a off main)', '2026-01-01T00:00:08.000Z', { worktree: '/wt/flow' }),
-        wtEvent('e3', 'lifecycle', 'Verify: setting up worktree deps (lockfile pnpm-lock.yaml)…', '2026-01-01T00:00:09.000Z', { policy: 'lockfile pnpm-lock.yaml' }),
-        wtEvent('e4', 'log', 'Packages: +412', '2026-01-01T00:00:11.000Z', {}),
-        wtEvent('e5', 'lifecycle', 'Verify: worktree deps ready: pnpm install', '2026-01-01T00:00:15.000Z', { actions: ['pnpm install'] }),
+        wtEvent('e1', 'lifecycle', EVENT_CODE.WORKTREE_SETUP_STARTED, 'Verify: setting up worktree (branch feat/a)…', '2026-01-01T00:00:00.000Z', { branch: 'feat/a' }),
+        wtEvent('e2', 'lifecycle', EVENT_CODE.WORKTREE_READY, 'Verify: worktree created at /wt/flow (branch feat/a off main)', '2026-01-01T00:00:08.000Z', { worktree: '/wt/flow', reused: false }),
+        wtEvent('e3', 'lifecycle', EVENT_CODE.WORKTREE_DEPS_STARTED, 'Verify: setting up worktree deps (lockfile pnpm-lock.yaml)…', '2026-01-01T00:00:09.000Z', { policy: 'lockfile pnpm-lock.yaml' }),
+        ev('e4', 'log', 'Packages: +412', {}, '2026-01-01T00:00:11.000Z', { activityGroup: 'worktree' }),
+        wtEvent('e5', 'lifecycle', EVENT_CODE.WORKTREE_DEPS_READY, 'Verify: worktree deps ready: pnpm install', '2026-01-01T00:00:15.000Z', { actions: ['pnpm install'] }),
       ],
       liveLogs: null,
     });
     const worktree = steps.find(s => s.id === VERIFY_STEP.WORKTREE);
     expect(worktree?.status).toBe('done');
     expect(worktree?.durationMs).toBe(15_000); // setup start → deps ready
+    // the paired markers collapsed in place: the ready marker closed the
+    // setup row (label + dir), the deps outcome closed the deps row; the
+    // uncoded 'Packages: +412' log row (e4) is filtered out
     expect(worktree?.activities.map(a => [a.kind, a.label, a.detail ?? null])).toEqual([
-      ['worktree', 'Setting up worktree', 'feat/a'],
       ['worktree', 'Worktree created', '/wt/flow'],
-      ['deps', 'Deps setup', 'lockfile pnpm-lock.yaml'],
-      ['terminal', 'Packages: +412', expect.any(String)], // clock time of the log line
       ['deps', 'Deps ready', 'pnpm install'],
     ]);
+    const depsRow = worktree?.activities.find(a => a.kind === 'deps');
+    expect(depsRow?.meta).toBe('6.0s'); // the pass's span (00:09 → 00:15)
   });
 
   it('a non-fatal deps failure keeps the step done but shows the error row', () => {
     const steps = timelineStepsOf({
       node: node({ status: 'running' }),
       nodeEvents: [
-        wtEvent('e1', 'lifecycle', 'Verify: worktree created at /wt/flow (branch feat/a off main)', 't1', { worktree: '/wt/flow' }),
-        wtEvent('e2', 'error', 'Verify: worktree deps setup failed: pnpm install exited 1', 't2', {}),
+        wtEvent('e1', 'lifecycle', EVENT_CODE.WORKTREE_READY, 'Verify: worktree created at /wt/flow (branch feat/a off main)', 't1', { worktree: '/wt/flow', reused: false }),
+        wtEvent('e2', 'error', EVENT_CODE.WORKTREE_DEPS_FAILED, 'Verify: worktree deps setup failed: pnpm install exited 1', 't2', {}),
       ],
       liveLogs: null,
     });
@@ -120,8 +128,8 @@ describe('timelineStepsOf — the worktree stage (the phase before provisioning)
     const steps = timelineStepsOf({
       node: node({ status: 'failed' }),
       nodeEvents: [
-        wtEvent('e1', 'lifecycle', 'Verify: setting up worktree (branch feat/a)…', 't1', {}),
-        wtEvent('e2', 'error', 'Verify: worktree setup failed (git worktree add timed out)', 't2', {}),
+        wtEvent('e1', 'lifecycle', EVENT_CODE.WORKTREE_SETUP_STARTED, 'Verify: setting up worktree (branch feat/a)…', 't1', {}),
+        wtEvent('e2', 'error', EVENT_CODE.WORKTREE_SETUP_FAILED, 'Verify: worktree setup failed (git worktree add timed out)', 't2', {}),
       ],
       liveLogs: null,
     });
@@ -132,7 +140,7 @@ describe('timelineStepsOf — the worktree stage (the phase before provisioning)
     const steps = timelineStepsOf({
       node: node({ status: 'running' }),
       nodeEvents: [
-        wtEvent('e1', 'lifecycle', 'Verify: running in the registered checkout (/repo). Worktrees disabled', 't1', { branch: 'main' }),
+        wtEvent('e1', 'lifecycle', EVENT_CODE.WORKTREE_CHECKOUT, 'Verify: running in the registered checkout (/repo). Worktrees disabled', 't1', { branch: 'main', dir: '/repo' }),
       ],
       liveLogs: null,
     });
@@ -155,8 +163,9 @@ describe('timelineStepsOf — the worktree stage (the phase before provisioning)
     });
     const worktree = steps.find(s => s.id === VERIFY_STEP.WORKTREE);
     expect(worktree?.status).toBe('done');
-    expect(worktree?.activities[0]).toMatchObject({ kind: 'worktree', label: 'Setting up worktree', detail: 'feat/a' });
-    expect(worktree?.activities[1]).toMatchObject({ kind: 'worktree', label: 'Worktree reused', detail: '/wt/flow' });
+    // the ready marker closed the setup row in place — one binding row, not two
+    expect(worktree?.activities).toHaveLength(1);
+    expect(worktree?.activities[0]).toMatchObject({ kind: 'worktree', label: 'Worktree reused', detail: '/wt/flow' });
   });
 
   it('labels a coded created worktree from data.reused = false', () => {
