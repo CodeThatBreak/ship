@@ -98,6 +98,14 @@ export class NodeSupport {
 
   /** A node's current status (null when the row is gone) — polling callers
    * use this to detect an external cancel/retry mid-wait. */
+  /** The node row by id (null when absent) — the by-id sibling of
+   *  {@link nodeByKey} for callers that address a row by its own id (the
+   *  plan store's terminal-artifact check). */
+  async nodeById(nodeId: string): Promise<NodeRow | null> {
+    const row = await db.prisma.node.findUnique({ where: { id: nodeId } });
+    return row ? parseRow(NodeRow, row, `node ${nodeId}`) : null;
+  }
+
   async nodeStatus(nodeId: string): Promise<string | null> {
     const row = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { status: true } });
     return row?.status ?? null;

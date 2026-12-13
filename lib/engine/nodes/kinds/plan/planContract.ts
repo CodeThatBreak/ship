@@ -8,7 +8,6 @@ import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipelin
 import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
 import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
 import type { AgentRunner } from '../../../harness/harnessExports';
-import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { NodeRow } from '../../../../db/rows';
 import { FLOW_STATUS } from '../../../../../constants/flow';
@@ -18,11 +17,13 @@ import { planOutcome, readRunModel } from './utils/planOutcome';
 import {
   REFINED_FROM_SOURCE,
   PLAN_APPLY_ALLOWED,
+  PLAN_UPDATED_REPLY,
   planRefusalReason,
   planRefusedReply,
   planUpdateIgnoredEvent,
   type RefinedFrom,
 } from './constants/refine';
+import { extractJson } from '../../shared/extractJson';
 import {
   PLAN_TURN_OUTPUT_JSON_SCHEMA,
   PlanResponse,
@@ -42,7 +43,9 @@ import { PlanTurnKind } from './constants/planTurn';
  * approval) — plus the ONE bounded self-heal retry when a response misses the
  * contract. The artifact is saved HERE, not via `outcome.artifact`: the output
  * blob derives from the just-saved artifact row (id, version) — `applyOutcome`
- * persists the rest.
+ * persists the rest. The write is fenced on the turn's attempt token and the
+ * artifact stamped with it (T13, in `PlanStore.persistPlan`), so a superseded
+ * attempt refuses before publishing and can never become "latest".
  *
  * Invariant: a whole-plan turn is applied only while THIS turn still owns the
  * node's claim (§3b guard, fenced on OWNERSHIP) — a cancelled/retried
@@ -133,13 +136,35 @@ export class PlanOutputContract {
     const outcome = await this.applyValidatedPlan(ctx, nodeNow, plan, {
       userMessage,
       refined,
+      // the turn's captured attempt token fences the artifact write (T13)
+      attemptId: node.attemptId,
     });
     return { reply, outcome };
   }
 
-  /** Parses the unified turn envelope (`PlanTurnOutput`). */
+  /**
+   * Parses the unified turn envelope (`PlanTurnOutput`). A plan-bearing
+   * response whose `reply` is missing/blank is preprocessed to
+   * {@link PLAN_UPDATED_REPLY} (T13 — plan wins, §8) instead of burning the
+   * retry budget on a valid plan; a reply-less response with no plan still
+   * fails the schema. The advertised directive keeps requiring `reply` —
+   * the tolerance is server-side only.
+   */
   parseTurnEnvelope(text: string): PlanTurnOutput {
-    return this.parse(text, PlanTurnOutput);
+    return this.parse(this.withDefaultReply(text), PlanTurnOutput);
+  }
+
+  private withDefaultReply(text: string): string {
+    const parsed = extractJson(text);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return text;
+    const envelope = parsed as Record<string, unknown>;
+    if (envelope.plan == null) return text;
+    const reply = envelope.reply;
+    // only a missing/blank string reply is defaulted — a present reply of
+    // any other shape (the reply-envelope object, a mistyped value) keeps
+    // its existing handling in `parse`
+    if (reply != null && !(typeof reply === 'string' && reply.trim() === '')) return text;
+    return JSON.stringify({ ...envelope, reply: PLAN_UPDATED_REPLY });
   }
 
   /**
@@ -165,53 +190,49 @@ export class PlanOutputContract {
     text: string,
     args: PlanRunArgs
   ): Promise<{ reply: string; outcome: RunOutcome | null }> {
-    try {
-      // the ONE bounded feedback loop (step 05): the pipeline validates each
-      // response against the turn contract and spends `retryBudget` feedback
-      // turns on retryable misses; `agent_reported` and exhaustion throw
-      return await this.pipeline.run<{ reply: string; outcome: RunOutcome | null }>({
-        ctx,
-        nodeId: node.id,
-        label: args.label,
-        text,
-        budget: args.retryBudget,
-        validate: async t => {
-          try {
-            return await this.applyTurnResult(ctx, node, turnKind, userMessage, t);
-          } catch (e: unknown) {
-            if (e instanceof PlanApplyRefusedError) {
-              return { reply: e.reply, outcome: null };
-            }
-            throw e;
+    // the ONE bounded feedback loop (step 05): the pipeline validates each
+    // response against the turn contract and spends `retryBudget` feedback
+    // turns on retryable misses; `agent_reported` and exhaustion throw.
+    // A `RunSupersededError` (fenced retry run, or the artifact-write fence
+    // in `persistPlan`) propagates untouched (T13): the caller answers it
+    // quietly — swallowing it here would read as a reply-only turn and
+    // invite a revert against the successor's claim.
+    return await this.pipeline.run<{ reply: string; outcome: RunOutcome | null }>({
+      ctx,
+      nodeId: node.id,
+      label: args.label,
+      text,
+      budget: args.retryBudget,
+      validate: async t => {
+        try {
+          return await this.applyTurnResult(ctx, node, turnKind, userMessage, t);
+        } catch (e: unknown) {
+          if (e instanceof PlanApplyRefusedError) {
+            return { reply: e.reply, outcome: null };
           }
-        },
-        retryPrompt: failure => this.turnRetryPrompt(failure),
-        executeRetry: async prompt => {
-          const retry = await this.runner.executeRun(
-            ctx,
-            node.id,
-            async () =>
-              this.runner.startAgent(ctx, {
-                prompt,
-                mode: 'plan',
-                name: `${args.label} ${ctx.task.key}`,
-                followUpOn: await this.support.lastAgentId(node.id),
-                model: args.model,
-                settingSources: args.settingSources,
-              }),
-            `${args.label} retry`
-          );
-          return retry.result.result ?? '';
-        },
-      });
-    } catch (e: unknown) {
-      // a superseded retry turn is not a contract failure — the claim moved
-      // on (cancelled/retried mid-turn); the caller treats it as a quiet no-op
-      if (e instanceof RunSupersededError) {
-        return { reply: '', outcome: null };
-      }
-      throw e;
-    }
+          throw e;
+        }
+      },
+      retryPrompt: failure => this.turnRetryPrompt(failure),
+      executeRetry: async prompt => {
+        const retry = await this.runner.executeRun(
+          ctx,
+          node.id,
+          async () =>
+            this.runner.startAgent(ctx, {
+              prompt,
+              mode: 'plan',
+              name: `${args.label} ${ctx.task.key}`,
+              followUpOn: await this.support.lastAgentId(node.id),
+              model: args.model,
+              settingSources: args.settingSources,
+            }),
+          `${args.label} retry`,
+          { attemptId: node.attemptId ?? undefined }
+        );
+        return retry.result.result ?? '';
+      },
+    });
   }
 
   /**
@@ -224,7 +245,7 @@ export class PlanOutputContract {
     ctx: FlowCtx,
     node: NodeRow,
     plan: PlanResponse,
-    opts: { userMessage: string; refined?: RefinedFrom }
+    opts: { userMessage: string; refined?: RefinedFrom; attemptId?: string | null }
   ): Promise<RunOutcome> {
     const planMeta: PlanMeta = { steps: withStepIds(plan.steps) };
     const { art, stepCount } = await this.store.persistPlan({
@@ -234,6 +255,7 @@ export class PlanOutputContract {
       text: plan.markdown,
       planMeta,
       refined: opts.refined,
+      attemptId: opts.attemptId ?? null,
     });
     return planOutcome(art, planMeta, stepCount, plan.markdown, readRunModel(node));
   }

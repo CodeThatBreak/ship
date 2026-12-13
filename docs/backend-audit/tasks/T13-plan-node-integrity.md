@@ -29,11 +29,11 @@
 
 ## Acceptance criteria
 
-- [ ] A cancel+retry during a plan run cannot fail the retried attempt.
-- [ ] No plan version can be published without a matching terminal, and a superseded attempt can never become "latest".
-- [ ] A question/refusal reply is visible in chat and the node waits for an answer.
-- [ ] `{ plan }` without `reply` is accepted (or the constant is removed).
-- [ ] Follow-ups resume the latest agent session.
+- [x] A cancel+retry during a plan run cannot fail the retried attempt.
+- [ ] No plan version can be published without a matching terminal, and a superseded attempt can never become "latest". — PARTIAL (T13 implementation): the write is attempt-fenced + attempt-stamped and `latestPlan` only returns terminal-matched versions, so a superseded attempt can never become "latest"; a crash between the artifact write and `applyOutcome` can still leave an orphaned (latest-invisible) artifact row, because persisting the artifact inside the terminal batch is blocked by the outcome API (the output blob must name the artifact id/version minted inside that batch). See `PlanStore.persistPlan`.
+- [x] A question/refusal reply is visible in chat and the node waits for an answer.
+- [x] `{ plan }` without `reply` is accepted (or the constant is removed).
+- [x] Follow-ups resume the latest agent session.
 
 ## Tests
 

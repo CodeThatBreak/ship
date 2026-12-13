@@ -30,6 +30,10 @@ const step = (id: string, title: string): PlanStep => ({
 const supportWith = (row: { id: string; version: number; content: string; meta: unknown } | null) =>
   ({
     latestArtifact: async () => row,
+    artifactsOfKind: async () => (row ? [row] : []),
+    nodeById: async () => null,
+    nodeAttemptId: async () => null,
+    nodeStatus: async () => null,
     saveArtifact: async (nodeId: string, flowId: string, kind: string, content: string, meta?: unknown) => {
       savedMetas?.push({ nodeId, flowId, kind, content, meta });
       return { id: 'art_new', version: 9 };
@@ -101,6 +105,98 @@ describe('PlanStore.stepsText — compact live rows', () => {
     expect(store.stepsText([{ id: 'row-1', metaId: 's1', title: 'A', detail: 'do', files: ['x'] } as never])).toBe(
       '- s1: A, do (1 files)'
     );
+  });
+});
+
+describe('PlanStore.latestPlan — a superseded attempt never becomes latest (T13)', () => {
+  it('two attempts: the higher-version orphan of the superseded attempt is skipped for the terminal-matched winner', async () => {
+    // attempt A wrote v3 and reached its terminal (node output names art_v3);
+    // attempt B was superseded AFTER writing v4 but before applyOutcome —
+    // v4 is newer by version yet must never read as "latest".
+    const winner = {
+      id: 'art_v3',
+      version: 3,
+      content: '# Winner plan',
+      meta: { steps: [step('s1', 'A')], attemptId: 'att_winner' },
+    };
+    const orphan = {
+      id: 'art_v4',
+      version: 4,
+      content: '# Superseded plan',
+      meta: { steps: [step('s1', 'B')], attemptId: 'att_superseded' },
+    };
+    const support = {
+      latestArtifact: async () => orphan,
+      artifactsOfKind: async () => [orphan, winner],
+      nodeById: async () => ({ id: 'node-1', output: { latestArtifact: winner.id, version: 3 } }),
+      nodeAttemptId: async () => 'att_winner',
+      nodeStatus: async () => 'awaiting_approval',
+    } as unknown as NodeSupport;
+    const latest = await new PlanStore(support).latestPlan('flow-1', 'node-1');
+    expect(latest?.art).toEqual({ id: 'art_v3', version: 3, content: '# Winner plan' });
+    expect(latest?.meta.steps).toEqual([step('s1', 'A')]);
+  });
+
+  it('a stamped artifact with no terminal output at all reads as no plan', async () => {
+    const stamped = {
+      id: 'art_v1',
+      version: 1,
+      content: '# Orphan',
+      meta: { steps: [step('s1', 'A')], attemptId: 'att_a' },
+    };
+    const support = {
+      latestArtifact: async () => stamped,
+      artifactsOfKind: async () => [stamped],
+      nodeById: async () => ({ id: 'node-1', output: {} }),
+    } as unknown as NodeSupport;
+    expect(await new PlanStore(support).latestPlan('flow-1', 'node-1')).toBeNull();
+  });
+});
+
+describe('PlanStore.persistPlan — attempt fence (T13)', () => {
+  it('refuses the write when the live attempt moved on — nothing is published', async () => {
+    savedMetas = [];
+    const support = {
+      nodeAttemptId: async () => 'att_successor',
+      nodeStatus: async () => 'running',
+      saveArtifact: async (nodeId: string, flowId: string, kind: string, content: string, meta?: unknown) => {
+        savedMetas?.push({ nodeId, flowId, kind, content, meta });
+        return { id: 'art_new', version: 9 };
+      },
+    } as unknown as NodeSupport;
+    const { RunSupersededError } = await import('../../../errors/runSupersededError');
+    await expect(
+      new PlanStore(support).persistPlan({
+        ctx,
+        node,
+        userMessage: 'fb',
+        text: '# plan',
+        planMeta: { steps: [] },
+        attemptId: 'att_superseded',
+      })
+    ).rejects.toBeInstanceOf(RunSupersededError);
+    expect(savedMetas).toHaveLength(0);
+  });
+
+  it('stamps the artifact meta with the holding attempt', async () => {
+    savedMetas = [];
+    const support = {
+      nodeAttemptId: async () => 'att_a',
+      nodeStatus: async () => 'running',
+      saveArtifact: async (nodeId: string, flowId: string, kind: string, content: string, meta?: unknown) => {
+        savedMetas?.push({ nodeId, flowId, kind, content, meta });
+        return { id: 'art_new', version: 9 };
+      },
+    } as unknown as NodeSupport;
+    await new PlanStore(support).persistPlan({
+      ctx,
+      node,
+      userMessage: 'fb',
+      text: '# plan',
+      planMeta: { steps: [] },
+      attemptId: 'att_a',
+    });
+    expect(metaOf(0)).toEqual({ feedback: 'fb', steps: [], attemptId: 'att_a' });
   });
 });
 
