@@ -417,19 +417,21 @@ describe('ResolveNode chat', () => {
 // ── pipeline ────────────────────────────────────────────────────────────────
 
 describe('PipelineNode chat', () => {
-  /** The gate's git host: a failed head pipeline that goes green after the
-   *  fix run — the fix run is what records the assembled prompt. A short poll
-   *  interval keeps the post-fix grace re-read inside the test timeout. */
+  /** The gate's git host: a failed head pipeline (#77) that is superseded by
+   *  a green #78 once the fix run has pushed (recorded in the journal) — the
+   *  fix run is what records the assembled prompt. T16 grace semantics: an
+   *  already-fixed pipeline is never re-fixed or re-read as the watched
+   *  pipeline; the gate waits for the NEW head the fix push creates. A short
+   *  poll interval keeps the post-fix re-read inside the test timeout. */
   const make = (node: NodeRow) => {
     const j = newJournal();
-    let getPipelineCalls = 0;
     const router = { forRepo: async () => host } as unknown as GitHostResolver;
     const host = {
-      getChangeRequest: async () => ({ headPipeline: { id: 77, status: 'failed' } }),
-      getPipeline: async () => {
-        getPipelineCalls++;
-        return { id: 77, status: getPipelineCalls === 1 ? 'failed' : 'success' };
-      },
+      getChangeRequest: async () =>
+        j.startAgentInputs.length > 0
+          ? { headPipeline: { id: 78, status: 'success' } }
+          : { headPipeline: { id: 77, status: 'failed' } },
+      getPipeline: async (_repoUrl: string, id: number) => ({ id, status: id === 77 ? 'failed' : 'success' }),
       listPipelineJobs: async () => [{ id: 1, name: 'test', status: 'failed' }],
       getJobTrace: async () => 'boom. Implementation error',
     };
