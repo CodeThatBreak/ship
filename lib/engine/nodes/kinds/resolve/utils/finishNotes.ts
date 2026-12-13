@@ -114,3 +114,8 @@ export const CONCURRENT_PUSH_NOTE =
 /** F-R12: a deleted `origin/<branch>` — the push-skip copy (never re-create the ref). */
 export const remoteBranchGoneNote = (branch: string): string =>
   `the remote branch ${branch} is gone from origin. The push is skipped so a ref the MR no longer tracks is not re-created; threads stay open`;
+
+/** T18: the fetch-probe itself failed (network/auth) — nothing is known about
+ *  the ref; degrade as infra (next cycle retries), never report it deleted. */
+export const remoteBranchProbeFailedNote = (branch: string, detail: string): string =>
+  `could not verify remote branch ${branch} (fetch failed: ${detail.slice(0, 300)}). The push is skipped this cycle and retried next cycle; threads stay open`;

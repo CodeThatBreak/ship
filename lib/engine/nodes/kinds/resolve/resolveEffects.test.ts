@@ -19,9 +19,9 @@ const { ResolveEffects } = await import('./resolveEffects');
 const { planResolveEffects } = await import('./utils/planResolveEffects');
 const { RESOLVE_COMMENT_ACTION } = await import('./constants/commentActions');
 const { PUSH_STATE } = await import('./constants/pushState');
-const { GitHostApiError } = await import('../../../ports/gitHostErrors');
+const { GitHostApiError, GitHostTimeoutError } = await import('../../../ports/gitHostErrors');
 
-import type { GitHostResolver } from '../../../ports/gitHost';
+import type { GitHostResolver, HostComment } from '../../../ports/gitHost';
 import type { CommentRow } from '../../../../db/rows';
 import type { ResolveAgentResponse, ResolveCommentDecision } from './schema';
 import type { ResolveEffectInput, ResolveEffectLedger } from './types/resolveEffects';
@@ -263,8 +263,15 @@ type HostCall = { op: 'reply' | 'resolve'; threadId: string; body?: string; note
  */
 class FakeHostService {
   calls: HostCall[] = [];
+  /** notes landed in threads — `listComments`' answer (the T18 reconcile surface) */
+  threadNotes: HostComment[] = [];
   private notes = 900;
   private failures = new Map<string, (() => Error)[]>();
+  /** T18 scripting: the next reply LANDS (stored, visible) then times out */
+  landThenTimeoutOnce = false;
+  /** T18 scripting: the next reply lands INVISIBLY (stored but not yet listed) then times out */
+  landHiddenThenTimeoutOnce = false;
+  private hiddenNotes: HostComment[] = [];
 
   failOn(op: HostCall['op'], ...makeErrors: (() => Error)[]): this {
     this.failures.set(op, [...makeErrors, ...(this.failures.get(op) ?? [])]);
@@ -276,6 +283,32 @@ class FakeHostService {
     return factory ? factory() : null;
   }
 
+  private storeNote(threadId: string, body: string, hidden = false): string {
+    const noteId = `gl_note_${++this.notes}`;
+    const note: HostComment = {
+      id: noteId,
+      threadId,
+      body,
+      author: 'ai-bot',
+      resolvable: true,
+      resolved: false,
+      system: false,
+      createdAt: now(),
+    };
+    (hidden ? this.hiddenNotes : this.threadNotes).push(note);
+    return noteId;
+  }
+
+  /** Make previously-hidden landed notes visible to `listComments` (delayed visibility ends). */
+  revealHiddenNotes(): void {
+    this.threadNotes.push(...this.hiddenNotes);
+    this.hiddenNotes = [];
+  }
+
+  listComments(): Promise<HostComment[]> {
+    return Promise.resolve([...this.threadNotes]);
+  }
+
   replyToComment(
     _repoUrl: string,
     _cr: number,
@@ -283,9 +316,19 @@ class FakeHostService {
     body: string
   ): Promise<{ id: string; author: string; createdAt: string }> {
     this.calls.push({ op: 'reply', threadId, body });
+    if (this.landThenTimeoutOnce) {
+      this.landThenTimeoutOnce = false;
+      this.calls[this.calls.length - 1].noteId = this.storeNote(threadId, body);
+      return Promise.reject(new GitHostTimeoutError('/notes', 5_000));
+    }
+    if (this.landHiddenThenTimeoutOnce) {
+      this.landHiddenThenTimeoutOnce = false;
+      this.calls[this.calls.length - 1].noteId = this.storeNote(threadId, body, true);
+      return Promise.reject(new GitHostTimeoutError('/notes', 5_000));
+    }
     const failure = this.take('reply');
     if (failure) return Promise.reject(failure);
-    const noteId = `gl_note_${++this.notes}`;
+    const noteId = this.storeNote(threadId, body);
     this.calls[this.calls.length - 1].noteId = noteId;
     return Promise.resolve({ id: noteId, author: 'ai-bot', createdAt: now() });
   }
@@ -667,5 +710,124 @@ describe('ResolveEffects.apply — host effects with retry + ledger', () => {
 
     expect(result.hostFailures).toBe(1);
     expect(result.authFailure).toBe(false);
+  });
+
+  // ── T18: non-idempotent POSTs are never blind-retried ──────────────────────
+
+  it('timeout-but-landed reply: reconcile finds the note in the thread — no duplicate POST (T18)', async () => {
+    const host = new FakeHostService();
+    host.landThenTimeoutOnce = true;
+    const effects = new ResolveEffects(support, hostOf(host), async () => {});
+    await seedComment('gl_t1');
+
+    const result = await effects.apply(
+      input({
+        response: response(decision('gl_t1', RESOLVE_COMMENT_ACTION.ANSWERED, { reply: 'because X', resolve: false })),
+        open: await commentRows(),
+        pushState: PUSH_STATE.PUSHED,
+      })
+    );
+
+    // exactly ONE post attempt; the reconcile adopted the landed note
+    expect(host.calls.filter(c => c.op === 'reply')).toHaveLength(1);
+    expect(host.threadNotes).toHaveLength(1);
+    expect(result.replied).toBe(1);
+    expect(result.hostFailures).toBe(0);
+    expect(result.ledger.replies).toHaveLength(1);
+    expect(result.ledger.replies[0]?.noteId).toBe(host.threadNotes[0]?.id);
+    expect(result.ledger.attemptedReplyHashes).toEqual([]);
+    // G10 self-ingestion guard still ran for the reconciled note
+    const landedId = host.threadNotes[0]?.id;
+    if (!landedId) throw new Error('expected the landed note id');
+    expect(
+      await testGet<{ status: string; resolved_by: string }>(
+        `SELECT status, resolved_by FROM comments WHERE id=$1`,
+        landedId
+      )
+    ).toEqual({ status: 'resolved', resolved_by: 'agent' });
+  });
+
+  it('timeout-not-landed: fails loud with the attempt ledgered; the retry reconciles before posting once (T18)', async () => {
+    const host = new FakeHostService();
+    host.failOn('reply', () => new GitHostTimeoutError('/notes', 5_000));
+    const effects = new ResolveEffects(support, hostOf(host), async () => {});
+    await seedComment('gl_t2');
+    const planInput = () =>
+      input({
+        response: response(decision('gl_t2', RESOLVE_COMMENT_ACTION.ANSWERED, { reply: 'because Y', resolve: false })),
+        open: [row('gl_t2')],
+        pushState: PUSH_STATE.PUSHED,
+      });
+
+    const first = await effects.apply(planInput());
+    // one attempt, no blind re-posts in this application, nothing landed
+    expect(host.calls.filter(c => c.op === 'reply')).toHaveLength(1);
+    expect(host.threadNotes).toHaveLength(0);
+    expect(first.replied).toBe(0);
+    expect(first.hostFailures).toBe(1);
+    expect(first.ledger.replies).toEqual([]);
+    expect(first.ledger.attemptedReplyHashes).toHaveLength(1);
+
+    // node retry with the recorded ledger: reconcile says definitively absent → post exactly once
+    const second = await effects.apply({ ...planInput(), ledger: first.ledger });
+    expect(host.calls.filter(c => c.op === 'reply')).toHaveLength(2);
+    expect(host.threadNotes).toHaveLength(1);
+    expect(second.replied).toBe(1);
+    expect(second.hostFailures).toBe(0);
+    expect(second.ledger.attemptedReplyHashes).toEqual([]);
+    expect(second.ledger.replies[0]?.noteId).toBe(host.threadNotes[0]?.id);
+  });
+
+  it('delayed-visibility landed reply: the retry reconciles the attempted hash and never re-posts (T18)', async () => {
+    const host = new FakeHostService();
+    host.landHiddenThenTimeoutOnce = true;
+    const effects = new ResolveEffects(support, hostOf(host), async () => {});
+    await seedComment('gl_t3');
+    const planInput = () =>
+      input({
+        response: response(decision('gl_t3', RESOLVE_COMMENT_ACTION.ANSWERED, { reply: 'because Z', resolve: false })),
+        open: [row('gl_t3')],
+        pushState: PUSH_STATE.PUSHED,
+      });
+
+    const first = await effects.apply(planInput());
+    expect(first.replied).toBe(0);
+    expect(first.hostFailures).toBe(1);
+    expect(first.ledger.attemptedReplyHashes).toHaveLength(1);
+    expect(host.calls.filter(c => c.op === 'reply')).toHaveLength(1);
+
+    // the note becomes visible; the retry must adopt it, not post again
+    host.revealHiddenNotes();
+    const second = await effects.apply({ ...planInput(), ledger: first.ledger });
+    expect(host.calls.filter(c => c.op === 'reply')).toHaveLength(1); // still one POST ever
+    expect(host.threadNotes).toHaveLength(1);
+    expect(second.replied).toBe(1);
+    expect(second.hostFailures).toBe(0);
+    expect(second.ledger.replies[0]?.noteId).toBe(host.threadNotes[0]?.id);
+  });
+
+  it('429 on the POST still retries boundedly and lands once (T18 classification pin)', async () => {
+    const host = new FakeHostService();
+    host.failOn('reply', () => new GitHostApiError('rate limited', '/notes', 429, 2500));
+    const delays: number[] = [];
+    const effects = new ResolveEffects(support, hostOf(host), async ms => {
+      delays.push(ms);
+    });
+    await seedComment('gl_t4');
+
+    const result = await effects.apply(
+      input({
+        response: response(decision('gl_t4', RESOLVE_COMMENT_ACTION.ANSWERED, { reply: 'because W', resolve: false })),
+        open: await commentRows(),
+        pushState: PUSH_STATE.PUSHED,
+      })
+    );
+
+    expect(host.calls.filter(c => c.op === 'reply')).toHaveLength(2);
+    expect(host.threadNotes).toHaveLength(1);
+    expect(delays).toEqual([2500]);
+    expect(result.replied).toBe(1);
+    expect(result.hostFailures).toBe(0);
+    expect(result.ledger.attemptedReplyHashes).toEqual([]);
   });
 });

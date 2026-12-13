@@ -29,6 +29,7 @@ import type { NodeSupport } from '../../shared/nodeSupport';
 import { PUSH_FAILURE_CLASSES, classifyPushFailure } from '../mergeRequest/utils/classifyPushFailure';
 import { hookFixPrompt } from './constants/hookFix';
 import { rebaseFixPrompt } from './constants/rebaseFix';
+import { REMOTE_BRANCH_PROBE } from '../../../../git/local/types/index';
 import {
   hookTerminalNote,
   pushDeferredNote,
@@ -36,6 +37,7 @@ import {
   pushFailedNote,
   rebaseTerminalNote,
   remoteBranchGoneNote,
+  remoteBranchProbeFailedNote,
 } from './utils/finishNotes';
 import type { BranchPushParams, BranchPushResult } from './types/branchPush';
 
@@ -149,10 +151,13 @@ export class BranchPusher {
   }
 
   /**
-   * F-R12: the fetch-probe guard for the plain pushes. A missing
+   * F-R12 (+T18): the fetch-probe guard for the plain pushes. A proven-missing
    * `origin/<branch>` skips the push with the explicit event and a degrade
    * (`pushed: false`, no terminal — replies post, threads stay open, the
-   * ref the MR no longer tracks is never re-created).
+   * ref the MR no longer tracks is never re-created). A FAILED probe fetch
+   * (network/auth) proves nothing about the ref: classify as infra like an
+   * infra push failure (ERROR event, degrade, next cycle retries) — never
+   * the "branch is gone" report (T18).
    */
   private async skipWhenRemoteBranchGone(
     ctx: FlowCtx,
@@ -160,8 +165,13 @@ export class BranchPusher {
     mrBranch: string,
     lp: string
   ): Promise<BranchPushResult | null> {
-    const exists = await localGit.remoteBranchExists(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
-    if (exists) return null;
+    const probe = await localGit.probeRemoteBranch(lp, mrBranch, p.repoUrl, gitRemoteContextFor);
+    if (probe.kind === REMOTE_BRANCH_PROBE.EXISTS) return null;
+    if (probe.kind === REMOTE_BRANCH_PROBE.FETCH_FAILED) {
+      const reason = remoteBranchProbeFailedNote(mrBranch, probe.detail);
+      await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.ERROR, reason);
+      return { pushed: false, reason, terminalReason: null };
+    }
     const reason = remoteBranchGoneNote(mrBranch);
     await this.support.emit(ctx.flow.id, p.nodeId, EVENT_KIND.LOG, reason);
     return { pushed: false, reason, terminalReason: null };

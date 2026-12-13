@@ -97,8 +97,10 @@ export class ResolveFinisher {
   async finish(ctx: FlowCtx, input: ResolveInput, result: AgentRunResult, p: FinishParams): Promise<RunOutcome> {
     // 1) the contract (§6 layer 1): retryable misses get exactly ONE feedback
     //    turn on the same agent session; a second miss fails the node
-    const openIds = p.open.map(row => row.id);
-    const response = await this.parseWithRetry(ctx, p, result, openIds);
+    // T18: coverage is the PRESENTED set (the prompt's 40k block cap drops
+    // whole lines) — capped-out comments owe no decision, fail nothing, and
+    // (the planner iterating decisions only) receive no effects
+    const response = await this.parseWithRetry(ctx, p, result, p.presentedIds);
     const content = artifactContent(response);
 
     // 2) push-state verification (§6 layer 3 / §6A) — a crashed run's recorded
@@ -241,12 +243,17 @@ export class ResolveFinisher {
     const recorded = ResolveInput.parse(node.input ?? {});
     const { mrIid, mrBranch } = await mrTargetResolver.resolve(ctx, recorded.branchName);
     const open = await this.support.openComments(ctx.flow.id, mrIid);
+    // T18: recovery re-derives the presented set the same way `run` shaped it
+    // (same cap over the same open rows) so a capped original list stays
+    // satisfiable on replay instead of demanding decisions never shown
+    const presented = this.contract.presentComments(open, await this.support.agentReplies(ctx.flow.id, mrIid));
     return await this.finish(ctx, recorded, result, {
       node,
       repoUrl,
       mrIid,
       mrBranch,
       open,
+      presentedIds: presented.ids,
       before: null,
       worktree: ctx.flow.worktreeDir ?? null,
       label: recorded.branchName ? `resolve (${recorded.branchName})` : 'resolve',

@@ -16,6 +16,12 @@ export type ResolveEffectLedger = {
   replies: { hash: string; noteId: string }[];
   /** discussions verified as resolved on the host */
   resolvedDiscussions: string[];
+  /** reply hashes whose POST outcome is UNKNOWN (T18: timeout/5xx — the note
+   *  may have landed). Persisted the moment the ambiguity is observed, so a
+   *  later application reconciles against the host's thread notes BEFORE
+   *  re-posting instead of blindly duplicating. Optional: legacy metas
+   *  recorded before this field existed. */
+  attemptedReplyHashes?: string[];
 };
 
 /** Counts of the effects performed by ONE application (ledgered effects are skipped, not recounted). */

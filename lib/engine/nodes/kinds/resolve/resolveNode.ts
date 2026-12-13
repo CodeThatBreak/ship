@@ -285,6 +285,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
           mrIid,
           mrBranch,
           open,
+          presentedIds: presented.ids,
           before,
           worktree,
           label,

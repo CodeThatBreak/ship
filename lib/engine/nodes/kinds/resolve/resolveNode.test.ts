@@ -34,6 +34,7 @@ const { ResolveNode } = await import('./resolveNode');
 const { ResolveEffects } = await import('./resolveEffects');
 const { worktreeManager } = await import('../../../runtime/worktreeLifecycle');
 const { localGit } = await import('../../../../git/local/localGit');
+const { REMOTE_BRANCH_PROBE } = await import('../../../../git/local/types/index');
 const { PUSH_STATE } = await import('./constants/pushState');
 const { GitHostApiError } = await import('../../../ports/gitHostErrors');
 const { prompts } = await import('../../../prompts/promptLibrary');
@@ -300,7 +301,10 @@ const stubLocalStates = (...states: LocalBranchState[]): void => {
 
 /** The F-R12 remote-branch probe passes (origin/<branch> exists) unless a
  *  test stubs the returned spy otherwise. */
-const stubRemoteBranchProbe = (exists = true) => vi.spyOn(localGit, 'remoteBranchExists').mockResolvedValue(exists);
+const stubRemoteBranchProbe = (exists = true) =>
+  vi
+    .spyOn(localGit, 'probeRemoteBranch')
+    .mockResolvedValue(exists ? { kind: REMOTE_BRANCH_PROBE.EXISTS } : { kind: REMOTE_BRANCH_PROBE.ABSENT });
 
 const eventsByType = (type: string) =>
   testAll<{ type: string; message: string }>(

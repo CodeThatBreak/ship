@@ -21,6 +21,7 @@ import {
   GIT_CLONE_TIMEOUT_MS,
   PUSH_ATTEMPT_LIMIT,
   PUSH_ERROR_DETAIL_MAX_LENGTH,
+  REMOTE_BRANCH_ABSENT_PATTERNS,
 } from './constants/index';
 import type {
   DiffBranchResult,
@@ -28,8 +29,10 @@ import type {
   GitRemoteContextResolver,
   LocalBranchState,
   LocalBranchStateOptions,
+  RemoteBranchProbe,
   ShaRangeDiff,
 } from './types/index';
+import { REMOTE_BRANCH_PROBE } from './types/index';
 import { parseDiff } from './utils/parseDiff';
 import { pathExists } from './utils/pathExists';
 
@@ -335,24 +338,35 @@ export class LocalGit {
   }
 
   /**
-   * Fetch-probe: does `origin/<branch>` still exist on the remote?
-   * Fetches the branch (bounded, env/redaction — a failed fetch answers
-   * false), then verifies the fetched ref locally. Read-only: a missing
-   * remote branch answers false instead of being re-created by a push.
+   * Fetch-probe: does `origin/<branch>` still exist on the remote? (T18)
+   * Fetches the branch (bounded, env/redaction), then verifies the fetched
+   * ref locally. The typed result separates the three outcomes the old
+   * boolean conflated: a FAILED fetch (network/auth/timeout) is
+   * `fetch-failed` with the error detail — only a fetch that proves the ref
+   * absent (git's couldn't-find-remote-ref signature, or a successful fetch
+   * after which the ref still does not resolve) answers `absent`. Read-only:
+   * an absent branch is never re-created by a push; a fetch-failed probe
+   * proves nothing and callers retry next cycle.
    */
-  async remoteBranchExists(
+  async probeRemoteBranch(
     localPath: string,
     branch: string,
     repoUrl: string,
     resolveRemote?: GitRemoteContextResolver
-  ): Promise<boolean> {
+  ): Promise<RemoteBranchProbe> {
     await BranchNameValidator.assertValid(branch);
     const opts = await this.probeOpts(repoUrl, resolveRemote);
-    const fetched = await this.fetchBranchRef(localPath, branch, opts)
-      .then(() => true)
-      .catch(() => false);
-    if (!fetched) return false;
-    return this.refResolves(['-C', localPath], `origin/${branch}`);
+    try {
+      await this.fetchBranchRef(localPath, branch, opts);
+    } catch (e: unknown) {
+      const detail = e instanceof Error ? e.message : String(e);
+      if (REMOTE_BRANCH_ABSENT_PATTERNS.some(pattern => pattern.test(detail))) {
+        return { kind: REMOTE_BRANCH_PROBE.ABSENT };
+      }
+      return { kind: REMOTE_BRANCH_PROBE.FETCH_FAILED, detail };
+    }
+    const resolves = await this.refResolves(['-C', localPath], `origin/${branch}`);
+    return resolves ? { kind: REMOTE_BRANCH_PROBE.EXISTS } : { kind: REMOTE_BRANCH_PROBE.ABSENT };
   }
 
   /**

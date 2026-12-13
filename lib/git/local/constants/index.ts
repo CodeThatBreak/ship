@@ -19,3 +19,16 @@ export const DEFAULT_BASE_REF = `origin/${DEFAULT_BASE_BRANCH}`;
 
 /** Diff-anchor fallback when {@link DEFAULT_BASE_REF} does not resolve locally. */
 export const FALLBACK_BASE_REF = 'origin/master';
+
+/**
+ * Fetch-error signatures that PROVE the named remote ref is absent (git's
+ * `fatal: couldn't find remote ref <branch>` and equivalents) — matched
+ * against the redacted fetch error text. A fetch failure matching none of
+ * these is treated as unknown (network/auth/timeout), never as "absent" (T18):
+ * only a confident absent signal may skip a push as branch-gone.
+ */
+export const REMOTE_BRANCH_ABSENT_PATTERNS: readonly RegExp[] = [
+  /couldn'?t find remote ref/i,
+  /remote ref .*does not exist/i,
+  /remote branch .*not found/i,
+];

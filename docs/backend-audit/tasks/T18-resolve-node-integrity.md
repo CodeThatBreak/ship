@@ -23,9 +23,9 @@
 
 ## Acceptance criteria
 
-- [ ] A large MR that hits the comment cap can still satisfy the contract.
-- [ ] A timed-out reply never produces a duplicate comment.
-- [ ] A transient fetch failure does not report the branch as deleted.
+- [x] A large MR that hits the comment cap can still satisfy the contract.
+- [x] A timed-out reply never produces a duplicate comment.
+- [x] A transient fetch failure does not report the branch as deleted.
 
 ## Tests
 

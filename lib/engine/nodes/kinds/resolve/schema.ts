@@ -88,6 +88,7 @@ export const RECOVERY_META = z.object({
     .object({
       replies: z.array(z.object({ hash: z.string(), noteId: z.string() })),
       resolvedDiscussions: z.array(z.string()),
+      attemptedReplyHashes: z.array(z.string()).optional(),
     })
     .optional(),
   pushState: z.enum([PUSH_STATE.PUSHED, PUSH_STATE.LOCAL_ONLY, PUSH_STATE.NONE, PUSH_STATE.UNKNOWN]).optional(),
