@@ -55,6 +55,9 @@ export const GateProgressSchema = z.object({
   manualPlays: z.record(z.string(), z.object({ plays: z.number(), warned: z.boolean() })),
   fixes: z.number(),
   deadlineAt: z.number().nullable(),
+  /** owning gate episode (the node's claim attempt id); absent on blobs
+   *  persisted before T16 — defaults null and is adopted by the resume */
+  attemptId: z.string().nullable().default(null),
 });
 
 /**

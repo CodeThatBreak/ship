@@ -19,6 +19,10 @@ export interface GateWaitArgs {
   /** the def's ONE outcome publication path (the transition authority's
    *  applyOutcome — status + validated output in one attempt-fenced write) */
   readonly finish: (outcome: RunOutcome) => Promise<RunOutcome>;
+  /** poll budget for this drive (recovery only, T16): after this many loop
+   *  iterations without a terminal the loop throws
+   *  `GateRecoveryBoundReachedError` instead of waiting out the deadline */
+  readonly maxPolls?: number;
 }
 
 /** Injectable timing (constructor params) so tests drive the loop in

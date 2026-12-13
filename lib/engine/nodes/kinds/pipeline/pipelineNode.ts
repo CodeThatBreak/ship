@@ -31,7 +31,8 @@ import type { GateProgress } from './types/gateProgress';
 import { GateFixRunner } from './gateFixRunner';
 import { GateProgressStore } from './gateProgressStore';
 import { GateWaitLoop } from './gateWaitLoop';
-import { FIX_PROMPT_KEY } from './constants/waiting';
+import { FIX_PROMPT_KEY, GATE_RECOVERY_MAX_POLLS } from './constants/waiting';
+import { GateRecoveryBoundReachedError } from './gateRecoveryBoundReachedError';
 import { PIPELINE_CHAT_HINT } from './constants/chatHint';
 import { fixCheckoutInstruction } from './utils/fixInstructions';
 
@@ -224,10 +225,20 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
    * unparseable one) is `manual` with the reason — never a fabricated fresh
    * wait that would re-spend the fix budget.
    *
-   * Cadence note: the resumed loop runs to its terminal inside this call (the
-   * lease heartbeat inside the loop keeps the reconciler from re-recovering a
-   * live gate); the reconciler pass therefore takes as long as the remaining
-   * wait — flagged for the step-06 concurrency pass.
+   * Cadence note (T16): recovery is BOUNDED to {@link GATE_RECOVERY_MAX_POLLS}
+   * poll(s) — one immediate check. A gate that reaches a terminal within the
+   * bound publishes it here (`recovered`); a gate still waiting returns
+   * `manual`, which the recovery seam maps to a fenced fail for user retry
+   * (`runtime/reconcile/recoveryDriver.ts` completeNodeFromResult) — the
+   * retry re-claims the node as a fresh episode through the normal run path.
+   * The alternatives were rejected on that same contract: returning
+   * `recovered` without a terminal violates the recover ABI
+   * (`shared/types/recovery.ts` — recovered means a terminal was produced)
+   * and the still-`running` node would be orphan-failed when its lease lapses
+   * (recoveryDriver recoverLocal, no run row), while an unbounded inline wait
+   * blocked every other node in the reconciler pass for the whole gate
+   * timeout. A fresh episode never inherits this snapshot's deadline/budget:
+   * the loop's episode-identity check (T16) resets mismatched progress.
    */
   async recover(ctx: FlowCtx, node: NodeRow, _result: AgentRunResult, note: string): Promise<RecoveryResult> {
     void _result;
@@ -259,20 +270,32 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
       };
     }
     const label = input.branchName ? `pipeline (${input.branchName})` : 'pipeline';
-    await this.waitLoop.run({
-      ctx,
-      node,
-      input,
-      config,
-      label,
-      progress,
-      finish: o =>
-        this.applyOutcome(ctx, o, {
-          note: `recovered: ${note}`,
-          fenceSuperseded: node.attemptId != null,
-          attemptId: node.attemptId,
-        }),
-    });
+    try {
+      await this.waitLoop.run({
+        ctx,
+        node,
+        input,
+        config,
+        label,
+        progress,
+        maxPolls: GATE_RECOVERY_MAX_POLLS,
+        finish: o =>
+          this.applyOutcome(ctx, o, {
+            note: `recovered: ${note}`,
+            fenceSuperseded: node.attemptId != null,
+            attemptId: node.attemptId,
+          }),
+      });
+    } catch (e: unknown) {
+      if (e instanceof GateRecoveryBoundReachedError) {
+        return {
+          kind: 'manual',
+          reason:
+            'the gate is still waiting after a bounded recovery check. Retry the node to resume watching the pipeline',
+        };
+      }
+      throw e;
+    }
     return { kind: 'recovered' };
   }
 }

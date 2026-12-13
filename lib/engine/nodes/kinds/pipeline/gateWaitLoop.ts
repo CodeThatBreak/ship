@@ -2,7 +2,7 @@ import 'server-only';
 
 import type { NodeRow } from '../../../../db/rows';
 import { PIPELINE_WATCH_MODE_LABEL } from '@/modules/pipelineConfig/constants/pipelineConfig';
-import { gitHostRegistry, type GitHostResolver, type HostJob } from '../../../ports/gitHost';
+import { gitHostRegistry, type GitHostResolver, type HostJob, type Pipeline } from '../../../ports/gitHost';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { FlowCtx, RunOutcome } from '../../shared/nodeSharedExports';
 import { configBool, configNumber } from '../../../templates/nodeConfig';
@@ -24,6 +24,8 @@ import type { GateWaitArgs, GateWaitTiming } from './types/gateWait';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { GateFixRunner } from './gateFixRunner';
 import type { GateProgressStore } from './gateProgressStore';
+import { GateRecoveryBoundReachedError } from './gateRecoveryBoundReachedError';
+
 
 /**
  * GateWaitLoop — the CI gate's resumable polling loop (step 05 decomposition
@@ -78,23 +80,64 @@ export class GateWaitLoop {
     const watchMode = maxFixAttempts === 0; // watch mode (pipeline-external-watch.md §E): budget 0 = record and continue
     const { mrIid, mrBranch } = await this.resolveMr(ctx, input.branchName);
 
+    // Episode identity (T16): the progress belongs to the gate episode that
+    // claimed this node (`node.attemptId`, the same token the supersede check
+    // below fences on). A snapshot stamped with a DIFFERENT attempt is a
+    // previous episode's leftover (e.g. a crash after a retry's claim but
+    // before its first persist) — reset it wholesale so the new episode never
+    // inherits an expired deadline or a spent budget. A legacy unstamped
+    // snapshot (pre-T16 blob) is adopted by the current episode.
+    const episodeId = node.attemptId ?? null;
+    let progressDirty = false;
+    if (progress.attemptId != null && progress.attemptId !== episodeId) {
+      Object.assign(progress, GateWaitLoop.fresh());
+      progressDirty = true;
+    }
+    if (progress.attemptId !== episodeId) {
+      progress.attemptId = episodeId;
+      progressDirty = true;
+    }
+
     // the deadline belongs to the durable progress: a fresh run arms it once;
     // a resume keeps the original window (and an expired one times out below)
     if (progress.deadlineAt == null) {
       progress.deadlineAt = Date.now() + timeoutMin * 60_000;
-      await this.persist(ctx, node, progress);
+      progressDirty = true;
     }
+    if (progressDirty) await this.persist(ctx, node, progress);
+
+    // Terminal wrapper (T16): once the fenced outcome has published, clear
+    // the durable progress so a later recovery/retry can never resume this
+    // finished episode. Clearing AFTER publish is safe — a crash in between
+    // leaves a terminal node (never recovered) whose stale snapshot the next
+    // episode's identity check resets anyway.
+    const finishTerminal = async (outcome: RunOutcome): Promise<RunOutcome> => {
+      const published = await finish(outcome);
+      await this.persist(ctx, node, GateWaitLoop.fresh());
+      return published;
+    };
 
     let headLookupWarned = false;
+    const hostWarned = new Set<string>();
+    let polls = 0;
 
     for (;;) {
+      // recovery bound (T16): a bounded drive stops here instead of waiting
+      // out the whole gate deadline inside the reconciler pass
+      polls++;
+      if (args.maxPolls != null && polls > args.maxPolls) throw new GateRecoveryBoundReachedError();
       // user cancelled / retry started while we were waiting — stop quietly.
       // T05: a status check alone cannot see a cancel+retry (the successor
       // is ALSO `running`), so compare the attempt token captured at run
       // start (the node snapshot this loop was handed) — a mismatch is a
       // superseded run and throws the typed error BgRunner swallows.
       const statusNow = await this.support.nodeStatus(node.id);
-      if (statusNow !== 'running') throw new Error('pipeline wait cancelled');
+      // typed supersede (T16): BgRunner/StageRunner swallow
+      // RunSupersededError quietly — a plain Error would emit a red error
+      // and failFromRunning a node someone else already cancelled/retried
+      if (statusNow !== 'running') {
+        throw new RunSupersededError(node.id, statusNow ?? 'unknown', node.attemptId ?? node.id);
+      }
       if (node.attemptId != null && (await this.support.nodeAttemptId(node.id)) !== node.attemptId) {
         throw new RunSupersededError(node.id, statusNow, node.attemptId);
       }
@@ -128,39 +171,70 @@ export class GateWaitLoop {
           watchMode,
           input.branchName
         );
-        if (release) return await finish(release);
+        if (release) return await finishTerminal(release);
       }
 
       const head = headLookup.kind === 'ok' ? headLookup.pipe : null;
       if (invalidateWatchedIdForHead(headLookup, progress)) await this.persist(ctx, node, progress);
       const inFixGrace = progress.fixWaitStart != null && Date.now() - progress.fixWaitStart < FIX_PIPELINE_GRACE_MS;
-      await emitFixHeadNotMoved(this.support, ctx, node, progress, head); // F9: the fix push may not have landed (one-shot per attempt)
-      if (progress.fixWaitStart != null && !inFixGrace) progress.fixWaitStart = null;
-      if (head && progress.fixWaitStart != null) progress.fixWaitStart = null;
-      let pipe = progress.watchedId
-        ? await (
-            await this.gitHosts.forRepo(ctx.flow.repoUrl ?? '', ctx.flow.executionMode)
-          )
-            .getPipeline(ctx.flow.repoUrl ?? '', progress.watchedId)
-            .catch(() => null)
-        : null;
-      // switch to the head when it's newer/different — stops the watched id
-      // from dragging the UI back to a stale/failed state
-      if (head && (!pipe || head.id !== pipe.id)) {
-        if (pipe && pipe.id !== head.id && !progress.fixedIds.includes(pipe.id)) {
-          await this.support.emitLifecycle(
-            ctx.flow.id,
-            node.id,
-            `pipeline #${pipe.id} superseded by head pipeline #${head.id}. Watching the head`
-          );
+      // Fix grace lifecycle (T16): the grace ends in exactly two ways — it
+      // expires (the F9 event fires then, one-shot, because clearing follows
+      // it immediately), or a NEW head pipeline lands (id not in fixedIds).
+      // A head that is still one we already fixed does NOT end the grace:
+      // the push simply has not become the head yet, and clearing here made
+      // the next poll re-enter the fix branch for the same pipeline.
+      if (progress.fixWaitStart != null && !inFixGrace) {
+        await emitFixHeadNotMoved(this.support, ctx, node, progress, head); // F9 at grace end
+        progress.fixWaitStart = null;
+      } else if (head && progress.fixWaitStart != null && !progress.fixedIds.includes(head.id)) {
+        progress.fixWaitStart = null;
+      }
+      let pipe: Pipeline | null;
+      if (input.pipelineId != null) {
+        // T16: an explicitly requested pipeline is the watched one — the MR
+        // head (a newer push) does not replace it. Still subject to the
+        // fixed/grace machinery below, so a requested failed pipeline gets
+        // at most one fix like any other.
+        pipe = await (
+          await this.gitHosts.forRepo(ctx.flow.repoUrl ?? '', ctx.flow.executionMode)
+        )
+          .getPipeline(ctx.flow.repoUrl ?? '', input.pipelineId)
+          .catch(() => null);
+        if (pipe) progress.watchedId = pipe.id;
+      } else {
+        pipe = progress.watchedId
+          ? await (
+              await this.gitHosts.forRepo(ctx.flow.repoUrl ?? '', ctx.flow.executionMode)
+            )
+              .getPipeline(ctx.flow.repoUrl ?? '', progress.watchedId)
+              .catch(() => null)
+          : null;
+        // switch to the head when it's newer/different — stops the watched id
+        // from dragging the UI back to a stale/failed state
+        if (head && (!pipe || head.id !== pipe.id)) {
+          if (pipe && pipe.id !== head.id && !progress.fixedIds.includes(pipe.id)) {
+            await this.support.emitLifecycle(
+              ctx.flow.id,
+              node.id,
+              `pipeline #${pipe.id} superseded by head pipeline #${head.id}. Watching the head`
+            );
+          }
+          pipe = head;
+          progress.watchedId = head.id;
         }
-        pipe = head;
-        progress.watchedId = head.id;
       }
       // a pipeline we already fixed must not re-enter the fix loop — during the
       // post-fix grace window wait for the push's new head pipeline instead.
+      // Outside grace the same holds while budget remains (never re-fix an
+      // already-fixed pipeline, T16): drop it so the trigger branch below can
+      // start a fresh pipeline. With the budget spent it stays, and the
+      // failed branch publishes the exhaustion terminal.
       if (pipe != null && progress.fixedIds.includes(pipe.id)) {
-        if (inFixGrace || headLookup.kind === 'stale') {
+        if (
+          inFixGrace ||
+          headLookup.kind === 'stale' ||
+          (pipe.status === 'failed' && progress.fixes < maxFixAttempts)
+        ) {
           pipe = null;
           progress.watchedId = null;
         }
@@ -182,7 +256,7 @@ export class GateWaitLoop {
         }
 
         if (pipe.status === 'success') {
-          return await finish({
+          return await finishTerminal({
             status: 'done',
             output: {
               pipelineId: pipe.id,
@@ -200,11 +274,17 @@ export class GateWaitLoop {
           if (watchMode) {
             // E2: a red head is recorded, never fixed — the chain continues (§E)
             const msg = `pipeline #${pipe.id} failed. ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
-            return await finish(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
+            return await finishTerminal(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
+          }
+          // deadline before fix (T16): no fix run starts after the gate
+          // deadline — the bottom-of-loop check alone was bypassed by the
+          // `continue` after a fix
+          if (progress.deadlineAt != null && Date.now() > progress.deadlineAt) {
+            return await finishTerminal(this.timeoutOutcome(progress, watchMode, mrBranch, input.branchName));
           }
           if (progress.fixes >= maxFixAttempts) {
             const msg = `pipeline #${pipe.id} still failing after ${maxFixAttempts} fix run(s). Fix manually or retry`;
-            return await finish({
+            return await finishTerminal({
               status: 'failed',
               output: {
                 pipelineId: pipe.id,
@@ -217,34 +297,38 @@ export class GateWaitLoop {
               reply: msg,
             });
           }
-          progress.fixes++;
-          progress.fixedIds.push(pipe.id);
-          await this.persist(ctx, node, progress);
-          await this.fixRunner.fix({
-            ctx,
-            node,
-            input,
-            config,
-            pipelineId: pipe.id,
-            mrBranch,
-            attempt: progress.fixes,
-            maxFixAttempts,
-            label,
-          });
-          progress.fixWaitStart = Date.now();
-          progress.watchedId = null; // the fix pushed new commits — re-read the head pipeline
-          await this.persist(ctx, node, progress);
-          continue;
+          // last line of defense (T16): an already-fixed pipeline never
+          // spends a second fix, whatever path selected it above
+          if (!progress.fixedIds.includes(pipe.id)) {
+            progress.fixes++;
+            progress.fixedIds.push(pipe.id);
+            await this.persist(ctx, node, progress);
+            await this.fixRunner.fix({
+              ctx,
+              node,
+              input,
+              config,
+              pipelineId: pipe.id,
+              mrBranch,
+              attempt: progress.fixes,
+              maxFixAttempts,
+              label,
+            });
+            progress.fixWaitStart = Date.now();
+            progress.watchedId = null; // the fix pushed new commits — re-read the head pipeline
+            await this.persist(ctx, node, progress);
+            continue;
+          }
         }
 
         if (pipe.status === 'canceled' || pipe.status === 'skipped') {
           if (watchMode) {
             // E3: canceled/skipped is recorded the same way — done, watchOnly (§E)
             const msg = `pipeline #${pipe.id} was ${pipe.status}. ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
-            return await finish(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
+            return await finishTerminal(watchTerminal(pipe.id, pipe.status, msg, input.branchName, false));
           }
           const msg = `pipeline #${pipe.id} was ${pipe.status}. Retry the pipeline node after starting a new pipeline`;
-          return await finish({
+          return await finishTerminal({
             status: 'failed',
             output: {
               pipelineId: pipe.id,
@@ -264,7 +348,7 @@ export class GateWaitLoop {
           const key = String(pipe.id);
           const state = progress.manualPlays[key] ?? { plays: 0, warned: false };
           if (configBool(config, 'play_manual_jobs', true) && state.plays < MAX_MANUAL_PLAYS) {
-            const played = await this.playManualJobs(ctx, node.id, pipe.id);
+            const played = await this.playManualJobs(ctx, node.id, pipe.id, hostWarned);
             state.plays += played;
             if (played === 0 && !state.warned) {
               // nothing playable — some manual jobs need a human in the GitLab UI
@@ -280,6 +364,7 @@ export class GateWaitLoop {
           }
         }
       } else if (
+        input.pipelineId == null &&
         configBool(config, 'auto_trigger_pipeline', true) &&
         !progress.watchedId &&
         !progress.triggerAttempted &&
@@ -296,36 +381,51 @@ export class GateWaitLoop {
       }
 
       if (Date.now() > (progress.deadlineAt ?? 0)) {
-        // step 05: the timeout terminal is FULLY POPULATED from the durable
-        // progress — no pipeline ever seen publishes the explicit
-        // `pipelineId: null / status "unknown"` shape, never a bare `{}`
-        const [seenId, seenStatus = 'unknown'] = progress.lastSeen?.split(':') ?? [];
-        const watched = seenId == null ? null : Number(seenId);
-        if (watchMode) {
-          // E4: the watch-mode deadline publishes rather than blocks (§E)
-          const msg = `timed out waiting for the pipeline on ${mrBranch ?? 'the MR'}. ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
-          return await finish(watchTerminal(watched, seenStatus, msg, input.branchName, true));
-        }
-        const msg = `timed out waiting for the pipeline on ${mrBranch ?? 'the MR'}. Retry the pipeline node`;
-        return await finish({
-          status: 'failed',
-          output: {
-            pipelineId: watched,
-            status: seenStatus,
-            fixes: progress.fixes,
-            branchName: input.branchName ?? undefined,
-            timedOut: true,
-          } satisfies PipelineOutput,
-          event: msg,
-          eventData: { timedOut: true },
-          reply: msg,
-        });
+        return await finishTerminal(this.timeoutOutcome(progress, watchMode, mrBranch, input.branchName));
       }
+      // the bounded drive ends after its last permitted poll — before the
+      // sleep, so a 1-poll recovery check returns immediately (T16)
+      if (args.maxPolls != null && polls >= args.maxPolls) throw new GateRecoveryBoundReachedError();
       // durable wait liveness (step 03): the gate has no run row while it polls —
       // each iteration re-extends the node lease so the reconciler sees it alive
       await this.support.heartbeatLeases(node.id, null);
       await new Promise(r => setTimeout(r, pollMs));
     }
+  }
+
+  /**
+   * The deadline terminal, shared by the bottom-of-loop check and the
+   * before-fix check (T16). FULLY POPULATED from the durable progress —
+   * no pipeline ever seen publishes the explicit `pipelineId: null /
+   * status "unknown"` shape, never a bare `{}` (step 05).
+   */
+  private timeoutOutcome(
+    progress: GateProgress,
+    watchMode: boolean,
+    mrBranch: string | null,
+    branchName: string | null | undefined
+  ): RunOutcome {
+    const [seenId, seenStatus = 'unknown'] = progress.lastSeen?.split(':') ?? [];
+    const watched = seenId == null ? null : Number(seenId);
+    if (watchMode) {
+      // E4: the watch-mode deadline publishes rather than blocks (§E)
+      const msg = `timed out waiting for the pipeline on ${mrBranch ?? 'the MR'}. ${PIPELINE_WATCH_MODE_LABEL} recorded the status and continued`;
+      return watchTerminal(watched, seenStatus, msg, branchName, true);
+    }
+    const msg = `timed out waiting for the pipeline on ${mrBranch ?? 'the MR'}. Retry the pipeline node`;
+    return {
+      status: 'failed',
+      output: {
+        pipelineId: watched,
+        status: seenStatus,
+        fixes: progress.fixes,
+        branchName: branchName ?? undefined,
+        timedOut: true,
+      } satisfies PipelineOutput,
+      event: msg,
+      eventData: { timedOut: true },
+      reply: msg,
+    };
   }
 
   /** A fresh progress snapshot (a run's first drive). */
@@ -339,6 +439,7 @@ export class GateWaitLoop {
       manualPlays: {},
       fixes: 0,
       deadlineAt: null,
+      attemptId: null,
     });
   }
 
@@ -407,19 +508,52 @@ export class GateWaitLoop {
   /**
    * Drive a `manual`/`blocked` pipeline forward: play its pending manual jobs
    * via the API. Returns how many jobs were played this cycle. Failures are
-   * logged but non-fatal — the next cycle re-reads the pipeline anyway.
+   * non-fatal — the next cycle re-reads the pipeline anyway — but no longer
+   * silent (T16): each failure kind warns ONCE per drive (the caller's
+   * `hostWarned` set, mirroring the head-lookup warning above), so a dead
+   * host surfaces in the feed without per-poll spam. Fallbacks unchanged.
    */
-  private async playManualJobs(ctx: FlowCtx, nodeId: string, pipelineId: number): Promise<number> {
+  private async playManualJobs(
+    ctx: FlowCtx,
+    nodeId: string,
+    pipelineId: number,
+    hostWarned: Set<string>
+  ): Promise<number> {
     const repoUrl = ctx.flow.repoUrl ?? '';
     const host = await this.gitHosts.forRepo(repoUrl, ctx.flow.executionMode);
-    const jobs = (await host.listPipelineJobs(repoUrl, pipelineId).catch(() => [])) as HostJob[];
+    const errMsg = (e: unknown) => (e instanceof Error ? e.message : String(e)).slice(0, 300);
+    let jobs: HostJob[];
+    try {
+      jobs = (await host.listPipelineJobs(repoUrl, pipelineId)) as HostJob[];
+    } catch (e) {
+      if (!hostWarned.has('listPipelineJobs')) {
+        hostWarned.add('listPipelineJobs');
+        await this.support.emitLifecycle(
+          ctx.flow.id,
+          nodeId,
+          `could not list manual jobs on pipeline #${pipelineId} from the git host: ${errMsg(e)}. Retrying`
+        );
+      }
+      jobs = [];
+    }
     const playable = jobs.filter(j => j.manual);
     let played = 0;
     for (const j of playable) {
-      const ok = await host
-        .playJob(repoUrl, j.id)
-        .then(() => true)
-        .catch(() => false);
+      let ok = true;
+      try {
+        await host.playJob(repoUrl, j.id);
+      } catch (e) {
+        ok = false;
+        const key = `playJob:${pipelineId}`;
+        if (!hostWarned.has(key)) {
+          hostWarned.add(key);
+          await this.support.emitLifecycle(
+            ctx.flow.id,
+            nodeId,
+            `could not play manual job "${j.name}" (#${j.id}) on pipeline #${pipelineId}: ${errMsg(e)}. Retrying`
+          );
+        }
+      }
       if (ok) {
         played++;
         await this.support.emitLifecycle(

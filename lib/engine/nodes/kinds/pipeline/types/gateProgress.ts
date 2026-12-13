@@ -32,4 +32,8 @@ export interface GateProgress {
   /** epoch ms of the ORIGINAL deadline — a resume keeps it (a crash-loop
    *  must not reset the 80-minute window each time) */
   deadlineAt: number | null;
+  /** the gate episode (`nodes.attempt_id` of the claiming run) that owns this
+   *  progress — a snapshot whose id differs from the live node's attempt is a
+   *  previous episode's leftover and is reset, never resumed (T16) */
+  attemptId: string | null;
 }

@@ -39,6 +39,7 @@ export class GateProgressStore {
       manualPlays: { ...parsed.manualPlays },
       fixes: parsed.fixes,
       deadlineAt: parsed.deadlineAt,
+      attemptId: parsed.attemptId,
     };
   }
 

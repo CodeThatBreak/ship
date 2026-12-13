@@ -31,11 +31,11 @@
 
 ## Acceptance criteria
 
-- [ ] One failed pipeline triggers at most one fix run per fixed id.
-- [ ] A new gate episode never inherits an expired deadline or spent budget.
-- [ ] No fix run starts after the gate deadline.
-- [ ] Cancel is not reported as an error.
-- [ ] Recovery does not block the reconciler pass for the whole gate timeout.
+- [x] One failed pipeline triggers at most one fix run per fixed id.
+- [x] A new gate episode never inherits an expired deadline or spent budget.
+- [x] No fix run starts after the gate deadline.
+- [x] Cancel is not reported as an error.
+- [x] Recovery does not block the reconciler pass for the whole gate timeout. — PARTIAL (bounded, not seamless): `recover()` polls at most once (`GATE_RECOVERY_MAX_POLLS = 1`) then returns `manual`; a still-waiting gate resumes via user retry through the normal claim path (episode-scoped progress prevents inheriting the old deadline/budget). `RecoveryResult` has no running/requeue kind, so a seamless resume is not expressible without an ABI change. A fix agent started inside that one poll can still block for its own duration.
 
 ## Tests
 
