@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { CheckCheck, GitMerge, Play, Settings2, Square } from 'lucide-react';
+import { CheckCheck, GitMerge, HeartPulse, Play, Settings2, Square } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { FLOW_ACTION, FLOW_STATUS, isTerminalFlowStatus } from '@/constants/flow';
@@ -69,7 +69,6 @@ export function VerifyView() {
   const branches = flow.branches ?? [];
   const openPrVisible = branches.length > 0 && isPanelVerbEligible(node.status);
   const cfg = (node.config ?? {}) as Record<string, unknown>;
-  const timeoutMs = typeof cfg.timeout_ms === 'number' ? cfg.timeout_ms : null;
   // the health budget the engine enforces (the schema default when the config
   // snapshot omits the key) — the bring-up's dominant clock
   const healthTimeoutMs =
@@ -195,13 +194,11 @@ export function VerifyView() {
       runningActionLabel="Stop verification"
       footer={footer}
     >
-      {pending && (
-        <p className="text-[12px] text-muted-foreground mt-0 mb-3.5">
-          This node verifies the flow&apos;s work inside a Docker sandbox —{' '}
-          {agentMode ? 'an agent exercises the live app' : 'the verify command runs against the started app'} — and
-          records the verdict. What it will deploy:
-        </p>
-      )}
+      <p className="text-[12px] text-muted-foreground mt-0 mb-3.5">
+        This node verifies the flow&apos;s work inside a Docker sandbox.{' '}
+        {agentMode ? 'An agent exercises the live app.' : 'The verify command runs against the started app.'} This node
+        records the verdict. What it will deploy:
+      </p>
       <VerifyDeployment
         facts={deployment}
         status={sandbox?.status ?? null}
@@ -215,19 +212,15 @@ export function VerifyView() {
       {!pending && (
         <Card className="p-3.5 mb-3.5">
           {running && (progress?.deadlineAt != null || healthWindow != null) && (
-            <div className="mb-3 pb-3 border-b border-border/60 flex flex-col gap-1.5">
+            <div className="-mx-3.5 mb-3 flex flex-row items-stretch gap-2 border-b border-border/60 px-3.5 pb-3">
               {/* the health wait's budget — the dominant clock while the app
                   boots or re-probes (it can expire long before the run does) */}
               {healthWindow != null && (
-                <VerifyCountdown
-                  label="health budget"
-                  deadlineAt={healthWindow.deadlineAt}
-                  windowMs={healthTimeoutMs}
-                />
+                <VerifyCountdown label="Health check timeout" icon={HeartPulse} deadlineAt={healthWindow.deadlineAt} />
               )}
               {/* the run's durable deadline (the whole-run timeout_ms) */}
               {progress?.deadlineAt != null && (
-                <VerifyCountdown deadlineAt={progress.deadlineAt} windowMs={timeoutMs} />
+                <VerifyCountdown label="Run deadline" deadlineAt={progress.deadlineAt} />
               )}
             </div>
           )}
