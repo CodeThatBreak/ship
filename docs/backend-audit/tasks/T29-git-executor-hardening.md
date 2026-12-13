@@ -21,8 +21,8 @@ All git subprocesses go through `GitCommandExecutor` (`lib/git/commandExecutor`)
 
 ## Acceptance criteria
 
-- [ ] `push.autoSetupRemote` is set on worktree creation when unset.
-- [ ] A SIGTERM-ignoring setup command is killed.
+- [x] `push.autoSetupRemote` is set on worktree creation when unset.
+- [x] A SIGTERM-ignoring setup command is killed.
 
 ## Tests
 
