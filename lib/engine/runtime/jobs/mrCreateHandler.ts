@@ -72,8 +72,8 @@ export class MrCreateHandler {
           // the flows-row update + the job's completion land in the SAME
           // transaction (the step's explicit requirement) — the dedup key
           // frees with them so a re-approve can enqueue a fresh intent
-          await this.jobs.complete(job.id, tx);
-          await this.jobs.clearDedupKey(job.id, tx);
+          await this.jobs.complete(job.id, job.attempts, tx);
+          await this.jobs.clearDedupKey(job.id, tx, job.attempts);
         },
       });
     } catch (e: unknown) {
@@ -90,8 +90,8 @@ export class MrCreateHandler {
         detail: e.detail !== e.message ? e.detail : undefined,
       });
       await this.engine.setNodeStatus(p.flowId, p.emitNodeKey, approvalRequired ? 'mrHandback' : 'mrFail');
-      await this.jobs.complete(job.id);
-      await this.jobs.clearDedupKey(job.id);
+      await this.jobs.complete(job.id, job.attempts);
+      await this.jobs.clearDedupKey(job.id, undefined, job.attempts);
       return null;
     }
   }

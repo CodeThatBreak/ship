@@ -97,8 +97,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
   if (!job) return NextResponse.json({ ok: true, dedup: true });
 
   try {
-    const result = await new WebhookDeliveryHandler().handle(job);
-    await jobs.complete(jobId);
+    const result = await jobs.runWithLeaseHeartbeat(job, () => new WebhookDeliveryHandler().handle(job));
+    await jobs.complete(jobId, job.attempts);
     if (result.startedFlowId) {
       return NextResponse.json({ ok: true, flow_id: result.startedFlowId });
     }
@@ -108,7 +108,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    const delivery = await jobs.fail(jobId, msg);
+    const delivery = await jobs.fail(jobId, msg, job.attempts);
     // Poison delivery → ALWAYS answer 200 with the queue's ownership verdict.
     // GitLab-style senders retry 4xx/5xx forever, which would double-drive our
     // own requeue (attempts/backoff live in the job queue). The trade BY DESIGN:

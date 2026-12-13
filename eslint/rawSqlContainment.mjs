@@ -12,7 +12,8 @@
 export const RAW_SQL_CONTAINMENT = [
   // SKIP LOCKED atomic claims (`claimNext`/`claimById`/`reclaimExpired`:
   // UPDATE … WHERE id = (SELECT … FOR UPDATE SKIP LOCKED)) plus
-  // `requeueWithBackoff` (run_at interval arithmetic on DB time) and
+  // `requeueWithBackoff` (run_at interval arithmetic on DB time),
+  // `heartbeatLease` (lease_until extension on DB time, attempt-fenced) and
   // `failExhausted` (lease_until compared to DB now() + UPDATE…RETURNING in
   // one atomic statement) — no Prisma equivalent for claim-and-stamp-lease
   // in a single statement.

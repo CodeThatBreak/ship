@@ -109,7 +109,7 @@ describe('webhook delivery crash window', () => {
     if (!reclaimed) throw new Error('expected the crashed claim to be reclaimable');
     expect(reclaimed.id).toBe(jobId);
     await new WebhookDeliveryHandler().handle(reclaimed); // must NOT re-run the node
-    await jobs.complete(jobId);
+    await jobs.complete(jobId, reclaimed.attempts);
 
     // exactly-once: one resume announcement, one run of the gate
     const resumed = await testAll<{ message: string }>(

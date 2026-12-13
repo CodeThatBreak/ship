@@ -97,24 +97,26 @@ export class CreateChangeRequest {
     const job = await jobs.claimById(dispatchId);
     if (!job) return false; // the worker sweep owns the dispatch
     try {
-      await this.mr.create(await this.ctxOf(ctx.flowId), branch, {
-        emitNodeKey: ctx.nodeKey,
-        ...(labels.length ? { labels } : {}),
-        skipGateReviewReset: true,
-        // the MR rows' persist and the journal job's completion land in ONE
-        // transaction (the service's own contract) — a crash cannot split
-        // the established change_request fact from a still-claimed job
-        onPersist: async (tx: Prisma.TransactionClient) => {
-          await jobs.complete(dispatchId, tx);
-          await jobs.clearDedupKey(dispatchId, tx);
-        },
-      });
+      await jobs.runWithLeaseHeartbeat(job, async () =>
+        this.mr.create(await this.ctxOf(ctx.flowId), branch, {
+          emitNodeKey: ctx.nodeKey,
+          ...(labels.length ? { labels } : {}),
+          skipGateReviewReset: true,
+          // the MR rows' persist and the journal job's completion land in ONE
+          // transaction (the service's own contract) — a crash cannot split
+          // the established change_request fact from a still-claimed job
+          onPersist: async (tx: Prisma.TransactionClient) => {
+            await jobs.complete(dispatchId, job.attempts, tx);
+            await jobs.clearDedupKey(dispatchId, tx, job.attempts);
+          },
+        })
+      );
     } catch (e: unknown) {
       // host/infra failure — requeue with backoff (the sweep's re-claim owns
       // the retry and its adopt path), then rethrow so the effect dispatch
       // surfaces the failure instead of advancing past a missing MR. The dedup
       // key stays held; a manual re-trigger revives this row via reviveForRetry.
-      await jobs.fail(dispatchId, e instanceof Error ? e.message : String(e));
+      await jobs.fail(dispatchId, e instanceof Error ? e.message : String(e), job.attempts);
       throw e;
     }
     return true;

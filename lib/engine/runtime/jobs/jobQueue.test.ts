@@ -104,16 +104,21 @@ describe('JobQueue attempts budget', () => {
       dedupKey: 'template:tpl_fail:1',
       payload: {},
     });
-    let outcome: 'requeued' | 'failed' = 'requeued';
+    let outcome: 'requeued' | 'failed' | 'lost' = 'requeued';
     for (let attempt = 0; attempt < 6; attempt++) {
       const job = (await q.claimById(id)) ?? (await q.reclaimExpired([JOB_KIND.SCHEDULE_FIRE]));
       if (!job) break;
-      outcome = await q.fail(id, 'boom');
+      outcome = await q.fail(id, 'boom', job.attempts);
       if (outcome === 'failed') break;
     }
     expect(outcome).toBe('failed');
-    const row = await testGet<{ status: string }>(`SELECT status FROM jobs WHERE id=$1`, id);
+    const row = await testGet<{ status: string; dedupKey: string | null }>(
+      `SELECT status, dedup_key AS "dedupKey" FROM jobs WHERE id=$1`,
+      id
+    );
     expect(row?.status).toBe(JOB_STATUS.FAILED);
+    // terminal failure frees the dedup key (T03 acceptance / T04 coordination)
+    expect(row?.dedupKey).toBeNull();
     const event = await testGet<{ message: string }>(
       `SELECT message FROM events WHERE flow_id=$1 AND type='error' AND message LIKE '%schedule_fire%'`,
       flowId
@@ -161,4 +166,132 @@ describe('JobQueue sweepDue', () => {
     expect(row?.status).toBe(JOB_STATUS.QUEUED);
     expect(row?.attempts).toBe(1);
   });
+});
+
+describe('JobQueue lease heartbeat + reclaim fencing', () => {
+  it('heartbeat extends the lease so reclaim skips the job; a stale heartbeat loses', async () => {
+    const q = queue();
+    const { id } = await q.enqueue({
+      kind: JOB_KIND.WEBHOOK_DELIVERY,
+      dedupKey: 'hook:hk_hb:msg_1',
+      payload: {},
+    });
+    const first = await q.claimById(id);
+    if (!first) throw new Error('expected the enqueued job to be claimable');
+    // the lease lapses (a long handler outliving LEASE_SECONDS) — the
+    // heartbeat re-extends it on DB time, fenced on the claim token
+    await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, id);
+    expect(await q.heartbeatLease(id, first.attempts)).toBe(true);
+    const live = await testGet<{ live: boolean }>(`SELECT lease_until > now() AS live FROM jobs WHERE id=$1`, id);
+    expect(live?.live).toBe(true);
+    const reclaimed = await q.reclaimExpired([JOB_KIND.WEBHOOK_DELIVERY]);
+    expect(reclaimed?.id).not.toBe(id);
+    // once the lease truly lapses unheartbeated, reclaim wins and the old
+    // token's heartbeat is a no-op
+    await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, id);
+    const second = await q.reclaimExpired([JOB_KIND.WEBHOOK_DELIVERY]);
+    if (!second || second.id !== id) throw new Error('expected the lapsed claim to be reclaimable');
+    expect(second.attempts).toBe(first.attempts + 1);
+    expect(await q.heartbeatLease(id, first.attempts)).toBe(false);
+    expect(await q.heartbeatLease(id, second.attempts)).toBe(true);
+  });
+
+  it('a stale worker cannot complete or fail a job owned by a newer claim', async () => {
+    const q = queue();
+    const { id } = await q.enqueue({
+      kind: JOB_KIND.SCHEDULE_FIRE,
+      dedupKey: 'template:tpl_fence:1',
+      payload: {},
+    });
+    const first = await q.claimById(id);
+    if (!first) throw new Error('expected the enqueued job to be claimable');
+    await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, id);
+    const second = await q.reclaimExpired([JOB_KIND.SCHEDULE_FIRE]);
+    if (!second || second.id !== id) throw new Error('expected the expired claim to be reclaimable');
+
+    // the stale holder's terminal writes are no-ops, not overwrites
+    expect(await q.complete(id, first.attempts)).toBe(false);
+    expect(await q.fail(id, 'stale boom', first.attempts)).toBe('lost');
+    const owned = await testGet<{ status: string; attempts: number }>(
+      `SELECT status, attempts FROM jobs WHERE id=$1`,
+      id
+    );
+    expect(owned?.status).toBe(JOB_STATUS.CLAIMED);
+    expect(owned?.attempts).toBe(second.attempts);
+
+    // the current holder completes normally
+    expect(await q.complete(id, second.attempts)).toBe(true);
+    const done = await testGet<{ status: string }>(`SELECT status FROM jobs WHERE id=$1`, id);
+    expect(done?.status).toBe(JOB_STATUS.DONE);
+  });
+});
+
+describe('JobQueue sweep supervision (fake long/hung handlers)', () => {
+  const sleep = (ms: number): Promise<void> => new Promise(resolve => setTimeout(resolve, ms));
+
+  it('a handler running past the lease is heartbeated, never dispatched twice', async () => {
+    const q = queue();
+    const { id } = await q.enqueue({
+      kind: JOB_KIND.SCHEDULE_FIRE,
+      dedupKey: 'template:tpl_long:1',
+      payload: {},
+    });
+    let handled = 0;
+    let reclaimedDuringRun: string | null | undefined;
+    const processed = await q.sweepDue(
+      {
+        [JOB_KIND.SCHEDULE_FIRE]: async job => {
+          handled++;
+          // simulate time blowing past the claim lease mid-handler: the
+          // sweep heartbeat (20ms) must re-extend it before any reclaim
+          await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, job.id);
+          await sleep(90);
+          reclaimedDuringRun = (await q.reclaimExpired([JOB_KIND.SCHEDULE_FIRE]))?.id ?? null;
+        },
+      },
+      { heartbeatMs: 20, timeoutMs: 5_000 }
+    );
+    expect(processed).toBe(1);
+    expect(handled).toBe(1);
+    expect(reclaimedDuringRun).not.toBe(id);
+    const row = await testGet<{ status: string }>(`SELECT status FROM jobs WHERE id=$1`, id);
+    expect(row?.status).toBe(JOB_STATUS.DONE);
+  });
+
+  it('a hung handler is timed out and requeued; its orphaned late writes lose the fence', async () => {
+    const q = queue();
+    const { id } = await q.enqueue({
+      kind: JOB_KIND.SCHEDULE_FIRE,
+      dedupKey: 'template:tpl_timeout:1',
+      payload: {},
+    });
+    let orphanComplete: boolean | null = null;
+    const startedAt = Date.now();
+    const processed = await q.sweepDue(
+      {
+        [JOB_KIND.SCHEDULE_FIRE]: async job => {
+          await sleep(600);
+          // the orphaned handler wakes after abandonment and tries to
+          // complete with its (now superseded) claim token
+          orphanComplete = await q.complete(job.id, job.attempts);
+        },
+      },
+      { heartbeatMs: 20, timeoutMs: 50 }
+    );
+    const elapsedMs = Date.now() - startedAt;
+    // the tick was not stalled for the handler's full 600ms
+    expect(processed).toBe(1);
+    expect(elapsedMs).toBeLessThan(400);
+    const requeued = await testGet<{ status: string; attempts: number }>(
+      `SELECT status, attempts FROM jobs WHERE id=$1`,
+      id
+    );
+    expect(requeued?.status).toBe(JOB_STATUS.QUEUED);
+    expect(requeued?.attempts).toBe(1);
+
+    await sleep(700); // let the orphan wake and attempt its stale complete
+    expect(orphanComplete).toBe(false);
+    const afterOrphan = await testGet<{ status: string }>(`SELECT status FROM jobs WHERE id=$1`, id);
+    expect(afterOrphan?.status).toBe(JOB_STATUS.QUEUED);
+  }, 15_000);
 });

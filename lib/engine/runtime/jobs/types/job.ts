@@ -41,6 +41,17 @@ export type ClaimedJob<P> = {
  */
 export type JobHandlers = Partial<Record<JobKind, (job: JobRecord) => Promise<unknown>>>;
 
+/** Supervision knobs for a heartbeat-wrapped dispatch (tests shrink both). */
+export type LeaseHeartbeatOptions = {
+  heartbeatMs?: number;
+  /** When set, the work is abandoned (and the caller fails/commits the job
+   *  through the fenced path) once this budget lapses. */
+  timeoutMs?: number;
+};
+
+/** `sweepDue` knobs — default to the JOB_LIMITS budgets. */
+export type SweepOptions = LeaseHeartbeatOptions;
+
 /**
  * The engine surface the MR-create handler needs — injected via the
  * constructor (dependency inversion) instead of importing the flowEngine

@@ -133,11 +133,15 @@ export class SdlcChain {
     const job = await jobs.claimById(jobId);
     if (!job) return null;
     try {
-      return await new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
-        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
-      ).handle(job);
+      // heartbeat while the (potentially minutes-long) commit-fix dispatch
+      // runs inline — the claim lease must not lapse under a live handler
+      return await jobs.runWithLeaseHeartbeat(job, () =>
+        new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
+          this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
+        ).handle(job)
+      );
     } catch (e: unknown) {
-      await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
+      await jobs.fail(jobId, e instanceof Error ? e.message : String(e), job.attempts);
       return null;
     }
   }

@@ -57,12 +57,12 @@ export const POST = async (req: Request) => {
   if (!job) return NextResponse.json({ ok: true, dedup: true });
 
   try {
-    await new WebhookDeliveryHandler().handle(job);
-    await jobs.complete(jobId);
+    await jobs.runWithLeaseHeartbeat(job, () => new WebhookDeliveryHandler().handle(job));
+    await jobs.complete(jobId, job.attempts);
     return NextResponse.json({ ok: true });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : String(e);
-    const delivery = await jobs.fail(jobId, msg);
+    const delivery = await jobs.fail(jobId, msg, job.attempts);
     // Poison delivery → ALWAYS answer 200 with the queue's ownership verdict.
     // GitLab retries 5xx deliveries forever, which would double-drive our own
     // requeue (attempts/backoff live in the job queue). The trade BY DESIGN:

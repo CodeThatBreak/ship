@@ -46,6 +46,15 @@ export const JOB_LIMITS = {
   MAX_ATTEMPTS: 5,
   /** Claim lease: a `claimed` job whose lease lapses is reclaimable (crash recovery). */
   LEASE_SECONDS: 120,
+  /** Lease heartbeat cadence while a handler runs: every LEASE_SECONDS/3 the
+   *  owning dispatch re-extends `lease_until` (DB time), fenced on the claim's
+   *  attempt token — a live long handler is therefore never reclaimable. */
+  LEASE_HEARTBEAT_MS: 40_000,
+  /** Per-handler supervision budget in the sweep: a handler that outlives it
+   *  is failed through the fenced path and the sweep moves on, so one hung
+   *  handler cannot stall the poller tick indefinitely. Generous against the
+   *  longest legitimate dispatch (the `mr_create` commit-fix agent). */
+  HANDLER_TIMEOUT_MS: 30 * 60_000,
   /** Requeue backoff base: `run_at = now() + BASE * 2^(attempts - 1)` seconds. */
   BACKOFF_BASE_SECONDS: 30,
 } as const;

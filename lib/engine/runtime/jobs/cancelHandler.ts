@@ -75,6 +75,6 @@ export class CancelHandler {
     await engineParts.transitions.applyOrThrow(flowId, nodeKey, 'cancel');
     await db.prisma.flow.update({ where: { id: flowId }, data: { updatedAt: db.now() } });
     // free the dedup key so the node can be cancelled again after a retry
-    await this.jobs.clearDedupKey(job.id);
+    await this.jobs.clearDedupKey(job.id, undefined, job.attempts);
   }
 }
