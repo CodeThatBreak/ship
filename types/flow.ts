@@ -116,6 +116,16 @@ export type PlanStepRow = {
   origin: string;
   completedBy?: string | null;
 };
+/** One loop edge's spent iteration budget (T08) — the durable ledger's projection. */
+export type LoopIterationSummary = {
+  from: string;
+  to: string;
+  /** the loop target node the ledger anchors on */
+  nodeKey: string;
+  iteration: number;
+  cap: number;
+  exceeded: boolean;
+};
 export type FlowData = {
   id: string;
   name: string;
@@ -128,6 +138,8 @@ export type FlowData = {
   /** Values captured when the flow was created; the Start form reuses them. */
   startValues?: Record<string, unknown>;
   cost?: { totalCents: number; tokens: number; runCount: number };
+  /** per-loop-edge spent iteration budgets with their caps (T08); empty until a loop edge first re-enters */
+  loopIterations?: LoopIterationSummary[];
   /** Task 21 (use case 8d): the flow's `usage` artifacts rolled up across
    *  runs — null when no run established one */
   usage?: UsageRollup;

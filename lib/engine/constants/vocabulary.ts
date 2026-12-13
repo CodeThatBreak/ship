@@ -40,6 +40,11 @@ export const EVENT_KIND = {
    *  only `pending`/`failed` nodes accept the edit, the feed renders the
    *  changed keys, and the next run re-reads the edited snapshot */
   CONFIG_UPDATED: 'config_updated',
+  /** a loop edge spent its whole iteration budget (T08, TR-07): the cycle
+   *  did not converge, the loop is failed deterministically (the source node
+   *  takes the declared `loopCapExceeded` transition) and never re-enters
+   *  silently — `data` names `{from, to, iteration, cap}` */
+  LOOP_CAP_EXCEEDED: 'loop_cap_exceeded',
   /** a declared effect verb refused to run: the fact it requires was never
    *  established (task 11, the effect-layer analogue of
    *  `input_contract_violation`) — `data` names `{verb, fact}` */
@@ -98,6 +103,10 @@ export const ARTIFACT_KIND = {
    *  UI/diagnostics distinguish "waiting for your input" from "waiting on a
    *  webhook/event source" (agent-converse-input-wait §3.3, D1) */
   INPUT_REQUEST: 'input_request',
+  /** a loop edge's spent-iteration ledger (T08) — meta is the
+   *  LoopIterations shape keyed by edge, anchored on the loop target node
+   *  (the verify_progress precedent for bounded-loop budgets) */
+  LOOP_ITERATIONS: 'loop_iterations',
 } as const;
 
 export const ARTIFACT_STATUS = {

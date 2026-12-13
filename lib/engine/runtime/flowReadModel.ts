@@ -2,7 +2,8 @@ import 'server-only';
 
 import { db } from '../../db/app';
 import { ArtifactRow, BranchRow, FlowRow, HookRow, NodeRow, PlanStepRow, RunRow, Task } from '../../db/rows';
-import type { FlowData, Node as FlowNode } from '@/types/flow';
+import type { FlowData, LoopIterationSummary, Node as FlowNode } from '@/types/flow';
+import { LoopIterationsSchema } from './staging/schemas/loopIteration';
 import { declarativeDef } from '../nodes/declarative';
 import { nodeRegistry } from '../nodes/registry';
 import { uiCapabilities } from '../nodes/shared/capabilities';
@@ -120,10 +121,35 @@ export class FlowReadModel {
       }
     }
 
+    // Loop iteration budgets (T08): projected from the newest loop_iterations
+    // artifact per node, already loaded above — a corrupt blob is omitted
+    // here (feed-tolerant read), never fabricated; the runtime store stays
+    // loud on the write path.
+    const loopIterations: LoopIterationSummary[] = [];
+    for (const n of nodeRows) {
+      const ledgerArt = (artifactsByNodeId.get(n.id) ?? [])
+        .filter(a => a.kind === ARTIFACT_KIND.LOOP_ITERATIONS)
+        .sort((a, b) => b.version - a.version)[0];
+      if (!ledgerArt) continue;
+      const parsed = LoopIterationsSchema.safeParse(ledgerArt.meta);
+      if (!parsed.success) continue;
+      for (const e of parsed.data.edges) {
+        loopIterations.push({
+          from: e.from,
+          to: e.to,
+          nodeKey: n.nodeKey,
+          iteration: e.iteration,
+          cap: e.cap,
+          exceeded: e.exceeded,
+        });
+      }
+    }
+
     return {
       id: flow.id,
       name: flow.name,
       status: flow.status,
+      loopIterations,
       mrUrl: flow.mrUrl ?? undefined,
       mrIid: flow.mrIid ?? undefined,
       mrBranch: flow.mrBranch ?? undefined,

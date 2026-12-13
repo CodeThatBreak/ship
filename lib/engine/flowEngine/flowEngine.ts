@@ -24,6 +24,7 @@ import { engineParts, type EngineParts } from '../../composition/container';
 import { ConflictError, NotFoundError, ValidationError } from '../../errors';
 import { CommentIngestor } from '../runtime/commentIngestor';
 import { StageRunner } from '../runtime/staging/stageRunner';
+import { LoopIterationStore } from '../runtime/staging/loopIterationStore';
 import { BgRunner } from '../runtime/bgRunner';
 import { FlowFactory } from '../runtime/flowFactory';
 import type { CreateFlowOptions } from '../runtime/types/flowFactory';
@@ -92,7 +93,15 @@ export class FlowEngine {
     // ceiling); the wiring order there IS the dispatch order and the registry
     // snapshot tests pin it.
     this.effects = new EffectRegistry();
-    this.stages = new StageRunner(this, this.waits, parts.events, this.effects, parts.contracts);
+    this.stages = new StageRunner(
+      this,
+      this.waits,
+      parts.events,
+      this.effects,
+      parts.contracts,
+      undefined,
+      new LoopIterationStore(parts.nodeSupport)
+    );
     this.readModel = new FlowReadModel(this.waits);
     this.factory = new FlowFactory(this, parts.nodeStore);
     this.comments = new CommentIngestor(this, this.waits);

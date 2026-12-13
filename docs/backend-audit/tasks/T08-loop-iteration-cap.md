@@ -23,9 +23,33 @@ Loop edges re-enter a cycle: `LoopJoin.enter` (`lib/engine/runtime/staging/loopJ
 
 ## Acceptance criteria
 
-- [ ] A self-loop with an always-true condition stops at the cap with a typed terminal/held state.
-- [ ] The counter survives restart.
-- [ ] The cap is configurable and defaults to a safe value.
+- [x] A self-loop with an always-true condition stops at the cap with a typed terminal/held state.
+- [x] The counter survives restart.
+- [x] The cap is configurable and defaults to a safe value.
+
+## Implementation note (lane-d/T08)
+
+- Counter home: `loop_iterations` artifact meta on the loop target node (the
+  VerifyProgressStore/GateProgressStore bounded-budget precedent) — durable,
+  Zod-validated, no schema change. Owned by `LoopIterationStore`
+  (`lib/engine/runtime/staging/loopIterationStore.ts`); spend-before-re-enter,
+  `exceeded` latch makes re-drives idempotent.
+- Cap: `LOOP_LIMITS.MAX_ITERATIONS = 10` (`constants/loopCap.ts`); per-edge
+  `maxIterations` override on `TemplateEdgeSpec`, honored from the flow's
+  template-graph snapshot. Limitation: `flow_template_edges` has no column
+  for it, so editor/YAML-saved templates fall back to the default until a
+  schema column lands — flagged, not silently dropped (see the field doc).
+- Exceed behavior: FAIL deterministically (chosen over hold-for-approval —
+  approving would re-walk the same edge and re-hold forever). The source node
+  takes the declared `loopCapExceeded` transition (done/approved → failed)
+  beside a typed `loop_cap_exceeded` event; the walk breaks. Retry does NOT
+  reset the counter (would reopen the unbounded loop); the latch re-fails
+  loudly on the next advance.
+- Read model: `FlowData.loopIterations` projects the ledger (from/to/
+  nodeKey/iteration/cap/exceeded).
+- Tests: `lib/engine/flowEngineLoopCap.test.ts` (always-true 2-node cycle —
+  graph lint rejects literal self-edges; configurable cap stops at 2;
+  fresh-engine reconstruction respects the latch; default cap 10).
 
 ## Tests
 

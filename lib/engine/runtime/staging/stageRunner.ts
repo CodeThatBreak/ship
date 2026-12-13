@@ -23,6 +23,8 @@ import { ConditionEvaluator } from './conditionEvaluator';
 import { InputMaterializer } from './inputMaterializer';
 import { LoopJoin } from './loopJoin';
 import { DEFAULT_LOOP_JOIN_DESCRIPTOR } from './constants/loopJoin';
+import { LoopIterationStore } from './loopIterationStore';
+import { loopCapForEdge } from './utils/loopCapFor';
 import { EdgeAdvanceJournal } from '../jobs/edgeAdvanceJournal';
 import { EDGE_ADVANCE_MODE } from '../jobs/constants/jobVocabulary';
 
@@ -55,7 +57,9 @@ export class StageRunner {
     private readonly effects: EffectRegistry,
     private readonly contracts: ContractPipeline,
     /** the post-terminal follow-on journal (T06) — write-ahead, sweep re-driven */
-    private readonly advances: EdgeAdvanceJournal = new EdgeAdvanceJournal()
+    private readonly advances: EdgeAdvanceJournal = new EdgeAdvanceJournal(),
+    /** the durable loop-edge iteration ledger (T08) — persisted budgets gate re-entry */
+    private readonly loops: LoopIterationStore = new LoopIterationStore()
   ) {
     this.conditions = new ConditionEvaluator(host, events);
     this.inputs = new InputMaterializer(host, events);
@@ -115,6 +119,31 @@ export class StageRunner {
       // target and its downstream success-terminal path so the cycle runs
       // again — the descriptor, not ad-hoc status writes (step 07 task 5)
       if (e.kind === 'loop') {
+        // iteration cap (T08, TR-07): spend one budgeted re-entry BEFORE the
+        // join resets anything. At the cap the loop fails deterministically —
+        // the source takes the declared loopCapExceeded transition and the
+        // typed event names the edge + budget — and this walk stops: a
+        // failed source advances no further edges. The latch in the ledger
+        // makes a re-driven advance idempotent (no second fail, no second
+        // event) — never a silent continue.
+        const cap = loopCapForEdge(e);
+        const verdict = await this.loops.tryEnter(flowId, e, cap);
+        if (!verdict.allowed) {
+          const sourceStatus = await this.host.nodeStatus(flowId, e.from);
+          if (sourceStatus === NODE_STATUS.DONE || sourceStatus === NODE_STATUS.APPROVED) {
+            await this.host.setNodeStatus(flowId, e.from, 'loopCapExceeded');
+          }
+          if (!verdict.alreadyExceeded) {
+            await this.events.emit(
+              flowId,
+              e.from,
+              EVENT_KIND.LOOP_CAP_EXCEEDED,
+              `loop edge ${e.from} to ${e.to} reached its iteration cap (${verdict.iteration}/${cap}); the loop is failed and will not re-enter`,
+              { nodeKey: e.from, from: e.from, to: e.to, iteration: verdict.iteration, cap }
+            );
+          }
+          break;
+        }
         await this.loopJoin.enter(flowId, g, e.to, { ...DEFAULT_LOOP_JOIN_DESCRIPTOR, when: e.condition ?? null });
       }
       await this.startNodeStage(flowId, target.key);

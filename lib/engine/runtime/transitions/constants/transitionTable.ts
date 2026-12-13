@@ -139,6 +139,15 @@ export const TRANSITION_TABLE = {
   orphanFail: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'reconcile' },
   /** Reconciler: recovery declined — fail so the user can retry. */
   recoverDeclined: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'reconcile' },
+  /** Loop iteration cap spent (T08, TR-07): the success-terminal source of a
+   *  loop edge whose budget is exhausted fails deterministically (its cycle
+   *  did not converge) instead of re-entering forever. The StageRunner emits
+   *  the typed `loop_cap_exceeded` event beside this transition. */
+  loopCapExceeded: {
+    from: [NODE_STATUS.DONE, NODE_STATUS.APPROVED],
+    to: [NODE_STATUS.FAILED],
+    actor: 'system',
+  },
 
   // ── resets ───────────────────────────────────────────────────────────────
   /** Loop re-entry: a success terminal or prior skip resets to pending. */
