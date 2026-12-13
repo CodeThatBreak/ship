@@ -138,9 +138,9 @@ export function VerifyView() {
       {/* inline logs once a sandbox row exists (a preview sandbox counts —
           its logs are the inspection surface); keyed by status so the
           default-open rule re-decides when the container comes up / goes away */}
-      {sandbox?.status != null && (
+      {(sandbox?.status != null || snapshot.isError) && (
         <VerifyLogsSection
-          key={sandbox.status}
+          key={sandbox?.status ?? 'snapshot-error'}
           sandbox={sandbox}
           isPending={snapshot.isPending}
           isError={snapshot.isError}

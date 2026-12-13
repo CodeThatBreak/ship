@@ -84,8 +84,15 @@ export const sandboxFactsOf = (nodeEvents: FeedEvent[]): SandboxFacts => {
     healthTimeoutAt: null,
     bootFailedAt: null,
     probeFailures: [],
+    previewFailures: [],
   };
   for (const e of nodeEvents) {
+    // preview failures are emitted node-scoped (no sandbox activity group) —
+    // classify by code before the group gate below
+    if (e.code === EVENT_CODE.VERIFY_PREVIEW_FAILED) {
+      facts.previewFailures.push({ id: e.id, createdAt: e.createdAt, detail: messageOf(e) });
+      continue;
+    }
     if (activityGroupOfEvent(e) !== ACTIVITY_GROUP.SANDBOX) continue;
     if (isProvisioningEvent(e)) {
       facts.image = provisionedImageOf(e, facts.image);

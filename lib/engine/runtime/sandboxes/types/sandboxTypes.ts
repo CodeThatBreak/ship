@@ -103,4 +103,7 @@ export interface SandboxSnapshot {
   phases: Record<string, { startedAt: string; finishedAt: string; durationMs: number | null }> | null;
   containerName: string | null;
   spec: SandboxSnapshotSpec | null;
+  /** the provisioning failure's reason (the row's `error` note) — non-null
+   *  only on a `failed` row; terminal rows' destroy reasons are not errors */
+  error: string | null;
 }

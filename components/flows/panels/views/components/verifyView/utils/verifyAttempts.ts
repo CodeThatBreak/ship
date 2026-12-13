@@ -78,6 +78,13 @@ const commandAttemptRowOf = (event: FeedEvent, index: number): VerifyAttemptRow 
   };
 };
 
+const contractIssuesOf = (event: FeedEvent): string | null => {
+  const raw = event.data?.issues;
+  if (!Array.isArray(raw)) return null;
+  const issues = raw.filter((i): i is string => typeof i === 'string' && i.length > 0);
+  return issues.length > 0 ? issues.join('; ') : null;
+};
+
 const contractViolationRowOf = (event: FeedEvent, index: number): VerifyAttemptRow => ({
   id: event.id,
   index,
@@ -90,7 +97,8 @@ const contractViolationRowOf = (event: FeedEvent, index: number): VerifyAttemptR
   timedOut: false,
   stdoutTail: null,
   stderrTail: null,
-  contractViolation: event.message ?? 'The verify run violated its output contract',
+  // every issue, not only the headline message's first one
+  contractViolation: contractIssuesOf(event) ?? event.message ?? 'The verify run violated its output contract',
 });
 
 const agentRunRowOf = (event: FeedEvent, index: number): VerifyAttemptRow => ({

@@ -641,6 +641,7 @@ describe('SandboxManager.describeNode', () => {
       phases: null,
       containerName: 'devflow-sbx-node-1',
       spec: { image: 'node:22', containerPort: 3000, cpus: 2, memoryMb: 2048 },
+      error: null,
     });
   });
 
@@ -669,6 +670,8 @@ describe('SandboxManager.describeNode', () => {
       phases: null,
       containerName: 'devflow-sbx-node-1',
       spec: { image: 'node:22', containerPort: null, cpus: null, memoryMb: null },
+      // a done row's note is its destroy reason, never surfaced as an error
+      error: null,
     });
 
     sandboxFindFirst.mockResolvedValue(null);
@@ -683,7 +686,15 @@ describe('SandboxManager.describeNode', () => {
       phases: null,
       containerName: null,
       spec: null,
+      error: null,
     });
+  });
+
+  it('surfaces a failed row\u2019s provisioning error, and only a failed row\u2019s', async () => {
+    const host = new FakeSandboxHost();
+    const mgr = newManager(host);
+    sandboxFindFirst.mockResolvedValue(prismaRow({ status: SANDBOX_STATUS.FAILED, error: 'docker daemon unreachable' }));
+    expect((await mgr.describeNode('node-1', 50)).error).toBe('docker daemon unreachable');
   });
 
   it('a log read that lost a race with a concurrent destroy yields null logs, not a throw', async () => {
@@ -706,6 +717,7 @@ describe('SandboxManager.describeNode', () => {
       phases: null,
       containerName: 'devflow-sbx-node-1',
       spec: { image: 'node:22', containerPort: null, cpus: null, memoryMb: null },
+      error: null,
     });
   });
 });

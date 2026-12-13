@@ -69,6 +69,7 @@ export function VerifyLogsBody(args: {
       <EmptyHint icon={ScrollText}>
         The container was removed after the run (status: {args.sandbox.status}) — logs are no longer available. The
         verify report artifact is the durable record.
+        {args.sandbox.error != null && <> Sandbox error: {args.sandbox.error}</>}
       </EmptyHint>
     );
   }

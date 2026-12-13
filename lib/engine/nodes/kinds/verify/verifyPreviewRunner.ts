@@ -11,6 +11,7 @@ import type { WorktreeManager } from '../../../runtime/worktreeLifecycle/worktre
 import { sandboxManager } from '../../../runtime/sandboxes/sandboxRuntime';
 import type { SandboxManager } from '../../../runtime/sandboxes/sandboxManager';
 import { withHeartbeat } from '../../../runtime/sandboxes/utils/withHeartbeat';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import type { VerifyDef } from '../../schemas/declarativeSchemas';
 import { buildVerifySandboxSpec } from './verifySandboxSpec';
 
@@ -46,7 +47,10 @@ export class VerifyPreviewRunner {
         await this.support.emitLifecycle(
           ctx.flow.id,
           node.id,
-          `${label}: preview unavailable — verification sandboxes are local-mode only (cloud sandboxes are not supported yet)`
+          `${label}: preview unavailable — verification sandboxes are local-mode only (cloud sandboxes are not supported yet)`,
+          undefined,
+          undefined,
+          { code: EVENT_CODE.VERIFY_PREVIEW_FAILED, attemptId: node.attemptId ?? undefined }
         );
         return true;
       }
@@ -55,7 +59,10 @@ export class VerifyPreviewRunner {
       await this.support.emitLifecycle(
         ctx.flow.id,
         node.id,
-        `${label}: preview deploy failed — ${e instanceof Error ? e.message : String(e)}`
+        `${label}: preview deploy failed — ${e instanceof Error ? e.message : String(e)}`,
+        undefined,
+        undefined,
+        { code: EVENT_CODE.VERIFY_PREVIEW_FAILED, attemptId: node.attemptId ?? undefined }
       );
       return true;
     }
@@ -75,7 +82,10 @@ export class VerifyPreviewRunner {
       await this.support.emitLifecycle(
         ctx.flow.id,
         node.id,
-        `${label}: preview deploy failed — ${e instanceof Error ? e.message : String(e)}`
+        `${label}: preview deploy failed — ${e instanceof Error ? e.message : String(e)}`,
+        undefined,
+        undefined,
+        { code: EVENT_CODE.VERIFY_PREVIEW_FAILED, attemptId: node.attemptId ?? undefined }
       );
     }
     return true;

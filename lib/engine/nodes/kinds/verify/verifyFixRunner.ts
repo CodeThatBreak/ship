@@ -5,7 +5,6 @@ import type { FlowCtx } from '../../shared/nodeSharedExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { agentRunner } from '../../../harness/harnessExports';
-import { RunSupersededError } from '../../../errors/runSupersededError';
 import { prompts } from '../../../prompts/promptLibrary';
 import { flowCtxHelper } from '../../shared/runContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
@@ -23,10 +22,11 @@ import { VERIFY_MODE, type VerifyMode } from '../../../constants/declarative';
  * The retry loop in VerifyNode owns WHEN to fix (the bounded
  * `max_fix_attempts` budget); this class owns HOW a fix run happens.
  *
- * Must never: loop (the node's loop owns the bounded budget), or let a
- * superseded run surface as anything else — a cancelled/retried verify
- * surfaces as `RunSupersededError` and ends the fix quietly (the node's
- * loop then ends without publishing).
+ * Must never: loop (the node's loop owns the bounded budget), or swallow
+ * a `RunSupersededError` — swallowing it let the node's loop restart and
+ * re-verify a run its successor had already replaced. It propagates like
+ * every other executeRun failure; the node's catch ends the loop quietly
+ * and the superseding claim owns the terminal.
  */
 export class VerifyFixRunner {
   constructor(
@@ -77,24 +77,18 @@ export class VerifyFixRunner {
       { code: EVENT_CODE.VERIFY_FIX_STARTED, attemptId: node.attemptId ?? undefined }
     );
 
-    let run: Awaited<ReturnType<typeof this.runner.executeRun>>;
-    try {
-      run = await this.runner.executeRun(
-        ctx,
-        node.id,
-        () =>
-          this.runner.startAgent(ctx, {
-            prompt,
-            mode: 'agent',
-            name: `${label} fix ${ctx.task.key}`,
-            startingRef: branch ?? undefined,
-          }),
-        `${label} fix`
-      );
-    } catch (e) {
-      if (e instanceof RunSupersededError) return;
-      throw e;
-    }
+    const run = await this.runner.executeRun(
+      ctx,
+      node.id,
+      () =>
+        this.runner.startAgent(ctx, {
+          prompt,
+          mode: 'agent',
+          name: `${label} fix ${ctx.task.key}`,
+          startingRef: branch ?? undefined,
+        }),
+      `${label} fix`
+    );
 
     await this.support.transaction(async tx => {
       await this.support.saveArtifact(

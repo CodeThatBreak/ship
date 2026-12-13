@@ -171,14 +171,14 @@ describe('VerifyFixRunner fix runs (the GateFixRunner analog)', () => {
     }
   });
 
-  it('returns quietly on a superseded run — nothing is persisted, the agent never starts', async () => {
+  it('propagates a superseded run — nothing is persisted, the agent never starts (the node loop ends on it)', async () => {
     const { support, saved } = makeSupport();
     const startAgent = vi.fn();
     const executeRun = vi.fn().mockRejectedValue(new RunSupersededError('node_1', 'cancelled', 'run_9'));
     const runner = { executeRun, startAgent } as unknown as AgentRunner;
     const fixer = new VerifyFixRunner(support, runner, ctxHelperWith());
 
-    await expect(fixer.fix(fixArgs)).resolves.toBeUndefined();
+    await expect(fixer.fix(fixArgs)).rejects.toBeInstanceOf(RunSupersededError);
 
     expect(saved).toEqual([]);
     expect(startAgent).not.toHaveBeenCalled();

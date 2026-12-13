@@ -9,6 +9,7 @@ export type SandboxDeploymentSource = {
   containerName: string | null;
   provisionStartedAt: string | null;
   phase: string | null;
+  error?: string | null;
   spec: {
     image: string | null;
     containerPort: number | null;
@@ -41,6 +42,8 @@ export type DeploymentFacts = {
   phase: string | null;
   /** when provisioning began (iso) — null before deploy */
   startedAt: string | null;
+  /** the failed sandbox row's provisioning error — null unless failed */
+  error: string | null;
 };
 
 /** The card's manual-deploy affordance: a preview Deploy whenever no run

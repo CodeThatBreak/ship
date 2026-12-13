@@ -67,5 +67,6 @@ export const deploymentFactsOf = (args: {
     runCommand: runCommandOf(cfg),
     phase: sandbox?.phase ?? null,
     startedAt: startedAtOf(facts, sandbox),
+    error: sandbox?.error ?? null,
   };
 };

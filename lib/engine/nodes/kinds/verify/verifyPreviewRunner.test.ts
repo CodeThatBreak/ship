@@ -98,7 +98,10 @@ describe('VerifyPreviewRunner.preview', () => {
     expect(emitLifecycle).toHaveBeenCalledWith(
       'flow-1',
       'node-1',
-      expect.stringContaining('preview unavailable — verification sandboxes are local-mode only')
+      expect.stringContaining('preview unavailable — verification sandboxes are local-mode only'),
+      undefined,
+      undefined,
+      expect.objectContaining({ code: 'verify.preview_failed' })
     );
   });
 
@@ -113,7 +116,10 @@ describe('VerifyPreviewRunner.preview', () => {
     expect(emitLifecycle).toHaveBeenCalledWith(
       'flow-1',
       'node-1',
-      expect.stringContaining('preview deploy failed — docker daemon unreachable')
+      expect.stringContaining('preview deploy failed — docker daemon unreachable'),
+      undefined,
+      undefined,
+      expect.objectContaining({ code: 'verify.preview_failed' })
     );
   });
 

@@ -67,8 +67,11 @@ export const deploymentFieldsOf = (facts: DeploymentFacts): DataListField[] => {
     { label: 'Deploy started', value: startedAtLabelOf(facts) },
     { label: 'Start command', type: DATA_LIST_FIELD_TYPE.CODE, value: facts.runCommand, span: 'full' },
   ];
-  if (urlField == null) return fields;
-  return [urlField, ...fields];
+  const errorField: DataListField | null =
+    facts.error != null ? { label: 'Sandbox error', value: facts.error, span: 'full' } : null;
+  const withError = errorField == null ? fields : [...fields, errorField];
+  if (urlField == null) return withError;
+  return [urlField, ...withError];
 };
 
 /** The deploying button's label across the click latch / phase / stop states. */

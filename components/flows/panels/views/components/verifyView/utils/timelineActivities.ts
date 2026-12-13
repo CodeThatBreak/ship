@@ -44,6 +44,15 @@ export const bringUpActivitiesOf = (facts: SandboxFacts, cfg: VerifyConfigFacts)
   }
   // the container's live output streams in the panel's inline Container logs
   // section (VerifyLogsSection) — one log surface, not two
+  for (const failure of facts.previewFailures) {
+    activities.push({
+      id: failure.id,
+      kind: 'error',
+      label: 'Preview deploy failed',
+      detail: failure.detail,
+      meta: clockTimeOf(failure.createdAt),
+    });
+  }
   return activities;
 };
 

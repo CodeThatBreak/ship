@@ -276,6 +276,7 @@ export class SandboxManager {
         phases: null,
         containerName: null,
         spec: null,
+        error: null,
       };
     }
     const logs = this.isActive(row) ? await this.tryLogs(row.handle, tail) : null;
@@ -290,6 +291,9 @@ export class SandboxManager {
       phases: row.phases,
       containerName: row.handle,
       spec: this.snapshotSpec(row.spec),
+      // only a failed row's note is an error — a done row's note is its
+      // destroy reason ("verification finished"), never an error surface
+      error: row.status === SANDBOX_STATUS.FAILED ? row.error : null,
     };
   }
 

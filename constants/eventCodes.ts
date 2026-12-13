@@ -50,6 +50,7 @@ export const EVENT_CODE = {
   SANDBOX_BOOT_FAILED: 'sandbox.boot_failed',
   SANDBOX_READY: 'sandbox.ready',
   VERIFY_ATTEMPT_FINISHED: 'verify.attempt_finished',
+  VERIFY_PREVIEW_FAILED: 'verify.preview_failed',
   VERIFY_FIX_STARTED: 'verify_fix.started',
   SANDBOX_RESTARTED_FOR_FIX: 'sandbox.restarted_for_fix',
   SANDBOX_HEALTHY_AFTER_FIX: 'sandbox.healthy_after_fix',

@@ -19,6 +19,7 @@ const FACTS: DeploymentFacts = {
   runCommand: 'npm run start',
   phase: null,
   startedAt: null,
+  error: null,
 };
 
 describe('VerifyDeployment', () => {
@@ -44,6 +45,22 @@ describe('VerifyDeployment', () => {
     expect(screen.getByText('2 GB')).toBeTruthy();
     expect(screen.getByText('Start command').closest('div')?.className).toContain('col-span-full');
     expect(screen.queryByText('Deploy started')).toBeNull();
+  });
+
+  it('renders a failed sandbox row\u2019s provisioning error as a full-span field', () => {
+    render(
+      <VerifyDeployment
+        facts={{ ...FACTS, urlLive: false, error: 'docker daemon unreachable' }}
+        status="failed"
+        deployAction={null}
+        previewLive={false}
+        deployPending={false}
+        onDeploy={() => {}}
+        onStopPreview={() => {}}
+      />
+    );
+    expect(screen.getByText('Sandbox error')).toBeTruthy();
+    expect(screen.getByText('docker daemon unreachable')).toBeTruthy();
   });
 
   it('renders a torn-down URL as plain code, not a link', () => {

@@ -68,6 +68,9 @@ export type SandboxFacts = {
   /** the throttled probe-failure rows (oldest first) — the health step's
    *  "why isn't it passing" answer */
   probeFailures: Array<{ id: string; createdAt: string; detail: string }>;
+  /** deploy-to-inspect preview failures (coded rows, oldest first) — the
+   *  preview door's only in-panel signal beside a non-running node */
+  previewFailures: Array<{ id: string; createdAt: string; detail: string }>;
 };
 
 /** The worktree ensure's observable facts (the phase before provisioning). */

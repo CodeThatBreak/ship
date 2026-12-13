@@ -150,6 +150,7 @@ describe('sandboxFactsOf', () => {
       healthTimeoutAt: null,
       bootFailedAt: null,
       probeFailures: [],
+      previewFailures: [],
     });
   });
 
@@ -164,6 +165,7 @@ describe('sandboxFactsOf', () => {
       healthTimeoutAt: null,
       bootFailedAt: null,
       probeFailures: [],
+      previewFailures: [],
     });
   });
 
@@ -187,6 +189,7 @@ describe('sandboxFactsOf', () => {
       healthTimeoutAt: null,
       bootFailedAt: null,
       probeFailures: [],
+      previewFailures: [],
     });
   });
 
@@ -252,6 +255,28 @@ describe('verifyAttemptsOf', () => {
     ]);
     expect(rows.map(r => r.kind)).toEqual(['agent', 'contract', 'agent']);
     expect(rows[1].passed).toBe(false);
+  });
+
+  it('joins every contract issue onto the contract row, not only the headline', () => {
+    const rows = verifyAttemptsOf([
+      ev(
+        'e1',
+        'output_contract_violation',
+        'Verify: failures: Required',
+        { nodeKey: 'verify_1', issues: ['failures: Required', 'total: Expected number'] },
+        't1'
+      ),
+    ]);
+    expect(rows[0]?.contractViolation).toBe('failures: Required; total: Expected number');
+  });
+
+  it('reads preview deploy failures by code, ahead of the sandbox-group gate', () => {
+    const facts = sandboxFactsOf([
+      coded('e1', EVENT_CODE.VERIFY_PREVIEW_FAILED, 'lifecycle', 'Verify: preview deploy failed — docker down', 't1', {}),
+    ]);
+    expect(facts.previewFailures).toEqual([
+      { id: 'e1', createdAt: 't1', detail: 'Verify: preview deploy failed — docker down' },
+    ]);
   });
 
   it('reads exitCode, durationMs and timedOut from data keys on coded rows — message-independent', () => {

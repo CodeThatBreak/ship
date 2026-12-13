@@ -442,7 +442,8 @@ describe('VerifyNode.run', () => {
     expect(fix).toHaveBeenCalledTimes(1);
     expect(fix).toHaveBeenCalledWith(
       expect.objectContaining({
-        report: {},
+        // the failed attempt's diagnostic reaches the fix agent, not an empty report
+        report: { exitCode: 1, timedOut: false, diagnostic: 'boom' },
         verifyCommand: 'npm run test:e2e',
         baseUrl: 'http://127.0.0.1:32123',
         attempt: 1,
@@ -495,6 +496,48 @@ describe('VerifyNode.run', () => {
     expect(awaitNodeHealthy).toHaveBeenCalledTimes(2);
     expect(execInNode).toHaveBeenCalledTimes(3);
     expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verify command failed' });
+    // the detail rides the persisted event (banner-visible), not only the reply
+    expect(outcome.event).toContain('verification still failing after 2 fix run(s)');
+    expect(outcome.event).toContain('AssertionError: still broken');
+    // and the final attempt's diagnostic publishes as the report artifact
+    const savedCalls = (support.saveArtifact as unknown as ReturnType<typeof vi.fn>).mock.calls as unknown as Parameters<
+      NodeSupport['saveArtifact']
+    >[];
+    const reportArt = savedCalls.find(([, , kind]) => kind === 'verify_report');
+    expect(reportArt).toBeDefined();
+    expect(String(reportArt?.[3])).toContain('AssertionError: still broken');
+  });
+
+  it('a provisioning failure lands its detail in the persisted event, sandbox destroyed', async () => {
+    const { support } = makeSupport();
+    const { sandboxes, ensureNodeSandbox, destroyNodeSandbox } = makeSandboxes();
+    ensureNodeSandbox.mockRejectedValue(new Error('docker daemon unreachable'));
+    const { worktrees } = makeWorktrees();
+    const node = makeNode(baseConfig, { support, sandboxes, worktrees });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
+
+    expect(outcome.status).toBe('failed');
+    expect(outcome.event).toContain('docker daemon unreachable');
+    expect(destroyNodeSandbox).toHaveBeenCalledWith('node-1', { reason: 'verification failed' });
+  });
+
+  it('a corrupt progress blob is discarded loudly and the run arms fresh instead of trapping retries', async () => {
+    const { support } = makeSupport({ phase: 'bogus-phase', deadlineAt: 'not-a-number' });
+    const { sandboxes, execInNode, ensureNodeSandbox } = makeSandboxes();
+    const { worktrees } = makeWorktrees();
+    execInNode.mockResolvedValue(execResult({ exitCode: 0 }));
+    const node = makeNode(baseConfig, { support, sandboxes, worktrees });
+
+    const outcome = await node.run(ctx, { task: 'T-1' }, baseConfig);
+
+    expect(outcome.status).toBe('done');
+    expect(ensureNodeSandbox).toHaveBeenCalled();
+    expect(support.emitLifecycle).toHaveBeenCalledWith(
+      'flow-1',
+      'node-1',
+      expect.stringContaining('ignoring unreadable verify progress')
+    );
   });
 
   it('the budget persists in the progress artifact — a resume reads the spent count and never re-spends it', async () => {

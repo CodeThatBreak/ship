@@ -17,24 +17,20 @@ import type { WorktreeManager } from '../../../runtime/worktreeLifecycle/worktre
 import type { WorktreeBinding } from '../../../runtime/worktreeLifecycle/types/worktreeBinding';
 import { sandboxManager as pinnedSandboxManager } from '../../../runtime/sandboxes/sandboxRuntime';
 import type { SandboxManager } from '../../../runtime/sandboxes/sandboxManager';
-import type { ExecResult, SandboxBinding } from '../../../runtime/sandboxes/types/sandboxTypes';
+import type { SandboxBinding } from '../../../runtime/sandboxes/types/sandboxTypes';
 import { withHeartbeat } from '../../../runtime/sandboxes/utils/withHeartbeat';
 import { AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../../../agentTools/constants/agentTools';
 import type { ToolDescriptor } from '../../../agentTools/types/tools';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
-import { headLines, firstLines } from '../script/utils/exec';
-import { VerifyRunInput, VerifyProgressSchema, VerifyOutputSchema, verifyReportContract, type VerifyProgress } from './schema';
-import {
-  VERIFY_REPORT_ARTIFACT,
-  VERIFY_OUTPUT_PATH,
-  VERIFY_AGENT_PROMPT_KEY,
-} from './constants/verifyVocabulary';
+import { VerifyRunInput, VerifyProgressSchema, VerifyOutputSchema, type VerifyProgress } from './schema';
+import { VERIFY_REPORT_ARTIFACT, VERIFY_AGENT_PROMPT_KEY } from './constants/verifyVocabulary';
 import { VerifyFixRunner } from './verifyFixRunner';
 import { VerifyProgressStore } from './verifyProgressStore';
 import { buildVerifySandboxSpec } from './verifySandboxSpec';
 import { VerifyPreviewRunner } from './verifyPreviewRunner';
 import { VerifyAgentRunner } from './verifyAgentRunner';
+import { VerifyCommandRunner } from './verifyCommandRunner';
 import type { VerifyAttempt } from './types/verifyAttempt';
 import { VERIFY_MODE } from '../../../constants/declarative';
 import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExports';
@@ -184,6 +180,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   private readonly fixRunner: VerifyFixRunner;
   /** agent mode's verification runs — HOW one verification happens (the loop owns WHEN) */
   private readonly agentVerifier: VerifyAgentRunner;
+  /** command mode's exec + report plumbing — HOW one command attempt happens */
+  private readonly commandRunner: VerifyCommandRunner;
   /** the verify node rows' `type` value — scopes the progress artifact lookups */
   private readonly templateRowId: string;
   /** the durable run progress (deadline + fix budget) — HOW it persists */
@@ -201,6 +199,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       worktreeManager?: WorktreeManager;
       verifyFixRunner?: VerifyFixRunner;
       verifyAgentRunner?: VerifyAgentRunner;
+      verifyCommandRunner?: VerifyCommandRunner;
     } = {}
   ) {
     super(tmpl, instanceKey, VerifyDefSchema.parse(tmpl.config ?? {}), 'verify', services.support, services.ctxHelper);
@@ -212,6 +211,9 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     this.fixRunner = services.verifyFixRunner ?? new VerifyFixRunner(services.support, undefined, services.ctxHelper);
     this.agentVerifier =
       services.verifyAgentRunner ?? new VerifyAgentRunner(services.support, undefined, services.ctxHelper);
+    this.commandRunner =
+      services.verifyCommandRunner ??
+      new VerifyCommandRunner(services.support, this.sandboxManager, this.key, this.label);
     this.progressStore = new VerifyProgressStore(services.support, tmpl.id);
     this.previewRunner = new VerifyPreviewRunner(services.support, services.ctxHelper, this.worktrees, this.sandboxManager);
   }
@@ -243,8 +245,28 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   /** Deploy-to-inspect preview (the panel's Deploy) — delegates to the
    *  preview runner (HOW); this class owns WHEN (the door, never a claim). */
   override async previewSandbox(ctx: FlowCtx, config: Record<string, unknown>): Promise<boolean> {
-    const node = await this.node(ctx);
-    return this.previewRunner.preview({ ctx, node, cfg: this.runConfig(config), label: this.label });
+    // the door runs detached with no node claim — every escape here (config
+    // parse, node lookup) must still land as a node-scoped lifecycle row the
+    // panel renders, never a bare throw into the null-keyed bg runner
+    try {
+      const node = await this.node(ctx);
+      return await this.previewRunner.preview({ ctx, node, cfg: this.runConfig(config), label: this.label });
+    } catch (e: unknown) {
+      try {
+        const node = await this.node(ctx);
+        await this.support.emitLifecycle(
+          ctx.flow.id,
+          node.id,
+          `${this.label}: preview deploy failed — ${e instanceof Error ? e.message : String(e)}`,
+          undefined,
+          undefined,
+          { code: EVENT_CODE.VERIFY_PREVIEW_FAILED, attemptId: node.attemptId ?? undefined }
+        );
+      } catch {
+        // node lookup itself failed (DB down) — nothing scoped left to emit to
+      }
+      return true;
+    }
   }
 
   /** Tear down the preview sandbox (the panel's Stop preview). */
@@ -270,9 +292,41 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
 
   private async runVerify(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: VerifyDef): Promise<RunOutcome> {
     const node = await this.node(ctx);
+    // every terminal from this run is attempt-fenced when the claim minted a
+    // token — a superseded run can never publish over its successor (the
+    // fence throws RunSupersededError, caught below / swallowed by BgRunner)
+    const finish = (outcome: RunOutcome): Promise<RunOutcome> =>
+      this.applyOutcome(ctx, outcome, {
+        fenceSuperseded: node.attemptId != null,
+        attemptId: node.attemptId ?? undefined,
+      });
+    // a progress reset must never fail a passed verification, and must never
+    // clobber a successor run's progress — best-effort, guarded, loud on skip
+    const resetProgress = async (): Promise<void> => {
+      try {
+        if (node.attemptId != null) {
+          const current = await this.node(ctx);
+          if (current.attemptId !== node.attemptId) {
+            throw new RunSupersededError(node.id, current.status, node.attemptId);
+          }
+        }
+        await this.progressStore.reset(ctx, node.id);
+      } catch (e: unknown) {
+        if (e instanceof RunSupersededError) throw e;
+        try {
+          await this.support.emitLifecycle(
+            ctx.flow.id,
+            node.id,
+            `${this.label}: verify progress reset failed (${e instanceof Error ? e.message : String(e)}) — the next run may keep this run's deadline`
+          );
+        } catch {
+          // best-effort signal only; the terminal outcome still publishes
+        }
+      }
+    };
     if (cfg.verify_mode !== VERIFY_MODE.AGENT && !cfg.verify_command.trim()) {
       const msg = `${this.label}: no verify_command configured. Set one in the template editor`;
-      return await this.applyOutcome(ctx, { status: NODE_RUN_STATUS.FAILED, output: {}, event: msg, reply: msg });
+      return await finish({ status: NODE_RUN_STATUS.FAILED, output: {}, event: msg, reply: msg });
     }
 
     await this.markRunning(ctx, { ...rawInput, mapped: true });
@@ -286,19 +340,21 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
       binding = await this.worktrees.ensureFlowWorktree(ctx, branch, { nodeId: node.id });
     } catch (e: unknown) {
       const msg = `${this.label}: ${e instanceof Error ? e.message : String(e)}`;
-      return await this.applyOutcome(ctx, {
+      // the detail rides `event` (persisted + banner-visible), not only the
+      // discarded `reply` — every failure path here follows the same rule
+      return await finish({
         status: NODE_RUN_STATUS.FAILED,
         output: {},
-        event: `${this.label} failed`,
+        event: msg,
         reply: msg,
       });
     }
     if (binding.dir == null) {
       const msg = `${this.label}: verification sandboxes are local-mode only (cloud sandboxes are not supported yet)`;
-      return await this.applyOutcome(ctx, {
+      return await finish({
         status: NODE_RUN_STATUS.FAILED,
         output: {},
-        event: `${this.label} failed`,
+        event: msg,
         reply: msg,
       });
     }
@@ -307,13 +363,25 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     // load-or-arm the durable deadline (the GateWaitLoop precedent): a fresh
     // run arms the window once; a resume keeps the original window — and an
     // already-elapsed one fails without provisioning anything
-    const loaded = await this.progressStore.load(ctx);
+    // a corrupt progress blob must not trap every retry (the parse threw on
+    // load forever, with no reachable reset) — discard it loudly and arm fresh
+    let loaded: VerifyProgress | null;
+    try {
+      loaded = await this.progressStore.load(ctx);
+    } catch (e: unknown) {
+      await this.support.emitLifecycle(
+        ctx.flow.id,
+        node.id,
+        `${this.label}: ignoring unreadable verify progress (${e instanceof Error ? e.message : String(e)}) — starting with a fresh deadline and fix budget`
+      );
+      loaded = null;
+    }
     if (loaded != null && loaded.deadlineAt != null && Date.now() > loaded.deadlineAt) {
       const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed before this run). Retry the verify node`;
-      return await this.applyOutcome(ctx, {
+      return await finish({
         status: NODE_RUN_STATUS.FAILED,
         output: {},
-        event: `${this.label} failed`,
+        event: msg,
         reply: msg,
       });
     }
@@ -357,10 +425,10 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // if it ends late (agent runs are not killed mid-flight).
         if (Date.now() > deadlineAt) {
           const msg = `${this.label}: verify timed out (the ${cfg.timeout_ms}ms deadline elapsed). Retry the verify node`;
-          return await this.applyOutcome(ctx, {
+          return await finish({
             status: NODE_RUN_STATUS.FAILED,
             output: {},
-            event: `${this.label} failed`,
+            event: msg,
             reply: msg,
           });
         }
@@ -371,8 +439,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           // this run's elapsed window and fail as instantly timed out.
           // Failed terminals keep the progress instead: a user retry resumes
           // the same window + spent budget, crash-resume likewise.
-          await this.progressStore.reset(ctx, node.id);
-          return await this.applyOutcome(ctx, {
+          await resetProgress();
+          return await finish({
             status: NODE_RUN_STATUS.DONE,
             output: { passed: true, sandboxId: sandbox.sandboxId, baseUrl: sandbox.baseUrl, report: attempt.report },
             artifact: {
@@ -388,8 +456,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           // watch mode: the honest verdict rides a done outcome and the chain
           // advances — no fix run ever starts
           const msg = `${this.label}: verification failed. Watch mode recorded the verdict and advanced the chain`;
-          await this.progressStore.reset(ctx, node.id);
-          return await this.applyOutcome(ctx, {
+          await resetProgress();
+          return await finish({
             status: NODE_RUN_STATUS.DONE,
             output: { passed: false, sandboxId: sandbox.sandboxId, baseUrl: sandbox.baseUrl, report: attempt.report },
             artifact: {
@@ -398,7 +466,9 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
               meta: attempt.artifactMeta,
             },
             event: msg,
-            reply: msg,
+            // the diagnostic rides the reply too — agent findings already
+            // ride the artifact; command stderr now does (see runVerifyCommand)
+            reply: `${msg}\n${attempt.diagnostic || '(no output)'}`,
           });
         }
         if (fixes >= maxFixAttempts) {
@@ -406,11 +476,19 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
           // the diagnostic carries the tail (command: output heads; agent: summary + findings)
           const tail = attempt.diagnostic || '(no output)';
           const msg = `${this.label}: verification still failing after ${maxFixAttempts} fix run(s)`;
-          return await this.applyOutcome(ctx, {
+          const detail = `${msg}\n${tail}`;
+          return await finish({
             status: NODE_RUN_STATUS.FAILED,
             output: { passed: false },
-            event: msg,
-            reply: `${msg}\n${tail}`,
+            // the final attempt's artifact + the tail in the event — the
+            // verdict card and banner both show the last diagnostic
+            artifact: {
+              kind: VERIFY_REPORT_ARTIFACT,
+              content: attempt.artifactContent,
+              meta: attempt.artifactMeta,
+            },
+            event: detail,
+            reply: detail,
           });
         }
         fixes++;
@@ -472,21 +550,20 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // explains the refusal), then the failed terminal through the one
         // persistence path — mirroring the OutputContractError branch
         destroyReason = 'verification agent failed to produce a verdict';
-        await this.support.emit(
-          ctx.flow.id,
-          node.id,
-          EVENT_KIND.OUTPUT_CONTRACT_VIOLATION,
-          `${this.label}: ${e.detail.message}`,
-          {
+        const message = `${this.label}: ${e.detail.message}`;
+        try {
+          await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
             nodeKey: this.key,
             code: e.code,
             issues: e.detail.issues,
-          }
-        );
-        return await this.applyOutcome(ctx, {
+          });
+        } catch {
+          // best-effort trail row — the terminal event below carries the same text
+        }
+        return await finish({
           status: NODE_RUN_STATUS.FAILED,
           output: {},
-          event: `${this.label} failed. Output contract violation`,
+          event: message,
           reply: e.detail.message,
         });
       }
@@ -495,11 +572,15 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // verified: loud, retryable, never a silent pass
         destroyReason = 'verification agent asked a question';
         const message = `${this.label}: the verification agent asked a question instead of returning a verdict: ${e.reply.message}`;
-        await this.support.emitLifecycle(ctx.flow.id, node.id, message);
-        return await this.applyOutcome(ctx, {
+        try {
+          await this.support.emitLifecycle(ctx.flow.id, node.id, message);
+        } catch {
+          // best-effort trail row — the terminal event below carries the same text
+        }
+        return await finish({
           status: NODE_RUN_STATUS.FAILED,
           output: {},
-          event: `${this.label} failed`,
+          event: message,
           reply: message,
         });
       }
@@ -508,28 +589,46 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         // failed terminal through the one persistence path
         destroyReason = 'verify command produced an invalid report';
         const issues = [...e.issues];
-        const message = `${this.label}: ${e.issues[0] ?? 'output contract violation'}`;
-        await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
-          nodeKey: this.key,
-          issues,
-        });
-        return await this.applyOutcome(ctx, {
+        const message = `${this.label}: ${issues.length > 0 ? issues.join('; ') : 'output contract violation'}`;
+        try {
+          await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
+            nodeKey: this.key,
+            issues,
+          });
+        } catch {
+          // best-effort trail row — the terminal event below carries the same text
+        }
+        return await finish({
           status: NODE_RUN_STATUS.FAILED,
           output: {},
-          event: `${this.label} failed. Output contract violation`,
+          event: message,
           reply: message,
         });
       }
       destroyReason = 'verification failed';
       const msg = `${this.label}: ${e instanceof Error ? e.message : String(e)}`;
-      return await this.applyOutcome(ctx, {
+      return await finish({
         status: NODE_RUN_STATUS.FAILED,
         output: {},
-        event: `${this.label} failed`,
+        event: msg,
         reply: msg,
       });
     } finally {
-      await this.sandboxManager.destroyNodeSandbox(node.id, { reason: destroyReason });
+      // teardown must never mask the run's outcome — a destroy failure is a
+      // loud lifecycle row, not a replacement thrown error
+      try {
+        await this.sandboxManager.destroyNodeSandbox(node.id, { reason: destroyReason });
+      } catch (e: unknown) {
+        try {
+          await this.support.emitLifecycle(
+            ctx.flow.id,
+            node.id,
+            `${this.label}: sandbox teardown failed (${e instanceof Error ? e.message : String(e)}) — the container may be left running`
+          );
+        } catch {
+          // the sweeper reconciles orphaned sandboxes at startup
+        }
+      }
     }
   }
 
@@ -590,7 +689,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
         ],
       });
     }
-    const report = declared ? this.parseReportThroughContract(cfg, verdict.report) : {};
+    const report = declared ? this.commandRunner.parseReportThroughContract(cfg, verdict.report) : {};
 
     const lines = [
       verdict.summary,
@@ -608,16 +707,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     };
   }
 
-  /**
-   * One command-mode verify attempt (the Phase-2 exec/verdict/report block,
-   * extracted for the fix loop): exec the verify command, emit its exit log,
-   * then read + contract-resolve the report on the passed path. `timedOut`
-   * and non-zero exits map INSIDE to `passed: false` with the reason captured
-   * in the attempt (the loop builds its failure context from it); contract
-   * violations still throw `OutputContractError` (the typed path). Stdin is
-   * not piped through docker exec in v1 — the env var is the channel.
-   * Repackaged into the mode-neutral attempt shape (Task 3.1).
-   */
+  /** One command-mode verify attempt — HOW lives in VerifyCommandRunner
+   *  (exec, exit log, report contract); this class owns WHEN. */
   private async runVerifyCommand(
     ctx: FlowCtx,
     node: NodeRow,
@@ -625,118 +716,8 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     rawInput: Record<string, unknown>,
     deadlineAt: number
   ): Promise<VerifyAttempt> {
-    const result = await withHeartbeat(
-      this.support,
-      node.id,
-      this.sandboxManager.execInNode({
-        nodeId: node.id,
-        command: ['sh', '-lc', cfg.verify_command],
-        opts: {
-          env: { DEVFLOW_INPUT: JSON.stringify(rawInput ?? {}), DEVFLOW_OUTPUT: VERIFY_OUTPUT_PATH },
-          timeoutMs: Math.max(deadlineAt - Date.now(), 1),
-        },
-      })
-    );
-    await this.emitVerifyLog(ctx, node.id, result, node.attemptId);
-    if (result.timedOut || result.exitCode !== 0) {
-      return {
-        passed: false,
-        report: {},
-        diagnostic: headLines(result.stderr) || firstLines(result.stdout) || '(no output)',
-        artifactContent: JSON.stringify({}, null, 2),
-        artifactMeta: { exitCode: result.exitCode },
-        reply: '```json\n' + JSON.stringify({}, null, 2) + '\n```',
-        fixContext: {},
-      };
-    }
-    const report = this.resolveReport(cfg, await this.readReportFile(node.id));
-    const reportJson = JSON.stringify(report, null, 2);
-    return {
-      passed: true,
-      report,
-      diagnostic: '',
-      artifactContent: reportJson,
-      artifactMeta: { exitCode: result.exitCode },
-      reply: '```json\n' + reportJson + '\n```',
-      fixContext: report,
-    };
+    return await this.commandRunner.execute({ ctx, node, cfg, rawInput, deadlineAt });
   }
-
-  /**
-   * The verify command's exit log — exit code, duration, timeout flag + output
-   * tails (the script node's emit style). The values the UI extracts
-   * (`durationMs`, `timedOut`) ride `data`; the code carries the
-   * classification, the attempt id the node's attempt scope.
-   */
-  private async emitVerifyLog(ctx: FlowCtx, nodeId: string, result: ExecResult, attemptId?: string | null): Promise<void> {
-    await this.support.emit(
-      ctx.flow.id,
-      nodeId,
-      EVENT_KIND.LOG,
-      `${this.label}: verify command exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? ' (killed after timeout)' : ''}`,
-      {
-        exitCode: result.exitCode,
-        durationMs: result.durationMs,
-        timedOut: result.timedOut,
-        stdout_tail: result.stdout.trim().split('\n').slice(-20).join('\n'),
-        stderr_tail: result.stderr.trim().split('\n').slice(-20).join('\n'),
-      },
-      undefined,
-      { code: EVENT_CODE.VERIFY_ATTEMPT_FINISHED, attemptId: attemptId ?? undefined }
-    );
-  }
-
-  /** Read the report back — `$DEVFLOW_OUTPUT` is the only output channel.
-   *  Returns null when the file is missing or empty (the command produced nothing). */
-  private async readReportFile(nodeId: string): Promise<string | null> {
-    const cat = await this.sandboxManager.execInNode({ nodeId, command: ['cat', VERIFY_OUTPUT_PATH] });
-    return cat.stdout.trim() ? cat.stdout : null;
-  }
-
-  /**
-   * The report contract (the script node's publishing rule, applied to the
-   * `report` field): a present file must parse as JSON AND carry a declared
-   * `output_schema`; a missing/empty file publishes `{}` — the declared schema
-   * (when there is one) governs whether that is valid. Every violation throws
-   * `OutputContractError` (the typed path).
-   */
-  private resolveReport(cfg: VerifyDef, raw: string | null): Record<string, unknown> {
-    const declared = cfg.output_schema != null && typeof cfg.output_schema === 'object';
-    if (raw == null) {
-      return declared ? this.parseReportThroughContract(cfg, {}) : {};
-    }
-    const parsed = this.parseJsonReport(raw);
-    if (!declared) {
-      throw new OutputContractError({
-        nodeKey: this.key,
-        issues: ['the verify command produced a report but declares no output_schema. Declare one to publish'],
-      });
-    }
-    return this.parseReportThroughContract(cfg, parsed);
-  }
-
-  private parseJsonReport(raw: string): unknown {
-    try {
-      return JSON.parse(raw);
-    } catch {
-      throw new OutputContractError({
-        nodeKey: this.key,
-        issues: ["the verify command's $DEVFLOW_OUTPUT did not contain valid JSON"],
-      });
-    }
-  }
-
-  private parseReportThroughContract(cfg: VerifyDef, report: unknown): Record<string, unknown> {
-    const parsed = verifyReportContract(cfg.output_schema, this.label).safeParse(report);
-    if (!parsed.success) {
-      throw new OutputContractError({
-        nodeKey: this.key,
-        issues: parsed.error.issues.map(i => `${i.path.length ? `${i.path.join('.')}: ` : ''}${i.message}`),
-      });
-    }
-    return parsed.data;
-  }
-
 
 }
 

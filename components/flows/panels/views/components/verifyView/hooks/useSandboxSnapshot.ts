@@ -25,6 +25,8 @@ export type SandboxSnapshot = {
   spec: SandboxSnapshotSpec | null;
   provisionStartedAt: string | null;
   phase: string | null;
+  /** the provisioning failure's reason — non-null only on a failed row */
+  error: string | null;
 };
 
 /** The sandbox snapshot's read — polled every {@link SANDBOX_SNAPSHOT_POLL_MS} while
