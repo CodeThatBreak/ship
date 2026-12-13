@@ -27,11 +27,11 @@ The `script` node runs a declared command with an env allowlist and `$DEVFLOW_OU
 
 ## Acceptance criteria
 
-- [ ] A large-output script produces bounded events/artifacts.
-- [ ] A launch failure removes the temp output file.
-- [ ] The timeout message matches the effective timeout.
-- [ ] An invalid start contract fails the node.
-- [ ] `recover()` never reports `recovered` without a terminal.
+- [x] A large-output script produces bounded events/artifacts.
+- [x] A launch failure removes the temp output file.
+- [x] The timeout message matches the effective timeout.
+- [x] An invalid start contract fails the node.
+- [x] `recover()` never reports `recovered` without a terminal.
 
 ## Tests
 

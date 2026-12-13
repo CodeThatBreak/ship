@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { parseStartContract } from '@/modules/startContract/utils';
+import { InvalidStartContractError, parseStartContract } from '@/modules/startContract/utils';
 
 /** The output contract (addressable fields) a definition publishes. Shared
  *  with the graph API so the canvas can show the same variables. */
@@ -28,10 +28,19 @@ export const outputFieldsFor = (kind: string, config: unknown): string[] | null 
         return schema.properties ? Object.keys(schema.properties) : null;
       }
       return null; // free-form output object
-    case 'builtin':
+    case 'builtin': {
       // the start node's contract publishes exactly its declared fields
-      // (other built-ins carry knob configs — parseStartContract finds none)
-      return parseStartContract(cfg).length ? parseStartContract(cfg).map(f => f.key) : null;
+      // (other built-ins carry knob configs — parseStartContract finds none).
+      // A malformed contract (T28) must not break the graph API: it publishes
+      // nothing here; the start node's run gate fails loudly instead.
+      try {
+        const fields = parseStartContract(cfg);
+        return fields.length ? fields.map(f => f.key) : null;
+      } catch (e: unknown) {
+        if (e instanceof InvalidStartContractError) return null;
+        throw e;
+      }
+    }
     default:
       return null;
   }

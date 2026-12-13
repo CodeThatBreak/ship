@@ -7,7 +7,11 @@ import { isNodeDefinition } from '@/lib/engine/nodes/shared/nodeDefinitionGuard'
 import { templateStore } from '@/lib/engine/templates/templateStore';
 import { prompts } from '@/lib/engine/prompts/promptLibrary';
 import { instantiateDeclarative, type DeclarativeRow } from '@/lib/engine/nodes/declarative';
-import { parseStartContract, startContractJsonSchema } from '@/modules/startContract/utils';
+import {
+  InvalidStartContractError,
+  parseStartContract,
+  startContractJsonSchema,
+} from '@/modules/startContract/utils';
 
 export const contractParamsSchema = z.object({
   def: z.string().optional(),
@@ -44,7 +48,17 @@ export class ContractService {
         builtin = row?.isBuiltin ? nodeRegistry.maybe(row.key) : undefined;
       }
       if (builtin) {
-        const startFields = builtin.key === 'start' ? parseStartContract(instanceConfig) : [];
+        // a malformed declared contract (T28) resolves as no contract here —
+        // the configurator's linter surfaces it, and the start node's run
+        // gate fails loudly; this metadata read must not 500
+        let startFields: ReturnType<typeof parseStartContract> = [];
+        if (builtin.key === 'start') {
+          try {
+            startFields = parseStartContract(instanceConfig);
+          } catch (e: unknown) {
+            if (!(e instanceof InvalidStartContractError)) throw e;
+          }
+        }
         if (startFields.length) {
           const schema = startContractJsonSchema(startFields);
           return Response.json({

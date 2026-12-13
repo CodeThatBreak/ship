@@ -1,12 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { parseStartContract, prefillStartContractValues, validateAgainstContract } from '@/modules/startContract/utils';
+import {
+  InvalidStartContractError,
+  parseStartContract,
+  prefillStartContractValues,
+  validateAgainstContract,
+} from '@/modules/startContract/utils';
 import type { StartContractField } from '@/modules/startContract/types';
 
 describe('parseStartContract', () => {
-  it('returns an empty list when config is missing or invalid', () => {
+  it('returns an empty list when no contract is declared', () => {
     expect(parseStartContract(undefined)).toEqual([]);
     expect(parseStartContract(null)).toEqual([]);
     expect(parseStartContract('nope')).toEqual([]);
+    expect(parseStartContract({})).toEqual([]);
+    // other node kinds' knob configs carry no contract key — still none declared
+    expect(parseStartContract({ output: 'json', timeout_ms: 1000 })).toEqual([]);
+  });
+
+  it('throws a typed error on a malformed declared contract (T28)', () => {
+    expect(() => parseStartContract({ contract: 'nope' })).toThrow(InvalidStartContractError);
+    expect(() => parseStartContract({ contract: [{ key: 'repo', type: 'bogus' }] })).toThrow(
+      /invalid start contract/
+    );
+    expect(() => parseStartContract({ contract: [{ type: 'string' }] })).toThrow(InvalidStartContractError);
   });
 
   it('parses declared fields from start node config', () => {

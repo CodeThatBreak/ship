@@ -14,7 +14,11 @@ import { deleteFlowChildRows } from './flowFactory/utils/flowChildDeletes';
 import { parseRow } from '@/lib/db/ormRowHelpers';
 import type { NodeStore } from './nodeStore';
 import type { RemovalTarget } from './worktreeLifecycle/types/removalTarget';
-import { parseStartContract, validateAgainstContract } from '@/modules/startContract/utils';
+import {
+  InvalidStartContractError,
+  parseStartContract,
+  validateAgainstContract,
+} from '@/modules/startContract/utils';
 import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from '../templates/templateStore';
 import type { FlowFactoryHost } from './flowEngineHost';
 import { resolveRunMode } from '../utils/runMode';
@@ -251,7 +255,18 @@ export class FlowFactory {
       throw new ValidationError("the template's bound repo no longer exists. Rebind in the template editor");
     }
     const startSpec = (await templateStore.graph(templateId))?.nodes.find(n => n.defKey === nodeRegistry.entryKey());
-    const contractFields = startSpec ? parseStartContract(startSpec.config) : [];
+    // a malformed declared contract fails flow creation loudly (T28) —
+    // mapped to this layer's ValidationError instead of leaking the typed
+    // contract error raw
+    let contractFields: ReturnType<typeof parseStartContract>;
+    try {
+      contractFields = startSpec ? parseStartContract(startSpec.config) : [];
+    } catch (e: unknown) {
+      if (e instanceof InvalidStartContractError) {
+        throw new ValidationError(`the "${t.name}" template's start contract is invalid. ${e.message}`);
+      }
+      throw e;
+    }
     if (contractFields.length) {
       const contractPayload: Record<string, unknown> = { ...body };
       delete contractPayload[FlowFactory.REPO_DELIVERY_KEY];

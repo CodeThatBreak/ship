@@ -1,6 +1,6 @@
 import 'server-only';
 
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
@@ -15,7 +15,12 @@ import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { OutputContractError } from '../../../errors/outputContractError';
 import { worktreeManager } from '../../../runtime/worktreeLifecycle';
 import { workspaceForFlow } from '../../../../git/local/utils/workspaceForFlow';
-import { firstLines, headLines, runProcess } from './utils/exec';
+import { firstLines, headLines, runProcess, tailLines } from './utils/exec';
+import {
+  SCRIPT_DEFAULT_TIMEOUT_MS,
+  SCRIPT_OUTPUT_MAX_BYTES,
+} from './constants/scriptLimits';
+import { PAYLOAD_DIGEST_MAX_CHARS, digestJsonText } from '../../shared/payloadDigest';
 import { ScriptRunInput, scriptOutputContract } from './schema';
 
 /**
@@ -161,29 +166,35 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     const inputJson = JSON.stringify(rawInput ?? {});
     const env = this.childEnv(cfg, inputJson, outPath);
     const [bin, args] = this.command(cfg);
+    // the effective timeout, computed once (T28): `timeout_ms: 0` means the
+    // 120 s fallback — the run and the timeout message must name the same value
+    const effectiveTimeoutMs = cfg.timeout_ms > 0 ? cfg.timeout_ms : SCRIPT_DEFAULT_TIMEOUT_MS;
 
-    const result = await runProcess(bin, args, {
-      input: inputJson,
-      timeoutMs: cfg.timeout_ms > 0 ? cfg.timeout_ms : 120_000,
-      cwd,
-      env,
-    });
-
-    await this.support.emit(
-      ctx.flow.id,
-      node.id,
-      'log',
-      `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? 'Killed after timeout' : ''}`,
-      {
-        exitCode: result.exitCode,
-        stdout_tail: result.stdout.trim().split('\n').slice(-20).join('\n'),
-        stderr_tail: result.stderr.trim().split('\n').slice(-20).join('\n'),
-      }
-    );
-
+    // The process run lives INSIDE the try/finally (T28): a launch failure
+    // (missing binary, maxBuffer overflow) fails the node through the one
+    // persistence path below AND still removes the $DEVFLOW_OUTPUT temp file.
     try {
+      const result = await runProcess(bin, args, {
+        input: inputJson,
+        timeoutMs: effectiveTimeoutMs,
+        cwd,
+        env,
+      });
+
+      await this.support.emit(
+        ctx.flow.id,
+        node.id,
+        'log',
+        `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? 'Killed after timeout' : ''}`,
+        {
+          exitCode: result.exitCode,
+          // bounded tails (T28): last 20 lines, each line capped
+          stdout_tail: tailLines(result.stdout),
+          stderr_tail: tailLines(result.stderr),
+        }
+      );
       if (result.timedOut) {
-        throw new Error(`script exceeded the ${cfg.timeout_ms}ms timeout and was killed`);
+        throw new Error(`script exceeded the ${effectiveTimeoutMs}ms timeout and was killed`);
       }
       if (result.exitCode !== 0) {
         // stderr: the diagnostic (syntax error message, thrown Error, …) sits at
@@ -268,10 +279,18 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     return {
       status: 'done',
       output,
-      artifact: { kind: 'json', content: JSON.stringify(output, null, 2), meta: { stdout: stdout.slice(0, 20_000) } },
+      // Display copies are capped (T28, http-node discipline): the artifact
+      // content and reply truncate with a marker past the shared payload
+      // cap; the published `output` object above stays the full parsed value
+      // (its size is already bounded by SCRIPT_OUTPUT_MAX_BYTES on the file).
+      artifact: {
+        kind: 'json',
+        content: digestJsonText(output),
+        meta: { stdout: stdout.slice(0, PAYLOAD_DIGEST_MAX_CHARS) },
+      },
       event: `${this.label} output ready`,
       eventData: { output_format: 'json' },
-      reply: '```json\n' + JSON.stringify(output, null, 2) + '\n```',
+      reply: '```json\n' + digestJsonText(output) + '\n```',
     };
   }
 
@@ -279,6 +298,17 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
    *  file is missing or empty — the script produced nothing. */
   private readOutputFile(outPath: string): string | null {
     if (!existsSync(outPath)) return null;
+    // Cap BEFORE reading (T28): the file is parsed JSON, so truncating it
+    // would corrupt the artifact — an oversized output fails typed (loud)
+    // instead of being stored or parsed partially.
+    if (statSync(outPath).size > SCRIPT_OUTPUT_MAX_BYTES) {
+      throw new OutputContractError({
+        nodeKey: this.key,
+        issues: [
+          `the script's $DEVFLOW_OUTPUT exceeded the ${SCRIPT_OUTPUT_MAX_BYTES}-byte cap. Reduce the output size`,
+        ],
+      });
+    }
     const content = readFileSync(outPath, 'utf8');
     return content.trim() ? content : null;
   }
