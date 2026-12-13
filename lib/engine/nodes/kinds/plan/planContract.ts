@@ -113,7 +113,7 @@ export class PlanOutputContract {
       await this.support.emitLifecycle(ctx.flow.id, nodeNow.id, planUpdateIgnoredEvent(status));
       throw new PlanApplyRefusedError(planRefusedReply(reply, planRefusalReason(status)));
     }
-    const prevVersion = (await this.store.latestPlan(ctx.flow.id))?.art.version ?? 0;
+    const prevVersion = (await this.store.latestPlan(ctx.flow.id, nodeNow.id))?.art.version ?? 0;
     const refined: RefinedFrom | undefined =
       turnKind === PlanTurnKind.PrePublish
         ? planBodyDiverged(userMessage)

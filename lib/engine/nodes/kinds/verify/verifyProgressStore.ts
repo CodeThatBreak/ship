@@ -15,18 +15,16 @@ import { VerifyProgressSchema, type VerifyProgress } from './schema';
  * loop owns WHEN.
  */
 export class VerifyProgressStore {
-  constructor(
-    private readonly support: NodeSupport = nodeSupport,
-    /** the verify node rows' `type` value — scopes the progress lookups */
-    private readonly templateRowId: string
-  ) {}
+  constructor(private readonly support: NodeSupport = nodeSupport) {}
 
-  /** The persisted progress, or null when the run never persisted any (a
-   *  fresh run). Throws on a present-but-unparseable blob (loud, never a
-   *  fabricated default — a corrupt fix budget must not silently reset). */
-  async load(ctx: FlowCtx): Promise<VerifyProgress | null> {
+  /** The persisted progress FOR THIS NODE INSTANCE (T10 — a sibling verify
+   *  node's deadline/budget is never visible), or null when the run never
+   *  persisted any (a fresh run). Throws on a present-but-unparseable blob
+   *  (loud, never a fabricated default — a corrupt fix budget must not
+   *  silently reset). */
+  async load(ctx: FlowCtx, nodeId: string): Promise<VerifyProgress | null> {
     const art = await this.support.latestArtifact(ctx.flow.id, VERIFY_PROGRESS_ARTIFACT, {
-      nodeType: this.templateRowId,
+      nodeId,
     });
     if (!art?.meta) return null;
     return VerifyProgressSchema.parse(art.meta);

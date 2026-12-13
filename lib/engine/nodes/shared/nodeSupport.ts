@@ -329,20 +329,26 @@ export class NodeSupport {
   async latestArtifact(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string } = {}
+    opts: { nodeType?: string; nodeId?: string } = {}
   ): Promise<{ id: string; version: number; content: string; meta: unknown } | null> {
     return (await this.artifactsOfKind(flowId, kind, { ...opts, limit: 1 }))[0] ?? null;
   }
 
-  /** A kind's artifacts within a flow, newest first, `limit`-bounded. */
+  /** A kind's artifacts within a flow, newest first, `limit`-bounded. `nodeId`
+   *  scopes to ONE node instance (T10): artifact rows always carry their
+   *  owning node id (`node_id` is NOT NULL and `saveArtifact` takes it), so a
+   *  scoped read strictly filters — legacy rows are already instance-owned.
+   *  Callers that own durable per-instance state (progress, ledgers, plan
+   *  versions) must pass it; `nodeType` alone spans every instance of a kind. */
   async artifactsOfKind(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string; limit?: number } = {}
+    opts: { nodeType?: string; nodeId?: string; limit?: number } = {}
   ): Promise<{ id: string; version: number; content: string; meta: unknown }[]> {
     const found = await db.prisma.artifact.findMany({
       where: {
         kind,
+        ...(opts.nodeId ? { nodeId: opts.nodeId } : {}),
         node: { flowId, ...(opts.nodeType ? { type: opts.nodeType } : {}) },
       },
       orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],

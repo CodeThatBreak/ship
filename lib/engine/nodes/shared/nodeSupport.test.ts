@@ -72,6 +72,37 @@ describe('NodeSupport — plan artifact ordering (CR-270)', () => {
     const all = await support.artifactsOfKind(flowId, 'plan', { nodeType: 'plan' });
     expect(all.map(a => a.version)).toEqual([3, 2, 1]);
   });
+
+  it('nodeId scoping isolates two instances of the same kind (T10)', async () => {
+    const flowId = 'flw_art_scope';
+    const nodeA = await seedPlanNode(flowId);
+    const nodeB = 'node_flw_art_scope_b';
+    await testRun(
+      `INSERT INTO nodes (id, flow_id, node_key, type, status, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      nodeB,
+      flowId,
+      'plan_b',
+      'plan',
+      'awaiting_approval',
+      now(),
+      now()
+    );
+
+    await support.saveArtifact(nodeA, flowId, 'plan', '# A v1', { steps: [] });
+    await support.saveArtifact(nodeB, flowId, 'plan', '# B v1', { steps: [] });
+    await support.saveArtifact(nodeB, flowId, 'plan', '# B v2', { steps: [] });
+
+    // versions are per (nodeId, kind): B's second save does not touch A's row
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeA }))?.content).toBe('# A v1');
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeA }))?.version).toBe(1);
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeB }))?.content).toBe('# B v2');
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeB }))?.version).toBe(2);
+    expect(await support.latestArtifact(flowId, 'plan', { nodeId: 'node_absent' })).toBeNull();
+    expect((await support.artifactsOfKind(flowId, 'plan', { nodeId: nodeB })).map(a => a.content)).toEqual([
+      '# B v2',
+      '# B v1',
+    ]);
+  });
 });
 
 describe('NodeSupport — startup run rows', () => {

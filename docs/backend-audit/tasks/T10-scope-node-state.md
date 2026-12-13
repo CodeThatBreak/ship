@@ -31,9 +31,11 @@ A template may contain the same node twice (see `flowEngineChatAndManual.test.ts
 
 ## Acceptance criteria
 
-- [ ] Two plan (verify/pipeline/resolve/review) nodes in one flow cannot read or overwrite each other's progress, deadline, budget, or ledger.
-- [ ] Recovery of one instance never replays another's ledger.
-- [ ] Existing single-instance flows behave unchanged.
+- [x] Two plan (verify/pipeline/resolve/review) nodes in one flow cannot read or overwrite each other's progress, deadline, budget, or ledger.
+- [x] Recovery of one instance never replays another's ledger.
+- [x] Existing single-instance flows behave unchanged.
+
+> Verified: two-instance fixtures for plan (`planStore.test.ts`) and verify (`verifyProgressStore.test.ts`, new), plus a real-DB two-instance filter test in `nodeSupport.test.ts`; pipeline/resolve/review reads are scoped in code to the owning node id and covered by the DB filter invariant + their existing suites (no dedicated per-kind two-instance fixture for those three). Build preview now uses the run path's `{ nodeType: PLAN }` read. Note: writes were already instance-owned (`artifacts.node_id` NOT NULL, `saveArtifact` takes the node id) — scoping is read-side only, no schema change, and legacy rows already carry their owner.
 
 ## Tests
 

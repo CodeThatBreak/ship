@@ -23,8 +23,13 @@ describe('PlanFinalizer durable advance (T06)', () => {
   it('journals the advance intent before the bg dispatch; a failed dispatch is swept to completion', async () => {
     const flowId = 'flw_t06_plan';
     const order: string[] = [];
+    const seenOpts: { nodeId?: string }[] = [];
     const support = {
-      latestArtifact: async () => ({ id: 'art_t06' }),
+      nodeByKey: async () => ({ id: 'node_plan_t06' }),
+      latestArtifact: async (flowId: string, kind: string, opts?: { nodeId?: string }) => {
+        seenOpts.push({ nodeId: opts?.nodeId });
+        return { id: 'art_t06' };
+      },
       approveArtifact: async () => {
         order.push('approve');
       },
@@ -49,6 +54,8 @@ describe('PlanFinalizer durable advance (T06)', () => {
     // the artifact landed first, the bg dispatch was registered — and the
     // intent is ALREADY persisted (what survives a crash from here on)
     expect(order).toEqual(['approve', 'bg']);
+    // T10: the finalizer resolves the planKey node and reads only ITS artifact
+    expect(seenOpts).toEqual([{ nodeId: 'node_plan_t06' }]);
     const dedupKey = edgeAdvanceDedupKey(flowId, 'plan', 'advance');
     const intent = await testGet<{ id: string; status: string }>(
       `SELECT id, status FROM jobs WHERE dedup_key=$1`,

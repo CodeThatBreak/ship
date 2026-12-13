@@ -99,7 +99,7 @@ export class PublishReviewComments {
     const effective = maxComments > 0 ? comments.slice(0, maxComments) : comments;
     const verdict = reviewVerdictOf(node.output ?? null);
 
-    const prev = await this.support.latestArtifact(ctx.flowId, ARTIFACT_KIND.REVIEW, { nodeType: node.type });
+    const prev = await this.support.latestArtifact(ctx.flowId, ARTIFACT_KIND.REVIEW, { nodeId: node.id });
     const postedHashes = new Set(readPostedCommentHashes(prev?.meta));
     const newHashes: string[] = [...postedHashes];
     const content = JSON.stringify({ comments, ...(verdict ? { verdict } : {}) });

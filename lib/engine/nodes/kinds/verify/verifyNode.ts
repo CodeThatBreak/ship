@@ -182,8 +182,6 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
   private readonly agentVerifier: VerifyAgentRunner;
   /** command mode's exec + report plumbing — HOW one command attempt happens */
   private readonly commandRunner: VerifyCommandRunner;
-  /** the verify node rows' `type` value — scopes the progress artifact lookups */
-  private readonly templateRowId: string;
   /** the durable run progress (deadline + fix budget) — HOW it persists */
   private readonly progressStore: VerifyProgressStore;
   /** deploy-to-inspect preview bring-up/teardown — HOW a preview happens */
@@ -203,7 +201,6 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     } = {}
   ) {
     super(tmpl, instanceKey, VerifyDefSchema.parse(tmpl.config ?? {}), 'verify', services.support, services.ctxHelper);
-    this.templateRowId = tmpl.id;
     this.sandboxManager = services.sandboxManager ?? pinnedSandboxManager;
     this.worktrees = services.worktreeManager ?? pinnedWorktreeManager;
     // the PipelineNode→GateFixRunner pattern: construct the default runner from
@@ -214,7 +211,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     this.commandRunner =
       services.verifyCommandRunner ??
       new VerifyCommandRunner(services.support, this.sandboxManager, this.key, this.label);
-    this.progressStore = new VerifyProgressStore(services.support, tmpl.id);
+    this.progressStore = new VerifyProgressStore(services.support);
     this.previewRunner = new VerifyPreviewRunner(services.support, services.ctxHelper, this.worktrees, this.sandboxManager);
   }
 
@@ -367,7 +364,7 @@ export class VerifyNode extends DeclarativeNode<VerifyDef> {
     // load forever, with no reachable reset) — discard it loudly and arm fresh
     let loaded: VerifyProgress | null;
     try {
-      loaded = await this.progressStore.load(ctx);
+      loaded = await this.progressStore.load(ctx, node.id);
     } catch (e: unknown) {
       await this.support.emitLifecycle(
         ctx.flow.id,

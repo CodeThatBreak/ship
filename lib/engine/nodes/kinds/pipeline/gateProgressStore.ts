@@ -2,7 +2,6 @@ import 'server-only';
 
 import type { FlowCtx } from '../../shared/nodeSharedExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
-import { NODE_KEYS } from '../../../constants/nodeKeys';
 import { GATE_PROGRESS_ARTIFACT } from './constants/waiting';
 import { GateProgressSchema } from './schema';
 import type { GateProgress } from './types/gateProgress';
@@ -25,9 +24,9 @@ export class GateProgressStore {
    * persisted any (a fresh run). THROWS on a present-but-unparseable blob —
    * the resume path turns that into `{ kind: "manual" }` with the reason.
    */
-  async load(ctx: FlowCtx): Promise<GateProgress | null> {
+  async load(ctx: FlowCtx, nodeId: string): Promise<GateProgress | null> {
     const art = await this.support.latestArtifact(ctx.flow.id, GATE_PROGRESS_ARTIFACT, {
-      nodeType: NODE_KEYS.PIPELINE,
+      nodeId,
     });
     if (!art?.meta) return null;
     const parsed = GateProgressSchema.parse(art.meta);

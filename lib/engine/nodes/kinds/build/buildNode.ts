@@ -343,7 +343,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    */
   async previewPrompt(ctx: FlowCtx, node: NodeRow | null): Promise<NodePromptPreview | null> {
     const config = await nodeRoles.previewConfig(this, node);
-    const planRow = await this.support.latestArtifact(ctx.flow.id, 'plan');
+    const planRow = await this.support.latestArtifact(ctx.flow.id, 'plan', { nodeType: NODE_KEYS.PLAN });
     const configBody = configString(config, 'prompt_body') ?? null;
     const { configBody: resolvedBody, assembly } = await this.promptAssembler.assemble(ctx, config, {
       plan: planRow?.content ?? null,

@@ -202,7 +202,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
 
     const base = { model, settingSources, previousStatus: opts?.previousStatus ?? null } as const;
 
-    const latest = await this.store.latestPlan(ctx.flow.id);
+    const latest = await this.store.latestPlan(ctx.flow.id, node.id);
     if (!latest) {
       const bootstrapInput = planBootstrapTurnInput(content);
 

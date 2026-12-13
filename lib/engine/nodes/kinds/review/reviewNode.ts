@@ -277,7 +277,7 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     }
 
     const commentStyle = configString(config, 'comment_style') === 'summary' ? 'summary' : 'inline';
-    const prevArt = await this.support.latestArtifact(ctx.flow.id, 'review', { nodeType: NODE_KEYS.REVIEW });
+    const prevArt = await this.support.latestArtifact(ctx.flow.id, 'review', { nodeId: node.id });
     const postedHashes = new Set(readPostedCommentHashes(prevArt?.meta));
     const maxComments = configNumber(config, 'max_comments', 0);
     const effective = maxComments > 0 ? parsed.comments.slice(0, maxComments) : parsed.comments;

@@ -24,8 +24,8 @@ export class PlanStore {
    * Latest plan artifact + parsed meta. Unparseable/shapeless meta degrades to
    * an EMPTY meta — it never throws.
    */
-  async latestPlan(flowId: string): Promise<LatestPlan | null> {
-    const row = await this.support.latestArtifact(flowId, 'plan');
+  async latestPlan(flowId: string, nodeId: string): Promise<LatestPlan | null> {
+    const row = await this.support.latestArtifact(flowId, 'plan', { nodeId });
     if (!row) return null;
     let meta: PlanMeta = { steps: [] };
     let rawMeta: Record<string, unknown> = {};

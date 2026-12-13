@@ -231,7 +231,7 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
     void _result;
     let progress: GateProgress;
     try {
-      const loaded = await this.progressStore.load(ctx);
+      const loaded = await this.progressStore.load(ctx, node.id);
       if (!loaded) {
         return {
           kind: 'manual',

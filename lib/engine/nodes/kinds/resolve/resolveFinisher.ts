@@ -44,7 +44,6 @@ import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipelin
 import { mrTargetResolver } from '../../shared/mrTargetResolver';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { NODE_RUN_STATUS } from '../../../../../constants/flow';
-import { NODE_KEYS } from '../../../constants/nodeKeys';
 import type { mcpSourcesOf } from '../../../templates/nodeConfig';
 import type { NodeRow } from '../../../../db/rows';
 import { BranchPusher } from './branchPusher';
@@ -104,7 +103,7 @@ export class ResolveFinisher {
 
     // 2) push-state verification (§6 layer 3 / §6A) — a crashed run's recorded
     //    verify wins and is only re-attempted if it recorded local_only
-    const recorded = p.restart ? await this.readRecoveryState(ctx) : null;
+    const recorded = p.restart ? await this.readRecoveryState(ctx, p.node.id) : null;
     let pushState: PushState;
     let codeChanged: boolean;
     let mrClosed = false;
@@ -420,12 +419,12 @@ export class ResolveFinisher {
    *  Step 05: an UNPARSEABLE meta THROWS — mapping it to an empty ledger would
    *  re-apply every effect (double-posted replies, re-resolved threads);
    *  recover() maps the throw to `{ kind: "manual" }` with this reason. */
-  private async readRecoveryState(ctx: FlowCtx): Promise<{
+  private async readRecoveryState(ctx: FlowCtx, nodeId: string): Promise<{
     ledger: ResolveEffectLedger;
     pushState: PushState | null;
     codeChanged: boolean | null;
   }> {
-    const art = await this.support.latestArtifact(ctx.flow.id, RESOLVE_ARTIFACT_KIND, { nodeType: NODE_KEYS.RESOLVE });
+    const art = await this.support.latestArtifact(ctx.flow.id, RESOLVE_ARTIFACT_KIND, { nodeId });
     if (!art?.meta) return { ledger: EMPTY_LEDGER, pushState: null, codeChanged: null };
     const parsed = RECOVERY_META.parse(art.meta);
     return {

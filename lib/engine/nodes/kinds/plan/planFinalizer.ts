@@ -41,7 +41,8 @@ export class PlanFinalizer {
   async finalize(flowId: string, planKey: string): Promise<void> {
     // the plan artifact must exist before anything is written — a missing
     // plan is a loud error, not a finalization
-    const plan = await this.support.latestArtifact(flowId, 'plan');
+    const planNode = await this.support.nodeByKey(flowId, planKey);
+    const plan = await this.support.latestArtifact(flowId, 'plan', { nodeId: planNode.id });
     if (!plan) throw new Error('no plan to finalize');
     await this.support.approveArtifact(plan.id);
     // The plan → build handoff is materialized by the build node's

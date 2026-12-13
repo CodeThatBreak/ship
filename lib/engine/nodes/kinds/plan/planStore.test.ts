@@ -52,11 +52,11 @@ const metaOf = (callIndex: number) => (savedMetas ?? [])[callIndex]?.meta as Rec
 
 describe('PlanStore.latestPlan — parse + degrade', () => {
   it('returns null without an artifact', async () => {
-    expect(await new PlanStore(supportWith(null)).latestPlan('flow-1')).toBeNull();
+    expect(await new PlanStore(supportWith(null)).latestPlan('flow-1', 'node-1')).toBeNull();
   });
 
   it('parses steps from valid meta', async () => {
-    const latest = await new PlanStore(supportWith(artRow({ steps: [step('s1', 'A')] }))).latestPlan('flow-1');
+    const latest = await new PlanStore(supportWith(artRow({ steps: [step('s1', 'A')] }))).latestPlan('flow-1', 'node-1');
     expect(latest).not.toBeNull();
     expect(latest?.meta.steps).toHaveLength(1);
     expect(latest?.art).toEqual({ id: 'art_1', version: 3, content: '# Plan document' });
@@ -64,14 +64,33 @@ describe('PlanStore.latestPlan — parse + degrade', () => {
 
   it('degrades garbage meta to an empty plan — never throws', async () => {
     const store = new PlanStore(supportWith(artRow('{not json')));
-    const latest = await store.latestPlan('flow-1');
+    const latest = await store.latestPlan('flow-1', 'node-1');
     expect(latest).not.toBeNull();
     expect(latest?.meta).toEqual({ steps: [] });
   });
 
   it('parses steps-only meta (Zod defaults)', async () => {
     const store = new PlanStore(supportWith(artRow({ steps: [step('s1', 'A')] })));
-    expect((await store.latestPlan('flow-1'))?.meta).toEqual({ steps: [step('s1', 'A')] });
+    expect((await store.latestPlan('flow-1', 'node-1'))?.meta).toEqual({ steps: [step('s1', 'A')] });
+  });
+
+  it('scopes the read to the given node instance (T10 two-instance)', async () => {
+    const rowsByNode: Record<string, { id: string; version: number; content: string; meta: unknown }> = {
+      'node-a': { id: 'art_a', version: 2, content: '# Plan A', meta: { steps: [step('s1', 'A')] } },
+      'node-b': { id: 'art_b', version: 5, content: '# Plan B', meta: { steps: [] } },
+    };
+    const seen: { nodeId?: string }[] = [];
+    const support = {
+      latestArtifact: async (flowId: string, kind: string, opts?: { nodeId?: string }) => {
+        seen.push({ nodeId: opts?.nodeId });
+        return opts?.nodeId ? (rowsByNode[opts.nodeId] ?? null) : null;
+      },
+    } as unknown as NodeSupport;
+    const store = new PlanStore(support);
+    expect((await store.latestPlan('flow-1', 'node-a'))?.art.content).toBe('# Plan A');
+    expect((await store.latestPlan('flow-1', 'node-b'))?.art.version).toBe(5);
+    expect(await store.latestPlan('flow-1', 'node-c')).toBeNull();
+    expect(seen).toEqual([{ nodeId: 'node-a' }, { nodeId: 'node-b' }, { nodeId: 'node-c' }]);
   });
 });
 
