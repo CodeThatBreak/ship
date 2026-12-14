@@ -22,7 +22,10 @@ function ToastViewport({ className, ...props }: ToastPrimitive.Viewport.Props) {
     <ToastPrimitive.Viewport
       data-slot="toast-viewport"
       className={cn(
-        'pointer-events-none fixed inset-x-4 bottom-4 z-50 mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
+        // Above every other overlay layer (dialog/sheet/popover all sit at z-50):
+        // at z-50 the viewport ties with an open dialog and loses on DOM order,
+        // so the dialog's backdrop blur washes the toast out.
+        'pointer-events-none fixed inset-x-4 bottom-4 z-[1000] mx-auto w-auto max-w-sm outline-none sm:right-4 sm:left-auto sm:mx-0 sm:w-full',
         className
       )}
       {...props}
