@@ -5,7 +5,6 @@ import { FileDiff, Gauge, GitMerge, ListChecks, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { TabsContent } from '@/components/ui/tabs';
 import { PanelShell } from '../../components/shell/PanelShell';
-import { WorktreeStepCard } from '../../worktree/components/WorktreeStepCard';
 import { useNodePanel } from '../../context';
 import { BUILD_TAB, type BuildTab } from '../constants/tabs';
 import { useBuildView } from './build/hooks/useBuildView';

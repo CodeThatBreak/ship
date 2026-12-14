@@ -1,7 +1,6 @@
 'use client';
 
 import { PanelShell } from '../../../components/shell/PanelShell';
-import { WorktreeStepCard } from '../../../worktree/components/WorktreeStepCard';
 import { useNodePanel } from '../../../context';
 import AgentFooter from './components/AgentFooter';
 import AgentTabs from './components/AgentTabs';

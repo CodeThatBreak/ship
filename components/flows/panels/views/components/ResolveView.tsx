@@ -7,7 +7,6 @@ import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { TabsContent } from '@/components/ui/tabs';
 import { PanelShell } from '../../components/shell/PanelShell';
-import { WorktreeStepCard } from '../../worktree/components/WorktreeStepCard';
 import { GenericArtifact } from '../../artifacts/components/GenericArtifact';
 import { useNodePanel } from '../../context';
 import { BranchInputDialog } from '../../components/shared/BranchInputDialog';

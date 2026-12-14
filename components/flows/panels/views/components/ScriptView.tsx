@@ -1,7 +1,6 @@
 'use client';
 import { CheckCheck, Terminal } from 'lucide-react';
 import { PanelShell } from '../../components/shell/PanelShell';
-import { WorktreeStepCard } from '../../worktree/components/WorktreeStepCard';
 import { ArtifactLoader } from '../../artifacts/components/ArtifactLoader';
 import { ManualRunButton, isManualStart } from '../../components/shared/ManualRunButton';
 import { useNodePanel } from '../../context';
