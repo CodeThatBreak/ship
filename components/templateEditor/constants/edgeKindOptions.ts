@@ -1,3 +1,6 @@
+/** The loop-back edge kind (spans right-to-left; excluded from auto-layout). */
+export const LOOP_EDGE_KIND = 'loop';
+
 /** Edge kinds as labeled options (the kind select's friendly labels). */
 export const EDGE_KIND_OPTIONS: Record<string, { label: string; description: string }> = {
   next: {

@@ -62,6 +62,9 @@ export interface FlowEdgesInput {
   /** edge index → the chip's canvas point (edgeLabelPositions), so chips in the
    *  gaps between cards instead of under them */
   labelPositions?: Record<number, CanvasPosition>;
+  /** edge index → a precomputed loop-back route (loopEdgeRoutes) that passes
+   *  underneath the cards in the span instead of behind them */
+  edgePaths?: Record<number, string>;
   onEdgeOpen: (index: number) => void;
 }
 
@@ -86,6 +89,7 @@ export function toFlowEdges(input: FlowEdgesInput): FlowEdge[] {
         selected,
         problem: input.edgeProblems?.[i],
         labelPosition: input.labelPositions?.[i],
+        path: input.edgePaths?.[i],
         onOpen: input.onEdgeOpen,
       },
     };

@@ -8,6 +8,7 @@
  */
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, type Edge, type EdgeProps } from '@xyflow/react';
 import { cn } from '@/lib/utils';
+import { LOOP_EDGE_KIND } from '../../constants/edgeKindOptions';
 import type { EditorEdge } from '../../types';
 
 export type BuilderEdgeData = {
@@ -19,6 +20,10 @@ export type BuilderEdgeData = {
   /** where the chip should sit (edgeLabelPositions) — a clear gap along the
    *  edge rather than its midpoint, which can land on an intermediate card */
   labelPosition?: { x: number; y: number };
+  /** precomputed loop-back route (loopEdgeRoutes) passing underneath the
+   *  cards in the span — replaces the straight bezier, which would run
+   *  behind the intermediate cards */
+  path?: string;
   onOpen: (index: number) => void;
 };
 
@@ -34,11 +39,19 @@ export function BuilderEdgeView({
   markerEnd,
 }: EdgeProps<Edge<BuilderEdgeData>>) {
   const d = data;
-  const [path, midX, midY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const [bezierPath, midX, midY] = getBezierPath({
+    sourceX,
+    sourceY,
+    targetX,
+    targetY,
+    sourcePosition,
+    targetPosition,
+  });
+  const path = d?.path ?? bezierPath;
   const labelX = d?.labelPosition?.x ?? midX;
   const labelY = d?.labelPosition?.y ?? midY;
   const selected = d?.selected;
-  const isLoop = d?.edge.kind === 'loop';
+  const isLoop = d?.edge.kind === LOOP_EDGE_KIND;
   const chip = d?.edge.label ?? d?.edge.condition;
   return (
     <>

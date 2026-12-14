@@ -26,6 +26,7 @@ export function useFlowElements(input: FlowElementsInput, measured: Record<strin
     selectedEdgeIndex,
     edgeProblems,
     labelPositions,
+    edgePaths,
     onEdgeOpen,
   } = input;
 
@@ -39,8 +40,8 @@ export function useFlowElements(input: FlowElementsInput, measured: Record<strin
   );
 
   const rfEdges = useMemo(
-    () => toFlowEdges({ edges, selectedEdgeIndex, edgeProblems, labelPositions, onEdgeOpen, readonly }),
-    [edges, selectedEdgeIndex, edgeProblems, labelPositions, onEdgeOpen, readonly]
+    () => toFlowEdges({ edges, selectedEdgeIndex, edgeProblems, labelPositions, edgePaths, onEdgeOpen, readonly }),
+    [edges, selectedEdgeIndex, edgeProblems, labelPositions, edgePaths, onEdgeOpen, readonly]
   );
 
   return { rfNodes, rfEdges };

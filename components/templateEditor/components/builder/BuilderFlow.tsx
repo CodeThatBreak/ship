@@ -24,7 +24,7 @@ import { useFlowElements } from './hooks/useFlowElements';
 import { useFlowChanges } from './hooks/useFlowChanges';
 import { FIT_VIEW_OPTIONS, MAX_ZOOM, MIN_ZOOM } from './constants/canvasTuning';
 import type { FlowEdge, FlowNode } from './utils/flowElements';
-import { edgeLabelPositions } from '../../layout';
+import { edgeLabelPositions, loopEdgeRoutes } from '../../layout';
 
 export interface BuilderCanvasProps {
   nodes: EditorNode[];
@@ -95,7 +95,13 @@ export function BuilderFlow(props: BuilderCanvasProps) {
     () => edgeLabelPositions(props.nodes, props.edges, props.positions, measured),
     [props.nodes, props.edges, props.positions, measured]
   );
-  const { rfNodes, rfEdges } = useFlowElements({ ...props, labelPositions }, measured);
+  // loop-back edges route underneath the cards in their span instead of
+  // running straight behind the intermediate cards
+  const edgePaths = useMemo(() => {
+    const routes = loopEdgeRoutes(props.nodes, props.edges, props.positions, measured);
+    return Object.fromEntries(Object.entries(routes).map(([index, route]) => [index, route.path]));
+  }, [props.nodes, props.edges, props.positions, measured]);
+  const { rfNodes, rfEdges } = useFlowElements({ ...props, labelPositions, edgePaths }, measured);
   const { onNodesChange, onEdgesChange } = useFlowChanges({
     adopt,
     forget,
