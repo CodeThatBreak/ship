@@ -19,6 +19,7 @@ import { settingBoolean, settingNumber } from '../../schemas/settingValues';
 import { GIT_FETCH_TIMEOUT_MS } from '../../git/commandExecutor/constants/index';
 import { gitCommandExecutor } from '../../git/commandExecutor/gitCommandExecutor';
 import { BranchNameValidator } from '../../git/branchNameValidator';
+import { refspecFor } from '../../git/remoteRefspec';
 import { AgentBranchCheckoutError, AgentRunTimeoutError } from '../../engine/ports/agentErrors';
 import { LocalAgentHost } from './host/localAgentHost';
 import type { LocalAgentHostRunInput } from './host/types/localAgentHostTypes';
@@ -138,27 +139,38 @@ export class LocalAgentService {
    * Make sure the workspace is on the requested branch — or, when the branch
    * itself cannot be checked out, detached at its origin ref. Ordered fallbacks
    * (each strictly widens the previous):
-   *  1. plain checkout — the branch exists locally or DWIM-creates off origin;
-   *  2. `checkout -b` off origin/<branch> — covers DWIM being off;
+   *  1. plain switch — the branch exists locally or DWIM-creates off origin;
+   *  2. `switch -c` off origin/<branch> — covers DWIM being off;
    *  3. detached at origin/<branch> — covers the branch being checked out in
-   *     another worktree (git's same-branch guard): a fresh `-b` can never fix
+   *     another worktree (git's same-branch guard): a fresh `-c` can never fix
    *     that, the branch already exists, so the run starts at the same commit
    *     without stealing the ref.
-   * Throws when every checkout fails — starting the run on whatever ref the
+   *
+   * `switch` (not `checkout`) so the `--end-of-options` guard survives on the
+   * git versions developers actually run: `checkout` only learned to parse it
+   * in git 2.44, and older gits treat it as a pathspec and refuse — every
+   * attempt then failed on a machine that had no other problem.
+   *
+   * Throws when every switch fails — starting the run on whatever ref the
    * workspace already had on is silent wrong work, the worst failure class.
    */
   private async ensureBranch(workspace: string, branch: string): Promise<void> {
     await BranchNameValidator.assertValid(branch);
     const prefix = ['-C', workspace];
-    await gitCommandExecutor.run([...prefix, 'fetch', 'origin', '--end-of-options', branch], {
-      timeout: GIT_FETCH_TIMEOUT_MS,
-    }).catch(() => {});
+    // Explicit refspec, not a bare branch name: a narrow clone (single-branch
+    // is common) fetches a named branch into FETCH_HEAD only, so `origin/
+    // <branch>` would never resolve and attempts 2/3 could not run.
+    await gitCommandExecutor
+      .run([...prefix, 'fetch', 'origin', '--end-of-options', refspecFor(branch)], {
+        timeout: GIT_FETCH_TIMEOUT_MS,
+      })
+      .catch(() => {});
     const { stdout: cur } = await gitCommandExecutor.run([...prefix, 'rev-parse', '--abbrev-ref', 'HEAD']);
     if (cur.trim() === branch) return;
     const attempts: readonly string[][] = [
-      ['checkout', '--end-of-options', branch],
-      ['checkout', '-b', branch, '--end-of-options', `origin/${branch}`],
-      ['checkout', '--detach', '--end-of-options', `origin/${branch}`],
+      ['switch', '--end-of-options', branch],
+      ['switch', '-c', branch, '--end-of-options', `origin/${branch}`],
+      ['switch', '--detach', '--end-of-options', `origin/${branch}`],
     ];
     let lastError: unknown = null;
     for (const args of attempts) {

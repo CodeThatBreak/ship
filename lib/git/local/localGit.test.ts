@@ -260,6 +260,26 @@ describe('LocalGit.probeRemoteBranch — exists / absent / fetch-failed (T18)', 
     await expect(local.probeRemoteBranch('/repo', BRANCH, '')).resolves.toEqual({ kind: REMOTE_BRANCH_PROBE.EXISTS });
   });
 
+  it('fetches with an explicit refspec, so a narrow clone still materializes origin/<branch>', async () => {
+    // a bare `fetch origin <branch>` writes only FETCH_HEAD on a narrow clone:
+    // the probe would then answer ABSENT for a branch that is still on the
+    // remote, and the push that asks would be skipped as "branch gone"
+    const fake = probeGit(null);
+    const local = new LocalGit(fake as unknown as GitCommandExecutor);
+
+    await local.probeRemoteBranch('/repo', BRANCH, '');
+
+    const fetchCall = fake.run.mock.calls.find(([args]) => args.includes('fetch'));
+    expect(fetchCall?.[0]).toEqual([
+      '-C',
+      '/repo',
+      'fetch',
+      'origin',
+      '--end-of-options',
+      `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`,
+    ]);
+  });
+
   it("git's couldn't-find-remote-ref signature → ABSENT (proven gone)", async () => {
     const local = new LocalGit(
       probeGit(new Error(`fatal: couldn't find remote ref ${BRANCH}`)) as unknown as GitCommandExecutor

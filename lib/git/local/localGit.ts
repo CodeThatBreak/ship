@@ -14,6 +14,7 @@ import type { GitCommandExecutorOpts, GitCommandResult } from '../commandExecuto
 import { GitCredentialHygiene } from '../credentialHygiene';
 import { workspacePaths } from '../workspacePaths';
 import { BranchNameValidator } from '../branchNameValidator';
+import { refspecFor } from '../remoteRefspec';
 import {
   DEFAULT_BASE_BRANCH,
   DEFAULT_BASE_REF,
@@ -85,9 +86,18 @@ export class LocalGit {
     await this.git(['-C', dir, 'fetch', 'origin', '--prune'], opts);
   }
 
-  /** `git fetch origin <branch>` — throws on failure; callers choose to swallow. */
+  /**
+   * `git fetch origin <branch>` — throws on failure; callers choose to swallow.
+   *
+   * The refspec is explicit rather than a bare branch name. Every caller goes
+   * on to read `origin/<branch>`, and a bare name only writes FETCH_HEAD when
+   * the clone is narrow (`--single-branch`, or a repo whose fetch refspec was
+   * narrowed): the ref would look absent on a branch that is demonstrably
+   * still on the remote, so a push probe would report "branch gone" and skip
+   * the push. Naming the mapping makes the fetched ref real in both shapes.
+   */
   private async fetchBranchRef(dir: string, branch: string, opts: GitCommandExecutorOpts): Promise<void> {
-    await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', branch], opts);
+    await this.git(['-C', dir, 'fetch', 'origin', '--end-of-options', refspecFor(branch)], opts);
   }
 
   /**
@@ -260,8 +270,11 @@ export class LocalGit {
     for (let attempt = 0; attempt < PUSH_ATTEMPT_LIMIT; attempt++) {
       try {
         await this.git([...base, 'push', remote.cloneUrl, '--end-of-options', `${branch}:${branch}`], pushOpts);
-        // keep origin/<branch> in sync for later diffs
-        await this.git([...base, 'fetch', 'origin', '--end-of-options', branch], pushOpts).catch(() => {});
+        // keep origin/<branch> in sync for later diffs — explicit refspec so a
+        // narrow clone records the new remote ref instead of only FETCH_HEAD
+        await this.git([...base, 'fetch', 'origin', '--end-of-options', refspecFor(branch)], pushOpts).catch(
+          () => {}
+        );
         return 'https';
       } catch (e: unknown) {
         lastErr = e;

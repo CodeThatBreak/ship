@@ -6,6 +6,7 @@ import { pinnedProcessService } from '../../composition/processServices';
 import { moduleLogger } from '../../logging/logger';
 import { BaseRef } from '../baseRef';
 import { BranchNameValidator } from '../branchNameValidator';
+import { refspecFor } from '../remoteRefspec';
 import { GitCommandError } from '../commandExecutor/errors/gitCommandError';
 import {
   GIT_COMMAND_TIMEOUT_MS,
@@ -148,7 +149,11 @@ export class Worktrees {
       await this.fetchBranchBestEffort(repoPath, branch);
       if (await this.refExists(repoPath, `refs/remotes/origin/${branch}`)) {
         base = `origin/${branch}`;
-        await this.gitWorktreeAdd(repoPath, ['--track', '-b', branch, dir, base], input.addTimeoutMs);
+        // no `--track`: on a narrow clone git refuses to point a new branch at
+        // an `origin/<branch>` that sits outside the configured refspec ("is not
+        // a branch"). The worktree still starts on the remote branch's commits;
+        // the first push sets the upstream via push.autoSetupRemote
+        await this.gitWorktreeAdd(repoPath, ['-b', branch, dir, base], input.addTimeoutMs);
       } else {
         base = await this.resolveBaseRef(repoPath, input.base);
         // --no-track: don't inherit the base's upstream (status would misreport
@@ -319,9 +324,37 @@ export class Worktrees {
    * the same trust model as the first origin push attempt.
    */
   private async fetchBranchBestEffort(cwd: string, branch: string): Promise<void> {
-    await this.git(['-C', cwd, 'fetch', 'origin', '--end-of-options', branch], {
+    // explicit refspec, not a bare branch name: a narrow clone (a single-branch
+    // checkout is common) fetches a named branch into FETCH_HEAD only, leaving
+    // `refs/remotes/origin/<branch>` absent — the probe below would miss and
+    // the adoption would silently degrade to a fabricated branch
+    await this.git(['-C', cwd, 'fetch', 'origin', '--end-of-options', refspecFor(branch)], {
       timeout: GIT_FETCH_TIMEOUT_MS,
     }).catch(() => {});
+  }
+
+  /**
+   * Make sure `branch` exists locally in a plain checkout — the registered-repo
+   * path a repo with worktrees disabled binds directly. That path has no
+   * `worktree add` to fabricate the flow's branch, so without this the run's
+   * checkout finds the branch nowhere: not local, not on origin, and git has
+   * nothing to start it from. An origin-only branch is left to the caller's
+   * checkout (git adopts it off the fetched remote ref); a branch that exists
+   * nowhere is created here, pointing at the resolved base. The working tree is
+   * never touched — the checkout that starts the run stays the caller's job.
+   */
+  async ensureBranchExists(dir: string, branch: string, base?: string): Promise<void> {
+    await BranchNameValidator.assertValid(branch);
+    if (await this.refExists(dir, `refs/heads/${branch}`)) return;
+    await this.fetchBranchBestEffort(dir, branch);
+    if (await this.refExists(dir, `refs/remotes/origin/${branch}`)) return;
+    const baseRef = await this.resolveBaseRef(dir, base);
+    // --no-track mirrors the worktree create path: the first push sets the
+    // upstream through push.autoSetupRemote, so nothing inherits the base's
+    await this.git(['-C', dir, 'branch', '--no-track', '--end-of-options', branch, baseRef], {
+      timeout: GIT_COMMAND_TIMEOUT_MS,
+    });
+    await this.setBranchBaseConfig(dir, branch, baseRef);
   }
 
   private async refExists(repoPath: string, ref: string): Promise<boolean> {
@@ -355,7 +388,7 @@ export class Worktrees {
     }
     try {
       if (await this.refExists(dir, `refs/heads/${branch}`)) {
-        await this.git(['-C', dir, 'checkout', '--end-of-options', branch], { timeout: GIT_COMMAND_TIMEOUT_MS });
+        await this.git(['-C', dir, 'switch', '--end-of-options', branch], { timeout: GIT_COMMAND_TIMEOUT_MS });
         return { headBranch: branch, switched: true };
       }
       // origin-only external branch (resolve D-R2): the same fallback as the
@@ -364,13 +397,17 @@ export class Worktrees {
       // fabricating a fresh branch off base
       await this.fetchBranchBestEffort(dir, branch);
       if (await this.refExists(dir, `refs/remotes/origin/${branch}`)) {
-        await this.git(['-C', dir, 'checkout', '--track', '-b', branch, '--end-of-options', `origin/${branch}`], {
+        // no `--track`: pointing a new branch at `origin/<branch>` fails on a
+        // narrow clone ("is not a branch" — the ref exists but sits outside the
+        // configured refspec). Nothing here reads the upstream: pushes rely on
+        // push.autoSetupRemote, and branch state is diffed against the base ref
+        await this.git(['-C', dir, 'switch', '-c', branch, '--end-of-options', `origin/${branch}`], {
           timeout: GIT_COMMAND_TIMEOUT_MS,
         });
         return { headBranch: branch, switched: true };
       }
       const baseRef = await this.resolveBaseRef(dir, base);
-      await this.git(['-C', dir, 'checkout', '-b', branch, '--end-of-options', baseRef], { timeout: GIT_COMMAND_TIMEOUT_MS });
+      await this.git(['-C', dir, 'switch', '-c', branch, '--end-of-options', baseRef], { timeout: GIT_COMMAND_TIMEOUT_MS });
       return { headBranch: branch, switched: true };
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e);

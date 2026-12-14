@@ -153,7 +153,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
   const addCall = (git: { run: ReturnType<typeof vi.fn> }): string[] | undefined =>
     git.run.mock.calls.find(([args]) => args.includes('add'))?.[0];
 
-  it('adopts an origin-only branch: worktree add --track off origin/<branch> (D-R1)', async () => {
+  it('adopts an origin-only branch: worktree add -b off origin/<branch> (D-R1)', async () => {
     const git = fakeGit(
       {
         ...createShared,
@@ -167,12 +167,23 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
 
     const result = await wt.createWorktree({ repoPath: REPO, dir: DIR, branch: BRANCH, base: 'main' });
 
-    // the checkout targets the remote branch's commits, never a fresh branch off base
-    expect(addCall(git)).toEqual(['-C', REPO, 'worktree', 'add', '--track', '-b', BRANCH, DIR, `origin/${BRANCH}`]);
+    // the checkout targets the remote branch's commits, never a fresh branch off
+    // base — and never `--track`, which a narrow clone refuses outright
+    expect(addCall(git)).toEqual(['-C', REPO, 'worktree', 'add', '-b', BRANCH, DIR, `origin/${BRANCH}`]);
     expect(addCall(git)).not.toContain('--no-track');
+    expect(addCall(git)).not.toContain('--track');
 
-    // the bounded fetch ran against the hub before the probe
-    expect(git.run.mock.calls.some(([args]) => args.includes('fetch'))).toBe(true);
+    // the bounded fetch ran against the hub before the probe, with the explicit
+    // refspec a narrow clone needs to materialize origin/<branch>
+    const fetchCall = git.run.mock.calls.find(([args]) => args.includes('fetch'));
+    expect(fetchCall?.[0]).toEqual([
+      '-C',
+      REPO,
+      'fetch',
+      'origin',
+      '--end-of-options',
+      `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`,
+    ]);
 
     expect(result).toEqual({
       dir: DIR,
@@ -242,12 +253,12 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
     expect(git.run.mock.calls.some(([args]) => args.includes('fetch'))).toBe(false);
   });
 
-  it('switch adopts an origin-only branch: checkout --track -b off origin/<branch> (D-R2)', async () => {
+  it('adopts an origin-only branch: switch -c off origin/<branch> (D-R2)', async () => {
     const git = fakeGit(
       {
         status: () => '', // clean reused worktree
         fetch: () => '',
-        checkout: () => '',
+        switch: () => '',
         '--abbrev-ref': () => 'main', // currently on main
         [REMOTE_REF]: () => 'abc123',
       },
@@ -259,16 +270,42 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
     const result = await switchBranch(DIR, BRANCH, 'main');
 
     expect(result).toEqual({ headBranch: BRANCH, switched: true });
-    const checkoutCall = git.run.mock.calls.find(([args]) => args.includes('checkout'));
-    expect(checkoutCall?.[0]).toEqual([
+    const switchCall = git.run.mock.calls.find(([args]) => args.includes('switch'));
+    expect(switchCall?.[0]).toEqual([
       '-C',
       DIR,
-      'checkout',
-      '--track',
-      '-b',
+      'switch',
+      '-c',
       BRANCH,
       '--end-of-options',
       `origin/${BRANCH}`,
+    ]);
+  });
+
+  it('the branch fetch names an explicit refspec so a narrow clone still materializes origin/<branch>', async () => {
+    const git = fakeGit(
+      {
+        status: () => '',
+        fetch: () => '',
+        switch: () => '',
+        '--abbrev-ref': () => 'main',
+        [REMOTE_REF]: () => 'abc123',
+      },
+      [HEADS_REF]
+    );
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
+    const switchBranch = switchWorktreeBranchOf(wt);
+
+    await switchBranch(DIR, BRANCH, 'main');
+
+    const fetchCall = git.run.mock.calls.find(([args]) => args.includes('fetch'));
+    expect(fetchCall?.[0]).toEqual([
+      '-C',
+      DIR,
+      'fetch',
+      'origin',
+      '--end-of-options',
+      `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`,
     ]);
   });
 
@@ -276,7 +313,7 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
     const git = fakeGit(
       {
         status: () => '',
-        checkout: () => '',
+        switch: () => '',
         '--abbrev-ref': () => 'main',
         'origin/main': () => 'def456',
       },
@@ -288,8 +325,76 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
     const result = await switchBranch(DIR, BRANCH, 'main');
 
     expect(result).toEqual({ headBranch: BRANCH, switched: true });
-    const checkoutCall = git.run.mock.calls.find(([args]) => args.includes('checkout'));
-    expect(checkoutCall?.[0]).toEqual(['-C', DIR, 'checkout', '-b', BRANCH, '--end-of-options', 'origin/main']);
+    const switchCall = git.run.mock.calls.find(([args]) => args.includes('switch'));
+    expect(switchCall?.[0]).toEqual(['-C', DIR, 'switch', '-c', BRANCH, '--end-of-options', 'origin/main']);
+  });
+});
+
+describe('Worktrees ensureBranchExists — a plain checkout with no worktree (worktrees disabled)', () => {
+  const REPO = '/repo';
+  const BRANCH = 'bugfix/space-1-abc123';
+  const HEADS_REF = `refs/heads/${BRANCH}`;
+  const REMOTE_REF = `refs/remotes/origin/${BRANCH}`;
+
+  const branchCreateCall = (git: { run: ReturnType<typeof vi.fn> }): string[] | undefined =>
+    git.run.mock.calls.find(([args]) => args.includes('branch'))?.[0];
+
+  it('an existing local branch is left alone — no fetch, no create', async () => {
+    const git = fakeGit({ [HEADS_REF]: () => 'abc123' });
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
+
+    await wt.ensureBranchExists(REPO, BRANCH, 'main');
+
+    expect(git.run.mock.calls.some(([args]) => args.includes('fetch'))).toBe(false);
+    expect(branchCreateCall(git)).toBeUndefined();
+  });
+
+  it('an origin-only branch is fetched with the explicit refspec and not re-created', async () => {
+    const git = fakeGit(
+      { fetch: () => '', [REMOTE_REF]: () => 'abc123' },
+      [HEADS_REF] // no local branch — the origin-only case
+    );
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
+
+    await wt.ensureBranchExists(REPO, BRANCH, 'main');
+
+    const fetchCall = git.run.mock.calls.find(([args]) => args.includes('fetch'));
+    expect(fetchCall?.[0]).toEqual([
+      '-C',
+      REPO,
+      'fetch',
+      'origin',
+      '--end-of-options',
+      `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`,
+    ]);
+    expect(branchCreateCall(git)).toBeUndefined();
+  });
+
+  it('a genuinely new branch is created off the resolved base, untracked', async () => {
+    const git = fakeGit(
+      {
+        fetch: () => '',
+        branch: () => '',
+        [`branch.${BRANCH}.base`]: () => '',
+        'origin/main': () => 'def456',
+      },
+      [HEADS_REF, REMOTE_REF]
+    );
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
+
+    await wt.ensureBranchExists(REPO, BRANCH, 'main');
+
+    expect(branchCreateCall(git)).toEqual([
+      '-C',
+      REPO,
+      'branch',
+      '--no-track',
+      '--end-of-options',
+      BRANCH,
+      'origin/main',
+    ]);
+    // provenance rides the same create-new rule the worktree path uses
+    expect(git.run.mock.calls.some(([args]) => args.includes(`branch.${BRANCH}.base`))).toBe(true);
   });
 });
 

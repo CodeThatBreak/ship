@@ -18,6 +18,7 @@ const updateFlow = vi.hoisted(() => vi.fn(async () => ({})));
 const findFlow = vi.hoisted(() => vi.fn(async (): Promise<{ worktreeBranch: string } | null> => null));
 const emitEvent = vi.hoisted(() => vi.fn(async () => undefined));
 const createWorktree = vi.hoisted(() => vi.fn());
+const ensureBranchExists = vi.hoisted(() => vi.fn(async () => undefined));
 
 vi.mock('../../../db/app', () => ({
   db: {
@@ -27,7 +28,7 @@ vi.mock('../../../db/app', () => ({
 }));
 
 vi.mock('../../../git/worktrees/worktrees', () => ({
-  worktrees: { createWorktree },
+  worktrees: { createWorktree, ensureBranchExists },
 }));
 
 vi.mock('../../../git/worktrees/utils/worktreePaths', () => ({
@@ -215,6 +216,16 @@ describe('WorktreeManager event codes (Phase 2: docs/plans/event-codes-plan.md)'
       undefined,
       { code: EVENT_CODE.WORKTREE_CHECKOUT, activityGroup: ACTIVITY_GROUP.WORKTREE }
     );
+  });
+
+  it('the registered checkout has the flow branch created for it — nothing else can', async () => {
+    const mgr = new WorktreeManager(activity, depSetup, remover, sweeper);
+
+    await mgr.ensureFlowWorktree(flowCtxWith({ useWorktrees: false }), 'bugfix/requested');
+
+    // no `worktree add` on this path: without the explicit ensure the branch
+    // exists nowhere and the run's own checkout has nothing to start from
+    expect(ensureBranchExists).toHaveBeenCalledWith('/repo', 'bugfix/requested', 'main');
   });
 });
 

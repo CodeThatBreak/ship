@@ -110,6 +110,10 @@ export class WorktreeManager {
         flow.worktreeBranch = null;
       }
       const dir = realpathOrResolve(hub);
+      // this path has no `worktree add`, so nothing else fabricates the flow's
+      // branch — without it the run's own checkout has no ref to start from and
+      // fails on an otherwise healthy repo
+      await worktrees.ensureBranchExists(dir, branch, ctx.repo?.defaultBranch ?? 'main');
       const { data, meta } = await this.activity.lifecycle(flow.id, opts.nodeId, { branch, dir });
       await db.emitEvent(
         flow.id,

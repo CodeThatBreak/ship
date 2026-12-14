@@ -75,7 +75,7 @@ const mockGit = (behave: (args: string[]) => Promise<{ stdout: string; stderr: s
 };
 
 const checkoutCalls = (): string[][] =>
-  gitRun.mock.calls.map(([args]) => args as string[]).filter(args => args.includes('checkout'));
+  gitRun.mock.calls.map(([args]) => args as string[]).filter(args => args.includes('switch'));
 
 describe('LocalAgentService.streamRun', () => {
   afterEach(() => {
@@ -130,16 +130,32 @@ describe('LocalAgentService.createRun — branch checkout', () => {
   const createWithBranch = (mode?: 'agent' | 'plan') =>
     makeService().createRun({ prompt: 'do the work', workspace: WORKSPACE, branch: BRANCH, mode });
 
-  it('a plain checkout success starts the run without further attempts', async () => {
+  it('a plain switch success starts the run without further attempts', async () => {
     mockGit(async () => ({ stdout: '', stderr: '' }));
 
     await createWithBranch();
 
-    expect(checkoutCalls()).toEqual([['-C', WORKSPACE, 'checkout', '--end-of-options', BRANCH]]);
+    expect(checkoutCalls()).toEqual([['-C', WORKSPACE, 'switch', '--end-of-options', BRANCH]]);
     expect(hostCreateRun).toHaveBeenCalledTimes(1);
   });
 
-  it('no checkout when the workspace is already on the branch', async () => {
+  it('fetches with an explicit refspec so a narrow clone materializes origin/<branch>', async () => {
+    mockGit(async () => ({ stdout: '', stderr: '' }));
+
+    await createWithBranch();
+
+    const fetchCall = gitRun.mock.calls.map(([args]) => args as string[]).find(args => args.includes('fetch'));
+    expect(fetchCall).toEqual([
+      '-C',
+      WORKSPACE,
+      'fetch',
+      'origin',
+      '--end-of-options',
+      `+refs/heads/${BRANCH}:refs/remotes/origin/${BRANCH}`,
+    ]);
+  });
+
+  it('no switch when the workspace is already on the branch', async () => {
     gitRun.mockImplementation(async (args: string[]) =>
       args.includes('rev-parse') ? { stdout: `${BRANCH}\n`, stderr: '' } : { stdout: '', stderr: '' }
     );
@@ -150,7 +166,7 @@ describe('LocalAgentService.createRun — branch checkout', () => {
     expect(hostCreateRun).toHaveBeenCalledTimes(1);
   });
 
-  it('the branch checked out in another worktree: plain checkout → -b (refused, branch exists) → detached origin checkout', async () => {
+  it('the branch checked out in another worktree: plain switch → -c (refused, branch exists) → detached origin switch', async () => {
     mockGit(async args => {
       if (args.includes('--detach')) return { stdout: '', stderr: '' };
       throw new Error(`git ${args.join(' ')} failed`);
@@ -159,9 +175,9 @@ describe('LocalAgentService.createRun — branch checkout', () => {
     await createWithBranch();
 
     expect(checkoutCalls()).toEqual([
-      ['-C', WORKSPACE, 'checkout', '--end-of-options', BRANCH],
-      ['-C', WORKSPACE, 'checkout', '-b', BRANCH, '--end-of-options', `origin/${BRANCH}`],
-      ['-C', WORKSPACE, 'checkout', '--detach', '--end-of-options', `origin/${BRANCH}`],
+      ['-C', WORKSPACE, 'switch', '--end-of-options', BRANCH],
+      ['-C', WORKSPACE, 'switch', '-c', BRANCH, '--end-of-options', `origin/${BRANCH}`],
+      ['-C', WORKSPACE, 'switch', '--detach', '--end-of-options', `origin/${BRANCH}`],
     ]);
     expect(hostCreateRun).toHaveBeenCalledTimes(1);
   });
