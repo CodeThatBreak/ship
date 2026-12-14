@@ -2,15 +2,16 @@
  *  (fix) → teardown. The durable phase is the run's state — the engine
  *  persists the fix loop's fixing/health sub-phases into `verify_progress`,
  *  so the tracker reads it directly; statuses derive from the phase, the
- *  sandbox events and the node's terminal status. Each step's status is its
+ *  sandbox events and the run's concluded status (terminal, or the
+ *  awaiting_approval hold that carries the verdict). Each step's status is its
  *  own guard-clause helper (no nested ternaries). */
 import type { FeedEvent } from '@/components/chat/timeline';
-import { FLOW_STATUS, isTerminalFlowStatus } from '@/constants/flow';
+import { FLOW_STATUS } from '@/constants/flow';
 import type { Node } from '@/types/flow';
 import { RUN_STEP_STATUS, VERIFY_PHASE, VERIFY_STEP, type RunStepStatus } from '../constants/verify';
 import type { RunStep } from '../types/verifyRun';
 import { inFlightAttemptOf } from './verifyAttempts';
-import { latestProgressOf, verdictOf } from './verifyArtifacts';
+import { isVerdictVisibleStatus, latestProgressOf, verdictOf } from './verifyArtifacts';
 import { maxFixAttemptsOf } from './verifyConfig';
 import { hasSandboxReady, sandboxFactsOf } from './sandboxFacts';
 
@@ -91,7 +92,12 @@ const contextOf = (node: Node, nodeEvents: FeedEvent[]): RunStepsContext => {
   const running = node.status === FLOW_STATUS.RUNNING;
   return {
     running,
-    terminal: node.status === FLOW_STATUS.FAILED || isTerminalFlowStatus(node.status),
+    // "concluded" in the step tracker's sense: the run is over and its verdict
+    // is recorded — terminal statuses and the awaiting_approval hold (the
+    // run's verdict rides the hold; without this the tracker spins 'verifying'
+    // beside the verdict card). The node STATUS need not be terminal there —
+    // approval still moves it — but the RUN is.
+    terminal: isVerdictVisibleStatus(node.status),
     passed: verdictOf(node)?.passed === true,
     provisioned,
     provisioningBegun,

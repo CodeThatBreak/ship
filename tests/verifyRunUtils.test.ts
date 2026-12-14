@@ -347,6 +347,13 @@ describe('verdictOf', () => {
     expect(verdictOf(node({ status: 'running' }))).toBeNull();
   });
 
+  it('is visible at the awaiting_approval hold — the human needs the verdict to decide', () => {
+    expect(verdictOf(node({ status: 'awaiting_approval', output: { passed: false } }))).toEqual({
+      passed: false,
+      watchMode: true,
+    });
+  });
+
   it('reads passed from the output and flags watch mode', () => {
     expect(verdictOf(node({ status: 'done', output: { passed: true } }))).toEqual({ passed: true, watchMode: true });
     expect(verdictOf(node({ status: 'failed', output: { passed: false }, config: { max_fix_attempts: 2 } }))).toEqual({
@@ -511,6 +518,18 @@ describe('runStepsOf', () => {
     const byId = new Map(steps.map(s => [s.id, s]));
     expect(byId.get(VERIFY_STEP.VERIFYING)?.status).toBe('failed');
     expect(byId.get(VERIFY_STEP.FIX)?.status).toBe('done');
+  });
+
+  it('the awaiting_approval hold counts as concluded — verifying shows the verdict, not a spinner', () => {
+    const steps = runStepsOf({
+      node: node({ status: 'awaiting_approval', output: { passed: false }, config: { max_fix_attempts: 0 } }),
+      nodeEvents: [lifecycle('e1', 'Verify: sandbox ready at http://127.0.0.1:1', 't1')],
+    });
+    const byId = new Map(steps.map(s => [s.id, s]));
+    expect(byId.get(VERIFY_STEP.PROVISIONING)?.status).toBe('done');
+    expect(byId.get(VERIFY_STEP.VERIFYING)?.status).toBe('failed');
+    expect(byId.get(VERIFY_STEP.TEARDOWN)?.status).toBe('done');
+    expect(byId.get(VERIFY_STEP.TEARDOWN)?.detail).toBe('container removed');
   });
 });
 

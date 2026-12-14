@@ -30,9 +30,17 @@ export const latestReportArtifactOf = (node: Node): Artifact | null => {
   return versions[versions.length - 1] ?? null;
 };
 
-/** The run's terminal verdict — null while the node is still running. */
+/** The run has concluded and its verdict is recorded — the statuses the
+ *  verdict card may show it in: a hold at `awaiting_approval` carries the
+ *  concluded run's verdict (the human needs the report to decide; hiding it
+ *  forces an approve-blind), and `done`/`approved`/`failed` are terminal. */
+export const isVerdictVisibleStatus = (status: string): boolean =>
+  status === FLOW_STATUS.AWAITING_APPROVAL || status === FLOW_STATUS.FAILED || isTerminalFlowStatus(status);
+
+/** The run's verdict — null until the run concludes (see
+ *  `isVerdictVisibleStatus`); recorded output rides every visible status. */
 export const verdictOf = (node: Node): VerifyVerdictInfo | null => {
-  if (node.status !== FLOW_STATUS.FAILED && !isTerminalFlowStatus(node.status)) return null;
+  if (!isVerdictVisibleStatus(node.status)) return null;
   let passed: boolean | null = null;
   if (node.output != null && typeof node.output.passed === 'boolean') passed = node.output.passed;
   return { passed, watchMode: maxFixAttemptsOf(node) === 0 };
