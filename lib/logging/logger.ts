@@ -16,10 +16,13 @@ import pino from 'pino';
  * - `LOG_LEVEL` overrides the level in every environment.
  * - Defaults: `debug` in dev/worker, `info` in production, `warn` under
  *   vitest (test output stays clean without hiding failure diagnostics).
- * - pino-pretty (dev dependency) renders human-readable lines outside
- *   production — resolved lazily via `createRequire` so a production install
- *   without dev deps never needs it, and so bundlers never trace it.
- *   Production always emits newline-delimited JSON to stdout.
+ * - pino-pretty (dev dependency) renders human-readable lines whenever stdout
+ *   is a terminal — dev, the tsx worker, and a production build run locally
+ *   (`npm start` spawns Next with `stdio: 'inherit'`). Resolved lazily via
+ *   `createRequire` so an install without dev deps never needs it, and so
+ *   bundlers never trace it.
+ * - Piped or collected stdout (Docker, systemd, CI) and vitest always emit
+ *   newline-delimited JSON to stdout.
  */
 
 /** The pino logger type — services accept this for constructor injection. */
@@ -34,19 +37,18 @@ const DEFAULT_LEVELS: Record<string, string> = {
   test: 'warn',
 };
 
-const isProduction = process.env.NODE_ENV === 'production';
-
 const levelFromEnv = (): string => {
   const override = (process.env[LOG_LEVEL_ENV] ?? '').trim();
   return override || DEFAULT_LEVELS[process.env.NODE_ENV ?? ''] || 'debug';
 };
 
 /**
- * The pretty renderer target for non-production runs, or null when it must
- * not be used (production, tests, or pino-pretty not installed).
+ * The pretty renderer target for interactive runs (stdout attached to a
+ * terminal), or null when it must not be used (piped/collected stdout as in
+ * Docker, systemd and CI, vitest, or pino-pretty not installed).
  */
 const prettyTarget = (): string | null => {
-  if (isProduction || process.env.NODE_ENV === 'test') return null;
+  if (process.env.NODE_ENV === 'test' || !process.stdout.isTTY) return null;
   try {
     createRequire(import.meta.url).resolve('pino-pretty');
     return 'pino-pretty';
