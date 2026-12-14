@@ -36,3 +36,12 @@ export const SECRET_MODAL_TITLE = {
 
 /** HTTP allowlist textarea placeholder (one hostname per line). */
 export const ALLOWLIST_PLACEHOLDER = 'hooks.slack.com\napi.github.com';
+
+/** Section ids of the general settings page — nav targets for the overlay-form rail. */
+export const GENERAL_FORM_SECTION_ID = {
+  STATUS: 'status',
+  EXECUTION: 'agent-execution',
+  CUSTOM_NODES: 'custom-nodes',
+} as const;
+
+export type GeneralFormSectionId = (typeof GENERAL_FORM_SECTION_ID)[keyof typeof GENERAL_FORM_SECTION_ID];

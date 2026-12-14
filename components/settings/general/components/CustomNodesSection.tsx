@@ -1,9 +1,8 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { KeyRound, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import type { Settings } from '../../context';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { SECRET_MODAL_TITLE, SECRETS_USAGE } from '../constants';
 import { formFromSecret, useSecretForm } from '../hooks/useSecretForm';
 import { useSecretMutations } from '../hooks/useSecretMutations';
@@ -11,16 +10,22 @@ import { HttpAllowlist } from './HttpAllowlist';
 import { SecretForm } from './SecretForm';
 import { SecretModal } from './SecretModal';
 import { SecretRow } from './SecretRow';
-import { SectionHeading } from './SectionHeading';
 
 /**
  * Settings → Custom nodes: write-only secrets for `{{secrets.NAME}}`
  * interpolation in http nodes (managed through the add/edit modal) and the
- * outbound hostname allowlist the SSRF guard enforces. Each modal save PATCHes
+ * outbound hostname allowlist the SSRF guard enforces — the field body of
+ * the page's Custom nodes overlay section. Each modal save PATCHes
  * `secrets` independently — `{name: value}` upserts, `{name: null}` deletes,
  * absent keys stay untouched.
  */
-export function CustomNodesSection({ settings, onError }: { settings: Settings; onError: (e: string | null) => void }) {
+export const CustomNodesSection = ({
+  settings,
+  onError,
+}: {
+  settings: Settings;
+  onError: (e: string | null) => void;
+}) => {
   const secrets = settings.secrets ?? [];
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -105,43 +110,38 @@ export function CustomNodesSection({ settings, onError }: { settings: Settings; 
   const allowlistKey = settings.httpAllowlist?.join('\n') ?? '';
 
   return (
-    <section className="mb-8">
-      <SectionHeading icon={<KeyRound size={14} />}>Custom nodes</SectionHeading>
-      <Card className="p-4 grid gap-4">
-        <div>
-          <div className="flex items-center justify-between gap-3 mb-2">
-            <div className="text-[13px] font-medium">Secrets</div>
-            <Button size="sm" variant="outline" onClick={openAdd}>
-              <Plus size={13} /> Add secret
-            </Button>
-          </div>
-          {secrets.length === 0 ? (
-            <p className="text-muted-foreground text-[12px]">
-              No secrets set yet. Http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code>{' '}
-              values.
-            </p>
-          ) : (
-            <div className="grid gap-2 content-start">
-              {secrets.map(secretName => (
-                <SecretRow
-                  key={secretName}
-                  name={secretName}
-                  pending={isPending}
-                  onEdit={openEdit}
-                  onDelete={deleteSecret}
-                />
-              ))}
-            </div>
-          )}
-          <p className="text-muted-foreground text-[12px] mt-2">
-            Referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http node URLs / headers / bodies.
+    <>
+      <div>
+        <div className="flex items-center justify-between gap-3 mb-2">
+          <div className="text-[13px] font-medium">Secrets</div>
+          <Button size="sm" variant="outline" onClick={openAdd}>
+            <Plus size={13} /> Add secret
+          </Button>
+        </div>
+        {secrets.length === 0 ? (
+          <p className="text-muted-foreground text-[12px]">
+            No secrets set yet. Http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code>{' '}
+            values.
           </p>
-        </div>
+        ) : (
+          <div className="grid gap-2 content-start">
+            {secrets.map(secretName => (
+              <SecretRow
+                key={secretName}
+                name={secretName}
+                pending={isPending}
+                onEdit={openEdit}
+                onDelete={deleteSecret}
+              />
+            ))}
+          </div>
+        )}
+        <p className="text-muted-foreground text-[12px] mt-2">
+          Referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http node URLs / headers / bodies.
+        </p>
+      </div>
 
-        <div className="border-t border-border pt-4">
-          <HttpAllowlist key={allowlistKey} initial={settings.httpAllowlist ?? []} onError={onError} />
-        </div>
-      </Card>
+      <HttpAllowlist key={allowlistKey} initial={settings.httpAllowlist ?? []} onError={onError} />
 
       <SecretModal
         open={editorOpen}
@@ -154,6 +154,6 @@ export function CustomNodesSection({ settings, onError }: { settings: Settings; 
       >
         <SecretForm state={state} editingName={editingName} setField={setField} />
       </SecretModal>
-    </section>
+    </>
   );
-}
+};
