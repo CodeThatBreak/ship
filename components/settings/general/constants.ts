@@ -17,11 +17,15 @@ export const MODE_FALLBACK_ICON: LucideIcon = Cpu;
 /** Fallback note shown when the model catalog is unreachable. */
 export const MODEL_FALLBACK_NOTE = 'model catalog unavailable — showing built-in list';
 
-/** The usage string reused by the secrets help text and modal description. */
-export const SECRETS_USAGE = '{{secrets.NAME}}';
+/** Concrete secret name used to show the interpolation token in help text. */
+export const SECRET_EXAMPLE_NAME = 'TOKEN_NAME';
 
 /** Mask shown instead of a secret value (values are write-only). */
 export const SECRET_MASK = '••••';
+
+/** Fixed-length mask shown for a set secret in the secrets list. The length
+ *  never varies — values are write-only, so it must not leak the real one. */
+export const SECRET_VALUE_MASK = '••••••••••••••••';
 
 /** Placeholders for the add/edit secret form. */
 export const SECRET_PLACEHOLDER = {

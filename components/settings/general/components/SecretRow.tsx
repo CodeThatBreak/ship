@@ -1,18 +1,17 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { KeyRound, Pencil, Trash2 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
+import { Pencil, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
-import { SECRET_MASK } from '../constants';
+import { SECRET_VALUE_MASK } from '../constants';
 
 /**
- * One set secret: name (values are write-only, so only the mask badge shows)
- * plus an edit action and a two-step inline delete (the trash button flips
- * into Confirm/Cancel before the real delete fires).
+ * One set secret inside the bordered secrets list: mono name at left, the
+ * fixed value mask right-aligned (values are write-only, so no view/copy),
+ * plus an edit action and a two-step inline delete at the row's end (the
+ * trash button flips into Confirm/Cancel before the real delete fires).
  */
-export function SecretRow({
+export const SecretRow = ({
   name,
   pending,
   onEdit,
@@ -22,29 +21,26 @@ export function SecretRow({
   pending?: boolean;
   onEdit: (name: string) => void;
   onDelete: (name: string) => void;
-}) {
+}) => {
   const [confirming, setConfirming] = useState(false);
 
   // stable callbacks built in the row so the list maps primitives only
   const edit = useCallback(() => onEdit(name), [onEdit, name]);
   const del = useCallback(() => onDelete(name), [onDelete, name]);
+  const askDelete = useCallback(() => setConfirming(true), []);
   const cancel = useCallback(() => setConfirming(false), []);
 
   return (
-    <Card className="flex-row items-center gap-3 px-4 py-3">
-      <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-muted text-muted-foreground">
-        <KeyRound size={16} />
+    <div className="flex items-center gap-3 px-4 py-3">
+      <span className="min-w-0 truncate font-mono text-[13px] leading-tight">{name}</span>
+      <span
+        aria-hidden="true"
+        className="ml-auto shrink-0 font-mono text-[11px] tracking-[0.25em] text-muted-foreground"
+      >
+        {SECRET_VALUE_MASK}
       </span>
-      <div className="flex-1 min-w-0">
-        <div className="flex items-center gap-2 min-w-0">
-          <span className="font-mono text-[13px] truncate leading-tight">{name}</span>
-          <Badge variant="outline" className="font-mono text-[10.5px] shrink-0">
-            {SECRET_MASK}
-          </Badge>
-        </div>
-        <div className="mt-1 text-muted-foreground text-[11.5px] truncate">referenced as {`{{secrets.${name}}}`}</div>
-      </div>
-      <div className="flex items-center gap-0.5 shrink-0">
+      <span className="sr-only">value set</span>
+      <div className="flex shrink-0 items-center gap-0.5">
         {confirming ? (
           <>
             <Button size="xs" variant="destructive" disabled={pending} onClick={del}>
@@ -81,7 +77,7 @@ export function SecretRow({
                     aria-label={`Delete ${name}`}
                     className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
                     disabled={pending}
-                    onClick={() => setConfirming(true)}
+                    onClick={askDelete}
                   />
                 }
               >
@@ -92,6 +88,6 @@ export function SecretRow({
           </>
         )}
       </div>
-    </Card>
+    </div>
   );
-}
+};

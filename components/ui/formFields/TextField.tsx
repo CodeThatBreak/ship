@@ -5,7 +5,14 @@ import { FormField } from './FormField';
 import type { TextFieldProps } from '@/types/formFields';
 import { getFormFieldControlProps } from './utils/formFieldControlProps';
 
-export function TextField({ value, onChange, placeholder, inputClassName, ...fieldProps }: TextFieldProps) {
+export function TextField({
+  value,
+  onChange,
+  placeholder,
+  inputClassName,
+  autoComplete,
+  ...fieldProps
+}: TextFieldProps) {
   const controlProps = getFormFieldControlProps(fieldProps);
 
   return (
@@ -13,6 +20,7 @@ export function TextField({ value, onChange, placeholder, inputClassName, ...fie
       <Input
         {...controlProps}
         type="text"
+        autoComplete={autoComplete}
         value={value}
         placeholder={placeholder}
         className={inputClassName}

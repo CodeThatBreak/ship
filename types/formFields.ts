@@ -17,6 +17,15 @@ export type TextFieldProps = FormFieldBaseProps & {
   onChange: (value: string) => void;
   placeholder?: string;
   inputClassName?: string;
+  autoComplete?: string;
+};
+
+export type PasswordFieldProps = FormFieldBaseProps & {
+  value: string;
+  onChange: (value: string) => void;
+  placeholder?: string;
+  inputClassName?: string;
+  autoComplete?: string;
 };
 
 export type TextAreaFieldProps = FormFieldBaseProps & {

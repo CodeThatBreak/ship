@@ -10,6 +10,7 @@ import { FORM_FIELD_TYPES } from '@/components/ui/formFields/constants/fieldType
 import { FormFieldRenderer } from '@/components/ui/formFields/FormFieldRenderer';
 import { NumberField } from '@/components/ui/formFields/NumberField';
 import { ObjectField } from '@/components/ui/formFields/ObjectField';
+import { PasswordField } from '@/components/ui/formFields/PasswordField';
 import { SelectField } from '@/components/ui/formFields/SelectField';
 import { SwitchField } from '@/components/ui/formFields/SwitchField';
 import { TextAreaField } from '@/components/ui/formFields/TextAreaField';
@@ -100,6 +101,31 @@ describe('form fields', () => {
     expect(input).toHaveAttribute('min', '1');
     expect(input).toHaveAttribute('max', '10');
     expect(input).toHaveAttribute('step', '2');
+  });
+
+  it('renders a masked password input with shared accessibility and emits changes', () => {
+    const onChange = vi.fn();
+    render(
+      <PasswordField
+        {...baseProps}
+        id="secret-value"
+        label="Value"
+        required
+        description="Write-only"
+        error="Value is required"
+        value=""
+        onChange={onChange}
+      />
+    );
+
+    const input = screen.getByLabelText(/^Value/);
+    expect(input).toHaveAttribute('type', 'password');
+    expect(input).toHaveAttribute('aria-required', 'true');
+    expect(input).toHaveAttribute('aria-describedby', 'secret-value-description secret-value-error');
+    expect(input).toHaveAccessibleDescription('Write-only Value is required');
+
+    fireEvent.change(input, { target: { value: 's3cret' } });
+    expect(onChange).toHaveBeenCalledWith('s3cret');
   });
 
   it('emits boolean changes through the shared field API', async () => {

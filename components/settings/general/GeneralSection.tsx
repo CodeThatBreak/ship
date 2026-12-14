@@ -1,8 +1,9 @@
 'use client';
 import type { Settings } from '@/types/settings';
 import { OverlayFormSection } from '@/components/shared/overlayForm/OverlayFormSection';
-import { GENERAL_FORM_SECTION_ID, SECRETS_USAGE } from './constants';
+import { GENERAL_FORM_SECTION_ID } from './constants';
 import { CustomNodesSection } from './components/CustomNodesSection';
+import { SecretUsageCode } from './components/SecretUsageCode';
 import { ExecutionSection } from './components/ExecutionSection';
 import { StatusBar } from './components/StatusBar';
 
@@ -35,8 +36,7 @@ export const GeneralSection = ({ settings, onError }: { settings: Settings; onEr
       title="Custom nodes"
       description={
         <>
-          Secrets referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http nodes, plus the outbound HTTP
-          allowlist.
+          Secrets referenced as <SecretUsageCode /> in HTTP nodes, plus the outbound HTTP allowlist.
         </>
       }
     >

@@ -1,15 +1,13 @@
 'use client';
 import { useCallback, useState } from 'react';
-import { Plus } from 'lucide-react';
 import type { Settings } from '../../context';
-import { Button } from '@/components/ui/button';
-import { SECRET_MODAL_TITLE, SECRETS_USAGE } from '../constants';
+import { SECRET_MODAL_TITLE } from '../constants';
 import { formFromSecret, useSecretForm } from '../hooks/useSecretForm';
 import { useSecretMutations } from '../hooks/useSecretMutations';
 import { HttpAllowlist } from './HttpAllowlist';
 import { SecretForm } from './SecretForm';
 import { SecretModal } from './SecretModal';
-import { SecretRow } from './SecretRow';
+import { SecretsList } from './SecretsList';
 
 /**
  * Settings → Custom nodes: write-only secrets for `{{secrets.NAME}}`
@@ -111,35 +109,7 @@ export const CustomNodesSection = ({
 
   return (
     <>
-      <div>
-        <div className="flex items-center justify-between gap-3 mb-2">
-          <div className="text-[13px] font-medium">Secrets</div>
-          <Button size="sm" variant="outline" onClick={openAdd}>
-            <Plus size={13} /> Add secret
-          </Button>
-        </div>
-        {secrets.length === 0 ? (
-          <p className="text-muted-foreground text-[12px]">
-            No secrets set yet. Http nodes can&apos;t interpolate <code className="font-mono">{SECRETS_USAGE}</code>{' '}
-            values.
-          </p>
-        ) : (
-          <div className="grid gap-2 content-start">
-            {secrets.map(secretName => (
-              <SecretRow
-                key={secretName}
-                name={secretName}
-                pending={isPending}
-                onEdit={openEdit}
-                onDelete={deleteSecret}
-              />
-            ))}
-          </div>
-        )}
-        <p className="text-muted-foreground text-[12px] mt-2">
-          Referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http node URLs / headers / bodies.
-        </p>
-      </div>
+      <SecretsList secrets={secrets} pending={isPending} onAdd={openAdd} onEdit={openEdit} onDelete={deleteSecret} />
 
       <HttpAllowlist key={allowlistKey} initial={settings.httpAllowlist ?? []} onError={onError} />
 

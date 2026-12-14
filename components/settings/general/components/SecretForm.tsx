@@ -1,13 +1,14 @@
 'use client';
-import { Field, FieldContent, FieldDescription, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
-import { SECRET_MASK, SECRET_PLACEHOLDER, SECRETS_USAGE } from '../constants';
+import { PasswordField } from '@/components/ui/formFields/PasswordField';
+import { TextField } from '@/components/ui/formFields/TextField';
+import { SECRET_MASK, SECRET_PLACEHOLDER } from '../constants';
+import { SecretUsageCode } from './SecretUsageCode';
 import type { SecretFormState } from '../types';
 
 /** The add/edit secret body: name + write-only value. The value hint changes
  *  with the mode — blank on edit keeps the stored value (the server never
  *  hands values back, so a rename needs it retyped). */
-export function SecretForm({
+export const SecretForm = ({
   state,
   editingName,
   setField,
@@ -16,42 +17,34 @@ export function SecretForm({
   /** stored secret name while editing; null while adding */
   editingName: string | null;
   setField: <K extends keyof SecretFormState>(key: K, value: SecretFormState[K]) => void;
-}) {
-  return (
-    <>
-      <Field>
-        <FieldLabel htmlFor="secret-name">Name</FieldLabel>
-        <FieldDescription>
-          Referenced as <code className="font-mono">{SECRETS_USAGE}</code> in http node URLs / headers / bodies.
-        </FieldDescription>
-        <Input
-          id="secret-name"
-          placeholder={SECRET_PLACEHOLDER.NAME}
-          className="font-mono text-[12px]"
-          autoComplete="off"
-          value={state.name}
-          onChange={e => setField('name', e.target.value)}
-        />
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="secret-value">Value</FieldLabel>
-        <FieldContent>
-          <FieldDescription>
-            {editingName === null
-              ? 'Resolves at execution time only. Never written into flow rows, run inputs or events.'
-              : `Leave blank to keep the stored value (${SECRET_MASK}). A rename requires the value.`}
-          </FieldDescription>
-        </FieldContent>
-        <Input
-          id="secret-value"
-          type="password"
-          placeholder={SECRET_MASK}
-          className="font-mono text-[12px]"
-          value={state.value}
-          onChange={e => setField('value', e.target.value)}
-        />
-      </Field>
-    </>
-  );
-}
+}) => (
+  <>
+    <TextField
+      id="secret-name"
+      label="Name"
+      required
+      autoComplete="off"
+      description={
+        <>
+          Referenced as <SecretUsageCode />
+        </>
+      }
+      placeholder={SECRET_PLACEHOLDER.NAME}
+      value={state.name}
+      onChange={value => setField('name', value)}
+    />
+    <PasswordField
+      id="secret-value"
+      label="Value"
+      required={editingName === null || state.name.trim() !== editingName}
+      description={
+        editingName === null
+          ? 'Resolves at execution time only. Never written into flow rows, run inputs or events.'
+          : `Leave blank to keep the stored value (${SECRET_MASK}). A rename requires the value.`
+      }
+      placeholder={SECRET_MASK}
+      value={state.value}
+      onChange={value => setField('value', value)}
+    />
+  </>
+);
