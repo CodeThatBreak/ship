@@ -4,26 +4,26 @@ import { TEMPLATE_NODES_CATALOG_DIALOG_KIND } from '../constants';
 import { TEMPLATE_NODES_CATALOG_ACTION } from '../constants/action';
 import type { TemplateNodesCatalogAction } from '../types/action';
 import type { TemplateNodesCatalogDialogState } from '../types';
-import { NodeConfigureDialog } from './NodeConfigureDialog';
+import { NodeOverlayPage } from './NodeOverlayPage';
 
 /**
  * The node-catalog screen's overlay: renders the single dialog named by the
- * `dialog` state from `useTemplateNodesCatalogState` (create/configure form
- * or the delete confirm), or nothing when no dialog is open.
+ * `dialog` state from `useTemplateNodesCatalogState` (the create/configure
+ * overlay page or the delete confirm), or nothing when no dialog is open.
  * Confirm/close intents go back through the shared `onAction` dispatch.
  */
-export function TemplateNodesCatalogOverlay({
+export const TemplateNodesCatalogOverlay = ({
   dialog,
   onAction,
 }: {
   dialog: TemplateNodesCatalogDialogState;
   onAction: (action: TemplateNodesCatalogAction) => void;
-}) {
+}) => {
   if (!dialog) return null;
 
   if (dialog.kind === TEMPLATE_NODES_CATALOG_DIALOG_KIND.CONFIGURE) {
     return (
-      <NodeConfigureDialog
+      <NodeOverlayPage
         node={dialog.node}
         onClose={() => onAction({ type: TEMPLATE_NODES_CATALOG_ACTION.CLOSE_DIALOG })}
       />
@@ -44,4 +44,4 @@ export function TemplateNodesCatalogOverlay({
       onClose={() => onAction({ type: TEMPLATE_NODES_CATALOG_ACTION.CLOSE_DIALOG })}
     />
   );
-}
+};
