@@ -5,7 +5,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { DefaultModelFields } from '@/components/settings/general/components/DefaultModelFields';
 
-vi.mock('@/components/chat/modelSelector/ModelSelector', async () => {
+vi.mock('@/components/modelSelector/ModelSelector', async () => {
   const React = await import('react');
   const Probe = ({
     value,
@@ -25,9 +25,21 @@ vi.mock('@/components/chat/modelSelector/ModelSelector', async () => {
           onClick: () => onChange({ id: 'composer-2.5', params: { fast: 'false', effort: 'high' } }),
         },
         'pick with params'
-      )
+      ),
+      // mirrors the selector's built-in ×: present only for an explicit pick
+      value?.id
+        ? React.createElement(
+            'button',
+            {
+              type: 'button',
+              'aria-label': 'Clear model selection',
+              onClick: () => onChange(null),
+            },
+            '×'
+          )
+        : null
     );
-  return { default: Probe };
+  return { ModelSelector: Probe };
 });
 
 describe('DefaultModelFields', () => {
@@ -47,15 +59,15 @@ describe('DefaultModelFields', () => {
     expect(onSave).toHaveBeenCalledWith({ id: 'composer-2.5', params: { fast: 'false', effort: 'high' } });
   });
 
-  it('Clear saves null (back to the account default) only when a default is stored', () => {
+  it('the selector × saves null (back to the account default) only when a default is stored', () => {
     const onSave = vi.fn();
     const { rerender } = render(<DefaultModelFields choice={{ id: 'gpt-x' }} source="catalog" onSave={onSave} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear model selection' }));
     expect(onSave).toHaveBeenCalledWith(null);
 
     rerender(<DefaultModelFields choice={null} source="catalog" onSave={onSave} />);
-    expect(screen.queryByRole('button', { name: 'Clear' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear model selection' })).toBeNull();
     expect(screen.getByTestId('selector-value')).toHaveTextContent('null');
   });
 });

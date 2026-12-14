@@ -57,7 +57,7 @@ vi.mock('@/components/settings/general/hooks/usePatchSettings', () => ({
   usePatchSettings: () => ({ mutate, isPending: false }),
 }));
 
-vi.mock('@/components/chat/modelSelector/ModelSelector', async () => {
+vi.mock('@/components/modelSelector/ModelSelector', async () => {
   const React = await import('react');
   const Probe = ({
     onChange,
@@ -73,7 +73,7 @@ vi.mock('@/components/chat/modelSelector/ModelSelector', async () => {
       },
       'pick with params'
     );
-  return { default: Probe };
+  return { ModelSelector: Probe };
 });
 
 beforeAll(() => {
