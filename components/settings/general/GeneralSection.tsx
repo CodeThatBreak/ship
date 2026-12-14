@@ -40,7 +40,7 @@ export const GeneralSection = ({ settings, onError }: { settings: Settings; onEr
         </>
       }
     >
-      <CustomNodesSection settings={settings} onError={onError} />
+      <CustomNodesSection settings={settings} />
     </OverlayFormSection>
   </>
 );

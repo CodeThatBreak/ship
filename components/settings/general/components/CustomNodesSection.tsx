@@ -1,7 +1,13 @@
 'use client';
 import { useCallback, useState } from 'react';
 import type { Settings } from '../../context';
-import { SECRET_MODAL_TITLE } from '../constants';
+import { toast } from '@/components/ui/toast';
+import {
+  ALLOWLIST_ERROR_TOAST_TITLE,
+  ERROR_TOAST_TIMEOUT_MS,
+  SECRET_ERROR_TOAST_TITLE,
+  SECRET_MODAL_TITLE,
+} from '../constants';
 import { formFromSecret, useSecretForm } from '../hooks/useSecretForm';
 import { useSecretMutations } from '../hooks/useSecretMutations';
 import { HttpAllowlist } from './HttpAllowlist';
@@ -15,15 +21,10 @@ import { SecretsList } from './SecretsList';
  * outbound hostname allowlist the SSRF guard enforces — the field body of
  * the page's Custom nodes overlay section. Each modal save PATCHes
  * `secrets` independently — `{name: value}` upserts, `{name: null}` deletes,
- * absent keys stay untouched.
+ * absent keys stay untouched. Save/delete failures surface as error toasts
+ * (visible above the open modal, unlike the page banner).
  */
-export const CustomNodesSection = ({
-  settings,
-  onError,
-}: {
-  settings: Settings;
-  onError: (e: string | null) => void;
-}) => {
+export const CustomNodesSection = ({ settings }: { settings: Settings }) => {
   const secrets = settings.secrets ?? [];
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingName, setEditingName] = useState<string | null>(null);
@@ -63,46 +64,56 @@ export const CustomNodesSection = ({
    *  with an empty value keeps the stored value — nothing is written. */
   const submit = useCallback(() => {
     const editing = editingName;
+    const handlers = {
+      onSuccess: close,
+      onError: (e: Error) => {
+        toast.add({
+          type: 'error',
+          title: SECRET_ERROR_TOAST_TITLE.SAVE,
+          description: e.message,
+          timeout: ERROR_TOAST_TIMEOUT_MS,
+        });
+      },
+    };
     if (editing !== null && name !== editing) {
-      patchSecrets(
-        { [name]: state.value, [editing]: null },
-        {
-          onSuccess: () => {
-            close();
-            onError(null);
-          },
-          onError: e => onError(e.message),
-        }
-      );
+      patchSecrets({ [name]: state.value, [editing]: null }, handlers);
     } else if (state.value) {
-      patchSecrets(
-        { [name]: state.value },
-        {
-          onSuccess: () => {
-            close();
-            onError(null);
-          },
-          onError: e => onError(e.message),
-        }
-      );
+      patchSecrets({ [name]: state.value }, handlers);
     } else if (editing !== null) {
       // empty value on an edit keeps the stored value — close quietly
       close();
     }
-  }, [name, state.value, editingName, patchSecrets, close, onError]);
+  }, [name, state.value, editingName, patchSecrets, close]);
 
   const deleteSecret = useCallback(
     (secretName: string) => {
       patchSecrets(
         { [secretName]: null },
         {
-          onSuccess: () => onError(null),
-          onError: e => onError(e.message),
+          onError: e => {
+            toast.add({
+              type: 'error',
+              title: SECRET_ERROR_TOAST_TITLE.DELETE,
+              description: e.message,
+              timeout: ERROR_TOAST_TIMEOUT_MS,
+            });
+          },
         }
       );
     },
-    [patchSecrets, onError]
+    [patchSecrets]
   );
+
+  /** Allowlist save failures surface as error toasts, like secret failures. */
+  const reportAllowlistError = useCallback((message: string | null) => {
+    if (message === null) return;
+    toast.add({
+      type: 'error',
+      title: ALLOWLIST_ERROR_TOAST_TITLE,
+      description: message,
+      timeout: ERROR_TOAST_TIMEOUT_MS,
+    });
+  }, []);
 
   /** allowlist textarea re-keys when the saved list changes (key-reset) */
   const allowlistKey = settings.httpAllowlist?.join('\n') ?? '';
@@ -111,7 +122,7 @@ export const CustomNodesSection = ({
     <>
       <SecretsList secrets={secrets} pending={isPending} onAdd={openAdd} onEdit={openEdit} onDelete={deleteSecret} />
 
-      <HttpAllowlist key={allowlistKey} initial={settings.httpAllowlist ?? []} onError={onError} />
+      <HttpAllowlist key={allowlistKey} initial={settings.httpAllowlist ?? []} onError={reportAllowlistError} />
 
       <SecretModal
         open={editorOpen}

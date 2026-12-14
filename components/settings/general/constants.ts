@@ -38,6 +38,18 @@ export const SECRET_MODAL_TITLE = {
   EDIT: 'Edit secret',
 } as const;
 
+/** Titles for the error toasts raised when a secret save/delete fails. */
+export const SECRET_ERROR_TOAST_TITLE = {
+  SAVE: "Couldn't save secret",
+  DELETE: "Couldn't delete secret",
+} as const;
+
+/** Title for the error toast raised when the HTTP allowlist save fails. */
+export const ALLOWLIST_ERROR_TOAST_TITLE = "Couldn't save HTTP allowlist";
+
+/** How long an error toast stays up before dismissing itself. */
+export const ERROR_TOAST_TIMEOUT_MS = 8000;
+
 /** HTTP allowlist textarea placeholder (one hostname per line). */
 export const ALLOWLIST_PLACEHOLDER = 'hooks.slack.com\napi.github.com';
 
