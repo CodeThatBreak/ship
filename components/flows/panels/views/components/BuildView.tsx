@@ -81,8 +81,6 @@ export default function BuildView() {
         runningLabel="Agent is implementing the plan…"
         footer={footer}
       >
-        {/* the ensure's phase card (self-gating — hidden without worktree events) */}
-        <WorktreeStepCard />
         <ControlledTabs
           items={BUILD_TABS}
           value={activeTab}

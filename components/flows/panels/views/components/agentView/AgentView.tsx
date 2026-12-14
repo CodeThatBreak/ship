@@ -30,8 +30,6 @@ export default function AgentView() {
       runningLabel={`${node.label || node.templateName || node.nodeKey} is running…`}
       footer={<AgentFooter node={node} action={action} model={model} />}
     >
-      {/* the ensure's phase card (self-gating — hidden without worktree events) */}
-      <WorktreeStepCard />
       <AgentTabs node={node} action={action} model={model} />
     </PanelShell>
   );

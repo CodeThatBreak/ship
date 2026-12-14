@@ -47,8 +47,6 @@ export function ScriptView() {
 
   return (
     <PanelShell node={node} flow={flow} runningLabel="Running the script…" footer={footer}>
-      {/* the ensure's phase card (self-gating — hidden without worktree events) */}
-      <WorktreeStepCard />
       <Card className="p-3.5 mb-3.5">
         <div className="flex items-center gap-1.5 mb-1.5 text-[11.5px] font-medium text-muted-foreground uppercase tracking-[0.8px]">
           <Terminal size={12} /> Script {cfg.runtime ? `· ${cfg.runtime}` : ''} {cfg.cwd ? `· cwd: ${cfg.cwd}` : ''}

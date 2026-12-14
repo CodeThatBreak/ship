@@ -77,8 +77,6 @@ export default function ResolveView() {
       runningLabel="Agent is fixing open comments…"
       footer={footer}
     >
-      {/* the ensure's phase card (self-gating — hidden without worktree events) */}
-      <WorktreeStepCard />
       <BranchInputDialog
         open={dialogOpen}
         onOpenChange={setDialogOpen}
