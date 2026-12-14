@@ -2,7 +2,6 @@
 
 import { type RefObject, type ReactNode } from 'react';
 import ModelSelector from '../../modelSelector/ModelSelector';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { SendButton } from './components/SendButton';
 import { StopButton } from './components/StopButton';
 import { ResetButton } from './components/ResetButton';
@@ -100,7 +99,7 @@ export default function ChatComposerForm({
       placeholder={placeholder}
       aria-label="Message"
       disabled={isSending}
-      className="min-h-16 py-2"
+      className="min-h-16 max-h-[30vh] py-2"
       onKeyDown={onInputKeyDown}
     />
   );
@@ -125,9 +124,7 @@ export default function ChatComposerForm({
         </div>
       ) : (
         <InputGroup>
-          <ScrollArea className="max-h-[30vh] flex-1 w-full" viewportClassName="max-h-[30vh]">
-            {textarea}
-          </ScrollArea>
+          {textarea}
           <InputGroupAddon align="block-end">
             <ModelSelector value={modelChoice} onChange={onModelChange} disabled={!canSelectModel} />
             {aside}

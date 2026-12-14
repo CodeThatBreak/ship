@@ -38,7 +38,7 @@ export const Modal = ({
     >
       <DialogContent
         className={cn(
-          'flex flex-col gap-0 p-0 w-[calc(100%-2rem)] max-w-[720px] max-h-[85vh]',
+          'flex flex-col gap-0 p-0 w-[calc(100%-2rem)] max-w-[720px] max-h-[85vh] overflow-hidden',
           'bg-card border-border rounded-lg shadow-2xl sm:max-w-[720px]',
           className
         )}

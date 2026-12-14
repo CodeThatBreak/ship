@@ -12,7 +12,9 @@ import { useState } from 'react';
 import { Alert } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Spinner } from '@/components/ui/spinner';
+import { Textarea } from '@/components/ui/textarea';
 import { errorMessageOf } from '@/hooks/fetchJson';
 import { FLOW_ACTION } from '@/constants/flow';
 import type { Node } from '@/types/flow';
@@ -54,29 +56,36 @@ export const ConfigureNodeDialog = ({ flowId, node, onClose }: { flowId: string;
         if (!open) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-[560px]">
-        <DialogHeader>
-          <DialogTitle>Configure {panelTitle(node)}</DialogTitle>
-        </DialogHeader>
-        <p className="text-[12.5px] text-muted-foreground m-0">
-          Edits this flow&apos;s config snapshot. The node picks the change up on its next run.
-        </p>
-        {(draftError || serverError) && <Alert variant="destructive">{draftError ?? serverError}</Alert>}
-        <textarea
-          aria-label="Node config snapshot"
-          className="min-h-[240px] w-full rounded-md border bg-background p-2.5 font-mono text-[12.5px]"
-          value={draft}
-          onChange={e => setDraft(e.target.value)}
-        />
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={() => void save()} disabled={mutation.isPending}>
-            {mutation.isPending ? <Spinner /> : null}
-            Save config
-          </Button>
-        </DialogFooter>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[560px]">
+        <div className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
+          <DialogHeader className="border-b border-border pr-12 pt-5 pb-3 px-5">
+            <DialogTitle>Configure {panelTitle(node)}</DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="min-h-0">
+            <div className="grid gap-3 px-5 py-4">
+              <p className="text-[12.5px] text-muted-foreground m-0">
+                Edits this flow&apos;s config snapshot. The node picks the change up on its next run.
+              </p>
+              {(draftError || serverError) && <Alert variant="destructive">{draftError ?? serverError}</Alert>}
+              <Textarea
+                aria-label="Node config snapshot"
+                rows={12}
+                className="max-h-[55dvh] min-h-[240px] font-mono text-[12.5px]"
+                value={draft}
+                onChange={e => setDraft(e.target.value)}
+              />
+            </div>
+          </ScrollArea>
+          <DialogFooter className="border-t border-border px-5 py-4">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={() => void save()} disabled={mutation.isPending}>
+              {mutation.isPending ? <Spinner /> : null}
+              Save config
+            </Button>
+          </DialogFooter>
+        </div>
       </DialogContent>
     </Dialog>
   );

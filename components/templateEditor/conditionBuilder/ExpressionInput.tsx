@@ -91,7 +91,7 @@ export const ExpressionInput = ({
           rows={rows}
           placeholder={placeholder}
           autoFocus={autoFocus}
-          className="font-mono text-[11.5px] min-h-[34px]"
+          className="font-mono text-[11.5px] min-h-[34px] max-h-32"
           onFocus={() => setCaret(ref.current?.selectionStart ?? value.length)}
           onBlur={() => {
             setCaret(null);

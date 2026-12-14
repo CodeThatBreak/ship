@@ -11,6 +11,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Check, Copy } from 'lucide-react';
 import { Button } from '../../../ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '../../../ui/dialog';
+import { ScrollArea } from '../../../ui/scroll-area';
 import { useCopy } from '@/hooks/useCopy';
 import { queryKeys } from '@/constants/queryKeys';
 import { settingsQueryOptions, reposQueryOptions, reposFromQueryData } from '@/components/settings/queries';
@@ -106,62 +107,66 @@ export const WebhookPayloadDialog = ({
         if (!v) onClose();
       }}
     >
-      <DialogContent className="sm:max-w-[560px]">
-        <DialogHeader>
-          <DialogTitle>Copy webhook payload.{template?.name ?? ''}</DialogTitle>
-        </DialogHeader>
-        <div className="grid gap-3">
-          <p className="text-[12px] text-muted-foreground m-0">
-            Pick what the delivery pins. The engine consumes these at flow start. The remaining body fields must match
-            the template&apos;s start contract (<code className="font-mono">{'{{trigger.payload.*}}'}</code>).
-          </p>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[560px]">
+        <div className="grid max-h-[calc(100dvh-2rem)] min-h-0 grid-rows-[auto_minmax(0,1fr)_auto] overflow-hidden">
+          <DialogHeader className="border-b border-border pr-12 pt-5 pb-3 px-5">
+            <DialogTitle>Copy webhook payload.{template?.name ?? ''}</DialogTitle>
+          </DialogHeader>
+          <ScrollArea className="min-h-0">
+            <div className="grid gap-3 px-5 py-4">
+              <p className="text-[12px] text-muted-foreground m-0">
+                Pick what the delivery pins. The engine consumes these at flow start. The remaining body fields must match
+                the template&apos;s start contract (<code className="font-mono">{'{{trigger.payload.*}}'}</code>).
+              </p>
 
-          {!loading && failed && <WebhookLoadErrorAlert onRetry={retry} />}
+              {!loading && failed && <WebhookLoadErrorAlert onRetry={retry} />}
 
-          <WebhookRepoField
-            repos={repos}
-            repo={repo}
-            pending={reposQuery.isPending}
-            error={reposQuery.isError}
-            onChange={setRepoId}
-          />
+              <WebhookRepoField
+                repos={repos}
+                repo={repo}
+                pending={reposQuery.isPending}
+                error={reposQuery.isError}
+                onChange={setRepoId}
+              />
 
-          <WebhookHarnessFields
-            harnesses={harnesses}
-            harness={harness}
-            modeValue={modeValue}
-            pending={settingsQuery.isPending}
-            onHarnessChange={setHarnessKey}
-            onModeChange={setMode}
-          />
+              <WebhookHarnessFields
+                harnesses={harnesses}
+                harness={harness}
+                modeValue={modeValue}
+                pending={settingsQuery.isPending}
+                onHarnessChange={setHarnessKey}
+                onModeChange={setMode}
+              />
 
-          <WebhookPayloadBlock
-            payloadText={payloadText}
-            pending={contextQuery.isPending}
-            copied={copied}
-            onCopy={() => void copy(payloadText)}
-          />
+              <WebhookPayloadBlock
+                payloadText={payloadText}
+                pending={contextQuery.isPending}
+                copied={copied}
+                onCopy={() => void copy(payloadText)}
+              />
 
-          <WebhookInboundHookField hook={hook} />
+              <WebhookInboundHookField hook={hook} />
 
-          <WebhookCurlField
-            curlBefore={curlBefore}
-            curlAfter={curlAfter}
-            canShowCurl={Boolean(hook && contextQuery.data && !contextQuery.isError)}
-            contextError={contextQuery.isError}
-            copied={copied}
-            onCopy={() => void copy(curlText ?? '')}
-          />
+              <WebhookCurlField
+                curlBefore={curlBefore}
+                curlAfter={curlAfter}
+                canShowCurl={Boolean(hook && contextQuery.data && !contextQuery.isError)}
+                contextError={contextQuery.isError}
+                copied={copied}
+                onCopy={() => void copy(curlText ?? '')}
+              />
+            </div>
+          </ScrollArea>
+          <DialogFooter className="border-t border-border px-5 py-4">
+            <Button variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+            <Button onClick={() => curlText && void copy(curlText)} disabled={!repo || !modeValue || !curlText}>
+              {copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
+              {copied ? 'Curl copied' : 'Copy curl'}
+            </Button>
+          </DialogFooter>
         </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button onClick={() => curlText && void copy(curlText)} disabled={!repo || !modeValue || !curlText}>
-            {copied ? <Check size={13} className="text-success" /> : <Copy size={13} />}
-            {copied ? 'Curl copied' : 'Copy curl'}
-          </Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   );
