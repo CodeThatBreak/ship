@@ -52,17 +52,22 @@ export function validateIpLiteral(hostname: string): Pinned | null {
   return checkedPin(literal, addr);
 }
 
-export function lookupAll(hostname: string): Promise<{ address: string; family: number }[]> {
+export async function lookupAll(hostname: string): Promise<{ address: string; family: number }[]> {
   const lookupPromise = lookup(hostname, { all: true, verbatim: true }) as Promise<
     { address: string; family: number }[]
   >;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const timeout = new Promise<never>((_, reject) => {
-    setTimeout(
+    timer = setTimeout(
       () => reject(new SsrfError(`dns lookup timed out after ${RESOLVE_TIMEOUT_MS}ms for "${hostname}"`)),
       RESOLVE_TIMEOUT_MS
     );
   });
-  return Promise.race([lookupPromise, timeout]);
+  try {
+    return await Promise.race([lookupPromise, timeout]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
 }
 
 export function validateResolvedIps(hostname: string, addrs: { address: string; family: number }[]): Pinned {

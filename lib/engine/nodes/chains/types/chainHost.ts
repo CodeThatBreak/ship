@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { ChainRole, FlowCtx } from '../../shared/nodeSharedExports';
+import type { ChainRole } from '../../shared/types/chainRole';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { EngineNodeStatus } from '../../../constants/nodeStatus';
 import type { EffectCtx } from '../../../runtime/effects/types/nodeEffects';
 import type { EffectLifecycle } from '../../../runtime/effects/constants/effectLifecycles';
@@ -10,7 +11,7 @@ import type { TriggerResult, TriggerSource } from '../../../runtime/triggers/typ
 /** The engine surface the chain drives — the generic orchestration primitives. */
 export interface ChainHost {
   ctx(flowId: string): Promise<FlowCtx>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   runNode(flowId: string, nodeKey: string, rawInput: unknown, deliveryPayload?: unknown): Promise<string>;
   /** keyed delegate to the transition authority (declared from→to set) */
   setNodeStatus(
@@ -40,6 +41,9 @@ export interface ChainHost {
   gateKey(flowId: string): Promise<string | null>;
   /** resolve a node's outgoing edges and start what becomes eligible */
   advanceFrom(flowId: string, fromKey: string): Promise<void>;
+  /** the raw (unjournaled) edge walk — the journaled dispatches run it
+   *  under their intent's claim (T06) */
+  advanceEdges(flowId: string, fromKey: string): Promise<void>;
   /** the post-terminal dispatch (step 07): child-terminal notifications +
    *  the registered afterSuccess / loopReentry effects, falling through to
    *  the edge walk when nothing claims the follow-on */

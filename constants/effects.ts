@@ -42,6 +42,19 @@ export interface EffectLifecycleSection {
   verbs: readonly EffectVerbOption[];
 }
 
+import { NODE_KIND } from '@/constants/nodeKind';
+
+/**
+ * The declarative kinds whose runs can establish the `branch` fact the
+ * `create_change_request` verb requires (the agent kind's default `produces`
+ * declaration — the only declarative kind with a branch output). The effects
+ * editor offers the verb only there: on the other kinds the declaration is
+ * dead config that fails loudly at run time (`effect_contract_violation`:
+ * required fact branch not established — the verb's own rule), so the form
+ * never offers it.
+ */
+export const EFFECT_CHANGE_REQUEST_KINDS: ReadonlySet<string> = new Set([NODE_KIND.AGENT]);
+
 /** One checkbox group per lifecycle the effects editor renders — plain-English
  *  labels only, no help or description sub text. */
 export const EFFECT_LIFECYCLE_SECTIONS: readonly EffectLifecycleSection[] = [

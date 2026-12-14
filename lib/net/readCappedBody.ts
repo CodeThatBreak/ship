@@ -39,6 +39,9 @@ export const readCappedUtf8Body = async (req: Request, maxBytes: number): Promis
       if (!value?.byteLength) continue;
       totalBytes += value.byteLength;
       if (totalBytes > maxBytes) {
+        // Cancel the unread body so it is not left buffered/connected; a
+        // cancel failure must not mask the oversized error.
+        await reader.cancel().catch(() => {});
         throw new RequestBodyTooLargeError(maxBytes);
       }
       chunks.push(value);

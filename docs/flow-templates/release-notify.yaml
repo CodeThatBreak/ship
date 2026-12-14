@@ -27,6 +27,7 @@ nodes:
     config:
       url: '{{secrets.SLACK_WEBHOOK}}'
       method: POST
+      secret_refs: ['SLACK_WEBHOOK']
       body: "Release notes:\n\n{{nodes.release_notes.output.markdown}}"
 edges:
   - [release_notes, ship_decision]

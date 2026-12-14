@@ -148,8 +148,14 @@ describe('publish_review_comments verb (task 19 — design §4.2 use case 7)', (
     // artifact is the human-facing projection (the run output is the fact)
     const meta = await reviewArtifactMeta(flowId);
     expect(meta).toMatchObject({ posted: 2, mrIid: 21, branchName: 'feat/review', review_verdict: 'approve' });
-    expect(Array.isArray(meta?.postedHashes)).toBe(true);
-    expect(meta?.postedHashes).toHaveLength(2);
+    // T17: the hash ledger moved to per-comment `review_ledger` deltas — the
+    // `review` projection meta stays compact (no growing postedHashes array)
+    expect(meta?.postedHashes).toBeUndefined();
+    const deltas = await testGet<{ posted_count: number }>(
+      `SELECT count(*)::int AS posted_count FROM artifacts WHERE flow_id=$1 AND kind='review_ledger' AND (meta->>'state')='posted'`,
+      flowId
+    );
+    expect(deltas?.posted_count).toBe(2);
 
     // the verdict fact is consumable by a downstream contract: the flow
     // context exposes the run's contract-validated output, so a downstream

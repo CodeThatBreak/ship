@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { FlowCtx } from '../../nodeSharedExports';
+import type { FlowCtx } from '../../runContext/types/flowContext';
 import type { AgentOutputError } from '../../agent/outputError/outputErrorExports';
 
 /** One agent-output run: the first response, the kind's contract validator,

@@ -317,6 +317,36 @@ describe('presentComments', () => {
       `${open.length - presented.ids.length} of ${open.length} comment(s) omitted`
     );
   });
+
+  it('a capped presentation satisfies the contract with decisions for presented ids only (T18)', () => {
+    const open = Array.from({ length: 30 }, (_, i) =>
+      row({ id: `gl_${i}`, body: 'y'.repeat(1999), filePath: `src/f${i}.ts`, author: null })
+    );
+    const presented = contract.presentComments(open);
+    expect(presented.ids.length).toBeLessThan(open.length);
+    const decisions = presented.ids.map(id => decision({ id, action: 'skipped', resolve: false }));
+
+    // coverage = the presented set: the response the agent can actually give passes
+    const parsed = contract.parse(response({ decisions }), presented.ids);
+    expect(parsed.decisions).toHaveLength(presented.ids.length);
+
+    // the pre-T18 coverage set (every open id) stays unsatisfiable — pinned as the contrast
+    expect(() => contract.parse(response({ decisions }), open.map(r => r.id))).toThrow();
+
+    // capped-out comments get no decision and must NOT be referenced either (unknown)
+    const omitted = open[open.length - 1];
+    if (!omitted) throw new Error('expected the capped list to omit the last row');
+    try {
+      contract.parse(
+        response({ decisions: [...decisions, decision({ id: omitted.id, action: 'skipped', resolve: false })] }),
+        presented.ids
+      );
+      expect.unreachable();
+    } catch (e) {
+      const issues = parseIssues(e as never);
+      expect(issues.some(i => i.message.includes(`unknown comment id "${omitted.id}"`))).toBe(true);
+    }
+  });
 });
 
 describe('resolveRetryPrompt', () => {

@@ -2,7 +2,7 @@ import 'server-only';
 
 import { buildFlowContext } from '../../context/flowVariables';
 import { EVENT_KIND } from '../../constants/vocabulary';
-import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import { templateStore } from '../../templates/templateStore';
 import type { TransitionEvents } from '../transitions/transitionEvents';
 import type { StageRunnerHost } from '../flowEngineHost';

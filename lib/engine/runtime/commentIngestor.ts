@@ -7,9 +7,14 @@ import { hostOf, type HostComment, type HostWebhookEvent } from '../ports/gitHos
 import { templateStore } from '../templates/templateStore';
 import { commentStore } from './commentStore';
 import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
+import { EVENT_KIND, PIPELINE_STATUS } from '../constants/vocabulary';
+import { NODE_STATUS } from '../constants/nodeStatus';
 import { bounceQueuedCopy } from './waits/constants/bounceCopy';
 import type { WaitStore } from './waits/waitStore';
 import type { CommentIngestorHost } from './types/commentIngestor';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('gitlab-webhook');
 
 /** Git-host MR lookup and comment ingestion. */
 export class CommentIngestor {
@@ -109,7 +114,7 @@ export class CommentIngestor {
         await db.emitEvent(
           f.id,
           null,
-          'lifecycle',
+          EVENT_KIND.LIFECYCLE,
           `new MR comment from ${event.comment.author || 'a reviewer'}. ` +
             bounceQueuedCopy(waitingKey, await this.waits.resolveScheduleLabel(f.id), mins),
           { nodeKey: waitingKey }
@@ -127,8 +132,8 @@ export class CommentIngestor {
             })
           )?.status
         : undefined;
-      if (gateStatus !== 'running') {
-        await db.emitEvent(f.id, null, 'pipeline', `pipeline ${event.pipeline.status}`, {
+      if (gateStatus !== NODE_STATUS.RUNNING) {
+        await db.emitEvent(f.id, null, EVENT_KIND.PIPELINE, `pipeline ${event.pipeline.status}`, {
           status: event.pipeline.status,
           id: event.pipeline.id,
           nodeKey: gateKey ?? undefined,
@@ -136,14 +141,14 @@ export class CommentIngestor {
       }
       // E-R2: same gateless containment as the poller — the status event above
       // stays useful, the trigger is skipped when the template has no gate node
-      if (event.pipeline.status === 'failed' && gateKey) {
+      if (event.pipeline.status === PIPELINE_STATUS.FAILED && gateKey) {
         await this.host.chain.triggerPipelineGate(f.id, event.pipeline.id, undefined, TRIGGER_SOURCE.WEBHOOK);
       }
     } catch (e: unknown) {
       if (e instanceof DomainError) {
-        console.error('[gitlab-webhook] domain error', e);
+        logger.error({ err: e }, 'domain error');
       } else {
-        console.error('[gitlab-webhook] handler error', e);
+        logger.error({ err: e }, 'handler error');
       }
     }
   }

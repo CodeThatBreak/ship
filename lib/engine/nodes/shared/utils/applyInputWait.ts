@@ -3,7 +3,7 @@ import 'server-only';
 import { ARTIFACT_KIND } from '../../../constants/vocabulary';
 import type { NodeRow } from '../../../../db/rows';
 import type { NodeSupport } from '../nodeSupport';
-import type { FlowCtx } from '../nodeSharedExports';
+import type { FlowCtx } from '../runContext/types/flowContext';
 import type { RunOutcome } from '../types/runOutcome';
 import { persistRunUsage } from '../nodeOutcomeUsage';
 import { persistRunTranscript } from '../nodeOutcomeTranscript';

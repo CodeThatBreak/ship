@@ -4,7 +4,7 @@ import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/te
 import { testAll, testGet, testRun } from '../../../tests/helpers/rawTestDb';
 import type { Started, AgentStartInput, ExecuteRunResult } from '../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../ports/agentPort';
-import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 
 // Must run before any `../../db` import touches the connection — dynamic
 // imports below resolve lazily once DATABASE_URL points at the test database.
@@ -348,7 +348,8 @@ class FactTestRunner extends AgentRunner {
 
   override async startAgent(_ctx: FlowCtx, input: AgentStartInput): Promise<Started> {
     this.starts.push(input);
-    return { agentId: 'agt_facts', runId: `run_facts_${this.starts.length}` };
+    // T25: run_ref is unique per run — mint like a real port, not a per-instance counter.
+    return { agentId: 'agt_facts', runId: db.uid('run_') };
   }
 
   override async executeRun(

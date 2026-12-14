@@ -7,6 +7,9 @@
 
 generator client {
   provider = "prisma-client-js"
+  // T24: partial indexes (nodes due-wait sweep) — schema-nativized via
+  // `@@index(..., where: raw(...))` so schema and migration cannot drift.
+  previewFeatures = ["partialIndexes"]
 }
 
 datasource db {
@@ -96,6 +99,8 @@ enum JobKind {
   wait_fire
   cancel
   mr_create
+  edge_advance
+  flow_start
 
   @@map("job_kind")
 }
@@ -122,6 +127,7 @@ enum NodeTemplateKind {
   http
   script
   decision
+  verify
 
   @@map("node_template_kind")
 }
@@ -193,12 +199,14 @@ model Flow {
   comments        Comment[]
   messages        Message[]
   events          Event[]
+  sandboxes       Sandbox[]
   planSteps       PlanStep[]
   branches        Branch[]
   runs            Run[]
   hooks           Hook[]
 
   @@index([gitlabProjectId], map: "idx_flows_gitlab_project")
+  @@index([updatedAt], map: "idx_flows_updated_at")
   @@index([status], map: "idx_flows_status")
   @@index([templateId], map: "idx_flows_template")
   @@index([repoId], map: "idx_flows_repo")
@@ -220,6 +228,13 @@ model Node {
   // `updated_at` freshness (step 03).
   waitUntil      DateTime?  @map("wait_until") @db.Timestamptz
   leaseUntil     DateTime?  @map("lease_until") @db.Timestamptz
+  // Step wall-clock timing (TransitionAuthority is the only writer):
+  // `started_at` is stamped on every claim (entering `running`), `finished_at`
+  // on every transition into a terminal status — both on the DB-server clock.
+  // A re-claimed node (retry / resume after waiting) re-stamps both, so the
+  // pair always measures the LAST attempt leg.
+  startedAt      DateTime?  @map("started_at") @db.Timestamptz
+  finishedAt     DateTime?  @map("finished_at") @db.Timestamptz
   agentId        String?    @map("agent_id")
   agentRef       String?    @map("agent_ref")
   sessionId      String?    @map("session_id")
@@ -236,6 +251,9 @@ model Node {
   runs           Run[]
 
   @@unique([flowId, nodeKey])
+  // T24: due-wait sweep partial index — only `waiting` rows (a small set)
+  // enter the index; the sweep filters status='waiting' AND wait_until<=now().
+  @@index([status, waitUntil], map: "idx_nodes_waiting_due", where: raw("status = 'waiting'"))
   @@map("nodes")
 }
 
@@ -312,6 +330,13 @@ model Event {
   message   String?
   data      Json?
   createdAt DateTime @map("created_at") @db.Timestamptz
+  // Event codes + start/finish tracking (docs/plans/event-codes-plan.md).
+  // Nullable with no backfill: pre-migration rows keep null and ride the
+  // UI's regex fallback.
+  code           String?
+  correlationId  String?  @map("correlation_id")
+  attemptId      String?  @map("attempt_id")
+  activityGroup  String?  @map("activity_group")
 
   flow      Flow     @relation(fields: [flowId], references: [id])
 
@@ -402,7 +427,10 @@ model Run {
 
   @@index([nodeId], map: "idx_runs_node")
   @@index([flowId], map: "idx_runs_flow")
-  @@index([runRef], map: "idx_runs_run_ref")
+  // T25: run_ref is the row identity every reader/writer keys by (placeholder
+  // attempt token, then the agent run id; lease/active-run lookups) — one row
+  // per run_ref, enforced here instead of by convention.
+  @@unique([runRef], map: "runs_run_ref_key")
   @@index([status], map: "idx_runs_status")
   @@map("runs")
 }
@@ -569,6 +597,11 @@ model Hook {
   flow       Flow?         @relation(fields: [flowId], references: [id])
   deliveries HookDelivery[]
 
+  // T25: identities the stores treat as keys (hookForNode/hookForTemplate are
+  // findFirst) — one hook per (flow, node) and per template. Partial because
+  // both columns are nullable and NULLs must stay unconstrained in PG.
+  @@unique([flowId, nodeKey], map: "hooks_flow_node_key_key", where: raw("flow_id IS NOT NULL"))
+  @@unique([templateId], map: "hooks_template_id_key", where: raw("template_id IS NOT NULL"))
   @@map("hooks")
 }
 
@@ -602,6 +635,8 @@ model Job {
   updatedAt  DateTime  @map("updated_at") @db.Timestamptz @updatedAt
 
   @@unique([dedupKey], map: "jobs_dedup_key_key")
+  @@index([flowId], map: "idx_jobs_flow")
+  @@index([status, leaseUntil], map: "idx_jobs_status_lease_until")
   @@index([status, runAt], map: "idx_jobs_status_run_at")
   @@map("jobs")
 }
@@ -619,5 +654,51 @@ model WorktreeRemoval {
   createdAt    DateTime @map("created_at") @db.Timestamptz
 
   @@map("worktree_removals")
+}
+
+// ── sandboxes ────────────────────────────────────────────────────────────────
+
+enum SandboxStatus {
+  provisioning
+  running
+  destroying
+  done
+  failed
+
+  @@map("sandbox_status")
+}
+
+model Sandbox {
+  id        String        @id
+  flowId    String        @map("flow_id")
+  nodeId    String?       @map("node_id")
+  provider  String        @default("docker")
+  handle    String // docker container name
+  status    SandboxStatus @default(provisioning)
+  baseUrl   String?       @map("base_url")
+  spec      Json? // resolved spec snapshot (image, port, commands, limits)
+  error     String?
+  // Sandbox lifecycle timing (SandboxManager via SandboxStore): provisioning
+  // starts at row creation, `ready_at` when the health probe first passes,
+  // `destroyed_at` when the destroy path begins. Durations derive from the
+  // pairs; the lifecycle event data carries the same numbers for the feed.
+  provisionStartedAt DateTime?  @map("provision_started_at") @db.Timestamptz
+  readyAt            DateTime?  @map("ready_at") @db.Timestamptz
+  destroyedAt        DateTime?  @map("destroyed_at") @db.Timestamptz
+  // Provisioning phase tracking: `phase` is the step RUNNING RIGHT NOW
+  // (pull | create | install | start | health — TEXT, vocabulary in
+  // sandboxVocabulary.ts), nulled once the row reaches `running`/terminal;
+  // `phases` maps each completed step to its EventTiming
+  // ({ startedAt, finishedAt, durationMs }).
+  phase              String?
+  phases             Json?
+  createdAt DateTime      @map("created_at") @db.Timestamptz
+  updatedAt DateTime      @map("updated_at") @db.Timestamptz
+
+  flow Flow @relation(fields: [flowId], references: [id])
+
+  @@index([flowId], map: "idx_sandboxes_flow")
+  @@index([status], map: "idx_sandboxes_status")
+  @@map("sandboxes")
 }
 

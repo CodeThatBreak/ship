@@ -16,7 +16,7 @@ beforeAll(resetTestDatabase);
 await import('../../registry');
 const { PipelineNode } = await import('./pipelineNode');
 const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { AgentRunner } from '../../../harness/harnessExports';

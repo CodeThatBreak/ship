@@ -6,13 +6,12 @@ import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { AGENT_OUTPUT_FORMAT } from '../../../constants/declarative';
-import type { FlowContextHelper, NodeSupport } from '../../shared/nodeSharedExports';
-import {
-  type FlowCtx,
-  type NodeCapabilities,
-  type RunOutcome,
-  type RunOutcomeFacts,
-} from '../../shared/nodeSharedExports';
+import { RUN_STATUS } from '../../../constants/vocabulary';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { NodeSupport } from '../../shared/nodeSupport';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodeCapabilities } from '../../shared/capabilities';
+import { type RunOutcome, type RunOutcomeFacts } from '../../shared/types/runOutcome';
 import { DeclarativeAgentNode } from '../../shared/declarativeNode';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
 import { failedOutputOutcome } from '../../shared/agentOutput/failedOutputOutcome';
@@ -21,7 +20,8 @@ import { AgentOutputError } from '../../shared/agent/outputError/outputErrorExpo
 import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
 import { AgentDefSchema, type AgentDef } from '../../schemas/declarativeSchemas';
 import type { RenderedBlock } from '../../../prompts/promptLibrary/types/promptLibrary';
-import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeSharedExports';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
 import { resolveStartingRef } from './baseRefResolver';
 import { retryBudgetOf } from './retryBudget';
 import { AGENT_CONFIG_FIELDS } from './constants/agentConstantsExports';
@@ -270,7 +270,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
    * stay scoped to the declared set, and the recorded feedback is the raw
    * chat text (never a rendered value). */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       const outcome = await this.run(ctx, { prompt: content, model: model ?? null }, await this.nodeConfig(ctx));
       return outcome.reply;
     }
@@ -321,7 +321,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
    * recorded result is `manual` with the violation as the reason (never a
    * throw — the fixed recovery ABI). */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the agent run ended with ${result.status}` };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
@@ -338,7 +338,7 @@ export class AgentTemplateNode extends DeclarativeAgentNode<
       const cfg = this.runConfig(await this.nodeConfig(ctx));
       const contract = agentOutputContract(cfg, this.label);
       const outcome = await this.applyOutput(ctx, result.result ?? '', cfg, contract);
-      await this.applyOutcome(ctx, outcome, { note, outputSchema: contract });
+      await this.applyOutcome(ctx, outcome, { note, outputSchema: contract, fenceSuperseded: node.attemptId != null, attemptId: node.attemptId });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return {

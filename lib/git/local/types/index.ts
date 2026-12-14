@@ -43,6 +43,22 @@ export interface LocalBranchStateOptions {
   includeDiff?: boolean;
 }
 
+/** The three outcomes of a remote-branch fetch-probe (T18): the ref was
+ *  fetched and resolves; the fetch proved the ref absent; or the fetch itself
+ *  failed (network/auth/timeout) and nothing is known about the ref. */
+export const REMOTE_BRANCH_PROBE = {
+  EXISTS: 'exists',
+  ABSENT: 'absent',
+  FETCH_FAILED: 'fetch-failed',
+} as const;
+
+/** Typed fetch-probe result — `fetch-failed` carries the git error detail so
+ *  callers can classify it as transient infra instead of a deleted branch. */
+export type RemoteBranchProbe =
+  | { kind: (typeof REMOTE_BRANCH_PROBE)['EXISTS'] }
+  | { kind: (typeof REMOTE_BRANCH_PROBE)['ABSENT'] }
+  | { kind: (typeof REMOTE_BRANCH_PROBE)['FETCH_FAILED']; detail: string };
+
 /**
  * Plain clone URL plus out-of-band git auth env for HTTPS remotes. The engine
  * supplies this (via the git-host registry) so this module stays engine-free.

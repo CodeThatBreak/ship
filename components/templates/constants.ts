@@ -1,4 +1,4 @@
-import { Bot, FileCode2, GitBranch, Globe, type LucideIcon } from 'lucide-react';
+import { Bot, FileCode2, GitBranch, Globe, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { NodeTemplateKind } from '@/components/templateEditor/boilerplate';
 import type { NodeRow } from './types';
 
@@ -8,6 +8,7 @@ export const NODE_KINDS: { kind: NodeTemplateKind; title: string }[] = [
   { kind: 'decision', title: 'Decision' },
   { kind: 'http', title: 'HTTP' },
   { kind: 'script', title: 'Script' },
+  { kind: 'verify', title: 'Verify' },
 ];
 
 export const isNodeKind = (k: string): k is NodeTemplateKind => NODE_KINDS.some(n => n.kind === k);
@@ -17,6 +18,7 @@ export const KIND_ICONS: Record<NodeTemplateKind, LucideIcon> = {
   decision: GitBranch,
   http: Globe,
   script: FileCode2,
+  verify: ShieldCheck,
 };
 
 /** A kind's scope badge: built-ins are code, library rows are shared,

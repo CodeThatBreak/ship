@@ -1,22 +1,17 @@
 import 'server-only';
 
-import { TemplateComposer } from './templateComposer';
 import type { TemplateRenderOptions } from './types/templateRenderer';
 
 /**
  * Prompt rendering for declarative nodes: builds the `{{expr}}` variable map
  * from the flow context and interpolates templates against it. Stateless —
  * every method is static, no instance required.
+ *
+ * The fluent builder lives on `TemplateComposer.compose` (templateComposer.ts),
+ * which depends on this renderer — not the other way round — so the pair has
+ * no import cycle (T34).
  */
 export class TemplateRenderer {
-  /**
-   * Start a fluent multi-part template (see {@link TemplateComposer}):
-   * accumulate lines/sections, then `.render(vars)` to interpolate.
-   */
-  static compose(initial = ''): TemplateComposer {
-    return new TemplateComposer(initial);
-  }
-
   static readonly templateRegex: RegExp = /\{\{([^{}]+)\}\}/g;
 
   /** `{{a.b.c}}` interpolation; optional `{{secrets.NAME}}` via `resolveSecret`. */

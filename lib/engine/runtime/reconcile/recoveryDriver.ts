@@ -5,11 +5,17 @@ import type { FlowRow, NodeRow } from '../../../db/rows';
 import { engineParts } from '../../../composition/container';
 import { flowEngine } from '../../flowEngine';
 import { agentPortRegistry } from '../../ports/agentPort';
-import { flowCtxHelper, type FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import { flowCtxHelper } from '../../nodes/shared/runContext';
+import { type FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../nodes/shared/nodeSupport';
-import { RUN_STATUS } from '../../constants/vocabulary';
+import { EVENT_KIND, RUN_STATUS } from '../../constants/vocabulary';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import { RUN_MODE } from '../../../../constants/execution';
+import { RunSupersededError } from '../../errors/runSupersededError';
 import type { RecoveryResult } from '../../nodes/shared/types/recovery';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('recovery-driver');
 import type { AgentRunResult } from '../../ports/agentPort';
 import type { RecoveryHost } from './types/reconcile';
 
@@ -46,7 +52,7 @@ export class RecoveryDriver {
   async recover(flow: FlowRow, node: { id: string; nodeKey: string }): Promise<void> {
     try {
       const full = await this.support.nodeByKey(flow.id, node.nodeKey);
-      if (full.status !== 'running') return; // a concurrent pass already moved it
+      if (full.status !== NODE_STATUS.RUNNING) return; // a concurrent pass already moved it
       await this.recoverNode(flow, full);
     } catch (e: unknown) {
       const reason = e instanceof Error ? e.message : String(e);
@@ -68,7 +74,8 @@ export class RecoveryDriver {
         flow.id,
         node.id,
         node.nodeKey,
-        'the dry-run harness keeps its runs in memory. A restart cannot re-attach; delete the trace or start a fresh dry run'
+        'the dry-run harness keeps its runs in memory. A restart cannot re-attach; delete the trace or start a fresh dry run',
+        node.attemptId
       );
       return;
     }
@@ -93,8 +100,9 @@ export class RecoveryDriver {
     return (
       await db.prisma.$queryRawUnsafe<{ agentRef: string; runRef: string; leaseLive: boolean }[]>(
         `SELECT agent_ref AS "agentRef", run_ref AS "runRef", (lease_until > now()) AS "leaseLive"
-       FROM runs WHERE node_id=$1 AND status='running' ORDER BY created_at DESC LIMIT 1`,
-        nodeId
+       FROM runs WHERE node_id=$1 AND status=$2 ORDER BY created_at DESC LIMIT 1`,
+        nodeId,
+        RUN_STATUS.RUNNING
       )
     )[0];
   }
@@ -113,12 +121,12 @@ export class RecoveryDriver {
     if (runRow && port.hasActiveRun(runRow.runRef)) return;
 
     if (!runRow) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run', node.attemptId);
       return;
     }
 
     if (this.support.isStartupRun(runRow.agentRef)) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted', node.attemptId);
       return;
     }
 
@@ -136,7 +144,8 @@ export class RecoveryDriver {
         flowCtx.id,
         node.id,
         node.nodeKey,
-        'server restarted mid-run and the agent session could not be re-attached'
+        'server restarted mid-run and the agent session could not be re-attached',
+        node.attemptId
       );
       return;
     }
@@ -146,7 +155,8 @@ export class RecoveryDriver {
         flowCtx.id,
         node.id,
         node.nodeKey,
-        'server restarted mid-run. The agent session shows an unfinished turn'
+        'server restarted mid-run. The agent session shows an unfinished turn',
+        node.attemptId
       );
       return;
     }
@@ -155,13 +165,13 @@ export class RecoveryDriver {
     await db.emitEvent(
       flowCtx.id,
       node.id,
-      'lifecycle',
+      EVENT_KIND.LIFECYCLE,
       `server restarted. Re-attached to the agent session; the ${node.nodeKey} turn had finished, recovering`
     );
     await this.completeNodeFromResult(
       ctx,
       node,
-      { id: runRow.runRef, status: 'finished', result: probe.text },
+      { id: runRow.runRef, status: RUN_STATUS.FINISHED, result: probe.text },
       'recovered from the persisted agent session after server restart'
     );
   }
@@ -176,21 +186,21 @@ export class RecoveryDriver {
     const { flow: flowCtx } = ctx;
     const port = await agentPortRegistry.forMode('cloud');
     if (!runRow) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node was left running without an active run', node.attemptId);
       return;
     }
 
     if (this.support.isStartupRun(runRow.agentRef)) {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted');
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, 'node startup was interrupted', node.attemptId);
       return;
     }
 
     const query = await port.getRun({ agentId: runRow.agentRef, runId: runRow.runRef });
     if (query.state === 'unavailable') {
-      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, query.error.message);
+      await this.failOrphanedNode(flowCtx.id, node.id, node.nodeKey, query.error.message, node.attemptId);
       return;
     }
-    const TERMINAL = ['finished', 'error', 'cancelled'];
+    const TERMINAL: readonly string[] = [RUN_STATUS.FINISHED, RUN_STATUS.ERROR, RUN_STATUS.CANCELLED];
     if (query.state === 'terminal' && TERMINAL.includes(query.result.status)) {
       await this.completeNodeFromResult(ctx, node, query.result, 'reconciled from the git/agent API');
       return;
@@ -202,7 +212,7 @@ export class RecoveryDriver {
     await db.emitEvent(
       flowCtx.id,
       node.id,
-      'lifecycle',
+      EVENT_KIND.LIFECYCLE,
       `re-attached to ${node.nodeKey} run on the agent runtime (server restarted)`
     );
     void (async () => {
@@ -210,11 +220,11 @@ export class RecoveryDriver {
         const final = await port.stream(
           { agentId: runRow.agentRef, runId: runRow.runRef },
           {
-            onStatus: s => db.emitEvent(flowCtx.id, node.id, 'status', `run ${s}`),
-            onAssistant: t => db.emitEvent(flowCtx.id, node.id, 'assistant', t),
-            onThinking: t => db.emitEvent(flowCtx.id, node.id, 'thinking', t.slice(0, 500)),
+            onStatus: s => this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.STATUS, `run ${s}`),
+            onAssistant: t => this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.ASSISTANT, t),
+            onThinking: t => this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.THINKING, t.slice(0, 500)),
             onTool: (name, status, args) =>
-              db.emitEvent(flowCtx.id, node.id, 'tool', `${name}: ${status}`, {
+              this.emitStreamEvent(flowCtx.id, node.id, EVENT_KIND.TOOL, `${name}: ${status}`, {
                 args: JSON.stringify(args ?? {}).slice(0, 300),
               }),
           }
@@ -225,12 +235,32 @@ export class RecoveryDriver {
           flowCtx.id,
           node.id,
           node.nodeKey,
-          `lost run stream: ${e instanceof Error ? e.message : e}`
+          `lost run stream: ${e instanceof Error ? e.message : e}`,
+          node.attemptId
         );
       } finally {
         this.reattached.delete(runRow.runRef);
       }
-    })();
+    })().catch((e: unknown) => {
+      // the background task is fire-and-forget: a failure inside its own
+      // catch/finally (e.g. failOrphanedNode hitting a DB error) must be
+      // logged, never left as an unhandled rejection
+      logger.error({ err: e, flowId: flowCtx.id, nodeKey: node.nodeKey }, 're-attach task failed');
+    });
+  }
+
+  /** Fire-and-forget emit for stream callbacks (their contract is `void`):
+   *  a failed event write is logged, never an unhandled rejection. */
+  private emitStreamEvent(
+    flowId: string,
+    nodeId: string,
+    type: string,
+    message: string,
+    data?: Record<string, unknown>
+  ): void {
+    void db.emitEvent(flowId, nodeId, type, message, data).catch((e: unknown) => {
+      logger.warn({ err: e, flowId, nodeId, type }, 'event emit failed');
+    });
   }
 
   /**
@@ -240,14 +270,20 @@ export class RecoveryDriver {
    */
   async completeNodeFromResult(c: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<boolean> {
     await db.prisma.run.updateMany({
-      where: { nodeId: node.id, status: RUN_STATUS.RUNNING },
+      // T05: close only the snapshot attempt's run rows — a successor's live
+      // run row (cancel + retry mid-recovery) must survive.
+      where: {
+        nodeId: node.id,
+        status: RUN_STATUS.RUNNING,
+        ...(node.attemptId ? { attemptId: node.attemptId } : {}),
+      },
       data: {
-        status: result.status === 'finished' ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR,
+        status: result.status === RUN_STATUS.FINISHED ? RUN_STATUS.FINISHED : RUN_STATUS.ERROR,
         leaseUntil: null,
         updatedAt: db.now(),
       },
     });
-    if (node.status !== 'running') return true; // already reconciled by a concurrent pass
+    if (node.status !== NODE_STATUS.RUNNING) return true; // already reconciled by a concurrent pass
 
     const def = await this.host.defOf(c.flow.id, node.nodeKey);
     // The fixed recover() ABI (Invariant 4, step 05): a throw out of a def's
@@ -268,8 +304,18 @@ export class RecoveryDriver {
     }
     if (recovery.kind === 'recovered') return true;
 
-    // recovery is manual → fail the node so the user can retry
-    await engineParts.transitions.apply(c.flow.id, node.nodeKey, 'recoverDeclined');
+    // recovery is manual → fail the node so the user can retry — fenced on
+    // the snapshot attempt (T05): a superseded recovery (incl. one whose
+    // fenced applyOutcome threw above and was mapped to manual) must never
+    // fail the successor.
+    try {
+      await engineParts.transitions.apply(c.flow.id, node.nodeKey, 'recoverDeclined', {
+        attemptId: node.attemptId ?? undefined,
+      });
+    } catch (e: unknown) {
+      if (e instanceof RunSupersededError) return true;
+      throw e;
+    }
     await engineParts.events.error(
       c.flow.id,
       node.nodeKey,
@@ -282,11 +328,27 @@ export class RecoveryDriver {
    * Reconciler surface: mark an orphaned run's node failed (nothing
    * recoverable) through the declared `orphanFail` transition.
    */
-  async failOrphanedNode(flowId: string, nodeId: string, nodeKey: string, reason: string): Promise<void> {
-    const applied = await engineParts.transitions.apply(flowId, nodeKey, 'orphanFail');
+  async failOrphanedNode(
+    flowId: string,
+    nodeId: string,
+    nodeKey: string,
+    reason: string,
+    /** Snapshot attempt to fence on (T05); omitted = reconciler-only
+     *  unfenced write (the driver catch path, which holds no snapshot). */
+    attemptId?: string | null
+  ): Promise<void> {
+    let applied: boolean;
+    try {
+      applied = await engineParts.transitions.apply(flowId, nodeKey, 'orphanFail', {
+        attemptId: attemptId ?? undefined,
+      });
+    } catch (e: unknown) {
+      if (e instanceof RunSupersededError) return; // successor owns the node
+      throw e;
+    }
     if (!applied) return; // already reconciled by a concurrent pass
     await db.prisma.run.updateMany({
-      where: { nodeId, status: RUN_STATUS.RUNNING },
+      where: { nodeId, status: RUN_STATUS.RUNNING, ...(attemptId ? { attemptId } : {}) },
       data: { status: RUN_STATUS.ERROR, leaseUntil: null, updatedAt: db.now() },
     });
     await engineParts.events.error(flowId, nodeKey, `${nodeKey}: ${reason}. Retry the node to continue`);

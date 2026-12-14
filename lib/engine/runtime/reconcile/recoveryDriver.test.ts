@@ -37,7 +37,7 @@ import type {
   AgentStreamOutcome,
 } from '../../ports/agentPort';
 import type { RunOutcome } from '../../nodes/shared/types/runOutcome';
-import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { RecoveryResult } from '../../nodes/shared/types/recovery';
 import type { FlowRow, NodeRow } from '../../../db/rows';
 

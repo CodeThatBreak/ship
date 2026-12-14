@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { ChainRole } from '../../nodes/shared/nodeSharedExports';
+import type { ChainRole } from '../../nodes/shared/types/chainRole';
 
 /**
  * The orchestrator surface {@link FlowPlanStepService} drives — the engine

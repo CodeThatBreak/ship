@@ -1,7 +1,11 @@
 'use client';
 
 import { useCallback, useMemo } from 'react';
-import { parseStartContract, validateAgainstContract } from '@/modules/startContract/utils';
+import {
+  InvalidStartContractError,
+  parseStartContract,
+  validateAgainstContract,
+} from '@/modules/startContract/utils';
 import type { StartContractValidationFailure } from '@/modules/startContract/types';
 import { errorMessageOf } from '@/hooks/fetchJson';
 import { useFormState, type FormValidationResult } from '@/hooks/useFormState';
@@ -21,7 +25,17 @@ function getStartSubmissionErrorMessage(error: unknown): string {
 export function useStartValuesDialog() {
   const { flow, node, actionAsync, actionPending, resetAction } = useNodePanel();
   const { isVisible: dialogOpen, show: showDialog, hide: hideDialog } = useToggleVisibility();
-  const fields = useMemo(() => parseStartContract(node.config ?? {}), [node.config]);
+  // a malformed declared contract (T28) must not crash the panel render: the
+  // dialog shows no fields, and the start node's run gate fails loudly on
+  // submit instead of silently publishing unvalidated values
+  const fields = useMemo(() => {
+    try {
+      return parseStartContract(node.config ?? {});
+    } catch (e: unknown) {
+      if (e instanceof InvalidStartContractError) return [];
+      throw e;
+    }
+  }, [node.config]);
   const initialValues = useMemo(
     () => prefillStartValues(node, fields, flow.startValues),
     [fields, flow.startValues, node]

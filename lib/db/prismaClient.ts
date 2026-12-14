@@ -3,6 +3,7 @@ import 'server-only';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { config } from '../config';
+import { DB_POOL_TIMEOUTS } from './constants/dbTimeouts';
 
 /**
  * The application PrismaClient — the ONLY process-pinned service (decision
@@ -25,8 +26,19 @@ const PRISMA_SLOT = Symbol.for('devflow.singleton.prisma');
 
 const createPrismaClient = (): PrismaClient => {
   const url = new URL(config.db.url());
-  url.searchParams.set('options', '-c timezone=UTC');
-  const adapter = new PrismaPg({ connectionString: url.toString() });
+  // `options` is the pg startup-parameter string (per connection, incl.
+  // interactive-tx connections — verified against the test DB): pin the
+  // session timezone (see header) and bound every statement server-side
+  // (T26/R21) so a stuck query fails instead of hanging its caller.
+  url.searchParams.set(
+    'options',
+    `-c timezone=UTC -c statement_timeout=${DB_POOL_TIMEOUTS.STATEMENT_TIMEOUT_MS}`
+  );
+  const adapter = new PrismaPg({
+    connectionString: url.toString(),
+    // Bound the pool-checkout wait too (pg default: infinite).
+    connectionTimeoutMillis: DB_POOL_TIMEOUTS.CONNECTION_TIMEOUT_MS,
+  });
   return new PrismaClient({ adapter });
 };
 

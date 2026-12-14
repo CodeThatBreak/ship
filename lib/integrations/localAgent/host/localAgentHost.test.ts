@@ -1,8 +1,10 @@
+import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AgentHostExitError, AgentRunLookupError } from '../../../engine/ports/agentErrors';
+import { AgentHostExitError, AgentRunLookupError, AgentRunTimeoutError } from '../../../engine/ports/agentErrors';
 import { UpstreamError } from '../../../errors';
-import type { LocalAgentHostRunInput } from './types/localAgentHostTypes';
+import type { LocalAgentHostOptions, LocalAgentHostRunInput } from './types/localAgentHostTypes';
 import { LocalAgentHost } from './localAgentHost';
 
 const FIXTURE_TIMEOUT_MS = 30_000;
@@ -10,11 +12,12 @@ const FIXTURE_TIMEOUT_MS = 30_000;
 const fixtureChild = path.resolve(import.meta.dirname, 'fixtures/agentHostFixtureChild.ts');
 const workerTsconfig = path.resolve(import.meta.dirname, '../../../../worker/tsconfig.json');
 
-const makeHost = (): LocalAgentHost =>
+const makeHost = (overrides: Partial<LocalAgentHostOptions> = {}): LocalAgentHost =>
   new LocalAgentHost({
     childModulePath: fixtureChild,
     tsconfigPath: workerTsconfig,
     killGraceMs: 250,
+    ...overrides,
   });
 
 const makeInput = (overrides: Partial<LocalAgentHostRunInput> = {}): LocalAgentHostRunInput => ({
@@ -164,6 +167,36 @@ describe('LocalAgentHost (fixture child)', () => {
       expect(env.DEVFLOW_SECRETS_KEY).toBeNull();
       expect(env.DEVFLOW_AGENT_TOKEN).toBe('run-token');
       expect(env.TSX_TSCONFIG_PATH).toBe(workerTsconfig);
+    },
+    FIXTURE_TIMEOUT_MS
+  );
+
+  it(
+    'T27: a hung `started` handshake is killed and rejects typed',
+    async () => {
+      const marker = path.join(os.tmpdir(), `agent-host-sigterm-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+      // Generous vs the production-scale 120s default: under full-suite load the
+      // tsx-booted fixture needs well over 150ms just to boot and install its
+      // SIGTERM handler, after which the (tiny) deadline races the handler.
+      const host = makeHost({ startTimeoutMs: 5_000 });
+      const error: AgentRunTimeoutError = await host
+        .createRun(makeInput({ name: 'hang-before-started', env: { FIXTURE_SIGTERM_MARKER: marker } }))
+        .then(() => {
+          throw new Error('expected a rejection');
+        })
+        .catch((e: unknown) => e as AgentRunTimeoutError);
+      expect(error).toBeInstanceOf(AgentRunTimeoutError);
+      expect(error.timeoutMs).toBe(5_000);
+      // no run id exists yet — the handshake never posted `started`
+      expect(error.runId).toBe('');
+      // the child was actually killed: its SIGTERM handler left the marker
+      const deadline = Date.now() + 5_000;
+      while (!fs.existsSync(marker) && Date.now() < deadline) {
+        await new Promise(resolve => setTimeout(resolve, 25));
+      }
+      expect(fs.existsSync(marker)).toBe(true);
+      fs.rmSync(marker, { force: true });
+      expect(host.hasActiveRun('run-fx')).toBe(false);
     },
     FIXTURE_TIMEOUT_MS
   );

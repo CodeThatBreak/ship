@@ -7,6 +7,7 @@ import {
   type ModelSelection,
   type Run as SdkRun,
   type RunResult as SdkRunResult,
+  type SDKMessage,
   type SDKAgent,
   type SDKModel,
   type SettingSource as SdkSettingSource,
@@ -16,9 +17,11 @@ import fs from 'fs';
 import { FAST_OFF, FAST_ON, FAST_PARAM } from '../../constants/models';
 import { pinnedProcessService } from '../composition/processServices';
 import { cursorCredentials } from './cursor/credentials';
-import { AgentRunLookupError } from '../engine/ports/agentErrors';
+import { config } from '../config';
+import { AgentRunLookupError, AgentRunTimeoutError } from '../engine/ports/agentErrors';
 import type { AgentRunQuery } from '../engine/ports/agentPort';
 import { dispatchSdkMessage, type StreamCallbacks } from './utils/sdkMessageDispatch';
+import { withDeadline } from './utils/withDeadline';
 
 // ── shared vocabulary (SDK-native shapes, re-exported for the engine) ───────
 export type { TokenUsage };
@@ -53,6 +56,20 @@ export interface CreateRunInput {
   resumeAgentId?: string;
 }
 
+/**
+ * Deadline overrides for `CursorAgentService` (T27). Each unset field falls
+ * back to the env-configured default (`lib/config.ts` `agentRuns`), whose
+ * own defaults live in `lib/integrations/constants/agentRunDeadlines.ts`.
+ */
+export interface CursorAgentServiceOptions {
+  /** Cloud stream idle timeout — no SDK message for this long = stalled. */
+  cloudStreamIdleTimeoutMs?: number;
+  /** Cloud stream absolute wall-clock cap (trickle backstop). */
+  cloudRunTimeoutMs?: number;
+  /** Run-probe timeout (`getRun`/`inspectLocalRun`/re-attach fetch + wait). */
+  cloudProbeTimeoutMs?: number;
+}
+
 /** A started run: durable ids plus the in-process streaming handle. */
 export interface StartedRun {
   agentId: string;
@@ -77,6 +94,8 @@ const TERMINAL_STATUSES = new Set(['finished', 'error', 'cancelled']);
  */
 export class CursorAgentService {
   private runs = new Map<string, StartedRun>();
+
+  constructor(private readonly options: CursorAgentServiceOptions = {}) {}
 
   /** Catalog cache TTL — fresh enough for param changes, rare enough to be cheap. */
   private static readonly MODEL_TTL_MS = 10 * 60 * 1000;
@@ -268,36 +287,94 @@ export class CursorAgentService {
    * completion. Does not touch the in-process registry.
    */
   async pumpRun(run: Run, cb: StreamCallbacks = {}): Promise<AgentRunResult> {
+    const { idleTimeoutMs, wallTimeoutMs } = this.streamDeadlines();
     cb.onStatus?.('RUNNING');
     const done = run.wait();
+    const iterator = run.stream()[Symbol.asyncIterator]();
+    const startedAt = Date.now();
+    let timedOut = false;
     try {
-      for await (const msg of run.stream()) {
-        dispatchSdkMessage(msg, cb);
+      for (;;) {
+        const wallRemainingMs = wallTimeoutMs - (Date.now() - startedAt);
+        if (wallRemainingMs <= 0) {
+          timedOut = true;
+          throw new AgentRunTimeoutError(run.id, wallTimeoutMs);
+        }
+        // Idle bound per step, capped by the wall-clock budget left — a run
+        // that keeps producing messages resets the idle timer each step, so
+        // normal long runs are unaffected; only the wall cap (or silence)
+        // ends a stream early.
+        const stepTimeoutMs = Math.min(idleTimeoutMs, wallRemainingMs);
+        let step: IteratorResult<SDKMessage>;
+        try {
+          step = await withDeadline(iterator.next(), stepTimeoutMs, () =>
+            new AgentRunTimeoutError(run.id, stepTimeoutMs)
+          );
+        } catch (e) {
+          if (e instanceof AgentRunTimeoutError) timedOut = true;
+          throw e;
+        }
+        if (step.done) break;
+        dispatchSdkMessage(step.value, cb);
       }
-      return await done;
+      const wallRemainingAfterStreamMs = wallTimeoutMs - (Date.now() - startedAt);
+      if (wallRemainingAfterStreamMs <= 0) {
+        timedOut = true;
+        throw new AgentRunTimeoutError(run.id, wallTimeoutMs);
+      }
+      try {
+        return await withDeadline(done, wallRemainingAfterStreamMs, () =>
+          new AgentRunTimeoutError(run.id, wallTimeoutMs)
+        );
+      } catch (e) {
+        if (e instanceof AgentRunTimeoutError) timedOut = true;
+        throw e;
+      }
+    } catch (e) {
+      if (timedOut) {
+        // Best-effort teardown of a wedged stream — never awaited unbounded:
+        // a cancel/return that itself hangs must not resurrect the hang.
+        void run.cancel().catch(() => {});
+        const returning = iterator.return?.();
+        if (returning) void returning.catch(() => {});
+      }
+      throw e;
     } finally {
-      await done.catch(() => {});
+      // On timeout the underlying wait() may never settle — only suppression
+      // of its late rejection is owed, not its settlement.
+      if (timedOut) void done.catch(() => {});
+      else await done.catch(() => {});
     }
+  }
+
+  // ── deadlines (T27) ───────────────────────────────────────────────────────
+
+  /** Stream deadlines: idle (reset per message) + wall-clock backstop. */
+  private streamDeadlines(): { idleTimeoutMs: number; wallTimeoutMs: number } {
+    return {
+      idleTimeoutMs: this.options.cloudStreamIdleTimeoutMs ?? config.agentRuns.cloudStreamIdleTimeoutMs(),
+      wallTimeoutMs: this.options.cloudRunTimeoutMs ?? config.agentRuns.cloudRunTimeoutMs(),
+    };
+  }
+
+  /** Probe deadline for the fetch + `wait()` of an already-terminal run. */
+  private probeTimeoutMs(): number {
+    return this.options.cloudProbeTimeoutMs ?? config.agentRuns.cloudProbeTimeoutMs();
   }
 
   // ── inspection & recovery (reconcile) ─────────────────────────────────────
 
   /** Fetch a run's terminal result without streaming (cloud or local). */
   async getRun(agentId: string, runId: string, cwd?: string): Promise<AgentRunQuery> {
+    const probeTimeoutMs = this.probeTimeoutMs();
     try {
-      if (agentId.startsWith('bc-')) {
-        const run = await Agent.getRun(runId, {
-          runtime: 'cloud',
-          agentId,
-          apiKey: await this.apiKey(),
-        });
-        if (run.status === 'running') return { state: 'running' };
-        return { state: 'terminal', result: await run.wait() };
-      }
-      const run = await Agent.getRun(runId, { runtime: 'local', cwd });
-      if (run.status === 'running') return { state: 'running' };
-      return { state: 'terminal', result: await run.wait() };
+      return await withDeadline(this.probeRun(agentId, runId, cwd), probeTimeoutMs, () =>
+        new AgentRunTimeoutError(runId, probeTimeoutMs)
+      );
     } catch (e) {
+      // A stalled probe surfaces typed (the timeout is the failure, not a
+      // lookup miss) — callers treat `unavailable` as a failed node either way.
+      if (e instanceof AgentRunTimeoutError) return { state: 'unavailable', error: e };
       const message = e instanceof Error ? e.message : String(e);
       return {
         state: 'unavailable',
@@ -306,24 +383,49 @@ export class CursorAgentService {
     }
   }
 
+  private async probeRun(agentId: string, runId: string, cwd?: string): Promise<AgentRunQuery> {
+    if (agentId.startsWith('bc-')) {
+      const run = await Agent.getRun(runId, {
+        runtime: 'cloud',
+        agentId,
+        apiKey: await this.apiKey(),
+      });
+      if (run.status === 'running') return { state: 'running' };
+      return { state: 'terminal', result: await run.wait() };
+    }
+    const run = await Agent.getRun(runId, { runtime: 'local', cwd });
+    if (run.status === 'running') return { state: 'running' };
+    return { state: 'terminal', result: await run.wait() };
+  }
+
   /**
    * Re-attach to a run that is still in flight (cloud re-stream after restart),
    * or null when it already reached a terminal state. The returned handle can
    * be pumped via pumpRun.
    */
   async reattachRun(agentId: string, runId: string, cwd?: string): Promise<Run | null> {
+    const probeTimeoutMs = this.probeTimeoutMs();
     try {
       if (agentId.startsWith('bc-')) {
-        const run = await Agent.getRun(runId, {
-          runtime: 'cloud',
-          agentId,
-          apiKey: await this.apiKey(),
-        });
+        const run = await withDeadline(
+          Agent.getRun(runId, {
+            runtime: 'cloud',
+            agentId,
+            apiKey: await this.apiKey(),
+          }),
+          probeTimeoutMs,
+          () => new AgentRunTimeoutError(runId, probeTimeoutMs)
+        );
         return run.status === 'running' ? run : null;
       }
-      const run = await Agent.getRun(runId, { runtime: 'local', cwd });
+      const run = await withDeadline(
+        Agent.getRun(runId, { runtime: 'local', cwd }),
+        probeTimeoutMs,
+        () => new AgentRunTimeoutError(runId, probeTimeoutMs)
+      );
       return run.status === 'running' && run.supports('stream') ? run : null;
     } catch (e) {
+      if (e instanceof AgentRunTimeoutError) throw e;
       const message = e instanceof Error ? e.message : String(e);
       throw new AgentRunLookupError(`Could not re-attach to run ${runId}: ${message}`, runId, agentId);
     }
@@ -341,18 +443,31 @@ export class CursorAgentService {
     cwd: string
   ): Promise<{ completed: boolean; text: string } | null> {
     if (!fs.existsSync(cwd)) return null;
+    const probeTimeoutMs = this.probeTimeoutMs();
     try {
-      const run = await Agent.getRun(runId, { runtime: 'local', cwd });
-      if (run.status === 'running') return { completed: false, text: '' };
-      if (!TERMINAL_STATUSES.has(run.status)) return null;
-      const result = await run.wait();
-      return {
-        completed: run.status === 'finished',
-        text: result.result ?? '',
-      };
-    } catch {
+      return await withDeadline(this.inspectLocalRunProbe(runId, cwd), probeTimeoutMs, () =>
+        new AgentRunTimeoutError(runId, probeTimeoutMs)
+      );
+    } catch (e) {
+      // A stalled probe stays typed (reconcile catches it into the same
+      // fail-the-node outcome as null); other load failures keep null.
+      if (e instanceof AgentRunTimeoutError) throw e;
       return null;
     }
+  }
+
+  private async inspectLocalRunProbe(
+    runId: string,
+    cwd: string
+  ): Promise<{ completed: boolean; text: string } | null> {
+    const run = await Agent.getRun(runId, { runtime: 'local', cwd });
+    if (run.status === 'running') return { completed: false, text: '' };
+    if (!TERMINAL_STATUSES.has(run.status)) return null;
+    const result = await run.wait();
+    return {
+      completed: run.status === 'finished',
+      text: result.result ?? '',
+    };
   }
 
   // ── usage / cost ──────────────────────────────────────────────────────────

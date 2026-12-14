@@ -23,8 +23,12 @@ export interface FinishParams {
   repoUrl: string;
   mrIid: number;
   mrBranch: string | null;
-  /** the open rows whose ids the prompt presented — the contract coverage set */
+  /** every open row at capture (the effects' row lookup) */
   open: readonly CommentRow[];
+  /** the ids ACTUALLY presented in the prompt (block cap may drop lines) —
+   *  the contract coverage set (T18): capped-out comments owe no decision
+   *  and get no effects (the planner iterates decisions only) */
+  presentedIds: readonly string[];
   /** pre-run verified state; null on restart recovery (no baseline exists) */
   before: CapturedState | null;
   worktree: string | null;

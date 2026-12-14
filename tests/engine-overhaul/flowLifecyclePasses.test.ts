@@ -78,7 +78,11 @@ const reopenEventsOf = async (flowId: string): Promise<number> =>
 /** Fixture: one live job row on the flow through the real queue — `queued`,
  *  or `claimed` via the queue's own atomic claim. `jobTag` keeps the dedup
  *  key distinct per fixture intent. */
-const seedLiveJob = async (flowId: string, jobTag: string, claimed: boolean): Promise<string> => {
+const seedLiveJob = async (
+  flowId: string,
+  jobTag: string,
+  claimed: boolean
+): Promise<{ id: string; attempts: number }> => {
   const jobs = new JobQueue();
   const { id: jobId } = await jobs.enqueue({
     kind: JOB_KIND.CANCEL,
@@ -86,8 +90,8 @@ const seedLiveJob = async (flowId: string, jobTag: string, claimed: boolean): Pr
     dedupKey: cancelDedupKey(flowId, jobTag),
     payload: { flowId, nodeKey: 'resolve' },
   });
-  if (claimed) await jobs.claimById(jobId);
-  return jobId;
+  const claim = claimed ? await jobs.claimById(jobId) : null;
+  return { id: jobId, attempts: claim?.attempts ?? 0 };
 };
 
 describe('the complete pass (INV-F1)', () => {
@@ -162,18 +166,19 @@ describe('the complete pass respects the blocks (INV-F2)', () => {
   test('a live job — queued, then claimed — blocks, and settling it unblocks', async () => {
     const flowId = await harness.seedInlineFlow([{ key: 'build', def: 'nt_build', trigger: { type: 'manual' } }], []);
     await backdateFlow(flowId, FLOW_SETTLE_SECONDS * 2);
-    const queuedJobId = await seedLiveJob(flowId, 'queued-intent', false);
+    const queuedJob = await seedLiveJob(flowId, 'queued-intent', false);
 
     await reconciler.reconcileFlowLifecycle();
     expect(await flowStatusOf(flowId)).toBe('active');
 
     const jobs = new JobQueue();
-    await jobs.claimById(queuedJobId);
+    const claim = await jobs.claimById(queuedJob.id);
+    if (!claim) throw new Error('expected the queued job to be claimable');
     await reconciler.reconcileFlowLifecycle();
     expect(await flowStatusOf(flowId)).toBe('active');
 
     // once the job lands its terminal, the flow is a completion candidate
-    await jobs.complete(queuedJobId);
+    await jobs.complete(queuedJob.id, claim.attempts);
     await reconciler.reconcileFlowLifecycle();
     expect(await flowStatusOf(flowId)).toBe('done');
     expect(await completionEventsOf(flowId)).toBe(1);

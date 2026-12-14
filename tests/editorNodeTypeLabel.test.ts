@@ -10,6 +10,10 @@ describe('nodeTypeLabel', () => {
     expect(nodeTypeLabel({ kind: 'agent' })).toBe('Agent node');
   });
 
+  it('labels verify nodes instead of showing the raw kind', () => {
+    expect(nodeTypeLabel({ kind: 'verify' })).toBe('Verify node');
+  });
+
   it('falls back to an unknown kind value', () => {
     expect(nodeTypeLabel({ kind: 'custom' })).toBe('custom');
   });

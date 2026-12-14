@@ -53,7 +53,8 @@ describe('plan chat → approve → build → gate (fake ports)', () => {
 
     agent.pushRun({
       status: 'finished',
-      result: 'built and pushed\n\n```json build-progress\n{"completed":["s1","s2"]}\n```',
+      // the plan above syncs exactly one step (s1) — report precisely it
+      result: 'built and pushed\n\n```json build-progress\n{"completed":["s1"]}\n```',
     });
     await harness.runStage(flowId, NODE_KEYS.BUILD);
     await until(

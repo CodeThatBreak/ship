@@ -12,6 +12,7 @@ import type { NodeCapabilities } from './capabilities';
 import type { ConfigField } from '../../templates/nodeConfig';
 import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../../templates/nodeConfig';
 import { NODE_RUN_STATUS } from '../../../../constants/flow';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import { NODE_DEFINITION_BRAND } from './nodeDefinitionGuard';
 import { RunSupersededError } from '../../errors/runSupersededError';
 import type { RecoveryResult } from './types/recovery';
@@ -229,6 +230,27 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   }
 
   /**
+   * Deploy-to-inspect preview support: bring the node's sandbox up WITHOUT
+   * running the node (no claim, no outcome — the recorded state/verdict is
+   * untouched) so the user can check the result themselves. Default false =
+   * unsupported (the manual-preview door rejects it). The verify kind is the
+   * only override; it never throws (failures are lifecycle events — the door
+   * runs detached).
+   */
+  async previewSandbox(_ctx: FlowCtx, _config: Record<string, unknown>): Promise<boolean> {
+    void _ctx;
+    void _config;
+    return false;
+  }
+
+  /** Tear down a preview sandbox brought up by {@link previewSandbox}.
+   *  Default false = unsupported. */
+  async stopPreviewSandbox(_ctx: FlowCtx): Promise<boolean> {
+    void _ctx;
+    return false;
+  }
+
+  /**
    * Effective config knobs for this node's handlers that don't receive a
    * config from the engine (chat follow-ups). Merges class defaults ←
    * app-settings layer ← the config snapshot from the flow's node row.
@@ -309,7 +331,10 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
    * to a normal finish — only the event message carries the recovery note.
    * The terminal write itself is the transition authority's
    * `publishOutcome`: status + validated output in ONE attempt-fenced
-   * statement (step 02, Invariant 1 — never a raw status write).
+   * statement (step 02, Invariant 1 — never a raw status write). T05: the
+   * fence is the DEFAULT — the held token (`opts.attemptId`, else the node
+   * row's token at entry) rides the CAS; only an explicit `unfenced: true`
+   * reconciler write publishes from-set fenced.
    *
    * The one NON-terminal door is the `waiting` branch (agent-converse-input-wait
    * §3.3): a hold is not a success — it SKIPS the approval gate (never
@@ -332,15 +357,29 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
   protected async applyOutcome(
     ctx: FlowCtx,
     outcome: RunOutcome,
-    opts?: { note?: string; fenceSuperseded?: boolean; attemptId?: string | null; outputSchema?: z.ZodType<O> }
+    opts?: {
+      note?: string;
+      /** Legacy explicit fence flag — fencing is now the DEFAULT (T05); kept
+       *  for callers that pass `Boolean(attemptId)`. Ignored when the caller
+       *  holds no token (nothing to fence on). */
+      fenceSuperseded?: boolean;
+      /** The run's held attempt token, captured at run start. Defaults to the
+       *  node row's current token (the claim that started this run, in the
+       *  common case where no supersede intervened mid-run). */
+      attemptId?: string | null;
+      /** Explicit reconciler opt-out (T05): publish from-set fenced only.
+       *  Node code must NEVER set this — only a reconciler write that holds
+       *  no attempt token may. */
+      unfenced?: boolean;
+      outputSchema?: z.ZodType<O>;
+    }
   ): Promise<RunOutcome> {
     const node = await this.node(ctx);
     const attemptId = opts?.attemptId ?? node.attemptId;
-    if (opts?.fenceSuperseded && attemptId) {
-      if (node.attemptId !== attemptId) {
-        throw new RunSupersededError(node.id, node.status, attemptId);
-      }
-    } else if (opts?.fenceSuperseded && node.status !== 'running') {
+    const fence = opts?.unfenced !== true && attemptId != null;
+    if (fence && node.attemptId !== attemptId) {
+      throw new RunSupersededError(node.id, node.status, attemptId);
+    } else if (opts?.fenceSuperseded && !fence && node.status !== NODE_STATUS.RUNNING) {
       throw new RunSupersededError(node.id, node.status, 'applyOutcome');
     }
     // the durable input hold (agent-converse-input-wait §3.3, Invariants 7/F2):
@@ -348,7 +387,10 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     // never consulted and no output exists yet, so the extracted util lands
     // the question (artifact + transition + message + event) in one batch.
     if (outcome.status === NODE_RUN_STATUS.WAITING) {
-      return applyInputWait(this.support, ctx, node, outcome, { note: opts?.note, attemptId });
+      return applyInputWait(this.support, ctx, node, outcome, {
+        note: opts?.note,
+        attemptId: opts?.unfenced === true ? null : attemptId,
+      });
     }
     // the central approval gate (node-trigger-approval-split-plan §3.1): ONE
     // policy normalizes every kind's successful outcome — a `done` holds at
@@ -409,7 +451,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
         flowId: ctx.flow.id,
         nodeKey: node.nodeKey,
         nodeId: node.id,
-        attemptId: opts?.fenceSuperseded && attemptId ? attemptId : undefined,
+        attemptId: fence ? attemptId : undefined,
         outcome: {
           status: normalized.status,
           output: validatedOutput,
@@ -443,7 +485,7 @@ export abstract class NodeDefinition<I = unknown, O extends Record<string, unkno
     ctx: FlowCtx,
     node: NodeRow,
     issues: string[],
-    opts?: { attemptId?: string | null; fenceSuperseded?: boolean }
+    opts?: { attemptId?: string | null; fenceSuperseded?: boolean; unfenced?: boolean }
   ): Promise<RunOutcome> {
     return failOutputContract(this.support, ctx, node, issues, opts);
   }

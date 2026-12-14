@@ -2,6 +2,7 @@ import 'server-only';
 
 import { db } from '../../../db/app';
 import { NODE_STATUS } from '../../constants/nodeStatus';
+import { PLAN_STEP_STATUS } from '../../constants/vocabulary';
 import { NODE_KEYS } from '../../constants/nodeKeys';
 import { GATE_PROGRESS_ARTIFACT } from '../../nodes/kinds/pipeline/constants/waiting';
 import { GateProgressSchema } from '../../nodes/kinds/pipeline/schema';
@@ -62,7 +63,7 @@ export class ReadFlowStateTool implements AgentToolExecutor {
   /** Open checklist steps — the same "not done" filter `finalizeBuild` gates on. */
   private async openSteps(flowId: string) {
     return (await this.planSteps.list(flowId))
-      .filter(s => s.status !== 'done')
+      .filter(s => s.status !== PLAN_STEP_STATUS.DONE)
       .map(s => ({ id: s.metaId ?? s.id, rowId: s.id, title: s.title, detail: s.detail, status: s.status }));
   }
 
@@ -71,16 +72,22 @@ export class ReadFlowStateTool implements AgentToolExecutor {
   private async pipelineState(flowId: string) {
     const rows = await db.prisma.node.findMany({
       where: { flowId, type: NODE_KEYS.PIPELINE, status: { not: NODE_STATUS.PENDING } },
-      select: { nodeKey: true, status: true, output: true },
+      select: { id: true, nodeKey: true, status: true, output: true },
     });
     if (rows.length === 0) return [];
-    const art = await this.support.latestArtifact(flowId, GATE_PROGRESS_ARTIFACT, { nodeType: NODE_KEYS.PIPELINE });
-    const gate = art ? GateProgressSchema.safeParse(art.meta) : null;
-    return rows.map(row => ({
-      nodeKey: row.nodeKey,
-      status: row.status,
-      output: (row.output ?? null) as Record<string, unknown> | null,
-      gateProgress: gate?.success ? gate.data : null,
-    }));
+    // T10: each gate row reports ITS OWN durable progress — a sibling gate's
+    // ledger must never ride another instance's row.
+    return Promise.all(
+      rows.map(async row => {
+        const art = await this.support.latestArtifact(flowId, GATE_PROGRESS_ARTIFACT, { nodeId: row.id });
+        const gate = art ? GateProgressSchema.safeParse(art.meta) : null;
+        return {
+          nodeKey: row.nodeKey,
+          status: row.status,
+          output: (row.output ?? null) as Record<string, unknown> | null,
+          gateProgress: gate?.success ? gate.data : null,
+        };
+      })
+    );
   }
 }

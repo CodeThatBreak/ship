@@ -2,14 +2,8 @@ import 'server-only';
 
 import type { PrismaClient } from '@prisma/client';
 import { db } from '../db/app';
-import {
-  EventStore,
-  GitLabInstanceStore,
-  JiraInstanceStore,
-  MessageStore,
-  RepoStore,
-  SettingsStore,
-} from '../db/stores/storeExports';
+import { Database } from '../db/database';
+import { EventStore, MessageStore, RepoStore, SettingsStore } from '../db/stores/storeExports';
 import { NodeSupport } from '../engine/nodes/shared/nodeSupport';
 import { NodeStore } from '../engine/runtime/nodeStore';
 import { NodeAttemptRegistry } from '../engine/runtime/nodeAttemptRegistry';
@@ -23,7 +17,11 @@ import { ReadFlowStateTool } from '../engine/agentTools/tools/readFlowStateTool'
 import { ClaimChecklistProgressTool } from '../engine/agentTools/tools/claimChecklistProgressTool';
 import { ReportFailureTool } from '../engine/agentTools/tools/reportFailureTool';
 import { CreateChangeRequestTool } from '../engine/agentTools/tools/createChangeRequestTool';
+import { SandboxExecTool } from '../engine/agentTools/tools/sandboxExecTool';
+import { SandboxLogsTool } from '../engine/agentTools/tools/sandboxLogsTool';
+import { SandboxHttpTool } from '../engine/agentTools/tools/sandboxHttpTool';
 import { AgentToolService } from '../engine/agentTools/agentToolService';
+import { SandboxManager } from '../engine/runtime/sandboxes/sandboxManager';
 import { FactStore } from '../engine/facts/factStore';
 import { branchStore } from '../engine/nodes/kinds/build/branchStore';
 import { planSteps } from '../engine/runtime/planStepStore';
@@ -40,16 +38,22 @@ import { planSteps } from '../engine/runtime/planStepStore';
  * The DB client is the ONLY singleton (`lib/db/prismaClient.ts`).
  */
 export const createContainer = (prisma: PrismaClient) => {
+  // One `Database` facade per container: it owns the stores that need
+  // constructor-injected collaborators beyond the client itself
+  // (GitLab/Jira instance stores take the sealed-secret store). The
+  // remaining stores are stateless over the facade and constructed here.
+  const database = new Database(prisma);
   return {
     stores: {
-      events: EventStore,
-      gitlabInstances: GitLabInstanceStore,
-      jiraInstances: JiraInstanceStore,
-      messages: MessageStore,
-      repos: RepoStore,
-      settings: SettingsStore,
+      events: new EventStore(database),
+      gitlabInstances: database.gitlabInstances,
+      jiraInstances: database.jiraInstances,
+      messages: new MessageStore(database),
+      repos: new RepoStore(database),
+      settings: new SettingsStore(database),
     },
     prisma,
+    database,
     engine: engineParts,
   };
 };
@@ -73,6 +77,15 @@ export interface EngineParts {
   agentTools: AgentToolService;
   /** the tool registry behind `agentTools` (exposed for tests) */
   agentToolRegistry: ToolRegistry;
+  /** the sandbox_exec tool behind `agentTools` (exposed for tests) */
+  sandboxExecTool: SandboxExecTool;
+  /** the sandbox_logs tool behind `agentTools` (exposed for tests) */
+  sandboxLogsTool: SandboxLogsTool;
+  /** the sandbox_http tool behind `agentTools` (exposed for tests) */
+  sandboxHttpTool: SandboxHttpTool;
+  /** the node ↔ sandbox facade — the UI's sandbox reads (log drawer) resolve
+   *  through the same instance the tools use */
+  sandboxManager: SandboxManager;
   /** the typed fact vocabulary (task 06, design §4.1): persists facts into
    *  the existing homes and resolves fact lookups */
   facts: FactStore;
@@ -99,8 +112,16 @@ export const createEngineParts = (): EngineParts => {
   const events = new TransitionEvents();
   const contracts = new ContractPipeline();
   // the flow-status authority (flow-lifecycle plan §1.1) is built BEFORE the
-  // transition authority — the choke point re-opens through it (INV-F3)
-  const lifecycle = new FlowLifecycleAuthority();
+  // transition authority — the choke point re-opens through it (INV-F3).
+  // T07: its conditional pending fence reads join satisfaction through the
+  // engine — a call-time import, same anti-cycle reason as the approval
+  // policy below (the flowEngine singleton is built over these parts).
+  const lifecycle = new FlowLifecycleAuthority(db, {
+    hasStartablePendingNode: async flowId => {
+      const { flowEngine } = await import('../engine/flowEngine');
+      return flowEngine.hasStartablePendingNode(flowId);
+    },
+  });
   const transitions = new TransitionAuthority(attemptRegistry, events, contracts, lifecycle);
   // the central approval gate (node-trigger-approval-split-plan §3.1): every
   // node outcome consults it. Both dependencies are call-time imports — the
@@ -134,6 +155,17 @@ export const createEngineParts = (): EngineParts => {
       return verbRegistry.run(verb, ctx);
     })
   );
+  // verify-sandbox-node plan Task 3.3: the sandbox trio — a FRESH manager is
+  // constructed here (not the sandboxRuntime pin) so every engineParts build —
+  // including each test's — gets its own instance; the manager is stateless
+  // (all truth lives in the `sandboxes` rows), so copies cannot disagree
+  const sandboxManager = new SandboxManager();
+  const sandboxExecTool = new SandboxExecTool(sandboxManager);
+  const sandboxLogsTool = new SandboxLogsTool(sandboxManager);
+  const sandboxHttpTool = new SandboxHttpTool(sandboxManager);
+  agentToolRegistry.register(sandboxExecTool);
+  agentToolRegistry.register(sandboxLogsTool);
+  agentToolRegistry.register(sandboxHttpTool);
   const agentTools = new AgentToolService(nodeSupport, transitions, agentToolRegistry);
   // task 06 (design §4.1): the fact vocabulary over the existing homes —
   // branch rows, diff artifacts, flow MR columns
@@ -149,6 +181,10 @@ export const createEngineParts = (): EngineParts => {
     triggers,
     agentTools,
     agentToolRegistry,
+    sandboxExecTool,
+    sandboxLogsTool,
+    sandboxHttpTool,
+    sandboxManager,
     facts,
   };
 };

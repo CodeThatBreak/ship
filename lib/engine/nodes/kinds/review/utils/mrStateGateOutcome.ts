@@ -1,6 +1,6 @@
 import 'server-only';
 
-import type { RunOutcome } from '../../../shared/nodeSharedExports';
+import type { RunOutcome } from '../../../shared/types/runOutcome';
 import { MR_STATE_GATE_REPLY, mrStateGateEvent } from '../constants/mrStateGate';
 
 /**

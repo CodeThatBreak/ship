@@ -12,7 +12,7 @@ const { FlowDiffRefreshService } = await import('./flowDiffRefreshService');
 const { flowCtxHelper } = await import('../nodes/shared/runContext');
 const { ConflictError, NotFoundError, UpstreamError, ValidationError } = await import('../../errors');
 import type { DiffRefreshHost } from './types/diffRefreshHost';
-import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 
 const makeDiffSpy = vi.spyOn(flowCtxHelper, 'makeDiff');
 

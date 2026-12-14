@@ -1,12 +1,14 @@
 import 'server-only';
 
 import { NODE_STATUS } from '../../constants/nodeStatus';
+import { NODE_TRIGGER_TYPE, WAIT_FOR } from '../../constants/triggers';
 import { EVENT_KIND } from '../../constants/vocabulary';
 import { isNodeTerminalSuccess } from '../transitions/constants/statusSets';
 import { InputContractError } from '../../errors/inputContractError';
+import { RunSupersededError } from '../../errors/runSupersededError';
 import { buildFlowContext, type FlowContextMap } from '../../context/flowVariables';
 import { evalInputMapOver } from './utils/evalInputMap';
-import type { FlowCtx } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import { templateStore, type TemplateGraph } from '../../templates/templateStore';
 import { EffectRegistry } from '../effects/effectRegistry';
 import { EFFECT_LIFECYCLE } from '../effects/constants/effectLifecycles';
@@ -21,6 +23,10 @@ import { ConditionEvaluator } from './conditionEvaluator';
 import { InputMaterializer } from './inputMaterializer';
 import { LoopJoin } from './loopJoin';
 import { DEFAULT_LOOP_JOIN_DESCRIPTOR } from './constants/loopJoin';
+import { LoopIterationStore } from './loopIterationStore';
+import { loopCapForEdge } from './utils/loopCapFor';
+import { EdgeAdvanceJournal } from '../jobs/edgeAdvanceJournal';
+import { EDGE_ADVANCE_MODE } from '../jobs/constants/jobVocabulary';
 
 /**
  * StageRunner — the engine's stage orchestrator (today's EdgeActivator,
@@ -49,7 +55,11 @@ export class StageRunner {
     private readonly waits: WaitStore,
     private readonly events: TransitionEvents,
     private readonly effects: EffectRegistry,
-    private readonly contracts: ContractPipeline
+    private readonly contracts: ContractPipeline,
+    /** the post-terminal follow-on journal (T06) — write-ahead, sweep re-driven */
+    private readonly advances: EdgeAdvanceJournal = new EdgeAdvanceJournal(),
+    /** the durable loop-edge iteration ledger (T08) — persisted budgets gate re-entry */
+    private readonly loops: LoopIterationStore = new LoopIterationStore()
   ) {
     this.conditions = new ConditionEvaluator(host, events);
     this.inputs = new InputMaterializer(host, events);
@@ -65,7 +75,25 @@ export class StageRunner {
     return this.inputs.inheritedInput(flowId, nodeKey, ctx);
   }
 
+  /**
+   * The journaled edge walk (T06): the advance intent is persisted as an
+   * `edge_advance` job BEFORE the walk runs, and the walk runs under that
+   * job's claim — a crash or transient failure between the upstream
+   * terminal and a completed walk leaves the intent queued for the worker
+   * sweep's idempotent re-drive instead of stranding the chain. A failure
+   * requeues the job (backoff, typed terminal event past the cap) and
+   * rethrows to the caller, preserving the pre-journal visibility.
+   */
   async advanceFrom(flowId: string, fromKey: string): Promise<void> {
+    await this.advances.run(flowId, fromKey, EDGE_ADVANCE_MODE.ADVANCE, undefined, () =>
+      this.advanceEdges(flowId, fromKey)
+    );
+  }
+
+  /** The raw template edge walk — no journaling (the sweep handler's door,
+   *  and the post-terminal fallback's: it already runs under its own
+   *  journal claim). */
+  async advanceEdges(flowId: string, fromKey: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) return;
     const outgoing = g.edges.filter(e => e.kind !== 'loop' || e.condition?.trim()).filter(e => e.from === fromKey);
@@ -91,6 +119,31 @@ export class StageRunner {
       // target and its downstream success-terminal path so the cycle runs
       // again — the descriptor, not ad-hoc status writes (step 07 task 5)
       if (e.kind === 'loop') {
+        // iteration cap (T08, TR-07): spend one budgeted re-entry BEFORE the
+        // join resets anything. At the cap the loop fails deterministically —
+        // the source takes the declared loopCapExceeded transition and the
+        // typed event names the edge + budget — and this walk stops: a
+        // failed source advances no further edges. The latch in the ledger
+        // makes a re-driven advance idempotent (no second fail, no second
+        // event) — never a silent continue.
+        const cap = loopCapForEdge(e);
+        const verdict = await this.loops.tryEnter(flowId, e, cap);
+        if (!verdict.allowed) {
+          const sourceStatus = await this.host.nodeStatus(flowId, e.from);
+          if (sourceStatus === NODE_STATUS.DONE || sourceStatus === NODE_STATUS.APPROVED) {
+            await this.host.setNodeStatus(flowId, e.from, 'loopCapExceeded');
+          }
+          if (!verdict.alreadyExceeded) {
+            await this.events.emit(
+              flowId,
+              e.from,
+              EVENT_KIND.LOOP_CAP_EXCEEDED,
+              `loop edge ${e.from} to ${e.to} reached its iteration cap (${verdict.iteration}/${cap}); the loop is failed and will not re-enter`,
+              { nodeKey: e.from, from: e.from, to: e.to, iteration: verdict.iteration, cap }
+            );
+          }
+          break;
+        }
         await this.loopJoin.enter(flowId, g, e.to, { ...DEFAULT_LOOP_JOIN_DESCRIPTOR, when: e.condition ?? null });
       }
       await this.startNodeStage(flowId, target.key);
@@ -103,6 +156,55 @@ export class StageRunner {
    */
   joinSatisfied(flowId: string, g: TemplateGraph, key: string): Promise<boolean> {
     return this.conditions.joinSatisfied(flowId, g, key);
+  }
+
+  /**
+   * Whether a pending spec can be started with no further upstream event
+   * (T07): an `auto` node, or a comments-debounced node (its start arms the
+   * quiet window). Manual nodes wait for the user by design; a debounced
+   * node on any other source no-ops in {@link startNodeStage}, so counting
+   * it startable would wedge quiescence on a node nothing can start.
+   */
+  private triggerStartable(spec: { trigger: { type: string; waitFor?: string } }): boolean {
+    if (spec.trigger.type === NODE_TRIGGER_TYPE.AUTO) return true;
+    return spec.trigger.type === NODE_TRIGGER_TYPE.DEBOUNCED && spec.trigger.waitFor === WAIT_FOR.COMMENTS;
+  }
+
+  /**
+   * Re-drive a `pending` node whose advance was lost (T07 — the reconciler's
+   * backstop behind the T06 journals): when the join is satisfied the stage
+   * starts (entry nodes included — a lost `flow_start`); when every incoming
+   * edge resolved inactive the node (and, on later passes, its downstream)
+   * is skipped. Manual nodes are never started here.
+   */
+  async startReadyPending(flowId: string, nodeKey: string): Promise<void> {
+    const g = await this.graph(flowId);
+    if (!g) return;
+    const spec = g.byKey.get(nodeKey);
+    if (!spec || spec.trigger.type === NODE_TRIGGER_TYPE.MANUAL) return;
+    if (await this.conditions.joinSatisfied(flowId, g, nodeKey)) {
+      await this.startNodeStage(flowId, nodeKey);
+      return;
+    }
+    await this.conditions.resolveInactiveTarget(flowId, g, nodeKey);
+  }
+
+  /**
+   * True when the flow holds a startable `pending` node whose join is
+   * already satisfied (T07) — work the engine can start right now, so the
+   * flow must not complete around it. The lifecycle authority's conditional
+   * pending fence reads this; the status-only quiescence set cannot express
+   * it (a dormant manual `pending` must stay completable).
+   */
+  async hasStartablePendingNode(flowId: string): Promise<boolean> {
+    const g = await this.graph(flowId);
+    if (!g) return false;
+    for (const spec of g.nodes) {
+      if (!this.triggerStartable(spec)) continue;
+      if ((await this.host.nodeStatus(flowId, spec.key)) !== NODE_STATUS.PENDING) continue;
+      if (await this.conditions.joinSatisfied(flowId, g, spec.key)) return true;
+    }
+    return false;
   }
 
   /**
@@ -133,7 +235,7 @@ export class StageRunner {
     opts: { rawInput?: unknown; rawPayload?: unknown; resumeWaiting?: boolean; source?: TriggerSource } = {}
   ): Promise<void> {
     const status = await this.host.nodeStatus(flowId, nodeKey);
-    if (opts.resumeWaiting ? status !== 'waiting' : status !== 'pending') return;
+    if (opts.resumeWaiting ? status !== NODE_STATUS.WAITING : status !== NODE_STATUS.PENDING) return;
     const spec = (await this.graph(flowId))?.byKey.get(nodeKey);
     const tt = spec?.trigger.type ?? 'auto';
     const wait = spec?.trigger.waitFor;
@@ -187,17 +289,30 @@ export class StageRunner {
         await this.host.runNode(flowId, nodeKey, run.input, opts.rawPayload);
       }
     } catch (e: unknown) {
+      // T05: a superseded run (cancel + retry while it ran) is swallowed
+      // quietly — the successor owns the node; NEVER stageError it.
+      if (e instanceof RunSupersededError) return;
       const msg = e instanceof Error ? e.message : String(e);
+      // declared stageError: running → failed, attempt cleared — fired
+      // attempt-fenced on THIS stage's claim token (T05) and BEFORE the
+      // error event (the BgRunner order): a supersede landing between the
+      // throw and this write loses the fence and is swallowed quietly —
+      // no error event for a node the successor now owns — and the fail
+      // itself lands in the same beat as the throw rather than after an
+      // event write. Silently skipped when the node already moved on
+      // under the same attempt.
+      try {
+        await this.host.setNodeStatus(flowId, nodeKey, 'stageError', { attemptId: claim.attemptId });
+      } catch (stageError: unknown) {
+        if (stageError instanceof RunSupersededError) return;
+        throw stageError;
+      }
       // a typed contract violation already emitted its own
       // input_contract_violation event (step 04) — the generic error line
       // would only duplicate it in the feed
       if (!(e instanceof InputContractError)) {
         await this.events.error(flowId, nodeKey, msg, { nodeKey });
       }
-      // declared stageError: running → failed, attempt cleared — silently
-      // skipped when the node already moved on (the error event carries the
-      // failure detail)
-      await this.host.setNodeStatus(flowId, nodeKey, 'stageError');
       return;
     }
     await this.postTerminal(flowId, nodeKey, opts.source);
@@ -215,15 +330,37 @@ export class StageRunner {
    * Shared by every path that runs a stage inline outside startNodeStage
    * (the chain's manual entries, the manual run, retry) so the registry —
    * not call ordering — is the only post-terminal mechanism.
+   *
+   * Journaled on a success terminal (T06): the follow-on intent is written
+   * ahead as an `edge_advance` job and the dispatch runs under its claim,
+   * so a crash between the terminal commit and a completed dispatch is
+   * re-driven by the sweep. A non-success outcome dispatches its
+   * afterFailure effects inline, unjournaled — a failure advances no
+   * edges, so there is no chain to strand.
    */
   async postTerminal(flowId: string, nodeKey: string, source?: TriggerSource): Promise<void> {
+    const peeked = await this.host.nodeStatus(flowId, nodeKey);
+    if (!isNodeTerminalSuccess(peeked ?? '')) {
+      await this.runPostTerminal(flowId, nodeKey, source);
+      return;
+    }
+    await this.advances.run(flowId, nodeKey, EDGE_ADVANCE_MODE.POST_TERMINAL, source, () =>
+      this.runPostTerminal(flowId, nodeKey, source)
+    );
+  }
+
+  /** The raw post-terminal dispatch — no journaling (the sweep handler's
+   *  door). The edge-walk fallback walks raw edges: this dispatch already
+   *  runs under the post-terminal journal claim when reached via
+   *  {@link postTerminal}. */
+  async runPostTerminal(flowId: string, nodeKey: string, source?: TriggerSource): Promise<void> {
     const status = await this.host.nodeStatus(flowId, nodeKey);
     const defKey = (await this.host.defOf(flowId, nodeKey)).key;
     if (isNodeTerminalSuccess(status ?? '')) {
       const ctx = this.effectCtx(flowId, nodeKey, defKey, status, source);
       if (await this.effects.run(EFFECT_LIFECYCLE.AFTER_SUCCESS, ctx)) return;
       if (await this.effects.run(EFFECT_LIFECYCLE.LOOP_REENTRY, ctx)) return;
-      await this.advanceFrom(flowId, nodeKey);
+      await this.advanceEdges(flowId, nodeKey);
       return;
     }
     if (status === NODE_STATUS.FAILED) {

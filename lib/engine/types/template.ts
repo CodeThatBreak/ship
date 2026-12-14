@@ -77,6 +77,15 @@ export interface TemplateEdgeSpec {
   label: string | null;
   /** optional JSONata condition (Phase 3) */
   condition: string | null;
+  /**
+   * Per-loop-edge iteration cap override (T08): how many times this loop edge
+   * may re-enter its cycle before the loop fails deterministically. Absent or
+   * invalid ⇒ the LOOP_LIMITS default. Carried on the flow's template-graph
+   * snapshot (the runtime graph of record); the flow_template_edges table has
+   * no column for it yet, so editor-saved templates fall back to the default
+   * until that schema lands.
+   */
+  maxIterations?: number | null;
 }
 
 export interface TemplateGraph {

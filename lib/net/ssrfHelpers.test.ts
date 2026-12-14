@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
+import { lookup } from 'node:dns/promises';
 
 vi.mock('node:dns/promises', () => ({
   lookup: vi.fn(() => new Promise(() => {})),
@@ -18,6 +19,19 @@ describe('lookupAll', () => {
     const rejection = expect(pending).rejects.toBeInstanceOf(SsrfError);
     await vi.advanceTimersByTimeAsync(RESOLVE_TIMEOUT_MS);
     await rejection;
+  });
+
+  it('clears the timeout timer when the lookup wins (T30)', async () => {
+    vi.useFakeTimers();
+    // The `{ all: true }` overload of dns.lookup returns an address array;
+    // vi.mocked picks the single-address overload, so narrow to the mock shape.
+    const lookupAllMock = lookup as unknown as Mock<
+      (hostname: string, options: { all: true; verbatim: true }) => Promise<{ address: string; family: number }[]>
+    >;
+    lookupAllMock.mockResolvedValueOnce([{ address: '93.184.216.34', family: 4 }]);
+    const addrs = await lookupAll('fast.example.com');
+    expect(addrs).toEqual([{ address: '93.184.216.34', family: 4 }]);
+    expect(vi.getTimerCount()).toBe(0);
   });
 });
 

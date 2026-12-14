@@ -106,7 +106,10 @@ as text is reinterpreted in the session timezone).
   Changes are gated by the `prismaSchemaCasing` arch test; ask before
   changing the schema (AGENTS §1) and keep `rows.ts` in the same PR.
 - Migrations live in `prisma/migrations/` and are applied with
-  `npm run db:migrate` (`prisma migrate deploy`) against `DATABASE_URL`. The
+  `npm run db:migrate` (`prisma migrate deploy`) against `DATABASE_URL`.
+  Authoring rules and the DF-11/DF-12 disclosures (destructive
+  `template_graph` migration, partial-transaction `remove_child_flows` repair
+  procedure) live in `prisma/migrations/README.md`. The
   builtin node/flow template catalog ships as the
   `builtin_template_seed` migration, so dev/test/prod databases are seeded by
   the same `migrate deploy` that creates the schema. Enum migrations are

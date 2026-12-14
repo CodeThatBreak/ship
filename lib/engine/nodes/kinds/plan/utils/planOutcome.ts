@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { NodeRow } from '../../../../../db/rows';
-import type { RunOutcome } from '../../../shared/nodeSharedExports';
+import type { RunOutcome } from '../../../shared/types/runOutcome';
 import type { PlanMeta } from '../schema';
 
 /**

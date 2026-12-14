@@ -1,6 +1,7 @@
 import 'server-only';
 
 import type { AgentToolName } from '../constants/agentTools';
+import { HTTP_METHODS } from '../../constants/declarative';
 
 export type { AgentToolName };
 
@@ -42,6 +43,17 @@ export interface AgentToolCall {
   detail?: string;
   /** create_change_request — the optional branch-fact override */
   branchName?: string;
+  /** sandbox_exec — the shell command (runs as `sh -lc` in the sandbox's /workspace) */
+  command?: string;
+  /** sandbox_exec / sandbox_http — the caller's timeout budget (schema-capped) */
+  timeoutMs?: number;
+  /** sandbox_logs — how many log lines to tail (schema-defaulted) */
+  tail?: number;
+  /** sandbox_http — the request method (the HTTP_METHODS vocabulary) */
+  method?: (typeof HTTP_METHODS)[number];
+  path?: string;
+  headers?: Record<string, string>;
+  body?: string | null;
 }
 
 /**

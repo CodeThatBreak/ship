@@ -2,14 +2,18 @@ import 'server-only';
 
 import { TtlCache } from '@/lib/cache';
 import type { TaskProviderRegistry } from '../registry/taskProviderRegistry';
-import type { LiveTask, LiveTaskFilters, ResolvedLiveTaskFilters } from '../types/taskProvider';
+import type {
+  LiveTaskFetchResult,
+  LiveTaskFilters,
+  ResolvedLiveTaskFilters,
+} from '../types/taskProvider';
 import { CACHE_TTL_MS } from './constants/liveTaskFeedCache';
 import { cacheKey } from './utils/cacheKey';
 import type { LiveTaskFeedResult } from './types/liveTaskFeed';
 
 /** Live task feed over the registered task providers (§1): fetches provider tasks with filters behind a TTL cache, reporting cache age/meta honestly. Read-only — never writes tasks, never invents a provider. */
 export class LiveTaskFeed {
-  private readonly cache = new TtlCache<LiveTask[]>(CACHE_TTL_MS);
+  private readonly cache = new TtlCache<LiveTaskFetchResult>(CACHE_TTL_MS);
 
   constructor(private readonly registry: TaskProviderRegistry) {}
 
@@ -30,6 +34,7 @@ export class LiveTaskFeed {
           configured: false,
           provider: provider.kind,
           label: provider.label,
+          truncated: false,
           cached: false,
           ageSeconds: 0,
           ttlSeconds: Math.round(CACHE_TTL_MS / 1000),
@@ -47,11 +52,12 @@ export class LiveTaskFeed {
     if (hit && !hit.stale) {
       return {
         ok: true,
-        tasks: hit.value,
+        tasks: hit.value.tasks,
         meta: {
           configured: true,
           provider: provider.kind,
           label: provider.label,
+          truncated: hit.value.truncated,
           cached: true,
           ageSeconds: this.cache.ageSeconds(key),
           ttlSeconds: Math.round(CACHE_TTL_MS / 1000),
@@ -60,15 +66,16 @@ export class LiveTaskFeed {
     }
 
     try {
-      const tasks = await provider.liveFetch(filters);
-      this.cache.set(key, tasks);
+      const result = await provider.liveFetch(filters);
+      this.cache.set(key, result);
       return {
         ok: true,
-        tasks,
+        tasks: result.tasks,
         meta: {
           configured: true,
           provider: provider.kind,
           label: provider.label,
+          truncated: result.truncated,
           cached: false,
           ageSeconds: 0,
           ttlSeconds: Math.round(CACHE_TTL_MS / 1000),
@@ -78,11 +85,12 @@ export class LiveTaskFeed {
       if (hit) {
         return {
           ok: true,
-          tasks: hit.value,
+          tasks: hit.value.tasks,
           meta: {
             configured: true,
             provider: provider.kind,
             label: provider.label,
+            truncated: hit.value.truncated,
             cached: true,
             stale: true,
             ageSeconds: this.cache.ageSeconds(key),

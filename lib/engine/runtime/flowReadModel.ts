@@ -2,11 +2,13 @@ import 'server-only';
 
 import { db } from '../../db/app';
 import { ArtifactRow, BranchRow, FlowRow, HookRow, NodeRow, PlanStepRow, RunRow, Task } from '../../db/rows';
-import type { FlowData, Node as FlowNode } from '@/types/flow';
+import type { FlowData, LoopIterationSummary, Node as FlowNode } from '@/types/flow';
+import { LoopIterationsSchema } from './staging/schemas/loopIteration';
 import { declarativeDef } from '../nodes/declarative';
 import { nodeRegistry } from '../nodes/registry';
 import { uiCapabilities } from '../nodes/shared/capabilities';
-import type { ChainRole, FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { ChainRole } from '../nodes/shared/types/chainRole';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 import { appLayerConfig, mergeConfigLayers, parseConfigSnapshot } from '../templates/nodeConfig';
 import { hookStore } from './hookStore';
 import { maskHookSecret } from './hookStore/utils/maskHookSecret';
@@ -18,6 +20,7 @@ import { templateStore, type TemplateGraph } from '../templates/templateStore';
 import { NotFoundError } from '../../errors';
 import { accumulateRunRow, emptyRunTokenBucket } from '../utils/runTokenRollup';
 import { ARTIFACT_KIND } from '../constants/vocabulary';
+import { clampFlowListOptions, type FlowListOptions } from './flowReadModel/constants/flowListLimits';
 import type { WaitStore } from './waits/waitStore';
 
 /** Flow list/detail read model — batched ORM reads, artifact bodies lazy-loaded via GET /api/artifacts/:id. */
@@ -119,10 +122,35 @@ export class FlowReadModel {
       }
     }
 
+    // Loop iteration budgets (T08): projected from the newest loop_iterations
+    // artifact per node, already loaded above — a corrupt blob is omitted
+    // here (feed-tolerant read), never fabricated; the runtime store stays
+    // loud on the write path.
+    const loopIterations: LoopIterationSummary[] = [];
+    for (const n of nodeRows) {
+      const ledgerArt = (artifactsByNodeId.get(n.id) ?? [])
+        .filter(a => a.kind === ARTIFACT_KIND.LOOP_ITERATIONS)
+        .sort((a, b) => b.version - a.version)[0];
+      if (!ledgerArt) continue;
+      const parsed = LoopIterationsSchema.safeParse(ledgerArt.meta);
+      if (!parsed.success) continue;
+      for (const e of parsed.data.edges) {
+        loopIterations.push({
+          from: e.from,
+          to: e.to,
+          nodeKey: n.nodeKey,
+          iteration: e.iteration,
+          cap: e.cap,
+          exceeded: e.exceeded,
+        });
+      }
+    }
+
     return {
       id: flow.id,
       name: flow.name,
       status: flow.status,
+      loopIterations,
       mrUrl: flow.mrUrl ?? undefined,
       mrIid: flow.mrIid ?? undefined,
       mrBranch: flow.mrBranch ?? undefined,
@@ -173,6 +201,8 @@ export class FlowReadModel {
             joinMode: n.joinMode,
             input: n.input,
             output: n.output,
+            startedAt: n.startedAt,
+            finishedAt: n.finishedAt,
             artifacts: (artifactsByNodeId.get(n.id) ?? []).map(toFlowArtifact),
             cost,
           };
@@ -181,9 +211,16 @@ export class FlowReadModel {
     };
   }
 
-  async list() {
+  /** Bounded, paginable flow list (T24): most-recently-updated first
+   *  (`idx_flows_updated_at`); `take` defaults/clamps per FLOW_LIST_LIMITS.
+   *  Existing callers (loaders, GET /api/flows) pass no options and get
+   *  the default first page. */
+  async list(opts?: FlowListOptions) {
+    const { take, skip } = clampFlowListOptions(opts);
     const flows = await db.prisma.flow.findMany({
-      orderBy: { updatedAt: 'desc' },
+      take,
+      skip,
+      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
       select: {
         id: true,
         taskId: true,

@@ -227,6 +227,26 @@ const FEATURE_BARREL_PATTERNS = [
   },
 ];
 
+// T36 status/event selectors (shared by the engine status block and the
+// containment-files status block below — a later flat-config
+// `no-restricted-syntax` replaces an earlier one for matching files, so the
+// raw-SQL selector must ride along everywhere except the containment files,
+// where the status-only block re-applies just these two).
+const RAW_SQL_SELECTOR =
+  'CallExpression[callee.property.name=/^\\$(queryRawUnsafe|executeRawUnsafe)$/], TaggedTemplateExpression[tag.property.name=/^\\$(queryRaw|executeRaw)$/]';
+const RAW_SQL_MESSAGE =
+  'Raw SQL outside the containment list is banned (ORM-first, AGENTS.md §0). Use the Prisma query API, or move the statement behind an allowlisted invariant site — see docs/orm-migration/README.md.';
+const STATUS_VALUES =
+  'pending|waiting|running|awaiting_approval|approved|done|failed|skipped|building|active|finished|error|cancelled|canceled|success|manual|blocked|created|preparing|waiting_for_resource|scheduled|open|resolved|resolving|wontfix|draft|superseded|queued|claimed|provisioning|destroying';
+const STATUS_LITERAL_SELECTOR = `BinaryExpression[operator=/^(===|!==)$/][left.type='MemberExpression'][left.property.name='status'][right.type='Literal'][right.value=/^(${STATUS_VALUES})$/], BinaryExpression[operator=/^(===|!==)$/][right.type='MemberExpression'][right.property.name='status'][left.type='Literal'][left.value=/^(${STATUS_VALUES})$/]`;
+const STATUS_LITERAL_MESSAGE =
+  'Raw status literal compared against `.status` (T36, AGENTS.md §2.7). Use the named constant (NODE_STATUS/RUN_STATUS/PIPELINE_STATUS/COMMENT_STATUS/PLAN_STEP_STATUS/BRANCH_STATUS/…) derived from lib/db/constants/rowStatuses.ts — see lib/engine/constants/vocabulary.ts and nodeStatus.ts.';
+const EVENT_KIND_VALUES =
+  'lifecycle|error|mr_failed|pipeline|log|assistant|thinking|tool|status|input_contract_violation|output_contract_violation|output_retry|output_exhausted|agent_reported|agent_replied|agent_reported_failure|skipped_duplicate_trigger|config_updated|effect_contract_violation|loop_cap_exceeded';
+const EVENT_KIND_LITERAL_SELECTOR = `BinaryExpression[operator=/^(===|!==)$/][left.type='MemberExpression'][left.property.name='type'][right.type='Literal'][right.value=/^(${EVENT_KIND_VALUES})$/], BinaryExpression[operator=/^(===|!==)$/][right.type='MemberExpression'][right.property.name='type'][left.type='Literal'][left.value=/^(${EVENT_KIND_VALUES})$/]`;
+const EVENT_KIND_LITERAL_MESSAGE =
+  'Raw event-kind literal compared against `.type` (T36, AGENTS.md §2.7). Use EVENT_KIND from lib/engine/constants/vocabulary.ts.';
+
 const eslintConfig = [
   {
     ignores: [
@@ -412,6 +432,25 @@ const eslintConfig = [
     },
   },
 
+  // T34 barrel ratchet (AGENTS.md §2.3): the `nodeSharedExports` facade is
+  // deleted — no file may import it (static, dynamic, or `import()` type),
+  // and no file directly under `lib/engine/nodes/shared/` may be a re-export
+  // barrel. Implemented as a devflow rule (not `import/no-restricted-paths`,
+  // which this repo does not load) alongside the `require-nodejs-runtime`
+  // rule; the mirror arch scan is
+  // tests/architecture/noNodeSharedBarrel.test.ts. Subdomain facades in
+  // shared subfolders (agent/replyEnvelope, agent/outputError) are unaffected.
+  {
+    files: ['**/*.{ts,tsx}'],
+    ignores: ['lib/eslintPolicyProbe.ts'],
+    plugins: {
+      devflow: devflowPlugin,
+    },
+    rules: {
+      'devflow/no-node-shared-barrel': 'error',
+    },
+  },
+
   // Naming convention (AGENTS.md §2.9, target-architecture §12, decision Q11).
   {
     files: ['**/*.{ts,tsx}'],
@@ -476,6 +515,43 @@ const eslintConfig = [
           message:
             'Raw client transport is banned outside hooks/api/utils/apiClient.ts (safe context: hooks/api/utils/apiClient.ts + hooks/localApiToken.ts). Use apiGet/apiPost/apiPatch/apiPut/apiDelete from hooks/api/apiClient, the useQuery/useMutation hooks in hooks/api/, or the apiFetchRaw + throwIfNotOk hatch for stream/text — see docs/query-mutation-infra-plan.md and eslint/apiClientContainment.mjs.',
         },
+      ],
+    },
+  },
+
+  // Status/event vocabulary ratchet (T36, AGENTS.md §2.7): in lib/engine, a
+  // raw status literal compared against a `.status` member (or a raw event
+  // kind against `.type`) must go through the named constants instead —
+  // `NODE_STATUS`/`RUN_STATUS`/`PIPELINE_STATUS`/`COMMENT_STATUS`/… derived
+  // from `lib/db/constants/rowStatuses.ts`, and `EVENT_KIND`. Scoped to
+  // member comparisons so unrelated string domains that happen to share a
+  // spelling (trigger `type: 'manual'`, HTTP redirects, …) are not flagged;
+  // tests/fixtures are exempt. The raw-SQL selector rides along because a
+  // later flat-config `no-restricted-syntax` replaces the earlier one
+  // (selectors/messages shared via the consts above `eslintConfig`).
+  {
+    files: ['lib/engine/**/*.ts'],
+    ignores: [...RAW_SQL_CONTAINMENT, '**/*.test.ts'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: RAW_SQL_SELECTOR, message: RAW_SQL_MESSAGE },
+        { selector: STATUS_LITERAL_SELECTOR, message: STATUS_LITERAL_MESSAGE },
+        { selector: EVENT_KIND_LITERAL_SELECTOR, message: EVENT_KIND_LITERAL_MESSAGE },
+      ],
+    },
+  },
+
+  // Containment files (raw SQL sanctioned there): the status/event ratchet
+  // still applies, the raw-SQL ban does not — this status-only block layers
+  // after the engine block above for exactly those files.
+  {
+    files: RAW_SQL_CONTAINMENT,
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        { selector: STATUS_LITERAL_SELECTOR, message: STATUS_LITERAL_MESSAGE },
+        { selector: EVENT_KIND_LITERAL_SELECTOR, message: EVENT_KIND_LITERAL_MESSAGE },
       ],
     },
   },

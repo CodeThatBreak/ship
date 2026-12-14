@@ -1,13 +1,18 @@
 import 'server-only';
 
+import type { Prisma } from '@prisma/client';
 import { db } from '../../db/app';
-import { NodeDefinition } from './shared/nodeSharedExports';
+import { NodeDefinition } from './shared/nodeDefinition';
 import { declarativeDefCache, declarativeKindRegistry, type DeclarativeRow } from './declarativeRegistry';
 import { DeclarativeRowSchema } from './schemas/declarativeRow';
 
 export type { DeclarativeRow } from './declarativeRegistry';
 
-const loadRow = async (defKey: string): Promise<DeclarativeRow | undefined> => {
+const loadRow = async (
+  defKey: string,
+  tx?: Prisma.TransactionClient
+): Promise<DeclarativeRow | undefined> => {
+  const client = tx ?? db.prisma;
   const decode = (r: Record<string, unknown> | undefined): DeclarativeRow | undefined => {
     if (!r) return undefined;
     let row = r;
@@ -21,12 +26,12 @@ const loadRow = async (defKey: string): Promise<DeclarativeRow | undefined> => {
     const parsed = DeclarativeRowSchema.safeParse(row);
     return parsed.success ? parsed.data : undefined;
   };
-  const byId = await db.prisma.nodeTemplate.findUnique({
+  const byId = await client.nodeTemplate.findUnique({
     where: { id: defKey },
     select: { id: true, name: true, description: true, kind: true, config: true },
   });
   if (byId) return decode(byId as Record<string, unknown>);
-  const byKey = await db.prisma.nodeTemplate.findFirst({
+  const byKey = await client.nodeTemplate.findFirst({
     where: { key: defKey, isBuiltin: false },
     select: { id: true, name: true, description: true, kind: true, config: true },
   });
@@ -40,13 +45,14 @@ export const instantiateDeclarative = (
 
 export const declarativeDef = async (
   defKey: string,
-  inst?: string
+  inst?: string,
+  tx?: Prisma.TransactionClient
 ): Promise<NodeDefinition<unknown, Record<string, unknown>> | undefined> => {
   const ck = declarativeDefCache.cacheKey(defKey, inst);
   const hit = declarativeDefCache.get(ck);
   if (hit) return hit;
 
-  const row = await loadRow(defKey);
+  const row = await loadRow(defKey, tx);
   if (!row) return undefined;
   const def = instantiateDeclarative(row, inst);
   if (!def) return undefined;

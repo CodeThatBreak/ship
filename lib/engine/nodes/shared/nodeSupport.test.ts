@@ -15,6 +15,7 @@ beforeAll(resetTestDatabase);
 const { NodeSupport } = await import('./nodeSupport');
 const { engineParts } = await import('@/lib/composition/container');
 const { ConflictError, ValidationError } = await import('../../../errors');
+const { RunSupersededError } = await import('../../errors/runSupersededError');
 
 const now = () => new Date().toISOString();
 
@@ -71,6 +72,37 @@ describe('NodeSupport — plan artifact ordering (CR-270)', () => {
     const all = await support.artifactsOfKind(flowId, 'plan', { nodeType: 'plan' });
     expect(all.map(a => a.version)).toEqual([3, 2, 1]);
   });
+
+  it('nodeId scoping isolates two instances of the same kind (T10)', async () => {
+    const flowId = 'flw_art_scope';
+    const nodeA = await seedPlanNode(flowId);
+    const nodeB = 'node_flw_art_scope_b';
+    await testRun(
+      `INSERT INTO nodes (id, flow_id, node_key, type, status, created_at, updated_at) VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+      nodeB,
+      flowId,
+      'plan_b',
+      'plan',
+      'awaiting_approval',
+      now(),
+      now()
+    );
+
+    await support.saveArtifact(nodeA, flowId, 'plan', '# A v1', { steps: [] });
+    await support.saveArtifact(nodeB, flowId, 'plan', '# B v1', { steps: [] });
+    await support.saveArtifact(nodeB, flowId, 'plan', '# B v2', { steps: [] });
+
+    // versions are per (nodeId, kind): B's second save does not touch A's row
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeA }))?.content).toBe('# A v1');
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeA }))?.version).toBe(1);
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeB }))?.content).toBe('# B v2');
+    expect((await support.latestArtifact(flowId, 'plan', { nodeId: nodeB }))?.version).toBe(2);
+    expect(await support.latestArtifact(flowId, 'plan', { nodeId: 'node_absent' })).toBeNull();
+    expect((await support.artifactsOfKind(flowId, 'plan', { nodeId: nodeB })).map(a => a.content)).toEqual([
+      '# B v2',
+      '# B v1',
+    ]);
+  });
 });
 
 describe('NodeSupport — startup run rows', () => {
@@ -101,6 +133,71 @@ describe('NodeSupport — startup run rows', () => {
     );
     expect(upgraded).toMatchObject({ agent_ref: 'agt_real', run_ref: 'run_real' });
     expect(await support.lastAgentId(nodeId)).toBe('agt_real');
+  });
+
+  it('a superseded run’s persistRun/registerStartupRun never closes the successor’s rows (T05)', async () => {
+    const flowId = 'flw_startup_supersede';
+    const nodeId = await seedPlanNode(flowId);
+    await testRun(`UPDATE nodes SET status='pending', attempt_id=NULL WHERE id=$1`, nodeId);
+    const first = await engineParts.transitions.claim(flowId, 'plan', 'runFromPending');
+    await support.registerStartupRun(flowId, nodeId, first.attemptId, 'tok_first');
+    // cancel + retry: the successor attempt registers its own placeholder
+    await engineParts.transitions.apply(flowId, 'plan', 'cancel');
+    const second = await engineParts.transitions.claim(flowId, 'plan', 'retry');
+    await support.registerStartupRun(flowId, nodeId, second.attemptId, 'tok_second');
+
+    // the superseded run finishes starting late…
+    await expect(support.registerStartupRun(flowId, nodeId, first.attemptId)).rejects.toThrow(RunSupersededError);
+    // …and its run-row upgrade is refused the same way
+    await expect(
+      support.persistRun(flowId, nodeId, 'agt_stale', 'run_stale', 'tok_first', first.attemptId)
+    ).rejects.toThrow(RunSupersededError);
+
+    // the successor's placeholder survived both late writes, still running
+    const rows = await testAll<{ run_ref: string; status: string; api_token: string | null }>(
+      `SELECT run_ref, status, api_token FROM runs WHERE node_id=$1 AND status='running'`,
+      nodeId
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ run_ref: second.attemptId, status: 'running', api_token: 'tok_second' });
+
+    // the successor's own upgrade still lands
+    const runRowId = await support.persistRun(flowId, nodeId, 'agt_real', 'run_real2', 'tok_second', second.attemptId);
+    expect(runRowId).toBeTruthy();
+    expect(await support.lastAgentId(nodeId)).toBe('agt_real');
+  });
+
+  it('concurrent register+persist of one attempt leave exactly one running row (T25)', async () => {
+    const flowId = 'flw_startup_concurrent';
+    const nodeId = await seedPlanNode(flowId);
+    await testRun(`UPDATE nodes SET status='running', attempt_id='att_conc' WHERE id=$1`, nodeId);
+
+    await Promise.all([
+      support.registerStartupRun(flowId, nodeId, 'att_conc', 'tok_conc'),
+      support.registerStartupRun(flowId, nodeId, 'att_conc', 'tok_conc'),
+      support.registerStartupRun(flowId, nodeId, 'att_conc', 'tok_conc'),
+    ]);
+    const placeholders = await testAll<{ run_ref: string }>(
+      `SELECT run_ref FROM runs WHERE node_id=$1 AND status='running'`,
+      nodeId
+    );
+    expect(placeholders).toEqual([{ run_ref: 'att_conc' }]);
+
+    const ids = await Promise.all([
+      support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc'),
+      support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc'),
+      support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc'),
+    ]);
+    expect(new Set(ids).size).toBe(1);
+
+    const rows = await testAll<{ run_ref: string; status: string }>(
+      `SELECT run_ref, status FROM runs WHERE node_id=$1 AND status='running'`,
+      nodeId
+    );
+    expect(rows).toEqual([{ run_ref: 'run_conc', status: 'running' }]);
+
+    // an idempotent re-persist of the same run returns the same row
+    expect(await support.persistRun(flowId, nodeId, 'agt_conc', 'run_conc', 'tok_conc', 'att_conc')).toBe(ids[0]);
   });
 });
 

@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { getDb } from '../../db/dbAccess';
+import type { QueryExecutor } from '../../db/database';
 import { settingUnknownRecord } from '../../schemas/settingValues';
 import { SETTING_SOURCES, type SettingSource } from './schemas/mcpSources';
 
@@ -73,9 +74,14 @@ export interface ConfigField {
  * The app-settings layer: `settings["node_config.<defKey>"]` wins. Template
  * and per-flow configs sit above this layer in the merge order.
  */
-export async function appLayerConfig(defKey: string): Promise<Record<string, unknown>> {
+export async function appLayerConfig(
+  defKey: string,
+  tx?: QueryExecutor
+): Promise<Record<string, unknown>> {
   const out: Record<string, unknown> = {};
-  const stored = await getDb().getSetting(`node_config.${defKey}`, settingUnknownRecord.nullable(), null);
+  // `tx` joins the caller's transaction: a pool read inside an interactive tx
+  // would hold one pooled connection while waiting for another (T26/DF-02).
+  const stored = await getDb().getSetting(`node_config.${defKey}`, settingUnknownRecord.nullable(), null, tx);
   if (stored && typeof stored === 'object') Object.assign(out, stored);
   return out;
 }
@@ -104,9 +110,10 @@ export function mergeConfigLayers(...layers: (Record<string, unknown> | null | u
 export async function bakeNodeConfig(
   defKey: string,
   defDefaults: Record<string, unknown>,
-  templateConfig: unknown
+  templateConfig: unknown,
+  tx?: QueryExecutor
 ): Promise<string> {
-  const merged = mergeConfigLayers(defDefaults, await appLayerConfig(defKey), normalize(templateConfig));
+  const merged = mergeConfigLayers(defDefaults, await appLayerConfig(defKey, tx), normalize(templateConfig));
   return JSON.stringify(merged);
 }
 

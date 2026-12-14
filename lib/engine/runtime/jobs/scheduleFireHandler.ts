@@ -42,7 +42,7 @@ export class ScheduleFireHandler {
         where: { id: templateId },
         data: { scheduleNextAt: new Date(nextAt) },
       });
-      await this.jobs.complete(job.id, tx);
+      await this.jobs.complete(job.id, job.attempts, tx);
     });
   }
 }

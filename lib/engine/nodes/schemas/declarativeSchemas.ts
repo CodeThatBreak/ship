@@ -10,10 +10,19 @@ import {
   AGENT_OUTPUT_FORMAT,
   AGENT_OUTPUT_FORMATS,
   DECISION_SOURCES,
+  DECISION_RESERVED_OUTPUT_KEYS,
   HTTP_METHODS,
+  HTTP_TIMEOUT_MS_DEFAULT,
+  HTTP_TIMEOUT_MS_MAX,
   SCRIPT_RUNTIMES,
+  VERIFY_MODE,
+  VERIFY_MODES,
 } from '../../constants/declarative';
 import { AGENT_TOOL, AGENT_TOOL_NAMES } from '../../agentTools/constants/agentTools';
+import {
+  SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT,
+  SANDBOX_TIMEOUT_MS_DEFAULT,
+} from '../../runtime/sandboxes/constants/sandboxLimits';
 
 /** Closed value sets live in `constants/declarative.ts`; re-exported here so
  *  this module's public surface is unchanged. */
@@ -24,9 +33,13 @@ export {
   AGENT_OUTPUT_FORMATS,
   DECISION_SOURCES,
   HTTP_METHODS,
+  HTTP_TIMEOUT_MS_DEFAULT,
+  HTTP_TIMEOUT_MS_MAX,
   SCRIPT_RUNTIMES,
+  VERIFY_MODE,
+  VERIFY_MODES,
 } from '../../constants/declarative';
-export type { AgentMode, AgentOutputFormat } from '../../constants/declarative';
+export type { AgentMode, AgentOutputFormat, VerifyMode } from '../../constants/declarative';
 
 /**
  * The declarative effects map (task 10, design §4.2): what the engine should
@@ -145,7 +158,35 @@ export const DecisionDefSchema = z.object({
   effects: DeclarativeEffectsSchema,
   /** the declared fact needs (task 14) — see AgentDefSchema.needs */
   needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
-});
+})
+  .superRefine((val, ctx) => {
+    // T21: choice labels are edge labels — a duplicate would activate both
+    // outgoing edges for one pick, so reject it at save time.
+    const seen = new Set<string>();
+    val.choices.forEach((choice, i) => {
+      if (seen.has(choice.label)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['choices', i, 'label'],
+          message: `duplicate choice label "${choice.label}"`,
+        });
+      }
+      seen.add(choice.label);
+    });
+    // T21: `pass` fields merge beside the contract's own chosen/rationale —
+    // a colliding key (trimmed, the form evalPass publishes) would be
+    // silently overwritten, so reject reserved keys at save time.
+    for (const field of Object.keys(val.pass ?? {})) {
+      const key = field.trim();
+      if ((DECISION_RESERVED_OUTPUT_KEYS as readonly string[]).includes(key)) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['pass', field],
+          message: `"${key}" is reserved by the decision output contract and cannot be used as a pass key`,
+        });
+      }
+    }
+  });
 export type DecisionDef = z.infer<typeof DecisionDefSchema>;
 
 export const HttpDefSchema = z.object({
@@ -155,7 +196,19 @@ export const HttpDefSchema = z.object({
   headers: z.record(z.string(), z.string()).default({}),
   /** request body as text ({{...}} interpolated); typed by the Content-Type header */
   body: z.string().nullable().default(null),
-  timeout_ms: z.number().nonnegative().default(30_000),
+  /**
+   * The flow secrets this node's templates may interpolate as
+   * `{{secrets.NAME}}` (T20, mirroring the agent kind's `secret_refs`):
+   * resolved through the SecretStore at run start, scoped to exactly this
+   * list. A `{{secrets.NAME}}` ref not declared here fails the run loudly
+   * (no silent empty render, no access to undeclared secrets); a declared
+   * ref with no configured value fails loudly too. Default `[]` = no
+   * secret may be referenced — existing templates that interpolate secrets
+   * without declaring them now fail until they declare the ref.
+   */
+  secret_refs: z.array(z.string()).default([]),
+  /** overall wall-clock budget across all redirect hops + body reads (T20) */
+  timeout_ms: z.number().nonnegative().max(HTTP_TIMEOUT_MS_MAX).default(HTTP_TIMEOUT_MS_DEFAULT),
   /** optional JSONata over the response {status, ok, body, headers} — must yield an object */
   response_map: z.string().nullable().default(null),
   /** the declarative effects map (task 10) — see DeclarativeEffectsSchema */
@@ -184,3 +237,47 @@ export const ScriptDefSchema = z.looseObject({
   needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
 });
 export type ScriptDef = z.infer<typeof ScriptDefSchema>;
+
+export const VerifyDefSchema = z.looseObject({
+  /** how the verdict is produced: command = verify_command inside the sandbox
+   *  (exit code + $DEVFLOW_OUTPUT); agent = a verification agent run with the
+   *  sandbox tools — verify_command is ignored */
+  verify_mode: z.enum(VERIFY_MODES).default(VERIFY_MODE.COMMAND),
+  /** agent mode: the verification agent run's model (null = the flow/default
+   *  model resolution — the same chain the fix runs use) */
+  verify_model: z.string().nullable().default(null),
+  /** agent mode: the verification agent's prompt body — the template author's
+   *  verification brief (what to verify, how strict). Empty = the default
+   *  verify_agent template body. Rendered through the prompt library's
+   *  registry vocabulary (PROMPT_BODY_KEYS). */
+  verify_prompt_body: z.string().default(''),
+  /** docker image the repo runs in, e.g. "node:22" */
+  image: z.string().min(1).default('node:22'),
+  /** deps install run inside the container BEFORE the app (empty = skip) */
+  install_command: z.string().default(''),
+  /** how the app starts inside the container, in /workspace (the flow worktree) */
+  run_command: z.string().min(1).default('npm run dev'),
+  /** container port the app listens on */
+  app_port: z.number().int().min(1).max(65535).default(3000),
+  /** path polled until it answers 2xx/3xx */
+  health_path: z.string().default('/'),
+  /** how long the app may take to become healthy */
+  health_timeout_ms: z.number().int().positive().default(SANDBOX_HEALTH_TIMEOUT_MS_DEFAULT),
+  /** the verification command — the author's logic, run inside the container */
+  verify_command: z.string().default(''),
+  /** overall node deadline (provisioning + health + verify) */
+  timeout_ms: z.number().int().positive().default(SANDBOX_TIMEOUT_MS_DEFAULT),
+  /** env var NAMES passed into the container from the server env (allowlist, same rule as script env) */
+  env: z.array(z.string()).default([]),
+  /** JSON Schema the verify report must satisfy (validates the `report` output
+   *  field in both modes — command: the $DEVFLOW_OUTPUT report; agent: the
+   *  verdict's report field) */
+  output_schema: z.unknown().optional().default(null),
+  /** bounded fix-agent budget on failure (0 = watch mode: record and advance) */
+  max_fix_attempts: z.number().int().min(0).max(5).default(0),
+  /** the declarative effects map (task 10) — see DeclarativeEffectsSchema */
+  effects: DeclarativeEffectsSchema,
+  /** the declared fact needs (task 14) — see AgentDefSchema.needs */
+  needs: z.array(z.enum(NEEDABLE_FACTS)).default([]),
+});
+export type VerifyDef = z.infer<typeof VerifyDefSchema>;

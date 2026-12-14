@@ -21,7 +21,7 @@ const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars
 const { prompts } = await import('../../../prompts/promptLibrary');
 import type { PlanInput } from './schema';
 import type { NodeRow } from '../../../../db/rows';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { PlanContextBlocks } from './planContext';
 
 const nodeWith = (agentId: string | null) => ({ agentId }) as unknown as NodeRow;

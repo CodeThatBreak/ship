@@ -44,7 +44,9 @@ export const TRANSITION_TABLE = {
     to: [NODE_STATUS.RUNNING],
     actor: 'effect',
   },
-  /** Manual panel re-run of a post-MR chain stage (pipeline gate / review). */
+  /** Manual panel re-run of a post-MR chain stage (pipeline gate / review),
+   *  and the generic done-node panel re-run door (`runNodeManual` claims a
+   *  done node through here — e.g. the verify panel's Redeploy). */
   manualStage: {
     from: [NODE_STATUS.PENDING, NODE_STATUS.FAILED, NODE_STATUS.DONE],
     to: [NODE_STATUS.RUNNING],
@@ -117,7 +119,10 @@ export const TRANSITION_TABLE = {
     actor: 'effect',
   },
   // ── failures ─────────────────────────────────────────────────────────────
-  /** A stage's fire-and-forget run errored (bg catch / stage catch). */
+  /** A stage's fire-and-forget run errored (bg catch / stage catch). T05:
+   *  stays declared, but node-code callers (BgRunner, StageRunner) always
+   *  fire it attempt-fenced with the run's held token — a superseded run's
+   *  late failure maps to `RunSupersededError`, never a successor fail. */
   stageError: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'system' },
   /** Step 08 (Invariant 10): the running agent reported its own failure
    *  (`report_failure` through the agent-tools endpoint, capability-gated by
@@ -130,10 +135,25 @@ export const TRANSITION_TABLE = {
     to: [NODE_STATUS.FAILED],
     actor: 'user',
   },
+  /** Manual Mark-finished forced terminal for an approved node (T09): an
+   *  `approved` node already passed its gate, so closing the flow lands it
+   *  on the success terminal `done` instead of stranding it in a blocking
+   *  status the heal pass would re-open the flow over. Finish-only — the
+   *  generic `cancel` transition deliberately does NOT span `approved`. */
+  finishApproved: { from: [NODE_STATUS.APPROVED], to: [NODE_STATUS.DONE], actor: 'user' },
   /** Reconciler: an orphaned run with nothing recoverable. */
   orphanFail: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'reconcile' },
   /** Reconciler: recovery declined — fail so the user can retry. */
   recoverDeclined: { from: [NODE_STATUS.RUNNING], to: [NODE_STATUS.FAILED], actor: 'reconcile' },
+  /** Loop iteration cap spent (T08, TR-07): the success-terminal source of a
+   *  loop edge whose budget is exhausted fails deterministically (its cycle
+   *  did not converge) instead of re-entering forever. The StageRunner emits
+   *  the typed `loop_cap_exceeded` event beside this transition. */
+  loopCapExceeded: {
+    from: [NODE_STATUS.DONE, NODE_STATUS.APPROVED],
+    to: [NODE_STATUS.FAILED],
+    actor: 'system',
+  },
 
   // ── resets ───────────────────────────────────────────────────────────────
   /** Loop re-entry: a success terminal or prior skip resets to pending. */

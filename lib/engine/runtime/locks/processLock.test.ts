@@ -12,6 +12,7 @@ assignTestDatabase();
 const { db } = await import('../../../db/app');
 const { ProcessLock } = await import('./processLock');
 const { writerLockHeld } = await import('./utils/writerLockStatus');
+const { PROCESS_LOCK_KEY } = await import('./constants/processLockKey');
 
 beforeAll(resetTestDatabase);
 
@@ -37,6 +38,51 @@ describe('ProcessLock exclusivity', () => {
     expect(await contender.acquire()).toBe(true);
     await contender.release();
   });
+});
+
+describe('lock connection loss (T02)', () => {
+  it('killing the lock connection clears held, fires onLost exactly once, and allows re-acquire', async () => {
+    let lostCalls = 0;
+    const lock = new ProcessLock({
+      onLost: () => {
+        lostCalls++;
+      },
+    });
+    expect(await lock.acquire()).toBe(true);
+    expect(await lock.verifyHeld()).toBe(true);
+    expect(await writerLockHeld(db.prisma)).toBe(true);
+
+    // kill the dedicated lock session server-side, as a crashed/terminated
+    // Postgres connection would appear to the worker
+    const row = await testGet<{ pid: number }>(
+      `SELECT pid FROM pg_locks
+       WHERE locktype='advisory' AND classid=0 AND objid=$1 AND granted=true`,
+      PROCESS_LOCK_KEY
+    );
+    expect(row?.pid).toBeTypeOf('number');
+    await testGet(`SELECT pg_terminate_backend($1) AS terminated`, row?.pid);
+
+    // the error/end handlers must clear the stale `held` belief promptly
+    const deadline = Date.now() + 5_000;
+    while (lock.held && Date.now() < deadline) {
+      await new Promise(resolve => setTimeout(resolve, 25));
+    }
+    expect(lock.held).toBe(false);
+    expect(lock.since).toBeNull();
+    expect(lostCalls).toBe(1);
+    expect(await lock.verifyHeld()).toBe(false);
+    expect(await writerLockHeld(db.prisma)).toBe(false);
+
+    // an intentional release after loss is a no-op — onLost must not fire again
+    await lock.release();
+    expect(lostCalls).toBe(1);
+
+    // re-acquire (the worker's retry path) works and verifies again
+    expect(await lock.acquire()).toBe(true);
+    expect(await lock.verifyHeld()).toBe(true);
+    await lock.release();
+    expect(lostCalls).toBe(1);
+  }, 15_000);
 });
 
 describe('poller refuses to tick without the lock', () => {

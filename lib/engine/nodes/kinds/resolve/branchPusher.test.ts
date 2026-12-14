@@ -9,13 +9,15 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { localGit } from '../../../../git/local/localGit';
+import { REMOTE_BRANCH_PROBE } from '../../../../git/local/types/index';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { BranchPusher } from './branchPusher';
 import type { BranchPushParams } from './types/branchPush';
 import { PUSH_FAILURE_CLASSES } from '../mergeRequest/utils/classifyPushFailure';
 import { remoteBranchGoneNote } from './utils/finishNotes';
 
-import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { NodeSupport } from '../../shared/nodeSupport';
 
@@ -49,7 +51,7 @@ const makePusher = (): {
     },
   } as unknown as AgentRunner;
   const ctxHelper = { localPath: () => '/repo/checkout' } as unknown as FlowContextHelper;
-  const probe = vi.spyOn(localGit, 'remoteBranchExists').mockResolvedValue(true);
+  const probe = vi.spyOn(localGit, 'probeRemoteBranch').mockResolvedValue({ kind: REMOTE_BRANCH_PROBE.EXISTS });
   return { pusher: new BranchPusher(support, runner, ctxHelper), emitted, repairs, probe };
 };
 
@@ -193,7 +195,7 @@ describe('BranchPusher.pushLocalBranch', () => {
 
   it('F-R12: a deleted remote branch skips the push entirely — the ref is never re-created', async () => {
     const { pusher, emitted, probe } = makePusher();
-    probe.mockResolvedValue(false);
+    probe.mockResolvedValue({ kind: REMOTE_BRANCH_PROBE.ABSENT });
     const pushSpy = vi.spyOn(localGit, 'pushBranch');
 
     const result = await pusher.pushLocalBranch(ctx, params());
@@ -219,7 +221,9 @@ describe('BranchPusher.pushLocalBranch', () => {
   it('F-R12: the probe also guards the post-repair re-push — the deleted remote becomes a degrade, not a terminal', async () => {
     const { pusher, repairs, probe } = makePusher();
     // the first push is allowed (hook rejects it); the re-push probe finds the branch gone
-    probe.mockResolvedValueOnce(true).mockResolvedValueOnce(false);
+    probe
+      .mockResolvedValueOnce({ kind: REMOTE_BRANCH_PROBE.EXISTS })
+      .mockResolvedValueOnce({ kind: REMOTE_BRANCH_PROBE.ABSENT });
     vi.spyOn(localGit, 'pushBranch').mockRejectedValue(new Error(HOOK));
 
     const result = await pusher.pushLocalBranch(ctx, params());
@@ -230,5 +234,29 @@ describe('BranchPusher.pushLocalBranch', () => {
     expect(result.pushed).toBe(false);
     expect(result.terminalReason).toBeNull();
     expect(result.reason).toContain('is gone from origin');
+  });
+
+  it('T18: a failed probe fetch is infra, never "the remote branch is gone" — push skipped this cycle, no repair turn', async () => {
+    const { pusher, emitted, repairs, probe } = makePusher();
+    probe.mockResolvedValue({
+      kind: REMOTE_BRANCH_PROBE.FETCH_FAILED,
+      detail: 'ssh: connect to host gitlab.example port 22: No route to host',
+    });
+    const pushSpy = vi.spyOn(localGit, 'pushBranch');
+
+    const result = await pusher.pushLocalBranch(ctx, params());
+
+    expect(pushSpy).not.toHaveBeenCalled();
+    expect(result.pushed).toBe(false);
+    expect(result.terminalReason).toBeNull();
+    expect(result.reason).toContain('could not verify remote branch feature/x (fetch failed:');
+    expect(result.reason).toContain('No route to host');
+    expect(result.reason).not.toContain('is gone from origin');
+    expect(repairs.labels).toEqual([]);
+    expect(
+      emitted.some(e => e.kind === EVENT_KIND.ERROR && e.message.includes('could not verify remote branch'))
+    ).toBe(true);
+    // and the gone-report is absent from every event
+    expect(emitted.some(e => e.message.includes('is gone from origin'))).toBe(false);
   });
 });

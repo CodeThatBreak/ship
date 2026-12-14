@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { FlowCtx, NodeDefinition } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import type { NodeDefinition } from '../../nodes/shared/nodeDefinition';
 import type { TransitionKey } from '../../runtime/transitions/types/transitions';
 import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';
 import type { EffectCtx, EffectLifecycle } from '../../runtime/effects/types/nodeEffects';
@@ -28,8 +29,11 @@ export interface ApprovalHost {
     source: TriggerSource;
     key: TransitionKey;
   }): Promise<TriggerResult>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   advanceFrom(flowId: string, fromKey: string): Promise<void>;
+  /** the raw (unjournaled) edge walk — the approval release's journaled
+   *  dispatch runs it under the advance intent's claim (T06) */
+  advanceEdges(flowId: string, fromKey: string): Promise<void>;
   /** the effect registry's dispatch door (step 07, Invariant 8) — the
    *  generic approval path consults the registered effects on a won approve;
    *  `true` = an effect claimed the follow-on (it advances the edges itself) */

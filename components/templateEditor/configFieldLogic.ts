@@ -24,11 +24,39 @@ export interface ConfigFieldDef {
 }
 
 /** config fields authored with the rich prompt editor ("@" variable popover)
- *  — `question` is the decision agent's prompt */
-export const promptEditorKeys = new Set(['prompt', 'prompt_body', 'fix_prompt_body', 'question']);
+ *  — `question` is the decision agent's prompt, `verify_prompt_body` the
+ *  verify node's verification brief */
+export const promptEditorKeys = new Set([
+  'prompt',
+  'prompt_body',
+  'fix_prompt_body',
+  'question',
+  'verify_prompt_body',
+]);
 
 /** config knobs that carry {{...}} template refs — they get the "Variables ▾" picker */
-export const freeTextFields = new Set(['prompt', 'prompt_body', 'fix_prompt_body', 'model', 'url', 'body', 'question']);
+export const freeTextFields = new Set([
+  'prompt',
+  'prompt_body',
+  'fix_prompt_body',
+  'question',
+  'verify_prompt_body',
+  'model',
+  'url',
+  'body',
+]);
+
+/**
+ * The verify knobs the current `verify_mode` makes irrelevant — the config
+ * forms hide them (the decision question's source-gating pattern). Agent mode
+ * ignores `verify_command` (the verdict comes from the verification agent);
+ * command mode has no verification agent, so the model and brief don't apply.
+ * `output_schema` governs the `report` in BOTH modes and never hides.
+ */
+export const verifyModeHiddenFields = (verifyMode: string): ReadonlySet<string> => {
+  if (verifyMode === 'agent') return new Set(['verify_command']);
+  return new Set(['verify_model', 'verify_prompt_body']);
+};
 
 /** The one node-config key listing the run-data block ids the node omits
  *  from its prompt (run-data-selection.md §3.1) — the same generic key on

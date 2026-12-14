@@ -1,5 +1,9 @@
 import 'server-only';
 
+import { moduleLogger } from './logging/logger';
+
+const logger = moduleLogger('api');
+
 export const ERROR_CODE = {
   INVALID_INPUT: 'invalid_input',
   NOT_FOUND: 'not_found',
@@ -70,6 +74,6 @@ export const toErrorResponse = (e: unknown): Response => {
   if (e instanceof DomainError) {
     return Response.json({ error: e.message, code: e.code }, { status: e.status });
   }
-  console.error('[api] unhandled error', e);
+  logger.error({ err: e }, 'unhandled error');
   return Response.json({ error: 'Internal error' }, { status: 500 });
 };

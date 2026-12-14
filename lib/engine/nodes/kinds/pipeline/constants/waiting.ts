@@ -25,6 +25,15 @@ export const FIX_PIPELINE_GRACE_MS = 2 * 60_000;
  *  restart-resume source of truth — step 05, Invariant 9). */
 export const GATE_PROGRESS_ARTIFACT = 'gate_progress';
 
+/**
+ * Recovery bound (T16): `PipelineNode.recover()` drives at most this many
+ * wait-loop polls inline — one immediate check. A gate still waiting after
+ * the bound returns `manual` (the node fails fenced and a user retry
+ * re-claims it as a fresh episode) instead of blocking the reconciler pass
+ * for the remaining gate timeout.
+ */
+export const GATE_RECOVERY_MAX_POLLS = 1;
+
 /** Prompt template used for fix runs (kept as a customizable template in settings). */
 export const FIX_PROMPT_KEY = 'pipeline_fix';
 

@@ -3,7 +3,8 @@ import 'server-only';
 import { untrustedData } from '../../../prompts/untrustedData';
 import type { PromptVars } from '../../../prompts/vars/promptVars';
 import { planSteps } from '../../../runtime/planStepStore';
-import type { FlowContextHelper, FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { BuildRunSupport } from './buildRunSupport';
 
 /**
@@ -47,9 +48,9 @@ const checklistBlock = async (flowId: string): Promise<string> => {
         `Work through these steps (ids in brackets):`,
         checklistRows,
         ``,
-        `When you finish, report the ids of the steps you fully completed. Prefer the claim_checklist_progress API (see Tools available); the prose fence is also accepted as a fallback:`,
+        `When you finish, report the ids of the steps you fully completed, and any step you could not complete under "blocked" — every step above must appear in one of the two lists. Prefer the claim_checklist_progress API (see Tools available); the prose fence is also accepted as a fallback:`,
         `\`\`\`json build-progress`,
-        `{"completed":["s1","s2"]}`,
+        `{"completed":["s1","s2"],"blocked":[]}`,
         `\`\`\``,
       ].join('\n')
     : '';

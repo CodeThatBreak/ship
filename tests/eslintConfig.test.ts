@@ -4,6 +4,7 @@ import { requireNodejsRuntimeRule } from '../eslint/rules/devflowPlugin.mjs';
 import { FROZEN_PHASE0_OFFENDERS } from '../eslint/frozenPhase0Offenders.mjs';
 import { ESLint } from 'eslint';
 import path from 'node:path';
+import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -65,6 +66,45 @@ describe('eslint config enforcement', () => {
     });
     const messages = results.flatMap(r => r.messages);
     expect(messages.filter(m => m.ruleId === 'no-restricted-imports')).toEqual([]);
+  }, 30_000);
+
+  // The lib/** TS parser runs under the project service, which rejects
+  // virtual (lintText) files not in tsconfig — so the T36 probes are real
+  // temp files under lib/engine, linted then removed.
+  const lintEngineProbe = async (fileName: string, code: string) => {
+    const eslint = new ESLint({ cwd: repoRoot, ignore: false });
+    const probePath = path.join(repoRoot, 'lib/engine', fileName);
+    fs.writeFileSync(probePath, code);
+    try {
+      const results = await eslint.lintFiles([probePath]);
+      return results.flatMap(r => r.messages);
+    } finally {
+      fs.rmSync(probePath, { force: true });
+    }
+  };
+
+  it('blocks raw status literals compared against .status in lib/engine (T36)', async () => {
+    const messages = await lintEngineProbe(
+      'probeStatusLiteral.ts',
+      "export const probe = (node: { status: string }): boolean => node.status === 'pending';\n"
+    );
+    expect(messages.some(m => m.ruleId === 'no-restricted-syntax' && m.severity === 2)).toBe(true);
+    expect(messages.some(m => m.fatal)).toBe(false);
+  }, 30_000);
+
+  it('allows named status constants and raw literals in tests (T36)', async () => {
+    const ok = await lintEngineProbe(
+      'probeStatusConstant.ts',
+      "import { NODE_STATUS } from './constants/nodeStatus';\nexport const probe = (node: { status: string }): boolean => node.status === NODE_STATUS.PENDING;\n"
+    );
+    expect(ok.filter(m => m.ruleId === 'no-restricted-syntax')).toEqual([]);
+    expect(ok.some(m => m.fatal)).toBe(false);
+    const testFile = await lintEngineProbe(
+      'probeStatusLiteral.test.ts',
+      "export const probe = (node: { status: string }): boolean => node.status === 'pending';\n"
+    );
+    expect(testFile.filter(m => m.ruleId === 'no-restricted-syntax')).toEqual([]);
+    expect(testFile.some(m => m.fatal)).toBe(false);
   }, 30_000);
 
   it('blocks bare feature barrel imports', async () => {

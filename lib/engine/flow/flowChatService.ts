@@ -71,7 +71,8 @@ export class FlowChatService {
       if (!wasSuccess && isNodeTerminalSuccess((await this.host.nodeStatus(flowId, nodeKey)) ?? '')) {
         await this.host.postTerminal(flowId, nodeKey);
       }
-    });
+      // T05: the claim's token fences this run's stageError on failure
+    }, result.attemptId);
     return result;
   }
 }

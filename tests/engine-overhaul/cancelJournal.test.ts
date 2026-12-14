@@ -48,7 +48,10 @@ const placeRunningWithRun = async (flowId: string, nodeKey: string): Promise<str
   await harness.setNodeForFixture(flowId, nodeKey, 'running');
   const node = await testGet<{ id: string }>(`SELECT id FROM nodes WHERE flow_id=$1 AND node_key=$2`, flowId, nodeKey);
   if (!node) throw new Error(`fixture: no node row for ${nodeKey}`);
-  const runRef = `run_cancel_${node.id.slice(-6)}`;
+  // T25: run_ref is unique (one row per run) — each placement is a NEW agent
+  // run (a retry leg mints a fresh run id in production), so the ref must be
+  // fresh per call, not derived from the node alone.
+  const runRef = `run_cancel_${node.id.slice(-6)}_${db.uid('')}`;
   await testRun(
     `INSERT INTO runs (id, flow_id, node_id, agent_ref, run_ref, status, created_at, updated_at)
      VALUES ($1,$2,$3,$4,$5,'running',$6,$7)`,
@@ -96,7 +99,7 @@ describe('cancel journal (step 06 task 4)', () => {
     // with the SAME handler the inline path would run
     await testRun(`UPDATE jobs SET lease_until = now() - interval '1 second' WHERE id=$1`, jobId);
     const processed = await jobs.sweepDue({
-      [JOB_KIND.CANCEL]: job => new CancelHandler(jobs).handle(job),
+      [JOB_KIND.CANCEL]: job => new CancelHandler().handle(job),
     });
     expect(processed).toBe(1);
 
@@ -136,6 +139,38 @@ describe('cancel journal (step 06 task 4)', () => {
     await flowEngine.cancelNode(flowId, buildKey);
     expect(await harness.nodeStatus(flowId, buildKey)).toBe('failed');
     expect(agent.wasCancelled(runRef2)).toBe(true);
+  }, 15_000);
+
+  test('a no-op cancel frees its key, so a later cancel enqueues and runs (T04)', async () => {
+    const flowId = await harness.seedSdlcFlow();
+    const buildKey = await flowEngine.keyOfRole(flowId, NODE_KEYS.BUILD);
+    if (!buildKey) throw new Error('expected a build node');
+    // `approved` is outside the cancel from-set — the finish cascade's
+    // journal shape for a held node the handler can only no-op
+    await harness.setNodeForFixture(flowId, buildKey, 'approved');
+
+    const jobs = new JobQueue();
+    const { id: jobId } = await jobs.enqueue({
+      kind: JOB_KIND.CANCEL,
+      flowId,
+      dedupKey: cancelDedupKey(flowId, buildKey),
+      payload: { flowId, nodeKey: buildKey },
+    });
+    const processed = await jobs.sweepDue({
+      [JOB_KIND.CANCEL]: job => new CancelHandler().handle(job),
+    });
+    expect(processed).toBe(1);
+    expect(await harness.nodeStatus(flowId, buildKey)).toBe('approved'); // the no-op landed nothing
+    const job = await jobRowOf(jobId);
+    expect(job.status).toBe('done');
+    expect(job.dedupKey).toBeNull(); // freed by completion, despite the handler's early return
+
+    // the node runs again (retry) — a later cancel must enqueue fresh and
+    // finalize, not be swallowed as "a live intent owns the finalize"
+    const runRef = await placeRunningWithRun(flowId, buildKey);
+    await flowEngine.cancelNode(flowId, buildKey);
+    expect(await harness.nodeStatus(flowId, buildKey)).toBe('failed');
+    expect(agent.wasCancelled(runRef)).toBe(true);
   }, 15_000);
 });
 

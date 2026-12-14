@@ -77,3 +77,25 @@ export const mrCreatePayloadSchema = z.object({
 });
 
 export type MrCreatePayload = z.infer<typeof mrCreatePayloadSchema>;
+
+/**
+ * A post-terminal follow-on intent (T06): the node whose terminal landed and
+ * the follow-on mode to re-drive. `source` rides along when the dispatching
+ * path knows it (the effect ctx stamps it); absent on a re-drive it
+ * defaults back to the effect source at the raw dispatch.
+ */
+export const edgeAdvancePayloadSchema = z.object({
+  flowId: z.string().min(1),
+  nodeKey: z.string().min(1),
+  mode: z.enum(['post_terminal', 'advance', 'after_approval']),
+  source: z.string().min(1).optional(),
+});
+
+export type EdgeAdvancePayload = z.infer<typeof edgeAdvancePayloadSchema>;
+
+/** A flow-start intent (T06): the flow whose entry walk must run. */
+export const flowStartPayloadSchema = z.object({
+  flowId: z.string().min(1),
+});
+
+export type FlowStartPayload = z.infer<typeof flowStartPayloadSchema>;

@@ -4,10 +4,12 @@ import { TRIGGER_SOURCE } from '../triggers/constants/triggerSources';
 import { db } from '../../../db/app';
 import { NotFoundError, ValidationError } from '../../../errors';
 import { NODE_KEYS } from '../../constants/nodeKeys';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import { nodeRegistry } from '../../nodes/registry';
 import { appLayerConfig, configNumber, mergeConfigLayers } from '../../templates/nodeConfig';
 import { templateStore } from '../../templates/templateStore';
 import { hookStore } from '../hookStore';
+import { WAIT_SWEEP_LIMITS } from './constants/waitSweep';
 import type { TransitionEvents } from '../transitions/transitionEvents';
 import type { WaitStoreHost } from '../flowEngineHost';
 
@@ -106,7 +108,7 @@ export class WaitStore {
     minutes: number | null
   ): Promise<void> {
     const nodeStatus = await this.host.nodeStatus(flowId, nodeKey);
-    if (nodeStatus !== 'pending') return;
+    if (nodeStatus !== NODE_STATUS.PENDING) return;
     const hook = wait === 'webhook' ? await hookStore.ensureForNode(flowId, nodeKey) : undefined;
     const patch: Record<string, unknown> = {};
     if (wait === 'timer' || wait === 'comments') {
@@ -140,7 +142,7 @@ export class WaitStore {
     for (const spec of g.nodes) {
       if (spec.trigger.type !== 'debounced' || spec.trigger.waitFor !== 'comments') continue;
       if (g.edges.some(e => e.kind === 'next' && e.to === spec.key)) continue;
-      if ((await this.host.nodeStatus(flowId, spec.key)) !== 'pending') continue;
+      if ((await this.host.nodeStatus(flowId, spec.key)) !== NODE_STATUS.PENDING) continue;
       await this.armNodeWait(flowId, spec.key, 'comments', await this.debounceMinutesForNode(flowId, spec.key, spec));
     }
   }
@@ -224,7 +226,7 @@ export class WaitStore {
     if (spec?.trigger.waitFor !== 'webhook') {
       throw new ValidationError(`${nodeKey} is not waiting on a webhook`);
     }
-    if (node.status !== 'waiting') {
+    if (node.status !== NODE_STATUS.WAITING) {
       // a concurrent delivery already resumed it — the delivery is done
       return;
     }
@@ -266,12 +268,23 @@ export class WaitStore {
    * (Invariant 2; the orm-migration containment list, Task 12 lint allowlist).
    */
   private async dueWaitingNodes(flowId?: string): Promise<{ flowId: string; nodeKey: string }[]> {
+    // T24: bounded batch — earliest due first (the partial index
+    // `idx_nodes_waiting_due` serves exactly this filter/order), at most
+    // WAIT_SWEEP_LIMITS.BATCH_SIZE rows per sweep call; the next tick
+    // drains the rest. `FOR UPDATE OF n SKIP LOCKED` skips rows a
+    // concurrent claim transaction currently holds (the per-row
+    // `resumeWait` claim downstream remains the exactly-once fence — the
+    // select-level lock is released at statement end in autocommit).
     return db.prisma.$queryRawUnsafe<{ flowId: string; nodeKey: string }[]>(
       `SELECT n.flow_id AS "flowId", n.node_key AS "nodeKey" FROM nodes n
        JOIN flows f ON f.id = n.flow_id
        WHERE n.wait_until <= now() AND f.status='active' AND n.status='waiting'
-         AND ($1::text IS NULL OR n.flow_id=$1)`,
-      flowId ?? null
+         AND ($1::text IS NULL OR n.flow_id=$1)
+       ORDER BY n.wait_until ASC
+       LIMIT $2
+       FOR UPDATE OF n SKIP LOCKED`,
+      flowId ?? null,
+      WAIT_SWEEP_LIMITS.BATCH_SIZE
     );
   }
 

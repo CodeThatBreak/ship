@@ -6,6 +6,7 @@
  */
 import 'server-only';
 
+import fs from 'node:fs';
 import { AGENT_HOST_MESSAGE_KINDS } from '../constants/agentHostMessageKinds';
 import type { AgentHostParentMessage, AgentHostStartMessage } from '../types/agentHostProtocol';
 
@@ -92,6 +93,16 @@ const scenarios: Record<string, (msg: AgentHostStartMessage) => void> = {
   // waits for the parent's cancel, then finishes cancelled
   'wait-for-cancel': () => {
     started();
+  },
+  // T27: never posts `started` and never exits on its own — the host's
+  // handshake deadline must kill it. On SIGTERM it leaves a marker file
+  // (path from FIXTURE_SIGTERM_MARKER env) so the test can prove the kill.
+  'hang-before-started': () => {
+    process.on('SIGTERM', () => {
+      const marker = process.env.FIXTURE_SIGTERM_MARKER;
+      if (marker) fs.writeFileSync(marker, 'sigterm');
+      process.exit(0);
+    });
   },
 };
 

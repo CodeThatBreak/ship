@@ -12,6 +12,7 @@ import {
   RepoStore,
   SettingsStore,
 } from './stores/storeExports';
+import type { EventMeta } from './types/eventMeta';
 import { bindDatabase } from './dbAccess';
 import { wireGitHostBuiltins } from './wireGitHostBuiltins';
 
@@ -20,6 +21,18 @@ export type { Repo } from './rows';
 
 /** Options a caller can pass to raw queries — inside a transaction, the tx client. */
 export type QueryExecutor = PrismaClient | Prisma.TransactionClient;
+
+/**
+ * Interactive-transaction budget forwarded to `prisma.$transaction(fn, opts)`
+ * (Prisma 7 defaults: `maxWait` 2000 ms / `timeout` 5000 ms). Known-large
+ * sequences pass {@link LARGE_TRANSACTION_BUDGET}; joining an existing tx
+ * ignores the budget (the outer transaction owns it).
+ */
+export interface TransactionOptions {
+  timeout?: number;
+  maxWait?: number;
+  isolationLevel?: Prisma.TransactionIsolationLevel;
+}
 
 /**
  * The application database (Postgres, via Prisma) — composition root for the
@@ -72,8 +85,13 @@ export class Database {
    * join the transaction. Never await network/agent/git I/O inside the
    * callback (same rule as the better-sqlite3 era, now enforced by types).
    */
-  transaction<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>, tx?: Prisma.TransactionClient): Promise<T> {
+  transaction<T>(
+    fn: (tx: Prisma.TransactionClient) => Promise<T>,
+    tx?: Prisma.TransactionClient,
+    opts?: TransactionOptions
+  ): Promise<T> {
     if (tx) return fn(tx);
+    if (opts) return this.prisma.$transaction(inner => fn(inner), opts);
     return this.prisma.$transaction(inner => fn(inner));
   }
 
@@ -103,8 +121,8 @@ export class Database {
     return this.messageStore.addMessage(flowId, nodeKey, role, content, thread);
   }
 
-  listMessages(flowId: string) {
-    return this.messageStore.listMessages(flowId);
+  listMessages(flowId: string, limit?: number) {
+    return this.messageStore.listMessages(flowId, limit);
   }
 
   listEvents(flowId: string, after: string, limit: number) {
@@ -121,9 +139,10 @@ export class Database {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
-    return this.eventStore.emitEvent(flowId, nodeId, type, message, data, tx);
+    return this.eventStore.emitEvent(flowId, nodeId, type, message, data, tx, meta);
   }
 
   getSetting<S extends z.ZodTypeAny>(

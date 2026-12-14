@@ -1,9 +1,13 @@
 import 'server-only';
 
-import { EVENT_KIND } from '../../constants/vocabulary';
+import { EVENT_KIND, PLAN_STEP_STATUS } from '../../constants/vocabulary';
 import { AGENT_API_COMPLETED_BY, AGENT_TOOL, AGENT_TOOL_DESCRIPTORS } from '../constants/agentTools';
 import type { AgentToolAuth, AgentToolCall, AgentToolExecutor } from '../types/tools';
 import type { PlanStepStore } from '../../runtime/planStepStore/planStepStore';
+import {
+  planStepMatchesRefs,
+  unknownPlanStepRefs,
+} from '../../runtime/planStepStore/utils/planStepRefs';
 import type { Database } from '../../../db/database';
 import { ValidationError } from '../../../errors';
 
@@ -26,14 +30,16 @@ export class ClaimChecklistProgressTool implements AgentToolExecutor {
   async execute(auth: AgentToolAuth, call: AgentToolCall): Promise<unknown> {
     const refs = call.stepIds ?? [];
     const rows = await this.planSteps.list(auth.flowId);
-    const unknown = refs.filter(ref => !rows.some(s => s.id === ref || s.metaId === ref));
+    // the ONE id matcher (`planStepRefs` — meta id or row id), shared with
+    // the prose fence in `markDone` so both paths accept and reject alike
+    const unknown = unknownPlanStepRefs(rows, refs);
     if (unknown.length > 0) {
       throw new ValidationError(`unknown plan step id(s): ${unknown.join(', ')}`);
     }
-    const matches = (s: { id: string; metaId: string | null }): boolean =>
-      (s.metaId != null && refs.includes(s.metaId)) || refs.includes(s.id);
+    const want = new Set(refs);
+    const matches = (s: { id: string; metaId: string | null }): boolean => planStepMatchesRefs(s, want);
     const claimed: string[] = [];
-    for (const step of rows.filter(s => s.status !== 'done' && matches(s))) {
+    for (const step of rows.filter(s => s.status !== PLAN_STEP_STATUS.DONE && matches(s))) {
       const applied = await this.planSteps.setStatus(auth.flowId, step.id, 'done', AGENT_API_COMPLETED_BY);
       if (applied) claimed.push(step.metaId ?? step.id);
     }

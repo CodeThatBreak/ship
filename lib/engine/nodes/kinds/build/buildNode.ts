@@ -7,18 +7,18 @@ import type { RecoveryResult } from '../../shared/types/recovery';
 import { prompts } from '../../../prompts/promptLibrary';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
 import { appendRunBlock } from '../../shared/promptBlocks';
-import {
-  AgentRunNode,
-  flowCtxHelper,
-  nodeRoles,
-  type FlowContextHelper,
-  type FlowCtx,
-  type NodePromptPreview,
-  type NodeTriggerRun,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { flowCtxHelper } from '../../shared/runContext';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview } from '../../shared/nodeRoles/types/nodeRoles';
+import { type NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { EVENT_KIND, RUN_STATUS } from '../../../constants/vocabulary';
+import { NODE_STATUS } from '../../../constants/nodeStatus';
 import type { ConfigField } from '../../../templates/nodeConfig';
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { configString, mcpSourcesOf, mcpSourceConfigFields } from '../../../templates/nodeConfig';
@@ -249,10 +249,17 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
           'build refine has no build agent to follow up on and no approved plan to build from. Start a build first'
         );
       }
+      // T14: the fallback rebuild carries the caller's branch/prompt
+      // fields through — dropping `branchName` re-bound a commit-fix run
+      // (reachable with no build agent yet) to a freshly computed branch
+      // instead of the MR branch it was asked to fix
       return this.run(
         ctx,
         this.inputSchema.parse({
           plan: plan.content + `\n\nDeveloper note: ${feedback}`,
+          branchName: input.branchName ?? null,
+          prompt: input.prompt ?? null,
+          promptIsBody: input.promptIsBody,
           model: input.model ?? null,
         }),
         await this.nodeConfig(ctx)
@@ -289,14 +296,42 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
       },
       label: 'build refine',
       finalize: async result => {
-        const branch = input.branchName ? gitBranch : await this.buildRun.refineBranch(ctx, result);
-        const art = await this.buildRun.diffArtifact(ctx, node.id, branch ?? '', {
-          noDiffContent: result.result ?? '',
+        // T14: never clobber a good branch with ''. Resolution order:
+        // what this run pushed → the previous output's branch (a refine
+        // never loses the branch it ran on) → the branch the refine
+        // bound at start. Only when nothing resolves does the refine
+        // fail typed — and the agent's reply is never recorded as a
+        // placeholder "diff" artifact either way.
+        const detected = input.branchName ? gitBranch : await this.buildRun.refineBranch(ctx, result);
+        const previousBranch =
+          node.output != null && typeof node.output.branch === 'string' && node.output.branch.length > 0
+            ? node.output.branch
+            : null;
+        const branch =
+          (detected != null && detected.length > 0 ? detected : null) ??
+          previousBranch ??
+          (gitBranch.length > 0 ? gitBranch : null);
+        if (!branch) {
+          const message =
+            'the build refine resolved no branch (the run reported none and the node carries no previous branch). The previous build output was left untouched';
+          await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.OUTPUT_CONTRACT_VIOLATION, message, {
+            nodeKey: this.key,
+          });
+          return {
+            status: 'failed' as const,
+            output: {},
+            event: 'build refine failed. No branch resolved',
+            eventData: { error: message },
+            reply: message,
+          };
+        }
+        const art = await this.buildRun.diffArtifact(ctx, node.id, branch, {
+          noDiffContent: '(diff unavailable. Fetch from GitLab)',
           extraMeta: { feedback },
         });
         return {
           status: 'done' as const,
-          output: this.outputSchema.parse({ branch: branch ?? '', latestArtifact: art.id }),
+          output: this.outputSchema.parse({ branch, latestArtifact: art.id }),
           event: `build updated per feedback; new diff ready`,
           reply: result.result ?? 'Done.',
         };
@@ -312,15 +347,19 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    * is prefilled with build's prompt body, which already renders the plan).
    * B2 (build-standalone-flows.md): when nothing is materializable (no plan
    * artifact AND no `input_map.plan`), the turn answers the
-   * {@link BUILD_CHAT_HINT} — no claim, no run, no 500 (the C5 pattern).
+   * {@link BUILD_CHAT_HINT} — the `sendChat` claim reverts through
+   * `chatRevert`, no run, no 500 (the C5 pattern).
    * Turns after a run are the `feedback` refine.
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       // probe plan materializability (artifact OR mapped — the same read the
-      // trigger's fallback uses) BEFORE claiming anything
+      // trigger's fallback uses) BEFORE running anything
       const plan = await this.triggerPlanner.materializablePlan(ctx);
-      if (!plan) return BUILD_CHAT_HINT;
+      if (!plan) {
+        await this.revertClaimedTurn(ctx);
+        return BUILD_CHAT_HINT;
+      }
       const outcome = await this.run(
         ctx,
         this.inputSchema.parse({
@@ -343,7 +382,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    */
   async previewPrompt(ctx: FlowCtx, node: NodeRow | null): Promise<NodePromptPreview | null> {
     const config = await nodeRoles.previewConfig(this, node);
-    const planRow = await this.support.latestArtifact(ctx.flow.id, 'plan');
+    const planRow = await this.support.latestArtifact(ctx.flow.id, 'plan', { nodeType: NODE_KEYS.PLAN });
     const configBody = configString(config, 'prompt_body') ?? null;
     const { configBody: resolvedBody, assembly } = await this.promptAssembler.assemble(ctx, config, {
       plan: planRow?.content ?? null,
@@ -366,7 +405,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
    * `manual` (the fixed recovery ABI — never a bare false).
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return {
         kind: 'manual',
         reason: `the build run ended with ${result.status}. The branch state is re-derived on retry`,
@@ -411,7 +450,14 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
 
   /** Recover an orphaned build from a known branch (reconcile calls this too). */
   async recoverBranch(ctx: FlowCtx, node: NodeRow, branch: string, note: string): Promise<void> {
-    if (node.status !== 'running') return;
+    if (node.status !== NODE_STATUS.RUNNING) return;
+    // T05: a superseded recovery must not even start its side effects (flow
+    // branch pointer, diff artifact) — the snapshot's attempt must still be
+    // the node's current token before anything lands.
+    if (node.attemptId != null) {
+      const current = await this.node(ctx);
+      if (current.attemptId !== node.attemptId || current.status !== NODE_STATUS.RUNNING) return;
+    }
     await this.support.setFlowBranch(ctx.flow.id, branch);
     ctx.flow.mrBranch = branch;
     const art = await this.buildRun.diffArtifact(ctx, node.id, branch, {
@@ -427,7 +473,7 @@ export class BuildNode extends AgentRunNode<BuildInput, BuildOutput> {
         eventData: { stat: art.stat, recovered: true },
         reply: '',
       },
-      { note }
+      { note, fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
     );
   }
 }

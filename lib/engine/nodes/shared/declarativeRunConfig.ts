@@ -2,7 +2,7 @@ import 'server-only';
 
 import { parseDeclarativeConfig } from '../declarativeConfigParser';
 
-export type DeclarativeTemplateKind = 'agent' | 'decision' | 'http' | 'script';
+export type DeclarativeTemplateKind = 'agent' | 'decision' | 'http' | 'script' | 'verify';
 
 /** Validate a declarative node's merged config — loud failure, no catalog fallback. */
 export const parseDeclarativeRunConfig = (

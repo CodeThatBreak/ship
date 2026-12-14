@@ -1,7 +1,10 @@
 import 'server-only';
 
 // ── the flow entry node ──────────────────────────────────────────────────────
-import { NodeDefinition, type FlowCtx, type NodeTriggerRun, type RunOutcome } from '../../shared/nodeSharedExports';
+import { NodeDefinition } from '../../shared/nodeDefinition';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
@@ -54,6 +57,9 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
   }
 
   async run(ctx: FlowCtx, input: StartPayload, config: Record<string, unknown>): Promise<RunOutcome> {
+    // a malformed declared contract throws InvalidStartContractError (T28) —
+    // propagated like the validation failure below: the engine marks the
+    // node failed instead of silently publishing unvalidated values
     const fields = parseStartContract(config);
     let output: Record<string, unknown> = {};
     let event = 'Flow started';
@@ -75,9 +81,14 @@ export class StartNode extends NodeDefinition<StartPayload, StartPayload> {
     });
   }
 
-  /** Nothing to recover — a start run finishing while the server was down is
-   *  just done (the node already completes synchronously in one stage). */
+  /** Nothing to recover — and no run row exists to publish a terminal from.
+   *  Per the recovery ABI (T28) `recovered` requires a terminal outcome, so
+   *  this is `manual`: the seam fails the node for retry, and a retry simply
+   *  re-runs the synchronous start. */
   async recover(): Promise<RecoveryResult> {
-    return { kind: 'recovered' };
+    return {
+      kind: 'manual',
+      reason: 'the start node has no persisted run to recover. Retry re-runs it (it completes synchronously)',
+    };
   }
 }

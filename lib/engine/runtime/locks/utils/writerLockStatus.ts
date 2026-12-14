@@ -9,8 +9,11 @@ import { PROCESS_LOCK_KEY } from '../constants/processLockKey';
  * `/api/health` answers for the worker). Never acquires anything.
  */
 export const writerLockHeld = async (prisma: PrismaClient): Promise<boolean> => {
+  // Match the full advisory-lock triple for the single-int lock key
+  // (classid 0, objid = key) and require granted=true: a merely-requested
+  // (waiting) lock must not read as "a writer holds the lock".
   const rows = await prisma.$queryRaw<
     { granted: boolean }[]
-  >`SELECT granted FROM pg_locks WHERE locktype='advisory' AND objid=${PROCESS_LOCK_KEY}`;
+  >`SELECT granted FROM pg_locks WHERE locktype='advisory' AND classid=0 AND objid=${PROCESS_LOCK_KEY} AND granted=true`;
   return rows.length > 0;
 };

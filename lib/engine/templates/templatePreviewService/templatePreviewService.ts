@@ -4,7 +4,7 @@ import { db } from '@/lib/db/app';
 import { buildFlowContext, type FlowContextMap } from '@/lib/engine/context/flowVariables';
 import { flowEngine } from '@/lib/engine/flowEngine';
 import { nodeRegistry } from '@/lib/engine/nodes/registry';
-import { parseStartContract } from '@/modules/startContract/utils';
+import { InvalidStartContractError, parseStartContract } from '@/modules/startContract/utils';
 import { taskRegistry } from '@/lib/engine/tasks/registry';
 import { outputFieldsFor } from '@/lib/engine/templates/outputFields';
 import { templateStore } from '@/lib/engine/templates/templateStore';
@@ -85,9 +85,16 @@ export class TemplatePreviewService {
     });
     if (row?.config == null) return {};
     const config: unknown = row.config;
-    return Object.fromEntries(
-      parseStartContract(config).map(f => [f.key, f.default !== undefined ? f.default : sampleValue(f.type)])
-    );
+    // a malformed declared contract (T28) previews as no trigger fields —
+    // the start node's run gate is the loud failure point, not the preview
+    try {
+      return Object.fromEntries(
+        parseStartContract(config).map(f => [f.key, f.default !== undefined ? f.default : sampleValue(f.type)])
+      );
+    } catch (e: unknown) {
+      if (e instanceof InvalidStartContractError) return {};
+      throw e;
+    }
   }
 
   async evaluate(

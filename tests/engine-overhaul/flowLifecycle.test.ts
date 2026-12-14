@@ -6,7 +6,10 @@
  *  - INV-F1/F2 truth table: `completeIfQuiescent` completes only a flow with
  *    zero blocking nodes (`running`/`waiting`/`awaiting_approval`/`approved`/
  *    `failed` — a resting `failed` blocks, decision 2) and zero live jobs;
- *    `pending`/`done`/`skipped` nodes and terminal jobs do not block.
+ *    `pending`/`done`/`skipped` nodes and terminal jobs do not block by
+ *    status alone. (T07: a startable `pending` node with a satisfied join
+ *    additionally blocks when the authority's pending check is wired —
+ *    see pendingReconcile.test.ts; this file's bare authority has none.)
  *  - INV-F2 CAS race: a node claim landing between the candidate read and the
  *    CAS is refused at write time (the `NOT EXISTS` fence rides the UPDATE).
  *  - INV-F3 re-open: transitions landing a blocking status re-open a terminal
@@ -61,7 +64,11 @@ const setFlowStatusForFixture = async (flowId: string, status: string): Promise<
 /** Fixture: one live job row on the flow through the real queue — `queued`,
  *  or `claimed` via the queue's own atomic claim. `jobTag` keeps the dedup
  *  key distinct per fixture intent. */
-const seedLiveJob = async (flowId: string, jobTag: string, claimed: boolean): Promise<string> => {
+const seedLiveJob = async (
+  flowId: string,
+  jobTag: string,
+  claimed: boolean
+): Promise<{ id: string; attempts: number }> => {
   const jobs = new JobQueue();
   const { id: jobId } = await jobs.enqueue({
     kind: JOB_KIND.CANCEL,
@@ -69,8 +76,8 @@ const seedLiveJob = async (flowId: string, jobTag: string, claimed: boolean): Pr
     dedupKey: cancelDedupKey(flowId, jobTag),
     payload: { flowId, nodeKey: 'resolve' },
   });
-  if (claimed) await jobs.claimById(jobId);
-  return jobId;
+  const claim = claimed ? await jobs.claimById(jobId) : null;
+  return { id: jobId, attempts: claim?.attempts ?? 0 };
 };
 
 describe('completeIfQuiescent — the completion truth table (INV-F1/F2)', () => {
@@ -100,19 +107,20 @@ describe('completeIfQuiescent — the completion truth table (INV-F1/F2)', () =>
   test('live jobs block — queued and claimed — and a done job does not', async () => {
     const flowId = await harness.seedInlineFlow([{ key: 'build', def: 'nt_build', trigger: { type: 'manual' } }], []);
     // all nodes rest pending (dormant — they do not block)
-    const queuedJobId = await seedLiveJob(flowId, 'queued-intent', false);
+    const queuedJob = await seedLiveJob(flowId, 'queued-intent', false);
     expect(await lifecycle.completeIfQuiescent(flowId)).toBe(false);
     expect(await flowStatusOf(flowId)).toBe('active');
 
     // claimed counts as live too — a second intent, claimed by the queue
-    const claimedJobId = await seedLiveJob(flowId, 'claimed-intent', true);
+    const claimedJob = await seedLiveJob(flowId, 'claimed-intent', true);
     expect(await lifecycle.completeIfQuiescent(flowId)).toBe(false);
 
     // once both jobs land their terminals, the flow is quiescent again
     const jobs = new JobQueue();
-    await jobs.claimById(queuedJobId);
-    await jobs.complete(queuedJobId);
-    await jobs.complete(claimedJobId);
+    const queuedClaim = await jobs.claimById(queuedJob.id);
+    if (!queuedClaim) throw new Error('expected the queued job to be claimable');
+    await jobs.complete(queuedJob.id, queuedClaim.attempts);
+    await jobs.complete(claimedJob.id, claimedJob.attempts);
     expect(await lifecycle.completeIfQuiescent(flowId)).toBe(true);
     expect(await flowStatusOf(flowId)).toBe('done');
   });

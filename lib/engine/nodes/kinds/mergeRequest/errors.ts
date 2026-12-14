@@ -2,8 +2,10 @@ import 'server-only';
 
 /**
  * MR-creation failure that an agent can plausibly fix in the build step —
- * a rejected push (pre-push/pre-receive hooks, type checks, lint gates).
- * Network/auth/API failures are thrown as plain Errors (manual retry).
+ * a push rejected as hook/rebase by `classifyPushFailure` (pre-push/
+ * pre-receive hooks, remote-ahead). Denied/infra push failures and
+ * network/auth/API failures are thrown as plain Errors, so the journaled
+ * `mr_create` job requeues with backoff instead of running commit-fix.
  */
 export class CommitError extends Error {
   constructor(

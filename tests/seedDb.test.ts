@@ -52,6 +52,7 @@ const CASCADE_SCRATCH_SCHEMA = `
   CREATE TABLE comments (id TEXT PRIMARY KEY, flow_id TEXT);
   CREATE TABLE branches (id TEXT PRIMARY KEY, flow_id TEXT);
   CREATE TABLE nodes (id TEXT PRIMARY KEY, flow_id TEXT);
+  CREATE TABLE sandboxes (id TEXT PRIMARY KEY, flow_id TEXT, node_id TEXT, provider TEXT, handle TEXT, status TEXT, base_url TEXT, spec TEXT, error TEXT, created_at TEXT, updated_at TEXT);
 `;
 
 describe('deleteFlowCascade', () => {
@@ -81,10 +82,16 @@ describe('deleteFlowCascade', () => {
        VALUES (?,?,?,?,?,?,?)`
     ).run('hk_1', null, flowId, 'plan', 'secret', null, ts);
 
+    db.prepare(
+      `INSERT INTO sandboxes (id,flow_id,node_id,provider,handle,status,base_url,spec,error,created_at,updated_at)
+       VALUES (?,?,?,?,?,?,?,?,?,?,?)`
+    ).run('sbx_1', flowId, null, 'docker', 'devflow-sbx-1', 'done', null, null, null, ts, ts);
+
     deleteFlowCascade(db, flowId);
 
     expect(db.prepare(`SELECT id FROM flows WHERE id=?`).all(flowId)).toEqual([]);
     expect(db.prepare(`SELECT id FROM hooks WHERE flow_id=?`).all(flowId)).toEqual([]);
+    expect(db.prepare(`SELECT id FROM sandboxes WHERE flow_id=?`).all(flowId)).toEqual([]);
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
   });

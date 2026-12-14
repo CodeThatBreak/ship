@@ -11,6 +11,7 @@ import { CONFIGURATOR_TAB, TAB_LABELS, useConfiguratorTabs } from './hooks/useCo
 import { buildVarGroups } from '../../variables/groupBuilders';
 import { InputsTab } from './components/InputsTab';
 import { PromptTab } from './components/PromptTab';
+import { VerificationTab } from './components/VerificationTab';
 import { TriggerTab } from './components/TriggerTab';
 import { ConfigTab } from './components/ConfigTab';
 import { StartContractEditor } from './components/contract/components/StartContractEditor';
@@ -128,7 +129,7 @@ export function NodeConfiguratorBody({
         ariaLabel="Node configuration sections"
         variant="line"
         className="flex flex-col min-h-0 flex-1 gap-0"
-        listClassName="h-10 w-full justify-start overflow-x-auto rounded-none border-b border-border bg-transparent [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        listClassName="h-10 w-full justify-start overflow-x-auto rounded-none border-b border-border bg-popover [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         triggerClassName="h-full flex-none rounded-none px-2.5 py-2 text-[12px] font-medium text-muted-foreground sm:px-3 sm:text-[12.5px]"
       >
         <ScrollArea className="flex-1">
@@ -159,6 +160,17 @@ export function NodeConfiguratorBody({
                 contract={contract}
                 varGroups={varGroups}
                 invalidRefs={invalidRefs}
+                onChange={emitChange}
+                registerPendingFlush={registerPendingFlush}
+              />
+            </TabsContent>
+            <TabsContent value={CONFIGURATOR_TAB.VERIFICATION}>
+              <VerificationTab
+                node={node}
+                contract={contract}
+                varGroups={varGroups}
+                invalidRefs={invalidRefs}
+                templateId={templateId}
                 onChange={emitChange}
                 registerPendingFlush={registerPendingFlush}
               />

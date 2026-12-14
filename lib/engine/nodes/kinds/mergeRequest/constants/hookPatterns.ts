@@ -7,7 +7,10 @@ import 'server-only';
  * NOTE for the resolve push taxonomy: non-fast-forward AND permission-denied
  * git output both contain `error: failed to push some refs`, so
  * `classifyPushFailure` must test `DENIED_PATTERNS` and `REBASE_PATTERNS`
- * BEFORE this group (the ordering is the misclassification fix).
+ * BEFORE this group (the ordering is the misclassification fix). The generic
+ * `failed to push some refs` line is deliberately NOT a hook signature here:
+ * every rejected push prints it, so on its own it classifies `infra` (the
+ * safe bucket) and never selects a commit-fix/repair turn (T19).
  */
 export const HOOK_PATTERNS = [
   /pre-receive/i,
@@ -17,7 +20,6 @@ export const HOOK_PATTERNS = [
   /rejected.*hook/i,
   /hook.*reject/i,
   /! \[remote rejected\]/i,
-  /error: failed to push some refs/i,
 ];
 
 /**

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { LARGE_TRANSACTION_BUDGET } from '../../db/constants/dbTimeouts';
 import { NotFoundError } from '../../errors';
 import type { FlowFactoryHost } from './flowEngineHost';
 import type { NodeStore } from './nodeStore';
@@ -10,6 +11,7 @@ const nodeFindMany = vi.hoisted(() => vi.fn());
 const transaction = vi.hoisted(() => vi.fn());
 const journalFlowWorktreeRemoval = vi.hoisted(() => vi.fn());
 const runJournaledRemovals = vi.hoisted(() => vi.fn());
+const destroyFlowSandboxes = vi.hoisted(() => vi.fn());
 const deleteFlowChildRows = vi.hoisted(() => vi.fn());
 
 vi.mock('../../db/app', () => ({
@@ -38,6 +40,10 @@ vi.mock('../templates/templateStore', () => ({
 
 vi.mock('./worktreeLifecycle', () => ({
   worktreeManager: { journalFlowWorktreeRemoval, runJournaledRemovals },
+}));
+
+vi.mock('./sandboxes/sandboxRuntime', () => ({
+  sandboxManager: { destroyFlowSandboxes },
 }));
 
 vi.mock('./flowFactory/utils/flowChildDeletes', () => ({
@@ -92,7 +98,10 @@ describe('FlowFactory.deleteFlow (deferred worktree removal)', () => {
 
     expect(order).toEqual(['journal', 'delete-children', 'delete-flow', 'run']);
     expect(journalFlowWorktreeRemoval).toHaveBeenCalledWith('flow_1', { reason: 'flow deleted' });
+    // T26/DF-13: the child-row delete runs under the large-transaction budget
+    expect(transaction).toHaveBeenCalledWith(expect.any(Function), undefined, LARGE_TRANSACTION_BUDGET);
     expect(runJournaledRemovals).toHaveBeenCalledWith([target]);
+    expect(destroyFlowSandboxes).toHaveBeenCalledWith('flow_1', { reason: 'flow deleted' });
   });
 
   it('a flow without a worktree journals nothing and runs nothing', async () => {

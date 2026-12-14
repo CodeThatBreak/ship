@@ -15,7 +15,7 @@ const { nodeRoles } = await import('../../shared/nodeRoles');
 const { NODE_KEYS } = await import('../../../constants/nodeKeys');
 const { BuildRunSupport } = await import('./buildRunSupport');
 const { planSteps } = await import('../../../runtime/planStepStore');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { NodeRow } from '../../../../db/rows';
 
 const now = () => new Date().toISOString();

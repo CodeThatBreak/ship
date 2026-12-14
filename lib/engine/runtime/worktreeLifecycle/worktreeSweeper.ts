@@ -8,6 +8,9 @@ import { worktreeBranchName } from '../../../git/worktrees/utils/parseWorktreeLi
 import { containsPath, samePath } from '../../../git/worktrees/utils/worktreePaths';
 import { workspacePaths } from '../../../git/workspacePaths';
 import type { WorktreeRemover } from './worktreeRemover';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('worktree-sweeper');
 import { realpathOrResolve } from './utils/realpathOrResolve';
 import { FLOW_STATUS } from '@/constants/flow';
 
@@ -48,7 +51,7 @@ export class WorktreeSweeper {
           recordId: rec.id,
         });
       } catch (e: unknown) {
-        console.warn(`worktree sweep: removal resume failed for ${rec.path}: ${e instanceof Error ? e.message : e}`);
+        logger.warn({ err: e, wtPath: rec.path }, 'removal resume failed');
       }
     }
 
@@ -115,7 +118,7 @@ export class WorktreeSweeper {
         }
       } catch (e: unknown) {
         // strict failure — skip this repo entirely, never prune based on a broken scan
-        console.warn(`worktree sweep skipped repo ${repo.localPath}: ${e instanceof Error ? e.message : e}`);
+        logger.warn({ err: e, repoPath: repo.localPath }, 'worktree sweep skipped repo');
       }
     }
 
@@ -140,7 +143,7 @@ export class WorktreeSweeper {
       try {
         fs.rmSync(dir, { recursive: true, force: true });
       } catch (e: unknown) {
-        console.warn(`worktree sweep: could not remove leftover ${dir}: ${e instanceof Error ? e.message : e}`);
+        logger.warn({ err: e, dir }, 'could not remove leftover');
       }
     }
   }

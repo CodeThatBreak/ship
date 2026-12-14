@@ -7,10 +7,11 @@ import 'server-only';
  *
  * The checks run in a FIXED order — denied → rebase → hook → infra — because
  * non-fast-forward and permission-denied output both contain
- * `error: failed to push some refs` (which sits in `HOOK_PATTERNS`): testing
- * the hook group first misroutes both into the hook-fix turn. Unrecognized
- * text degrades to `infra` — the safe bucket: replies post, threads stay open,
- * the next cycle retries.
+ * `error: failed to push some refs`: testing the hook group first misroutes
+ * both into the hook-fix turn. That generic line is not a hook signature, so
+ * it alone degrades to `infra` (T19). Unrecognized text likewise degrades to
+ * `infra` — the safe bucket: replies post, threads stay open, the next cycle
+ * retries.
  */
 import { DENIED_PATTERNS, HOOK_PATTERNS, REBASE_PATTERNS } from '../constants/hookPatterns';
 

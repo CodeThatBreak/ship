@@ -39,6 +39,7 @@ describe('effects config authoring vocabulary', () => {
   it('renders a plain-English after-approval switch with no sub text', () => {
     const html = renderToStaticMarkup(
       createElement(EffectsConfigFields, {
+        kind: 'agent',
         field: { key: 'effects', label: 'Effects', type: 'json' },
         value: { afterApproval: [EFFECT_VERB.CREATE_CHANGE_REQUEST] },
         onChange: () => undefined,
@@ -53,6 +54,24 @@ describe('effects config authoring vocabulary', () => {
     expect(html).not.toContain(EFFECT_VERB.PUBLISH_REVIEW_COMMENTS);
     // the unwired stub is deliberately not offered
     expect(html).not.toContain(EFFECT_VERB.PUBLISH_DIFF);
+  });
+
+  it('kinds that can never establish the branch fact are not offered the MR verb', () => {
+    // the verify kind (like decision/http/script) establishes no branch fact —
+    // the declaration would only fail loudly at run time
+    // (effect_contract_violation: required fact branch), so the form drops it
+    for (const kind of ['verify', 'script', 'http', 'decision']) {
+      const html = renderToStaticMarkup(
+        createElement(EffectsConfigFields, {
+          kind,
+          field: { key: 'effects', label: 'Effects', type: 'json' },
+          value: {},
+          onChange: () => undefined,
+        })
+      );
+      expect(html, kind).not.toContain('Create Change Request');
+      expect(html, kind).not.toContain('After Approval');
+    }
   });
 
   it("surfaces the effects knob on the agent node's authoring form", async () => {

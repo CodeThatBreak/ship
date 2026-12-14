@@ -16,7 +16,7 @@ import 'server-only';
 import { AgentOutputError, type AgentOutputIssue } from '../../shared/agent/outputError/outputErrorExports';
 import { retryFeedbackBody } from '../../shared/agentOutput/utils/retryFeedback';
 import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
-import { TemplateRenderer } from '../../shared/templateRenderer';
+import { TemplateComposer } from '../../shared/templateComposer';
 import { untrustedData } from '../../../prompts/untrustedData';
 import type { CommentRow } from '../../../../db/rows';
 import { RESOLVE_COMMENT_ACTION, RESOLVED_BY_AGENT } from './constants/commentActions';
@@ -104,7 +104,7 @@ export class ResolveOutputContract {
    */
   retryPrompt(failure: AgentOutputError, openIds: readonly string[]): string {
     const extra = `Re-emit a single JSON object with exactly one decision per open comment (${openIds.join(', ')}).`;
-    return TemplateRenderer.compose(retryFeedbackBody(failure, { extraInstruction: extra }))
+    return TemplateComposer.compose(retryFeedbackBody(failure, { extraInstruction: extra }))
       .addBlankLine()
       .addBlankLine()
       .addLine(AgentOutputError.directive(RESOLVE_RESPONSE_JSON_SCHEMA))

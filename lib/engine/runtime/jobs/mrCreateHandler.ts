@@ -4,7 +4,8 @@ import type { ChangeRequest } from '../../ports/gitHost';
 import { isCommitError, mergeRequests, type CommitError } from '../../nodes/kinds/mergeRequest/mergeRequestExports';
 import { JobQueue } from './jobQueue';
 import { mrCreatePayloadSchema } from './schemas/jobPayloads';
-import { MR_CREATE_DEFAULTS } from './constants/jobVocabulary';
+import { EDGE_ADVANCE_MODE, MR_CREATE_DEFAULTS } from './constants/jobVocabulary';
+import { EdgeAdvanceJournal } from './edgeAdvanceJournal';
 import type { JobRecord, MrCreateEngine, MrCreateFixTarget } from './types/job';
 /**
  * MrCreateHandler — dispatches a claimed `mr_create` job (step 06 task 5,
@@ -70,10 +71,25 @@ export class MrCreateHandler {
         runFix: (attempt, error) => this.runFix(target, attempt, error),
         onPersist: async tx => {
           // the flows-row update + the job's completion land in the SAME
-          // transaction (the step's explicit requirement) — the dedup key
-          // frees with them so a re-approve can enqueue a fresh intent
-          await this.jobs.complete(job.id, tx);
-          await this.jobs.clearDedupKey(job.id, tx);
+          // transaction (the step's explicit requirement) — `complete`
+          // frees the dedup key in that same statement, so a crash cannot
+          // split completion from the free and a re-approve can enqueue a
+          // fresh intent (T04)
+          await this.jobs.complete(job.id, job.attempts, tx);
+          // T06: journal the build's edge-advance intent in the SAME
+          // transaction — a crash after the MR persisted but before the
+          // caller's advance dispatch cannot strand the downstream gate;
+          // the queued intent is re-driven by the sweep (and the inline
+          // caller joins this live intent instead of enqueueing a second)
+          if (p.emitNodeKey) {
+            await new EdgeAdvanceJournal(this.jobs).intent(
+              p.flowId,
+              p.emitNodeKey,
+              EDGE_ADVANCE_MODE.ADVANCE,
+              undefined,
+              tx
+            );
+          }
         },
       });
     } catch (e: unknown) {
@@ -90,8 +106,7 @@ export class MrCreateHandler {
         detail: e.detail !== e.message ? e.detail : undefined,
       });
       await this.engine.setNodeStatus(p.flowId, p.emitNodeKey, approvalRequired ? 'mrHandback' : 'mrFail');
-      await this.jobs.complete(job.id);
-      await this.jobs.clearDedupKey(job.id);
+      await this.jobs.complete(job.id, job.attempts);
       return null;
     }
   }

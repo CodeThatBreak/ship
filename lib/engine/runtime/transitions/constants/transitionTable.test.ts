@@ -62,6 +62,12 @@ describe('transitionTable', () => {
     expect(isDeclaredPair('mrFail', NODE_STATUS.APPROVED, NODE_STATUS.FAILED)).toBe(true);
     expect(isDeclaredPair('mrFail', NODE_STATUS.DONE, NODE_STATUS.FAILED)).toBe(true);
     expect(isClaimKey('commitFix')).toBe(true);
+    // T09: the manual-finish forced terminal spans approved -> done only;
+    // the generic cancel transition still does not touch approved nodes
+    expect(isDeclaredPair('finishApproved', NODE_STATUS.APPROVED, NODE_STATUS.DONE)).toBe(true);
+    expect(isDeclaredPair('finishApproved', NODE_STATUS.AWAITING_APPROVAL, NODE_STATUS.DONE)).toBe(false);
+    expect(isDeclaredPair('cancel', NODE_STATUS.APPROVED, NODE_STATUS.DONE)).toBe(false);
+    expect(resolveToStatus('finishApproved')).toBe(NODE_STATUS.DONE);
   });
 
   it('claims are the only transitions into running', () => {

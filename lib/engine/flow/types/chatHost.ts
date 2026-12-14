@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { FlowCtx, NodeDefinition } from '../../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
+import type { NodeDefinition } from '../../nodes/shared/nodeDefinition';
 import type { TransitionKey } from '../../runtime/transitions/types/transitions';
 import type { TriggerResult, TriggerSource } from '../../runtime/triggers/types/triggerGateway';
 
@@ -21,7 +22,7 @@ export interface ChatHost {
     key: TransitionKey;
     chainKeys?: readonly string[];
   }): Promise<TriggerResult>;
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void;
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void;
   ctx(flowId: string): Promise<FlowCtx>;
   /** the post-terminal dispatch (step 07, Invariant 8): the registered
    *  lifecycle effects, falling through to the edge walk when nothing claims */

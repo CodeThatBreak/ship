@@ -39,3 +39,35 @@ export type BranchStatus = (typeof BRANCH_STATUSES)[number];
 
 export const RUN_STATUSES = ['running', 'finished', 'error', 'cancelled'] as const;
 export type RunRowStatus = (typeof RUN_STATUSES)[number];
+
+export const JOB_KINDS = [
+  'webhook_delivery',
+  'schedule_fire',
+  'wait_fire',
+  'cancel',
+  'mr_create',
+  'edge_advance',
+  'flow_start',
+] as const;
+export type JobKindRow = (typeof JOB_KINDS)[number];
+
+export const JOB_STATUSES = ['queued', 'claimed', 'done', 'failed'] as const;
+export type JobRowStatus = (typeof JOB_STATUSES)[number];
+
+export const SANDBOX_STATUSES = ['provisioning', 'running', 'destroying', 'done', 'failed'] as const;
+export type SandboxRowStatus = (typeof SANDBOX_STATUSES)[number];
+
+/**
+ * Derive the UPPER_SNAKE-keyed const object (`RUN_STATUS.RUNNING`, …) from a
+ * status array above, so the array stays the one declaration per family and
+ * engine const objects are projections of it (T36) — adding a PG status to
+ * an array automatically adds the named constant (and the coverage test
+ * fails until the PG enum mirrors it, and vice versa).
+ */
+export function upperKeyedStatus<T extends readonly string[]>(
+  values: T
+): { readonly [K in T[number] as Uppercase<K>]: K } {
+  return Object.fromEntries(values.map(v => [v.toUpperCase(), v])) as {
+    readonly [K in T[number] as Uppercase<K>]: K;
+  };
+}

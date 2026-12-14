@@ -5,7 +5,7 @@ import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import { AgentReplySignal } from '../agent/replyEnvelope/replyEnvelopeExports';
 import { extractJson } from '../extractJson';
-import type { FlowCtx } from '../nodeSharedExports';
+import type { FlowCtx } from '../runContext/types/flowContext';
 import type { RecoveryResult } from '../types/recovery';
 import type { RunOutcome } from '../types/runOutcome';
 import { inputWaitEvent } from './applyInputWait';
@@ -28,11 +28,15 @@ import { inputWaitEvent } from './applyInputWait';
  *
  * The hold batch itself (artifact, transition, chat message, event) is
  * `applyInputWait`'s job via the injected `applyOutcome` — the attempt token
- * is resolved there from the node row, so this helper passes only the
- * recovery note.
+ * is the recovery SNAPSHOT's (`node.attemptId`, T05), forwarded here so a
+ * superseded recovery can never hold its successor.
  */
 export const replayReplyEnvelope = async (args: {
-  applyOutcome: (ctx: FlowCtx, outcome: RunOutcome, opts?: { note?: string }) => Promise<RunOutcome>;
+  applyOutcome: (
+    ctx: FlowCtx,
+    outcome: RunOutcome,
+    opts?: { note?: string; attemptId?: string | null; fenceSuperseded?: boolean }
+  ) => Promise<RunOutcome>;
   ctx: FlowCtx;
   node: NodeRow;
   result: AgentRunResult;
@@ -49,6 +53,10 @@ export const replayReplyEnvelope = async (args: {
     event: inputWaitEvent(args.label),
     reply: reply.message,
   };
-  await args.applyOutcome(args.ctx, waiting, { note: args.note });
+  await args.applyOutcome(args.ctx, waiting, {
+    note: args.note,
+    attemptId: args.node.attemptId,
+    fenceSuperseded: args.node.attemptId != null,
+  });
   return { kind: 'recovered' };
 };

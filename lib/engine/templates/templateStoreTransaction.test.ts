@@ -7,6 +7,7 @@ assignTestDatabase();
 const { importTemplateYaml } = await import('./templateYaml');
 const { templateStore } = await import('./templateStore');
 const { db } = await import('../../db/app');
+const { hookStore } = await import('../runtime/hookStore');
 
 const miniYaml = `
 name: Draft save test
@@ -57,6 +58,42 @@ describe('TemplateStore transactions', () => {
 
     const after = await db.prisma.nodeTemplate.count({ where: { templateId: id } });
     expect(after).toBe(before);
+  });
+
+  it('a failed template delete leaves the template and its webhook hook intact (T23)', async () => {
+    const { id } = await importTemplateYaml(templateStore, miniYaml, { namePrefix: 'delete-failure' });
+    await hookStore.syncTemplate(id);
+    const hookBefore = await hookStore.hookForTemplate(id);
+    if (!hookBefore) throw new Error('fixture template has no hook');
+
+    const spy = vi.spyOn(db, 'transaction').mockRejectedValueOnce(new Error('simulated tx failure'));
+    try {
+      await expect(templateStore.delete(id)).rejects.toThrow('simulated tx failure');
+    } finally {
+      spy.mockRestore();
+    }
+
+    expect(await db.prisma.flowTemplate.findUnique({ where: { id } })).not.toBeNull();
+    const hookAfter = await hookStore.hookForTemplate(id);
+    expect(hookAfter?.id).toBe(hookBefore.id);
+  });
+
+  it('a successful template delete also removes legacy hook deliveries (T25)', async () => {
+    const { id } = await importTemplateYaml(templateStore, miniYaml, { namePrefix: 'delete-deliveries' });
+    await hookStore.syncTemplate(id);
+    const hook = await hookStore.hookForTemplate(id);
+    if (!hook) throw new Error('fixture template has no hook');
+    // legacy delivery row (old deployments only — FK RESTRICT to hooks would
+    // otherwise roll the whole delete back)
+    await db.prisma.hookDelivery.create({
+      data: { hookId: hook.id, webhookId: 'wh legacy', createdAt: new Date() },
+    });
+
+    await templateStore.delete(id);
+
+    expect(await db.prisma.hookDelivery.count({ where: { hookId: hook.id } })).toBe(0);
+    expect(await db.prisma.hook.count({ where: { templateId: id } })).toBe(0);
+    expect(await db.prisma.flowTemplate.findUnique({ where: { id } })).toBeNull();
   });
 
   it('failed YAML import does not delete a reused pre-existing node template (CR-067)', async () => {

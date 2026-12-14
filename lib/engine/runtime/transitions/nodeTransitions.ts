@@ -5,12 +5,14 @@ import { db } from '../../../db/app';
 import type { Database, QueryExecutor } from '../../../db/database';
 import { ConflictError } from '../../../errors';
 import { NODE_STATUS, type EngineNodeStatus } from '../../constants/nodeStatus';
+import { NODE_TERMINAL_STATUSES } from './constants/statusSets';
 import { NODE_LEASE_SECONDS } from '../../constants/leases';
 import { NodeAttemptRegistry } from '../nodeAttemptRegistry';
 import { ContractPipeline } from '../contractPipeline';
 import { RUN_STATUS } from '../../constants/vocabulary';
 import { isClaimKey, resolveToStatus, sqlMarks } from './utils/transitionLookup';
 import { supersededOrConflict } from './utils/supersededOrConflict';
+import { RunSupersededError } from '../../errors/runSupersededError';
 import { generateCapabilityToken } from './utils/capabilityToken';
 import { TRANSITION_TABLE } from './constants/transitionTable';
 import type { NodeOutcome, TransitionKey, TransitionRecord, TriggerClaim } from './types/transitions';
@@ -32,6 +34,13 @@ import type { TransitionEvents } from './transitionEvents';
  * The `NodeSupport.claim`/`NodeStore.claim` duplicates collapsed into this
  * class; `NodeSupport` keeps only thin delegates over it plus its
  * artifact/run/message helpers.
+ *
+ * Step timing (this class is ALSO the only writer of `nodes.started_at` /
+ * `nodes.finished_at`): a claim stamps `started_at` on the DB-server clock,
+ * a transition into a terminal status (done/approved/failed/skipped —
+ * `NODE_TERMINAL_STATUSES`) stamps `finished_at`. A waiting/approval pause
+ * stamps nothing — the resume claim re-stamps `started_at`, so the pair
+ * always measures the LAST attempt leg, never a paused wall clock.
  *
  * Must never: write a status outside a declared from→to pair, write
  * `attempt_id` outside `claim`, skip the in-memory transition log (the test
@@ -109,7 +118,7 @@ export class TransitionAuthority {
       const hit = (
         await tx.$queryRawUnsafe<{ id: string }[]>(
           `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
-         lease_until = now() + make_interval(secs => $3), updated_at=$4
+         lease_until = now() + make_interval(secs => $3), started_at = now(), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6 AND status IN (${sqlMarks(row.from, 7)})
        RETURNING id`,
           NODE_STATUS.RUNNING,
@@ -161,7 +170,7 @@ export class TransitionAuthority {
       const hit = (
         await tx.$queryRawUnsafe<{ id: string }[]>(
           `UPDATE nodes SET status=$1, attempt_id=$2, wait_until=NULL,
-         lease_until = now() + make_interval(secs => $3), updated_at=$4
+         lease_until = now() + make_interval(secs => $3), started_at = now(), updated_at=$4
        WHERE flow_id=$5 AND node_key=$6${chainGuard}
          AND status IN (${sqlMarks(row.from, 7 + chainKeys.length)})
        RETURNING id`,
@@ -193,11 +202,14 @@ export class TransitionAuthority {
   }
 
   /**
-   * Apply a keyed transition by (flow, nodeKey) (Invariant 7 — attempt-fenced
-   * CAS: from-set guard + attempt clear in ONE conditional UPDATE): guarded
-   * by the row's from-set, clearing `attempt_id` (never targets `running` —
-   * claims do). Returns false when the from-set missed (fire-and-forget
-   * callers tolerate the race; loud callers use {@link applyOrThrow}).
+   * Apply a keyed transition by (flow, nodeKey) (Invariant 7 — CAS: from-set
+   * guard + attempt clear in ONE conditional UPDATE, attempt-fenced when the
+   * caller passes its held token via `opts.attemptId` — T05): guarded by the
+   * row's from-set (and the token when held), clearing `attempt_id` (never
+   * targets `running` — claims do). Returns false when the from-set missed
+   * (fire-and-forget callers tolerate the race; loud callers use
+   * {@link applyOrThrow}); a fenced token mismatch throws
+   * {@link RunSupersededError}.
    * `tx` joins the UPDATE and its announcement into a caller's open
    * transaction (Invariant 7 — the hold batch's writes land in ONE
    * transaction).
@@ -211,29 +223,56 @@ export class TransitionAuthority {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string; tx?: QueryExecutor } = {}
+    opts: {
+      toStatus?: EngineNodeStatus;
+      patch?: Record<string, unknown>;
+      detail?: string;
+      tx?: QueryExecutor;
+      /** The caller's held attempt token (T05): when present the CAS also
+       *  requires `attempt_id = attemptId`, and a token mismatch throws
+       *  `RunSupersededError` instead of returning false — a superseded run
+       *  must never move its successor. Absent = the legacy from-set-only
+       *  fence, reserved for reconciler/user writes that hold no token. */
+      attemptId?: string | null;
+    } = {}
   ): Promise<boolean> {
     const to = resolveToStatus(key, opts.toStatus);
     if (isClaimKey(key)) {
       throw new Error(`transition "${key}" targets running. Claim it instead`);
     }
     const row = TRANSITION_TABLE[key];
+    const attemptId = opts.attemptId ?? null;
     const patchEntries = Object.entries(opts.patch ?? {});
     // leaving a state releases its liveness/wait markers: a terminal (or any
     // non-claim) transition clears the node lease, and wait_until goes with
     // it unless the transition itself arms a new wait (armWait patches it)
     const clearsWaitUntil = !patchEntries.some(([column]) => column === 'wait_until');
+    // step timing: only a TERMINAL `to` stamps `finished_at` (DB-server clock
+    // — a waiting/approval pause leaves the leg open for its resume claim)
+    const stampsFinish = NODE_TERMINAL_STATUSES.includes(to);
     const sets =
       `status=$1, attempt_id=NULL, lease_until=NULL, updated_at=$2` +
+      (stampsFinish ? `, finished_at = now()` : '') +
       (clearsWaitUntil ? `, wait_until=NULL` : '') +
       (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
-    const params: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1]), flowId, nodeKey, ...row.from];
-    const offset = 3 + patchEntries.length;
+    const params: unknown[] = [
+      to,
+      this.database.now(),
+      ...patchEntries.map(e => e[1]),
+      ...(attemptId ? [attemptId] : []),
+      flowId,
+      nodeKey,
+      ...row.from,
+    ];
+    // 1-based param indexes: $1=to, $2=now, $3..=patch, then attempt, then
+    // flow_id/node_key, then the from-set marks.
+    const flowIdx = 3 + patchEntries.length + (attemptId ? 1 : 0);
+    const attemptGuard = attemptId ? ` AND attempt_id=$${flowIdx - 1}` : '';
     const casAndReopen = async (client: QueryExecutor): Promise<{ id: string } | null> => {
       const hit = (
         await client.$queryRawUnsafe<{ id: string }[]>(
           `UPDATE nodes SET ${sets}
-       WHERE flow_id=$${offset} AND node_key=$${offset + 1} AND status IN (${sqlMarks(row.from, offset + 2)})
+       WHERE flow_id=$${flowIdx} AND node_key=$${flowIdx + 1}${attemptGuard} AND status IN (${sqlMarks(row.from, flowIdx + 2)})
        RETURNING id`,
           ...params
         )
@@ -250,9 +289,27 @@ export class TransitionAuthority {
       : QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to)
         ? await this.database.transaction(casAndReopen)
         : await casAndReopen(this.database.prisma);
-    if (!applied) return false;
-    this.attempts.clear(applied.id);
-    const record = this.record(flowId, nodeKey, key, to);
+    if (!applied) {
+      if (attemptId) {
+        // fenced miss: token mismatch ⇒ superseded (typed, handled quietly by
+        // BgRunner/StageRunner); token intact but status outside the from-set
+        // ⇒ the legacy false return.
+        const current = await (opts.tx ?? this.database.prisma).node.findFirst({
+          where: { flowId, nodeKey },
+          select: { id: true, attemptId: true, status: true },
+        });
+        if (!current || current.attemptId !== attemptId) {
+          throw new RunSupersededError(
+            current?.id ?? nodeKey,
+            current?.status ?? 'unknown',
+            attemptId
+          );
+        }
+      }
+      return false;
+    }
+    this.attempts.clear(applied.id, attemptId);
+    const record = this.record(flowId, nodeKey, key, to, attemptId ?? undefined);
     await this.events.announcedTransition(record, opts.detail, opts.tx);
     return true;
   }
@@ -262,7 +319,12 @@ export class TransitionAuthority {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
+    opts: {
+      toStatus?: EngineNodeStatus;
+      patch?: Record<string, unknown>;
+      detail?: string;
+      attemptId?: string | null;
+    } = {}
   ): Promise<void> {
     const applied = await this.apply(flowId, nodeKey, key, opts);
     if (!applied) {
@@ -298,8 +360,12 @@ export class TransitionAuthority {
     const to = resolveToStatus(params.key, params.toStatus);
     const row = TRANSITION_TABLE[params.key];
     const patchEntries = Object.entries(params.patch ?? {});
+    // step timing: only a TERMINAL `to` stamps `finished_at` (same rule as
+    // {@link apply} — a pause leaves the leg open for its resume claim)
+    const stampsFinish = NODE_TERMINAL_STATUSES.includes(to);
     const sets =
       `status=$1, attempt_id=NULL, lease_until=NULL, wait_until=NULL, updated_at=$2` +
+      (stampsFinish ? `, finished_at = now()` : '') +
       (patchEntries.length ? `, ${patchEntries.map((e, i) => `${e[0]}=$${i + 3}`).join(', ')}` : '');
     const values: unknown[] = [to, this.database.now(), ...patchEntries.map(e => e[1])];
     const attemptIdx = values.length + 1;
@@ -325,7 +391,7 @@ export class TransitionAuthority {
     if (changes !== 1) {
       await supersededOrConflict(this.database, params.nodeId, params.attemptId, row.from, params.nodeKey);
     }
-    this.attempts.clear(params.nodeId);
+    this.attempts.clear(params.nodeId, params.attemptId);
     this.record(params.flowId, params.nodeKey, params.key, to);
   }
 
@@ -337,7 +403,9 @@ export class TransitionAuthority {
    * {@link OutputContractError}, mapped by the caller to a failed node +
    * typed event), then write status + output + agent cursor in ONE
    * conditional `UPDATE` — attempt-fenced when the run holds a token,
-   * from-set fenced otherwise.
+   * from-set fenced otherwise. The unfenced form is reconciler-only (T05):
+   * node code always passes its held attempt token (see
+   * `NodeDefinition.applyOutcome`'s default fence).
    *
    * `outputSchema` is the run-scoped contract a config-overridden run
    * compiled from its effective merged config: the authority must re-check
@@ -367,9 +435,15 @@ export class TransitionAuthority {
     }
     const agentId = params.outcome.agentId ?? null;
     const blocking = QUIESCENCE_BLOCKING_NODE_STATUSES.includes(to);
+    // step timing: a terminal outcome (done/approved/failed/skipped) stamps
+    // `finished_at` on the DB-server clock, in the SAME statement as the
+    // status write (Invariant 7 — the terminal batch stays atomic)
+    const stampsFinish = NODE_TERMINAL_STATUSES.includes(to);
     const casOn = (client: QueryExecutor): Promise<number> =>
       client.$executeRawUnsafe(
-        `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3, updated_at=$4
+        `UPDATE nodes SET status=$1, attempt_id=NULL, lease_until=NULL, output=$2::jsonb, agent_id=$3${
+          stampsFinish ? ', finished_at = now()' : ''
+        }, updated_at=$4
        WHERE id=$5${params.attemptId ? ` AND attempt_id=$6` : ''} AND status IN (${sqlMarks(row.from, params.attemptId ? 7 : 6)})`,
         ...([
           to,
@@ -393,14 +467,14 @@ export class TransitionAuthority {
       changes = await casOn(client);
       if (changes === 1) {
         if (blocking) await this.lifecycle.reopenIfTerminal(params.flowId, client);
-        await this.clearRunTokens(params.nodeId, client);
+        await this.clearRunTokens(params.nodeId, client, params.attemptId);
       }
     } else {
       changes = await this.database.transaction(async tx => {
         const landed = await casOn(tx);
         if (landed === 1) {
           await this.lifecycle.reopenIfTerminal(params.flowId, tx);
-          await this.clearRunTokens(params.nodeId, tx);
+          await this.clearRunTokens(params.nodeId, tx, params.attemptId);
         }
         return landed;
       });
@@ -411,24 +485,37 @@ export class TransitionAuthority {
       }
       throw new ConflictError(`Node ${params.nodeKey} is not in ${row.from.join('/')}`);
     }
-    this.attempts.clear(params.nodeId);
+    this.attempts.clear(params.nodeId, params.attemptId);
     this.record(params.flowId, params.nodeKey, 'outcome', to);
   }
 
   /**
    * Fail a node whose fire-and-forget run errored (`bg` catch / stage catch):
-   * `running → failed` with the attempt cleared, silent when the node already
-   * moved on — the caller's error event carries the failure detail.
+   * the declared `stageError` transition (`running → failed`, attempt
+   * cleared). `stageError` stays a declared transition (T05 decision) but is
+   * only ever fired attempt-fenced from node code: pass the run's held token
+   * and a superseded attempt's late failure throws
+   * {@link RunSupersededError} (handled quietly by BgRunner/StageRunner)
+   * instead of failing the successor. With no token the write is from-set
+   * fenced only — reserved for callers that hold no attempt. Silent when the
+   * node already moved on under the SAME attempt (the caller's error event
+   * carries the failure detail).
    */
-  async failFromRunning(flowId: string, nodeKey: string): Promise<void> {
-    await this.apply(flowId, nodeKey, 'stageError');
+  async failFromRunning(flowId: string, nodeKey: string, attemptId?: string | null): Promise<void> {
+    await this.apply(flowId, nodeKey, 'stageError', attemptId ? { attemptId } : {});
   }
 
   /** Step 08: the attempt's capability token dies with the terminal — same
-   *  client/tx as the status write, so a crash can't leave a live token behind. */
-  private async clearRunTokens(nodeId: string, client: QueryExecutor): Promise<void> {
+   *  client/tx as the status write, so a crash can't leave a live token behind.
+   *  Scoped to the publishing attempt (T05): a successor's run rows keep
+   *  their tokens. */
+  private async clearRunTokens(
+    nodeId: string,
+    client: QueryExecutor,
+    attemptId?: string | null
+  ): Promise<void> {
     await client.run.updateMany({
-      where: { nodeId, status: RUN_STATUS.RUNNING },
+      where: { nodeId, status: RUN_STATUS.RUNNING, ...(attemptId ? { attemptId } : {}) },
       data: { apiToken: null, updatedAt: this.database.now() },
     });
   }

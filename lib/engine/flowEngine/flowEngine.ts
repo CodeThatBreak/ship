@@ -4,7 +4,8 @@ import type { FlowData } from '@/types/flow';
 import { db } from '../../db/app';
 import { NodeRow } from '../../db/rows';
 import type { HostWebhookEvent } from '../ports/gitHost';
-import type { ChainRole, FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { ChainRole } from '../nodes/shared/types/chainRole';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 import { nodeRegistry } from '../nodes/registry';
 import { parseRow } from '@/lib/db/ormRowHelpers';
 import '../nodes/declarativeBootstrap';
@@ -24,10 +25,12 @@ import { engineParts, type EngineParts } from '../../composition/container';
 import { ConflictError, NotFoundError, ValidationError } from '../../errors';
 import { CommentIngestor } from '../runtime/commentIngestor';
 import { StageRunner } from '../runtime/staging/stageRunner';
+import { LoopIterationStore } from '../runtime/staging/loopIterationStore';
 import { BgRunner } from '../runtime/bgRunner';
 import { FlowFactory } from '../runtime/flowFactory';
 import type { CreateFlowOptions } from '../runtime/types/flowFactory';
 import { FlowReadModel } from '../runtime/flowReadModel';
+import type { FlowListOptions } from '../runtime/flowReadModel/constants/flowListLimits';
 import { WaitStore } from '../runtime/waits/waitStore';
 import { FlowApprovalService } from '../flow/flowApprovalService';
 import { FlowChatService } from '../flow/flowChatService';
@@ -37,6 +40,9 @@ import { FlowManualRunService } from '../flow/flowManualRunService';
 import { PanelVerbService } from '../flow/panelVerbService';
 import { FlowCancelService } from '../flow/flowCancelService';
 import { FlowFinishService } from '../flow/flowFinishService';
+import { JobQueue } from '../runtime/jobs/jobQueue';
+import { JOB_KIND } from '../runtime/jobs/constants/jobVocabulary';
+import { flowStartDedupKey } from '../runtime/jobs/utils/jobDedupKeys';
 
 /** FlowEngine — the composition root of the flow cluster and its read-model delegation surface (target-architecture §12: after steps 02–07 the facade is composition + delegation only — approvals/chat/retry live in `flow/`, staging in `runtime/staging/`, the chain in `nodes/chains/`, the effect layer in `runtime/effects/`). Every `nodes.status` write goes through the transition authority (step 02, Invariant 1); every trigger claims through the gateway (step 06, Invariant 11); everything that happens after a stage/approval finishes dispatches through the effect registry (step 07, Invariant 8). Must never: grow chain logic back in — a new concern registers into the layer that owns it. */
 export class FlowEngine {
@@ -88,7 +94,15 @@ export class FlowEngine {
     // ceiling); the wiring order there IS the dispatch order and the registry
     // snapshot tests pin it.
     this.effects = new EffectRegistry();
-    this.stages = new StageRunner(this, this.waits, parts.events, this.effects, parts.contracts);
+    this.stages = new StageRunner(
+      this,
+      this.waits,
+      parts.events,
+      this.effects,
+      parts.contracts,
+      undefined,
+      new LoopIterationStore(parts.nodeSupport)
+    );
     this.readModel = new FlowReadModel(this.waits);
     this.factory = new FlowFactory(this, parts.nodeStore);
     this.comments = new CommentIngestor(this, this.waits);
@@ -116,8 +130,8 @@ export class FlowEngine {
     return this.readModel.get(id);
   }
 
-  async list() {
-    return this.readModel.list();
+  async list(opts?: FlowListOptions) {
+    return this.readModel.list(opts);
   }
 
   async graph(flowId: string): Promise<TemplateGraph | null> {
@@ -197,14 +211,37 @@ export class FlowEngine {
     await this.stages.advanceFrom(flowId, fromKey);
   }
 
+  /** the raw (unjournaled) edge walk (T06) — the sweep handler's door */
+  advanceEdges = (flowId: string, fromKey: string): Promise<void> => this.stages.advanceEdges(flowId, fromKey);
+
   /** the post-terminal dispatch (step 07, Invariant 8): the registered lifecycle effects, falling through to the edge walk when nothing claims */
   postTerminal = (flowId: string, nodeKey: string): Promise<void> => this.stages.postTerminal(flowId, nodeKey);
+
+  /** the raw (unjournaled) post-terminal dispatch (T06) — the sweep handler's door */
+  runPostTerminal = (flowId: string, nodeKey: string, source?: TriggerSource): Promise<void> =>
+    this.stages.runPostTerminal(flowId, nodeKey, source);
+
+  /** the raw after-approval follow-on (T06) — the sweep handler re-drives
+   *  it; {@link FlowApprovalService.approveNode} journals it */
+  dispatchAfterApproval = (flowId: string, nodeKey: string): Promise<void> =>
+    this.approvals.dispatchAfterApproval(flowId, nodeKey);
 
   /** the effect registry's dispatch door (step 07): true when a registered effect claimed the follow-on */
   runEffect = (lifecycle: EffectLifecycle, ctx: EffectCtx): Promise<boolean> => this.effects.run(lifecycle, ctx);
 
   joinSatisfied(flowId: string, g: TemplateGraph, key: string): Promise<boolean> {
     return this.stages.joinSatisfied(flowId, g, key);
+  }
+
+  /** Re-drive a `pending` node whose advance/start was lost (T07) — the
+   *  reconciler's `pending` row; manual nodes are excluded inside. */
+  startReadyPendingNode = (flowId: string, nodeKey: string): Promise<void> =>
+    this.stages.startReadyPending(flowId, nodeKey);
+
+  /** Any startable `pending` node with a satisfied join (T07) — the flow
+   *  lifecycle authority's conditional pending fence. */
+  hasStartablePendingNode(flowId: string): Promise<boolean> {
+    return this.stages.hasStartablePendingNode(flowId);
   }
 
   /** The merged upstream outputs a declarative run inherits (see InputMaterializer). */
@@ -249,7 +286,7 @@ export class FlowEngine {
     flowId: string,
     nodeKey: string,
     key: TransitionKey,
-    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string } = {}
+    opts: { toStatus?: EngineNodeStatus; patch?: Record<string, unknown>; detail?: string; attemptId?: string | null } = {}
   ): Promise<boolean> {
     return this.parts.transitions.apply(flowId, nodeKey, key, opts);
   }
@@ -270,9 +307,10 @@ export class FlowEngine {
     return this.parts.transitions.applyOrThrow(flowId, nodeKey, key, opts);
   }
 
-  /** Fire-and-forget stage/step work (see BgRunner). */
-  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>): void {
-    this.bgr.run(flowId, nodeKey, fn);
+  /** Fire-and-forget stage/step work (see BgRunner). `attemptId` is the
+   *  claim's held token when the caller has it (T05 fence for stageError). */
+  bg(flowId: string, nodeKey: string | null, fn: () => Promise<void>, attemptId?: string | null): void {
+    this.bgr.run(flowId, nodeKey, fn, attemptId);
   }
 
   // ── deletion ──────────────────────────────────────────────────────────────
@@ -351,6 +389,16 @@ export class FlowEngine {
     return this.manualRuns.runNodeManual(flowId, nodeKey, opts);
   }
 
+  /** Deploy-to-inspect preview (FlowManualRunService): sandbox up, node untouched. */
+  async previewNodeSandbox(flowId: string, nodeKey: string): Promise<TriggerResult> {
+    return this.manualRuns.previewNodeSandbox(flowId, nodeKey);
+  }
+
+  /** Tear down a preview sandbox (FlowManualRunService). */
+  async teardownPreviewSandbox(flowId: string, nodeKey: string): Promise<void> {
+    return this.manualRuns.teardownPreviewSandbox(flowId, nodeKey);
+  }
+
   /** Update a node instance's config layer (nodes.config), merging per key.
    *  The snapshot configures the next supported run: `pending` (before the
    *  first run), `failed` (before retry), and `done` (before a supported
@@ -404,18 +452,43 @@ export class FlowEngine {
 
   // ── flow start ────────────────────────────────────────────────────────────
 
-  /** Start a flow's automatic nodes (auto-started flows — webhook/schedule deliveries and entry-position auto-start at creation, pipeline-external-watch.md J1): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; an auto node carrying the approval gate runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them). */
+  /** The flow-start journal's queue (T06) — the start intent is persisted
+   *  before the walk is dispatched, so a crashed/rejected start is
+   *  re-driven by the sweep and finally surfaced as a failed job. */
+  private readonly startJobs = new JobQueue();
+
+  /** Start a flow's automatic nodes (auto-started flows — webhook/schedule deliveries and entry-position auto-start at creation, pipeline-external-watch.md J1): every node whose joins are already satisfied AND whose trigger type auto-starts (auto runs; an auto node carrying the approval gate runs to its hold). Manual nodes wait for the user; debounced nodes wait for their scheduler — except entry-position debounced-comments listeners, which arm their quiet window here (no upstream exists to arm them).
+   *
+   * T06: the intent is journaled (`flow_start` job) and the walk runs
+   * under that job's claim in the background — a failure requeues with
+   * backoff for the sweep's re-drive instead of rejecting into a `void`
+   * caller and stranding entry nodes `pending` forever. */
   async start(flowId: string): Promise<void> {
+    const dedupKey = flowStartDedupKey(flowId);
+    const { id, deduplicated } = await this.startJobs.enqueue({
+      kind: JOB_KIND.FLOW_START,
+      flowId,
+      dedupKey,
+      payload: { flowId },
+    });
+    const jobId = deduplicated ? ((await this.startJobs.findIdByDedupKey(dedupKey)) ?? id) : id;
+    this.bg(flowId, null, async () => {
+      await this.startJobs.runClaimed(jobId, () => this.startNow(flowId));
+    });
+  }
+
+  /** The raw entry walk (no journaling — the claimed `flow_start` job IS
+   *  the journal; the sweep handler's door). Only still-`pending` entry
+   *  nodes start, so a replay converges. */
+  async startNow(flowId: string): Promise<void> {
     const g = await this.graph(flowId);
     if (!g) throw new Error('this flow has no template graph');
-    this.bg(flowId, null, async () => {
-      for (const spec of g.nodes) {
-        if (spec.trigger.type !== 'auto') continue;
-        if (!(await this.joinSatisfied(flowId, g, spec.key))) continue;
-        await this.startNodeStage(flowId, spec.key);
-      }
-      await this.waits.armEntryCommentWaits(flowId);
-    });
+    for (const spec of g.nodes) {
+      if (spec.trigger.type !== 'auto') continue;
+      if (!(await this.joinSatisfied(flowId, g, spec.key))) continue;
+      await this.startNodeStage(flowId, spec.key);
+    }
+    await this.waits.armEntryCommentWaits(flowId);
   }
 
   // ── recovery (the seam lives on RecoveryDriver since step 07) ─────────────

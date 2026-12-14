@@ -154,7 +154,7 @@ export abstract class AgentRunNode<
    * never revert a newer attempt's claim; the from-set fence decides when the
    * claim already released the node (a superseded turn's token is gone).
    */
-  private async revertUnlandedTurn(ctx: FlowCtx, previousStatus: string): Promise<void> {
+  protected async revertUnlandedTurn(ctx: FlowCtx, previousStatus: string): Promise<void> {
     const node = await this.node(ctx);
     const attemptId = node.attemptId;
     if (attemptId) {
@@ -174,6 +174,19 @@ export abstract class AgentRunNode<
   }
 
   /**
+   * Decline a claimed chat turn without running: hand the claim back to its
+   * pre-claim status through the declared `chatRevert` transition (the
+   * hint paths in build/resolve/review/pipeline `chat()` overrides). A
+   * direct `chat()` call carries no claim (`turn()` never marked the ctx),
+   * so this is a no-op there — the node was never flipped to `running`.
+   */
+  protected async revertClaimedTurn(ctx: FlowCtx): Promise<void> {
+    const previousStatus = ctx.turnClaim?.previousStatus;
+    if (previousStatus == null) return;
+    await this.revertUnlandedTurn(ctx, previousStatus);
+  }
+
+  /**
    * A chat turn before the node's first run carries the prompt body, not
    * feedback: the composer's first message IS the node's prompt (the same
    * shape the retired prompt modal recorded — plan's precedent). Once the
@@ -185,8 +198,9 @@ export abstract class AgentRunNode<
    * (agent-converse-input-wait §3.4/R10): the `chatRefine` claim flips the
    * row to `running` before the turn's run starts, so the live status can
    * never read pending/failed — a turn-claimed run must test the pre-claim
-   * status to recognize its first turn. Omitted (the kind call sites), the
-   * live row decides as before.
+   * status to recognize its first turn. Kind `chat()` overrides pass
+   * `ctx.turnClaim?.previousStatus`; omitted (a direct `chat()` call with no
+   * claim marker), the live row decides as before.
    */
   protected isFirstTurn(node: NodeRow, claimedStatus?: string | null): boolean {
     const status = claimedStatus === undefined ? node.status : claimedStatus;

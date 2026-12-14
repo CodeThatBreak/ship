@@ -4,7 +4,7 @@ import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/te
 import { testAll, testGet, testRun } from '../../../tests/helpers/rawTestDb';
 import type { Started, AgentStartInput, ExecuteRunResult } from '../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../ports/agentPort';
-import type { FlowCtx } from '../nodes/shared/nodeSharedExports';
+import type { FlowCtx } from '../nodes/shared/runContext/types/flowContext';
 import { TOKEN_MASK } from '../agentTools/utils/toolsPromptBlock';
 import { TRANSCRIPT_CALL_CAP } from './constants/transcriptCaps';
 import type { TranscriptPayload } from './transcriptPayload';

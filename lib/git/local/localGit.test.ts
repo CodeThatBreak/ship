@@ -7,7 +7,14 @@ import { describe, expect, it, vi } from 'vitest';
 import { BaseRefNotFoundError } from '../errors/baseRefNotFoundError';
 import { PushBranchError } from '../errors/pushBranchError';
 import { LocalGit } from './localGit';
+import { REMOTE_BRANCH_PROBE } from './types/index';
 import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
 
 type GitArgs = readonly string[];
 
@@ -169,8 +176,8 @@ describe('LocalGit.pushBranch — typed PushBranchError', () => {
     await expect(promise).rejects.toThrowError(/git push failed/);
   });
 
-  it('HTTPS fallback exhausted → PushBranchError via https, without console.error', async () => {
-    const errSpy = vi.spyOn(console, 'error').mockImplementation(() => undefined);
+  it('HTTPS fallback exhausted → PushBranchError via https, without an error log', async () => {
+    resetLoggerSpies();
     const git = fakeGit({});
     const local = new LocalGit(git as unknown as GitCommandExecutor);
     const resolver = async () => ({
@@ -183,8 +190,7 @@ describe('LocalGit.pushBranch — typed PushBranchError', () => {
     await expect(promise).rejects.toBeInstanceOf(PushBranchError);
     await expect(promise).rejects.toMatchObject({ branch: BRANCH, httpsFallbackAttempted: true });
     await expect(promise).rejects.toThrowError(/could not push branch/);
-    expect(errSpy).not.toHaveBeenCalled();
-    errSpy.mockRestore();
+    expect(loggerSpies.error).not.toHaveBeenCalled();
   });
 });
 
@@ -228,5 +234,50 @@ describe('LocalGit.diffBranch — base ref resolution', () => {
     } finally {
       await fs.promises.rm(root, { recursive: true, force: true });
     }
+  });
+});
+
+// ── T18: probeRemoteBranch typed outcomes ────────────────────────────────────
+
+describe('LocalGit.probeRemoteBranch — exists / absent / fetch-failed (T18)', () => {
+  /** Fake executor: fetch succeeds or throws `fetchError`; rev-parse resolves or throws. */
+  const probeGit = (fetchError: Error | null, refResolves = true): FakeGit => ({
+    run: vi.fn(async (args: GitArgs) => {
+      if (args.includes('fetch')) {
+        if (fetchError) throw fetchError;
+        return { stdout: '', stderr: '' };
+      }
+      if (args.includes('rev-parse')) {
+        if (!refResolves) throw new Error('fatal: Needed a single revision');
+        return { stdout: 'abc123\n', stderr: '' };
+      }
+      throw new Error(`unexpected git args: ${args.join(' ')}`);
+    }),
+  });
+
+  it('fetch lands and the ref resolves → EXISTS', async () => {
+    const local = new LocalGit(probeGit(null) as unknown as GitCommandExecutor);
+    await expect(local.probeRemoteBranch('/repo', BRANCH, '')).resolves.toEqual({ kind: REMOTE_BRANCH_PROBE.EXISTS });
+  });
+
+  it("git's couldn't-find-remote-ref signature → ABSENT (proven gone)", async () => {
+    const local = new LocalGit(
+      probeGit(new Error(`fatal: couldn't find remote ref ${BRANCH}`)) as unknown as GitCommandExecutor
+    );
+    await expect(local.probeRemoteBranch('/repo', BRANCH, '')).resolves.toEqual({ kind: REMOTE_BRANCH_PROBE.ABSENT });
+  });
+
+  it('fetch succeeds but origin/<branch> still does not resolve → ABSENT', async () => {
+    const local = new LocalGit(probeGit(null, false) as unknown as GitCommandExecutor);
+    await expect(local.probeRemoteBranch('/repo', BRANCH, '')).resolves.toEqual({ kind: REMOTE_BRANCH_PROBE.ABSENT });
+  });
+
+  it('network/auth fetch failure → FETCH_FAILED with detail, never ABSENT', async () => {
+    const detail = 'ssh: connect to host gitlab.example port 22: No route to host';
+    const local = new LocalGit(probeGit(new Error(detail)) as unknown as GitCommandExecutor);
+    const probe = await local.probeRemoteBranch('/repo', BRANCH, '');
+    expect(probe.kind).toBe(REMOTE_BRANCH_PROBE.FETCH_FAILED);
+    if (probe.kind !== REMOTE_BRANCH_PROBE.FETCH_FAILED) throw new Error('expected a fetch-failed probe');
+    expect(probe.detail).toContain('No route to host');
   });
 });

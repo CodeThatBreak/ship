@@ -19,6 +19,7 @@ await import('../../registry');
 const { PLAN_RESPONSE_JSON_SCHEMA, PlanResponse, withStepIds, PlanInput } = await import('./schema');
 const { PlanNode } = await import('./planNode');
 const { resolvePlanFailedRetryStatus, resolvePlanTurnPreviousStatus } = await import('./planRetryRevert');
+const { RunSupersededError } = await import('../../../errors/runSupersededError');
 const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 const { NODE_STATUS } = await import('../../../constants/nodeStatus');
 import { assignTestDatabase, resetTestDatabase } from '../../../../../tests/helpers/testDatabase';
@@ -29,7 +30,8 @@ const { db } = await import('../../../../db/app');
 
 beforeAll(resetTestDatabase);
 import type { PlanStep } from './schema';
-import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { NodeRow } from '../../../../db/rows';
@@ -134,6 +136,12 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     /** When set, the live row mirrors sendChat's claim: `running` + attempt token. */
     claimed?: string | null;
     agentId?: string | null;
+    /** the node-row agentId MIRROR (must be ignored by followUpOn — T13) */
+    mirrorAgentId?: string | null;
+    /** when set, executeRun rejects with this error (superseded-run tests) */
+    executeRunError?: Error;
+    /** when true, the fenced revert throws RunSupersededError (T13) */
+    revertSuperseded?: boolean;
     /** the latest plan artifact the store sees (defaults to a version-2 plan) */
     prevRow?: { id: string; version: number; content: string; meta: unknown } | null;
   }) => {
@@ -150,6 +158,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       savedArts: [] as { id: string; version: number }[],
       nodePatches: [] as Record<string, unknown>[],
       events: [] as string[],
+      nodeMessages: [] as string[],
     };
     const support = {
       // the live row: when `claimed` is set it reflects the sendChat claim
@@ -161,17 +170,24 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
           nodeKey: key,
           status: opts.claimed != null ? 'running' : (opts.status ?? 'awaiting_approval'),
           attemptId: opts.claimed ?? null,
-          agentId: null,
+          agentId: opts.mirrorAgentId ?? null,
           config: '{}',
         }) as unknown as NodeRow,
       lastAgentId: async () => opts.agentId ?? null,
+      // the live attempt token/status of the stub row (the T13 fence reads these)
+      nodeAttemptId: async () => opts.claimed ?? null,
+      nodeStatus: async () => (opts.claimed != null ? 'running' : (opts.status ?? 'awaiting_approval')),
       setNode: async (_id: string, patch: Record<string, unknown>) => {
         observ.nodePatches.push(patch);
       },
       // the live row is honest in this harness: a fenced patch always applies
       // (the step-02 authority delegates journal in the same patch shape)
       applyTransitionFenced: async (p: { toStatus?: string; patch?: Record<string, unknown> }) => {
+        if (opts.revertSuperseded) throw new RunSupersededError('node-1', 'running', 'att_chat');
         observ.nodePatches.push({ status: p.toStatus, ...(p.patch ?? {}) });
+      },
+      addNodeMessage: async (_flowId: string, _nodeKey: string, content: string) => {
+        observ.nodeMessages.push(content);
       },
       applyTransition: async (
         _f: string,
@@ -245,6 +261,7 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
       },
       executeRun: (_ctx: FlowCtx, _nodeId: string, start: () => Promise<unknown>, label: string) => {
         observ.labels.push(label);
+        if (opts.executeRunError) return Promise.reject(opts.executeRunError);
         return start().then(() => ({
           result: {
             status: 'finished',
@@ -522,6 +539,79 @@ describe('PlanNode — chat via the follow-up contract (docs/plan-conversation-r
     expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
     expect(observ.events).toContain(`plan v${art.version} ready for review · 2 steps`);
   });
+
+  it('a superseded executeRun answers quietly — no throw, no artifact, no revert of the successor (T13)', async () => {
+    const { node, observ } = chatNode({
+      responses: [],
+      claimed: 'att_chat',
+      executeRunError: new RunSupersededError('node-1', 'cancelled', 'att_chat'),
+    });
+    const reply = await node.turn(ctx, 'move step 2', { model: 'm', thread: null, previousStatus: 'awaiting_approval' });
+    expect(reply).toBe('');
+    expect(observ.savedMetas).toHaveLength(0);
+    expect(observ.nodePatches.some(p => typeof p.status === 'string')).toBe(false);
+  });
+
+  it('a superseded revert answers quietly — the successor keeps its claim (T13)', async () => {
+    const { node, observ } = chatNode({
+      responses: [JSON.stringify({ reply: 'Answered.' })],
+      claimed: 'att_chat',
+      revertSuperseded: true,
+    });
+    const reply = await node.turn(ctx, 'why?', { model: 'm', thread: null, previousStatus: 'awaiting_approval' });
+    expect(reply).toBe('');
+    expect(observ.savedMetas).toHaveLength(0);
+    expect(observ.nodePatches.some(p => p.status === 'awaiting_approval')).toBe(false);
+  });
+
+  it('a superseded revert on the reply-signal path also answers quietly (T13)', async () => {
+    const { node, observ } = chatNode({
+      responses: [JSON.stringify({ reply: { message: 'which step first?' } })],
+      claimed: 'att_chat',
+      revertSuperseded: true,
+    });
+    const reply = await node.turn(ctx, 'start this', { model: 'm', thread: null, previousStatus: 'awaiting_approval' });
+    expect(reply).toBe('');
+    expect(observ.savedMetas).toHaveLength(0);
+  });
+
+  it('auto-start reply-only turn: the reply is persisted to chat and the node holds at waiting (T13)', async () => {
+    const { node, observ } = chatNode({
+      responses: [JSON.stringify({ reply: 'Which module owns auth?' })],
+      claimed: 'att_auto',
+    });
+    const outcome = await node.run(
+      ctx,
+      PlanInput.parse({ autoStart: true, prompt: 'materialized prompt', previousStatus: 'pending' }),
+      {}
+    );
+    expect(outcome.status).toBe('waiting');
+    expect(outcome.reply).toBe('Which module owns auth?');
+    // the durable hold persisted the assistant reply before any status move
+    expect(observ.nodeMessages).toEqual(['Which module owns auth?']);
+    expect(observ.savedContents[0]).toBe(JSON.stringify({ message: 'Which module owns auth?' }));
+  });
+
+  it('a plan without a reply is accepted with the PLAN_UPDATED_REPLY default (T13)', async () => {
+    const { node, observ } = chatNode({
+      responses: [JSON.stringify({ plan: validPlanPayload })],
+      claimed: 'att_chat',
+    });
+    const reply = await node.turn(ctx, 're-plan it', { model: 'm', thread: null, previousStatus: 'awaiting_approval' });
+    expect(reply).toBe('Plan updated.');
+    expect(observ.savedContents).toEqual(['# Plan (refined)']);
+    expect(observ.nodePatches.some(p => p.status === 'done')).toBe(true);
+  });
+
+  it('followUpOn resumes the latest run-row agent, never the node-row mirror (T13)', async () => {
+    const { node, observ } = chatNode({
+      responses: [JSON.stringify({ reply: 'Answered.' })],
+      agentId: 'agent_latest',
+      mirrorAgentId: 'agent_stale',
+    });
+    await node.chat(ctx, 'why is step 2 blocked?');
+    expect(observ.startAgentInputs[0]?.followUpOn).toBe('agent_latest');
+  });
 });
 
 describe('resolvePlanFailedRetryStatus — no recorded turn revert targets', () => {
@@ -560,6 +650,16 @@ describe('resolvePlanTurnPreviousStatus — revert target while claimed running'
     expect(resolvePlanTurnPreviousStatus(NODE_STATUS.AWAITING_APPROVAL, PlanInput.parse({}))).toBe(
       NODE_STATUS.AWAITING_APPROVAL
     );
+  });
+
+  it('a status outside the declared chatRevert to-set falls back to pending (T13)', () => {
+    expect(resolvePlanTurnPreviousStatus(NODE_STATUS.RUNNING, PlanInput.parse({ previousStatus: 'skipped' }))).toBe(
+      NODE_STATUS.PENDING
+    );
+    expect(resolvePlanTurnPreviousStatus('skipped', PlanInput.parse({}))).toBe(NODE_STATUS.PENDING);
+    expect(
+      resolvePlanFailedRetryStatus(PlanInput.parse({ previousStatus: 'approved' }), false)
+    ).toBe(NODE_STATUS.PENDING);
   });
 });
 

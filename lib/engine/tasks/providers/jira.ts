@@ -3,7 +3,7 @@ import 'server-only';
 import { db } from '../../../db/app';
 import type { JiraInstance, Task } from '../../../db/rows';
 import { jsonInput } from '@/lib/db/ormRowHelpers';
-import { UpstreamError, ValidationError } from '../../../errors';
+import { NotFoundError, UpstreamError, ValidationError } from '../../../errors';
 import { baseUrlOverrideRequiresToken } from '../../../integrations/instanceCredentialPolicy';
 import { truncateUpstreamBody } from '../../ports/utils/upstreamErrorText';
 import { AdfRenderer } from '../../../integrations/jira/adfRenderer';
@@ -13,13 +13,19 @@ import {
   jiraSearchPath,
   type JiraAuthMode,
 } from '../../../integrations/jira/apiProfile';
-import { JIRA_HTTP_TIMEOUT_MS } from '../../../integrations/jira/constants';
+import { fetchJiraWithRetry } from '../../../integrations/jira/fetchWithRetry';
+import {
+  JIRA_HTTP_TIMEOUT_MS,
+  JIRA_MAX_SEARCH_PAGES,
+  JIRA_SEARCH_PAGE_SIZE,
+} from '../../../integrations/jira/constants';
 import { jira } from '../../../integrations/jira/singleton';
 import { maskToken } from '../../../integrations/jira/service';
 import { TaskFieldMapping } from '../mapping/taskFieldMapping';
 import { TaskProvider } from '../taskProvider';
 import type {
   LiveTask,
+  LiveTaskFetchResult,
   LiveTaskFilters,
   ProviderInstance,
   TaskField,
@@ -131,7 +137,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     }
   ): Promise<void> {
     const existing = await jira.getInstance(id);
-    if (!existing) throw new Error(`jira instance not found: ${id}`);
+    if (!existing) throw new NotFoundError('task instance', id);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
       throw new ValidationError('token is required when overriding baseUrl');
     }
@@ -164,7 +170,7 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     input: { baseUrl?: string; email?: string; token?: string } = {}
   ): Promise<{ ok: boolean; detail: string }> {
     const existing = await jira.getInstance(id);
-    if (!existing) throw new Error(`jira instance not found: ${id}`);
+    if (!existing) throw new NotFoundError('task instance', id);
     if (baseUrlOverrideRequiresToken(existing.baseUrl, input.baseUrl, input.token)) {
       throw new ValidationError('token is required when overriding baseUrl');
     }
@@ -180,11 +186,14 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
    * JQL. With no filters set this is the configured default ("assigned to
    * me, not done"). Nothing is written to the DB here.
    */
-  async liveFetch(filters: LiveTaskFilters = {}): Promise<LiveTask[]> {
+  async liveFetch(filters: LiveTaskFilters = {}): Promise<LiveTaskFetchResult> {
     const jql = this.jqlFor(filters);
-    const issues = await this.fetchByJql(jql);
-    const withParents = await this.expandParents(issues);
-    return withParents.map(issue => this.toLive(issue));
+    const search = await this.fetchByJql(jql);
+    const withParents = await this.expandParents(search.issues);
+    return {
+      tasks: withParents.issues.map(issue => this.toLive(issue)),
+      truncated: search.truncated || withParents.truncated,
+    };
   }
 
   /**
@@ -194,18 +203,24 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
    * parents (and their ancestors, for sub-sub-task chains) by key and return
    * them alongside the matched issues as top-level container rows.
    */
-  private async expandParents(issues: JiraIssue[]): Promise<JiraIssue[]> {
+  private async expandParents(
+    issues: JiraIssue[]
+  ): Promise<{ issues: JiraIssue[]; truncated: boolean }> {
     const byKey = new Map(issues.map(i => [i.key, i]));
+    let truncated = false;
     let frontier = issues.map(i => i.parentKey).filter(k => k && !byKey.has(k));
     for (let depth = 0; depth < 5 && frontier.length; depth++) {
-      const batch = [...new Set(frontier)].filter(k => !byKey.has(k)).slice(0, 50);
+      const batch = [...new Set(frontier)].filter(k => !byKey.has(k)).slice(0, JIRA_SEARCH_PAGE_SIZE);
       if (!batch.length) break;
-      const parents = await this.fetchByJql(`key in (${batch.map(k => JSON.stringify(k)).join(',')})`);
-      if (!parents.length) break;
-      for (const p of parents) byKey.set(p.key, p);
-      frontier = parents.map(p => p.parentKey);
+      const parents = await this.fetchByJql(
+        `key in (${batch.map(k => JSON.stringify(k)).join(',')})`
+      );
+      if (parents.truncated) truncated = true;
+      if (!parents.issues.length) break;
+      for (const p of parents.issues) byKey.set(p.key, p);
+      frontier = parents.issues.map(p => p.parentKey);
     }
-    return [...byKey.values()];
+    return { issues: [...byKey.values()], truncated };
   }
 
   /**
@@ -313,38 +328,89 @@ export class JiraTaskProvider extends TaskProvider implements TaskInstanceStore 
     };
   }
 
-  private async fetchByJql(jql: string): Promise<JiraIssue[]> {
+  /**
+   * Paginated JQL search. The two API profiles paginate differently:
+   * Cloud (`cloud_basic`, `/rest/api/3/search/jql`) is cursor-based —
+   * `nextPageToken` in, `isLast`/`nextPageToken` out — while Data Center
+   * (`dc_bearer`, `/rest/api/2/search`) is offset-based — `startAt` in,
+   * `total` out. Both stop at {@link JIRA_MAX_SEARCH_PAGES} pages and
+   * report `truncated` when more results remain beyond the cap.
+   */
+  private async fetchByJql(jql: string): Promise<{ issues: JiraIssue[]; truncated: boolean }> {
     const inst = await jira.active();
-    if (!inst) return [];
+    if (!inst) return { issues: [], truncated: false };
     const mode = await jira.authMode(inst);
-    const url = `${inst.baseUrl}${jiraSearchPath(mode)}?jql=${encodeURIComponent(
-      jql
-    )}&maxResults=50&fields=summary,description,status,issuetype,priority,parent`;
-    const res = await fetch(url, {
-      headers: await this.headers(),
-      signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
-    });
-    if (!res.ok) {
-      throw new UpstreamError(
-        `Jira search failed (${res.status}): ${truncateUpstreamBody(await res.text())}`,
-        res.status
-      );
-    }
-    const data = (await res.json()) as { issues?: unknown[] };
-    const rawIssues = data.issues ?? [];
-    if (rawIssues.length === 0) {
-      await this.assertAuthenticated(inst, mode);
-    }
+    const headers = await this.headers();
+    const fields = 'summary,description,status,issuetype,priority,parent';
     const issues: JiraIssue[] = [];
-    for (const i of rawIssues) {
-      issues.push(await this.normalize(i as { id: string | number; key: string; fields?: Record<string, unknown> }));
+    let truncated = false;
+    let nextPageToken: string | undefined;
+    let startAt = 0;
+
+    for (let page = 0; page < JIRA_MAX_SEARCH_PAGES; page++) {
+      const params = new URLSearchParams({
+        jql,
+        maxResults: String(JIRA_SEARCH_PAGE_SIZE),
+        fields,
+      });
+      if (mode === 'cloud_basic') {
+        if (nextPageToken) params.set('nextPageToken', nextPageToken);
+      } else {
+        params.set('startAt', String(startAt));
+      }
+      const url = `${inst.baseUrl}${jiraSearchPath(mode)}?${params.toString()}`;
+      const res = await fetchJiraWithRetry(url, {
+        headers,
+        signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
+      });
+      if (!res.ok) {
+        throw new UpstreamError(
+          `Jira search failed (${res.status}): ${truncateUpstreamBody(await res.text())}`,
+          res.status
+        );
+      }
+      const data = (await res.json()) as {
+        issues?: unknown[];
+        isLast?: boolean;
+        nextPageToken?: string;
+        total?: number;
+      };
+      const rawIssues = data.issues ?? [];
+      if (page === 0 && rawIssues.length === 0) {
+        await this.assertAuthenticated(inst, mode);
+      }
+      for (const i of rawIssues) {
+        issues.push(
+          await this.normalize(i as { id: string | number; key: string; fields?: Record<string, unknown> })
+        );
+      }
+      if (rawIssues.length === 0) break;
+
+      const isCapPage = page === JIRA_MAX_SEARCH_PAGES - 1;
+      if (mode === 'cloud_basic') {
+        if (data.isLast === true || !data.nextPageToken) break;
+        if (isCapPage) {
+          truncated = true;
+          break;
+        }
+        nextPageToken = data.nextPageToken;
+      } else {
+        startAt += rawIssues.length;
+        const hasMore =
+          typeof data.total === 'number' ? startAt < data.total : rawIssues.length === JIRA_SEARCH_PAGE_SIZE;
+        if (!hasMore) break;
+        if (isCapPage) {
+          truncated = true;
+          break;
+        }
+      }
     }
-    return issues;
+    return { issues, truncated };
   }
 
   /** Jira search can return 200 with an empty list when auth is invalid — verify /myself. */
   private async assertAuthenticated(inst: JiraInstance, mode: JiraAuthMode): Promise<void> {
-    const myselfRes = await fetch(`${inst.baseUrl}${jiraMyselfPath(mode)}`, {
+    const myselfRes = await fetchJiraWithRetry(`${inst.baseUrl}${jiraMyselfPath(mode)}`, {
       headers: await this.headers(),
       signal: AbortSignal.timeout(JIRA_HTTP_TIMEOUT_MS),
     });

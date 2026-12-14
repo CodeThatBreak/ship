@@ -9,6 +9,8 @@ import type { TransitionAuthority } from '../transitions/nodeTransitions';
 import type { TransitionEvents } from '../transitions/transitionEvents';
 import type { WaitStore } from '../waits/waitStore';
 import { FLOW_STATUS } from '@/constants/flow';
+import { EVENT_KIND } from '../../constants/vocabulary';
+import { NODE_STATUS } from '../../constants/nodeStatus';
 import type { FlowLifecycleAuthority } from '../flowLifecycle/flowLifecycleAuthority';
 import {
   FLOW_COMPLETED_EVENT,
@@ -25,7 +27,8 @@ import { RECENTLY_SETTLED_SECONDS } from './constants/recencyWindow';
 import { DoneHandler } from './doneHandler';
 import { RecoveryDriver } from './recoveryDriver';
 import { RunningHandler } from './runningHandler';
-import type { NodeStateView, RecoveryHost } from './types/reconcile';
+import { PendingHandler } from './pendingHandler';
+import type { NodeStateView, PendingHost, RecoveryHost } from './types/reconcile';
 import { WaitingHandler } from './waitingHandler';
 
 /**
@@ -35,7 +38,9 @@ import { WaitingHandler } from './waitingHandler';
  * `waiting`/`awaiting_approval` with a dead upstream → failed + event;
  * `approved` build without an MR → revert to `awaiting_approval`; a gate-off
  * build resting `done` without an MR and without a live `mr_create` job →
- * revert to `failed` (node-trigger-approval-split plan §4.3).
+ * revert to `failed` (node-trigger-approval-split plan §4.3); a `pending`
+ * auto node whose join is satisfied → re-started (the lost-advance /
+ * lost-start backstop behind the T06 journals, T07; manual nodes excluded).
  *
  * The pass is idempotent and cheap (lease/wait comparisons in SQL on
  * DB-server time), so it runs every worker tick and on flow open — the old
@@ -62,6 +67,7 @@ export class Reconciler {
   private readonly awaitingApproval: AwaitingApprovalHandler;
   private readonly approved: ApprovedHandler;
   private readonly done: DoneHandler;
+  private readonly pending: PendingHandler;
   private readonly events: TransitionEvents;
   private readonly lifecycle: FlowLifecycleAuthority;
 
@@ -71,6 +77,7 @@ export class Reconciler {
       events?: TransitionEvents;
       waits?: WaitStore;
       host?: RecoveryHost;
+      pendingHost?: PendingHost;
       lifecycle?: FlowLifecycleAuthority;
     } = {}
   ) {
@@ -82,6 +89,7 @@ export class Reconciler {
     this.awaitingApproval = new AwaitingApprovalHandler(transitions, events);
     this.approved = new ApprovedHandler(transitions, events);
     this.done = new DoneHandler(transitions, events, engineParts.nodeSupport);
+    this.pending = new PendingHandler(opts.pendingHost ?? flowEngine);
     this.events = events;
     this.lifecycle = opts.lifecycle ?? engineParts.lifecycle;
   }
@@ -146,7 +154,7 @@ export class Reconciler {
           await this.events.lifecycle(f.id, null, FLOW_COMPLETED_EVENT);
         }
       } catch (e: unknown) {
-        await db.emitEvent(f.id, null, 'error', `lifecycle: ${e instanceof Error ? e.message : e}`);
+        await db.emitEvent(f.id, null, EVENT_KIND.ERROR, `lifecycle: ${e instanceof Error ? e.message : e}`);
       }
     }
 
@@ -167,7 +175,7 @@ export class Reconciler {
           await this.events.lifecycle(f.id, null, FLOW_REOPENED_EVENT);
         }
       } catch (e: unknown) {
-        await db.emitEvent(f.id, null, 'error', `lifecycle: ${e instanceof Error ? e.message : e}`);
+        await db.emitEvent(f.id, null, EVENT_KIND.ERROR, `lifecycle: ${e instanceof Error ? e.message : e}`);
       }
     }
   }
@@ -185,35 +193,45 @@ export class Reconciler {
           (wait_until IS NOT NULL AND wait_until <= now()) AS "waitDue",
           (updated_at > now() - make_interval(secs => $2)) AS "recentlySettled"
        FROM nodes
-       WHERE flow_id=$1 AND status IN ('running','waiting','awaiting_approval','approved','done')`,
+       WHERE flow_id=$1 AND status IN ($3,$4,$5,$6,$7,$8)`,
       flow.id,
-      RECENTLY_SETTLED_SECONDS
+      RECENTLY_SETTLED_SECONDS,
+      NODE_STATUS.RUNNING,
+      NODE_STATUS.WAITING,
+      NODE_STATUS.AWAITING_APPROVAL,
+      NODE_STATUS.APPROVED,
+      NODE_STATUS.DONE,
+      NODE_STATUS.PENDING
     );
     for (const node of nodes) {
       try {
-        if (node.status === 'running') {
+        if (node.status === NODE_STATUS.RUNNING) {
           // the walker only surfaces running nodes whose lease lapsed —
           // lease-current ones never reach a handler
           if (node.leaseExpired) await this.running.handle(flow, node);
           continue;
         }
-        if (node.status === 'waiting') {
+        if (node.status === NODE_STATUS.WAITING) {
           await this.waiting.handle(flow, node);
           continue;
         }
-        if (node.status === 'awaiting_approval') {
+        if (node.status === NODE_STATUS.AWAITING_APPROVAL) {
           await this.awaitingApproval.handle(flow, node);
           continue;
         }
-        if (node.status === 'approved') {
+        if (node.status === NODE_STATUS.APPROVED) {
           await this.approved.handle(flow, node);
           continue;
         }
-        if (node.status === 'done') {
+        if (node.status === NODE_STATUS.DONE) {
           await this.done.handle(flow, node);
+          continue;
+        }
+        if (node.status === NODE_STATUS.PENDING) {
+          await this.pending.handle(flow, node);
         }
       } catch (e: unknown) {
-        await db.emitEvent(flow.id, node.id, 'error', `reconcile: ${e instanceof Error ? e.message : e}`);
+        await db.emitEvent(flow.id, node.id, EVENT_KIND.ERROR, `reconcile: ${e instanceof Error ? e.message : e}`);
       }
     }
   }

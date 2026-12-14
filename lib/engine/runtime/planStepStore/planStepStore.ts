@@ -4,7 +4,10 @@ import { db } from '../../../db/app';
 import type { Prisma } from '@prisma/client';
 import type { QueryExecutor } from '../../../db/database';
 import { NODE_KEYS } from '../../constants/nodeKeys';
+import { PLAN_STEP_STATUS } from '../../constants/vocabulary';
+import { ValidationError } from '../../../errors';
 import type { PlanStepDelegate, PlanStepInput, PlanStepRow } from './types/planStep';
+import { planStepMatchesRefs, unknownPlanStepRefs } from './utils/planStepRefs';
 import { toRow } from './utils/toPlanStepRow';
 
 /** SQL store for plan steps (§12 `runtime/stores/`): the plan node's checklist — rows, ordering, and the Markdown projection injected into the build prompt. Owns plan-step reads/writes only; never node status or flow rows. */
@@ -19,7 +22,7 @@ export class PlanStepStore {
 
   /** Pending steps as a Markdown checklist — injected into the build prompt. */
   async markdown(flowId: string): Promise<string> {
-    const rows = (await this.list(flowId)).filter(s => s.status === 'pending');
+    const rows = (await this.list(flowId)).filter(s => s.status === PLAN_STEP_STATUS.PENDING);
     if (!rows.length) return '';
     return rows.map(s => `- [${s.metaId ?? s.id}] ${s.title}${s.detail ? `: ${s.detail}` : ''}`).join('\n');
   }
@@ -33,75 +36,81 @@ export class PlanStepStore {
    * Returns the number of steps the new version contributed.
    */
   async syncFromPlan(flowId: string, artifactId: string, steps: PlanStepInput[]): Promise<number> {
-    const existingAgent = (
-      await db.prisma.planStep.findMany({
-        where: { flowId, origin: 'agent' },
-        orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
-      })
-    ).map(toRow);
-    const byMetaId = new Map(
-      existingAgent.filter((s): s is PlanStepRow & { metaId: string } => s.metaId != null).map(s => [s.metaId, s])
-    );
-    const seen = new Set<string>();
-    const ts = new Date();
-    let maxPos =
-      (
-        await db.prisma.planStep.aggregate({
-          where: { flowId },
-          _max: { position: true },
+    // One transaction (T26/DF-09): the read snapshot, the per-step
+    // update/create loop and the supersede deletes land atomically — a
+    // crash or a failed write mid-sync leaves the checklist untouched
+    // instead of half-merged.
+    return db.transaction(async tx => {
+      const existingAgent = (
+        await tx.planStep.findMany({
+          where: { flowId, origin: 'agent' },
+          orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
         })
-      )._max.position ?? -1;
+      ).map(toRow);
+      const byMetaId = new Map(
+        existingAgent.filter((s): s is PlanStepRow & { metaId: string } => s.metaId != null).map(s => [s.metaId, s])
+      );
+      const seen = new Set<string>();
+      const ts = new Date();
+      let maxPos =
+        (
+          await tx.planStep.aggregate({
+            where: { flowId },
+            _max: { position: true },
+          })
+        )._max.position ?? -1;
 
-    for (const step of steps) {
-      const metaId = step.id ?? null;
-      const prev = metaId ? byMetaId.get(metaId) : undefined;
-      if (prev) {
-        seen.add(prev.id);
-        if (prev.status !== 'done') {
-          await db.prisma.planStep.update({
-            where: { id: prev.id },
+      for (const step of steps) {
+        const metaId = step.id ?? null;
+        const prev = metaId ? byMetaId.get(metaId) : undefined;
+        if (prev) {
+          seen.add(prev.id);
+          if (prev.status !== PLAN_STEP_STATUS.DONE) {
+            await tx.planStep.update({
+              where: { id: prev.id },
+              data: {
+                artifactId,
+                title: step.title,
+                detail: step.detail ?? null,
+                files: step.files ?? [],
+                updatedAt: ts,
+              },
+            });
+          } else {
+            // keep the record current with the latest plan version, but never reopen done work
+            await tx.planStep.update({
+              where: { id: prev.id },
+              data: { artifactId, updatedAt: ts },
+            });
+          }
+        } else {
+          await tx.planStep.create({
             data: {
+              id: db.uid('step_'),
+              flowId,
               artifactId,
+              metaId,
+              position: ++maxPos,
               title: step.title,
               detail: step.detail ?? null,
               files: step.files ?? [],
+              status: 'pending',
+              origin: 'agent',
+              createdAt: ts,
               updatedAt: ts,
             },
           });
-        } else {
-          // keep the record current with the latest plan version, but never reopen done work
-          await db.prisma.planStep.update({
-            where: { id: prev.id },
-            data: { artifactId, updatedAt: ts },
-          });
         }
-      } else {
-        await db.prisma.planStep.create({
-          data: {
-            id: db.uid('step_'),
-            flowId,
-            artifactId,
-            metaId,
-            position: ++maxPos,
-            title: step.title,
-            detail: step.detail ?? null,
-            files: step.files ?? [],
-            status: 'pending',
-            origin: 'agent',
-            createdAt: ts,
-            updatedAt: ts,
-          },
-        });
       }
-    }
 
-    // supersede agent steps that vanished from the new plan version
-    for (const prev of existingAgent) {
-      if (!seen.has(prev.id) && prev.artifactId !== artifactId) {
-        await db.prisma.planStep.delete({ where: { id: prev.id } });
+      // supersede agent steps that vanished from the new plan version
+      for (const prev of existingAgent) {
+        if (!seen.has(prev.id) && prev.artifactId !== artifactId) {
+          await tx.planStep.delete({ where: { id: prev.id } });
+        }
       }
-    }
-    return steps.length;
+      return steps.length;
+    });
   }
 
   /** Replace the full step list from the Plan view's editor (bulk save).
@@ -179,7 +188,7 @@ export class PlanStepStore {
       where: { id: stepId, flowId },
       data: {
         status,
-        completedBy: status === 'done' ? (completedBy ?? 'manual') : null,
+        completedBy: status === PLAN_STEP_STATUS.DONE ? (completedBy ?? 'manual') : null,
         updatedAt: new Date(),
       },
     });
@@ -187,19 +196,26 @@ export class PlanStepStore {
   }
 
   /**
-   * Mark steps done from the build agent's progress report — by step id
-   * (meta_id) ONLY (step 05: the case-insensitive title salvage is deleted;
-   * a report naming titles instead of ids matches nothing, which the build
-   * def's missing-report gate surfaces). Emits one lifecycle event
-   * summarising what was checked off.
+   * Mark steps done from the build agent's progress report — by the ONE
+   * step-id matcher (`planStepRefs`: meta id OR row id, so manual steps
+   * addressed by row id check off too; step 05's case-insensitive title
+   * salvage stays deleted). Unknown ids are rejected typed BEFORE any
+   * mark lands — the same `ValidationError` the
+   * `claim_checklist_progress` tool throws — so a hallucinated id never
+   * silently vanishes. Emits one lifecycle event summarising what was
+   * checked off.
    */
   async markDone(flowId: string, nodeId: string | null, refs: string[]): Promise<number> {
     if (!refs.length) return 0;
-    const rows = (await this.list(flowId)).filter(s => s.status !== 'done');
+    const rows = await this.list(flowId);
+    const unknown = unknownPlanStepRefs(rows, refs);
+    if (unknown.length > 0) {
+      throw new ValidationError(`unknown plan step id(s): ${unknown.join(', ')}`);
+    }
     const want = new Set(refs);
     const done: string[] = [];
-    for (const s of rows) {
-      if (s.metaId && want.has(s.metaId)) {
+    for (const s of rows.filter(row => row.status !== PLAN_STEP_STATUS.DONE)) {
+      if (planStepMatchesRefs(s, want)) {
         await this.setStatus(flowId, s.id, 'done', NODE_KEYS.BUILD);
         done.push(s.title);
       }

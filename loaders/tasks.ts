@@ -9,7 +9,7 @@ import { SDLC_TEMPLATE_ID, templateStore } from '../lib/engine/templates/templat
 import { taskRegistry } from '../lib/engine/tasks/registry';
 import { settingsService } from '../lib/settings/settingsService';
 import { BUILTIN_TEMPLATE_ID } from '@/constants/nodeKind';
-import { parseStartContract } from '../modules/startContract/utils';
+import { InvalidStartContractError, parseStartContract } from '../modules/startContract/utils';
 import type { ExecutionMode, RepoSummary, TaskProviderInfo, TemplateOption } from '@/types/tasks';
 
 export interface TasksBoot {
@@ -41,7 +41,19 @@ export async function loadTasksBoot(): Promise<TasksBoot> {
     where: { nodeTemplateId: BUILTIN_TEMPLATE_ID.START },
     select: { templateId: true, config: true },
   });
-  const startFieldsByTemplate = new Map(startNodes.map(node => [node.templateId, parseStartContract(node.config)]));
+  // a malformed contract on ONE template must not break the whole boot
+  // (T28): this template lists no start fields; the start node's run gate
+  // still fails loudly when such a flow is started
+  const startFieldsByTemplate = new Map<string, ReturnType<typeof parseStartContract>>(
+    startNodes.map(node => {
+      try {
+        return [node.templateId, parseStartContract(node.config)] as const;
+      } catch (e: unknown) {
+        if (e instanceof InvalidStartContractError) return [node.templateId, []] as const;
+        throw e;
+      }
+    })
+  );
   const templates: TemplateOption[] = templateRows
     .map(template => ({
       id: template.id,

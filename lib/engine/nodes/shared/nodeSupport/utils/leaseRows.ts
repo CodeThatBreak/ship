@@ -22,11 +22,13 @@ export const stampNodeLease = async (nodeId: string): Promise<void> => {
   );
 };
 
-/** The run half: `runs.lease_until > now()` while the agent runs. */
-export const stampRunLease = async (runRef: string): Promise<void> => {
+/** The run half: `runs.lease_until > now()` while the agent runs. Keyed by
+ *  the run ROW id (T25): the owning loop holds the row id from `persistRun`,
+ *  so the stamp can never land on a same-run_ref sibling. */
+export const stampRunLease = async (runRowId: string): Promise<void> => {
   await db.prisma.$executeRawUnsafe(
-    `UPDATE runs SET lease_until = now() + make_interval(secs => $1) WHERE run_ref=$2`,
+    `UPDATE runs SET lease_until = now() + make_interval(secs => $1) WHERE id=$2`,
     RUN_LEASE_SECONDS,
-    runRef
+    runRowId
   );
 };

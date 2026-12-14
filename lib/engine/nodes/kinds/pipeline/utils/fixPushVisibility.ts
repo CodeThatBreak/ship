@@ -1,7 +1,7 @@
 import 'server-only';
 
 import type { Pipeline } from '../../../../ports/gitHost';
-import type { FlowCtx } from '../../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../../shared/runContext/types/flowContext';
 import type { NodeSupport } from '../../../shared/nodeSupport';
 import type { GateProgress } from '../types/gateProgress';
 

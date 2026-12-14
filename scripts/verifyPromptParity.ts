@@ -44,7 +44,7 @@ import {
 import { gitHostRegistry, type ChangeRequest, type GitHostService } from '../lib/engine/ports/gitHost';
 import { usageTracker } from '../lib/engine/harness/usageTracker';
 import type { RunCostSummary } from '../lib/engine/harness/types/runCostSummary';
-import type { NodeDefinition } from '../lib/engine/nodes/shared/nodeSharedExports';
+import type { NodeDefinition } from '../lib/engine/nodes/shared/nodeDefinition';
 import { nodeRoles } from '../lib/engine/nodes/shared/nodeRoles';
 import { FlowRow, Task, NodeRow } from '../lib/db/rows';
 import { nodeRegistry } from '../lib/engine/nodes/registry';

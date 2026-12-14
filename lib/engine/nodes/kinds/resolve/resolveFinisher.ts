@@ -31,20 +31,17 @@ import 'server-only';
 import { localGit } from '../../../../git/local/localGit';
 import { gitRemoteContextFor, type GitHostResolver } from '../../../ports/gitHost';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import {
-  flowCtxHelper,
-  nodeSupport,
-  type FlowContextHelper,
-  type FlowCtx,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import { nodeSupport } from '../../../../composition/container';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
 import { mrTargetResolver } from '../../shared/mrTargetResolver';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { NODE_RUN_STATUS } from '../../../../../constants/flow';
-import { NODE_KEYS } from '../../../constants/nodeKeys';
 import type { mcpSourcesOf } from '../../../templates/nodeConfig';
 import type { NodeRow } from '../../../../db/rows';
 import { BranchPusher } from './branchPusher';
@@ -98,13 +95,15 @@ export class ResolveFinisher {
   async finish(ctx: FlowCtx, input: ResolveInput, result: AgentRunResult, p: FinishParams): Promise<RunOutcome> {
     // 1) the contract (§6 layer 1): retryable misses get exactly ONE feedback
     //    turn on the same agent session; a second miss fails the node
-    const openIds = p.open.map(row => row.id);
-    const response = await this.parseWithRetry(ctx, p, result, openIds);
+    // T18: coverage is the PRESENTED set (the prompt's 40k block cap drops
+    // whole lines) — capped-out comments owe no decision, fail nothing, and
+    // (the planner iterating decisions only) receive no effects
+    const response = await this.parseWithRetry(ctx, p, result, p.presentedIds);
     const content = artifactContent(response);
 
     // 2) push-state verification (§6 layer 3 / §6A) — a crashed run's recorded
     //    verify wins and is only re-attempted if it recorded local_only
-    const recorded = p.restart ? await this.readRecoveryState(ctx) : null;
+    const recorded = p.restart ? await this.readRecoveryState(ctx, p.node.id) : null;
     let pushState: PushState;
     let codeChanged: boolean;
     let mrClosed = false;
@@ -242,12 +241,17 @@ export class ResolveFinisher {
     const recorded = ResolveInput.parse(node.input ?? {});
     const { mrIid, mrBranch } = await mrTargetResolver.resolve(ctx, recorded.branchName);
     const open = await this.support.openComments(ctx.flow.id, mrIid);
+    // T18: recovery re-derives the presented set the same way `run` shaped it
+    // (same cap over the same open rows) so a capped original list stays
+    // satisfiable on replay instead of demanding decisions never shown
+    const presented = this.contract.presentComments(open, await this.support.agentReplies(ctx.flow.id, mrIid));
     return await this.finish(ctx, recorded, result, {
       node,
       repoUrl,
       mrIid,
       mrBranch,
       open,
+      presentedIds: presented.ids,
       before: null,
       worktree: ctx.flow.worktreeDir ?? null,
       label: recorded.branchName ? `resolve (${recorded.branchName})` : 'resolve',
@@ -420,12 +424,12 @@ export class ResolveFinisher {
    *  Step 05: an UNPARSEABLE meta THROWS — mapping it to an empty ledger would
    *  re-apply every effect (double-posted replies, re-resolved threads);
    *  recover() maps the throw to `{ kind: "manual" }` with this reason. */
-  private async readRecoveryState(ctx: FlowCtx): Promise<{
+  private async readRecoveryState(ctx: FlowCtx, nodeId: string): Promise<{
     ledger: ResolveEffectLedger;
     pushState: PushState | null;
     codeChanged: boolean | null;
   }> {
-    const art = await this.support.latestArtifact(ctx.flow.id, RESOLVE_ARTIFACT_KIND, { nodeType: NODE_KEYS.RESOLVE });
+    const art = await this.support.latestArtifact(ctx.flow.id, RESOLVE_ARTIFACT_KIND, { nodeId });
     if (!art?.meta) return { ledger: EMPTY_LEDGER, pushState: null, codeChanged: null };
     const parsed = RECOVERY_META.parse(art.meta);
     return {

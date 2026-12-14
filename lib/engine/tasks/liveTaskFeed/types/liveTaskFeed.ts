@@ -6,6 +6,8 @@ export type LiveTaskFeedMeta = {
   configured: boolean;
   provider: string;
   label: string;
+  /** true when the provider stopped at its pagination cap with more results remaining */
+  truncated: boolean;
   cached: boolean;
   stale?: boolean;
   ageSeconds: number;

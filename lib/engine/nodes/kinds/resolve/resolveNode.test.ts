@@ -34,13 +34,15 @@ const { ResolveNode } = await import('./resolveNode');
 const { ResolveEffects } = await import('./resolveEffects');
 const { worktreeManager } = await import('../../../runtime/worktreeLifecycle');
 const { localGit } = await import('../../../../git/local/localGit');
+const { REMOTE_BRANCH_PROBE } = await import('../../../../git/local/types/index');
 const { PUSH_STATE } = await import('./constants/pushState');
 const { GitHostApiError } = await import('../../../ports/gitHostErrors');
 const { prompts } = await import('../../../prompts/promptLibrary');
 const { TASK_PROMPT_VAR_NAMES } = await import('../../../prompts/vars/promptVars');
 import type { AgentRunner } from '../../../harness/harnessExports';
 import type { LocalBranchState } from '../../../../git/local/types/index';
-import type { FlowCtx, FlowContextHelper } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
+import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { GitHostResolver } from '../../../ports/gitHost';
 import type { ResolveAgentResponse } from './schema';
@@ -300,7 +302,10 @@ const stubLocalStates = (...states: LocalBranchState[]): void => {
 
 /** The F-R12 remote-branch probe passes (origin/<branch> exists) unless a
  *  test stubs the returned spy otherwise. */
-const stubRemoteBranchProbe = (exists = true) => vi.spyOn(localGit, 'remoteBranchExists').mockResolvedValue(exists);
+const stubRemoteBranchProbe = (exists = true) =>
+  vi
+    .spyOn(localGit, 'probeRemoteBranch')
+    .mockResolvedValue(exists ? { kind: REMOTE_BRANCH_PROBE.EXISTS } : { kind: REMOTE_BRANCH_PROBE.ABSENT });
 
 const eventsByType = (type: string) =>
   testAll<{ type: string; message: string }>(

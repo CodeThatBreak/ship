@@ -34,6 +34,10 @@ export const POST = async (req: Request) => {
   const hubPath = body.localPath;
 
   const encoder = new TextEncoder();
+  // Client disconnect aborts the probe: the setup steps that accept a signal
+  // stop (commands killed, copies abandoned); `createWorktree` takes no
+  // signal and stays bounded by its add timeout.
+  const abort = new AbortController();
   const stream = new ReadableStream<Uint8Array>({
     start(controller) {
       const send = (payload: unknown): void => {
@@ -52,6 +56,7 @@ export const POST = async (req: Request) => {
             baseDir: config.workspace.dir(),
             addTimeoutMs: body.worktreeTimeoutS ?? undefined,
             onEvent: message => send({ type: 'event', message }),
+            signal: abort.signal,
           });
           send({ type: 'result', result });
         } catch (e: unknown) {
@@ -59,9 +64,18 @@ export const POST = async (req: Request) => {
           const result: WorktreeSetupProbeResult = { ok: false, error: msg, actions: [], durationMs: 0 };
           send({ type: 'result', result });
         } finally {
-          controller.close();
+          // after a client disconnect the controller is no longer readable —
+          // close() throws; swallowed so the stream task never rejects.
+          try {
+            controller.close();
+          } catch {
+            /* client disconnected */
+          }
         }
       })();
+    },
+    cancel() {
+      abort.abort();
     },
   });
   return new Response(stream, {

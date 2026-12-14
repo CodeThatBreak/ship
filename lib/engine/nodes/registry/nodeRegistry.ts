@@ -1,6 +1,7 @@
 import 'server-only';
 
-import type { NodeDefinition } from '../shared/nodeSharedExports';
+import type { Prisma } from '@prisma/client';
+import type { NodeDefinition } from '../shared/nodeDefinition';
 import { PlanNode } from '../kinds/plan/planExports';
 import { BuildNode } from '../kinds/build/buildExports';
 import { PipelineNode } from '../kinds/pipeline/pipelineExports';
@@ -74,11 +75,13 @@ export class NodeRegistry {
    * by their `node_templates` row id, hydrating a runtime instance on demand.
    * `inst` is the template instance key (node_key) for declarative defs.
    */
-  async resolve(key: string, inst?: string): Promise<AnyNodeDef> {
+  async resolve(key: string, inst?: string, tx?: Prisma.TransactionClient): Promise<AnyNodeDef> {
     this.ensureBuiltins();
     const builtin = this.registry.get(key);
     if (builtin) return builtin;
-    const def = await wiredDeclarativeResolver()?.(key, inst);
+    // `tx` threads into the declarative row read on a cache miss: resolving
+    // inside a caller's transaction must not issue a pool read (T26/DF-02).
+    const def = await wiredDeclarativeResolver()?.(key, inst, tx);
     if (def) return def;
     throw new Error(`unknown node type: ${key}`);
   }

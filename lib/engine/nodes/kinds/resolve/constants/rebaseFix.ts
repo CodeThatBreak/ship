@@ -5,10 +5,10 @@ import 'server-only';
  * output, then fetch/rebase/resolve/commit — the hookFix precedent with the
  * rebase-shaped instruction instead of the hook one.
  */
-import { TemplateRenderer } from '../../../shared/templateRenderer';
+import { TemplateComposer } from '../../../shared/templateComposer';
 
 export const rebaseFixPrompt = (rebaseDetail: string, branch: string): string =>
-  TemplateRenderer.compose(
+  TemplateComposer.compose(
     `The engine's push of branch ${branch} was rejected because the remote branch moved ahead (non-fast-forward).`
   )
     .addBlankLine()

@@ -34,7 +34,7 @@ const { recordedRunToolPolicy } = await import('../../shared/runToolPolicy');
 const { CLOUD_AMBIENT_SETTING_SOURCES, TOOL_POLICY_INPUT_KEY } = await import('../../../constants/agentRunPolicy');
 import type { Started, ExecuteRunResult } from '../../../harness/types/agentRunTypes';
 import type { AgentRunResult } from '../../../ports/agentPort';
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 import type { RecordedToolPolicy } from '../../../constants/agentRunPolicy';
 
 const LABEL = 'Policy Agent';
@@ -47,7 +47,8 @@ class StubRunner extends AgentRunner {
   }
 
   override async startAgent(): Promise<Started> {
-    return { agentId: 'agt_policy', runId: 'run_policy' };
+    // T25: run_ref is unique per run — mint like a real port, not a constant.
+    return { agentId: 'agt_policy', runId: db.uid('run_') };
   }
 
   override async executeRun(

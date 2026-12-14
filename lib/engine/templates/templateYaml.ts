@@ -3,6 +3,7 @@ import 'server-only';
 import YAML from 'yaml';
 import type { Prisma } from '@prisma/client';
 import { db } from '../../db/app';
+import { LARGE_TRANSACTION_BUDGET } from '../../db/constants/dbTimeouts';
 import { NODE_KEYS } from '../constants/nodeKeys';
 import { pipelineConfigFromYaml, pipelineConfigToYaml } from '@/modules/pipelineConfig/pipelineYaml';
 import { YamlTemplateError } from './yamlTemplateError';
@@ -15,7 +16,7 @@ import { YamlTemplateError } from './yamlTemplateError';
  * declarative node templates (agent in Phase 2; decision / http / script in
  * Phase 3) via find-or-create on the effective definition.
  */
-export const DECLARATIVE_KINDS = ['agent', 'http', 'script', 'decision'] as const;
+export const DECLARATIVE_KINDS = ['agent', 'http', 'script', 'decision', 'verify'] as const;
 
 interface YamlNodeEntry {
   key: string;
@@ -307,7 +308,11 @@ export async function importTemplateYaml(
   text: string,
   opts: { namePrefix?: string } = {}
 ): Promise<ImportedTemplate> {
-  return await db.transaction(async tx => importTemplateYamlInner(store, text, opts, tx));
+  return await db.transaction(
+    async tx => importTemplateYamlInner(store, text, opts, tx),
+    undefined,
+    LARGE_TRANSACTION_BUDGET
+  );
 }
 
 async function importTemplateYamlInner(

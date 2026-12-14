@@ -1,18 +1,18 @@
 'use client';
 /**
- * The plain configure-field layout, extracted from ConfigFieldRow.tsx: the
- * heading bound to the control through `htmlFor` with the "Variables ▾"
- * picker beside it, the knob's control (the rich select / the text / string /
- * number boxes), and the http secrets chip group under the field when the
- * caller configured them (Phase 6).
+ * The plain configure-field layout on the shared formFields primitives: each
+ * control (the rich select / the text / string / number boxes) carries its
+ * own label + description + error wiring, the knob's help renders as the
+ * field description, the "Variables ▾" picker rides the label suffix, and
+ * the http secrets chip group sits under the field when the caller
+ * configured them (Phase 6).
  */
-import { Input } from '../../../../../../ui/input';
-import { Field } from '../../../../../../ui/field';
-import { Textarea } from '../../../../../../ui/textarea';
+import { NumberField } from '@/components/ui/formFields/NumberField';
+import { TextAreaField } from '@/components/ui/formFields/TextAreaField';
+import { TextField } from '@/components/ui/formFields/TextField';
 import { VariablesPicker } from '../../prompt/components/VariablesPicker';
 import { SecretsChipGroup } from './SecretsChipGroup';
 import { ConfigSelect } from './ConfigSelect';
-import { FieldHeading } from './FieldHeading';
 import { describeDefault, type ConfigFieldDef } from '../../../../../configFieldLogic';
 import type { VarGroup } from '../../../../../variables/types';
 
@@ -39,6 +39,14 @@ export function ConfigPlainField({
 }) {
   const configControlId = `config-${field.key}`;
   const picker = varGroups?.length ? <VariablesPicker groups={varGroups} onInsert={insertRef} /> : null;
+  const labelProps = {
+    id: configControlId,
+    name: field.key,
+    label: field.label,
+    /** the knob's help as the shared field's description (accessible help text) */
+    description: field.help,
+    labelSuffix: picker ?? undefined,
+  };
   const control =
     field.type === 'select' ? (
       <ConfigSelect
@@ -47,38 +55,37 @@ export function ConfigPlainField({
         effective={effective}
         defaultValue={defaultValue}
         defaultLabel={describeDefault(defaultValue)}
-        id={configControlId}
+        {...labelProps}
         onChange={onChange}
       />
     ) : field.type === 'text' ? (
-      <Textarea
-        id={configControlId}
+      <TextAreaField
+        {...labelProps}
         value={typeof effective === 'string' ? effective : effective != null ? JSON.stringify(effective, null, 2) : ''}
-        onChange={e => onChange(e.target.value || undefined)}
+        onChange={v => onChange(v || undefined)}
         rows={5}
-        className="font-mono text-[12px]"
+        inputClassName="font-mono text-[12px]"
         placeholder={describeDefault(defaultValue)}
       />
     ) : field.type === 'string' ? (
-      <Input
-        id={configControlId}
+      <TextField
+        {...labelProps}
         value={typeof effective === 'string' ? effective : ''}
-        onChange={e =>
+        onChange={v =>
           onChange(
-            e.target.value === '' && field.nullable
+            v === '' && field.nullable
               ? null // "cleared" the override — don't snap back to the default
-              : e.target.value || undefined
+              : v || undefined
           )
         }
+        inputClassName="font-mono text-[12.5px]"
         placeholder={describeDefault(defaultValue)}
-        className="font-mono text-[12.5px]"
       />
     ) : (
-      <Input
-        id={configControlId}
-        type="number"
-        value={typeof effective === 'number' ? effective : ''}
-        onChange={e => onChange(e.target.value === '' ? undefined : Number(e.target.value))}
+      <NumberField
+        {...labelProps}
+        value={typeof effective === 'number' ? String(effective) : ''}
+        onChange={v => onChange(v === '' ? undefined : Number(v))}
         placeholder={describeDefault(defaultValue)}
         min={field.min}
         max={field.max}
@@ -86,13 +93,9 @@ export function ConfigPlainField({
       />
     );
   return (
-    <Field>
-      <div className="flex items-center justify-between gap-2">
-        <FieldHeading field={field} htmlFor={configControlId} />
-        {picker}
-      </div>
+    <>
       {control}
       {secrets != null && <SecretsChipGroup names={secrets} onInsert={insertRef} />}
-    </Field>
+    </>
   );
 }

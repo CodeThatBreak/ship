@@ -3,6 +3,7 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { SetupStep } from '../setupStep';
+import type { SetupStepKey } from '../../types/index';
 import type { SetupContext } from '../../types/index';
 import { copyDirCoW } from '../../utils/copyDirCoW';
 import { message } from '../../utils/message';
@@ -13,6 +14,7 @@ import { message } from '../../utils/message';
  */
 export class CacheCopyStep extends SetupStep {
   readonly label = 'warm caches';
+  readonly key: SetupStepKey = 'cache_copy';
   constructor(
     ctx: SetupContext,
     private readonly dirs: string[]

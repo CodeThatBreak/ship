@@ -4,6 +4,7 @@ import { DEFAULT_PROMPT_TEMPLATES, composeTemplate } from './promptDefaults';
 import { AgentOutputError } from '../nodes/shared/agent/outputError/outputErrorExports';
 import { PLAN_TURN_OUTPUT_JSON_SCHEMA } from '../nodes/kinds/plan/schema';
 import { REVIEW_COMMENTS_JSON_SCHEMA } from '../nodes/kinds/review/schema';
+import { VERIFY_AGENT_VERDICT_JSON_SCHEMA } from '../nodes/kinds/verify/schema';
 
 /** The contract block(s) of one template, joined the way the assembly does. */
 const contractBlock = (key: string): string =>
@@ -11,6 +12,14 @@ const contractBlock = (key: string): string =>
     .filter(b => b.kind === 'contract')
     .map(b => b.text)
     .join('\n\n');
+
+/** The composed prompt of one default template — fails loudly when a key is
+ *  missing from the registry (no non-null assertions). */
+const composedOf = (key: string): string => {
+  const tpl = DEFAULT_PROMPT_TEMPLATES[key];
+  if (!tpl) throw new Error(`missing prompt template "${key}"`);
+  return composeTemplate(tpl);
+};
 
 describe('schema-generated output directives (step 05 prompt audit)', () => {
   it('the plan first-turn contract block IS the retry directive — byte-equal, schema-generated', () => {
@@ -58,5 +67,25 @@ describe('schema-generated output directives (step 05 prompt audit)', () => {
 
   it('the never-resolved commit_fix template is gone', () => {
     expect(Object.keys(DEFAULT_PROMPT_TEMPLATES)).not.toContain('commit_fix');
+  });
+
+  it('the verify_agent contract block IS the verdict directive — byte-equal, schema-generated', () => {
+    const expected = AgentOutputError.directive(VERIFY_AGENT_VERDICT_JSON_SCHEMA);
+    expect(contractBlock('verify_agent').trim()).toBe(expected.trim());
+    expect(composedOf('verify_agent')).toContain(expected.trim());
+  });
+
+  it('the verdict directive advertises passed and findings', () => {
+    const directive = AgentOutputError.directive(VERIFY_AGENT_VERDICT_JSON_SCHEMA);
+    expect(directive).toContain('passed');
+    expect(directive).toContain('findings');
+  });
+
+  it('the agent-mode fix template carries no command-mode vocabulary', () => {
+    const composed = composedOf('verify_fix_agent');
+    expect(composed).not.toContain('sb.verifyCommand');
+    expect(composed).not.toContain('$DEVFLOW_OUTPUT');
+    // the agent-mode discipline is present instead
+    expect(composed).toContain('the verifier runs again after your fix');
   });
 });

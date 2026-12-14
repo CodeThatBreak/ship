@@ -41,6 +41,13 @@ export type BuildOutput = z.infer<typeof BuildOutput>;
  */
 export const BuildProgressReport = z.object({
   completed: z.array(z.string()),
+  /**
+   * Steps the agent explicitly could not complete (same id forms as
+   * `completed`). A pending step named here is accounted for — the
+   * finalizer's pending gate fails only steps the report neither
+   * completed nor explicitly blocked (T14).
+   */
+  blocked: z.array(z.string()).default([]),
 });
 export type BuildProgressReport = z.infer<typeof BuildProgressReport>;
 

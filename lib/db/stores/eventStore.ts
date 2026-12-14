@@ -2,6 +2,10 @@ import 'server-only';
 
 import { EventRow } from '../rows';
 import type { Database, QueryExecutor } from '../database';
+import type { EventMeta } from '../types/eventMeta';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('rows');
 
 /** Append-only event log (drives the live activity feed + polling). */
 export class EventStore {
@@ -17,7 +21,7 @@ export class EventStore {
     for (const raw of rows) {
       const result = EventRow.safeParse(raw);
       if (result.success) decoded.push(result.data);
-      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
+      else logger.error({ rowId: raw.id, issues: result.error.issues }, 'skipping undecodable row');
     }
     return decoded;
   }
@@ -32,7 +36,7 @@ export class EventStore {
     for (const raw of rows) {
       const result = EventRow.safeParse(raw);
       if (result.success) decoded.push(result.data);
-      else console.error('[rows] skipping undecodable row', { rowId: raw.id, issues: result.error.issues });
+      else logger.error({ rowId: raw.id, issues: result.error.issues }, 'skipping undecodable row');
     }
     return decoded.reverse();
   }
@@ -43,7 +47,8 @@ export class EventStore {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
     await (tx ?? this.db.prisma).event.create({
       data: {
@@ -54,6 +59,10 @@ export class EventStore {
         message,
         data: (data ?? null) as never,
         createdAt: new Date(),
+        code: meta?.code,
+        correlationId: meta?.correlationId,
+        attemptId: meta?.attemptId,
+        activityGroup: meta?.activityGroup,
       },
     });
   }

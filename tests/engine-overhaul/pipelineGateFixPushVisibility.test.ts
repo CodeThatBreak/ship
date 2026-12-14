@@ -80,14 +80,17 @@ const gateDef = async (flowId: string) => {
   return { def, ctx };
 };
 
-/** Durable progress mid-grace after fix run 1: watched the head, fixed it,
- *  grace window armed, watching for the push's new head. */
+/** Durable progress after fix run 1: watched the head, fixed it, grace
+ *  window armed, watching for the push's new head. T16: the F9 event fires
+ *  at grace END (a head still inside fixedIds no longer clears the grace
+ *  early), so the seed sits just past the 2-minute grace — the moment the
+ *  loop decides the push may not have landed. */
 const midGraceProgress = (headId: number) => ({
   watchedId: null,
   lastSeen: `${headId}:failed`,
   fixedIds: [headId],
   triggerAttempted: false,
-  fixWaitStart: Date.now() - 5_000, // in the past, inside the 2-min grace
+  fixWaitStart: Date.now() - 2 * 60_000 - 5_000, // just past the grace window
   manualPlays: {},
   fixes: 1,
   deadlineAt: Date.now() + 60_000,

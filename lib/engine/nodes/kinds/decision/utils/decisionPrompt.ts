@@ -1,6 +1,7 @@
 import 'server-only';
 
-import { TemplateRenderer } from '../../../shared/nodeSharedExports';
+import { TemplateRenderer } from '../../../shared/templateRenderer';
+import { TemplateComposer } from '../../../shared/templateComposer';
 import { untrustedData } from '../../../../prompts/untrustedData';
 import { digestJsonText } from '../../../shared/payloadDigest';
 import { AgentOutputError } from '../../../shared/agent/outputError/outputErrorExports';
@@ -41,7 +42,7 @@ export const buildDecisionAgentPrompt = (label: string, cfg: DecisionDef, vars: 
  *  the generated directive, so a retry advertises the same contract the
  *  first turn did. */
 export const decisionRetryPrompt = (label: string, failure: AgentOutputError): string =>
-  TemplateRenderer.compose(retryFeedbackBody(failure))
+  TemplateComposer.compose(retryFeedbackBody(failure))
     .addBlankLine()
     .addBlankLine()
     .addLine(AgentOutputError.directive(DECISION_CHOICE_JSON_SCHEMA))

@@ -74,7 +74,13 @@ export type PlanResponse = z.infer<typeof PlanResponse>;
 
 // ── unified turn envelope (JSON-only) ─────────────────────────────────────────
 
-/** Every plan-mode agent turn — reply plus at most one publish payload. */
+/**
+ * Every plan-mode agent turn — reply plus at most one publish payload.
+ * `reply` stays required here; the contract preprocesses a missing reply
+ * to `PLAN_UPDATED_REPLY` when a plan is present (T13), so a valid plan
+ * never burns the retry budget while a reply-less, plan-less turn still
+ * fails validation.
+ */
 export const PlanTurnOutput = z.object({
   reply: z.string().min(1),
   plan: PlanResponse.nullish(),

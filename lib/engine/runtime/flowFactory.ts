@@ -1,6 +1,7 @@
 import 'server-only';
 
 import { db } from '../../db/app';
+import { LARGE_TRANSACTION_BUDGET } from '../../db/constants/dbTimeouts';
 import { Prisma } from '@prisma/client';
 import { Task } from '../../db/rows';
 import { NotFoundError, ValidationError } from '../../errors';
@@ -9,15 +10,23 @@ import { FLOW_STATUS } from '@/constants/flow';
 import { nodeRegistry } from '../nodes/registry';
 import { hasAutoEntryPosition } from './flowFactory/utils/entryPositionStart';
 import { worktreeManager } from './worktreeLifecycle';
+import { sandboxManager } from './sandboxes/sandboxRuntime';
 import { deleteFlowChildRows } from './flowFactory/utils/flowChildDeletes';
 import { parseRow } from '@/lib/db/ormRowHelpers';
 import type { NodeStore } from './nodeStore';
 import type { RemovalTarget } from './worktreeLifecycle/types/removalTarget';
-import { parseStartContract, validateAgainstContract } from '@/modules/startContract/utils';
+import {
+  InvalidStartContractError,
+  parseStartContract,
+  validateAgainstContract,
+} from '@/modules/startContract/utils';
 import { NO_TASK_TYPE, SDLC_TEMPLATE_ID, templateStore } from '../templates/templateStore';
 import type { FlowFactoryHost } from './flowEngineHost';
 import { resolveRunMode } from '../utils/runMode';
 import type { CreateFlowOptions } from './types/flowFactory';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('flow-factory');
 
 /** Flow creation and template-triggered starts. */
 export class FlowFactory {
@@ -52,16 +61,23 @@ export class FlowFactory {
     for (const fid of ids) {
       const target = await worktreeManager.journalFlowWorktreeRemoval(fid, { reason: 'flow deleted' });
       if (target) removalTargets.push(target);
+      // sandbox containers die with the flow: destroyed here, before the
+      // rows die (the destroy paths resolve the flow's stale rows)
+      await sandboxManager.destroyFlowSandboxes(fid, { reason: 'flow deleted' });
     }
     // durable waits die with the rows: cancelNode moved every running/waiting
     // node out of `waiting` (clearing wait_until), and the child-table delete
     // below removes the node rows entirely
-    await db.transaction(async tx => {
-      for (const fid of ids) {
-        await deleteFlowChildRows(tx, fid);
-      }
-      await tx.flow.deleteMany({ where: { id: { in: ids } } });
-    });
+    await db.transaction(
+      async tx => {
+        for (const fid of ids) {
+          await deleteFlowChildRows(tx, fid);
+        }
+        await tx.flow.deleteMany({ where: { id: { in: ids } } });
+      },
+      undefined,
+      LARGE_TRANSACTION_BUDGET
+    );
     // post-commit, detached: git deleting a full checkout can take minutes —
     // the response does not wait for it; the journaled records keep it
     // crash-safe (the startup sweep resumes any survivor)
@@ -128,18 +144,36 @@ export class FlowFactory {
       });
       await this.nodeStore.insertSnapshots(id, graph, { provisionWebhookHooks: true, ts }, exec);
       await templateStore.persistFlowGraphSnapshot(id, graph, exec);
-    }, tx);
+    }, tx, LARGE_TRANSACTION_BUDGET);
     if (opts.autoStart) {
-      void this.host.start(id);
+      this.dispatchStart(id);
     } else if (hasAutoEntryPosition(graph)) {
       // entry-position auto-start (pipeline-external-watch.md J1; the
       // resolve listener's UI-create half, resolve-external-branch.md B1):
       // a template whose entry nodes are auto or debounced-comments starts
       // the walk at creation — webhook/schedule deliveries keep the
       // explicit `autoStart` short-circuit above
-      void this.host.start(id);
+      this.dispatchStart(id);
     }
     return id;
+  }
+
+  /**
+   * Kick the journaled flow start (T06) without leaving a bare `void`
+   * rejection: the walk itself now runs under its `flow_start` job claim
+   * (failures requeue for the sweep, then surface as a failed job), so
+   * the only rejection left here is the intent enqueue failing — surface
+   * that on the flow instead of stranding its entry nodes `pending`
+   * with no trace.
+   */
+  private dispatchStart(id: string): void {
+    void this.host.start(id).catch(async (e: unknown) => {
+      const msg = e instanceof Error ? e.message : String(e);
+      logger.error({ err: e, flowId: id }, 'flow start intent failed to journal');
+      await db
+        .emitEvent(id, null, 'error', `flow start failed to journal: ${msg}. Entry nodes were not started`)
+        .catch(() => {});
+    });
   }
 
   async startFromTemplate(templateId: string, payload: unknown, opts: { taskId?: string } = {}): Promise<string> {
@@ -226,7 +260,18 @@ export class FlowFactory {
       throw new ValidationError("the template's bound repo no longer exists. Rebind in the template editor");
     }
     const startSpec = (await templateStore.graph(templateId))?.nodes.find(n => n.defKey === nodeRegistry.entryKey());
-    const contractFields = startSpec ? parseStartContract(startSpec.config) : [];
+    // a malformed declared contract fails flow creation loudly (T28) —
+    // mapped to this layer's ValidationError instead of leaking the typed
+    // contract error raw
+    let contractFields: ReturnType<typeof parseStartContract>;
+    try {
+      contractFields = startSpec ? parseStartContract(startSpec.config) : [];
+    } catch (e: unknown) {
+      if (e instanceof InvalidStartContractError) {
+        throw new ValidationError(`the "${t.name}" template's start contract is invalid. ${e.message}`);
+      }
+      throw e;
+    }
     if (contractFields.length) {
       const contractPayload: Record<string, unknown> = { ...body };
       delete contractPayload[FlowFactory.REPO_DELIVERY_KEY];

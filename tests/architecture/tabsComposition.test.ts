@@ -30,4 +30,16 @@ describe('tab composition', () => {
     expect(PANEL_TABS_LIST_CLASS).toContain('bg-background');
     expect(PANEL_TABS_LIST_CLASS).not.toContain('bg-transparent');
   });
+
+  it('keeps the node configurator tab strip opaque under sticky positioning', () => {
+    const source = readFileSync(
+      join(componentsRoot, 'templateEditor/components/configurator/NodeConfigurator.tsx'),
+      'utf8'
+    );
+    const listClassName = source.match(/listClassName="([^"]*)"/)?.[1];
+    // bg-popover matches the sheet surface the configurator renders on;
+    // a transparent strip lets scrolled content show through behind the tabs.
+    expect(listClassName).toContain('bg-popover');
+    expect(listClassName).not.toContain('bg-transparent');
+  });
 });

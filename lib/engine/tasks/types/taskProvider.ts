@@ -35,6 +35,13 @@ export interface LiveTask {
   raw: unknown;
 }
 
+/** One live fetch: the tasks plus whether the provider stopped at its page cap with more remaining. */
+export interface LiveTaskFetchResult {
+  tasks: LiveTask[];
+  /** true when the provider hit its pagination cap and more results exist beyond what was returned */
+  truncated: boolean;
+}
+
 /**
  * Structured task filters for the tasks table's predefined filter bar.
  * Omitted/empty values are ignored; a provider composes these into its own

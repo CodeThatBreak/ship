@@ -228,6 +228,32 @@ export const PROMPT_VARS = {
     required: false,
     internal: false,
   },
+  'sb.baseUrl': {
+    name: 'sb.baseUrl',
+    label: 'Sandbox base URL',
+    description:
+      "The verify sandbox's published base URL (http://127.0.0.1:<port>) — where the app under verification answers.",
+    group: 'sb',
+    required: false,
+    internal: false,
+  },
+  'sb.report': {
+    name: 'sb.report',
+    label: 'Failed verify report',
+    description:
+      'The failed verification result: command mode — the JSON report the failed verify command wrote to $DEVFLOW_OUTPUT inside the sandbox; agent mode — the full verification verdict JSON (summary, findings, report).',
+    group: 'sb',
+    required: false,
+    internal: false,
+  },
+  'sb.verifyCommand': {
+    name: 'sb.verifyCommand',
+    label: 'Verify command',
+    description: "The sandbox's verification command whose failure the fix run addresses.",
+    group: 'sb',
+    required: false,
+    internal: false,
+  },
   'engine.contract': {
     name: 'engine.contract',
     label: 'Output contract directive',

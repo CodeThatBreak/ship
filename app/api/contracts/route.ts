@@ -1,38 +1,49 @@
 import { contractParamsSchema, contractService } from '@/lib/contracts/contractService';
-import { NextResponse } from 'next/server';
+import { toErrorResponse, ValidationError } from '@/lib/errors';
+import { parseJson } from '@/lib/http/parse';
+import { z } from 'zod';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 
+const configParamSchema = z.record(z.string(), z.unknown());
+
 export const GET = async (req: Request) => {
-  const url = new URL(req.url);
-  const defKey = url.searchParams.get('def') ?? '';
-  const kindParam = url.searchParams.get('kind') ?? '';
-  let instanceConfig: Record<string, unknown> | null = null;
-  const rawConfig = url.searchParams.get('config');
-  if (rawConfig) {
-    try {
-      const parsed: unknown = JSON.parse(rawConfig);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
-        instanceConfig = parsed as Record<string, unknown>;
+  try {
+    const url = new URL(req.url);
+    const defKey = url.searchParams.get('def') ?? '';
+    const kindParam = url.searchParams.get('kind') ?? '';
+    let instanceConfig: Record<string, unknown> | null = null;
+    const rawConfig = url.searchParams.get('config');
+    if (rawConfig) {
+      let parsed: unknown;
+      try {
+        parsed = JSON.parse(rawConfig);
+      } catch {
+        throw new ValidationError('invalid config JSON');
       }
-    } catch {
-      instanceConfig = null;
+      const configResult = configParamSchema.safeParse(parsed);
+      if (!configResult.success) {
+        throw new ValidationError('config must be a JSON object');
+      }
+      instanceConfig = configResult.data;
     }
+    return await contractService.resolve({
+      def: defKey || undefined,
+      kind: kindParam || undefined,
+      name: url.searchParams.get('name') ?? undefined,
+      config: instanceConfig,
+    });
+  } catch (e: unknown) {
+    return toErrorResponse(e);
   }
-  return contractService.resolve({
-    def: defKey || undefined,
-    kind: kindParam || undefined,
-    name: url.searchParams.get('name') ?? undefined,
-    config: instanceConfig,
-  });
 };
 
 export const POST = async (req: Request) => {
-  const body: unknown = await req.json().catch(() => null);
-  const parsed = contractParamsSchema.safeParse(body);
-  if (!parsed.success) {
-    return NextResponse.json({ error: 'invalid contract request' }, { status: 400 });
+  try {
+    const body = await parseJson(req, contractParamsSchema);
+    return await contractService.resolve(body);
+  } catch (e: unknown) {
+    return toErrorResponse(e);
   }
-  return contractService.resolve(parsed.data);
 };

@@ -27,6 +27,7 @@ import { lastRunAgentId, persistRunRows, registerStartupRunRows, setRunAgentIdRo
 import type { NodeApprovalPolicy } from '../../runtime/triggers/nodeApprovalPolicy';
 import type { FlowCtx } from './runContext/types/flowContext';
 import { evalNodeInputMap } from './nodeSupport/utils/evalNodeInputMap';
+import type { EventMeta } from '@/lib/db/types/eventMeta';
 
 /**
  * Persistence helpers for node rows, artifacts, runs and flow-feed events —
@@ -97,9 +98,26 @@ export class NodeSupport {
 
   /** A node's current status (null when the row is gone) — polling callers
    * use this to detect an external cancel/retry mid-wait. */
+  /** The node row by id (null when absent) — the by-id sibling of
+   *  {@link nodeByKey} for callers that address a row by its own id (the
+   *  plan store's terminal-artifact check). */
+  async nodeById(nodeId: string): Promise<NodeRow | null> {
+    const row = await db.prisma.node.findUnique({ where: { id: nodeId } });
+    return row ? parseRow(NodeRow, row, `node ${nodeId}`) : null;
+  }
+
   async nodeStatus(nodeId: string): Promise<string | null> {
     const row = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { status: true } });
     return row?.status ?? null;
+  }
+
+  /** A node's current attempt token (null when the row is gone or no run
+   *  holds it) — polling callers compare it against the token they captured
+   *  at run start to detect a cancel+retry supersede a status check alone
+   *  cannot see (a successor is also `running`) — T05. */
+  async nodeAttemptId(nodeId: string): Promise<string | null> {
+    const row = await db.prisma.node.findUnique({ where: { id: nodeId }, select: { attemptId: true } });
+    return row?.attemptId ?? null;
   }
 
   /**
@@ -128,14 +146,15 @@ export class NodeSupport {
   /**
    * Heartbeat a running stage's durable leases (step 03, Invariant 2):
    * extend `nodes.lease_until` (and `runs.lease_until` while a run row
-   * exists — `runRef` null when it does not yet). Every loop that owns a
+   * exists — `runRowId` null when it does not yet; T25: the run ROW id from
+   * `persistRun`, never the run_ref). Every loop that owns a
    * running node calls this at least every NODE_LEASE_HEARTBEAT_MS; the
    * reconciler's liveness test is `lease_until > now()`.
    */
-  async heartbeatLeases(nodeId: string, runRef: string | null): Promise<void> {
+  async heartbeatLeases(nodeId: string, runRowId: string | null): Promise<void> {
     await stampNodeLease(nodeId);
-    if (runRef) {
-      await stampRunLease(runRef);
+    if (runRowId) {
+      await stampRunLease(runRowId);
     }
   }
 
@@ -274,15 +293,18 @@ export class NodeSupport {
     return agentRef === RUN_AGENT_REF.PENDING;
   }
 
-  /** Upgrade the placeholder run row (or close stale rows and insert fresh) — see `runRows`. */
+  /** Upgrade the placeholder run row (or close stale rows and insert fresh) — see `runRows`.
+   *  `attemptId` is the run's held attempt token (T05); omitted, the node
+   *  row's current token is used. */
   async persistRun(
     flowId: string,
     nodeId: string,
     agentId: string,
     runId: string,
-    apiToken?: string | null
+    apiToken?: string | null,
+    attemptId?: string | null
   ): Promise<string> {
-    return persistRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, agentId, runId, apiToken);
+    return persistRunRows((fn, tx) => this.transaction(fn, tx), flowId, nodeId, agentId, runId, apiToken, attemptId);
   }
 
   async lastAgentId(nodeId: string, tx?: QueryExecutor): Promise<string | null> {
@@ -316,20 +338,26 @@ export class NodeSupport {
   async latestArtifact(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string } = {}
+    opts: { nodeType?: string; nodeId?: string } = {}
   ): Promise<{ id: string; version: number; content: string; meta: unknown } | null> {
     return (await this.artifactsOfKind(flowId, kind, { ...opts, limit: 1 }))[0] ?? null;
   }
 
-  /** A kind's artifacts within a flow, newest first, `limit`-bounded. */
+  /** A kind's artifacts within a flow, newest first, `limit`-bounded. `nodeId`
+   *  scopes to ONE node instance (T10): artifact rows always carry their
+   *  owning node id (`node_id` is NOT NULL and `saveArtifact` takes it), so a
+   *  scoped read strictly filters — legacy rows are already instance-owned.
+   *  Callers that own durable per-instance state (progress, ledgers, plan
+   *  versions) must pass it; `nodeType` alone spans every instance of a kind. */
   async artifactsOfKind(
     flowId: string,
     kind: string,
-    opts: { nodeType?: string; limit?: number } = {}
+    opts: { nodeType?: string; nodeId?: string; limit?: number } = {}
   ): Promise<{ id: string; version: number; content: string; meta: unknown }[]> {
     const found = await db.prisma.artifact.findMany({
       where: {
         kind,
+        ...(opts.nodeId ? { nodeId: opts.nodeId } : {}),
         node: { flowId, ...(opts.nodeType ? { type: opts.nodeType } : {}) },
       },
       orderBy: [{ version: 'desc' }, { createdAt: 'desc' }],
@@ -430,9 +458,10 @@ export class NodeSupport {
     type: string,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
-    return db.emitEvent(flowId, nodeId, type, message, data, tx);
+    return db.emitEvent(flowId, nodeId, type, message, data, tx, meta);
   }
 
   /** The lifecycle event: run transitions and state changes the UI trail is built from. */
@@ -441,8 +470,9 @@ export class NodeSupport {
     nodeId: string | null,
     message: string,
     data?: Record<string, unknown>,
-    tx?: QueryExecutor
+    tx?: QueryExecutor,
+    meta?: EventMeta
   ): Promise<void> {
-    return db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data, tx);
+    return db.emitEvent(flowId, nodeId, EVENT_KIND.LIFECYCLE, message, data, tx, meta);
   }
 }

@@ -3,12 +3,16 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { db, type Repo } from '../../../db/app';
+import { EVENT_CODE } from '@/constants/eventCodes';
 import { worktrees } from '../../../git/worktrees/worktrees';
 import { samePath } from '../../../git/worktrees/utils/worktreePaths';
 import { workspacePaths } from '../../../git/workspacePaths';
 import type { FlowCtx } from '../../nodes/shared/runContext/types/flowContext';
 import type { RemovalTarget } from './types/removalTarget';
 import type { WorktreeBinding } from './types/worktreeBinding';
+import { moduleLogger } from '../../../logging/logger';
+
+const logger = moduleLogger('worktree-lifecycle');
 import { realpathOrResolve } from './utils/realpathOrResolve';
 import { WorktreeActivity } from './worktreeActivity';
 import { WorktreeDepSetup } from './worktreeDepSetup';
@@ -32,10 +36,13 @@ import { WorktreeSweeper } from './worktreeSweeper';
  *
  * Invariants:
  * - the `ensureInFlight` map is process-pinned state (decision Q9 — this
- *   instance is pinned via `../worktreeLifecycle.ts`): one in-flight
- *   ensure per flow, concurrent callers share the work. Per-module-graph
- *   copies would race the same worktree path. Durable truth (bindings,
- *   removal records) lives in Postgres.
+ *   instance is pinned via `../worktreeLifecycle.ts`): one in-flight ensure
+ *   per flow, concurrent callers share the work. Per-module-graph copies
+ *   would race the same worktree path. Durable truth (bindings, removal
+ *   records) lives in Postgres. The mutex lives on {@link ensureFlowWorktree}
+ *   itself — every caller (agent runs via `ensureForRun`, verify, script,
+ *   build, resolve) coalesces; a verify run concurrent with an in-flight
+ *   agent-run ensure joins it instead of racing the same worktree dir.
  * - non-null `dir` results and their checked-out branch are persisted on
  *   `flows.worktreeDir` / `flows.worktreeBranch` before returning.
  *
@@ -103,27 +110,80 @@ export class WorktreeManager {
         flow.worktreeBranch = null;
       }
       const dir = realpathOrResolve(hub);
+      const { data, meta } = await this.activity.lifecycle(flow.id, opts.nodeId, { branch, dir });
       await db.emitEvent(
         flow.id,
         opts.nodeId ?? null,
         'lifecycle',
         `running in the registered checkout (${dir}). Worktrees disabled`,
-        await this.activity.lifecycleData(flow.id, opts.nodeId, { branch })
+        data,
+        undefined,
+        { code: EVENT_CODE.WORKTREE_CHECKOUT, ...meta }
       );
       await this.activity.touchNode(flow.id, opts.nodeId);
       return { dir, setupNote: null };
     }
 
+    // the coalescing mutex: ONE in-flight ensure per flow — a caller arriving
+    // while another ensure runs joins it instead of racing the same worktree
+    // dir (a verify run against a half-set-up worktree was the old failure)
+    for (;;) {
+      const inflight = this.ensureInFlight.get(flow.id);
+      if (inflight) {
+        const shared = await inflight.then(
+          (binding: WorktreeBinding) => binding,
+          () => undefined
+        );
+        await this.activity.touchNode(flow.id, opts.nodeId ?? null);
+        // the shared ensure satisfies this caller when it persisted OUR
+        // branch — each caller carries its own ctx.flow snapshot, so the
+        // durable row decides, never the possibly-stale ctx
+        if (shared?.dir != null) {
+          const row = await db.prisma.flow.findUnique({
+            where: { id: flow.id },
+            select: { worktreeBranch: true },
+          });
+          if (row?.worktreeBranch === branch) return shared;
+        }
+        if (this.ensureInFlight.has(flow.id)) continue;
+      }
+      const ensure = this.runEnsure(ctx, hub, branch, opts).finally(() => {
+        if (this.ensureInFlight.get(flow.id) === ensure) {
+          this.ensureInFlight.delete(flow.id);
+        }
+      });
+      this.ensureInFlight.set(flow.id, ensure);
+      return await ensure;
+    }
+  }
+
+  /**
+   * The ensure body the mutex guards (the former `ensureFlowWorktree` body):
+   * create/reuse the worktree at `branch`, persist the binding, and run the
+   * deps policy — fresh worktrees always, reused ones only when the last
+   * recorded pass failed or never finished (`WorktreeDepSetup.setupFlowWorktreeIfNeeded`).
+   * Creation failure THROWS (fatal to the node — the loud-fail contract).
+   */
+  private async runEnsure(
+    ctx: FlowCtx,
+    hub: string,
+    branch: string,
+    opts: { nodeId?: string | null }
+  ): Promise<WorktreeBinding> {
+    const flow = ctx.flow;
     const dir = this.worktreeDirForFlow(flow.id);
     // visibility: the ensure can run for minutes on a first checkout — surface
     // it in the node's activity feed immediately instead of leaving the node
     // silent until the create/reuse outcome lands
+    const { data, meta } = await this.activity.lifecycle(flow.id, opts.nodeId, { branch });
     await db.emitEvent(
       flow.id,
       opts.nodeId ?? null,
       'lifecycle',
       `setting up worktree (branch ${branch})…`,
-      await this.activity.lifecycleData(flow.id, opts.nodeId, { branch })
+      data,
+      undefined,
+      { code: EVENT_CODE.WORKTREE_SETUP_STARTED, ...meta }
     );
     await this.activity.touchNode(flow.id, opts.nodeId);
     try {
@@ -147,6 +207,12 @@ export class WorktreeManager {
         flow.worktreeDir = canonical;
         flow.worktreeBranch = worktreeBranch;
       }
+      const ready = await this.activity.lifecycle(flow.id, opts.nodeId, {
+        worktree: canonical,
+        branch,
+        base: result.base ?? undefined,
+        reused: result.reused,
+      });
       await db.emitEvent(
         flow.id,
         opts.nodeId ?? null,
@@ -154,27 +220,32 @@ export class WorktreeManager {
         result.reused
           ? `worktree reused at ${canonical} (branch ${result.headBranch})`
           : `worktree created at ${canonical} (branch ${branch} off ${result.base})`,
-        await this.activity.lifecycleData(flow.id, opts.nodeId, {
-          worktree: canonical,
-          branch,
-          base: result.base ?? undefined,
-        })
+        ready.data,
+        undefined,
+        { code: EVENT_CODE.WORKTREE_READY, ...ready.meta }
       );
       await this.activity.touchNode(flow.id, opts.nodeId);
       // deps setup runs once per flow (the worktree persists build → fixes →
-      // re-gates → resolve, including session resumes); reuse skips it
-      const setupNote = result.reused
-        ? null
-        : await this.depSetup.setupFlowWorktree(ctx, { dir: canonical, hub, nodeId: opts.nodeId ?? null });
+      // re-gates → resolve, including session resumes); a reuse re-runs it
+      // only when the last recorded pass failed or never finished
+      const setupNote = await this.depSetup.setupFlowWorktreeIfNeeded(ctx, {
+        dir: canonical,
+        hub,
+        nodeId: opts.nodeId ?? null,
+        reused: result.reused,
+      });
       return { dir: canonical, setupNote };
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
+      const failed = await this.activity.lifecycle(flow.id, opts.nodeId);
       await db.emitEvent(
         flow.id,
         opts.nodeId ?? null,
         'error',
         `worktree setup failed (${msg})`,
-        await this.activity.lifecycleData(flow.id, opts.nodeId)
+        failed.data,
+        undefined,
+        { code: EVENT_CODE.WORKTREE_SETUP_FAILED, ...failed.meta }
       );
       // fatal: agent runs must never fall back to the registered checkout —
       // they would mutate the developer's real checkout and cross-contaminate
@@ -195,6 +266,10 @@ export class WorktreeManager {
    * convention). setupNote is the once-per-flow deps-setup failure line — the
    * caller appends it to the run prompt so the agent can self-repair.
    * Creation failure throws (the run fails — no fallback to the hub).
+   *
+   * The coalescing mutex and its retry loop live on
+   * {@link ensureFlowWorktree} — this method only resolves the branch and
+   * maps the binding onto the runner's cwd contract.
    */
   async ensureForRun(
     ctx: FlowCtx,
@@ -208,31 +283,8 @@ export class WorktreeManager {
     if (opts.cwd) return { cwd: opts.cwd, setupNote: null };
     if (opts.mode !== 'agent') return { cwd: undefined, setupNote: null };
     const desiredBranch = (await this.currentWorktreeBranch(ctx)) ?? ctx.flow.mrBranch ?? opts.defaultBranch;
-
-    while (true) {
-      const inflight = this.ensureInFlight.get(ctx.flow.id);
-      if (inflight) {
-        await inflight.catch(() => undefined);
-        await this.activity.touchNode(ctx.flow.id, opts.nodeId ?? null);
-        const head = await this.currentWorktreeBranch(ctx);
-        if (head === desiredBranch && ctx.flow.worktreeDir) {
-          const dir = realpathOrResolve(ctx.flow.worktreeDir);
-          if (fs.existsSync(path.join(dir, '.git'))) {
-            return { cwd: dir, setupNote: null };
-          }
-        }
-        if (this.ensureInFlight.has(ctx.flow.id)) continue;
-      }
-
-      const p = this.ensureFlowWorktree(ctx, desiredBranch, { nodeId: opts.nodeId ?? null }).finally(() => {
-        if (this.ensureInFlight.get(ctx.flow.id) === p) {
-          this.ensureInFlight.delete(ctx.flow.id);
-        }
-      });
-      this.ensureInFlight.set(ctx.flow.id, p);
-      const binding = await p;
-      return { cwd: binding.dir ?? undefined, setupNote: binding.setupNote };
-    }
+    const binding = await this.ensureFlowWorktree(ctx, desiredBranch, { nodeId: opts.nodeId ?? null });
+    return { cwd: binding.dir ?? undefined, setupNote: binding.setupNote };
   }
 
   /**
@@ -290,9 +342,7 @@ export class WorktreeManager {
   runJournaledRemovals(targets: readonly RemovalTarget[]): void {
     for (const target of targets) {
       void this.remover.removeWorktreeDir(target).catch((e: unknown) => {
-        console.warn(
-          `worktree-lifecycle: deferred removal of ${target.wtPath} failed: ` + `${e instanceof Error ? e.message : e}`
-        );
+        logger.warn({ err: e, wtPath: target.wtPath }, 'deferred removal failed');
       });
     }
   }

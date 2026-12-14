@@ -158,6 +158,62 @@ describe('PlanStepStore.replace (Task 27)', () => {
   });
 });
 
+describe('PlanStepStore.syncFromPlan atomicity (T26/DF-09)', () => {
+  it('rolls back updates and deletes when a write fails mid-sync', async () => {
+    const flowId = 'flw_t26_rollback';
+    await seedFlow(flowId);
+    await seedArtifact(flowId, 'art_t26_v1');
+    await seedArtifact(flowId, 'art_t26_v2');
+    await insertStep({
+      id: 'step_keep_t26',
+      flowId,
+      title: 'Original title',
+      position: 0,
+      metaId: 's1',
+      artifactId: 'art_t26_v1',
+    });
+    await insertStep({
+      id: 'step_dead_t26',
+      flowId,
+      title: 'Vanishing step',
+      position: 1,
+      metaId: 's_dead',
+      artifactId: 'art_t26_v1',
+    });
+
+    // Fault injection at the DB level: the supersede-phase delete of
+    // step_dead_t26 fails AFTER the s1 retitle already ran inside the sync.
+    // A transactional sync rolls both back; a loop of pool writes would
+    // leave the retitle (and maybe a half-deleted checklist) behind.
+    await testRun(
+      `CREATE OR REPLACE FUNCTION t26_block_step_delete() RETURNS trigger AS $fn$
+       BEGIN
+         IF OLD.id = 'step_dead_t26' THEN RAISE EXCEPTION 't26 injected delete failure';
+         END IF;
+         RETURN OLD;
+       END;
+       $fn$ LANGUAGE plpgsql`
+    );
+    await testRun(
+      `CREATE TRIGGER t26_block_delete BEFORE DELETE ON plan_steps FOR EACH ROW EXECUTE FUNCTION t26_block_step_delete()`
+    );
+    try {
+      await expect(
+        planSteps.syncFromPlan(flowId, 'art_t26_v2', [{ id: 's1', title: 'Retitled', detail: '', files: [] }])
+      ).rejects.toThrow(/t26 injected delete failure/);
+    } finally {
+      await testRun(`DROP TRIGGER IF EXISTS t26_block_delete ON plan_steps`);
+      await testRun(`DROP FUNCTION IF EXISTS t26_block_step_delete()`);
+    }
+
+    const rows = await planSteps.list(flowId);
+    expect(rows.map(r => r.id).sort()).toEqual(['step_dead_t26', 'step_keep_t26']);
+    const kept = rows.find(r => r.id === 'step_keep_t26');
+    expect(kept?.title).toBe('Original title');
+    expect(kept?.artifactId).toBe('art_t26_v1');
+  });
+});
+
 describe('parsePlanArtifactMeta (Task 27)', () => {
   it('applies PlanStep defaults when reading artifact meta', () => {
     const meta = parsePlanArtifactMeta({

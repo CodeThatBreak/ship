@@ -31,6 +31,8 @@ export type LiveTasksPayload = {
   configured?: boolean;
   provider?: string;
   label?: string;
+  /** true when the provider stopped at its pagination cap with more results remaining */
+  truncated?: boolean;
   /** true when the route served its 60s cache instead of the provider */
   cached: boolean;
   ageSeconds: number;

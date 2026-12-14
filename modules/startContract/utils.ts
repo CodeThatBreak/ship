@@ -19,11 +19,38 @@ export function hasStartValue(value: unknown): boolean {
   return value !== undefined && value !== null && value !== '';
 }
 
-/** Parse the contract off a start node config — missing/invalid → none declared. */
+/** A DECLARED start contract that does not satisfy the schema (T28). Thrown
+ *  by {@link parseStartContract} so a malformed contract fails loudly at its
+ *  authoritative gates (the start node's run, flow creation) instead of
+ *  silently disabling validation. Auxiliary readers (boot loader, client
+ *  dialog, graph/preview surfaces) catch this and degrade to no contract —
+ *  the run gate still refuses the flow. */
+export class InvalidStartContractError extends Error {
+  readonly issues: readonly string[];
+
+  constructor(issues: readonly string[]) {
+    const first = issues[0];
+    super(`invalid start contract. ${first ?? 'the declared contract did not satisfy its schema'}`);
+    this.name = 'InvalidStartContractError';
+    this.issues = issues;
+  }
+}
+
+/**
+ * Parse the contract off a start node config.
+ *
+ *  - config absent / not an object → none declared (`[]`) — most node configs
+ *    carry no start contract at all, including other kinds' knob configs
+ *  - config declared but schema-invalid → throws {@link InvalidStartContractError}
+ *    (T28): a malformed contract must not silently disable validation
+ */
 export function parseStartContract(config: unknown): StartContractField[] {
   if (!config || typeof config !== 'object') return [];
   const parsed = StartContractConfigSchema.safeParse(config);
-  return parsed.success ? parsed.data.contract : [];
+  if (parsed.success) return parsed.data.contract;
+  const issue = parsed.error.issues[0];
+  const where = issue?.path?.length ? ` (${issue.path.join('.')})` : '';
+  throw new InvalidStartContractError([`${where ? where.trim() : ''} ${issue?.message ?? 'invalid'}`.trim()]);
 }
 
 /** Loud checks for the linter (template save/import): readable, one per problem. */

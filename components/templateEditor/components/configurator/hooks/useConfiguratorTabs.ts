@@ -2,12 +2,13 @@
 import { useState } from 'react';
 import type { EditorNode, NodeContract } from '../../../types';
 import { promptEditorKeys } from '../../../configFieldLogic';
-import { BUILTIN_TEMPLATE_ID, CATALOG_KEY } from '@/constants/nodeKind';
+import { BUILTIN_TEMPLATE_ID, CATALOG_KEY, NODE_KIND } from '@/constants/nodeKind';
 
 export const CONFIGURATOR_TAB = {
   TRIGGER: 'trigger',
   INPUTS: 'inputs',
   PROMPT: 'prompt',
+  VERIFICATION: 'verification',
   CONFIG: 'config',
   CONTRACT: 'contract',
   OUTPUT: 'output',
@@ -19,6 +20,7 @@ export const TAB_LABELS: Record<ConfiguratorTab, string> = {
   [CONFIGURATOR_TAB.TRIGGER]: 'Run',
   [CONFIGURATOR_TAB.INPUTS]: 'Inputs',
   [CONFIGURATOR_TAB.PROMPT]: 'Prompt',
+  [CONFIGURATOR_TAB.VERIFICATION]: 'Verification',
   [CONFIGURATOR_TAB.CONFIG]: 'Settings',
   [CONFIGURATOR_TAB.CONTRACT]: 'Data contract',
   [CONFIGURATOR_TAB.OUTPUT]: 'Start fields',
@@ -31,9 +33,14 @@ const isStartNode = (node: EditorNode): boolean =>
 const hasPromptFields = (contract: NodeContract | null): boolean =>
   (contract?.config?.fields ?? []).some(field => promptEditorKeys.has(field.key));
 
+/** The verify kind configures its verification work on a dedicated tab — the
+ *  brief edits as the prompt surface there, so no separate Prompt tab. */
+const isVerifyNode = (node: EditorNode): boolean => node.kind === NODE_KIND.VERIFY;
+
 /** Open on the work a node is usually selected to edit, not its trigger. */
 export const pickInitialConfiguratorTab = (node: EditorNode, contract: NodeContract | null): ConfiguratorTab => {
   if (isStartNode(node)) return CONFIGURATOR_TAB.TRIGGER;
+  if (isVerifyNode(node)) return CONFIGURATOR_TAB.VERIFICATION;
   if (hasPromptFields(contract)) return CONFIGURATOR_TAB.PROMPT;
   return CONFIGURATOR_TAB.CONFIG;
 };
@@ -41,6 +48,15 @@ export const pickInitialConfiguratorTab = (node: EditorNode, contract: NodeContr
 export const configuratorTabsFor = (node: EditorNode, contract: NodeContract | null): readonly ConfiguratorTab[] => {
   if (isStartNode(node)) {
     return [CONFIGURATOR_TAB.TRIGGER, CONFIGURATOR_TAB.OUTPUT];
+  }
+  if (isVerifyNode(node)) {
+    return [
+      CONFIGURATOR_TAB.VERIFICATION,
+      CONFIGURATOR_TAB.CONFIG,
+      CONFIGURATOR_TAB.INPUTS,
+      CONFIGURATOR_TAB.TRIGGER,
+      CONFIGURATOR_TAB.CONTRACT,
+    ];
   }
   if (hasPromptFields(contract)) {
     return [

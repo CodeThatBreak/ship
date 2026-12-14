@@ -248,6 +248,64 @@ describe('pipeline gate terminal output is schema-valid', () => {
     expect(events.length).toBeGreaterThan(0);
   }, 15_000);
 
+  test('budget > 1: an already-fixed failed head is never re-fixed after the grace (T16)', async () => {
+    const mrNumber = gitHost.addChangeRequest({ sourceBranch: 'devflow/ovh-gate-budget-gt1' });
+    const headId = gitHost.setHeadPipeline(mrNumber, 'failed');
+    const flowId = await harness.seedSdlcFlow();
+    await testRun(`UPDATE flows SET mr_iid=$1, mr_branch=$2 WHERE id=$3`, mrNumber, 'devflow/ovh-gate-budget-gt1', flowId);
+    await testRun(
+      `UPDATE nodes SET config=$1::jsonb WHERE flow_id=$2 AND node_key='pipeline'`,
+      JSON.stringify({ max_fix_attempts: 3, poll_interval_sec: 1 }),
+      flowId
+    );
+    const node = await claimGate(flowId);
+
+    // the crashed episode already spent fix 1 on this head and its grace has
+    // expired, with budget to spare — the pre-T16 loop cleared the grace on
+    // the first poll where the head existed and spent fix 2 on the SAME id
+    const progress = {
+      watchedId: null,
+      lastSeen: `${headId}:failed`,
+      fixedIds: [headId],
+      triggerAttempted: false,
+      fixWaitStart: Date.now() - 2 * 60_000 - 5_000,
+      manualPlays: {},
+      fixes: 1,
+      deadlineAt: Date.now() + 60_000,
+    };
+    await testRun(
+      `INSERT INTO artifacts (id,node_id,flow_id,kind,version,content,meta,status,created_at)
+       VALUES ('art_gate_budget_gt1',$1,$2,'gate_progress',1,$3,$4::jsonb,'draft',$5)`,
+      node.id,
+      flowId,
+      JSON.stringify(progress),
+      JSON.stringify(progress),
+      db.now()
+    );
+    // scripted so a regression that re-fixes produces a visible fix artifact
+    agent.pushRun({ status: 'finished', result: 'should never run' });
+
+    const graph = await harness.graphForFlow(flowId);
+    const spec = graph?.byKey.get('pipeline');
+    if (!spec) throw new Error('expected a pipeline node');
+    const def = await nodeRegistry.resolve(spec.defKey, 'pipeline');
+    const ctx = await flowEngine.ctx(flowId);
+
+    // bounded recovery (T16): one poll, no terminal (the fixed head is
+    // dropped, a fresh pipeline is triggered) → manual, and NO second fix
+    // was spent on the already-fixed pipeline despite budget remaining
+    const recovery = await def.recover(ctx, node, { status: 'finished', result: '' }, 'server restarted mid-grace');
+    expect(recovery.kind).toBe('manual');
+    const fixArtifacts = await testAll<{ id: string }>(
+      `SELECT id FROM artifacts WHERE flow_id=$1 AND kind='fix'`,
+      flowId
+    );
+    expect(fixArtifacts).toHaveLength(0);
+    const events = await harness.events(flowId, { nodeKey: 'pipeline' });
+    expect(events.some(e => e.message.includes('did not move the MR head'))).toBe(true);
+    agent.drainQueue(); // the scripted fix outcome must not leak into later tests
+  }, 15_000);
+
   test('restart mid-wait with a green watched pipeline resumes straight to done', async () => {
     const mrNumber = gitHost.addChangeRequest({ sourceBranch: 'devflow/ovh-gate-green' });
     const headId = gitHost.setHeadPipeline(mrNumber, 'success');

@@ -19,7 +19,7 @@ import { RETRYABLE_OUTPUT_ERRORS } from './constants/agentOutput';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { AgentOutputRequest } from './types/agentOutput';
 import type { NodeSupport } from '../nodeSupport';
-import type { FlowCtx } from '../nodeSharedExports';
+import type { FlowCtx } from '../runContext/types/flowContext';
 
 /** One journaled pipeline event: the typed kind + message + structured data. */
 interface EmittedEvent {

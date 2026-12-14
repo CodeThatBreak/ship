@@ -4,15 +4,12 @@ import { z } from 'zod';
 import type { NodeRow } from '../../../../db/rows';
 import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
 import { prompts } from '../../../prompts/promptLibrary';
-import {
-  AgentRunNode,
-  nodeRoles,
-  nodeSupport,
-  type FlowCtx,
-  type NodePromptPreview,
-  type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { nodeSupport } from '../../../../composition/container';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import { flowCtxHelper } from '../../shared/runContext';
 import type { FlowContextHelper } from '../../shared/runContext/flowContextHelper';
 import { mrTargetResolver } from '../../shared/mrTargetResolver';
@@ -31,7 +28,8 @@ import type { GateProgress } from './types/gateProgress';
 import { GateFixRunner } from './gateFixRunner';
 import { GateProgressStore } from './gateProgressStore';
 import { GateWaitLoop } from './gateWaitLoop';
-import { FIX_PROMPT_KEY } from './constants/waiting';
+import { FIX_PROMPT_KEY, GATE_RECOVERY_MAX_POLLS } from './constants/waiting';
+import { GateRecoveryBoundReachedError } from './gateRecoveryBoundReachedError';
 import { PIPELINE_CHAT_HINT } from './constants/chatHint';
 import { fixCheckoutInstruction } from './utils/fixInstructions';
 
@@ -160,7 +158,11 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
       config,
       label,
       progress: GateWaitLoop.fresh(),
-      finish: outcome => this.applyOutcome(ctx, outcome),
+      // T05: fence every gate terminal on the attempt captured at run start
+      // (the node row read above) — a superseded gate's late finish can
+      // never publish over its successor.
+      finish: outcome =>
+        this.applyOutcome(ctx, outcome, { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }),
     });
   }
 
@@ -170,18 +172,20 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
    * guidance refine.
    * C5: the first turn probes the resolver BEFORE running — an unresolvable
    * MR target answers with the levers hint instead of the resolver's throw
-   * (no claim, no run; the unnamed fallback is DB-only, so the probe never
-   * contacts the host). Later turns probe nothing — the run resolves through
+   * (the `sendChat` claim reverts through `chatRevert`, no run; the unnamed
+   * fallback is DB-only, so the probe never contacts the host). Later turns
+   * probe nothing — the run resolves through
    * the previous input's branchName or the fallback, and an unresolvable
    * target surfaces the resolver's typed error like resolve's does.
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
     const node = await this.node(ctx);
     const config = this.parseRunConfig(await this.nodeConfig(ctx));
-    if (this.isFirstTurn(node)) {
+    if (this.isFirstTurn(node, ctx.turnClaim?.previousStatus)) {
       try {
         await mrTargetResolver.resolve(ctx, null);
       } catch {
+        await this.revertClaimedTurn(ctx);
         return PIPELINE_CHAT_HINT;
       }
       const outcome = await this.run(
@@ -218,16 +222,26 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
    * unparseable one) is `manual` with the reason — never a fabricated fresh
    * wait that would re-spend the fix budget.
    *
-   * Cadence note: the resumed loop runs to its terminal inside this call (the
-   * lease heartbeat inside the loop keeps the reconciler from re-recovering a
-   * live gate); the reconciler pass therefore takes as long as the remaining
-   * wait — flagged for the step-06 concurrency pass.
+   * Cadence note (T16): recovery is BOUNDED to {@link GATE_RECOVERY_MAX_POLLS}
+   * poll(s) — one immediate check. A gate that reaches a terminal within the
+   * bound publishes it here (`recovered`); a gate still waiting returns
+   * `manual`, which the recovery seam maps to a fenced fail for user retry
+   * (`runtime/reconcile/recoveryDriver.ts` completeNodeFromResult) — the
+   * retry re-claims the node as a fresh episode through the normal run path.
+   * The alternatives were rejected on that same contract: returning
+   * `recovered` without a terminal violates the recover ABI
+   * (`shared/types/recovery.ts` — recovered means a terminal was produced)
+   * and the still-`running` node would be orphan-failed when its lease lapses
+   * (recoveryDriver recoverLocal, no run row), while an unbounded inline wait
+   * blocked every other node in the reconciler pass for the whole gate
+   * timeout. A fresh episode never inherits this snapshot's deadline/budget:
+   * the loop's episode-identity check (T16) resets mismatched progress.
    */
   async recover(ctx: FlowCtx, node: NodeRow, _result: AgentRunResult, note: string): Promise<RecoveryResult> {
     void _result;
     let progress: GateProgress;
     try {
-      const loaded = await this.progressStore.load(ctx);
+      const loaded = await this.progressStore.load(ctx, node.id);
       if (!loaded) {
         return {
           kind: 'manual',
@@ -253,15 +267,32 @@ export class PipelineNode extends AgentRunNode<PipelineInput, PipelineOutput> {
       };
     }
     const label = input.branchName ? `pipeline (${input.branchName})` : 'pipeline';
-    await this.waitLoop.run({
-      ctx,
-      node,
-      input,
-      config,
-      label,
-      progress,
-      finish: o => this.applyOutcome(ctx, o, { note: `recovered: ${note}` }),
-    });
+    try {
+      await this.waitLoop.run({
+        ctx,
+        node,
+        input,
+        config,
+        label,
+        progress,
+        maxPolls: GATE_RECOVERY_MAX_POLLS,
+        finish: o =>
+          this.applyOutcome(ctx, o, {
+            note: `recovered: ${note}`,
+            fenceSuperseded: node.attemptId != null,
+            attemptId: node.attemptId,
+          }),
+      });
+    } catch (e: unknown) {
+      if (e instanceof GateRecoveryBoundReachedError) {
+        return {
+          kind: 'manual',
+          reason:
+            'the gate is still waiting after a bounded recovery check. Retry the node to resume watching the pipeline',
+        };
+      }
+      throw e;
+    }
     return { kind: 'recovered' };
   }
 }

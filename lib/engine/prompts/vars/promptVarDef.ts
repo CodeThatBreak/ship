@@ -13,7 +13,7 @@
  */
 
 /** The family prefix of a canonical dotted name (§3.2). */
-export type PromptVarGroup = 'task' | 'mr' | 'run' | 'dev' | 'plan' | 'ci' | 'engine';
+export type PromptVarGroup = 'task' | 'mr' | 'run' | 'dev' | 'plan' | 'ci' | 'sb' | 'engine';
 
 export interface PromptVarDef {
   /** Canonical dotted name, e.g. "task.context", "mr.diff", "dev.message". */

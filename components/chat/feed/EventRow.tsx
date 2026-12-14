@@ -13,6 +13,7 @@ import {
 } from '@/components/ui/trace';
 import type { FeedEvent } from '../timeline';
 import { FLOW_EVENT_TYPE } from '@/constants/events';
+import { eventTimingSuffix } from './eventTimingSuffix';
 
 /** The edit's changed keys off `data.changedKeys` — an unexpected payload
  *  shape stays silent rather than guessing at keys. */
@@ -77,7 +78,10 @@ export default function EventRow({ ev }: { ev: FeedEvent }) {
       <TraceIcon>
         <BotIcon />
       </TraceIcon>
-      <TraceTitle>{ev.message ?? ev.type}</TraceTitle>
+      <TraceTitle>
+        {ev.message ?? ev.type}
+        {eventTimingSuffix(ev)}
+      </TraceTitle>
     </TraceLine>
   );
 }

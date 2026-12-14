@@ -2,20 +2,24 @@ import 'server-only';
 
 import { z } from 'zod';
 import type { NodeRow } from '../../../../db/rows';
+import { ConflictError } from '../../../../errors';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
-import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import { DeclarativeAgentNode } from '../../shared/declarativeNode';
 import { buildFlowContext } from '../../../context/flowVariables';
 import { evalJsonata, jsonataTruthy } from '@/lib/jsonata/eval';
 import { mcpSourceConfigFields } from '../../../templates/nodeConfig';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import { DecisionDefSchema, type DecisionDef } from '../../schemas/declarativeSchemas';
 import { AgentOutputPipeline } from '../../shared/agentOutput/agentOutputPipeline';
 import { validateStandardAgentOutput } from '../../shared/agentOutput/utils/standardOutput';
 import { DecisionRunInput, decisionModelOverride, decisionOutputContract, DecisionAgentChoice } from './schema';
 import { buildDecisionAgentPrompt, decisionRetryPrompt } from './utils/decisionPrompt';
-import { nodeRoles, type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeSharedExports';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
 
 // ── helpers ──────────────────────────────────────────────────────────────────
 
@@ -115,8 +119,10 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
     super(tmpl, instanceKey, DecisionDefSchema.parse(tmpl.config ?? {}), 'decision');
     this.inputSchema = DecisionRunInput;
     this.outputPipeline = new AgentOutputPipeline(this.support);
-    // the REAL output contract (step 04): built once per instance — the
-    // declarative def cache holds instances
+    // the DEF-level (catalog) contract — a def-addressed fallback only; runs
+    // compile their own from the effective merged config (T21, mirroring the
+    // agent kind): an instance-level `pass` field must be published, not
+    // stripped by the catalog schema
     this.outputSchema = decisionOutputContract(this.def);
   }
 
@@ -139,12 +145,22 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
     const passed = await this.evalPass(cfg, await buildFlowContext(ctx));
     // the manual pick's output must satisfy the node's own contract BEFORE it
     // is written (step 04: nothing is published unvalidated) — a violation
-    // throws loudly here, before the transition
-    const output = this.outputSchema.parse({ ...passed, chosen, rationale: rationale ?? 'chosen by the user' });
-    // declared transition (awaiting_approval → approved) with the choice output
-    await this.support.applyTransition(flowId, node.nodeKey, 'chooseBranch', {
+    // throws loudly here, before the transition. The contract is compiled
+    // from the effective merged config (T21), so instance `pass` fields are
+    // published rather than stripped by the catalog def's schema.
+    const contract = decisionOutputContract(cfg);
+    const output = contract.parse({ ...passed, chosen, rationale: rationale ?? 'chosen by the user' });
+    // declared transition (awaiting_approval → approved) with the choice output.
+    // The from-set IS the CAS fence: a miss means this pick lost a race (the
+    // node is no longer awaiting a choice) — throw BEFORE the lifecycle event
+    // and before returning, so FlowApprovalService.chooseNode never releases
+    // downstream edges for a branch that was never recorded (T21).
+    const applied = await this.support.applyTransition(flowId, node.nodeKey, 'chooseBranch', {
       patch: { output: JSON.stringify(output) },
     });
+    if (!applied) {
+      throw new ConflictError(`${node.nodeKey} is not waiting for a branch choice`);
+    }
     await this.support.emitLifecycle(flowId, node.id, `branch chosen: ${chosen.join(' + ')}`);
   }
 
@@ -231,6 +247,11 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
 
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);
+    // the RUN-scoped contract, compiled from the EFFECTIVE merged config
+    // (T21, the agent kind's pattern): instance `pass` fields publish; the
+    // same contract rides every applyOutcome below so the persistence parse
+    // and the authority's terminal check validate this run's shape
+    const contract = decisionOutputContract(cfg);
     const node = await this.node(ctx);
     // inline paths (manual / expression) — record the run input (the stage
     // claim already holds the node running), then finish through the shared
@@ -244,7 +265,9 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
 
     if (cfg.source === 'manual') {
       // nothing to compute — hold and let the decision card collect the pick
-      return await this.applyOutcome(ctx, this.awaiting('pick a branch in the decision card', passed, cfg));
+      return await this.applyOutcome(ctx, this.awaiting('pick a branch in the decision card', passed, cfg), {
+        outputSchema: contract,
+      });
     }
 
     if (cfg.source === 'expression') {
@@ -270,7 +293,8 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
         }
         return await this.applyOutcome(
           ctx,
-          await this.applyPick(ctx, chosen, `conditions matched: ${chosen.join(', ')}`, passed)
+          await this.applyPick(ctx, chosen, `conditions matched: ${chosen.join(', ')}`, passed),
+          { outputSchema: contract }
         );
       }
       throw new Error(`${this.label}: no condition configured. Set a JSONata condition on the choices`);
@@ -296,6 +320,8 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
         settingSources: cfg.mcp_sources,
       },
       label: `${this.label.toLowerCase()} decision`,
+      // persistence + the authority's terminal check ride the run contract
+      outputSchema: contract,
       finalize: async runResult => {
         const parsed = await this.pickFromAgent(ctx, node, cfg, runResult.result ?? '', model);
         return await this.applyPick(ctx, [parsed.choice], parsed.rationale, passed);
@@ -309,10 +335,13 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
    * the parse failure as the reason (never a throw — the fixed recovery
    * ABI). */
   override async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the decision run ended with ${result.status}. Decision runs are re-runnable` };
     }
     const cfg = this.runConfig(await this.nodeConfig(ctx));
+    // the RUN-scoped contract (T21): a recovered finish re-validates against
+    // the effective merged config, never the catalog def's schema
+    const contract = decisionOutputContract(cfg);
     try {
       if (cfg.source === 'agent') {
         const parsed = this.parseAgentChoice(cfg, result.result ?? '');
@@ -322,14 +351,24 @@ export class DecisionTemplateNode extends DeclarativeAgentNode<
           parsed.rationale,
           await this.evalPass(cfg, await buildFlowContext(ctx))
         );
-        await this.applyOutcome(ctx, outcome, { note });
+        await this.applyOutcome(ctx, outcome, {
+          note,
+          outputSchema: contract,
+          fenceSuperseded: node.attemptId != null,
+          attemptId: node.attemptId,
+        });
       } else if (cfg.source === 'manual') {
         const outcome = this.awaiting(
           'pick a branch in the decision card',
           await this.evalPass(cfg, await buildFlowContext(ctx)),
           cfg
         );
-        await this.applyOutcome(ctx, outcome, { note });
+        await this.applyOutcome(ctx, outcome, {
+          note,
+          outputSchema: contract,
+          fenceSuperseded: node.attemptId != null,
+          attemptId: node.attemptId,
+        });
       } else {
         return { kind: 'manual', reason: 'expression decisions run inline. Nothing to recover from' };
       }

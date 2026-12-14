@@ -12,4 +12,5 @@ export const FLOW_CHILD_TABLES = [
   'branches',
   'nodes',
   'hooks', // flow-bound inbound webhooks (wait_for nodes)
+  'sandboxes', // rows die with the flow (the sweeper destroyed the containers first)
 ] as const;

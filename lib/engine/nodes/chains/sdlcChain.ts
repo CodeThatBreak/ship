@@ -86,8 +86,47 @@ export class SdlcChain {
         jobs
       );
       if (outcome == null) return;
-      await this.host.advanceFrom(flowId, buildKey);
+      await this.advanceAfterMrCreate(flowId, buildKey, gate);
     });
+  }
+
+  /**
+   * The post-MR-create follow-on (T06): advance the build's edges, then
+   * settle a gate the racing start-walk stageError just failed. Shared by
+   * the inline dispatch above and the worker sweep's re-claim path
+   * (`flowPoller`'s `mr_create` handler): a requeued MR creation that
+   * later succeeds resumes the same edge walk + settle instead of
+   * completing the job into a stranded downstream. The advance itself is
+   * journaled (the `edge_advance` intent the MR persist transaction
+   * enqueued, T06) — this call joins that live intent.
+   */
+  async advanceAfterMrCreate(flowId: string, buildKey: string, gate: string | null): Promise<void> {
+    await this.host.advanceFrom(flowId, buildKey);
+    // Settle a gate the racing start-walk stageError just failed (T05
+    // fallout): the walk may claim the gate before this MR persisted, its
+    // run dies on the missing MR, and its stageError lands after
+    // create()'s resetGateReview already read the gate as running and
+    // skipped it — leaving the gate failed with nobody to re-claim it.
+    // The MR exists now, so a failed gate resets to pending and the
+    // advance claims it for real. The stageError lands within a beat of
+    // the doomed throw, so poll briefly: a healthy gate (claimed by the
+    // advance above, polling its pipeline) simply burns the bound as a
+    // no-op tail on this background sequence; a non-running gate exits
+    // at once. From-set fenced throughout.
+    if (gate) {
+      const SETTLE_POLLS = 50;
+      const SETTLE_POLL_MS = 10;
+      for (let poll = 0; poll < SETTLE_POLLS; poll++) {
+        const gateStatus = await this.host.nodeStatus(flowId, gate);
+        if (gateStatus === NODE_STATUS.FAILED) {
+          await this.host.setNodeStatus(flowId, gate, 'gateReset');
+          await this.host.advanceFrom(flowId, buildKey);
+          break;
+        }
+        if (gateStatus !== NODE_STATUS.RUNNING) break;
+        await new Promise(resolve => setTimeout(resolve, SETTLE_POLL_MS));
+      }
+    }
   }
 
   /**
@@ -112,7 +151,12 @@ export class SdlcChain {
     // SDLC chain always records `branchName: null`, so the payload simply
     // omits the field there — byte-identical.
     const branchName = await this.recordedNamedBranch(flowId, buildKey);
-    const { id: jobId, deduplicated } = await jobs.enqueue({
+    // `completion: 'handler'` — MrCreateHandler completes the job inside
+    // `create`'s persist transaction (and on its CommitError terminal);
+    // a path that never persists leaves the claim for lease-expiry reclaim,
+    // exactly as the inline copy behaved. The envelope still heartbeats
+    // while the (potentially minutes-long) commit-fix dispatch runs inline.
+    const verdict = await jobs.dispatchInline({
       kind: JOB_KIND.MR_CREATE,
       flowId,
       dedupKey: mrCreateDedupKey(flowId),
@@ -128,18 +172,14 @@ export class SdlcChain {
         ...(branchName ? { branchName } : {}),
         ...(mrLabels.length ? { labels: mrLabels } : {}),
       },
+      completion: 'handler',
+      handler: job =>
+        new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
+          this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
+        ).handle(job),
     });
-    if (deduplicated) return null;
-    const job = await jobs.claimById(jobId);
-    if (!job) return null;
-    try {
-      return await new MrCreateHandler(this.host, jobs, (t, attempt, error) =>
-        this.runBuildCommitFix(t.flowId, t.buildKey, t.branch, attempt, t.maxAttempts, t.approvalRequired, error)
-      ).handle(job);
-    } catch (e: unknown) {
-      await jobs.fail(jobId, e instanceof Error ? e.message : String(e));
-      return null;
-    }
+    if (verdict.outcome !== 'dispatched') return null;
+    return verdict.result;
   }
 
   /**
@@ -194,18 +234,34 @@ export class SdlcChain {
           `(type check, lint, or test gate). Fix the code so the checks pass, commit, and push again to the same branch.\n\n` +
           `${error.detail}`,
       });
-    } finally {
-      // declared hand-back so the bounded loop can re-claim. The restored
-      // terminal follows the enqueue-time gate snapshot: approved (the gate-on
-      // hold) or done (the gate-off success the automatic creation came from).
-      // From-set fenced (running / awaiting_approval): a genuinely failed
-      // fix run — or any terminal the run published outside those — is left
-      // untouched; the old unconditional "back to approved" hid real
-      // outcomes (step-02 risk item, covered by the characterization tests).
-      await this.host.setNodeStatus(flowId, buildKey, 'commitFixHandback', {
-        toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
-      });
+    } catch (e: unknown) {
+      // T14: a thrown fix run is never a successful handback. Fail the
+      // node through the declared `stageError` transition (running →
+      // failed; a no-op when the run already published a terminal) and
+      // rethrow so the journal owns the retry — the old `finally`
+      // handback restored approved/done from `running` and recorded the
+      // failure as success.
+      await this.host.setNodeStatus(flowId, buildKey, 'stageError');
+      throw e;
     }
+    // Hand back only after a published terminal: a resolved run that
+    // left the node `running` published nothing, so it fails typed
+    // (declared `stageError`) instead of being restored to success.
+    const status = await this.host.nodeStatus(flowId, buildKey);
+    if (status === NODE_STATUS.RUNNING) {
+      await this.host.setNodeStatus(flowId, buildKey, 'stageError');
+      throw new Error('the commit-fix run returned without publishing a terminal for the build node');
+    }
+    // declared hand-back so the bounded loop can re-claim. The restored
+    // terminal follows the enqueue-time gate snapshot: approved (the gate-on
+    // hold) or done (the gate-off success the automatic creation came from).
+    // From-set fenced (running / awaiting_approval): a genuinely failed
+    // fix run — or any terminal the run published outside those — is left
+    // untouched; the old unconditional "back to approved" hid real
+    // outcomes (step-02 risk item, covered by the characterization tests).
+    await this.host.setNodeStatus(flowId, buildKey, 'commitFixHandback', {
+      toStatus: approvalRequired ? NODE_STATUS.APPROVED : NODE_STATUS.DONE,
+    });
   }
 
   /**

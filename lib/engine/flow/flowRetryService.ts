@@ -8,11 +8,12 @@ import { parseRow } from '@/lib/db/ormRowHelpers';
 import { PlanInput } from '../nodes/kinds/plan/schema';
 import { PLAN_CHAT_READY_LIFECYCLE, resolvePlanFailedRetryStatus } from '../nodes/kinds/plan/planRetryRevert';
 import { nodeRoles } from '../nodes/shared/nodeRoles';
+import { isNodeTerminalSuccess } from '../runtime/transitions/constants/statusSets';
 import { TRIGGER_SOURCE } from '../runtime/triggers/constants/triggerSources';
 import { templateStore } from '../templates/templateStore';
 import { PROMPT_REBUILD_RETRY_KEYS, RECORDED_PROMPT_KEYS } from './constants/retryPromptRebuild';
 import type { RetryHost } from './types/retryHost';
-import type { NodeDefinition } from '../nodes/shared/nodeSharedExports';
+import type { NodeDefinition } from '../nodes/shared/nodeDefinition';
 import type { TriggerResult } from '../runtime/triggers/types/triggerGateway';
 
 /**
@@ -81,7 +82,8 @@ export class FlowRetryService {
       // lifecycle effects react; when nothing claims, the template edges
       // advance exactly like the engine's auto-start path
       await this.host.postTerminal(flowId, nodeKey);
-    });
+      // T05: the retry claim's token fences this run's stageError on failure
+    }, result.attemptId);
     return result;
   }
 
@@ -115,6 +117,10 @@ export class FlowRetryService {
     const result = await this.host.claimTrigger({ flowId, nodeKey, source: TRIGGER_SOURCE.UI, key: 'retry' });
     if (!result.started) return result;
     await this.host.emitLifecycle(flowId, nodeKey, `retrying ${nodeKey}`);
+    // the pre-claim status decides "did THIS replay land a success
+    // terminal" (the retry claim flips the node to running) — mirrors
+    // `FlowChatService.sendChat`'s guard
+    const wasSuccess = isNodeTerminalSuccess(node.status ?? '');
     this.host.bg(flowId, nodeKey, async () => {
       const chatRefiner = nodeRoles.chatRefinerOf(def);
       if (!chatRefiner) {
@@ -124,7 +130,15 @@ export class FlowRetryService {
         model: recorded.model ?? undefined,
       });
       await db.addMessage(flowId, nodeKey, 'assistant', chatResponse || 'Done.', null);
-    });
+      // T06: a replay that lands a NEW success terminal obeys the same
+      // terminal contract as every other finisher — the journaled
+      // post-terminal dispatch finalizes the artifact and advances the
+      // edges (previously the replay ended here and the chain stranded)
+      if (!wasSuccess && isNodeTerminalSuccess((await this.host.nodeStatus(flowId, nodeKey)) ?? '')) {
+        await this.host.postTerminal(flowId, nodeKey);
+      }
+      // T05: the retry claim's token fences this run's stageError on failure
+    }, result.attemptId);
     return result;
   }
 

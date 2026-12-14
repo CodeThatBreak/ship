@@ -72,6 +72,9 @@ export const queryKeys = {
     prompts: (flowId: string) => ['flows', 'prompts', flowId] as const,
     /** MR comments of one flow's review (polled while the MR is open) */
     comments: (flowId: string) => ['flows', 'comments', flowId] as const,
+    /** a node's live sandbox snapshot (the verify panel's deployment card +
+     *  inline logs, polled while the panel is mounted) */
+    sandbox: (flowId: string, nodeKey: string) => ['flows', 'sandbox', flowId, nodeKey] as const,
     /** the workspace flow list (initial data rendered server-side) */
     list: ['flows', 'list'] as const,
   },

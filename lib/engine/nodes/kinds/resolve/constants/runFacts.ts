@@ -14,4 +14,4 @@ export const RESOLVE_ARTIFACT_KIND = 'resolve';
 export const RECHECK_MS = 5_000;
 
 /** The ledger a run starts from — empty unless restart recovery read one. */
-export const EMPTY_LEDGER: ResolveEffectLedger = { replies: [], resolvedDiscussions: [] };
+export const EMPTY_LEDGER: ResolveEffectLedger = { replies: [], resolvedDiscussions: [], attemptedReplyHashes: [] };

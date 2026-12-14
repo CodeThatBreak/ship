@@ -17,7 +17,7 @@ beforeAll(resetTestDatabase);
 const { nodeSupport } = await import('@/lib/composition/container');
 const { BuildTriggerPlanner } = await import('./buildTriggerPlanner');
 const { NODE_KEYS } = await import('../../../constants/nodeKeys');
-import type { FlowCtx } from '../../shared/nodeSharedExports';
+import type { FlowCtx } from '../../shared/runContext/types/flowContext';
 
 const now = () => new Date().toISOString();
 

@@ -2,6 +2,15 @@ import 'server-only';
 
 import type { DepPolicy, RepoDepOverrides } from '../../../depPolicy/types/index';
 
+/** The setup pipeline's steps, in execution order (worktreeSetup.run). */
+export type SetupStepKey = 'shared_dirs' | 'config_sync' | 'cache_copy' | 'install' | 'setup_command';
+
+/** A structured step-lifecycle callback event (the engine maps it to the
+ *  per-step coded feed events — `worktree.deps_<step>_started` / `.._finished`). */
+export type SetupStepEvent =
+  | { kind: 'started'; step: SetupStepKey }
+  | { kind: 'finished'; step: SetupStepKey; durationMs: number };
+
 export interface WorktreeSetupInput {
   /** the hub: the developer's real checkout (source of deps, config, caches) */
   hubPath: string;
@@ -19,6 +28,9 @@ export interface WorktreeSetupInput {
   setupCommand?: string | null;
   /** progress callback (the engine maps it to lifecycle events) */
   onEvent?: (message: string) => void;
+  /** structured step lifecycle (the engine maps it to the per-step coded
+   *  `worktree.deps_<step>_*` events); absent = no step events */
+  onStep?: (event: SetupStepEvent) => void;
   /** when aborted, setup commands are killed as a process group */
   signal?: AbortSignal;
 }
@@ -58,6 +70,11 @@ export interface WorktreeSetupProbeInput {
   addTimeoutMs?: number;
   /** live progress (each setup step, worktree create and cleanup) — streamed to the form */
   onEvent?: (message: string) => void;
+  /** when aborted, the setup pipeline's steps are stopped (commands killed,
+   *  copies abandoned) and no further steps run; the throwaway worktree is
+   *  still removed. `createWorktree` itself takes no signal — its own
+   *  timeout bounds it. */
+  signal?: AbortSignal;
 }
 
 /** Ambient facts every step needs (resolved once by WorktreeSetup.run). */

@@ -16,4 +16,5 @@ export const TRANSITION_MESSAGES: Partial<Record<TransitionKey, string>> = {
   loopReentry: '{nodeKey} re-enters via the loop edge. Reset to pending',
   approve: '{nodeKey} approved',
   cancel: '{nodeKey} stopped by user. Retry when ready',
+  finishApproved: '{nodeKey} finished. Flow marked finished by a developer',
 };

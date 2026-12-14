@@ -1,21 +1,27 @@
 import 'server-only';
 
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, statSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { z } from 'zod';
 import type { NodeRow } from '../../../../db/rows';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
-import { type FlowCtx, type RunOutcome } from '../../shared/nodeSharedExports';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import { DeclarativeNode } from '../../shared/declarativeNode';
 import { ScriptDefSchema, type ScriptDef } from '../../schemas/declarativeSchemas';
-import { EVENT_KIND } from '../../../constants/vocabulary';
+import { EVENT_KIND, RUN_STATUS } from '../../../constants/vocabulary';
 import { EFFECTS_CONFIG_FIELD } from '../../../constants/effectsConfig';
 import { OutputContractError } from '../../../errors/outputContractError';
 import { worktreeManager } from '../../../runtime/worktreeLifecycle';
 import { workspaceForFlow } from '../../../../git/local/utils/workspaceForFlow';
-import { firstLines, headLines, runProcess } from './utils/exec';
+import { firstLines, headLines, runProcess, tailLines } from './utils/exec';
+import {
+  SCRIPT_DEFAULT_TIMEOUT_MS,
+  SCRIPT_OUTPUT_MAX_BYTES,
+} from './constants/scriptLimits';
+import { PAYLOAD_DIGEST_MAX_CHARS, digestJsonText } from '../../shared/payloadDigest';
 import { ScriptRunInput, scriptOutputContract } from './schema';
 
 /**
@@ -99,8 +105,10 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
   constructor(tmpl: { id: string; name: string; description: string | null; config: unknown }, instanceKey?: string) {
     super(tmpl, instanceKey, ScriptDefSchema.parse(tmpl.config ?? {}), 'script');
     this.inputSchema = ScriptRunInput;
-    // the REAL output contract (step 04): the declarative def cache holds
-    // instances, so the JSON-Schema → Zod conversion happens once per instance
+    // the DEF-level (catalog) contract — a def-addressed fallback only; runs
+    // compile their own from the effective merged config (T21, mirroring the
+    // agent kind): an instance-added/removed `output_schema` must govern the
+    // run's validation, not the catalog row's
     this.outputSchema = scriptOutputContract(this.def.output_schema, this.label);
   }
 
@@ -113,14 +121,19 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
 
   async run(ctx: FlowCtx, rawInput: Record<string, unknown>, config: Record<string, unknown>): Promise<RunOutcome> {
     const cfg = this.runConfig(config);
-    return this.runScript(ctx, rawInput, cfg);
+    // the RUN-scoped contract (T21): compiled per run from the effective
+    // merged config and threaded to every applyOutcome below, so the
+    // persistence parse and the authority's terminal check ride the same
+    // contract the publishing rule read `cfg.output_schema` from
+    const contract = scriptOutputContract(cfg.output_schema, this.label);
+    return this.runScript(ctx, rawInput, cfg, contract);
   }
 
   /** Restart recovery: a finished run's output file is not persisted — the
    * script must re-run (manual, with the reason the trail shows). */
   async recover(_ctx: FlowCtx, _node: NodeRow, result: AgentRunResult, _note: string): Promise<RecoveryResult> {
     void _note;
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the script run ended with ${result.status}` };
     }
     return { kind: 'manual', reason: "a finished script run's output is not persisted. Retry re-runs the script" };
@@ -128,11 +141,16 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
 
   // ── internals ─────────────────────────────────────────────────────────────
 
-  private async runScript(ctx: FlowCtx, rawInput: Record<string, unknown>, cfg: ScriptDef): Promise<RunOutcome> {
+  private async runScript(
+    ctx: FlowCtx,
+    rawInput: Record<string, unknown>,
+    cfg: ScriptDef,
+    contract: z.ZodType<Record<string, unknown>>
+  ): Promise<RunOutcome> {
     const node = await this.node(ctx);
     if (!cfg.script?.trim()) {
       const msg = `${this.label}: no script configured. Set one in the template editor`;
-      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
+      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg }, { outputSchema: contract });
     }
 
     await this.markRunning(ctx, { ...rawInput, mapped: true });
@@ -142,36 +160,42 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       cwd = await this.workingDir(ctx, cfg, node.id);
     } catch (e: unknown) {
       const msg = e instanceof Error ? e.message : String(e);
-      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg });
+      return await this.applyOutcome(ctx, { status: 'failed', output: {}, event: msg, reply: msg }, { outputSchema: contract });
     }
 
     const outPath = path.join(os.tmpdir(), `devflow-out-${node.id}-${Date.now()}.json`);
     const inputJson = JSON.stringify(rawInput ?? {});
     const env = this.childEnv(cfg, inputJson, outPath);
     const [bin, args] = this.command(cfg);
+    // the effective timeout, computed once (T28): `timeout_ms: 0` means the
+    // 120 s fallback — the run and the timeout message must name the same value
+    const effectiveTimeoutMs = cfg.timeout_ms > 0 ? cfg.timeout_ms : SCRIPT_DEFAULT_TIMEOUT_MS;
 
-    const result = await runProcess(bin, args, {
-      input: inputJson,
-      timeoutMs: cfg.timeout_ms > 0 ? cfg.timeout_ms : 120_000,
-      cwd,
-      env,
-    });
-
-    await this.support.emit(
-      ctx.flow.id,
-      node.id,
-      'log',
-      `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? 'Killed after timeout' : ''}`,
-      {
-        exitCode: result.exitCode,
-        stdout_tail: result.stdout.trim().split('\n').slice(-20).join('\n'),
-        stderr_tail: result.stderr.trim().split('\n').slice(-20).join('\n'),
-      }
-    );
-
+    // The process run lives INSIDE the try/finally (T28): a launch failure
+    // (missing binary, maxBuffer overflow) fails the node through the one
+    // persistence path below AND still removes the $DEVFLOW_OUTPUT temp file.
     try {
+      const result = await runProcess(bin, args, {
+        input: inputJson,
+        timeoutMs: effectiveTimeoutMs,
+        cwd,
+        env,
+      });
+
+      await this.support.emit(
+        ctx.flow.id,
+        node.id,
+        'log',
+        `${this.label}: ${bin} exited ${result.exitCode} (${((result.durationMs ?? 0) / 1000).toFixed(1)}s)${result.timedOut ? 'Killed after timeout' : ''}`,
+        {
+          exitCode: result.exitCode,
+          // bounded tails (T28): last 20 lines, each line capped
+          stdout_tail: tailLines(result.stdout),
+          stderr_tail: tailLines(result.stderr),
+        }
+      );
       if (result.timedOut) {
-        throw new Error(`script exceeded the ${cfg.timeout_ms}ms timeout and was killed`);
+        throw new Error(`script exceeded the ${effectiveTimeoutMs}ms timeout and was killed`);
       }
       if (result.exitCode !== 0) {
         // stderr: the diagnostic (syntax error message, thrown Error, …) sits at
@@ -188,7 +212,7 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
       const declaredSchema = cfg.output_schema != null && typeof cfg.output_schema === 'object';
       const raw = this.readOutputFile(outPath);
       if (raw == null) {
-        return await this.applyOutcome(ctx, await this.finish(ctx, {}, result.stdout));
+        return await this.applyOutcome(ctx, await this.finish(ctx, {}, result.stdout), { outputSchema: contract });
       }
       let parsed: unknown;
       try {
@@ -208,7 +232,9 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
           issues: ['the script produced output but declares no output_schema. Declare one to publish'],
         });
       }
-      return await this.applyOutcome(ctx, await this.finish(ctx, parsed as Record<string, unknown>, result.stdout));
+      return await this.applyOutcome(ctx, await this.finish(ctx, parsed as Record<string, unknown>, result.stdout), {
+        outputSchema: contract,
+      });
     } catch (e: unknown) {
       if (e instanceof OutputContractError) {
         // the typed event first (the trail explains the refusal), then the
@@ -219,20 +245,28 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
           nodeKey: this.key,
           issues,
         });
-        return await this.applyOutcome(ctx, {
-          status: 'failed',
-          output: {},
-          event: `${this.label} failed. Output contract violation`,
-          reply: message,
-        });
+        return await this.applyOutcome(
+          ctx,
+          {
+            status: 'failed',
+            output: {},
+            event: `${this.label} failed. Output contract violation`,
+            reply: message,
+          },
+          { outputSchema: contract }
+        );
       }
       const msg = `${this.label}: ${e instanceof Error ? e.message : String(e)}`;
-      return await this.applyOutcome(ctx, {
-        status: 'failed',
-        output: {},
-        event: `${this.label} failed`,
-        reply: msg,
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'failed',
+          output: {},
+          event: `${this.label} failed`,
+          reply: msg,
+        },
+        { outputSchema: contract }
+      );
     } finally {
       rmSync(outPath, { force: true });
     }
@@ -246,10 +280,18 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
     return {
       status: 'done',
       output,
-      artifact: { kind: 'json', content: JSON.stringify(output, null, 2), meta: { stdout: stdout.slice(0, 20_000) } },
+      // Display copies are capped (T28, http-node discipline): the artifact
+      // content and reply truncate with a marker past the shared payload
+      // cap; the published `output` object above stays the full parsed value
+      // (its size is already bounded by SCRIPT_OUTPUT_MAX_BYTES on the file).
+      artifact: {
+        kind: 'json',
+        content: digestJsonText(output),
+        meta: { stdout: stdout.slice(0, PAYLOAD_DIGEST_MAX_CHARS) },
+      },
       event: `${this.label} output ready`,
       eventData: { output_format: 'json' },
-      reply: '```json\n' + JSON.stringify(output, null, 2) + '\n```',
+      reply: '```json\n' + digestJsonText(output) + '\n```',
     };
   }
 
@@ -257,6 +299,17 @@ export class ScriptTemplateNode extends DeclarativeNode<ScriptDef> {
    *  file is missing or empty — the script produced nothing. */
   private readOutputFile(outPath: string): string | null {
     if (!existsSync(outPath)) return null;
+    // Cap BEFORE reading (T28): the file is parsed JSON, so truncating it
+    // would corrupt the artifact — an oversized output fails typed (loud)
+    // instead of being stored or parsed partially.
+    if (statSync(outPath).size > SCRIPT_OUTPUT_MAX_BYTES) {
+      throw new OutputContractError({
+        nodeKey: this.key,
+        issues: [
+          `the script's $DEVFLOW_OUTPUT exceeded the ${SCRIPT_OUTPUT_MAX_BYTES}-byte cap. Reduce the output size`,
+        ],
+      });
+    }
     const content = readFileSync(outPath, 'utf8');
     return content.trim() ? content : null;
   }

@@ -7,6 +7,7 @@ import { Trace, TraceIcon, TraceLine, TraceTitle } from '@/components/ui/trace';
 import TaskCollapsible from './TaskCollapsible';
 import type { FeedEvent } from '../timeline';
 import { FLOW_EVENT_TYPE } from '@/constants/events';
+import { eventTimingSuffix } from './eventTimingSuffix';
 
 /** Flow-level event row (MR pushes, pipeline results, checklist edits; a
  *  skipped duplicate trigger stays a muted debug-level line). */
@@ -52,7 +53,10 @@ export default function FlowEventRow({ ev }: { ev: FeedEvent }) {
         <TraceIcon>
           <BotIcon />
         </TraceIcon>
-        <TraceTitle>{ev.message ?? ev.type}</TraceTitle>
+        <TraceTitle>
+          {ev.message ?? ev.type}
+          {eventTimingSuffix(ev)}
+        </TraceTitle>
       </TraceLine>
     </Trace>
   );

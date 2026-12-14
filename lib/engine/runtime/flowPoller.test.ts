@@ -36,6 +36,78 @@ const previousPipelineStatus = async (flowId: string, branchName?: string): Prom
   return typeof parsed.status === 'string' ? parsed.status : null;
 };
 
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
+
+describe('runTick containment', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+  });
+
+  it('contains a rejecting tick, logs it, and still schedules the next tick', async () => {
+    vi.useFakeTimers();
+    resetLoggerSpies();
+    const poller = new FlowPoller({ held: true } as unknown as ProcessLock);
+    const tick = vi.fn().mockRejectedValue(new Error('db down'));
+    (poller as unknown as { tick: () => Promise<void> }).tick = tick;
+    const runTick = (poller as unknown as { runTick: (ms: number) => Promise<void> }).runTick.bind(poller);
+
+    await expect(runTick(60_000)).resolves.toBeUndefined();
+    expect(tick).toHaveBeenCalledTimes(1);
+    expect(loggerSpies.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ err: expect.objectContaining({ message: 'db down' }) }),
+      'tick phase failed'
+    );
+
+    // the failure did not break the loop: the next tick is scheduled and runs
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(tick).toHaveBeenCalledTimes(2);
+  });
+
+  it('stop() prevents new ticks and awaits the in-flight tick (T02 shutdown ordering)', async () => {
+    vi.useFakeTimers();
+    const poller = new FlowPoller({
+      held: true,
+      verifyHeld: async () => true,
+    } as unknown as ProcessLock);
+    let releaseTick: () => void = () => {};
+    const tickGate = new Promise<void>(resolve => {
+      releaseTick = resolve;
+    });
+    const tick = vi.fn().mockImplementation(async () => {
+      await tickGate;
+    });
+    (poller as unknown as { tick: () => Promise<void> }).tick = tick;
+    const runTick = (poller as unknown as { runTick: (ms: number) => Promise<void> }).runTick.bind(poller);
+
+    const runPromise = runTick(60_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+
+    let stopped = false;
+    const stopPromise = poller.stop().then(() => {
+      stopped = true;
+    });
+    // stop() must not resolve while the tick is still in flight — the
+    // worker releases the writer lock only after this drains
+    await Promise.resolve();
+    expect(stopped).toBe(false);
+
+    releaseTick();
+    await stopPromise;
+    await runPromise;
+    expect(stopped).toBe(true);
+
+    // drained + stopped: no further tick is scheduled
+    await vi.advanceTimersByTimeAsync(120_000);
+    expect(tick).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('pipeline poll state per branch', () => {
   it('reads the latest pipeline event scoped to branchName', async () => {
     const flowId = 'flw_poll';

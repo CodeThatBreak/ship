@@ -8,17 +8,26 @@ import { gitHostRegistry } from '../ports/gitHost';
 import { flowEngine } from '../flowEngine';
 import { templateStore } from '../templates/templateStore';
 import { worktreeManager } from './worktreeLifecycle';
+import { sandboxSweeper } from './sandboxes/sandboxRuntime';
 import { Reconciler } from './reconcile/reconciler';
+import { moduleLogger } from '../../logging/logger';
+
+const logger = moduleLogger('flow-poller');
 import { WaitStore } from './waits/waitStore';
 import { JobQueue } from './jobs/jobQueue';
 import { WebhookDeliveryHandler } from './jobs/webhookDeliveryHandler';
 import { ScheduleFireHandler } from './jobs/scheduleFireHandler';
 import { CancelHandler } from './jobs/cancelHandler';
 import { MrCreateHandler } from './jobs/mrCreateHandler';
+import { EdgeAdvanceHandler } from './jobs/edgeAdvanceHandler';
+import { FlowStartHandler } from './jobs/flowStartHandler';
+import { mrCreatePayloadSchema } from './jobs/schemas/jobPayloads';
 import { ProcessLock } from './locks/processLock';
 import { JOB_KIND } from './jobs/constants/jobVocabulary';
 import { scheduleFireDedupKey } from './jobs/utils/jobDedupKeys';
 import { TRIGGER_SOURCE } from './triggers/constants/triggerSources';
+import { COMMENT_STATUS, EVENT_KIND, PIPELINE_STATUS } from '../constants/vocabulary';
+import { NODE_STATUS } from '../constants/nodeStatus';
 import { isRealMrFlow } from '../utils/runMode';
 import { bounceQueuedCopy } from './waits/constants/bounceCopy';
 import type { JobHandlers } from './jobs/types/job';
@@ -45,7 +54,13 @@ import type { JobHandlers } from './jobs/types/job';
  */
 export class FlowPoller {
   private started = false;
+  private stopped = false;
   private ticking = false;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  /** The tick currently in flight (never rejects — runTick contains errors); awaited by stop(). */
+  private inFlightTick: Promise<void> | null = null;
+  /** One-time boot sweeps run once per process, not on every restart after a lock-loss stop. */
+  private sweepsStarted = false;
   /** Logged the not-the-writer refusal at most once per process. */
   private loggedLockRefusal = false;
   /** Last open-comment count announced per flow — avoids repeating the wait message every tick. */
@@ -55,7 +70,7 @@ export class FlowPoller {
   private readonly webhookDeliveries = new WebhookDeliveryHandler();
   private readonly scheduleFires = new ScheduleFireHandler(this.jobs);
   /** step 06 task 4: the sweep's re-claim finalizes an orphaned cancel intent. */
-  private readonly cancels = new CancelHandler(this.jobs);
+  private readonly cancels = new CancelHandler();
   /** step 06 task 5: the re-claim path's commit-fix run goes through the
    *  engine's delegate (the SDLC chain's loop — the adopt path picks up the
    *  existing MR on a crashed creation). */
@@ -71,11 +86,35 @@ export class FlowPoller {
     )
   );
 
+  /** T06: re-drive journaled post-terminal follow-ons (the terminal landed;
+   *  the advance did not) and journaled flow starts. */
+  private readonly edgeAdvances = new EdgeAdvanceHandler(flowEngine);
+  private readonly flowStarts = new FlowStartHandler(flowEngine);
+
   private readonly handlers: JobHandlers = {
     [JOB_KIND.WEBHOOK_DELIVERY]: async job => this.webhookDeliveries.handle(job),
     [JOB_KIND.SCHEDULE_FIRE]: async job => this.scheduleFires.handle(job),
     [JOB_KIND.CANCEL]: async job => this.cancels.handle(job),
-    [JOB_KIND.MR_CREATE]: async job => this.mrCreates.handle(job),
+    [JOB_KIND.MR_CREATE]: async job => {
+      const cr = await this.mrCreates.handle(job);
+      // T06: a requeued creation that now succeeds resumes the build's
+      // edge advance + gate settle — the inline path does the same after
+      // its dispatch; completing the job alone stranded the downstream.
+      // `null` = recorded failure (the handler already handed the build
+      // back) — no advance. The advance is journaled, so a failure here
+      // requeues its own intent even though this job already completed
+      // inside the persist transaction.
+      if (!cr) return;
+      const parsed = mrCreatePayloadSchema.safeParse(job.payload);
+      if (!parsed.success || !parsed.data.emitNodeKey) return;
+      await flowEngine.chain.advanceAfterMrCreate(
+        parsed.data.flowId,
+        parsed.data.emitNodeKey,
+        parsed.data.gateKey ?? null
+      );
+    },
+    [JOB_KIND.EDGE_ADVANCE]: async job => this.edgeAdvances.handle(job),
+    [JOB_KIND.FLOW_START]: async job => this.flowStarts.handle(job),
   };
 
   constructor(
@@ -85,46 +124,103 @@ export class FlowPoller {
   ) {}
 
   /** Start the tick loop (idempotent). One-time sweeps first: worktrees —
-   *  resume what a restart interrupted. */
+   *  resume what a restart interrupted — and sandboxes — destroy the
+   *  containers of stale rows nothing live claims. */
   start(intervalMs = 30_000): void {
-    if (this.started) return;
+    if (this.started && !this.stopped) return;
     this.started = true;
-    // one-time worktree sweep (fire-and-forget): resume recorded removals,
-    // prune, and reconcile workspaces/<flowId> dirs against the flows table
-    void worktreeManager
-      .sweepWorktrees()
-      .catch((e: unknown) => console.warn(`worktree sweep failed: ${e instanceof Error ? e.message : e}`));
+    this.stopped = false;
+    if (!this.sweepsStarted) {
+      this.sweepsStarted = true;
+      // one-time worktree sweep (fire-and-forget): resume recorded removals,
+      // prune, and reconcile workspaces/<flowId> dirs against the flows table
+      void worktreeManager
+        .sweepWorktrees()
+        .catch((e: unknown) => logger.warn({ err: e }, 'worktree sweep failed'));
+      // one-time sandbox sweep (fire-and-forget): reconcile stale `sandboxes`
+      // rows against the nodes/flows that own them — a failed sweep never
+      // blocks boot (the next start retries it)
+      void sandboxSweeper
+        .sweepSandboxes()
+        .catch((e: unknown) => logger.warn({ err: e }, 'sandbox sweep failed'));
+    }
     // NOTE (step 03): no wait re-arm pass — waits are durable
     // (`nodes.wait_until`); the first tick's sweep resumes them
-    setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
+    this.scheduleTick(intervalMs);
   }
 
+  /**
+   * Stop scheduling new ticks and await the tick already in flight (T02):
+   * the worker calls this on lock loss and on SIGTERM BEFORE releasing the
+   * writer lock, so the lock is never handed to a successor while this
+   * process is still writing. Restartable via start() (lock re-acquire).
+   * The in-flight promise never rejects (runTick contains tick errors),
+   * so stop() resolves once the current tick has drained.
+   */
+  async stop(): Promise<void> {
+    this.stopped = true;
+    if (this.timer) {
+      clearTimeout(this.timer);
+      this.timer = null;
+    }
+    await this.inFlightTick;
+  }
+
+  private scheduleTick(intervalMs: number): void {
+    if (this.stopped || this.timer) return;
+    this.timer = setTimeout(() => {
+      this.timer = null;
+      void this.runTick(intervalMs);
+    }, intervalMs);
+    this.timer.unref?.();
+  }
+
+  /**
+   * One tick, serialized. NEVER rejects: a failing phase (or a failing read
+   * between phases) is logged and the next tick is still scheduled — a
+   * transient DB error must not take the worker down.
+   */
   private async runTick(intervalMs: number): Promise<void> {
+    if (this.stopped) return;
     if (this.ticking) {
-      setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
+      this.scheduleTick(intervalMs);
       return;
     }
     this.ticking = true;
+    const tickPromise = (async () => {
+      try {
+        await this.tick();
+      } catch (e: unknown) {
+        this.logPhaseError('tick', e);
+      } finally {
+        this.ticking = false;
+        this.scheduleTick(intervalMs);
+      }
+    })();
+    this.inFlightTick = tickPromise;
     try {
-      await this.tick();
+      await tickPromise;
     } finally {
-      this.ticking = false;
-      setTimeout(() => void this.runTick(intervalMs), intervalMs).unref?.();
+      if (this.inFlightTick === tickPromise) this.inFlightTick = null;
     }
   }
 
   private logPhaseError(phase: string, e: unknown): void {
-    console.warn(`${phase}: ${e instanceof Error ? e.message : e}`);
+    logger.warn({ err: e, phase }, 'tick phase failed');
   }
 
   private async tick(): Promise<void> {
     // single-writer gate: without the advisory lock this process must not
-    // run ANY time-driven engine work — log once and idle
-    if (!this.lock.held) {
+    // run ANY time-driven engine work — log once and idle. verifyHeld
+    // re-probes pg_locks on the lock connection each tick (T02), so a dead
+    // or half-open lock connection stops ticking instead of trusting the
+    // stale `held` flag; on loss the lock fires onLost (worker stops us)
+    // and this tick returns here.
+    if (!(await this.lock.verifyHeld())) {
       if (!this.loggedLockRefusal) {
         this.loggedLockRefusal = true;
-        console.warn(
-          '[flow-poller] this process does not hold the writer lock. Ticks idle ' +
+        logger.warn(
+          'this process does not hold the writer lock. Ticks idle ' +
             '(another worker owns the poller/reconciler; see /api/health)'
         );
       }
@@ -147,6 +243,13 @@ export class FlowPoller {
     } catch (e: unknown) {
       this.logPhaseError('jobSweep', e);
     }
+    // T24 retention: prune terminal jobs past the retention window
+    // (bounded batch per tick — see JobQueue.pruneTerminalJobs).
+    try {
+      await this.jobs.pruneTerminalJobs();
+    } catch (e: unknown) {
+      this.logPhaseError('pruneTerminalJobs', e);
+    }
     try {
       await this.reconcileActiveFlows();
     } catch (e: unknown) {
@@ -156,6 +259,19 @@ export class FlowPoller {
       await this.reconciler.reconcileFlowLifecycle();
     } catch (e: unknown) {
       this.logPhaseError('reconcileFlowLifecycle', e);
+    }
+    // T11: the sandbox sweep runs EVERY tick (not just at startup) — a node
+    // that crashed mid-verify leaves a `running` row whose lease expired;
+    // the lease-aware sweep reclaims its container here, in-process,
+    // without waiting for the next worker restart. Idempotent: live rows
+    // (active flow + running node + live lease + live container) survive.
+    try {
+      // reapPreviews: false — a live preview sandbox (node not running by
+      // design) lives until user teardown / run adoption / the startup
+      // sweep; the tick only reclaims crashed-run rows (expired lease).
+      await sandboxSweeper.sweepSandboxes({ reapPreviews: false });
+    } catch (e: unknown) {
+      this.logPhaseError('sweepSandboxes', e);
     }
 
     const activeFlowIds = new Set(
@@ -213,7 +329,7 @@ export class FlowPoller {
         }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e);
-        await db.emitEvent(f.id, null, 'error', `poll: ${msg}`);
+        await db.emitEvent(f.id, null, EVENT_KIND.ERROR, `poll: ${msg}`);
       }
     }
     this.pruneCommentCounts(activeFlowIds);
@@ -280,14 +396,14 @@ export class FlowPoller {
     if (!pipe) return;
     const prev = branchName
       ? await db.prisma.event.findFirst({
-          where: { flowId: f.id, type: 'pipeline', data: { path: ['branchName'], equals: branchName } },
+          where: { flowId: f.id, type: EVENT_KIND.PIPELINE, data: { path: ['branchName'], equals: branchName } },
           orderBy: { createdAt: 'desc' },
           select: { data: true },
         })
       : await db.prisma.event.findFirst({
           where: {
             flowId: f.id,
-            type: 'pipeline',
+            type: EVENT_KIND.PIPELINE,
             OR: [
               { data: { path: ['branchName'], equals: Prisma.DbNull } },
               { data: { path: ['branchName'], equals: '' } },
@@ -314,9 +430,9 @@ export class FlowPoller {
           })
         )?.status
       : undefined;
-    if (gateStatus !== 'running') {
+    if (gateStatus !== NODE_STATUS.RUNNING) {
       // stamped with the owning gate node so the feed routes it (§3.3)
-      await db.emitEvent(f.id, null, 'pipeline', `pipeline ${pipe.status}${branchName ? ` (${branchName})` : ''}`, {
+      await db.emitEvent(f.id, null, EVENT_KIND.PIPELINE, `pipeline ${pipe.status}${branchName ? ` (${branchName})` : ''}`, {
         status: pipe.status,
         id: pipe.id,
         branchName: branchName ?? undefined,
@@ -324,7 +440,7 @@ export class FlowPoller {
       });
     }
 
-    if (pipe.status === 'failed' && gateKey) {
+    if (pipe.status === PIPELINE_STATUS.FAILED && gateKey) {
       // the pipeline gate owns fixes — trigger it; the gateway claim (step 06)
       // is the duplicate fence against the webhook path's identical trigger.
       // E-R1: a gateless flow keeps the useful status event above but gets NO
@@ -339,7 +455,7 @@ export class FlowPoller {
     if (!comments) return;
     const newOpen = await flowEngine.ingest.ingestComments(f.id, comments, mrIid);
     const openCount = await db.prisma.comment.count({
-      where: { flowId: f.id, status: 'open', mrIid },
+      where: { flowId: f.id, status: COMMENT_STATUS.OPEN, mrIid },
     });
     if (newOpen > 0 && openCount > 0) {
       // debounce: each new open comment restarts the quiet period on the
@@ -358,7 +474,7 @@ export class FlowPoller {
         await db.emitEvent(
           f.id,
           null,
-          'lifecycle',
+          EVENT_KIND.LIFECYCLE,
           `${openCount} open comment(s)${branchName ? ` (${branchName})` : ''}.` +
             bounceQueuedCopy(
               waitingKey,

@@ -9,7 +9,10 @@ import {
 } from '../cursorSdk';
 import type { StreamCallbacks } from '../utils/sdkMessageDispatch';
 import { parseModelSpec } from '../../modelSpec';
+import { moduleLogger } from '../../logging/logger';
 import { db, type Database } from '../../db/app';
+
+const logger = moduleLogger('local-agent');
 import { pinnedProcessService } from '../../composition/processServices';
 import { SETTINGS_KEYS } from '@/constants/settings';
 import { settingBoolean, settingNumber } from '../../schemas/settingValues';
@@ -240,7 +243,12 @@ export class LocalAgentService {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const onTimeout = new Promise<never>((_, reject) => {
       timer = setTimeout(() => {
-        void this.cancelRun(runId);
+        // cancelRun can throw when the agent host IPC channel is already
+        // closed (the child exited) — contain it, the timeout rejection below
+        // is the outcome that matters
+        this.cancelRun(runId).catch((e: unknown) => {
+          logger.warn({ err: e, runId }, 'cancel after timeout failed');
+        });
         reject(new AgentRunTimeoutError(runId, timeoutMs));
       }, timeoutMs);
     });

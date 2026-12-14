@@ -68,4 +68,28 @@ describe('node configurator tabs', () => {
       CONFIGURATOR_TAB.CONTRACT,
     ]);
   });
+
+  it('the verify kind opens on its dedicated Verification tab instead of Prompt', () => {
+    const verifyNode: EditorNode = { ...node, kind: 'verify' };
+    const verifyContract: NodeContract = {
+      ...contract,
+      kind: 'verify',
+      config: {
+        fields: [
+          { key: 'verify_mode', label: 'Verify mode', type: 'select' },
+          { key: 'verify_prompt_body', label: 'Verification brief', type: 'text' },
+        ],
+      },
+    };
+    expect(pickInitialConfiguratorTab(verifyNode, verifyContract)).toBe(CONFIGURATOR_TAB.VERIFICATION);
+    expect(configuratorTabsFor(verifyNode, verifyContract)).toEqual([
+      CONFIGURATOR_TAB.VERIFICATION,
+      CONFIGURATOR_TAB.CONFIG,
+      CONFIGURATOR_TAB.INPUTS,
+      CONFIGURATOR_TAB.TRIGGER,
+      CONFIGURATOR_TAB.CONTRACT,
+    ]);
+    // the prompt-carrying brief does NOT summon a separate Prompt tab
+    expect(configuratorTabsFor(verifyNode, verifyContract)).not.toContain(CONFIGURATOR_TAB.PROMPT);
+  });
 });

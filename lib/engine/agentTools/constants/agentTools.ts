@@ -24,6 +24,12 @@ export const AGENT_TOOL = {
    *  (the engine authoritatively establishes the change_request fact; agent
    *  prose never claims one exists). Opt-in per node via `agent_tools`. */
   CREATE_CHANGE_REQUEST: 'create_change_request',
+  /** Run a shell command inside this node's live sandbox. */
+  SANDBOX_EXEC: 'sandbox_exec',
+  /** Tail this node's sandbox logs (the app's stdout/stderr). */
+  SANDBOX_LOGS: 'sandbox_logs',
+  /** One HTTP call against this node's running app. */
+  SANDBOX_HTTP: 'sandbox_http',
 } as const;
 
 export type AgentToolName = (typeof AGENT_TOOL)[keyof typeof AGENT_TOOL];
@@ -35,6 +41,9 @@ export const AGENT_TOOL_NAMES = [
   AGENT_TOOL.CLAIM_CHECKLIST_PROGRESS,
   AGENT_TOOL.REPORT_FAILURE,
   AGENT_TOOL.CREATE_CHANGE_REQUEST,
+  AGENT_TOOL.SANDBOX_EXEC,
+  AGENT_TOOL.SANDBOX_LOGS,
+  AGENT_TOOL.SANDBOX_HTTP,
 ] as const;
 
 /** The run-environment variable the capability token is injected under (cloud). */
@@ -68,6 +77,21 @@ export const AGENT_TOOL_DESCRIPTORS: Record<AgentToolName, ToolDescriptor> = {
     name: AGENT_TOOL.CREATE_CHANGE_REQUEST,
     description:
       'create_change_request: {"branchName": "feat/x" (optional; default = your run\'s latest branch)} opens the merge request for the branch your run established. The engine creates it authoritatively, never claim an MR exists that you did not open through this tool.',
+  },
+  [AGENT_TOOL.SANDBOX_EXEC]: {
+    name: AGENT_TOOL.SANDBOX_EXEC,
+    description:
+      'sandbox_exec: {"command": "npm run test:e2e"} runs a shell command inside this node\'s live sandbox (cwd /workspace). Output is capped. Use it to reproduce, inspect, and re-check — never claim a result you did not observe.',
+  },
+  [AGENT_TOOL.SANDBOX_LOGS]: {
+    name: AGENT_TOOL.SANDBOX_LOGS,
+    description:
+      'sandbox_logs: {"tail": 100} returns the sandbox app\'s recent stdout/stderr.',
+  },
+  [AGENT_TOOL.SANDBOX_HTTP]: {
+    name: AGENT_TOOL.SANDBOX_HTTP,
+    description:
+      'sandbox_http: {"method": "GET", "path": "/api/health"} makes one HTTP call against the app running in this node\'s sandbox. Use it to check real behavior, not assumptions.',
   },
 };
 

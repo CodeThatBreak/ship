@@ -3,6 +3,13 @@ import { Worktrees } from './worktrees';
 import { parseWorktreeList, worktreeBranchName } from './utils/parseWorktreeList';
 import { sanitizeWorktreeName } from './utils/sanitizeWorktreeName';
 import type { GitCommandExecutor } from '../commandExecutor/gitCommandExecutor';
+import { GitCommandError } from '../commandExecutor/errors/gitCommandError';
+import { loggerSpies, resetLoggerSpies } from '@/tests/helpers/loggerMock';
+
+vi.mock('@/lib/logging/logger', async () => {
+  const { makeLoggerMock } = await import('@/tests/helpers/loggerMock');
+  return { logger: makeLoggerMock(), moduleLogger: () => makeLoggerMock() };
+});
 
 type GitArgs = readonly string[];
 
@@ -43,6 +50,15 @@ function fakeGit(
     throw new Error(`git exited 128: ${args.join(' ')}`);
   });
   return { run };
+}
+
+/** Bind the private setPushAutoSetupRemote (existing Task-20 test convention). */
+function setPushAutoSetupRemoteOf(wt: Worktrees): (repoPath: string) => Promise<void> {
+  return (
+    wt as unknown as {
+      setPushAutoSetupRemote: (repoPath: string) => Promise<void>;
+    }
+  ).setPushAutoSetupRemote.bind(wt);
 }
 
 describe('worktrees helpers', () => {
@@ -274,5 +290,47 @@ describe('Worktrees origin-only fallback (resolve D-R1/D-R2)', () => {
     expect(result).toEqual({ headBranch: BRANCH, switched: true });
     const checkoutCall = git.run.mock.calls.find(([args]) => args.includes('checkout'));
     expect(checkoutCall?.[0]).toEqual(['-C', DIR, 'checkout', '-b', BRANCH, '--end-of-options', 'origin/main']);
+  });
+});
+
+describe('Worktrees setPushAutoSetupRemote (T29)', () => {
+  const REPO = '/repo';
+  const CONFIG_KEY = 'push.autoSetupRemote';
+
+  /** Fake executor whose `--get` throws a GitCommandError carrying `getCode`. */
+  function gitWithGetCode(getCode: number): { run: ReturnType<typeof vi.fn> } {
+    const run = vi.fn(async (args: GitArgs): Promise<{ stdout: string; stderr: string }> => {
+      if (args.includes('--get') && args.includes(CONFIG_KEY)) {
+        throw GitCommandError.fromExecError(
+          args,
+          Object.assign(new Error('Command failed'), { code: getCode, killed: false, signal: null, stderr: '' })
+        );
+      }
+      return { stdout: '', stderr: '' };
+    });
+    return { run };
+  }
+
+  const localWriteCallOf = (git: { run: ReturnType<typeof vi.fn> }): GitArgs | undefined =>
+    git.run.mock.calls.find(([args]) => args.includes('--local') && args.includes(CONFIG_KEY))?.[0];
+
+  it('unset (exit 1) → sets push.autoSetupRemote=true locally', async () => {
+    const git = gitWithGetCode(1);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
+
+    await setPushAutoSetupRemoteOf(wt)(REPO);
+
+    expect(localWriteCallOf(git)).toEqual(['-C', REPO, 'config', '--local', CONFIG_KEY, 'true']);
+  });
+
+  it('read failure (exit 128) → does not write', async () => {
+    resetLoggerSpies();
+    const git = gitWithGetCode(128);
+    const wt = new Worktrees(git as unknown as GitCommandExecutor);
+
+    await setPushAutoSetupRemoteOf(wt)(REPO);
+
+    expect(localWriteCallOf(git)).toBeUndefined();
+    expect(loggerSpies.warn).toHaveBeenCalledWith(expect.anything(), 'failed to set push.autoSetupRemote');
   });
 });

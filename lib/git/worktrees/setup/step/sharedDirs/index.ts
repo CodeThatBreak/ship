@@ -3,6 +3,7 @@ import 'server-only';
 import fs from 'fs';
 import path from 'path';
 import { SetupStep } from '../setupStep';
+import type { SetupStepKey } from '../../types/index';
 import type { SetupContext } from '../../types/index';
 import { sharedDirPaths } from './utils/sharedDirSpec';
 
@@ -13,6 +14,7 @@ import { sharedDirPaths } from './utils/sharedDirSpec';
  */
 export class SharedDirsStep extends SetupStep {
   readonly label = 'shared dirs';
+  readonly key: SetupStepKey = 'shared_dirs';
   constructor(
     ctx: SetupContext,
     private readonly specs: string[]

@@ -21,6 +21,8 @@ export const CONFIG_FIELD_GROUP = {
   RESPONSE: 'response',
   SCRIPT: 'script',
   ENVIRONMENT: 'environment',
+  SANDBOX: 'sandbox',
+  VERIFICATION: 'verification',
   GIT: 'git',
   MERGE_REQUEST: 'mergeRequest',
   CI_BEHAVIOR: 'ciBehavior',
@@ -43,6 +45,8 @@ export const CONFIG_FIELD_GROUP_LABELS: Record<ConfigFieldGroupId, string> = {
   [CONFIG_FIELD_GROUP.RESPONSE]: 'Response',
   [CONFIG_FIELD_GROUP.SCRIPT]: 'Script & runtime',
   [CONFIG_FIELD_GROUP.ENVIRONMENT]: 'Environment',
+  [CONFIG_FIELD_GROUP.SANDBOX]: 'Sandbox & app',
+  [CONFIG_FIELD_GROUP.VERIFICATION]: 'Verification',
   [CONFIG_FIELD_GROUP.GIT]: 'Git behavior',
   [CONFIG_FIELD_GROUP.MERGE_REQUEST]: 'Merge request',
   [CONFIG_FIELD_GROUP.CI_BEHAVIOR]: 'CI behavior',
@@ -55,6 +59,16 @@ export interface ConfigFieldGroupDefinition {
   id: ConfigFieldGroupId;
   keys: readonly string[];
 }
+
+/** The verify kind's verification knobs — edited on the drawer's dedicated
+ *  Verification tab; the Settings tab hides the same keys. */
+export const VERIFICATION_FIELD_KEYS: readonly string[] = [
+  'verify_mode',
+  'verify_command',
+  'verify_model',
+  'verify_prompt_body',
+  'output_schema',
+];
 
 /** Related settings, ordered by the way authors configure each node kind. */
 export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigFieldGroupDefinition[]> = {
@@ -82,6 +96,7 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigField
       id: CONFIG_FIELD_GROUP.REQUEST,
       keys: ['method', 'url', 'headers', 'body', 'timeout_ms'],
     },
+    { id: CONFIG_FIELD_GROUP.TOOLS, keys: ['secret_refs'] },
     { id: CONFIG_FIELD_GROUP.RESPONSE, keys: ['response_map'] },
     { id: CONFIG_FIELD_GROUP.EFFECTS, keys: ['effects'] },
   ],
@@ -92,6 +107,16 @@ export const CONFIG_FIELD_GROUP_DEFINITIONS: Record<string, readonly ConfigField
     },
     { id: CONFIG_FIELD_GROUP.ENVIRONMENT, keys: ['env'] },
     { id: CONFIG_FIELD_GROUP.OUTPUT, keys: ['output_schema'] },
+    { id: CONFIG_FIELD_GROUP.EFFECTS, keys: ['effects'] },
+  ],
+  [NODE_KIND.VERIFY]: [
+    {
+      id: CONFIG_FIELD_GROUP.SANDBOX,
+      keys: ['image', 'install_command', 'run_command', 'app_port', 'health_path', 'health_timeout_ms', 'timeout_ms'],
+    },
+    { id: CONFIG_FIELD_GROUP.VERIFICATION, keys: VERIFICATION_FIELD_KEYS },
+    { id: CONFIG_FIELD_GROUP.ENVIRONMENT, keys: ['env'] },
+    { id: CONFIG_FIELD_GROUP.RETRIES, keys: ['max_fix_attempts'] },
     { id: CONFIG_FIELD_GROUP.EFFECTS, keys: ['effects'] },
   ],
   [BUILTIN_CONFIG_KIND.PLAN]: [{ id: CONFIG_FIELD_GROUP.TOOLS, keys: ['mcp_sources'] }],

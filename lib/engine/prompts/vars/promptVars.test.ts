@@ -37,6 +37,11 @@ const DOC_VAR_NAMES = [
   'run.setupNote',
   'ci.logs',
   'ci.pipelineId',
+  // the verify sandbox family (verify-sandbox-node plan Task 4.1) — the fix
+  // run's live data: the failed report, the base URL, the verify command
+  'sb.baseUrl',
+  'sb.report',
+  'sb.verifyCommand',
   'engine.contract',
 ];
 

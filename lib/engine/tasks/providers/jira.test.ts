@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TASK_ISSUE_TYPE, TASK_PRIORITY, TASK_STATUS, TASK_BUCKETS } from '@/constants/taskCanonical';
+import { NotFoundError, toErrorResponse } from '../../../errors';
+import { JIRA_MAX_SEARCH_PAGES } from '../../../integrations/jira/constants';
 import type { TaskFieldMappingConfig } from '@/modules/taskMapping/types';
 
 const taskFindFirst = vi.hoisted(() => vi.fn());
@@ -9,6 +11,7 @@ const taskCreateMany = vi.hoisted(() => vi.fn());
 const jiraActive = vi.hoisted(() => vi.fn());
 const jiraGetInstance = vi.hoisted(() => vi.fn());
 const jiraUpdateInstance = vi.hoisted(() => vi.fn());
+const jiraAuthMode = vi.hoisted(() => vi.fn(async () => 'cloud_basic'));
 
 vi.mock('../../../db/app', () => ({
   db: {
@@ -25,7 +28,7 @@ vi.mock('../../../integrations/jira/singleton', () => ({
     active: jiraActive,
     getInstance: jiraGetInstance,
     updateInstance: jiraUpdateInstance,
-    authMode: vi.fn(async () => 'cloud_basic'),
+    authMode: jiraAuthMode,
     configured: vi.fn(async () => true),
     listInstances: vi.fn(async () => []),
   },
@@ -43,8 +46,23 @@ const instance = (fieldMappings: TaskFieldMappingConfig | null) => ({
   createdAt: '2026-01-01T00:00:00.000Z',
 });
 
-const searchResponse = (issues: unknown[]) =>
-  Promise.resolve({ ok: true, status: 200, json: async () => ({ issues }), text: async () => '' });
+const searchResponse = (issues: unknown[], body: Record<string, unknown> = {}) =>
+  Promise.resolve({
+    ok: true,
+    status: 200,
+    headers: { get: () => null },
+    json: async () => ({ issues, ...body }),
+    text: async () => '',
+  });
+
+const errorResponse = (status: number, retryAfter?: string) =>
+  Promise.resolve({
+    ok: false,
+    status,
+    headers: { get: (name: string) => (name.toLowerCase() === 'retry-after' ? (retryAfter ?? null) : null) },
+    json: async () => ({}),
+    text: async () => 'upstream error',
+  });
 
 const issue = (key: string, fields: Record<string, unknown>) => ({
   id: `10001-${key}`,
@@ -53,6 +71,7 @@ const issue = (key: string, fields: Record<string, unknown>) => ({
 });
 
 beforeEach(() => {
+  jiraAuthMode.mockResolvedValue('cloud_basic');
   vi.stubGlobal(
     'fetch',
     vi.fn(async () => searchResponse([]))
@@ -75,8 +94,9 @@ describe('JiraTaskProvider — canonical mapping at fetch time', () => {
     );
 
     const live = await new JiraTaskProvider().liveFetch();
-    expect(live).toHaveLength(1);
-    const first = live[0];
+    expect(live.tasks).toHaveLength(1);
+    expect(live.truncated).toBe(false);
+    const first = live.tasks[0];
     if (!first) throw new Error('fixture feed empty');
     // verbatim labels stay primary
     expect(first.status).toBe('In Review');
@@ -104,7 +124,7 @@ describe('JiraTaskProvider — canonical mapping at fetch time', () => {
     );
 
     const live = await new JiraTaskProvider().liveFetch();
-    const first = live[0];
+    const first = live.tasks[0];
     if (!first) throw new Error('fixture feed empty');
     expect(first.status).toBe('In QA');
     expect(first.canonicalStatus).toBe(TASK_STATUS.IN_PROGRESS);
@@ -122,7 +142,7 @@ describe('JiraTaskProvider — canonical mapping at fetch time', () => {
     );
 
     const live = await new JiraTaskProvider().liveFetch();
-    const first = live[0];
+    const first = live.tasks[0];
     if (!first) throw new Error('fixture feed empty');
     expect(first.canonicalStatus).toBe(TASK_STATUS.UNKNOWN);
     expect(first.canonicalPriority).toBe(TASK_PRIORITY.UNKNOWN);
@@ -254,5 +274,104 @@ describe('JiraTaskProvider — the per-instance mapping surface', () => {
     jiraGetInstance.mockResolvedValue(instance(null));
     await new JiraTaskProvider().updateInstance('jri_1', { fieldMappings: null });
     expect(jiraUpdateInstance).toHaveBeenCalledWith('jri_1', { fieldMappings: null });
+  });
+});
+
+describe('JiraTaskProvider — search pagination', () => {
+  const fields = { summary: 's', status: { name: 'To Do' }, issuetype: { name: 'Bug' }, priority: { name: 'Low' } };
+
+  it('follows the Cloud cursor (nextPageToken/isLast) across two pages', async () => {
+    jiraActive.mockResolvedValue(instance(null));
+    jiraAuthMode.mockResolvedValue('cloud_basic');
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) => {
+        const u = new URL(String(url));
+        urls.push(u.toString());
+        if (!u.searchParams.get('nextPageToken')) {
+          return searchResponse([issue('DEM-1', fields)], { isLast: false, nextPageToken: 'tok2' });
+        }
+        return searchResponse([issue('DEM-2', fields)], { isLast: true });
+      })
+    );
+
+    const live = await new JiraTaskProvider().liveFetch();
+    expect(live.tasks.map(t => t.key)).toEqual(['DEM-1', 'DEM-2']);
+    expect(live.truncated).toBe(false);
+    expect(urls).toHaveLength(2);
+    expect(urls[0]).toContain('/rest/api/3/search/jql');
+    expect(urls[0]).toContain('maxResults=50');
+    expect(new URL(urls[1] ?? '').searchParams.get('nextPageToken')).toBe('tok2');
+  });
+
+  it('follows Data Center offset pagination (startAt/total) across two pages', async () => {
+    jiraActive.mockResolvedValue(instance(null));
+    jiraAuthMode.mockResolvedValue('dc_bearer');
+    const urls: string[] = [];
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (url: RequestInfo | URL) => {
+        const u = new URL(String(url));
+        urls.push(u.toString());
+        return u.searchParams.get('startAt') === '1'
+          ? searchResponse([issue('DEM-2', fields)], { total: 2 })
+          : searchResponse([issue('DEM-1', fields)], { total: 2 });
+      })
+    );
+
+    const live = await new JiraTaskProvider().liveFetch();
+    expect(live.tasks.map(t => t.key)).toEqual(['DEM-1', 'DEM-2']);
+    expect(live.truncated).toBe(false);
+    expect(urls[0]).toContain('/rest/api/2/search');
+    expect(new URL(urls[1] ?? '').searchParams.get('startAt')).toBe('1');
+  });
+
+  it('flags truncated when the page cap is hit with more pages remaining', async () => {
+    jiraActive.mockResolvedValue(instance(null));
+    let page = 0;
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        page += 1;
+        return searchResponse([issue(`DEM-${page}`, fields)], {
+          isLast: false,
+          nextPageToken: `tok${page + 1}`,
+        });
+      })
+    );
+
+    const live = await new JiraTaskProvider().liveFetch();
+    expect(live.tasks).toHaveLength(JIRA_MAX_SEARCH_PAGES);
+    expect(live.truncated).toBe(true);
+  });
+
+  it('retries a 429 (Retry-After: 0) and then returns the page', async () => {
+    jiraActive.mockResolvedValue(instance(null));
+    const fetchMock = vi
+      .fn()
+      .mockImplementationOnce(async () => errorResponse(429, '0'))
+      .mockImplementation(async () => searchResponse([issue('DEM-7', fields)], { isLast: true }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const live = await new JiraTaskProvider().liveFetch();
+    expect(live.tasks.map(t => t.key)).toEqual(['DEM-7']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('JiraTaskProvider — typed not-found', () => {
+  it('updateInstance on a missing instance throws NotFoundError mapped to 404', async () => {
+    jiraGetInstance.mockResolvedValue(undefined);
+    const provider = new JiraTaskProvider();
+    await expect(provider.updateInstance('missing', {})).rejects.toThrow(NotFoundError);
+    const err = await provider.updateInstance('missing', {}).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(NotFoundError);
+    expect(toErrorResponse(err).status).toBe(404);
+  });
+
+  it('testInstance on a missing instance throws NotFoundError', async () => {
+    jiraGetInstance.mockResolvedValue(undefined);
+    await expect(new JiraTaskProvider().testInstance('missing')).rejects.toThrow(NotFoundError);
   });
 });

@@ -100,4 +100,37 @@ describe('duplicate triggers collapse to one run + one skip event', () => {
     // and the build is still exactly the one in-flight run (not re-claimed)
     expect(await harness.nodeStatus(flowId, 'build')).toBe('running');
   });
+
+  // The panel Deploy affordance fires run_node on a pending node regardless
+  // of trigger type — before its upstream joins finish that must be a typed
+  // skip with the node untouched, never claim-then-fail in the background.
+  test('manual run_node before upstream joins finish ⇒ joins_unsatisfied skip, node stays pending', async () => {
+    const flowId = await harness.seedInlineFlow(
+      [
+        { key: 'build', def: 'nt_build', trigger: { type: 'manual' } },
+        { key: 'pipeline', def: 'nt_pipeline', trigger: { type: 'auto' } },
+      ],
+      [{ from: 'build', to: 'pipeline' }]
+    );
+    expect(await harness.nodeStatus(flowId, 'pipeline')).toBe('pending');
+
+    const result = await flowEngine.runNodeManual(flowId, 'pipeline', {});
+
+    expect(result).toEqual({ started: false, skipped: true, reason: 'joins_unsatisfied' });
+    expect(await harness.nodeStatus(flowId, 'pipeline')).toBe('pending');
+    expect(await harness.nodeStatus(flowId, 'build')).toBe('pending');
+  });
+
+  // The verify panel's Redeploy fires run_node on a DONE node (the container
+  // was torn down at terminal; redeploy = fresh run). The claim rides
+  // `manualStage` (DONE ∈ from-set) instead of `runFromPending` skipping.
+  test('manual run_node on a done node claims through manualStage and starts', async () => {
+    const flowId = await harness.seedInlineFlow([{ key: 'build', def: 'nt_build', trigger: { type: 'manual' } }], []);
+    await testRun(`UPDATE nodes SET status='done' WHERE flow_id=$1 AND node_key='build'`, flowId);
+    expect(await harness.nodeStatus(flowId, 'build')).toBe('done');
+
+    const result = await flowEngine.runNodeManual(flowId, 'build', {});
+
+    expect(result.started).toBe(true);
+  });
 });

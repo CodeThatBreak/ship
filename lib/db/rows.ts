@@ -156,6 +156,9 @@ export const NodeRow = z.object({
   joinMode: z.string().nullable(),
   input: jsonCol(z.record(z.string(), z.unknown())),
   output: jsonCol(z.record(z.string(), z.unknown())),
+  /** wall-clock timing stamps (TransitionAuthority): claim sets startedAt, a terminal sets finishedAt */
+  startedAt: isoTsNullable,
+  finishedAt: isoTsNullable,
   createdAt: isoTs,
   updatedAt: isoTs,
 });
@@ -194,6 +197,32 @@ export const CommentRow = z.object({
 });
 export type CommentRow = z.infer<typeof CommentRow>;
 
+/**
+ * The persisted `comments.raw` payload: the full normalized `HostComment`
+ * the ingestor serialized at write time (`commentStore.ingest`). Rows
+ * written by `recordAgentReply` carry `raw = null` instead — those decode
+ * from the row's own columns. A non-null `raw` that does not match this
+ * schema is corruption and fails loudly (`RowDecodeError`), never a
+ * swallowed `{}`.
+ */
+export const CommentRawPayload = z.object({
+  id: z.string(),
+  threadId: z.string(),
+  body: z.string(),
+  author: z.string(),
+  resolvable: z.boolean(),
+  // GitLab returns `resolved: null` for notes on non-resolvable threads; the
+  // host payload is written straight from the API response, so null is a
+  // legitimate value meaning "not resolved" — not corruption. Anything else
+  // non-boolean still fails loudly.
+  resolved: z.boolean().nullish(),
+  system: z.boolean(),
+  path: z.string().nullish(),
+  line: z.number().nullish(),
+  createdAt: z.string(),
+});
+export type CommentRawPayload = z.infer<typeof CommentRawPayload>;
+
 // ── messages ─────────────────────────────────────────────────────────────────
 export const MessageRow = z.object({
   id: z.string(),
@@ -215,6 +244,13 @@ export const EventRow = z.object({
   message: z.string().nullable(),
   data: jsonColTolerant(z.record(z.string(), z.unknown())),
   createdAt: isoTs,
+  // Event codes + start/finish tracking — all null on pre-migration rows.
+  // `.nullish()` (not `.nullable()`) so a row missing the key entirely still
+  // parses; Prisma maps snake_case columns to these camelCase fields.
+  code: z.string().nullish(),
+  correlationId: z.string().nullish(),
+  attemptId: z.string().nullish(),
+  activityGroup: z.string().nullish(),
 });
 export type EventRow = z.infer<typeof EventRow>;
 
@@ -352,12 +388,47 @@ export const WorktreeRemovalRow = z.object({
 export type WorktreeRemovalRow = z.infer<typeof WorktreeRemovalRow>;
 export type WorktreeRemovalRecord = WorktreeRemovalRow;
 
+// ── sandboxes ─────────────────────────────────────────────────────────────────
+export const SandboxRow = z.object({
+  id: z.string(),
+  flowId: z.string(),
+  nodeId: z.string().nullable(),
+  provider: z.string(),
+  /** docker container name */
+  handle: z.string(),
+  status: z.enum(['provisioning', 'running', 'destroying', 'done', 'failed']),
+  baseUrl: z.string().nullable(),
+  /** resolved spec snapshot (image, port, commands, limits) */
+  spec: jsonCol(z.record(z.string(), z.unknown())),
+  error: z.string().nullable(),
+  /** lifecycle timing (SandboxManager): row creation, health-ready, destroy start */
+  provisionStartedAt: isoTsNullable,
+  readyAt: isoTsNullable,
+  destroyedAt: isoTsNullable,
+  /** the provisioning step running right now (pull|install|create|start) — null once running */
+  phase: z.enum(['pull', 'install', 'create', 'start']).nullable(),
+  /** completed provisioning phases → their EventTiming */
+  phases: jsonCol(
+    z.record(
+      z.string(),
+      z.object({
+        startedAt: isoTs,
+        finishedAt: isoTs,
+        durationMs: z.number().nullable(),
+      })
+    )
+  ),
+  createdAt: isoTs,
+  updatedAt: isoTs,
+});
+export type SandboxRow = z.infer<typeof SandboxRow>;
+
 // ── flow templates ───────────────────────────────────────────────────────────
 export const NodeTemplateRow = z.object({
   id: z.string(),
   key: z.string(),
   name: z.string(),
-  kind: z.enum(['builtin', 'agent', 'http', 'script', 'decision']),
+  kind: z.enum(['builtin', 'agent', 'http', 'script', 'decision', 'verify']),
   version: z.number(),
   description: z.string().nullable(),
   icon: z.string().nullable(),

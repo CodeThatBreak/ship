@@ -2,30 +2,30 @@ import 'server-only';
 
 import { z } from 'zod';
 import type { AgentRunResult } from '../../../ports/agentPort';
+import type { RunCostSummary } from '../../../harness/types/runCostSummary';
 import type { NodeRow } from '../../../../db/rows';
 import { prompts } from '../../../prompts/promptLibrary';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { nodeRoles } from '../../shared/nodeRoles';
 import {
-  AgentRunNode,
-  nodeRoles,
   type ChatTurnOpts,
-  type FlowCtx,
   type NodePromptPreview,
   type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+} from '../../shared/nodeRoles/types/nodeRoles';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeCapabilities } from '../../shared/capabilities';
 import { NODE_KEYS } from '../../../constants/nodeKeys';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 
 import { DEFAULT_MCP_SOURCES, mcpSourcesSchema } from '../../../templates/schemas/mcpSources';
 import { configString, mcpSourcesOf } from '../../../templates/nodeConfig';
 import { PLAN_DATA_BLOCK_IDS } from './constants/dataBlocks';
 import { agentRunner, type AgentRunner } from '../../../harness/harnessExports';
-import {
-  flowCtxHelper,
-  type FlowContextHelper,
-  type NodeSupport,
-  type NodeTriggerRun,
-} from '../../shared/nodeSharedExports';
+import { flowCtxHelper } from '../../shared/runContext';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type NodeSupport } from '../../shared/nodeSupport';
+import { type NodeTriggerRun } from '../../shared/types/nodeTriggerRun';
 import { nodeSupport } from '@/lib/composition/container';
 import { PlanInput, PlanOutput } from './schema';
 import { AgentOutputError, AGENT_OUTPUT_ERROR } from '../../shared/agent/outputError/outputErrorExports';
@@ -33,9 +33,8 @@ import { AgentReplySignal } from '../../shared/agent/replyEnvelope/replyEnvelope
 import { firstViolation } from '../../shared/agent/outputError/utils/firstViolation';
 import { RunSupersededError } from '../../../errors/runSupersededError';
 import type { RecoveryResult } from '../../shared/types/recovery';
-import { toStatusOf } from '../../../runtime/transitions/utils/transitionLookup';
 import { NODE_STATUS, type EngineNodeStatus } from '../../../constants/nodeStatus';
-import type { NodeRunStatus } from '../../../../../constants/flow';
+import { NODE_RUN_STATUS } from '../../../../../constants/flow';
 
 import { PlanTurnKind } from './constants/planTurn';
 
@@ -43,7 +42,8 @@ import { PROMPT_KEYS } from './constants/promptKeys';
 import { AGENT_CONFIG_FIELDS } from './constants/config/planConfigExports';
 import { RETRYABLE_OUTPUT_ERRORS } from '../../shared/agentOutput/constants/agentOutput';
 import { PLAN_CHAT_LABEL, planValidationFailedEvent, planValidationRefusalReply } from './constants/refine';
-import { resolvePlanTurnPreviousStatus } from './planRetryRevert';
+import { chatRevertStatusOf, resolvePlanTurnPreviousStatus } from './planRetryRevert';
+import { inputWaitEvent } from '../../shared/utils/applyInputWait';
 
 import { PlanStore } from './planStore';
 import { PlanContextBlocks } from './planContext';
@@ -154,18 +154,26 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
       settingSources: mcpSourcesOf(config),
       prompt: input.prompt,
       previousStatus: input.previousStatus,
+      autoStart: true,
     });
     if (applied.outcome) return applied.outcome;
-    // a reply-only auto turn reverted the node to its pre-claim status — no
-    // outcome was published; return the live row's shape so the engine gets a
-    // RunOutcome while postTerminal sees the non-terminal row (the
-    // superseded-outcome precedent).
+    if (!applied.superseded) {
+      // unreachable on the auto path (a reply-only auto turn holds at
+      // `waiting` inside runPlanTurn) — fail loudly rather than fabricate
+      // an outcome shape.
+      throw new Error('the plan auto-start turn settled without an outcome or a supersede');
+    }
+    // superseded (cancel+retry mid-run): the successor owns the node —
+    // answer quietly with the live row narrowed into NODE_RUN_STATUS
+    // (the `waiting` fallback is the non-terminal hold; postTerminal reads
+    // the live row, never this echo).
     const node = await this.node(ctx);
+    const status = Object.values(NODE_RUN_STATUS).find(v => v === node.status) ?? NODE_RUN_STATUS.WAITING;
     return {
-      status: (node.status ?? NODE_STATUS.PENDING) as NodeRunStatus,
+      status,
       output: {},
-      event: 'plan auto-start answered without a plan',
-      reply: applied.reply,
+      event: 'plan auto-start superseded',
+      reply: '',
     };
   }
 
@@ -202,7 +210,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
 
     const base = { model, settingSources, previousStatus: opts?.previousStatus ?? null } as const;
 
-    const latest = await this.store.latestPlan(ctx.flow.id);
+    const latest = await this.store.latestPlan(ctx.flow.id, node.id);
     if (!latest) {
       const bootstrapInput = planBootstrapTurnInput(content);
 
@@ -236,20 +244,28 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
       settingSources: ReturnType<typeof mcpSourcesOf>;
       prompt: string;
       previousStatus: string | null;
+      /** the auto-start (`run()`) door: a reply-only turn holds at `waiting` */
+      autoStart?: boolean;
     }
-  ): Promise<{ reply: string; outcome: RunOutcome | null }> {
+  ): Promise<{ reply: string; outcome: RunOutcome | null; superseded?: boolean }> {
     const node = await this.node(ctx);
     // Engine `sendChat` passes pre-claim status (§T4 ChatTurnOpts). Otherwise
     // derive from the live row / recorded input (tests, retry replay).
     const priorInput = PlanInput.safeParse(node.input ?? {});
+    // the pre-claim status, normalized onto a declared `chatRevert` target
+    // (T13): an engine-passed pre-claim status is authoritative (T12), but
+    // only its declared-candidate form may reach the revert — anything else
+    // falls back to `pending` instead of throwing mid-turn.
     const previousStatus =
-      opts.previousStatus ??
-      resolvePlanTurnPreviousStatus(node.status ?? 'pending', priorInput.success ? priorInput.data : null);
+      opts.previousStatus != null
+        ? chatRevertStatusOf(opts.previousStatus)
+        : resolvePlanTurnPreviousStatus(node.status ?? 'pending', priorInput.success ? priorInput.data : null);
     const attemptId = node.attemptId;
-    // One source of truth for the main agent id (step 05): the runs table via
-    // `lastAgentId` — the node-row `agent_id` mirror lags the run row, so it
-    // is not consulted here. The mirror is still written for its readers.
-    const followUpOnAgent = node.agentId ?? (await this.support.lastAgentId(node.id));
+    // One source of truth for the main agent id (step 05/T13): the runs
+    // table via `lastAgentId` ONLY — the node-row `agent_id` mirror lags
+    // the run row, so a follow-up never resumes off the mirror. The mirror
+    // is still written for its readers.
+    const followUpOnAgent = await this.support.lastAgentId(node.id);
 
     const args: PlanRunArgs = {
       label: opts.label,
@@ -267,23 +283,48 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
 
     await this.support.setNode(node.id, { input: JSON.stringify(finalInputPrompt) });
 
-    const { result, usage } = await this.runner.executeRun(
-      ctx,
-      node.id,
-      () =>
-        this.runner.startAgent(ctx, {
-          prompt: opts.prompt,
-          mode: 'plan',
-          name: `${this.label} chat ${ctx.task.key}`,
-          followUpOn: followUpOnAgent,
-          model: args.model,
-          settingSources: args.settingSources,
-        }),
-      args.label,
-      { attemptId: attemptId ?? undefined }
-    );
-
+    // T13: the whole turn — the agent run, the contract apply and any
+    // revert — sits under ONE superseded fence: a cancel+retry landing
+    // anywhere in here answers quietly (like AgentRunNode/BgRunner) instead
+    // of escaping to StageRunner's `stageError`, which would fail the
+    // successor's attempt.
+    let usage: RunCostSummary | undefined;
+    // a superseded settle (the revert/hold fenced on a token that moved on)
+    // answers quietly from EVERY call site — including inside the catch
+    // below, where a throw would otherwise escape the turn entirely (T13)
+    const settleQuiet = async (
+      reply: string,
+      patch?: Record<string, unknown>
+    ): Promise<{ reply: string; outcome: RunOutcome | null; superseded?: boolean }> => {
+      try {
+        return await this.settleReplyOnly(ctx, node, attemptId, previousStatus, reply, {
+          autoStart: opts.autoStart,
+          usage,
+          patch,
+        });
+      } catch (se: unknown) {
+        if (se instanceof RunSupersededError) return { reply: '', outcome: null, superseded: true };
+        throw se;
+      }
+    };
     try {
+      const run = await this.runner.executeRun(
+        ctx,
+        node.id,
+        () =>
+          this.runner.startAgent(ctx, {
+            prompt: opts.prompt,
+            mode: 'plan',
+            name: `${this.label} chat ${ctx.task.key}`,
+            followUpOn: followUpOnAgent,
+            model: args.model,
+            settingSources: args.settingSources,
+          }),
+        args.label,
+        { attemptId: attemptId ?? undefined }
+      );
+      const { result } = run;
+      usage = run.usage;
       const applied = await this.contract.applyTurnResultWithRetry(
         ctx,
         node,
@@ -306,40 +347,66 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         });
         return { reply: applied.reply, outcome: applied.outcome };
       }
-      // a reply-only turn: revert to the pre-claim status via the declared
-      // chatRevert transition (attempt-fenced when this run holds the token)
-      if (previousStatus == null) {
-        throw new Error('chat turn cannot revert without a pre-claim status');
-      }
-      await this.revertChat(
-        ctx,
-        node,
-        attemptId,
-        toStatusOf('chatRevert', previousStatus),
-        agentId ? { agent_id: agentId } : {}
-      );
-      return { reply: applied.reply, outcome: null };
+      // a reply-only turn (T13): on the auto-start path the reply is the
+      // flow's answer-to-wait-for — hold durably at `waiting` (the hold
+      // batch persists the assistant chat message); on a chat turn the
+      // reply rides the caller's chat record, so the claim simply reverts
+      // to the pre-claim status via the declared chatRevert transition.
+      return await settleQuiet(applied.reply, agentId ? { agent_id: agentId } : {});
     } catch (e: unknown) {
       if (e instanceof RunSupersededError) {
-        return { reply: '', outcome: null };
+        return { reply: '', outcome: null, superseded: true };
       }
-      const revert = (status: string) => this.revertChat(ctx, node, attemptId, toStatusOf('chatRevert', status));
       if (e instanceof AgentReplySignal) {
         // the bidirectional reply envelope (D10): the agent answered the
         // developer's question instead of producing the plan contract — the
-        // turn reverts and the message is the reply, like agent_reported
-        await revert(previousStatus ?? 'awaiting_approval');
-        return { reply: e.reply.message, outcome: null };
+        // turn settles reply-only and the message is the reply, like
+        // agent_reported
+        return await settleQuiet(e.reply.message);
       }
       if (e instanceof AgentOutputError && e.code === AGENT_OUTPUT_ERROR.AGENT_REPORTED) {
-        await revert(previousStatus ?? 'awaiting_approval');
-        return { reply: e.detail.reported?.reason ?? e.detail.message, outcome: null };
+        return await settleQuiet(e.detail.reported?.reason ?? e.detail.message);
       }
       if (!(e instanceof AgentOutputError) || !RETRYABLE_OUTPUT_ERRORS.has(e.code)) throw e;
-      await revert(previousStatus ?? 'awaiting_approval');
-      await this.support.emitLifecycle(ctx.flow.id, node.id, planValidationFailedEvent);
-      return { reply: planValidationRefusalReply(firstViolation(e)), outcome: null };
+      const settled = await settleQuiet(planValidationRefusalReply(firstViolation(e)));
+      if (!settled.superseded) {
+        await this.support.emitLifecycle(ctx.flow.id, node.id, planValidationFailedEvent);
+      }
+      return settled;
     }
+  }
+
+  /**
+   * Settle a turn that landed no plan (T13): the auto-start path holds the
+   * node at `waiting` through the durable input hold — ONE batch persisting
+   * the assistant reply to chat before any status moves — while a chat turn
+   * reverts the claim to its pre-claim status (the chat caller records the
+   * reply). A superseded settle throws {@link RunSupersededError} into the
+   * caller's quiet catch.
+   */
+  private async settleReplyOnly(
+    ctx: FlowCtx,
+    node: NodeRow,
+    attemptId: string | null,
+    previousStatus: EngineNodeStatus,
+    reply: string,
+    opts: { autoStart?: boolean; usage?: RunCostSummary; patch?: Record<string, unknown> }
+  ): Promise<{ reply: string; outcome: RunOutcome | null }> {
+    if (opts.autoStart) {
+      const waiting: RunOutcome = {
+        status: NODE_RUN_STATUS.WAITING,
+        output: {},
+        event: inputWaitEvent(this.label),
+        reply,
+      };
+      const outcome = await this.applyOutcome(ctx, this.withRunUsage(waiting, opts.usage), {
+        fenceSuperseded: Boolean(attemptId),
+        attemptId,
+      });
+      return { reply, outcome };
+    }
+    await this.revertChat(ctx, node, attemptId, previousStatus, opts.patch ?? {});
+    return { reply, outcome: null };
   }
 
   /**
@@ -371,7 +438,7 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
   }
 
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the plan run ended with ${result.status}` };
     }
 
@@ -408,16 +475,22 @@ export class PlanNode extends AgentRunNode<PlanInput, PlanOutput> {
         result.result ?? ''
       );
       if (applied.outcome) {
-        await this.applyOutcome(ctx, applied.outcome, { note: `recovered: ${note}` });
+        await this.applyOutcome(ctx, applied.outcome, {
+          note: `recovered: ${note}`,
+          fenceSuperseded: node.attemptId != null,
+          attemptId: node.attemptId,
+        });
       } else {
         // reply-only recovered turn: revert through the declared chatRevert
-        const previousStatus = recorded.previousStatus ?? 'awaiting_approval';
+        // (target normalized onto the row's declared to-set, T13)
+        const previousStatus = chatRevertStatusOf(recorded.previousStatus ?? NODE_STATUS.AWAITING_APPROVAL);
         const agentId = await this.support.lastAgentId(node.id);
         await this.revertChat(
           ctx,
           node,
-          null,
-          toStatusOf('chatRevert', previousStatus),
+          // T05: fence the recovered revert on the snapshot attempt, never null
+          node.attemptId,
+          previousStatus,
           agentId ? { agent_id: agentId } : {}
         );
         await this.support.emitLifecycle(ctx.flow.id, node.id, `recovered: ${note} (reply-only turn)`);

@@ -6,13 +6,18 @@
  * events (thinking/assistant) into merged cards and pair tool_call start/finish
  * events into single invocation rows.
  *
- * New events carry `data.run_id`; for rows written before that, we fall back to
- * node + contiguity + a <30s gap heuristic. Emitters can also stamp
- * `data.activityGroup` (e.g. the worktree lifecycle) to force otherwise loose
- * events into one named section regardless of gaps.
+ * Coded rows (constants/eventCodes.ts) classify by their `code` column: run
+ * sections open on `agent_run.started` and close on `agent_run.finished`
+ * (errored rows close through the `type === 'error'` branch). Activity
+ * grouping reads the validated `activityGroup` column first. Pre-code rows
+ * (`code == null`) keep the legacy fallbacks: `data.run_id` plus node +
+ * contiguity + a <30s gap heuristic, /started/–/finished/ message regexes
+ * for section boundaries, and the `data.activityGroup` stamp to force
+ * otherwise loose events into one named section regardless of gaps.
  */
 
-import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, type ActivityGroup } from '@/constants/events';
+import { EVENT_CODE } from '@/constants/eventCodes';
+import { ACTIVITY_GROUP, ACTIVITY_SECTION_LABEL, FLOW_EVENT_TYPE, type ActivityGroup } from '@/constants/events';
 
 export interface FeedEvent {
   id: string;
@@ -23,6 +28,15 @@ export interface FeedEvent {
   /** event payload — Prisma JSONB, already parsed by the row validator */
   data: Record<string, unknown> | null;
   createdAt: string;
+  /**
+   * New typed columns (docs/plans/event-codes-plan.md) — the wire returns full
+   * rows, but the fields stay optional so pre-code rows and partial fixtures
+   * read as `undefined`, which `== null` consumers treat the same as null.
+   */
+  code?: string | null;
+  correlationId?: string | null;
+  attemptId?: string | null;
+  activityGroup?: string | null;
 }
 
 const eventString = (value: unknown): string | undefined => (typeof value === 'string' ? value : undefined);
@@ -53,7 +67,9 @@ export interface ToolCall {
 
 export interface FeedGroup {
   key: string;
-  kind: 'thinking' | 'assistant' | 'status';
+  // Derived from the FLOW_EVENT_TYPE mirror of EVENT_KIND (T36) — the feed
+  // coalesces exactly these three stream kinds.
+  kind: typeof FLOW_EVENT_TYPE.THINKING | typeof FLOW_EVENT_TYPE.ASSISTANT | typeof FLOW_EVENT_TYPE.STATUS;
   text: string; // joined
   events: FeedEvent[];
   lastAt: string;
@@ -98,7 +114,7 @@ export class EventGrouper {
   }
 
   private isStreamType(t: string): boolean {
-    return t === 'thinking' || t === 'assistant' || t === 'status';
+    return t === FLOW_EVENT_TYPE.THINKING || t === FLOW_EVENT_TYPE.ASSISTANT || t === FLOW_EVENT_TYPE.STATUS;
   }
 
   /** Best-effort run identity for an event row. */
@@ -110,6 +126,14 @@ export class EventGrouper {
 
   /** Emitter-declared activity group, when it is one the feed knows about. */
   private activityGroupOf(e: FeedEvent): ActivityGroup | undefined {
+    // Column-first (docs/plans/event-codes-plan.md): the validated
+    // `activityGroup` column wins; the `data.activityGroup` stamp is the
+    // pre-migration read-only fallback.
+    const column = Object.values(ACTIVITY_GROUP).find(group => group === e.activityGroup);
+    if (column) return column;
+    // legacy: pre-code rows only — the group stamp lived in the JSONB payload
+    // before the column existed, so coded rows never read it back.
+    if (e.code != null) return undefined;
     const raw = this.parseData(e).activityGroup;
     return typeof raw === 'string' ? Object.values(ACTIVITY_GROUP).find(group => group === raw) : undefined;
   }
@@ -155,8 +179,13 @@ export class EventGrouper {
       }
 
       // ── section boundaries ─────────────────────────────────────────────
-      const startsRun = e.type === 'lifecycle' && /started/.test(e.message ?? '') && runId;
-      if (startsRun) {
+      // Code-first classification; the message regexes are kept inline as the
+      // fallback for pre-code rows (docs/plans/event-codes-plan.md).
+      const startMatch =
+        e.code === EVENT_CODE.AGENT_RUN_STARTED ||
+        // legacy: pre-code rows only
+        (e.code == null && e.type === FLOW_EVENT_TYPE.LIFECYCLE && /started/.test(e.message ?? ''));
+      if (startMatch && runId) {
         closeCurrent();
         const section: RunSection = {
           key: runId,
@@ -177,7 +206,13 @@ export class EventGrouper {
       // attach to current run section when possible
       if (runId && current?.runId === runId) {
         this.addToSection(current, e);
-        if (e.type === 'lifecycle' && /finished/.test(e.message ?? '')) {
+        // legacy: pre-code rows only — coded rows close on
+        // `agent_run.finished`; `agent_run.errored` rows are type `error` and
+        // close through the separate error branch below.
+        const finishMatch =
+          e.code === EVENT_CODE.AGENT_RUN_FINISHED ||
+          (e.code == null && e.type === FLOW_EVENT_TYPE.LIFECYCLE && /finished/.test(e.message ?? ''));
+        if (finishMatch) {
           current.active = false;
           current.finished = {
             durationMs: eventNumber(d.durationMs),
@@ -188,7 +223,7 @@ export class EventGrouper {
           };
           closeCurrent();
           current = null;
-        } else if (e.type === 'error') {
+        } else if (e.type === FLOW_EVENT_TYPE.ERROR) {
           current.active = false;
           closeCurrent();
           current = null;
@@ -264,7 +299,7 @@ export class EventGrouper {
         last.group.kind === e.type &&
         ts - Date.parse(last.group.lastAt) < EventGrouper.GAP_MS
       ) {
-        last.group.text += e.type === 'status' ? `\n${e.message}` : (e.message ?? '');
+        last.group.text += e.type === FLOW_EVENT_TYPE.STATUS ? `\n${e.message}` : (e.message ?? '');
         last.group.events.push(e);
         last.group.lastAt = e.createdAt;
       } else {
@@ -281,7 +316,7 @@ export class EventGrouper {
       }
       return;
     }
-    if (e.type === 'tool') {
+    if (e.type === FLOW_EVENT_TYPE.TOOL) {
       const callIdRaw = d.callId ?? d.call_id;
       const callId = eventString(callIdRaw);
       if (callId) {

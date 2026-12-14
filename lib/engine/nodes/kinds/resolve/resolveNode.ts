@@ -4,20 +4,18 @@ import type { NodeRow } from '../../../../db/rows';
 import { z } from 'zod';
 import { localGit } from '../../../../git/local/localGit';
 import { gitHostRegistry, type GitHostResolver } from '../../../ports/gitHost';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import type { AgentRunResult } from '../../../ports/agentPort';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import { prompts } from '../../../prompts/promptLibrary';
-import {
-  AgentRunNode,
-  flowCtxHelper,
-  nodeSupport,
-  nodeRoles,
-  type FlowContextHelper,
-  type FlowCtx,
-  type NodePromptPreview,
-  type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { flowCtxHelper } from '../../shared/runContext';
+import { nodeSupport } from '../../../../composition/container';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { type FlowContextHelper } from '../../shared/runContext/flowContextHelper';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { NodeSupport } from '../../shared/nodeSupport';
 import type { AgentRunner } from '../../../harness/harnessExports';
 import { agentRunner } from '../../../harness/harnessExports';
@@ -168,12 +166,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     if (!open.length && !input.instructions) {
       // no effects run — every count is zero and `pushed` stays false: nothing
       // was verified on the remote MR head
-      return await this.applyOutcome(ctx, {
-        status: 'done',
-        output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
-        event: 'no open comments',
-        reply: 'No open comments.',
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'done',
+          output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
+          event: 'no open comments',
+          reply: 'No open comments.',
+        },
+        { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
+      );
     }
 
     // capture the MR head + local branch fingerprint before anything moves —
@@ -184,12 +186,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
     // explicit skip event; NO worktree, NO flush, NO agent turn (the CR is
     // already read at capture, so the gate is free)
     if (isMrClosed(before.mrState)) {
-      return await this.applyOutcome(ctx, {
-        status: 'done',
-        output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
-        event: MR_MERGED_BEFORE_EVENT,
-        reply: MR_MERGED_BEFORE_REPLY,
-      });
+      return await this.applyOutcome(
+        ctx,
+        {
+          status: 'done',
+          output: this.outputSchema.parse({ resolved: 0, replied: 0, wontfix: 0, skipped: 0 }),
+          event: MR_MERGED_BEFORE_EVENT,
+          reply: MR_MERGED_BEFORE_REPLY,
+        },
+        { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
+      );
     }
 
     let worktree: string | null = null;
@@ -277,6 +283,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
           mrIid,
           mrBranch,
           open,
+          presentedIds: presented.ids,
           before,
           worktree,
           label,
@@ -298,14 +305,16 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
    * the prompt body (the shape the retired prompt modal produced); turns
    * after a run are the `instructions` refine. C-R2: the first turn probes
    * the resolver BEFORE running — an unresolvable MR target answers with the
-   * levers hint instead of the resolver's throw (no claim, no run; the
-   * unnamed fallback is DB-only, so the probe never contacts the host).
+   * levers hint instead of the resolver's throw (the `sendChat` claim reverts
+   * through `chatRevert`, no run; the unnamed fallback is DB-only, so the
+   * probe never contacts the host).
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       try {
         await mrTargetResolver.resolve(ctx, null);
       } catch {
+        await this.revertClaimedTurn(ctx);
         return RESOLVE_CHAT_HINT;
       }
       const outcome = await this.run(
@@ -327,7 +336,7 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
    * seam emits — never an empty-ledger re-apply of already-applied effects).
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the resolve run ended with ${result.status}` };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
@@ -350,7 +359,11 @@ export class ResolveNode extends AgentRunNode<ResolveInput, ResolveOutput> {
         repoUrl,
         mcpSourcesOf(await this.nodeConfig(ctx))
       );
-      await this.applyOutcome(ctx, outcome, { note: `recovered: ${note}` });
+      await this.applyOutcome(ctx, outcome, {
+        note: `recovered: ${note}`,
+        fenceSuperseded: node.attemptId != null,
+        attemptId: node.attemptId,
+      });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return {

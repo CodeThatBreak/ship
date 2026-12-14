@@ -11,18 +11,16 @@ import {
   type GitHostService,
 } from '../../../ports/gitHost';
 import { prompts } from '../../../prompts/promptLibrary';
+import { RUN_STATUS } from '../../../constants/vocabulary';
 import { untrustedData } from '../../../prompts/untrustedData';
 import { REVIEW_DIFF_CAP } from '../../../prompts/caps';
 import { buildReviewPromptVars, previewReviewPrompt, reviewDevMessage } from './reviewPromptContext';
-import {
-  AgentRunNode,
-  nodeRoles,
-  nodeSupport,
-  type FlowCtx,
-  type NodePromptPreview,
-  type PromptPreviewParams,
-  type RunOutcome,
-} from '../../shared/nodeSharedExports';
+import { AgentRunNode } from '../../shared/agentRunNode';
+import { nodeRoles } from '../../shared/nodeRoles';
+import { nodeSupport } from '../../../../composition/container';
+import { type FlowCtx } from '../../shared/runContext/types/flowContext';
+import { type NodePromptPreview, type PromptPreviewParams } from '../../shared/nodeRoles/types/nodeRoles';
+import { type RunOutcome } from '../../shared/types/runOutcome';
 import type { RecoveryResult } from '../../shared/types/recovery';
 import { EVENT_KIND } from '../../../constants/vocabulary';
 import { flowCtxHelper } from '../../shared/runContext';
@@ -37,7 +35,21 @@ import { configNumber, configString, mcpSourcesOf, mcpSourceConfigFields } from 
 import { mrTargetResolver } from '../../shared/mrTargetResolver';
 import { ReviewConsumes, ReviewInput, ReviewOutput } from './schema';
 import { isMrClosed } from '../resolve/constants/mrStates';
-import { parseReviewComments, readPostedCommentHashes, reviewCommentPostHash } from './reviewComments';
+import {
+  REVIEW_NOTE_PREFIX,
+  findReconciledInlineHashes,
+  isPermanentReviewPostFailure,
+  parseReviewComments,
+  pendingReviewComments,
+  reviewCommentPostHash,
+  unionReviewLedger,
+  type ReviewLedgerDelta,
+} from './reviewComments';
+import {
+  REVIEW_LEDGER_ARTIFACT_KIND,
+  REVIEW_LEDGER_READ_LIMIT,
+  REVIEW_LEDGER_STATE,
+} from './constants/ledger';
 import { mrStateGateOutcome } from './utils/mrStateGateOutcome';
 import { REVIEW_CHAT_HINT } from './constants/chatHint';
 import { REVIEW_DATA_BLOCK_IDS } from './constants/dataBlocks';
@@ -158,9 +170,11 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     // `done` with ZERO agent spend (resolve F-R13); shaping: mrStateGateOutcome.
     const changeRequest = await host.getChangeRequest(repoUrl, mrIid);
     if (isMrClosed(changeRequest.state)) {
+      // T05: fence the MR-state terminal on this run's captured attempt
       return await this.applyOutcome(
         ctx,
-        mrStateGateOutcome(mrIid, input.branchName, o => this.outputSchema.parse(o))
+        mrStateGateOutcome(mrIid, input.branchName, o => this.outputSchema.parse(o)),
+        { fenceSuperseded: node.attemptId != null, attemptId: node.attemptId }
       );
     }
 
@@ -233,8 +247,9 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
    * the agent's comment list (empty or unparseable output is a FAILED node —
    * missing output is a first-class state, never a silent done-with-0; a valid
    * `[]` is the contract's "no findings" answer and completes with 0 comments),
-   * post the comments through the `postedHashes` ledger (idempotent — a
-   * recovery re-run posts only what the ledger does not hold), and build the
+   * post the comments through the delta ledger (idempotent — a recovery
+   * re-run posts only what the ledger does not hold, after reconciling
+   * inline comments against the MR's existing thread notes), and build the
    * outcome.
    */
   private async reviewOutcome(
@@ -275,81 +290,176 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
     }
 
     const commentStyle = configString(config, 'comment_style') === 'summary' ? 'summary' : 'inline';
-    const prevArt = await this.support.latestArtifact(ctx.flow.id, 'review', { nodeType: NODE_KEYS.REVIEW });
-    const postedHashes = new Set(readPostedCommentHashes(prevArt?.meta));
     const maxComments = configNumber(config, 'max_comments', 0);
-    const effective = maxComments > 0 ? parsed.comments.slice(0, maxComments) : parsed.comments;
+
+    // T17 ledger: the union of the legacy full-array ledger on the latest
+    // `review` artifact and every O(1) `review_ledger` delta for this node.
+    // Deltas are written per recorded comment — no growing array is ever
+    // rewritten (the old per-post full-artifact writes were O(N^2) bytes).
+    const [prevArt, ledgerDeltas] = await Promise.all([
+      this.support.latestArtifact(ctx.flow.id, 'review', { nodeId: node.id }),
+      // typeof-guarded: minimal support stubs (tests) may not carry the
+      // multi-artifact read; production NodeSupport always does
+      typeof this.support.artifactsOfKind === 'function'
+        ? this.support.artifactsOfKind(ctx.flow.id, REVIEW_LEDGER_ARTIFACT_KIND, {
+            nodeId: node.id,
+            limit: REVIEW_LEDGER_READ_LIMIT,
+          })
+        : Promise.resolve([]),
+    ]);
+    const ledger = unionReviewLedger([prevArt?.meta, ...ledgerDeltas.map(d => d.meta)]);
+    const persistDelta = async (delta: ReviewLedgerDelta): Promise<void> => {
+      await this.support.saveArtifact(
+        node.id,
+        ctx.flow.id,
+        REVIEW_LEDGER_ARTIFACT_KIND,
+        JSON.stringify({ hash: delta.hash, state: delta.state }),
+        {
+          hash: delta.hash,
+          state: delta.state,
+          ...(delta.reason ? { reason: delta.reason } : {}),
+          ...(delta.reconciled ? { reconciled: true } : {}),
+          mrIid,
+          branchName: input.branchName ?? undefined,
+        }
+      );
+      if (delta.state === REVIEW_LEDGER_STATE.POSTED) ledger.posted.add(delta.hash);
+      else ledger.failed.set(delta.hash, delta.reason ?? '');
+    };
+
+    // T17 #1: dedupe against the ledger (posted AND permanently failed)
+    // BEFORE the max_comments cap — posted comments no longer consume it.
+    const pending = pendingReviewComments(mrIid, parsed.comments, commentStyle, ledger, maxComments);
+    const previouslyFailed = parsed.comments.filter(c =>
+      ledger.failed.has(reviewCommentPostHash(mrIid, c, commentStyle))
+    ).length;
 
     let posted = 0;
-    const newHashes: string[] = [...postedHashes];
+    let reconciled = 0;
+    let skippedFailed = 0;
 
-    const persistProgress = async () => {
-      await this.support.saveArtifact(node.id, ctx.flow.id, 'review', result.result ?? '', {
-        posted: newHashes.length,
-        postedHashes: newHashes,
-        mrIid,
-        branchName: input.branchName ?? undefined,
-      });
+    /** The transient-failure terminal: the comment is NOT recorded, so a
+     *  retry re-attempts it (and everything after it); deltas already
+     *  persisted make that retry resume where this run stopped. */
+    const transientFailure = async (message: string, detail: string): Promise<RunOutcome> => {
+      await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.ERROR, message);
+      return {
+        status: 'failed' as const,
+        output: this.outputSchema.parse({ comments: posted, branchName: input.branchName ?? undefined }),
+        artifact: {
+          kind: 'review',
+          content: result.result ?? '',
+          meta: {
+            posted,
+            ...(skippedFailed > 0 ? { failed: skippedFailed } : {}),
+            mrIid,
+            branchName: input.branchName ?? undefined,
+          },
+        },
+        event: message,
+        eventData: { error: detail },
+        reply: message,
+      };
     };
 
     if (commentStyle === 'summary') {
-      const pending = effective.filter(c => !postedHashes.has(reviewCommentPostHash(mrIid, c, 'summary')));
       if (pending.length > 0) {
         const summary = pending
           .map(c => `- ${c.file ? `\`${c.file}${c.line ? `:${c.line}` : ''}\`. ` : ''}${c.body}`)
           .join('\n');
-        await host.createComment(repoUrl, mrIid, `**AI Review**\n\n${summary}`);
+        await host.createComment(repoUrl, mrIid, `${REVIEW_NOTE_PREFIX}${summary}`);
         for (const c of pending) {
-          newHashes.push(reviewCommentPostHash(mrIid, c, 'summary'));
+          await persistDelta({ hash: reviewCommentPostHash(mrIid, c, 'summary'), state: REVIEW_LEDGER_STATE.POSTED });
         }
         posted = pending.length;
-        await persistProgress();
       }
     } else {
       const inlineContext = {
         diffRefs: changeRequest.diffRefs,
         changes: changes.changes,
       };
-      for (const c of effective) {
+
+      // T17 #3 reconcile: a crash between a host post landing and its delta
+      // persisting must not double-post. Before posting, match pending
+      // inline comments against the MR's existing thread notes (exact
+      // body+path+line); matches are recorded as posted without re-posting.
+      // Best-effort: an unlistable host (or a stub without the port method)
+      // degrades to the ledger alone, loudly. Plain notes never surface
+      // through the discussions listing, so the plain-note path keeps a
+      // one-comment crash window — documented, not hidden.
+      const inlinePending = pending.filter(c => c.file?.trim() && typeof c.line === 'number' && c.line > 0);
+      let reconciledHashes = new Set<string>();
+      if (inlinePending.length > 0 && typeof host.listComments === 'function') {
+        try {
+          const existing = await host.listComments(repoUrl, mrIid);
+          reconciledHashes = findReconciledInlineHashes(mrIid, inlinePending, existing);
+        } catch (e: unknown) {
+          const detail = e instanceof Error ? e.message : String(e);
+          await this.support.emit(
+            ctx.flow.id,
+            node.id,
+            EVENT_KIND.LOG,
+            `review reconcile skipped: listing MR thread notes failed (${detail}); falling back to the ledger alone`
+          );
+        }
+      }
+      for (const c of inlinePending) {
         const hash = reviewCommentPostHash(mrIid, c, 'inline');
-        if (postedHashes.has(hash)) continue;
-        const noteBody = `**AI Review**\n\n${c.body}`;
+        if (!reconciledHashes.has(hash)) continue;
+        await persistDelta({ hash, state: REVIEW_LEDGER_STATE.POSTED, reconciled: true });
+        reconciled++;
+      }
+
+      for (const c of pending) {
+        const hash = reviewCommentPostHash(mrIid, c, 'inline');
+        if (reconciledHashes.has(hash)) continue;
+        const noteBody = `${REVIEW_NOTE_PREFIX}${c.body}`;
         const file = c.file?.trim();
         const line = c.line;
-        if (file && typeof line === 'number' && line > 0) {
-          // step 05: an inline-post failure FAILS the node — the silent
-          // MR-note fallback posted the comment in the wrong place and still
-          // reported success. The ledger (persisted after every successful
-          // post) makes the retry resume exactly where this run stopped.
-          try {
+        const where = file && typeof line === 'number' && line > 0 ? `${file}:${line}` : 'MR note';
+        try {
+          if (file && typeof line === 'number' && line > 0) {
             await host.createInlineComment(repoUrl, mrIid, { path: file, line, body: noteBody }, inlineContext);
-          } catch (e: unknown) {
-            const detail = e instanceof Error ? e.message : String(e);
-            const message = `inline review comment on ${file}:${line} failed: ${detail}`;
-            await this.support.emit(ctx.flow.id, node.id, EVENT_KIND.ERROR, message);
-            return {
-              status: 'failed' as const,
-              output: this.outputSchema.parse({ comments: posted, branchName: input.branchName ?? undefined }),
-              artifact: {
-                kind: 'review',
-                content: result.result ?? '',
-                meta: { posted, postedHashes: newHashes, mrIid, branchName: input.branchName ?? undefined },
-              },
-              event: message,
-              eventData: { error: detail },
-              reply: message,
-            };
+          } else {
+            await host.createComment(repoUrl, mrIid, noteBody);
           }
-        } else {
-          await host.createComment(repoUrl, mrIid, noteBody);
+        } catch (e: unknown) {
+          const detail = e instanceof Error ? e.message : String(e);
+          const message = `review comment on ${where} failed: ${detail}`;
+          if (!isPermanentReviewPostFailure(e)) {
+            // Transient (5xx/timeout/auth): fail the node; nothing is
+            // recorded for this hash, so the retry re-attempts it.
+            return await transientFailure(message, detail);
+          }
+          // T17 #2 poisoned comment: the host will refuse this comment
+          // identically forever. Record it failed (with the reason) so
+          // retries skip it instead of wedging on it, emit loudly, and
+          // CONTINUE with the later comments. Step 05's lesson still
+          // holds: no silent wrong-place fallback — the comment is
+          // skipped and counted, never relocated.
+          await persistDelta({ hash, state: REVIEW_LEDGER_STATE.FAILED, reason: detail });
+          skippedFailed++;
+          await this.support.emit(
+            ctx.flow.id,
+            node.id,
+            EVENT_KIND.ERROR,
+            `${message} — recorded as failed and skipped; later comments continue`
+          );
+          continue;
         }
-        newHashes.push(hash);
-        postedHashes.add(hash);
+        await persistDelta({ hash, state: REVIEW_LEDGER_STATE.POSTED });
         posted++;
-        await persistProgress();
       }
     }
 
+    const skippedNote = [
+      reconciled > 0 ? `${reconciled} already on the MR (reconciled)` : null,
+      skippedFailed + previouslyFailed > 0
+        ? `${skippedFailed + previouslyFailed} skipped (unpostable, recorded failed)`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
     return {
       status: 'done' as const,
       output: this.outputSchema.parse({ comments: posted, branchName: input.branchName ?? undefined }),
@@ -358,12 +468,12 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         content: result.result ?? '',
         meta: {
           posted,
-          postedHashes: newHashes,
+          ...(skippedFailed + previouslyFailed > 0 ? { failed: skippedFailed + previouslyFailed } : {}),
           mrIid,
           branchName: input.branchName ?? undefined,
         },
       },
-      event: `review complete${input.branchName ? ` (${input.branchName})` : ''}: ${posted} comment(s) posted`,
+      event: `review complete${input.branchName ? ` (${input.branchName})` : ''}: ${posted} comment(s) posted${skippedNote ? `, ${skippedNote}` : ''}`,
       reply: result.result ?? `Posted ${posted} comment(s).`,
     };
   }
@@ -378,14 +488,16 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
    * the prompt body (the shape the retired prompt modal produced); turns
    * after a run are the `instructions` refine. B2: the first turn probes the
    * resolver BEFORE running — an unresolvable MR target answers with the
-   * levers hint instead of the resolver's throw (no claim, no run, no 500;
-   * the unnamed fallback is DB-only, so the probe never contacts the host).
+   * levers hint instead of the resolver's throw (the `sendChat` claim reverts
+   * through `chatRevert`, no run, no 500; the unnamed fallback is DB-only, so
+   * the probe never contacts the host).
    */
   override async chat(ctx: FlowCtx, content: string, model?: string): Promise<string> {
-    if (this.isFirstTurn(await this.node(ctx))) {
+    if (this.isFirstTurn(await this.node(ctx), ctx.turnClaim?.previousStatus)) {
       try {
         await mrTargetResolver.resolve(ctx, null);
       } catch {
+        await this.revertClaimedTurn(ctx);
         return REVIEW_CHAT_HINT;
       }
       const outcome = await this.run(
@@ -400,14 +512,18 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
 
   /**
    * Restart recovery re-runs the posting path against the recorded agent
-   * result — the `postedHashes` ledger (persisted after every successful
-   * post) makes it idempotent, so a crash mid-posting resumes exactly where
-   * the run stopped instead of always declining. Ordering note (step 06
-   * hardens): the ledger write is not yet in the same transaction as the
-   * host post, so a crash between the two can double-post one comment.
+   * result — the delta ledger (one O(1) artifact per recorded comment)
+   * makes it idempotent, so a crash mid-posting resumes exactly where the
+   * run stopped instead of always declining. Post + ledger are still two
+   * writes (host I/O never joins a DB transaction, Invariant 7); the crash
+   * window between them is closed for inline comments by reconcile —
+   * pending inline comments are matched against the MR's existing thread
+   * notes before re-posting (T17 #3). Plain/summary notes cannot be listed
+   * that way, so a crash in that narrow window can still double-post one
+   * plain note on recovery — a documented residual, not exactly-once.
    */
   async recover(ctx: FlowCtx, node: NodeRow, result: AgentRunResult, note: string): Promise<RecoveryResult> {
-    if (result.status !== 'finished') {
+    if (result.status !== RUN_STATUS.FINISHED) {
       return { kind: 'manual', reason: `the review run ended with ${result.status}` };
     }
     // R5: the restart window between agent-finish and the hold transition — a recorded reply replays the hold, never manual.
@@ -435,7 +551,11 @@ export class ReviewNode extends AgentRunNode<ReviewInput, ReviewOutput> {
         changes,
         changeRequest,
       });
-      await this.applyOutcome(ctx, outcome, { note: `recovered: ${note}` });
+      await this.applyOutcome(ctx, outcome, {
+        note: `recovered: ${note}`,
+        fenceSuperseded: node.attemptId != null,
+        attemptId: node.attemptId,
+      });
       return { kind: 'recovered' };
     } catch (e: unknown) {
       return {
