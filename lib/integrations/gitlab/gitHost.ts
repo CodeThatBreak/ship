@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { mergeGitlabMrLabels } from '@/constants/gitlab';
 import crypto from 'crypto';
 import { config } from '../../config';
 import { NotFoundError, ValidationError } from '../../errors';
@@ -136,7 +137,7 @@ class GitLabHostClient implements GitHostClient {
   constructor(
     private readonly raw: GitLabClient,
     private readonly projectPath: string,
-    /** the owning instance's default labels — merged under request labels */
+    /** the owning instance's configured labels (telemetry labels are merged at create time) */
     private readonly defaultLabels: readonly string[]
   ) {}
 
@@ -145,15 +146,14 @@ class GitLabHostClient implements GitHostClient {
   }
 
   createChangeRequest(input: CreateChangeRequestInput): Promise<ChangeRequest> {
-    // instance defaults first, request labels appended — deduped, order-stable
-    const labels = [...new Set([...this.defaultLabels, ...(input.labels ?? [])])];
+    const labels = mergeGitlabMrLabels(this.defaultLabels, input.labels);
     return this.raw
       .createMR(this.projectPath, {
         source_branch: input.sourceBranch,
         target_branch: input.targetBranch,
         title: input.title,
         description: input.description,
-        ...(labels.length ? { labels } : {}),
+        labels,
       })
       .then(mapChangeRequest);
   }

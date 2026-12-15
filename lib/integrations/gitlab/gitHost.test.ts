@@ -134,7 +134,7 @@ describe('GitLabHostService', () => {
     );
   });
 
-  it('createChangeRequest omits the labels param when neither the instance nor the request carries labels', async () => {
+  it('createChangeRequest always includes telemetry MR labels', async () => {
     vi.mocked(gitlab.instanceForRepo).mockResolvedValue(instanceFixture);
     const createMR = vi.fn().mockResolvedValue({
       id: 1,
@@ -156,8 +156,7 @@ describe('GitLabHostService', () => {
       title: 't',
     });
 
-    const input = createMR.mock.calls[0]?.[1] as Record<string, unknown>;
-    expect(input).not.toHaveProperty('labels');
+    expect(createMR).toHaveBeenCalledWith('group/repo', expect.objectContaining({ labels: ['devflow'] }));
   });
 
   describe('verifyWebhook', () => {

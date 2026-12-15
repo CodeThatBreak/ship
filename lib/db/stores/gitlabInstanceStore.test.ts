@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it } from 'vitest';
+import { GITLAB_TELEMETRY_MR_LABELS } from '@/constants/gitlab';
 import { assignTestDatabase, resetTestDatabase } from '../../../tests/helpers/testDatabase';
 
 assignTestDatabase();
@@ -45,5 +46,22 @@ describe('GitLabInstanceStore', () => {
       labels: [],
     });
     expect((await db.gitlabInstances.get(inst.id))?.labels).toEqual([]);
+  });
+
+  it('applies system default MR labels when create sends none or only empties', async () => {
+    const omitted = await db.gitlabInstances.add({
+      name: 'cloud',
+      baseUrl: 'https://gitlab-default-a.example.com',
+      token: 'secret',
+    });
+    expect(omitted.labels).toEqual([...GITLAB_TELEMETRY_MR_LABELS]);
+
+    const cleared = await db.gitlabInstances.add({
+      name: 'cloud',
+      baseUrl: 'https://gitlab-default-b.example.com',
+      token: 'secret',
+      labels: [],
+    });
+    expect(cleared.labels).toEqual([...GITLAB_TELEMETRY_MR_LABELS]);
   });
 });

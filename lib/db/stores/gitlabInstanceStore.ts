@@ -1,5 +1,6 @@
 import 'server-only';
 
+import { GITLAB_TELEMETRY_MR_LABELS } from '@/constants/gitlab';
 import { GitLabInstanceRow, type GitLabInstance } from '../rows';
 import type { Database } from '../database';
 import type { IntegrationSecretStore } from '../integrationSecretStore';
@@ -12,6 +13,12 @@ const metaSchema = GitLabInstanceRow.omit({ token: true });
 export const normalizeLabels = (labels: readonly string[]): string[] => [
   ...new Set(labels.map(label => label.trim()).filter(Boolean)),
 ];
+
+/** Labels persisted on create — explicit non-empty list wins; otherwise system defaults. */
+export const labelsForNewGitlabInstance = (labels: readonly string[] | undefined): string[] => {
+  const normalized = normalizeLabels(labels ?? []);
+  return normalized.length > 0 ? normalized : [...GITLAB_TELEMETRY_MR_LABELS];
+};
 
 /** Self-hosted GitLab instances: repo host → API token (sealed at rest). */
 export class GitLabInstanceStore {
@@ -46,7 +53,7 @@ export class GitLabInstanceStore {
 
   async add(input: { name?: string | null; baseUrl: string; token: string; labels?: string[] }): Promise<GitLabInstance> {
     const baseUrl = input.baseUrl.trim().replace(/\/+$/, '');
-    const labels = normalizeLabels(input.labels ?? []);
+    const labels = labelsForNewGitlabInstance(input.labels);
     const id = this.db.uid('gli_');
     // one Date for the row and the return value — a second `new Date()` can
     // land a millisecond later and disagree with what listMeta reads back

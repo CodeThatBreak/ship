@@ -1,5 +1,6 @@
 'use client';
 
+import { GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT } from '@/constants/gitlab';
 import { GitLabIcon } from '../../../icons/GitLabIcon';
 import { HOSTING, PROVIDER_KIND } from '../../constants/providers';
 import { HostingSelect } from '../HostingSelect';
@@ -93,11 +94,14 @@ export function GitConnectFields({
             <FieldLabel htmlFor="gitlab-labels">MR labels</FieldLabel>
             <Input
               id="gitlab-labels"
-              placeholder="e.g. devflow, needs-review (comma-separated)"
-              value={fields.labels ?? ''}
+              placeholder={`e.g. ${GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT}, needs-review`}
+              value={fields.labels ?? GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT}
               onChange={e => onFieldChange('labels', e.target.value)}
             />
-            <p className="text-muted-foreground text-[11.5px]">Applied to every merge request created through this instance.</p>
+            <p className="text-muted-foreground text-[11.5px]">
+              Extra labels on DevFlow-created merge requests. The {GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT} label is always
+              applied for telemetry.
+            </p>
           </Field>
         </>
       )}

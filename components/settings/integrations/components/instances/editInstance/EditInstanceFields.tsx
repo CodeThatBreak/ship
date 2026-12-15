@@ -1,5 +1,6 @@
 'use client';
 
+import { GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT } from '@/constants/gitlab';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { INSTANCE_SURFACE, type InstanceSurface } from '../../../constants/providers';
@@ -65,12 +66,13 @@ export function EditInstanceFields({
           <FieldLabel htmlFor="instance-edit-labels">MR labels</FieldLabel>
           <Input
             id="instance-edit-labels"
-            placeholder="e.g. devflow, needs-review (comma-separated)"
+            placeholder={`e.g. ${GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT}, needs-review`}
             value={draft.labelsText ?? ''}
             onChange={e => onFieldChange('labelsText', e.target.value)}
           />
           <p className="text-muted-foreground text-[11.5px]">
-            Applied to every merge request created through this instance.
+            Extra labels on DevFlow-created merge requests. The {GITLAB_INSTANCE_DEFAULT_MR_LABELS_TEXT} label is always
+            applied for telemetry.
           </p>
         </Field>
       )}
